@@ -1,5 +1,4 @@
 import {
-  CARRIER_NAME_MAX,
   DELIVERY_NOTE_MAX,
   DISTRICT_MAX,
   DISTRICTS_MAX,
@@ -15,12 +14,11 @@ import {
   twiceNamed,
   weekdayOf,
 } from './delivery-rules.js';
-import { DeliveryCarrier, DeliveryDelay } from '../generated/prisma/enums.js';
+import { DeliveryDelay } from '../generated/prisma/enums.js';
 
 type Shared = {
   DELIVERY_RULES: Record<string, unknown>;
   DELIVERY_DELAYS: readonly string[];
-  DELIVERY_CARRIERS: readonly string[];
   districtKey: (value: string) => string;
   pickupSlotLabel: (slot: unknown) => string;
 };
@@ -39,7 +37,6 @@ describe('delivery rules (story 07-03)', () => {
       zonesMax: ZONES_MAX,
       districtsMax: DISTRICTS_MAX,
       districtMax: DISTRICT_MAX,
-      carrierNameMax: CARRIER_NAME_MAX,
       feeMin: FEE_MIN_XAF,
       feeMax: FEE_MAX_XAF,
       noteMax: DELIVERY_NOTE_MAX,
@@ -47,7 +44,6 @@ describe('delivery rules (story 07-03)', () => {
       pickupSlots: PICKUP_SLOTS,
     });
     expect([...shared.DELIVERY_DELAYS]).toEqual(Object.values(DeliveryDelay));
-    expect([...shared.DELIVERY_CARRIERS]).toEqual(Object.values(DeliveryCarrier));
     for (const d of ['Étoa-Méki', '  Mvog  Ada ', 'BASTOS']) expect(shared.districtKey(d)).toBe(districtKey(d));
   });
 

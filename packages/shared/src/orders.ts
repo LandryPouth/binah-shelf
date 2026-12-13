@@ -31,3 +31,11 @@ export const ORDER_TABS = {
 } as const satisfies Record<string, readonly OrderStatusName[]>;
 export type OrderTab = keyof typeof ORDER_TABS;
 export const ORDER_TAB_NAMES = ['all', 'active', 'received'] as const satisfies readonly OrderTab[];
+
+/**
+ * How a reader receives an order: two modes only (story 07-08, owner's decision of 12/12/2026), the
+ * shop delivering itself or the reader collecting at the shop. The API's enum `HandoverMode` has the
+ * same values; the web words them through `orders.modes.<mode>` (« Livraison », « Retrait à la boutique »).
+ */
+export const HANDOVER_MODES = ['CUSTOMER_PICKUP', 'SELLER_DELIVERY'] as const;
+export type HandoverModeName = (typeof HANDOVER_MODES)[number];

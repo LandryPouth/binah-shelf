@@ -184,13 +184,12 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
   it('a delivery order: the district, address and landmark, the delay as its label', async () => {
     const { owner, shop } = await sellerShop('delivery', 'Librairie du Carrefour');
     const order = await paidOrderAt(shop.id, 'delivery-reader', ['Les Impatientes']);
-    // A delivery snapshot as 07-04 freezes it (CHECK Order_handover_snapshot), on the paid order.
+    // A delivery snapshot as 07-04 freezes it, without a carrier since 07-08 (CHECK Order_handover_snapshot).
     await prisma.order.update({
       where: { id: order.id },
       data: {
         mode: 'SELLER_DELIVERY',
         zoneLabel: 'Bastos, Etoa-Meki',
-        carrier: 'SELLER',
         delayLabel: 'Demain',
         district: 'Etoa-Meki',
         addressLine: 'Rue 1.234, porte bleue',

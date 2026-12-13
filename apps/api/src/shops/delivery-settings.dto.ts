@@ -17,9 +17,8 @@ import {
 } from 'class-validator';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
-import { City, DeliveryCarrier, DeliveryDelay } from '../generated/prisma/enums.js';
+import { City, DeliveryDelay } from '../generated/prisma/enums.js';
 import {
-  CARRIER_NAME_MAX,
   DAY_MINUTES,
   DELIVERY_NOTE_MAX,
   DISTRICT_MAX,
@@ -30,8 +29,6 @@ import {
   ZONES_MAX,
 } from './delivery-rules.js';
 
-/** One line of plain text: trimmed, inner spaces and line breaks collapsed. */
-const tidy = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value);
 const tidyEach = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((d) => (typeof d === 'string' ? tidyDistrict(d) : d)) : value);
 /** No control or format character (zero-width, bidi override) once tidied. */
 const PLAIN_TEXT = /^[^\p{Cc}\p{Cf}]*$/u;
@@ -39,7 +36,11 @@ const PLAIN_TEXT = /^[^\p{Cc}\p{Cf}]*$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const Nullable = () => ValidateIf((_: object, value: unknown) => value !== null);
 
-/** One delivery zone, as the seller writes it and reads it back (story 07-03). */
+/**
+ * One delivery zone, as the seller writes it and reads it back (story 07-03): the districts that
+ * share one price. The shop delivers itself (story 07-08): no carrier, and a body that still sends
+ * `carrier` or `carrierName` is refused (`forbidNonWhitelisted`).
+ */
 export class DeliveryZoneDto {
   @ApiProperty({
     type: [String],
@@ -64,17 +65,6 @@ export class DeliveryZoneDto {
   @ApiProperty({ enum: City, enumName: 'City' })
   @IsEnum(City)
   city: City;
-
-  @ApiProperty({ enum: DeliveryCarrier, enumName: 'DeliveryCarrier', description: 'SELLER: « votre livreur »; PARTNER: « coursier partenaire »' })
-  @IsEnum(DeliveryCarrier)
-  carrier: DeliveryCarrier;
-
-  @ApiProperty({ example: 'Serge', minLength: 1, maxLength: CARRIER_NAME_MAX, description: 'Who delivers: the deliverer or the partner, by name' })
-  @Transform(tidy)
-  @IsString()
-  @CharLength(1, CARRIER_NAME_MAX)
-  @Matches(PLAIN_TEXT)
-  carrierName: string;
 
   @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay' })
   @IsEnum(DeliveryDelay)

@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-12T23:37:23.263Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-12T23:37:23.263Z",
+    "git": {
+      "commit": "a60dd1e4a2aae892adcf50ff497a40b661488d98",
+      "shortCommit": "a60dd1e",
+      "branch": "story-07-08-two-handover-modes-and-district-prices",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c77efabd3e86c380c3dbbac6c335314e0f49359b"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-07-cart-and-order/story-07-08-two-handover-modes-and-district-prices",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "02c28a3321ee6ccf21fc159b83238ee1c2fea803",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "permission",
+      "role",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261212233000_two_handover_modes/migration.sql",
+      "apps/api/prisma/rollbacks/20261212233000_two_handover_modes.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/orders/checkout.dto.ts",
+      "apps/api/src/orders/checkout.service.ts",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/migrations/two-handover-modes.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/checkout.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261212233000_two_handover_modes/migration.sql, apps/api/prisma/rollbacks/20261212233000_two_handover_modes.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-07-cart-and-order/story-07-08-two-handover-modes-and-district-prices/spec.md",
+    "epics/epic-07-cart-and-order/story-07-08-two-handover-modes-and-district-prices/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the merge, then `psql -1 -f apps/api/prisma/rollbacks/20261212233000_two_handover_modes.down.sql` (plan.md « Rollback »): carrier columns, `DeliveryCarrier` and `SELLER_PARTNER_DELIVERY` back, zones as `SELLER` « — »; which zones or orders were « partner » is not restored. The `cmdk` dependency goes with the revert.",
+  "remainingRisks": []
+}

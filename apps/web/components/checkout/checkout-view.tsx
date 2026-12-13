@@ -1,17 +1,20 @@
 "use client";
 
-import type { Checkout, CheckoutOptions, CheckoutZone, SavedAddress } from "@binah/openapi-client";
-import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
+import type { Checkout, CheckoutOptions, SavedAddress } from "@binah/openapi-client";
+import { districtKey, formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@binah/ui/components/command";
 import { GlassBar } from "@binah/ui/components/glass-bar";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
+import { Popover, PopoverContent, PopoverTrigger } from "@binah/ui/components/popover";
 import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
 import { TapRow } from "@binah/ui/components/tap-row";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
+import { ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { errorText, refusedFields, validationText } from "@/lib/api-errors";
 import { useId, useState } from "react";
@@ -21,16 +24,18 @@ import { eyebrowClass } from "@/components/home/section-head";
 import { orderHref } from "@/lib/cart";
 import {
   type AddressDraft,
-  addressesFor,
+  addressPrice,
   cartKeyOf,
+  type DistrictPrice,
   EMPTY_DRAFT,
-  feeOf,
   firstMode,
+  gridSpansCities,
+  lowestFee,
   type ModeChoice,
   type OrderInput,
   orderBody,
   placeOrder,
-  zoneServes,
+  priceOf,
 } from "@/lib/checkout";
 import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
@@ -38,8 +43,9 @@ import { useFormat } from "@/lib/format";
 
 /**
  * `/checkout` (story 07-04, boards Checkout, Checkout-mobile, Checkout-recevoir-mobile): how to
- * receive the books among the shop's modes, where to deliver (a saved address or a new one, with
- * a phone) or when to come, the summary and « Payer ». Every amount is the API's: the page sends
+ * receive the books, « Livraison » or « Retrait à la boutique » (story 07-08: two modes, the shop
+ * delivers itself), where to deliver (a saved address the shop serves, or a new one whose
+ * district comes first and gives its price at once) or when to come, the summary and « Payer ». Every amount is the API's: the page sends
  * the choice and the fee it shows, and a 409 HANDOVER_CHANGED brings the shop's options as they
  * are now. « Payer avec » is epic 08: « Payer » creates the order awaiting payment.
  */
@@ -50,8 +56,35 @@ const chipClass =
 const blockTitle = "flex items-baseline gap-3.5 font-serif text-[28px] leading-none font-normal text-ink desktop:text-[34px]";
 const blockNumber = "font-mono text-[13px] text-muted";
 
-const modeValue = (mode: ModeChoice | null) => (!mode ? "" : mode.kind === "pickup" ? "pickup" : `zone:${mode.zoneId}`);
-const modeOf = (value: string): ModeChoice => (value === "pickup" ? { kind: "pickup" } : { kind: "zone", zoneId: value.slice(5) });
+
+/**
+ * The district picked in the combobox: `d:<city>:<district>` for a district the shop names,
+ * `rest:<city>` for « Autre quartier de <ville> » (then a free district field); "" before a pick.
+ */
+type Pick = string;
+const namedPick = (city: string, district: string): Pick => `d:${city}:${district}`;
+const restPick = (city: string): Pick => `rest:${city}`;
+
+/** The combobox is only worth it when there is a choice: a shop with one « Reste de » zone alone gets the free field. */
+const hasPicker = (options: CheckoutOptions) => options.grid.districts.length > 0 || options.grid.rests.length > 1;
+const firstPick = (options: CheckoutOptions): Pick => (hasPicker(options) || !options.grid.rests[0] ? "" : restPick(options.grid.rests[0].city));
+
+/** The price of a new address: the named district's, or for « Autre quartier » the typed district's (its zone's when a zone names it). */
+function pickPrice(options: CheckoutOptions, pick: Pick, typed: string): DistrictPrice | null {
+  if (pick.startsWith("d:")) {
+    const found = options.grid.districts.find((d) => namedPick(d.city, d.district) === pick);
+    return found ? { zoneId: found.zoneId, delay: found.delay, feeXaf: found.feeXaf } : null;
+  }
+  if (!pick.startsWith("rest:")) return null;
+  const rest = options.grid.rests.find((r) => restPick(r.city) === pick);
+  if (!rest) return null;
+  return (typed.trim() ? priceOf(options, rest.city, typed) : null) ?? { zoneId: rest.zoneId, delay: rest.delay, feeXaf: rest.feeXaf };
+}
+
+type ServedAddress = SavedAddress & { price: DistrictPrice | null };
+
+/** The served addresses first, in their order; then the ones the shop does not deliver. */
+const servedFirst = (addresses: ServedAddress[]) => [...addresses.filter((a) => a.price), ...addresses.filter((a) => !a.price)];
 
 export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const format = useFormat();
@@ -69,14 +102,32 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   // The server page's options as last seen: a `router.refresh()` (after a 409) hands newer ones (a
   // pause, a new fee), which replace the page's own (review round 2).
   const [seenOptions, setSeenOptions] = useState(checkout.options);
-  if (checkout.options !== seenOptions) {
-    setSeenOptions(checkout.options);
-    if (checkout.options) setOptions(checkout.options);
-  }
   const [mode, setMode] = useState<ModeChoice | null>(() => firstMode(checkout.options!));
   const last = addresses[0];
-  const [savedId, setSavedId] = useState<string>(() => (mode?.kind === "zone" ? (addressesFor(options, mode.zoneId, addresses)[0]?.id ?? "new") : "new"));
+  // The addresses the shop serves first, each with its price; the others after, not selectable.
+  const served: ServedAddress[] = servedFirst(addresses.map((address) => ({ ...address, price: addressPrice(options, address) })));
+  const [savedId, setSavedId] = useState<string>(() => served.find((a) => a.price)?.id ?? "new");
+  const [pick, setPick] = useState<Pick>(() => firstPick(checkout.options!));
   const [draft, setDraft] = useState<AddressDraft>(() => ({ ...EMPTY_DRAFT, name: last?.recipientName ?? "", phone: last ? formatCameroonPhone(last.phone) : "" }));
+
+  /**
+   * New options (a 409's, or the page's after `router.refresh()`): a picked district or a saved
+   * address the new grid no longer prices is let go, so « Payer » never stays silent on a price
+   * that is gone (review round 1, P2). The saved address falls back to the first served one.
+   */
+  function adopt(next: CheckoutOptions) {
+    setOptions(next);
+    if (pick && !pickPrice(next, pick, draft.district)) {
+      setPick(firstPick(next));
+      setDraft((d) => ({ ...d, district: "" }));
+    }
+    const chosen = addresses.find((a) => a.id === savedId);
+    if (chosen && !addressPrice(next, chosen)) setSavedId(addresses.find((a) => addressPrice(next, a))?.id ?? "new");
+  }
+  if (checkout.options !== seenOptions) {
+    setSeenOptions(checkout.options);
+    if (checkout.options) adopt(checkout.options);
+  }
   const [slot, setSlot] = useState<string>(() => checkout.options!.pickup.slots[0]?.key ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -85,22 +136,23 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [sheet, setSheet] = useState<"" | "mode" | "address" | "slot">("");
 
-  const zone = mode?.kind === "zone" ? options.zones.find((z) => z.id === mode.zoneId) : undefined;
-  const fee = feeOf(options, mode);
+  const saved = savedId === "new" ? undefined : served.find((a) => a.id === savedId && a.price);
+  const price = mode?.kind === "delivery" ? (saved ? saved.price : pickPrice(options, pick, draft.district)) : null;
+  const fee = mode?.kind === "pickup" ? 0 : (price?.feeXaf ?? null);
   const total = cart.booksXaf + (fee ?? 0);
-  const usable = zone ? addressesFor(options, zone.id, addresses) : [];
-  const saved = savedId === "new" ? undefined : usable.find((a) => a.id === savedId);
+  const lowest = lowestFee(options);
 
   function chooseMode(next: ModeChoice) {
     setMode(next);
     setErrors({});
-    if (next.kind === "zone") {
-      const matching = addressesFor(options, next.zoneId, addresses);
-      setSavedId(matching[0]?.id ?? "new");
-      const nextZone = options.zones.find((z) => z.id === next.zoneId);
-      // A district typed for another zone stays only if this one serves it.
-      if (nextZone && draft.district && !zoneServes(options.zones, nextZone, nextZone.city, draft.district)) setDraft((d) => ({ ...d, district: "" }));
-    }
+  }
+
+  function choosePick(next: Pick) {
+    setPick(next);
+    setErrors((e) => ({ ...e, district: undefined }));
+    // A named district fills the address's district; « Autre quartier » asks for it.
+    const named = options.grid.districts.find((d) => namedPick(d.city, d.district) === next);
+    setDraft((d) => ({ ...d, district: named ? named.district : "" }));
   }
 
   function check(): OrderInput | null {
@@ -117,18 +169,20 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       setErrors(found);
       return Object.keys(found).length ? null : { mode, slot, recipient: { name: draft.name.trim(), phone: draft.phone } };
     }
-    if (saved) {
+    if (saved?.price) {
       setErrors({});
-      return { mode, addressId: saved.id };
+      return { mode, price: saved.price, addressId: saved.id };
     }
     need("name");
     need("phone");
-    need("district");
     need("addressLine");
     if (!found.phone && !normalizeCameroonPhone(draft.phone)) found.phone = t("errors.phone");
-    if (!found.district && zone && !zoneServes(options.zones, zone, zone.city, draft.district)) found.district = t("errors.district");
+    if (!pick) found.district = t("errors.district");
+    else need("district");
+    // A district no zone prices any more: said, never a silent « Payer ».
+    if (!found.district && !price) found.district = t("errors.district");
     setErrors(found);
-    return Object.keys(found).length ? null : { mode, address: draft };
+    return Object.keys(found).length || !price ? null : { mode, price, address: draft };
   }
 
   async function pay() {
@@ -138,8 +192,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
       if (window.matchMedia?.("(max-width: 700px)").matches) setSheet(mode?.kind === "pickup" ? "slot" : "address");
       return;
     }
-    const body = orderBody(options, input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
-    if (!body) return;
+    const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
     setBusy(true);
     const outcome = await placeOrder(body);
     if (outcome.ok) {
@@ -152,8 +205,9 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     else if (outcome.error === "changed") {
       // The shop's options now: the page shows the new fee or slots, the reader checks again.
       toast.error(errorText(tAll, outcome.failure));
-      setOptions(outcome.options);
-      const still = mode?.kind === "zone" ? outcome.options.zones.find((z) => z.id === mode.zoneId) : mode;
+      adopt(outcome.options);
+      // The district's new price shows through the new grid; a mode the shop no longer offers goes.
+      const still = mode?.kind === "delivery" ? outcome.options.zones.length > 0 : outcome.options.pickup.slots.length > 0;
       if (!still) setMode(firstMode(outcome.options));
       if (mode?.kind === "pickup" && !outcome.options.pickup.slots.some((s) => s.key === slot)) setSlot(outcome.options.pickup.slots[0]?.key ?? "");
       router.refresh();
@@ -181,13 +235,15 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   }
 
   const paused = options.paused;
-  const modeLabel = mode ? (mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : zone ? t(`modes.${zone.mode}`) : "") : "";
+  const modeLabel = !mode ? "" : mode.kind === "pickup" ? t("modes.CUSTOMER_PICKUP") : t("modes.SELLER_DELIVERY");
+  const fromLabel = lowest === null ? "" : (lowest === 0 ? t("fromFree") : t("from", { fee: format.price(lowest) }));
+  const feeLabel = fee === null ? fromLabel : fee === 0 ? t("free") : format.price(fee);
   const payLabel = t("pay", { total: format.price(total) });
 
-  const modes = <ModeOptions options={options} mode={mode} onChange={chooseMode} />;
+  const modes = <ModeOptions options={options} mode={mode} price={mode?.kind === "delivery" ? price : null} onChange={chooseMode} />;
   const where =
-    zone && mode?.kind === "zone" ? (
-      <AddressChoice zone={zone} zones={options.zones} usable={usable} savedId={savedId} onSaved={setSavedId} draft={draft} onDraft={setDraft} errors={errors} />
+    mode?.kind === "delivery" ? (
+      <AddressChoice options={options} served={served} savedId={savedId} onSaved={setSavedId} pick={pick} onPick={choosePick} price={saved ? null : price} draft={draft} onDraft={setDraft} errors={errors} />
     ) : null;
   const when = mode?.kind === "pickup" ? <PickupChoice options={options} slot={slot} onSlot={setSlot} draft={draft} onDraft={setDraft} errors={errors} /> : null;
 
@@ -272,10 +328,10 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
           <TapRow
             label={t("receive")}
             value={modeLabel || t("choose")}
-            extra={fee === null ? undefined : fee === 0 ? t("free") : format.price(fee)}
+            extra={mode ? feeLabel : undefined}
             onClick={() => setSheet("mode")}
           />
-          {mode?.kind === "zone" ? (
+          {mode?.kind === "delivery" ? (
             <TapRow
               label={t("address")}
               value={saved ? `${saved.district}, ${saved.addressLine}` : draft.addressLine ? `${draft.district}, ${draft.addressLine}` : t("choose")}
@@ -311,7 +367,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
               <div className="flex items-baseline justify-between gap-4 border-b border-line py-2.5">
                 <dt className="text-ink-2">{modeLabel}</dt>
                 <dd data-slot="checkout-fee" className="font-mono text-ink">
-                  {fee === 0 ? t("free") : format.price(fee ?? 0)}
+                  {feeLabel}
                 </dd>
               </div>
             ) : null}
@@ -388,20 +444,29 @@ function SummaryLine({ title, condition, quantity, amount }: { title: string; co
   );
 }
 
-/** « 01 Comment recevoir vos livres ? »: one radio row per zone, then pickup when the shop has a slot. */
-function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mode: ModeChoice | null; onChange: (mode: ModeChoice) => void }) {
+/**
+ * « 01 Comment recevoir vos livres ? »: two rows at most (story 07-08), « Livraison » when the shop
+ * has a zone (« dès 1 000 F » until a district is picked, then its fee) and « Retrait à la
+ * boutique » when it has a slot.
+ */
+function ModeOptions({ options, mode, price, onChange }: { options: CheckoutOptions; mode: ModeChoice | null; price: DistrictPrice | null; onChange: (mode: ModeChoice) => void }) {
   const format = useFormat();
   const t = useTranslations("checkout");
   const tBook = useTranslations("book");
   const slotLabel = useSlotLabel();
   const id = useId();
+  const lowest = lowestFee(options);
   const rows = [
-    ...options.zones.map((zone) => ({
-      value: `zone:${zone.id}`,
-      title: t(`modes.${zone.mode}`),
-      hint: t("zoneHint", { place: zone.restOfCity ? t("restOf", { city: t(`cities.${zone.city}`) }) : zone.districts.join(", "), delay: tBook(`receive.delays.${zone.delay}`) }),
-      price: zone.feeXaf === 0 ? t("free") : format.price(zone.feeXaf),
-    })),
+    ...(lowest !== null
+      ? [
+          {
+            value: "delivery",
+            title: t("modes.SELLER_DELIVERY"),
+            hint: price ? tBook(`receive.delays.${price.delay}`) : t("deliveryHint"),
+            price: price ? (price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)) : (lowest === 0 ? t("fromFree") : t("from", { fee: format.price(lowest) })),
+          },
+        ]
+      : []),
     ...(options.pickup.slots.length
       ? [
           {
@@ -414,7 +479,7 @@ function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mo
       : []),
   ];
   return (
-    <RadioGroup value={modeValue(mode)} onValueChange={(value) => onChange(modeOf(value))} aria-label={t("how")} className="gap-0 border-t border-line">
+    <RadioGroup value={mode?.kind ?? ""} onValueChange={(value) => onChange({ kind: value === "pickup" ? "pickup" : "delivery" })} aria-label={t("how")} className="gap-0 border-t border-line">
       {rows.map((row) => (
         <Label
           key={row.value}
@@ -426,7 +491,9 @@ function ModeOptions({ options, mode, onChange }: { options: CheckoutOptions; mo
             <span className="block text-[15.5px] font-semibold text-ink">{row.title}</span>
             <span className="block text-[13px] text-muted">{row.hint}</span>
           </span>
-          <span className="font-mono text-[15px] whitespace-nowrap text-ink">{row.price}</span>
+          <span data-slot="mode-price" className="font-mono text-[15px] whitespace-nowrap text-ink">
+            {row.price}
+          </span>
         </Label>
       ))}
     </RadioGroup>
@@ -449,33 +516,61 @@ function Field({ name, label, draft, onDraft, errors, ...input }: DraftProps & {
   );
 }
 
-/** « 02 Où vous livrer ? »: a saved address the zone serves, or a new one with its phone. */
+/**
+ * « 02 Où vous livrer ? »: the saved addresses first, each with its price, or « La boutique ne
+ * livre pas à <quartier> » and not selectable; then a new address whose district comes first
+ * (story 07-08), its price shown at once, then who receives it and where.
+ */
 function AddressChoice({
-  zone,
-  zones,
-  usable,
+  options,
+  served,
   savedId,
   onSaved,
+  pick,
+  onPick,
+  price,
   ...form
-}: DraftProps & { zone: CheckoutZone; zones: CheckoutZone[]; usable: SavedAddress[]; savedId: string; onSaved: (id: string) => void }) {
+}: DraftProps & {
+  options: CheckoutOptions;
+  served: ServedAddress[];
+  savedId: string;
+  onSaved: (id: string) => void;
+  pick: Pick;
+  onPick: (pick: Pick) => void;
+  price: DistrictPrice | null;
+}) {
   const t = useTranslations("checkout");
+  const tBook = useTranslations("book");
+  const format = useFormat();
   const id = useId();
-  const { draft, onDraft, errors } = form;
+  const { errors } = form;
+  const anyServed = served.some((a) => a.price);
+  const isNew = savedId === "new" || !anyServed;
+  const picker = hasPicker(options);
   return (
     <div className="flex flex-col gap-5">
-      {usable.length ? (
-        <RadioGroup value={savedId} onValueChange={onSaved} aria-label={t("saved")} className="gap-0 border-t border-line">
-          {usable.map((address) => (
-            <Label key={address.id} htmlFor={`${id}-${address.id}`} className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-3.5 font-normal">
-              <RadioGroupItem id={`${id}-${address.id}`} value={address.id} />
+      {served.length ? (
+        <RadioGroup value={isNew ? "new" : savedId} onValueChange={onSaved} aria-label={t("saved")} className="gap-0 border-t border-line">
+          {served.map((address) => (
+            <Label
+              key={address.id}
+              htmlFor={`${id}-${address.id}`}
+              data-served={address.price ? undefined : "false"}
+              className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3.5 border-b border-line py-3.5 font-normal data-[served=false]:cursor-not-allowed data-[served=false]:opacity-60"
+            >
+              <RadioGroupItem id={`${id}-${address.id}`} value={address.id} disabled={!address.price} />
               <span className="min-w-0">
                 <span className="block font-semibold text-ink">
                   {address.label} · {address.district}
                 </span>
                 <span className="block text-[13px] text-muted">
-                  {address.addressLine}
-                  {address.landmark ? `, ${address.landmark}` : ""} · {address.recipientName} · {formatCameroonPhone(address.phone)}
+                  {address.price
+                    ? `${address.addressLine}${address.landmark ? `, ${address.landmark}` : ""} · ${address.recipientName} · ${formatCameroonPhone(address.phone)}`
+                    : t("notServed", { district: address.district })}
                 </span>
+              </span>
+              <span className="font-mono text-[14px] whitespace-nowrap text-ink">
+                {address.price ? (address.price.feeXaf === 0 ? t("free") : format.price(address.price.feeXaf)) : null}
               </span>
             </Label>
           ))}
@@ -485,43 +580,110 @@ function AddressChoice({
           </Label>
         </RadioGroup>
       ) : null}
-      {savedId === "new" || !usable.length ? (
+      {isNew ? (
         <div data-slot="address-form" className="flex flex-col gap-4">
-          <div className="grid gap-4 desktop:grid-cols-2">
-            <Field name="name" label={t("fields.name")} autoComplete="name" maxLength={80} {...form} />
-            <Field name="phone" label={t("fields.phone")} inputMode="tel" autoComplete="tel" maxLength={32} {...form} />
-          </div>
-          {zone.restOfCity ? (
-            <Field name="district" label={t("fields.district")} maxLength={40} {...form} />
-          ) : (
+          {picker ? (
             <div>
               <p id={`${id}-districts`} className="mb-2 text-[13px] text-ink-2">
                 {t("fields.district")}
               </p>
-              <ToggleGroup
-                type="single"
-                value={zone.districts.find((d) => d === draft.district) ?? ""}
-                onValueChange={(district) => onDraft((d) => ({ ...d, district }))}
-                spacing={2}
-                aria-labelledby={`${id}-districts`}
-                className="flex-wrap"
-              >
-                {zone.districts
-                  .filter((district) => zoneServes(zones, zone, zone.city, district))
-                  .map((district) => (
-                    <ToggleGroupItem key={district} value={district} variant="outline" className={chipClass}>
-                      {district}
-                    </ToggleGroupItem>
-                  ))}
-              </ToggleGroup>
-              {errors.district ? <p className="mt-1.5 text-[13px] text-destructive">{errors.district}</p> : null}
+              <DistrictPicker options={options} pick={pick} onPick={onPick} labelledBy={`${id}-districts`} invalid={!!errors.district && !pick} />
+              {errors.district && !pick ? <p className="mt-1.5 text-[13px] text-destructive">{errors.district}</p> : null}
             </div>
-          )}
+          ) : null}
+          {pick.startsWith("rest:") ? <Field name="district" label={picker ? t("fields.otherDistrict") : t("fields.district")} maxLength={40} {...form} /> : null}
+          {price ? (
+            <p data-slot="district-price" className="flex items-baseline justify-between gap-4 rounded-tile bg-mist px-4 py-3 text-[14px] text-ink-2">
+              <span>{tBook(`receive.delays.${price.delay}`)}</span>
+              <span className="font-mono text-ink">{price.feeXaf === 0 ? t("free") : format.price(price.feeXaf)}</span>
+            </p>
+          ) : null}
+          <div className="grid gap-4 desktop:grid-cols-2">
+            <Field name="name" label={t("fields.name")} autoComplete="name" maxLength={80} {...form} />
+            <Field name="phone" label={t("fields.phone")} inputMode="tel" autoComplete="tel" maxLength={32} {...form} />
+          </div>
           <Field name="addressLine" label={t("fields.addressLine")} autoComplete="street-address" maxLength={120} {...form} />
           <Field name="landmark" label={t("fields.landmark")} maxLength={160} {...form} />
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The district combobox (shadcn `Command` in a `Popover`): the shop's named districts with their
+ * delay and fee, sorted by name, then « Autre quartier de <ville> » for each « Reste de » zone.
+ * The search ignores case and accents, as the API does.
+ */
+function DistrictPicker({ options, pick, onPick, labelledBy, invalid }: { options: CheckoutOptions; pick: Pick; onPick: (pick: Pick) => void; labelledBy: string; invalid: boolean }) {
+  const t = useTranslations("checkout");
+  const tBook = useTranslations("book");
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const cityName = (city: string) => t(`cities.${city}`);
+  const format = useFormat();
+  const fee = (feeXaf: number) => (feeXaf === 0 ? t("free") : format.price(feeXaf));
+  const manyCities = gridSpansCities(options.grid);
+  const place = (d: { district: string; city: string }) => (manyCities ? tBook("receive.districtInCity", { district: d.district, city: cityName(d.city) }) : d.district);
+  const named = options.grid.districts.find((d) => namedPick(d.city, d.district) === pick);
+  const rest = options.grid.rests.find((r) => restPick(r.city) === pick);
+  const chosen = named ? place(named) : rest ? t("otherDistrict", { city: cityName(rest.city) }) : "";
+  const choose = (next: Pick) => {
+    onPick(next);
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-labelledby={labelledBy}
+          aria-invalid={invalid || undefined}
+          className="h-12 w-full justify-between rounded-tile border-line bg-surface px-4 text-[15px] font-normal text-ink aria-invalid:border-destructive"
+        >
+          <span className={cn("truncate", !chosen && "text-muted")}>{chosen || t("pickDistrict")}</span>
+          <ChevronDownIcon aria-hidden="true" className="size-4 text-muted" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent id={listId} align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
+        <Command filter={(value, search, keywords) => (districtKey([value, ...(keywords ?? [])].join(" ")).includes(districtKey(search)) ? 1 : 0)}>
+          <CommandInput placeholder={t("searchDistrict")} />
+          <CommandList>
+            <CommandEmpty>{t("noDistrict")}</CommandEmpty>
+            <CommandGroup>
+              {options.grid.districts.map((d) => (
+                <CommandItem key={namedPick(d.city, d.district)} value={namedPick(d.city, d.district)} keywords={[d.district]} data-checked={pick === namedPick(d.city, d.district)} onSelect={choose}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-ink">{place(d)}</span>
+                    <span className="block text-[12.5px] text-muted">{tBook(`receive.delays.${d.delay}`)}</span>
+                  </span>
+                  <span className="font-mono text-ink">{fee(d.feeXaf)}</span>
+                </CommandItem>
+              ))}
+              {options.grid.rests.map((r) => (
+                <CommandItem
+                  key={restPick(r.city)}
+                  value={restPick(r.city)}
+                  keywords={[t("otherDistrict", { city: cityName(r.city) })]}
+                  data-checked={pick === restPick(r.city)}
+                  onSelect={choose}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-ink">{t("otherDistrict", { city: cityName(r.city) })}</span>
+                    <span className="block text-[12.5px] text-muted">{tBook(`receive.delays.${r.delay}`)}</span>
+                  </span>
+                  <span className="font-mono text-ink">{fee(r.feeXaf)}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

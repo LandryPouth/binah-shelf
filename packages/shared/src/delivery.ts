@@ -10,8 +10,6 @@ export const DELIVERY_RULES = {
   /** A zone lists 1–30 districts (or is « Reste de <ville> »), each 1–40 characters. */
   districtsMax: 30,
   districtMax: 40,
-  /** « Serge », « Yango Delivery », « agence de voyage »: 1–60 characters. */
-  carrierNameMax: 60,
   /** The zone's fee, whole CFA francs. */
   feeMin: 0,
   feeMax: 50_000,
@@ -26,10 +24,6 @@ export const DELIVERY_RULES = {
 /** The four delays a zone may promise, in the order the settings list them. */
 export const DELIVERY_DELAYS = ["SAME_DAY", "NEXT_DAY", "WITHIN_48H", "THREE_TO_FOUR_DAYS"] as const;
 export type DeliveryDelay = (typeof DELIVERY_DELAYS)[number];
-
-/** Who delivers: the shop's own deliverer, or a named partner. */
-export const DELIVERY_CARRIERS = ["SELLER", "PARTNER"] as const;
-export type DeliveryCarrier = (typeof DELIVERY_CARRIERS)[number];
 
 /** Monday is 1, Sunday 7 (ISO), as `PickupHours.weekday`. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;

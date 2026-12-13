@@ -180,7 +180,6 @@ describe('new-order email (story 14-05): the shop owner learns of each paid orde
       data: {
         mode: 'SELLER_DELIVERY',
         zoneLabel: 'Bastos, Nlongkak',
-        carrier: 'SELLER',
         district: 'Bastos',
         addressLine: 'Rue 1.234, porte bleue',
         landmark: 'Derrière la pharmacie du Lac',

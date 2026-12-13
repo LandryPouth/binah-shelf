@@ -37,7 +37,6 @@ export { SHOP_NAME_GUARD_CASES, TEXT_GUARD_CASES, type TextGuardReason } from '.
 export { REFERENCE_RULES, isbn13Of } from './references.ts';
 export { STOCK_ALERT_RULES, STOCK_REASONS, STOCK_RULES, STOCK_STATES, stockReasonsFor, type StockReasonKey, type StockState } from './stock.ts';
 export {
-  DELIVERY_CARRIERS,
   DELIVERY_DELAYS,
   DELIVERY_RULES,
   MIDDAY,
@@ -47,11 +46,10 @@ export {
   formatHours,
   pickupSlotLabel,
   tidyDistrict,
-  type DeliveryCarrier,
   type DeliveryDelay,
   type PickupSlot,
 } from './delivery.ts';
-export { ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, ORDER_TAB_NAMES, ORDER_TABS, type OrderStatusName, type OrderTab } from './orders.ts';
+export { HANDOVER_MODES, type HandoverModeName, ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, ORDER_TAB_NAMES, ORDER_TABS, type OrderStatusName, type OrderTab } from './orders.ts';
 export { ERROR_SCRUB_CASES, LOOSE_TEXT_SECRETS, scrubErrorBreadcrumb, scrubErrorEvent, scrubErrorSpan, scrubErrorText } from './error-scrub.ts';
 export { DOUALA_TIME_ZONE, PARCEL_URGENT_MINUTES, acceptCountdown, doualaWeekday, type AcceptCountdown } from './parcels.ts';
 export {

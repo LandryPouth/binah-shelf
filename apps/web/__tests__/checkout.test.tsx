@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 const { CheckoutView } = await import("@/components/checkout/checkout-view");
 const { OrderView } = await import("@/components/cart/order-view");
 const { CartView } = await import("@/components/cart/cart-view");
-const { cartKeyOf, orderBody, zoneServes } = await import("@/lib/checkout");
+const { cartKeyOf, orderBody, priceOf } = await import("@/lib/checkout");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 /** As the browser gets it: only the segment's message groups, so a missing one shows. */
@@ -41,6 +41,10 @@ const urlOf = (input: Parameters<typeof fetch>[0]) => (typeof input === "string"
 const BASTOS = "00000000-0000-4000-8000-0000000000b1";
 const REST = "00000000-0000-4000-8000-0000000000b2";
 const SAVED = "00000000-0000-4000-8000-0000000000a1";
+const SAVED_2 = "00000000-0000-4000-8000-0000000000a2";
+/** The zones a shop saves again (the API replaces them: new ids, review round 1 of 07-08). */
+const BASTOS_NEW = "00000000-0000-4000-8000-0000000000c1";
+const REST_NEW = "00000000-0000-4000-8000-0000000000c2";
 const IMPATIENTES = "00000000-0000-4000-8000-000000000001";
 const PETIT_PAYS = "00000000-0000-4000-8000-000000000002";
 /** The lines the page shows, as « Payer » sends them (review round 2). */
@@ -66,9 +70,16 @@ function copy(listingId: string, title: string, priceXaf: number) {
 
 const options: NonNullable<Checkout["options"]> = {
   zones: [
-    { id: BASTOS, mode: "SELLER_DELIVERY", label: "Bastos, Nlongkak", districts: ["Bastos", "Nlongkak"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
-    { id: REST, mode: "SELLER_PARTNER_DELIVERY", label: "Reste de Yaoundé", districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 },
+    { id: BASTOS, label: "Bastos, Nlongkak", districts: ["Bastos", "Nlongkak"], restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", feeXaf: 1000 },
+    { id: REST, label: "Reste de Yaoundé", districts: [], restOfCity: true, city: "YAOUNDE", delay: "WITHIN_48H", feeXaf: 2000 },
   ],
+  grid: {
+    districts: [
+      { district: "Bastos", city: "YAOUNDE", zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 },
+      { district: "Nlongkak", city: "YAOUNDE", zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 },
+    ],
+    rests: [{ city: "YAOUNDE", zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }],
+  },
   pickup: {
     address: "Rue 1.839, Bastos",
     district: "Bastos",
@@ -124,6 +135,12 @@ const order: Order = {
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */
 const payButton = (total: string) => screen.getAllByRole("button", { name: new RegExp(`^Payer ${total.replace(/ /g, "\\s")}$`) })[0]!;
 const type = (label: string, value: string) => fireEvent.change(screen.getAllByLabelText(label)[0]!, { target: { value } });
+/** Picks a district in the combobox of « Où vous livrer ? » (story 07-08). */
+async function pickDistrict(name: RegExp | string) {
+  fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+const modeRow = (name: RegExp) => screen.getAllByRole("radio", { name })[0]!.closest("label")!;
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -134,15 +151,13 @@ beforeEach(() => {
 });
 
 describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
-  it("delivery: the shop's modes with their fees, a new address with its phone, « Payer 14 000 F » sends the zone and the fee shown, then the order page", async () => {
+  it("delivery: the two modes, a new address with its district first and its phone, « Payer 14 000 F » sends the zone and the fee shown, then the order page", async () => {
     fetchMock.mockResolvedValueOnce(json(201, order));
     const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />);
     expect(screen.getAllByRole("heading", { level: 1 })[0]).toHaveTextContent("Votre commande chez Page 237");
     const modes = screen.getAllByRole("radiogroup", { name: "Comment recevoir vos livres ?" })[0]!;
-    expect(modes).toHaveTextContent("Livraison par la boutique");
-    expect(modes).toHaveTextContent("Bastos, Nlongkak · Demain");
-    expect(modes).toHaveTextContent("Coursier partenaire de la boutique");
-    expect(modes).toHaveTextContent("Partout à Yaoundé · Sous 48 h");
+    expect(within(modes).getAllByRole("radio")).toHaveLength(2);
+    expect(modes).toHaveTextContent("Livraison");
     expect(modes).toHaveTextContent("Retrait à la boutique");
     expect(screen.queryByText(/Payer avec/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Où vous livrer/ })).toBeInTheDocument();
@@ -156,14 +171,15 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     ]);
     const row = (term: string) => within(summary).getByText(term, { selector: "dt" }).nextElementSibling?.textContent?.replace(/\s/g, " ");
     expect(row("Livres")).toBe("13 000 F");
-    expect(row("Livraison par la boutique")).toBe("1 000 F");
-    expect(row("Total à payer")).toBe("14 000 F");
+    expect(row("Livraison")).toBe("dès 1 000 F");
+    expect(row("Total à payer")).toBe("13 000 F");
     expect(screen.getByText(/Vos 2 livres sont réservés 15 minutes à partir du moment où vous payez/)).toBeInTheDocument();
     expect(screen.getByText(/En payant, vous acceptez les conditions de Page 237/)).toBeInTheDocument();
 
+    await pickDistrict(/^Bastos/);
+    expect(row("Total à payer")).toBe("14 000 F");
     type("Nom", "Aïcha N.");
-    type("Téléphone (pour le livreur)", "6 90 12 34 56");
-    fireEvent.click(screen.getAllByRole("radio", { name: "Bastos" })[0]!);
+    type("Téléphone (pour la livraison)", "6 90 12 34 56");
     type("Adresse", "Rue 1.839, portail bleu");
     type("Repère pour trouver la maison", "après la pharmacie");
     await act(async () => fireEvent.click(payButton("14 000 F")));
@@ -209,6 +225,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     const savedList = screen.getAllByRole("radiogroup", { name: "Vos adresses" })[0]!;
     expect(within(savedList).getByRole("radio", { name: /Maison · Bastos/ })).toBeChecked();
     expect(savedList).toHaveTextContent("+237 6 90 12 34 56");
+    expect(savedList).toHaveTextContent("1 000 F");
     expect(screen.queryByLabelText("Adresse")).not.toBeInTheDocument();
     await act(async () => fireEvent.click(payButton("14 000 F")));
     await waitFor(() => expect(push).toHaveBeenCalled());
@@ -222,9 +239,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
 
   it("a phone that is not from Cameroon: « Numéro camerounais attendu (6XX XX XX XX). », nothing sent", async () => {
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    await pickDistrict(/^Bastos/);
     type("Nom", "Aïcha N.");
-    type("Téléphone (pour le livreur)", "12345");
-    fireEvent.click(screen.getAllByRole("radio", { name: "Bastos" })[0]!);
+    type("Téléphone (pour la livraison)", "12345");
     type("Adresse", "Rue 1");
     await act(async () => fireEvent.click(payButton("14 000 F")));
     expect(screen.getAllByText("Numéro camerounais attendu (6XX XX XX XX).").length).toBeGreaterThan(0);
@@ -244,25 +261,122 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("a grid over two cities naming the same district: each line says its city, so two « Akwa » never look alike (review round 3, P3)", async () => {
+    const twoCities = {
+      ...options,
+      grid: {
+        districts: [
+          { district: "Akwa", city: "DOUALA" as const, zoneId: REST, delay: "WITHIN_48H" as const, feeXaf: 3000 },
+          { district: "Akwa", city: "YAOUNDE" as const, zoneId: BASTOS, delay: "NEXT_DAY" as const, feeXaf: 1000 },
+        ],
+        rests: [],
+      },
+    };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: twoCities }} />);
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent?.replace(/\s+/g, " "));
+    expect(names).toEqual([expect.stringMatching(/^Akwa, Douala.*3 000.F$/), expect.stringMatching(/^Akwa, Yaoundé.*1 000.F$/)]);
+    fireEvent.click(screen.getByRole("option", { name: /^Akwa, Douala/ }));
+    expect(screen.getAllByRole("combobox", { name: "Quartier" })[0]).toHaveTextContent("Akwa, Douala");
+  });
+
+  it("a grid over one city: a district reads alone, without its city", async () => {
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+    expect(await screen.findByRole("option", { name: /^Bastos/ })).not.toHaveTextContent("Bastos, Yaoundé");
+  });
+
   it("409 HANDOVER_CHANGED: its code's sentence, the new fee and total show, and the retry keeps the same key", async () => {
-    const changed = { ...options, zones: [{ ...options.zones[0]!, feeXaf: 1500 }, options.zones[1]!] };
+    // The shop saved its prices again: the API replaces the zones, so their ids are new too.
+    const changed = {
+      ...options,
+      zones: [{ ...options.zones[0]!, id: BASTOS_NEW, feeXaf: 1500 }, { ...options.zones[1]!, id: REST_NEW }],
+      grid: { districts: options.grid.districts.map((d) => ({ ...d, zoneId: BASTOS_NEW, feeXaf: 1500 })), rests: options.grid.rests.map((r) => ({ ...r, zoneId: REST_NEW })) },
+    };
     fetchMock
-      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.", details: { options: changed } } }))
+      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "API wording that must never reach the screen", details: { options: changed } } }))
       .mockResolvedValueOnce(json(201, order));
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    await pickDistrict(/^Bastos/);
     type("Nom", "Aïcha N.");
-    type("Téléphone (pour le livreur)", "690123456");
-    fireEvent.click(screen.getAllByRole("radio", { name: "Bastos" })[0]!);
+    type("Téléphone (pour la livraison)", "690123456");
     type("Adresse", "Rue 1");
     await act(async () => fireEvent.click(payButton("14 000 F")));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.errors.HANDOVER_CHANGED));
+    expect(toast.error).not.toHaveBeenCalledWith("API wording that must never reach the screen");
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("complementary")).toHaveTextContent("14 500 F");
 
     await act(async () => fireEvent.click(payButton("14 500 F")));
     await waitFor(() => expect(push).toHaveBeenCalled());
-    expect(bodyOf(1)).toMatchObject({ feeXaf: 1500 });
+    expect(bodyOf(1)).toMatchObject({ zoneId: BASTOS_NEW, feeXaf: 1500 });
     expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);
+  });
+
+  it("409 HANDOVER_CHANGED whose grid drops the picked district: the pick is cleared, « Payer » says « Choisissez votre quartier. » instead of doing nothing (review round 1, P2)", async () => {
+    // Bastos is no longer delivered; Nlongkak and the rest of Yaoundé stay, under new ids.
+    const changed = {
+      ...options,
+      zones: [{ ...options.zones[0]!, id: BASTOS_NEW, label: "Nlongkak", districts: ["Nlongkak"] }, { ...options.zones[1]!, id: REST_NEW }],
+      grid: { districts: [{ ...options.grid.districts[1]!, zoneId: BASTOS_NEW }], rests: [{ ...options.grid.rests[0]!, zoneId: REST_NEW }] },
+    };
+    fetchMock
+      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "Les modes de remise de la boutique ont changé.", details: { options: changed } } }))
+      .mockResolvedValueOnce(json(201, order));
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    await pickDistrict(/^Bastos/);
+    type("Nom", "Aïcha N.");
+    type("Téléphone (pour la livraison)", "690123456");
+    type("Adresse", "Rue 1");
+    await act(async () => fireEvent.click(payButton("14 000 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getAllByRole("combobox", { name: "Quartier" })[0]).toHaveTextContent("Choisissez votre quartier");
+
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    expect(screen.getAllByText("Choisissez votre quartier.").length).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await pickDistrict(/^Nlongkak/);
+    await act(async () => fireEvent.click(payButton("14 000 F")));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(bodyOf(1)).toMatchObject({ zoneId: BASTOS_NEW, feeXaf: 1000, address: { district: "Nlongkak" } });
+  });
+
+  it("409 HANDOVER_CHANGED that stops serving the chosen saved address: the next served one is chosen, « Payer » sends it (review round 1, P2)", async () => {
+    const bastos = { id: SAVED, label: "Maison", recipientName: "Aïcha N.", phone: "+237690123456", city: "YAOUNDE" as const, district: "Bastos", addressLine: "Rue 1.839", landmark: null };
+    const nlongkak = { ...bastos, id: SAVED_2, label: "Bureau", district: "Nlongkak", addressLine: "Rue 2" };
+    const changed = {
+      ...options,
+      zones: [{ ...options.zones[0]!, id: BASTOS_NEW, label: "Nlongkak", districts: ["Nlongkak"] }],
+      grid: { districts: [{ ...options.grid.districts[1]!, zoneId: BASTOS_NEW }], rests: [] },
+    };
+    fetchMock
+      .mockResolvedValueOnce(json(409, { error: { code: "HANDOVER_CHANGED", message: "Les modes de remise de la boutique ont changé.", details: { options: changed } } }))
+      .mockResolvedValueOnce(json(201, order));
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, addresses: [bastos, nlongkak] }} />);
+    const savedList = () => screen.getAllByRole("radiogroup", { name: "Vos adresses" })[0]!;
+    expect(within(savedList()).getByRole("radio", { name: /Maison · Bastos/ })).toBeChecked();
+    await act(async () => fireEvent.click(payButton("14 000 F")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(within(savedList()).getByRole("radio", { name: /Maison · Bastos/ })).toBeDisabled();
+    expect(within(savedList()).getByRole("radio", { name: /Bureau · Nlongkak/ })).toBeChecked();
+
+    await act(async () => fireEvent.click(payButton("14 000 F")));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(bodyOf(1)).toMatchObject({ zoneId: BASTOS_NEW, feeXaf: 1000, addressId: SAVED_2 });
+  });
+
+  it("saved addresses the shop serves come before those it does not, whatever their order (review round 1, P3)", () => {
+    const odza = { id: SAVED, label: "Maison", recipientName: "Aïcha N.", phone: "+237690123456", city: "YAOUNDE" as const, district: "Odza", addressLine: "Rue 3", landmark: null };
+    const bastos = { ...odza, id: SAVED_2, label: "Bureau", district: "Bastos", addressLine: "Rue 1" };
+    const named = { ...options, zones: [options.zones[0]!], grid: { districts: options.grid.districts, rests: [] } };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: named, addresses: [odza, bastos] }} />);
+    const savedList = screen.getAllByRole("radiogroup", { name: "Vos adresses" })[0]!;
+    expect(within(savedList).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label") ?? radio.closest("label")?.textContent ?? "")).toEqual([
+      expect.stringMatching(/Bureau · Bastos/),
+      expect.stringMatching(/Maison · Odza/),
+      expect.stringMatching(/Nouvelle adresse/),
+    ]);
   });
 
   it("a lost answer (503): an error toast, and « Payer » again sends the same key, so the API answers with the one order (moved from the cart, story 07-01)", async () => {
@@ -353,30 +467,102 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(rows[0]).not.toHaveTextContent("Plus en stock");
   });
 
-  it("« Reste de Yaoundé »: a free district field, not chips; « Payer » sends the district typed (review round 2)", async () => {
+  it("two modes; picking a district shows its fee and the total at once; « Autre quartier » gives the rest-of-city fee", async () => {
     fetchMock.mockResolvedValueOnce(json(201, order));
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
-    fireEvent.click(screen.getAllByRole("radio", { name: /Coursier partenaire de la boutique/ })[0]!);
-    expect(screen.queryByRole("radio", { name: "Bastos" })).not.toBeInTheDocument();
+    const modes = screen.getAllByRole("radiogroup", { name: "Comment recevoir vos livres ?" })[0]!;
+    expect(within(modes).getAllByRole("radio").map((radio) => radio.closest("label")!.textContent?.replace(/\s/g, " "))).toEqual([
+      expect.stringMatching(/^Livraison.*dès 1 000 F$/),
+      expect.stringMatching(/^Retrait à la boutique.*Gratuit$/),
+    ]);
+    const summary = screen.getByRole("complementary");
+    const row = (term: string) => within(summary).getByText(term, { selector: "dt" }).nextElementSibling?.textContent?.replace(/\s/g, " ");
+
+    // « Nlongkak »: its fee in the row and the summary before any other field is filled.
+    fireEvent.click(screen.getAllByRole("combobox", { name: "Quartier" })[0]!);
+    const list = await screen.findByRole("listbox");
+    expect(within(list).getAllByRole("option").map((option) => option.textContent?.replace(/\s/g, " "))).toEqual([
+      expect.stringMatching(/^Bastos.*Demain.*1 000 F$/),
+      expect.stringMatching(/^Nlongkak.*Demain.*1 000 F$/),
+      expect.stringMatching(/^Autre quartier de Yaoundé.*Sous 48 h.*2 000 F$/),
+    ]);
+    fireEvent.click(within(list).getByRole("option", { name: /^Nlongkak/ }));
+    expect(modeRow(/^Livraison/).textContent?.replace(/\s/g, " ")).toMatch(/1 000 F$/);
+    expect(row("Livraison")).toBe("1 000 F");
+    expect(row("Total à payer")).toBe("14 000 F");
+
+    // « Autre quartier de Yaoundé » and « Mvog-Mbi »: the rest-of-city fee.
+    await pickDistrict(/^Autre quartier de Yaoundé/);
+    type("Votre quartier", "Mvog-Mbi");
+    expect(row("Livraison")).toBe("2 000 F");
+    expect(row("Total à payer")).toBe("15 000 F");
     type("Nom", "Aïcha N.");
-    type("Téléphone (pour le livreur)", "690123456");
-    type("Quartier", "Mvog-Mbi");
+    type("Téléphone (pour la livraison)", "690123456");
     type("Adresse", "Rue 2");
     await act(async () => fireEvent.click(payButton("15 000 F")));
     await waitFor(() => expect(push).toHaveBeenCalled());
-    expect(bodyOf(0)).toMatchObject({ mode: "SELLER_PARTNER_DELIVERY", zoneId: REST, feeXaf: 2000, address: { district: "Mvog-Mbi", addressLine: "Rue 2" } });
+    expect(bodyOf(0)).toMatchObject({ mode: "SELLER_DELIVERY", zoneId: REST, feeXaf: 2000, address: { district: "Mvog-Mbi", addressLine: "Rue 2" } });
   });
 
-  it("« Reste de Yaoundé » refuses a district another zone delivers: « Ce quartier n’est pas livré par ce mode. », nothing sent", async () => {
+  it("« Autre quartier » with a district a zone names: that zone's price (one district, one price), sent with its zone", async () => {
+    fetchMock.mockResolvedValueOnce(json(201, order));
     renderSegment("checkout", <CheckoutView checkout={checkout} />);
-    fireEvent.click(screen.getAllByRole("radio", { name: /Coursier partenaire de la boutique/ })[0]!);
+    await pickDistrict(/^Autre quartier de Yaoundé/);
+    type("Votre quartier", "bastos");
+    expect(within(screen.getByRole("complementary")).getByText("Livraison", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^1\s000\sF$/);
     type("Nom", "Aïcha N.");
-    type("Téléphone (pour le livreur)", "690123456");
-    type("Quartier", "bastos");
+    type("Téléphone (pour la livraison)", "690123456");
     type("Adresse", "Rue 2");
-    await act(async () => fireEvent.click(payButton("15 000 F")));
-    expect(screen.getAllByText("Ce quartier n’est pas livré par ce mode.").length).toBeGreaterThan(0);
+    await act(async () => fireEvent.click(payButton("14 000 F")));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(bodyOf(0)).toMatchObject({ mode: "SELLER_DELIVERY", zoneId: BASTOS, feeXaf: 1000, address: { district: "bastos" } });
+  });
+
+  it("no district picked: « Choisissez votre quartier. », nothing sent", async () => {
+    renderSegment("checkout", <CheckoutView checkout={checkout} />);
+    type("Nom", "Aïcha N.");
+    type("Téléphone (pour la livraison)", "690123456");
+    type("Adresse", "Rue 2");
+    await act(async () => fireEvent.click(payButton("13 000 F")));
+    expect(screen.getAllByText("Choisissez votre quartier.").length).toBeGreaterThan(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a shop whose only zone is « Reste de Yaoundé »: no combobox, the free district field gives its fee", () => {
+    const only = { ...options, zones: [options.zones[1]!], grid: { districts: [], rests: options.grid.rests } };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: only }} />);
+    expect(screen.queryByRole("combobox", { name: "Quartier" })).not.toBeInTheDocument();
+    type("Quartier", "Mvog-Mbi");
+    expect(within(screen.getByRole("complementary")).getByText("Livraison", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^2\s000\sF$/);
+  });
+
+  it("a saved address the shop does not serve is shown, not selectable; pickup stays", () => {
+    const odza = { id: SAVED, label: "Maison", recipientName: "Aïcha N.", phone: "+237690123456", city: "YAOUNDE" as const, district: "Odza", addressLine: "Rue 3", landmark: null };
+    const named = { ...options, zones: [options.zones[0]!], grid: { districts: options.grid.districts, rests: [] } };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: named, addresses: [odza] }} />);
+    const savedList = screen.getAllByRole("radiogroup", { name: "Vos adresses" })[0]!;
+    const radio = within(savedList).getByRole("radio", { name: /Maison · Odza/ });
+    expect(radio).toBeDisabled();
+    expect(radio).not.toBeChecked();
+    expect(savedList).toHaveTextContent("La boutique ne livre pas à Odza");
+    expect(within(savedList).getByRole("radio", { name: "+ Nouvelle adresse" })).toBeChecked();
+    expect(screen.getAllByRole("radio", { name: /Retrait à la boutique/ })[0]).toBeEnabled();
+  });
+
+  it("a district delivered for nothing: the row says « gratuite selon le quartier », then « Gratuit » once picked, never « 0 F » (review round 1, P3)", async () => {
+    const free = { ...options, zones: [{ ...options.zones[0]!, feeXaf: 0 }, options.zones[1]!], grid: { ...options.grid, districts: options.grid.districts.map((d) => ({ ...d, feeXaf: 0 })) } };
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: free }} />);
+    expect(modeRow(/^Livraison/).textContent).toMatch(/gratuite selon le quartier$/);
+    await pickDistrict(/^Bastos/);
+    expect(modeRow(/^Livraison/).textContent).toMatch(/Gratuit$/);
+    expect(document.body.textContent).not.toMatch(/\b0\sF/);
+  });
+
+  it("a shop with no zone: only « Retrait à la boutique »", () => {
+    renderSegment("checkout", <CheckoutView checkout={{ ...checkout, options: { ...options, zones: [], grid: { districts: [], rests: [] } } }} />);
+    const modes = screen.getAllByRole("radiogroup", { name: "Comment recevoir vos livres ?" })[0]!;
+    expect(within(modes).getAllByRole("radio")).toHaveLength(1);
+    expect(within(modes).getByRole("radio", { name: /Retrait à la boutique/ })).toBeChecked();
   });
 
   it("the shop paused while the page was open (409 SHOP_PAUSED): its code's sentence (story 12-02), the page reloads, and its options as they are now hide « Payer » (review round 2)", async () => {
@@ -413,7 +599,7 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Commander");
     expect(header).toHaveTextContent("Chez Page 237 · 2 livres");
     const rows = phone.find((el) => el.querySelector("button") && el.textContent?.includes("Recevoir"))!;
-    expect(within(rows).getByRole("button", { name: /Recevoir.*Livraison par la boutique.*1\s000\sF/ })).toBeInTheDocument();
+    expect(within(rows).getByRole("button", { name: /Recevoir.*Livraison.*1\s000\sF/ })).toBeInTheDocument();
     expect(within(rows).getByRole("button", { name: /Adresse.*Bastos, Rue 1\.839.*Aïcha N\./ })).toBeInTheDocument();
     expect(phone.some((el) => el.textContent === "Vos livres sont réservés 15 min pendant le paiement. L’argent n’est versé à la boutique qu’après la remise du colis.")).toBe(true);
     expect(screen.queryByText(/Payer avec/)).not.toBeInTheDocument();
@@ -425,7 +611,10 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     // « Recevoir » opens the modes' drawer; « Adresse » the saved addresses with « + Nouvelle adresse ».
     fireEvent.click(within(rows).getByRole("button", { name: /Recevoir/ }));
     const modes = await screen.findByRole("dialog", { name: "Recevoir" });
-    expect(within(modes).getByRole("radiogroup", { name: "Comment recevoir vos livres ?" })).toHaveTextContent("Retrait à la boutique");
+    const inDrawer = within(modes).getByRole("radiogroup", { name: "Comment recevoir vos livres ?" });
+    expect(within(inDrawer).getAllByRole("radio")).toHaveLength(2);
+    expect(inDrawer).toHaveTextContent("Livraison");
+    expect(inDrawer).toHaveTextContent("Retrait à la boutique");
     unmount();
     const again = renderSegment("checkout", view);
     const rowsAgain = [...again.container.querySelectorAll<HTMLElement>(".desktop\\:hidden")].find((el) => el.querySelector("button") && el.textContent?.includes("Recevoir"))!;
@@ -457,17 +646,17 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(summary).toHaveTextContent("Repère : après la pharmacie");
   });
 
-  it("the rules the page shares with the API: a « reste de la ville » zone never serves a district another zone names; the body carries the fee and the books total shown", () => {
-    expect(zoneServes(options.zones, options.zones[1]!, "YAOUNDE", "bastos")).toBe(false);
-    expect(zoneServes(options.zones, options.zones[1]!, "YAOUNDE", "Mvog-Mbi")).toBe(true);
-    expect(zoneServes(options.zones, options.zones[0]!, "YAOUNDE", "Étoa")).toBe(false);
-    expect(orderBody(options, { mode: { kind: "zone", zoneId: REST }, addressId: SAVED }, "k", { booksXaf: 13_000, cartKey: SHOWN_KEY })).toEqual({
+  it("the rules the page shares with the API: a district's price is its named zone's, accents and case ignored, else the city's rest; the body carries the fee and the books total shown", () => {
+    expect(priceOf(options, "YAOUNDE", "nlongkak")).toEqual({ zoneId: BASTOS, delay: "NEXT_DAY", feeXaf: 1000 });
+    expect(priceOf(options, "YAOUNDE", "Mvog-Mbi")).toEqual({ zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 });
+    expect(priceOf(options, "DOUALA", "Akwa")).toBeNull();
+    expect(orderBody({ mode: { kind: "delivery" }, price: { zoneId: REST, delay: "WITHIN_48H", feeXaf: 2000 }, addressId: SAVED }, "k", { booksXaf: 13_000, cartKey: SHOWN_KEY })).toEqual({
       idempotencyKey: "k",
       feeXaf: 2000,
       booksXaf: 13_000,
       cartKey: SHOWN_KEY,
       acceptTerms: true,
-      mode: "SELLER_PARTNER_DELIVERY",
+      mode: "SELLER_DELIVERY",
       zoneId: REST,
       addressId: SAVED,
     });
@@ -482,7 +671,7 @@ describe("/en/checkout and the order page in English (story 12-03, criterion 1)"
 
   it("each zone renders without French markers: slots built from their fields, prices in FCFA", () => {
     const { onError } = renderSegment("checkout", <CheckoutView checkout={checkout} />, "en");
-    fireEvent.click(screen.getAllByRole("radio", { name: /Pickup at the bookshop/ })[0]!);
+    fireEvent.click(screen.getAllByRole("radio", { name: /Pickup at the shop/ })[0]!);
     expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 09:00 – 12:00" })[0]).toBeInTheDocument();
     expect(screen.getAllByRole("radio", { name: "Saturday 12 Dec · 12:00 – 19:00" })[0]).toBeInTheDocument();
     const summary = screen.getByRole("complementary");

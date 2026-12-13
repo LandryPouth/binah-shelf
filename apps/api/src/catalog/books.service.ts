@@ -13,7 +13,7 @@ import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
-const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
+const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
 
 /** An edition of the work, as the page reads it. */
 type Edition = {

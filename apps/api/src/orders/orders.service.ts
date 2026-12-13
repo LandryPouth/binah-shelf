@@ -95,8 +95,8 @@ const ORDER_SELECT = {
  */
 export type OrderChoice = { booksXaf: number; cartKey: string } & (
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
+  | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
+  | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
 );
 
 /** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
@@ -344,7 +344,7 @@ export class OrdersService {
       totalXaf: row.totalXaf,
       holdExpiresAt: row.holdExpiresAt,
       createdAt: row.createdAt,
-      // The reader's own order: their recipient and address, never the carrier's name.
+      // The reader's own order: their recipient and address.
       handover: row.termsAcceptedAt
         ? {
             zoneLabel: row.zoneLabel,

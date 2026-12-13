@@ -94,18 +94,17 @@
     "receive": {
       "label": "Recevoir",
       "deliveryAndPickup": "Livraison dès {fee} · Retrait gratuit",
+      "deliveryFreeAndPickup": "Livraison gratuite selon le quartier · Retrait gratuit",
       "pickupOnly": "Retrait à la boutique",
       "paused": "Commandes en pause jusqu’au {date}",
       "title": "Recevoir le livre",
       "description": "Les modes de {shop}. Vous choisissez au paiement.",
-      "pickupTitle": "Retrait en boutique",
+      "pickupTitle": "Retrait à la boutique",
       "free": "Gratuit",
-      "zoneTitle": "Livraison à {place}",
-      "restOf": "Reste de {city}",
-      "carriers": {
-        "SELLER": "par le livreur de la boutique",
-        "PARTNER": "coursier partenaire"
-      },
+      "deliveryTitle": "Livraison",
+      "otherDistricts": "Autres quartiers de {city}",
+      "allDistricts": "Tous les quartiers de {city}",
+      "districtInCity": "{district}, {city}",
       "open": "Voir les modes de réception chez {shop}",
       "delays": {
         "SAME_DAY": "Aujourd’hui",
@@ -1277,7 +1276,7 @@
       },
       "hand": {
         "title": "Remettez",
-        "body": "Votre livreur, un coursier partenaire ou le retrait chez vous. Le lecteur vérifie et donne son code."
+        "body": "Vous livrez vous-même ou le lecteur passe à la boutique. Le lecteur vérifie et donne son code."
       },
       "cash": {
         "title": "Encaissez",
@@ -1304,7 +1303,7 @@
         "delivery": {
           "subject": "Livraison",
           "us": "Génère le code, suit chaque colis",
-          "you": "Choisissez vos zones, vos tarifs, votre livreur"
+          "you": "Fixez votre prix de livraison pour chaque quartier"
         },
         "disputes": {
           "subject": "Litiges",
@@ -1547,7 +1546,7 @@
     "delivery": {
       "title": "Remise",
       "soon": "à venir",
-      "description": "Livraison par la boutique, coursier partenaire ou retrait en boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
+      "description": "Vous livrez vous-même ou le lecteur passe à la boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
     },
     "publish": "Publier sur ma vitrine",
     "draft": "Garder en brouillon",
@@ -1841,46 +1840,35 @@
       "action": "Voir ma demande"
     },
     "zones": {
-      "title": "Où vous livrez",
-      "hint": "Le client voit le tarif de son quartier avant de payer. Les frais vous sont reversés en entier.",
-      "empty": "Aucune zone pour l’instant : vos lecteurs ne peuvent que venir chercher leurs livres.",
-      "add": "+ Ajouter une zone",
-      "edit": "Modifier la zone {title}",
-      "carriers": {
-        "SELLER": "votre livreur · {name}",
-        "PARTNER": "coursier partenaire · {name}"
-      },
+      "title": "Vos prix de livraison par quartier",
+      "hint": "Le client voit le prix de son quartier dès qu’il le choisit. Vous livrez vous-même ; les frais vous sont reversés en entier.",
+      "empty": "Aucun prix de livraison pour l’instant : vos lecteurs ne peuvent que venir chercher leurs livres.",
+      "add": "+ Ajouter un prix",
+      "edit": "Modifier le prix {title}",
       "restOf": "Reste de {city}"
     },
     "zone": {
-      "addTitle": "Ajouter une zone",
-      "editTitle": "Modifier la zone",
-      "description": "Un tarif par zone : le lecteur le voit avant de payer.",
+      "addTitle": "Ajouter un prix",
+      "editTitle": "Modifier le prix",
+      "description": "Un prix pour un ou plusieurs quartiers : le lecteur le voit dès qu’il choisit son quartier. Vous livrez vous-même.",
       "where": "Où",
       "districts": "Quartiers",
       "districtsHint": "Séparés par des virgules : Bastos, Nlongkak, Etoa-Meki",
       "restOfCity": "Tout le reste de la ville",
       "city": "Ville",
-      "carrier": "Qui livre",
-      "carrierSeller": "Votre livreur",
-      "carrierPartner": "Un coursier partenaire",
-      "carrierName": "Son nom",
-      "carrierNameHint": "Serge, Yango Delivery, agence de voyage…",
       "delay": "Délai",
       "fee": "Frais de livraison (F)",
-      "save": "Enregistrer la zone",
-      "delete": "Supprimer la zone",
+      "save": "Enregistrer le prix",
+      "delete": "Supprimer ce prix",
       "cancel": "Annuler",
       "errors": {
         "districtsMissing": "Indiquez au moins un quartier, ou choisissez « Tout le reste de la ville ».",
         "districtsTooMany": "30 quartiers au plus par zone.",
         "districtLong": "Un quartier tient en 40 caractères.",
         "districtTwice": "Ce quartier est déjà dans une zone : un quartier n’a qu’un tarif.",
-        "carrierMissing": "Indiquez qui livre.",
-        "carrierLong": "60 caractères au plus.",
         "fee": "Un montant entre 0 et 50 000 F, sans centimes."
       },
-      "full": "12 zones au plus."
+      "full": "12 prix au plus."
     },
     "pickup": {
       "title": "Retrait en boutique",
@@ -2023,7 +2011,6 @@
     "handover": "Remise",
     "modes": {
       "SELLER_DELIVERY": "Livraison",
-      "SELLER_PARTNER_DELIVERY": "Livraison",
       "CUSTOMER_PICKUP": "Retrait à la boutique"
     },
     "deliveryTo": "{zone} · {delay}",
@@ -2146,12 +2133,18 @@
     "where": "Où vous livrer ?",
     "when": "Quand passez-vous ?",
     "modes": {
-      "SELLER_DELIVERY": "Livraison par la boutique",
-      "SELLER_PARTNER_DELIVERY": "Coursier partenaire de la boutique",
+      "SELLER_DELIVERY": "Livraison",
       "CUSTOMER_PICKUP": "Retrait à la boutique"
     },
-    "zoneHint": "{place} · {delay}",
-    "restOf": "Partout à {city}",
+    "from": "dès {fee}",
+    "fromFree": "gratuite selon le quartier",
+    "deliveryHint": "Le prix dépend de votre quartier",
+    "districtHint": "{district} · {delay}",
+    "otherDistrict": "Autre quartier de {city}",
+    "pickDistrict": "Choisissez votre quartier",
+    "searchDistrict": "Chercher un quartier",
+    "noDistrict": "Aucun quartier de ce nom : choisissez « Autre quartier ».",
+    "notServed": "La boutique ne livre pas à {district}",
     "cities": {
       "YAOUNDE": "Yaoundé",
       "DOUALA": "Douala",
@@ -2165,12 +2158,13 @@
     "free": "Gratuit",
     "fields": {
       "name": "Nom",
-      "phone": "Téléphone (pour le livreur)",
+      "phone": "Téléphone (pour la livraison)",
       "pickupPhone": "Téléphone",
       "district": "Quartier",
       "addressLine": "Adresse",
       "landmark": "Repère pour trouver la maison",
-      "slots": "Les prochains créneaux"
+      "slots": "Les prochains créneaux",
+      "otherDistrict": "Votre quartier"
     },
     "saved": "Vos adresses",
     "newAddress": "+ Nouvelle adresse",
@@ -2196,7 +2190,7 @@
     "errors": {
       "required": "À remplir.",
       "phone": "Numéro camerounais attendu (6XX XX XX XX).",
-      "district": "Ce quartier n’est pas livré par ce mode.",
+      "district": "Choisissez votre quartier.",
       "slot": "Choisissez un créneau.",
       "failed": "La commande n’a pas pu être créée. Vérifiez votre connexion, puis réessayez."
     },
@@ -2233,9 +2227,8 @@
       "empty": "Rien ici pour l’instant."
     },
     "modes": {
-      "CUSTOMER_PICKUP": "Retrait en boutique",
-      "SELLER_DELIVERY": "Livraison boutique",
-      "SELLER_PARTNER_DELIVERY": "Coursier partenaire"
+      "CUSTOMER_PICKUP": "Retrait à la boutique",
+      "SELLER_DELIVERY": "Livraison"
     },
     "due": {
       "leftHours": "Il reste {hours} h {minutes}",

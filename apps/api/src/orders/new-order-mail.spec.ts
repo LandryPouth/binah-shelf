@@ -48,9 +48,17 @@ describe('newOrderMail (story 14-05)', () => {
     expect(newOrderMail(late, 'en', ENV).line).toContain('to accept by 9:15 tomorrow.');
   });
 
-  it('a delivery names its district and the courier, nothing else of the buyer', () => {
+  it('delivery line says « Livraison », never a courier', () => {
+    for (const locale of ['fr', 'en'] as const) {
+      const mail = newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: 'Bastos' }), locale, ENV);
+      expect(mail.line).toContain(locale === 'fr' ? 'Livraison à Bastos.' : 'Delivery to Bastos.');
+      expect(Object.values(mail).join('\n')).not.toMatch(/coursier|courier|partenaire|partner|livreur/i);
+    }
+  });
+
+  it('a delivery names its district, nothing else of the buyer', () => {
     expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: 'Bastos' }), 'fr', ENV).line).toContain('Livraison à Bastos.');
-    expect(newOrderMail(facts({ mode: 'SELLER_PARTNER_DELIVERY', district: 'Bastos' }), 'en', ENV).line).toContain('Delivery by courier to Bastos.');
+    expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: 'Bastos' }), 'en', ENV).line).toContain('Delivery to Bastos.');
     expect(newOrderMail(facts({ mode: 'SELLER_DELIVERY', district: null }), 'fr', ENV).line).toContain('. Livraison. Total');
   });
 });
