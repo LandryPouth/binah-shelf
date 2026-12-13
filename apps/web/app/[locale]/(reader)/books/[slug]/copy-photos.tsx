@@ -14,7 +14,9 @@ import { type ReactNode, useState } from "react";
  * computer, story 04-09): one shown large, with « 1/3 » and, on a computer, the row of its
  * photos in order (« Photos de l'exemplaire ») to show another: plain buttons in a labelled
  * fieldset, the shown one `aria-pressed` (a tablist would promise arrow keys and a tab panel).
- * Without photo, the generated cover. `children`: what sits on the stand.
+ * Without photo, the generated cover. `children`: what sits on the stand. Story 15-02: the photos
+ * come main photo first; one photo is shown alone (no count, no row); the row of 2 to 6 scrolls
+ * sideways (`ScrollArea`) and never reserves room for photos that do not exist.
  */
 export function CopyStand({
   title,
@@ -50,49 +52,62 @@ export function CopyStand({
         ) : null}
       </div>
       {photos.length > 1 ? (
-        <FieldSet aria-label={t("label")} className="m-0 mt-3.5 hidden min-w-0 flex-row gap-2.5 border-0 p-0 desktop:flex">
-          {photos.map((photo, index) => (
-            <Button
-              variant="bare"
-              key={photo}
-              type="button"
-              aria-pressed={index === shown}
-              aria-label={t("show", { n: index + 1, total: photos.length })}
-              onClick={() => setShown(index)}
-              className={cn("w-[76px] shrink-0 overflow-hidden rounded-tile", index === shown && "ring-2 ring-ink", focusRing)}
-            >
-              {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
-              {/* oxlint-disable-next-line nextjs/no-img-element */}
-              <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
-            </Button>
-          ))}
-        </FieldSet>
+        <ScrollArea orientation="horizontal" data-part="copy-thumbnails" className="mt-3.5 hidden desktop:block">
+          <FieldSet aria-label={t("label")} className="m-0 flex min-w-0 flex-row gap-2.5 border-0 p-0 pb-2.5">
+            {photos.map((photo, index) => (
+              <Button
+                variant="bare"
+                key={photo}
+                type="button"
+                aria-pressed={index === shown}
+                aria-label={t("show", { n: index + 1, total: photos.length })}
+                onClick={() => setShown(index)}
+                className={cn("w-[76px] shrink-0 overflow-hidden rounded-tile", index === shown && "ring-2 ring-ink", focusRing)}
+              >
+                {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
+                {/* oxlint-disable-next-line nextjs/no-img-element */}
+                <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
+              </Button>
+            ))}
+          </FieldSet>
+        </ScrollArea>
       ) : null}
     </>
   );
 }
 
-/** « L'exemplaire » on a phone (its drawer): the copy's photos in order, the main one first. */
+/**
+ * « L'exemplaire » on a phone (its drawer): the main photo large (story 15-02: the API sends it
+ * first), then the others as thumbnails that scroll sideways (swipe); one photo alone, no strip.
+ */
 export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
   const t = useTranslations("book.copyPhotos");
   if (photos.length === 0) return null;
+  const [main, ...others] = photos as [string, ...string[]];
+  const label = (index: number) => (photos.length > 1 ? `${alt} (${t("count", { n: index + 1, total: photos.length })})` : alt);
   return (
-    <ScrollArea orientation="horizontal" className="mb-4">
-      <ol aria-label={t("label")} className="flex gap-2.5">
-        {photos.map((photo, index) => (
-          <li key={photo} className="w-[96px] shrink-0">
-            {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
-            {/* oxlint-disable-next-line nextjs/no-img-element */}
-            <img
-              src={photo}
-              alt={`${alt} (${t("count", { n: index + 1, total: photos.length })})`}
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="aspect-[3/4] w-full rounded-tile bg-mist object-cover"
-            />
-          </li>
-        ))}
-      </ol>
-    </ScrollArea>
+    <div className="mb-4" data-slot="copy-photo-list">
+      {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
+      {/* oxlint-disable-next-line nextjs/no-img-element */}
+      <img
+        src={main}
+        alt={label(0)}
+        data-slot="copy-photo-main"
+        referrerPolicy="no-referrer"
+        className="aspect-[3/4] w-full max-w-[320px] rounded-tile bg-mist object-cover"
+      />
+      {others.length ? (
+        <ScrollArea orientation="horizontal" data-part="copy-thumbnails" className="mt-2.5">
+          <ol aria-label={t("label")} className="flex gap-2.5 pb-2.5">
+            {others.map((photo, index) => (
+              <li key={photo} className="w-[76px] shrink-0">
+                {/* oxlint-disable-next-line nextjs/no-img-element */}
+                <img src={photo} alt={label(index + 1)} loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full rounded-tile bg-mist object-cover" />
+              </li>
+            ))}
+          </ol>
+        </ScrollArea>
+      ) : null}
+    </div>
   );
 }

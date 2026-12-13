@@ -11,7 +11,12 @@ describe('the main photo choice (story 15-02)', () => {
 
   it('a chosen photo not among them: 400 MAIN_PHOTO_NOT_IN_PHOTOS', () => {
     for (const run of [() => mainChoice(ids, 'z'), () => mainChoice([], 'a')])
-      expect(run).toThrow(expect.objectContaining({ code: 'MAIN_PHOTO_NOT_IN_PHOTOS', status: 400 }) as unknown as ApiError);
+      expect(run).toThrow(
+        expect.objectContaining({
+          code: 'MAIN_PHOTO_NOT_IN_PHOTOS',
+          status: 400,
+        }) as unknown as ApiError,
+      );
   });
 
   it('null clears the choice', () => {

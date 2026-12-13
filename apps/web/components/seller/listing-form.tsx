@@ -118,7 +118,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
   const [round, setRound] = useState(0);
-  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null });
+  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null, mainUploadId: null });
   const photosChanged = useCallback((next: PhotosState) => {
     setPhotos(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
@@ -157,7 +157,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids);
+    const outcome = await createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids, photos.mainUploadId);
     setPending(null);
     if (outcome.ok) {
       const { listing } = outcome;

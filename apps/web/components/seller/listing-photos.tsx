@@ -1,8 +1,10 @@
 "use client";
 
 import { PHOTO_RULES } from "@binah/shared";
+import { Badge } from "@binah/ui/components/badge";
 import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
+import { Toggle } from "@binah/ui/components/toggle";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -11,9 +13,10 @@ import { discardPhoto, PHOTO_ACCEPT, type PhotoError, uploadPhoto } from "@/lib/
 
 /**
  * What the form needs of the photos: the ready ones in order, whether one is still on its way or
- * failed (both stop the send), and the main one's preview: the first ready one, as readers will see.
+ * failed (both stop the send), the seller's « Photo principale » (story 15-02: `mainUploadId`, null
+ * for no choice) and the main one's preview as readers will see it: the chosen one, else the first ready one.
  */
-export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null };
+export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null };
 
 type Item = {
   key: string;
@@ -45,7 +48,9 @@ const roundButton = cn(
  * Section 03 « Photos de l'exemplaire » (story 04-03, boards Vendeur-ajout and Vendeur-ajout-mobile):
  * four guided places (Couverture, Dos, Défaut, + Tranche) with the dashed framing guide, then free
  * ones up to six; each photo goes straight to Cloudinary as soon as it is picked, with its progress
- * or why it failed; reorder (the first is the main one), remove. The picker offers the phone's
+ * or why it failed; reorder, remove, and « Photo principale » (story 15-02): one photo at a time,
+ * with the « Principale » badge; with no choice, the first wears it muted, as the fallback. Order and
+ * choice are independent: moving a photo never changes which one is main; removing the main one clears it. The picker offers the phone's
  * camera (no `capture`: the gallery stays offered too). A file the API would refuse is said before
  * sending; the API decides. The board's « Peu importe le fond : Binah Shelf l'harmonise » and
  * « on l'a éclaircie automatiquement » are not said: nothing does it (decided by the human on 02/12/2026).
@@ -65,13 +70,15 @@ export function ListingPhotos({
   onChange: (state: PhotosState) => void;
   error?: string;
   attempt: number;
-  /** The copy's photos in order (`MyListing.photos`). */
-  initial?: Array<{ id: string; url: string }>;
+  /** The copy's photos in order (`MyListing.photos`), the seller's main one marked `isMain`. */
+  initial?: Array<{ id: string; url: string; isMain?: boolean }>;
 }) {
   const t = useTranslations("listingPhotos");
   const [items, setItems] = useState<Item[]>(() =>
     initial.map((photo) => ({ key: photo.id, preview: photo.url, attached: true, status: "ready", progress: 1, uploadId: photo.id })),
   );
+  /** The chosen main photo's key (an attached photo's key is its upload id); null: no choice, the first is main. */
+  const [mainKey, setMainKey] = useState<string | null>(() => initial.find((photo) => photo.isMain)?.id ?? null);
   const [full, setFull] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
@@ -88,13 +95,15 @@ export function ListingPhotos({
   }, [items]);
 
   useEffect(() => {
+    const chosen = items.find((item) => item.key === mainKey && item.status === "ready" && item.uploadId);
     onChange({
       ids: items.flatMap((item) => (item.status === "ready" && item.uploadId ? [item.uploadId] : [])),
       busy: items.some((item) => item.status === "uploading"),
       failed: items.some((item) => item.status === "failed"),
-      main: items.find((item) => item.status === "ready")?.preview ?? null,
+      main: (chosen ?? items.find((item) => item.status === "ready"))?.preview ?? null,
+      mainUploadId: chosen?.uploadId ?? null,
     });
-  }, [items, onChange]);
+  }, [items, mainKey, onChange]);
 
   // Previews are freed with the section (the form starts again after a send).
   useEffect(() => () => live.current.forEach((item) => item.file && URL.revokeObjectURL(item.preview)), []);
@@ -133,6 +142,8 @@ export function ListingPhotos({
     removed.current.add(item.key);
     if (item.file) URL.revokeObjectURL(item.preview);
     if (item.uploadId && !item.attached) void discardPhoto(item.uploadId);
+    // The main photo removed: no choice left, the first photo is the fallback (never another one promoted).
+    if (item.key === mainKey) setMainKey(null);
     setFull(false);
     setItems((current) => current.filter((other) => other.key !== item.key));
   };
@@ -149,6 +160,9 @@ export function ListingPhotos({
     });
   };
 
+  /** Which photo wears « Principale »: the chosen one, else the first (the fallback, muted). */
+  const chosenIndex = items.findIndex((item) => item.key === mainKey);
+  const mainIndex = chosenIndex >= 0 ? chosenIndex : items.length ? 0 : -1;
   const slotName = (index: number) => (index < GUIDES ? t(`guides.${index as 0 | 1 | 2 | 3}`) : t("extra", { n: index + 1 }));
   const empties = Math.min(PHOTO_RULES.max, Math.max(GUIDES, items.length + 1)) - items.length;
   const errorId = `${id}-photos-error`;
@@ -156,6 +170,7 @@ export function ListingPhotos({
   return (
     <div className="mt-2.5">
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
+      <p className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
       {available ? (
         <>
           <Input
@@ -205,6 +220,27 @@ export function ListingPhotos({
                     ×
                   </Button>
                 </div>
+                {index === mainIndex ? (
+                  <Badge
+                    variant="glass"
+                    data-slot="main-badge"
+                    data-fallback={mainKey === null ? "" : undefined}
+                    className={cn("absolute top-15 left-2", mainKey === null && "text-muted")}
+                  >
+                    {t("mainBadge")}
+                  </Badge>
+                ) : null}
+                {item.status === "ready" ? (
+                  <Toggle
+                    size="sm"
+                    pressed={item.key === mainKey}
+                    onPressedChange={(pressed) => setMainKey(pressed ? item.key : null)}
+                    aria-label={t("mainFor", { n: index + 1 })}
+                    className="absolute inset-x-2 bottom-12 h-8 justify-center rounded-field text-[12px] text-ink glass-panel data-[state=on]:bg-accent data-[state=on]:text-paper"
+                  >
+                    {t("main")}
+                  </Toggle>
+                ) : null}
                 <div className="absolute inset-x-2 bottom-2 rounded-field px-2.5 py-1.5 text-center text-[12px] font-semibold text-ink glass-panel" aria-live="polite">
                   {item.status === "ready" ? (
                     t("ready", { slot: slotName(index) })

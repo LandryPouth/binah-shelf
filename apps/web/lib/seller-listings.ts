@@ -208,7 +208,8 @@ export function checkPhotos(publish: boolean, photos: { ids: string[]; busy: boo
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
  * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
- * order (`photoUploadIds`, story 04-03).
+ * order (`photoUploadIds`, story 04-03) and the seller's « Photo principale » (`mainUploadId`, story 15-02;
+ * none: the first photo is the main one).
  */
 export async function createListing(
   book: { values: BookValues; fromEditionId: string | null },
@@ -216,6 +217,7 @@ export async function createListing(
   publish: boolean,
   send: typeof fetch = fetch,
   photoUploadIds: string[] = [],
+  mainUploadId: string | null = null,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
   const bookErrors = checkBook(book.values);
@@ -231,6 +233,7 @@ export async function createListing(
     ...(description && { description }),
     ...(sellerRef && { sellerRef }),
     ...(photoUploadIds.length && { photoUploadIds }),
+    ...(mainUploadId && { mainUploadId }),
     publish,
   };
   let res: Response;

@@ -2,6 +2,7 @@ import type { MyListing } from "@binah/openapi-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BookRow } from "@/components/seller/book-row";
 import { ListingEditor } from "@/components/seller/listing-editor";
 import { MyBooks } from "@/components/seller/my-books";
 import { PriceHint } from "@/components/seller/price-hint";
@@ -191,7 +192,7 @@ describe("« Mes livres » (story 04-06)", () => {
       {
         url: `/api/v1/seller/listings/${copy.id}`,
         method: "PATCH",
-        body: { condition: "GOOD", priceXaf: 3000, description: null, sellerRef: null, photoUploadIds: ["p1"] },
+        body: { condition: "GOOD", priceXaf: 3000, description: null, sellerRef: null, photoUploadIds: ["p1"], mainUploadId: null },
       },
     ]);
     // A price under the floor, or an author emptied, is said before sending.
@@ -307,6 +308,34 @@ describe("« Mes livres » (story 04-06)", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
     expect(sent.filter((s) => s.method === "PATCH").at(-1)!.body).toMatchObject({ book: { author: "Mongo Béti" }, fromEditionId: copy.edition.id });
+  });
+
+  describe("the main photo (story 15-02)", () => {
+    const A = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" };
+    const B = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", url: "https://res.cloudinary.com/x/image/upload/v1/b.jpg" };
+
+    it("the row shows the chosen main photo, else the first", () => {
+      const chosen = listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: true }] });
+      const first = renderWithIntl(<BookRow listing={chosen} />);
+      expect(first.container.querySelector("img")).toHaveAttribute("src", B.url);
+      first.unmount();
+      const none = renderWithIntl(<BookRow listing={listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: false }] })} />);
+      expect(none.container.querySelector("img")).toHaveAttribute("src", A.url);
+    });
+
+    it("chosen in the edit view: saved with the copy, the preview shows it; « Retirer » sees it as a change", async () => {
+      const copy = listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: false }] });
+      api((_url, method) => (method === "PATCH" ? Response.json(copy) : Response.json({ range: null })));
+      const user = userEvent.setup();
+      renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
+      expect(screen.getByRole("button", { name: "Photo principale : photo 1" })).toHaveAttribute("aria-pressed", "false");
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+      expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", B.url);
+      await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
+      expect(sent.find((s) => s.method === "PATCH")!.body).toMatchObject({ photoUploadIds: [A.id, B.id], mainUploadId: B.id });
+    });
   });
 
   it("a language another shop's book keeps is said under its field, nothing saved (review P2-3)", async () => {

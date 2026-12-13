@@ -1614,6 +1614,10 @@
     "later": "Reculer la photo {n}",
     "retry": "Réessayer",
     "full": "{max} photos au plus : les autres n'ont pas été ajoutées.",
+    "main": "Photo principale",
+    "mainBadge": "Principale",
+    "mainFor": "Photo principale : photo {n}",
+    "mainHint": "Choisissez la photo que les lecteurs verront en premier.",
     "listLabel": "Photos, dans l'ordre des lecteurs",
     "unavailable": "Les photos sont indisponibles pour le moment : gardez ce livre en brouillon, et publiez-le quand elles reviennent.",
     "errors": {
