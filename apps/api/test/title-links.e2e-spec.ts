@@ -86,7 +86,7 @@ class OpenData {
   }
 
   readonly send = (async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
+    const url = new URL(input instanceof Request ? input.url : input.toString());
     this.calls.push(url.toString());
     if (url.hostname === 'openlibrary.org') {
       const byIsbn = /^\/isbn\/(\d{13})\.json$/.exec(url.pathname);

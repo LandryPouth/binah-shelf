@@ -11,7 +11,7 @@ const redirect = (location: string) => new Response(null, { status: 302, headers
 function played(answers: Record<string, () => Response | Promise<Response>>) {
   const calls: Array<{ url: string; headers: Record<string, string> }> = [];
   const send = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
+    const url = input instanceof Request ? input.url : input.toString();
     calls.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
     const key = Object.keys(answers).find((prefix) => url.startsWith(prefix));
     return key ? answers[key]!() : new Response(null, { status: 404 });

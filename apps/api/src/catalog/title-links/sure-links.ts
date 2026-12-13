@@ -23,7 +23,7 @@ export const WORK_EDITIONS_MAX = 50;
 export function publishedTitle(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const title = raw.trim();
-  if (title.length === 0 || title.length > TITLE_MAX || /[\u0000-\u001f\u007f]/.test(title)) return null;
+  if (title.length === 0 || title.length > TITLE_MAX || /\p{Cc}/u.test(title)) return null;
   return title;
 }
 
