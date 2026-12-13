@@ -1,6 +1,6 @@
 # Tasks — Story 15-02
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -40,3 +40,5 @@
   - **« Vendre », 390 px.** Two generated photos were uploaded to Cloudinary. One confirm returned a transient 503 `IMAGES_UNAVAILABLE`; « Réessayer » fixed it. The muted badge sat on photo 1; choosing photo 2 then « Publier sur ma vitrine » returned POST 201, and in the DB photo 2 has `isMain` and `photoUrl`.
   - **Fix found by the check.** The unpressed toggle was nearly invisible over dark photos: the Toggle's `bg-transparent` beat `glass-panel`. It now uses `bg-surface/90` (commit fc7fd48).
   - **Noise.** Two derived thumbnails were slow to come from Cloudinary on first request. At 390 px a pointer click on « Publier » hit the fixed bottom bar (harness artifact, as in 04-03 and 04-04), so it was clicked from the page.
+- **Review.** Round 1 FAIL (1 P1: the partial unique index missing from the Prisma schema), fixed in 064befe. Round 2 PASS with 2 P3, fixed in 0e4327e: on a phone, a tapped thumbnail hands focus to the large photo (`tabIndex -1`) instead of the page body, and the « Photo principale » hint shows only when photos can be added. Each has a web test.
+- **Final verify (13/12, private DB `binah8_test`).** Green: typecheck, test, lint, lint:deps; evidence in `.coding-flow/runs/2026-12-13T15-16-51-325Z-verify.json`.
