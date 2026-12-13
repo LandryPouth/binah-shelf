@@ -52,3 +52,17 @@ flock ~/.cache/binah-test-db.lock heavy pnpm --filter e2e-tests test
 ## Rollback
 
 Revert the merge; drop the local `binah_e2e` database (human, if wanted).
+
+## Review findings
+
+### Round 1 — PASS (data safety, rules, workflow; 0 P1)
+- [ ] P2 packages/e2e-tests/tests/seller-accepts.spec.ts:24-27 — journey 2 opens the order by URL instead of clicking « Accepter » on the desk; the plan's premise (« the row is not a link ») is false (parcels.tsx:85 AcceptButton) — fix: click the row's Accepter on /seller/orders, expect PrepareLink « À préparer » + ACCEPTED status; correct the Decision
+- [ ] P2 .dependency-cruiser.cjs:31-41 — rule `nothing-imports-e2e-tests` and the `packages-no-database` exemption untested — fix: fixtures apps/web/imports-e2e-tests.ts and packages/shared/imports-e2e-tests.ts + assertion in scripts/lint-deps.test.mjs
+- [ ] P2 docs/DOGFOODING.md — no row for the `packages-no-database` exemption (RULES.md:144-147) — fix: row with the rule, the reason, the compensating rule
+- [ ] P3 seller-accepts.spec.ts:13,21 — newContext loses isMobile/hasTouch/locale/UA — fix: `{ ...info.project.use, storageState }`
+- [ ] P3 fixtures/journeys.ts:56-58 — toPass around goto('/cart') retries any error for 30 s, never clicks the cart link — fix: wait for the cart count, click the header link; retry only on ERR_ABORTED, once
+- [ ] P3 the committed verify run is red, the green one untracked — fix: commit the green run
+- [ ] P3 playwright.config.ts:23 — retries: 1 in CI turns flaky into green (criterion 3) — fix: failOnFlakyTests: true in CI
+- [ ] P3 spec.md drifted (reset, seed accounts, command, flock) + binah_e2e grows + race between two runs on Page 237 — fix: amend the spec, document « one run at a time (heavy) »
+- [ ] P3 fixtures/db-sql.spec.ts mirrors the SQL strings; assertE2eDatabase / withE2eDb untested end to end — fix: tests for rewrite→accepted, non-local refused after rewrite, withE2eDb refuses before connecting
+- [ ] P3 harness vs running dev server (tsc rewrites apps/api/dist, next dev lock) + hosts postgres/binah-postgres accepted vs loopback in the seed — fix: separate build outDir (or documented), consistent host list
