@@ -18,7 +18,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
 
 ## Human to-do
 
@@ -29,6 +29,7 @@
 
 - **API.** `ListingPhoto.isMain` is guarded by the partial unique index `ListingPhoto_one_main`, with a rollback and its migration test. `mainUploadId` is accepted on create and edit; a main photo not among the photos is refused with 400 `MAIN_PHOTO_NOT_IN_PHOTOS`, checked before any write. `Listing.photoUrl` is the main photo, else the first. Removing the main photo clears the choice, and reordering keeps it. `offerPhotos` returns `isMain DESC, position`. `MyListingPhotoDto.isMain` is added and the OpenAPI client regenerated.
 - **Web.** Each ready photo in « Vendre » and « Mes livres » has a « Photo principale » toggle and a « Principale » badge, muted on the fallback first photo. The preview and the « Mes livres » row show the main photo. On the book page, one photo is shown alone; 2 to 6 photos open on the main one with thumbnails in a horizontal `ScrollArea`; the phone drawer shows the main photo large, then the others in a strip. Messages are in fr and en.
+- **Verify (13/12).** The first run went red: one old 04-06 e2e expected the exact photo shape without `isMain`. It now includes `isMain: false` (1e4b2d7). The second run is green: typecheck, test, lint and lint:deps, coverage at `evidence` level, evidence in `.coding-flow/runs/2026-12-13T04-39-41-905Z-verify.json`.
 - **Targeted tests.** API e2e on the private DB `binah8_test`: 7 « main photo » tests plus the migration test. API unit: `listing-photos.spec.ts`, 5 tests. Web: `listing-photos` 23, `copy-photos` 7, `my-books` 19, `book-page`, `listing-form` and `client-messages` all green.
 - **Browser check (13/12, `cdt`, agents' Chrome, host `e1502.localhost` to keep cookies apart from other runs).** Servers ran through `binah-heavy binah-serve`, then stopped. The API pointed at `binah8_browser`, a private copy of the dev DB with this migration, so the dev DB was not migrated. Seller: the existing `test.seller.0703@binah.local` (L’Escale), with a scratch password set in that copy only. Three of its copies got 6, 2 and 1 photos (Cloudinary derivations of an existing asset, inserted in the copy).
   - **Book page, 1440 px.** 6 photos with photo 3 as main: opens on photo 3, « 1/6 », six thumbnails with the main one `aria-pressed`, `data-slot=scroll-area`, no horizontal overflow. 2 photos: « 1/2 », two thumbnails. 1 photo: no count, no thumbnails, no button.
