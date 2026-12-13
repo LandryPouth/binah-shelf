@@ -33,6 +33,7 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   offers: [offer(1, 12000, ["https://res.cloudinary.com/binah/image/upload/v1/a.jpg"]), offer(2, 14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
+  maxPriceXaf: 12000,
   sameRayon: [],
   ...over,
 });
@@ -77,7 +78,7 @@ describe("JSON-LD (story 14-06)", () => {
   });
 
   it("a book with no offer left: one Offer OutOfStock, no price (an AggregateOffer needs lowPrice), no image", () => {
-    const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, isbn: null }), URL);
+    const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null, isbn: null }), URL);
     expect(data.offers).toEqual({ "@type": "Offer", priceCurrency: "XAF", availability: "https://schema.org/OutOfStock" });
     expect(data).not.toHaveProperty("image");
     expect(data).not.toHaveProperty("isbn");

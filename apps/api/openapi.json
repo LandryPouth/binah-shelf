@@ -6411,6 +6411,12 @@
             "example": 2500,
             "description": "The cheapest offer's price; null with none"
           },
+          "maxPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 7500,
+            "description": "The dearest offer's price (story 16-01: the header's range); null with none"
+          },
           "sameRayon": {
             "maxItems": 8,
             "description": "Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8",
@@ -6435,6 +6441,7 @@
           "offers",
           "shopsCount",
           "minPriceXaf",
+          "maxPriceXaf",
           "sameRayon"
         ]
       },

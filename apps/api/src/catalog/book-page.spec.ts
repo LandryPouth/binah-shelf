@@ -2,14 +2,22 @@ import { editionOfThePage, offerSummary, type PageOffer } from './book-page.js';
 
 const offer = (storeId: string, priceXaf: number, editionId = 'e1'): PageOffer => ({ storeId, priceXaf, editionId });
 
-describe('offerSummary (« N boutiques · dès X F »)', () => {
+describe('offerSummary (« N boutiques · min – max »)', () => {
   it('counts shops, not copies, and names the lowest price', () => {
     const offers = [offer('a', 7800), offer('b', 3800), offer('c', 4500), offer('c', 4000)];
-    expect(offerSummary(offers)).toEqual({ shopsCount: 3, minPriceXaf: 3800 });
+    expect(offerSummary(offers)).toEqual({ shopsCount: 3, minPriceXaf: 3800, maxPriceXaf: 7800 });
   });
 
   it('no offer: no shop, no price', () => {
-    expect(offerSummary([])).toEqual({ shopsCount: 0, minPriceXaf: null });
+    expect(offerSummary([])).toEqual({ shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
+  });
+
+  it('one offer: the range is that one price', () => {
+    expect(offerSummary([offer('a', 6500)])).toEqual({ shopsCount: 1, minPriceXaf: 6500, maxPriceXaf: 6500 });
+  });
+
+  it('two copies of one shop at different prices: one shop, the range spans both', () => {
+    expect(offerSummary([offer('a', 4000), offer('a', 6000)])).toEqual({ shopsCount: 1, minPriceXaf: 4000, maxPriceXaf: 6000 });
   });
 });
 

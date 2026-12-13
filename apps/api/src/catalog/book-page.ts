@@ -8,11 +8,17 @@
 /** What these rules read of an offer. */
 export type PageOffer = { storeId: string; priceXaf: number; editionId: string };
 
-/** « 3 boutiques · dès 2 500 F »: how many shops have the book in stock, and its lowest price (null with none). */
-export function offerSummary(offers: PageOffer[]): { shopsCount: number; minPriceXaf: number | null } {
+/**
+ * « 3 boutiques · 2 500 – 7 500 F » (story 16-01): how many shops have the book in stock, and its
+ * lowest and highest offer prices (both null with none). A shop with two copies counts once; the
+ * range spans both copies.
+ */
+export function offerSummary(offers: PageOffer[]): { shopsCount: number; minPriceXaf: number | null; maxPriceXaf: number | null } {
+  const prices = offers.map((o) => o.priceXaf);
   return {
     shopsCount: new Set(offers.map((o) => o.storeId)).size,
-    minPriceXaf: offers.length ? Math.min(...offers.map((o) => o.priceXaf)) : null,
+    minPriceXaf: prices.length ? Math.min(...prices) : null,
+    maxPriceXaf: prices.length ? Math.max(...prices) : null,
   };
 }
 

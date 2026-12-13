@@ -1587,6 +1587,11 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number | null;
+            /**
+             * @description The dearest offer's price (story 16-01: the header's range); null with none
+             * @example 7500
+             */
+            maxPriceXaf: number | null;
             /** @description Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8 */
             sameRayon: components["schemas"]["BookCardDto"][];
         };

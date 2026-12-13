@@ -54,6 +54,10 @@ const { default: BookPage } = await import("@/app/[locale]/(reader)/books/[slug]
 const { resetShelfSync } = await import("@/lib/shelf-sync");
 
 const NBSP = " ";
+/** The narrow no-break space the price formats put between groups, around the range's dash, and before « F ». */
+const RANGE_SPACE = "\u202f";
+/** `getByText` collapses every space to a plain one by default: these queries keep the exact no-break spaces. */
+const EXACT = { normalizer: (text: string) => text };
 const F = (n: string) => `${n.replace(" ", NBSP)}${NBSP}F`;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const photo = (name: string) => `https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/listings/${name}`;
@@ -98,18 +102,19 @@ const book: BookPageData = {
   offers: [FEUILLETS, ESSOS, PAGE],
   shopsCount: 3,
   minPriceXaf: 3800,
+  maxPriceXaf: 7500,
   sameRayon: [],
 };
 
 /** `listing`: the address's `?listing=` (null: none). */
-async function renderPage(page: BookPageData | null, listing: string | string[] | null = null) {
+async function renderPage(page: BookPageData | null, listing: string | string[] | null = null, locale: "fr" | "en" = "fr") {
   getBookPage.mockResolvedValue(page);
   const element = await BookPage({
     params: Promise.resolve({ slug: "les-impatientes" }),
     searchParams: Promise.resolve(listing === null ? {} : { listing }),
   });
   return render(
-    <NextIntlClientProvider locale="fr" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : messages}>
       {element}
     </NextIntlClientProvider>,
   );
@@ -137,7 +142,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     resetShelfSync();
   });
 
-  it("the header: title, author, tags, and « 3 boutiques · dès 3 800 F »", async () => {
+  it("the header: title, author, tags, and « 3 boutiques · 3 800 – 7 500 F » (story 16-01)", async () => {
     await renderPage(book);
     expect(getBookPage).toHaveBeenCalledWith("les-impatientes", undefined, "fr");
     expect(screen.getByRole("heading", { level: 1, name: "Les Impatientes" })).toHaveClass("font-serif", "text-ink");
@@ -145,7 +150,28 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(screen.getAllByText("Romans").length).toBeGreaterThan(0);
     expect(screen.getByText("Français")).toBeInTheDocument();
     const count = document.querySelector<HTMLElement>("[data-slot=offers-count]")!;
-    expect(count).toHaveTextContent(`3 boutiques·dès ${F("3 800")}`);
+    expect(count.textContent).toBe(`3 boutiques·3${RANGE_SPACE}800${RANGE_SPACE}–${RANGE_SPACE}7${RANGE_SPACE}500${RANGE_SPACE}F`);
+    expect(count).not.toHaveTextContent("dès");
+  });
+
+  it("two shops at the same price: « 2 boutiques · 6 500 F », one price (story 16-01)", async () => {
+    await renderPage({ ...book, offers: [{ ...ESSOS, priceXaf: 6500 }, { ...PAGE, priceXaf: 6500 }], shopsCount: 2, minPriceXaf: 6500, maxPriceXaf: 6500 });
+    expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe(`2 boutiques·6${RANGE_SPACE}500${RANGE_SPACE}F`);
+    const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
+    expect(within(bar).getByText(`6${RANGE_SPACE}500${RANGE_SPACE}F`, EXACT)).toBeInTheDocument();
+  });
+
+  it("in English: « 3 shops · 3,800 – 7,500 FCFA » in the header and the phone's bar (story 16-01)", async () => {
+    await renderPage(book, null, "en");
+    expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe(`3 shops·3,800${RANGE_SPACE}–${RANGE_SPACE}7,500\u00a0FCFA`);
+    const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
+    expect(within(bar).getByText("3 shops")).toBeInTheDocument();
+    expect(within(bar).getByText(`3,800${RANGE_SPACE}–${RANGE_SPACE}7,500\u00a0FCFA`, EXACT)).toBeInTheDocument();
+  });
+
+  it("in English, one offer: « 1 shop · 7,500 FCFA » (story 16-01)", async () => {
+    await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500, maxPriceXaf: 7500 }, null, "en");
+    expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe("1 shop·7,500\u00a0FCFA");
   });
 
   it("its structured data: Book, AggregateOffer in XAF from the offers it shows (story 14-06)", async () => {
@@ -161,7 +187,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   });
 
   it("one offer: « 1 boutique · 7 500 F », no « dès »", async () => {
-    await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500 });
+    await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500, maxPriceXaf: 7500 });
     expect(document.querySelector("[data-slot=offers-count]")).toHaveTextContent(`1 boutique·${F("7 500")}`);
   });
 
@@ -284,7 +310,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   });
 
   it("no offer shows the empty state", async () => {
-    await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null });
+    await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
     expect(screen.getByText("Plus aucune boutique ne l'a pour l'instant.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voir les livres de Djaïli Amadou Amal" })).toBeInTheDocument();
     expect(rows()).toEqual([]);
@@ -346,7 +372,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
   });
 
   it("an offer without photo: its generated cover, « sans photo »", async () => {
-    await renderPage({ ...book, offers: [ESSOS], shopsCount: 1, minPriceXaf: 4500 });
+    await renderPage({ ...book, offers: [ESSOS], shopsCount: 1, minPriceXaf: 4500, maxPriceXaf: 4500 });
     expect(rows()[0]!.querySelector("[data-cover=generated]")).not.toBeNull();
     expect(within(rows()[0]!).getByText("· sans photo")).toBeInTheDocument();
     // The header too: the cheapest offer has no photo.
@@ -443,7 +469,8 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
     expect(bar).toHaveClass("desktop:hidden");
     expect(within(bar).getByText("3 boutiques")).toBeInTheDocument();
-    expect(within(bar).getByText(`dès ${F("3 800")}`)).toBeInTheDocument();
+    expect(within(bar).getByText(`3${RANGE_SPACE}800${RANGE_SPACE}–${RANGE_SPACE}7${RANGE_SPACE}500${RANGE_SPACE}F`, EXACT)).toBeInTheDocument();
+    expect(bar).not.toHaveTextContent("dès");
     expect(within(bar).getByRole("link", { name: "Voir les offres" })).toHaveAttribute("href", "#ou-l-acheter");
     expect(document.getElementById("ou-l-acheter")).not.toBeNull();
   });
@@ -490,7 +517,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       pickupNote: "à l’étage",
       pausedUntil: null,
     };
-    const { unmount } = await renderPage({ ...book, offers: [{ ...PAGE, handover }, ESSOS], shopsCount: 2, minPriceXaf: 4500 });
+    const { unmount } = await renderPage({ ...book, offers: [{ ...PAGE, handover }, ESSOS], shopsCount: 2, minPriceXaf: 4500, maxPriceXaf: 7500 });
     expect(within(rows()[1]!).getByText("Retrait à la boutique")).toBeInTheDocument();
     const line = within(rows()[0]!).getByRole("button", { name: /^Recevoir : Livraison dès 1\s000\sF · Retrait gratuit/ });
     await userEvent.click(line);
@@ -613,14 +640,14 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
   it("a shop's orders paused today: « Commandes en pause jusqu’au … » in place of « Recevoir »", async () => {
     const handover: Offer["handover"] = { deliveryFromXaf: 1000, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
-    await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500 });
+    await renderPage({ ...book, offers: [{ ...PAGE, handover }], shopsCount: 1, minPriceXaf: 7500, maxPriceXaf: 7500 });
     expect(within(rows()[0]!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
     expect(within(rows()[0]!).queryByRole("button", { name: /^Recevoir/ })).toBeNull();
   });
 
   it("a shop's orders paused today: no « Ajouter au panier » on its offer, the other shops keep theirs", async () => {
     const handover: Offer["handover"] = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: "2026-12-26" };
-    await renderPage({ ...book, offers: [FEUILLETS, { ...PAGE, handover }], shopsCount: 2, minPriceXaf: 3800 });
+    await renderPage({ ...book, offers: [FEUILLETS, { ...PAGE, handover }], shopsCount: 2, minPriceXaf: 3800, maxPriceXaf: 7500 });
     const [open, paused] = rows();
     expect(within(paused!).getByText("Commandes en pause jusqu’au 26 déc.")).toBeInTheDocument();
     expect(within(paused!).queryByRole("button", { name: /^Ajouter au panier/ })).toBeNull();

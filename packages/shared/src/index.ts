@@ -67,6 +67,7 @@ export {
   formatMonth,
   formatMonthYear,
   formatPrice,
+  formatPriceRange,
   formatTime,
   formatWeekdayDate,
   formatWeekdayInSentence,

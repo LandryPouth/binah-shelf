@@ -192,18 +192,18 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
   );
 }
 
-/** « 4 boutiques · dès 3 800 F », or « 1 boutique · 7 500 F » for one offer. */
+/** « 4 boutiques · 3 800 – 7 500 F » (story 16-01), or « 1 boutique · 7 500 F » when every offer has one price. */
 function OffersCount({ book, className }: { book: BookPageData; className?: string }) {
   const format = useFormat();
   const t = useTranslations("book.offers");
-  const price = format.price(book.minPriceXaf!);
+  const price = format.priceRange(book.minPriceXaf!, book.maxPriceXaf ?? book.minPriceXaf!);
   return (
     <p data-slot="offers-count" className={cn("flex flex-wrap items-baseline gap-2.5 text-[15px] text-ink desktop:text-base", className)}>
       <span>{t("shops", { count: book.shopsCount })}</span>
       <span aria-hidden="true" className="text-line-strong">
         ·
       </span>
-      <span className="font-mono text-base desktop:text-lg">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+      <span className="whitespace-nowrap font-mono text-base desktop:text-lg">{price}</span>
     </p>
   );
 }
@@ -281,7 +281,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 }
 
 /**
- * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
+ * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · 3 800 – 7 500 F » and a link down
  * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
  * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
@@ -291,7 +291,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const t = useTranslations("book.offers");
   const tBook = useTranslations("book");
   const tFilters = useTranslations("search.filters");
-  const price = format.price(book.minPriceXaf!);
+  const price = format.priceRange(book.minPriceXaf!, book.maxPriceXaf ?? book.minPriceXaf!);
   const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
@@ -303,7 +303,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
     >
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
-        <span className="font-mono text-lg text-ink">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+        <span className="whitespace-nowrap font-mono text-lg text-ink">{price}</span>
       </span>
       {only ? (
         <ClientMessages segment="addToCart">
