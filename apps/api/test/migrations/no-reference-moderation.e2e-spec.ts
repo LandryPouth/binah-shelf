@@ -218,7 +218,8 @@ describe(`migration ${MIGRATION}`, () => {
 
   it('drops every moderation column, index, CHECK and the enum, and keeps the provenance', async () => {
     expect(await columns('BookEdition')).toEqual(
-      ['bookId', 'createdAt', 'format', 'id', 'isbn', 'pages', 'proposedByStoreId', 'publishedYear', 'publisher', 'updatedAt'].sort(),
+      // titleLinks*: added by a later migration (story 15-05), applied in `beforeAll`.
+      ['bookId', 'createdAt', 'format', 'id', 'isbn', 'pages', 'proposedByStoreId', 'publishedYear', 'publisher', 'titleLinksAttempts', 'titleLinksCheckedAt', 'titleLinksStatus', 'updatedAt'].sort(),
     );
     const indexes = await db.query(`SELECT indexname FROM pg_indexes WHERE tablename IN ('Book', 'BookEdition') ORDER BY indexname`);
     expect(indexes.rows.map((row) => row.indexname)).toEqual(
@@ -231,6 +232,7 @@ describe(`migration ${MIGRATION}`, () => {
         'BookEdition_isbn_key',
         'BookEdition_pkey',
         'BookEdition_proposedByStoreId_idx',
+        'BookEdition_titleLinks_due_idx',
       ].sort(),
     );
     const checks = await db.query(`SELECT conname FROM pg_constraint WHERE conrelid = '"BookEdition"'::regclass AND conname ~ '(review|refused|duplicate|pending)'`);

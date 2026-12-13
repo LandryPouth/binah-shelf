@@ -76,7 +76,7 @@
 9. **13/12/2026 — titles, split and threshold:**
    - A title typed by sellers weighs fully from **two different sellers**; typed by one seller only, it is published but weighs less (no typo match, ranked after own titles) and leaves with that seller's listing.
    - 15-03 is split now: 15-03 keeps the seller's field, the catalogue match and the search; the Open Library and Wikidata lookup becomes 15-05, right after it.
-   - For 15-05 (15-03 review round 2): 15-03's JSON-LD writes `alternateName` and `workTranslation` but not `translationOfWork`, since nothing says which linked book is the original. 15-05 writes it once a source (Open Library, Wikidata) names the original work.
+   - For 15-05 (15-03 review round 2): 15-03's JSON-LD writes `alternateName` and `workTranslation` but not `translationOfWork`, since nothing says which linked book is the original. 15-05 writes it once a source (Open Library, Wikidata) names the original work. **Deferred on 13/12 (15-05 review round 1, P2-4; Assumption (owner absent)):** 15-05 does not write it: its job keeps no record of which edition is the original (Open Library's `translation_of` is a bare label, and Wikidata needs P364 on the work), so a later story writes `translationOfWork` once the original's language is read and kept.
 10. **13/12/2026 — one studio with an autosaved draft:**
    - « on doit avoir un seul studio de création et de modification »: one screen and one set of steps creates and changes a copy.
    - The draft exists on the server from « Ajouter un livre », saves as the seller types, may be half-filled, and is found again on another device; « Mes livres » lists « À compléter » with what is missing; publishing lists what blocks.

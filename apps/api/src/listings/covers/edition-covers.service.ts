@@ -6,7 +6,7 @@ import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isbn13Of } from '../../catalog/public/index.js';
-import { CoverBudget } from './cover-budget.js';
+import { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
 
 /** A cover found NONE is looked up again after this long; FOUND and REMOVED never are. */
@@ -42,7 +42,7 @@ export class EditionCovers implements OnModuleInit {
     private readonly source: CoverSource,
     private readonly images: ImageHost,
     private readonly audit: AuditService,
-    @Inject(COVER_BUDGET) private readonly budget: CoverBudget,
+    @Inject(COVER_BUDGET) private readonly budget: OpenLibraryBudget,
   ) {}
 
   onModuleInit(): void {

@@ -1,0 +1,90 @@
+{
+  "generatedAt": "2026-12-13T17:53:08.349Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-13T17:53:08.350Z",
+    "git": {
+      "commit": "2d3fa7e49f7908c1a4359a012d47710cf88b6312",
+      "shortCommit": "2d3fa7e",
+      "branch": "story-15-05-titles-from-open-data",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "49826b664e43d3574fd287258b6a25712ba3c754"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data",
+  "diffBase": {
+    "ref": "story-15-03-titles-across-languages",
+    "mergeBase": "a40b65cc0a9972001f5ae6b9f749ee0b53e7d4f3",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261213120000_edition_cover/migration.sql",
+      "apps/api/prisma/migrations/20261213140000_book_edition_title_links/migration.sql",
+      "apps/api/prisma/rollbacks/20261213120000_edition_cover.down.sql",
+      "apps/api/prisma/rollbacks/20261213140000_book_edition_title_links.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/book-edition-title-links.e2e-spec.ts",
+      "apps/api/test/migrations/edition-cover.e2e-spec.ts",
+      "apps/api/test/migrations/no-reference-moderation.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261213120000_edition_cover/migration.sql, apps/api/prisma/migrations/20261213140000_book_edition_title_links/migration.sql, apps/api/prisma/rollbacks/20261213120000_edition_cover.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    ".coding-flow/runs/2026-12-13T16-51-01-167Z-verify.json",
+    ".coding-flow/runs/2026-12-13T17-04-58-305Z-verify.json",
+    ".coding-flow/runs/2026-12-13T17-33-48-691Z-verify.json",
+    ".coding-flow/runs/2026-12-13T17-46-46-795Z-review.json",
+    ".coding-flow/runs/2026-12-13T17-46-56-161Z-evidence.json",
+    "epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data/spec.md",
+    "epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

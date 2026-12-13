@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { COVER_BUDGET, CoverBudget, CoverSource, CoverSourceUnavailable, type FoundCover, removedCovers } from '../src/listings/public/index.js';
+import { COVER_BUDGET, OpenLibraryBudget, CoverSource, CoverSourceUnavailable, type FoundCover, removedCovers } from '../src/listings/public/index.js';
 import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/common/images/cloudinary-client.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -97,7 +97,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
   let prisma: PrismaService;
   const source = new FakeCovers();
   const cloudinary = new FakeCloudinary();
-  const budget = { take: (_now?: number) => true } as CoverBudget;
+  const budget = { take: (_now?: number) => true } as OpenLibraryBudget;
   let ip = nextIp();
   const http = () => {
     const agent = request(app.getHttpServer());
