@@ -464,6 +464,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NotificationPreferencesController_get"];
+        put: operations["NotificationPreferencesController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["NotificationPreferencesController_consent"];
+        delete: operations["NotificationPreferencesController_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/requests": {
         parameters: {
             query?: never;
@@ -2007,6 +2039,42 @@ export interface components {
             items: components["schemas"]["ListingCopyDto"][];
         };
         NoFieldsDto: Record<string, never>;
+        NotificationPhoneDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        NotificationConsentDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            consentedAt: string;
+            /** @description false when the reader verified another number since: nothing is sent until a new yes */
+            current: boolean;
+        };
+        /** @enum {string} */
+        NotificationPreferenceKind: "ORDER_TRACKING" | "SHELF_PRICE_DROP" | "SHELF_BACK_IN_STOCK" | "REQUEST_ANSWERED";
+        NotificationKindDto: {
+            kind: components["schemas"]["NotificationPreferenceKind"];
+            /** @description No switch saved yet reads as off */
+            enabled: boolean;
+        };
+        MyNotificationsDto: {
+            /** @description null: no number verified within 30 days (or another account took it since) */
+            phone: components["schemas"]["NotificationPhoneDto"] | null;
+            /** @description null: the reader never said yes, or stopped everything */
+            consent: components["schemas"]["NotificationConsentDto"] | null;
+            /** @description The number answered « STOP » on WhatsApp: nothing is sent until the reader sends « START » */
+            optedOut: boolean;
+            /** @description The four kinds, always in the same order */
+            kinds: components["schemas"]["NotificationKindDto"][];
+        };
+        SetNotificationKindDto: {
+            kind: components["schemas"]["NotificationPreferenceKind"];
+            enabled: boolean;
+        };
+        NoNotificationFieldsDto: Record<string, never>;
         CreateRequestDto: {
             /**
              * @description Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed
@@ -4908,6 +4976,171 @@ export interface operations {
                 content?: never;
             };
             /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotificationKindDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoNotificationFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description Yes said for the verified number: the four kinds are on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHONE_NOT_VERIFIED: no number verified within 30 days */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nothing is sent any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
             400: {
                 headers: {
                     [name: string]: unknown;
