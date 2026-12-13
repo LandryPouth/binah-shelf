@@ -160,6 +160,11 @@ describe('search cursor', () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
   });
 
+  it('carries every relevance rank of story 15-03 (0 to 15), never one above', () => {
+    expect(decodeCursor(encodeCursor({ ...cursor, rank: 15 }))).toEqual({ ...cursor, rank: 15 });
+    expect(decodeCursor(encodeCursor({ ...cursor, rank: 16 }))).toBeNull();
+  });
+
   it("a shop's copies page with their own cursors: neither list takes the other's (story 04-10)", () => {
     expect(decodeCursor(encodeCursor(cursor, 'copy'), 'copy')).toEqual(cursor);
     expect(decodeCursor(encodeCursor(cursor, 'copy'))).toBeNull();
@@ -225,6 +230,9 @@ describe('search scope (review 06-02, P3-4: a cursor continues the search it was
       searchScope(query('oyono'), { ...none, language: 'en' }),
       searchScope(query('oyono'), { ...none, city: 'DOUALA' }),
       searchScope(query('oyono'), { ...none, store: 'page-237' }),
+      // Story 15-03: the page's language orders the books, so /fr's cursor never continues /en.
+      searchScope(query('oyono'), none, 'fr'),
+      searchScope(query('oyono'), none, 'en'),
     ];
     expect(new Set([base, ...others]).size).toBe(others.length + 1);
   });

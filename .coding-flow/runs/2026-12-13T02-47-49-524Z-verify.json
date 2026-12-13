@@ -1,0 +1,234 @@
+{
+  "generatedAt": "2026-12-13T02:47:49.524Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages",
+  "provenance": {
+    "capturedAt": "2026-12-13T02:47:41.804Z",
+    "git": {
+      "commit": "352fdcaf0463a10bbe4d0a2bdd2bf566143beae9",
+      "shortCommit": "352fdca",
+      "branch": "story-15-03-titles-across-languages",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "02e71e687a3ffc6fbe4317bda66caf537dc18e0a"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-03-titles-across-languages",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "76a8e378624c87965dd2f8dfa03ec64d61c0a55b",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 10,
+    "unchecked": [
+      "1. Given a seller lists « Le Petit Prince » and types « The Little Prince » in the field, then the alias is published at once and « little prince » on `/en` finds the book; given a phone number or a link in the field, then 400 with the 14-02 code's sentence in the seller's language; given the book's own title, then 400 `ALIAS_SAME_AS_TITLE`.",
+      "2. Given a live alias « Houseboy » for a book (written by a test fixture with source `OPEN_LIBRARY`, or by another seller), when its seller opens the form, then « Houseboy » is offered as a suggestion and one tap fills the field; given a catalogue book « Houseboy » (en) by the same author, then it is offered too.",
+      "3. Given « Une vie de boy » (fr) and « Houseboy » (en), both by Ferdinand Oyono, when the alias « Houseboy » is created, then the two books are linked both ways; given a « Houseboy » by another author, then they are not linked.",
+      "4. Given both linked books on sale, when a reader searches « houseboy » on `/fr`, then both are found and « Une vie de boy » comes first; on `/en`, « Houseboy » comes first and carries no « Published in… » line.",
+      "5. Given the typo « housebuy », then a full-weight alias matches through `word_similarity`, and an alias typed by one seller only does not; given « boy », then an alias match does not outrank a book whose own title matches better.",
+      "6. Given an alias typed by one seller only, when that seller withdraws the listing, then the alias is gone and the search no longer finds the book by it; given a second seller had claimed it, then it stays.",
+      "7. Given the admin removes an alias from the book page, then it no longer matches, an audit row records who, what and the before/after state, and neither a seller typing it again nor a catalogue match creates it again (15-05's job obeys the same tombstone); given a reader or a seller calling that route, then 403; signed out, 401.",
+      "8. Given the live search on `/fr` typing « Little Pri », when « Le Petit Prince » has the alias « The Little Prince », then it appears with « *The Little Prince* (anglais) ».",
+      "9. Given the book page of « Une vie de boy », then it lists « Paru en anglais sous le titre *Houseboy* » with a link to « Houseboy »'s page when on sale, and its JSON-LD has `alternateName`.",
+      "10. Browser check at 390 px and 1440 px: the form field with a suggestion, a cross-language search on `/fr` and `/en`, the book page line, the admin's « Retirer ce titre »."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 428,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs a1f4e709b14c05c4\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: cache hit, replaying logs ccc146d643d836a8\n@binah/shared:typecheck: cache hit, replaying logs e72c15661afc3e37\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: cache hit, replaying logs d255979e54ffa189\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs 737c598b24351059\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs d2c88d949f600d69\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs 7121a37e9d3aa3b0\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 44d6e719bf2d7e6f\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    51ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 802973,
+      "cache": "partial",
+      "cached": 8,
+      "total": 10,
+      "stdoutTail": "  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 1.022942\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 101.410258\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.661749\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 987.992547\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 634.279888\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 657.443043\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 704.467729\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 642.452611\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 667.418064\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nnot ok 97 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3728.471285\n  type: 'test'\n  location: '/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/scripts/lint-deps.test.mjs:41:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    \n      error admin-no-catalog-listings: apps/api/src/admin/title-aliases.controller.ts → apps/api/src/catalog/public/index.ts\n    \n    x 1 dependency violations (1 errors, 0 warnings). 1233 modules, 4823 dependencies cruised.\n    \n    \n    \n    1 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 1\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/scripts/lint-deps.test.mjs:46:10)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 98 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 206.297684\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 99 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 131.737427\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 100 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 134.942644\n  type: 'test'\n  ...\n1..100\n# tests 100\n# suites 0\n# pass 99\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9746.105064\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m[Nest] 2133527  - \u001b[39m12/13/2026, 3:47:22 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Errors] \u001b[39m\u001b[31mService Unavailable Exception\u001b[39m { code: \u001b[32m'SERVICE_UNAVAILABLE'\u001b[39m, status: \u001b[33m503\u001b[39m }",
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception",
+        "not ok 97 - lint:deps passes on the real tree",
+        "failureType: 'testCodeFailure'",
+        "error: |-",
+        "error admin-no-catalog-listings: apps/api/src/admin/title-aliases.controller.ts → apps/api/src/catalog/public/index.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1233 modules, 4823 dependencies cruised.",
+        "code: 'ERR_ASSERTION'",
+        "name: 'AssertionError'",
+        "expected: 0",
+        "# fail 1",
+        "ELIFECYCLE  Test failed. See above for more details."
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4652,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "e unintentional scoping of `this`.\n@binah/api:lint:     ,-[src/orders/order-expiry.spec.ts:29:12]\n@binah/api:lint:  28 |     expect(holds.endHolderIn).toHaveBeenCalledWith(tx, 'fine', NOW);\n@binah/api:lint:  29 |     expect(holds.endHolderIn).not.toHaveBeenCalledWith(tx, 'broken', NOW);\n@binah/api:lint:     :            ^^^^^^^^^^^^^^^^^|\n@binah/api:lint:     :                    |        `-- This reference may be unbound and lose `this` context\n@binah/api:lint:  30 |     expect(logged).toHaveBeenCalledWith(expect.stringContaining('broken'));\n@binah/api:lint:     `----\n@binah/api:lint:   help: If your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 22 warnings and 0 errors.\n@binah/api:lint: Finished in 5.7s on 451 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    42ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2815,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n  error admin-no-catalog-listings: apps/api/src/admin/title-aliases.controller.ts → apps/api/src/catalog/public/index.ts\n\nx 1 dependency violations (1 errors, 0 warnings). 1233 modules, 4823 dependencies cruised.\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "error admin-no-catalog-listings: apps/api/src/admin/title-aliases.controller.ts → apps/api/src/catalog/public/index.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1233 modules, 4823 dependencies cruised.",
+        "ELIFECYCLE  Command failed with exit code 1."
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
-import { BookFieldsDto } from '../catalog/public/index.js';
+import { BookFieldsDto, OtherTitleDto } from '../catalog/public/index.js';
 import { BookCondition, BookFormat, ListingStatus, Rayon } from '../generated/prisma/enums.js';
 import { STOCK_STATES, type StockState } from '../inventory/public/index.js';
 import {
@@ -111,6 +111,18 @@ export class CreateListingDto extends ListingCopyDto {
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsUUID()
   fromEditionId?: string;
+
+  @ApiProperty({
+    required: false,
+    type: OtherTitleDto,
+    nullable: true,
+    description: '« Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book\'s titles, vouched for by this copy; null: none (an edit drops the copy\'s). 400 ALIAS_SAME_AS_TITLE when it is the book\'s own title',
+  })
+  @ValidateIf((_: object, value: unknown) => value !== undefined && value !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => OtherTitleDto)
+  otherTitle?: OtherTitleDto | null;
 }
 
 export class SellerListingBookDto {
@@ -160,6 +172,18 @@ export class UpdateListingDto {
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
   @IsUUID()
   fromEditionId?: string;
+
+  @ApiProperty({
+    required: false,
+    type: OtherTitleDto,
+    nullable: true,
+    description: '« Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book\'s titles, vouched for by this copy; null: none (an edit drops the copy\'s). 400 ALIAS_SAME_AS_TITLE when it is the book\'s own title',
+  })
+  @ValidateIf((_: object, value: unknown) => value !== undefined && value !== null)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => OtherTitleDto)
+  otherTitle?: OtherTitleDto | null;
 
   @ApiProperty({ required: false, enum: BookCondition, enumName: 'BookCondition' })
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
@@ -263,6 +287,8 @@ export class MyListingDto {
   @ApiProperty({ type: MyListingBookDto }) book: MyListingBookDto;
   @ApiProperty({ type: MyListingEditionDto }) edition: MyListingEditionDto;
   @ApiProperty({ type: [MyListingPhotoDto], description: 'In order, the first the main one' }) photos: MyListingPhotoDto[];
+  @ApiProperty({ type: OtherTitleDto, nullable: true, description: 'The other-language title this copy vouches for (story 15-03), while it is live' })
+  otherTitle: OtherTitleDto | null;
 }
 
 export class MyListingsDto {

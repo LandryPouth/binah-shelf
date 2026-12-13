@@ -1592,6 +1592,22 @@
       "title": "Votre boutique n'est pas encore validée.",
       "description": "Vous pourrez mettre vos livres en vente dès que Binah Shelf l'aura validée.",
       "action": "Voir ma demande"
+    },
+    "otherTitle": {
+      "label": "Ce livre existe aussi en {language} sous le titre…",
+      "labelAny": "Ce livre existe aussi sous le titre…",
+      "optional": "facultatif",
+      "languageLabel": "Langue de ce titre",
+      "hint": "Le titre sous lequel il est paru dans cette langue : les lecteurs le trouveront aussi par ce titre.",
+      "suggestions": "Suggestions",
+      "errors": {
+        "long": "Le titre fait 200 caractères au plus.",
+        "invalid": "Ce titre n’est pas accepté.",
+        "sameAsTitle": "C’est déjà le titre du livre.",
+        "sameLanguage": "Ce titre doit être dans une autre langue que le livre.",
+        "languageMissing": "Choisissez la langue de ce titre."
+      },
+      "afterWithdrawal": "Le retrait a ôté l’autre titre de ce livre : tapez-le à nouveau, il reparaîtra quand le livre sera remis en ligne."
     }
   },
   "listingPhotos": {
@@ -2269,6 +2285,9 @@
   "errors": {
     "generic": "Une erreur est survenue. Réessayez plus tard. Référence : {requestId}",
     "genericNoReference": "Une erreur est survenue. Réessayez plus tard.",
+    "ALIAS_NOT_FOUND": "Ce titre n’existe plus.",
+    "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
+    "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
     "APPLICATION_INCOMPLETE": "La demande est incomplète : complétez la présentation de la boutique.",
@@ -2538,5 +2557,20 @@
       "signedOut": "Votre session a expiré. Reconnectez-vous.",
       "failed": "Le changement n’a pas abouti. Réessayez."
     }
+  },
+  "titleAlias": {
+    "languages": {
+      "fr": "français",
+      "en": "anglais"
+    },
+    "publishedAs": "Paru en {language} sous le titre <i>{title}</i>",
+    "matchedShort": "<i>{title}</i> ({language})",
+    "listLabel": "Autres titres du livre",
+    "remove": "Retirer ce titre",
+    "removeTitle": "Retirer « {title} » ?",
+    "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
+    "cancel": "Annuler",
+    "removed": "Titre retiré.",
+    "failed": "Le titre n’a pas pu être retiré. Réessayez."
   }
 }

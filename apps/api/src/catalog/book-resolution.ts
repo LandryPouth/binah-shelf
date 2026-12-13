@@ -6,6 +6,7 @@ import type { Rayon } from '../generated/prisma/enums.js';
 import { isbn13Of } from './isbn.js';
 import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.js';
 import type { SellerEditionDto } from './seller-editions.dto.js';
+import { linkNewBook } from './title-aliases/title-aliases.js';
 
 /*
  * Which book a shop's copy is (story 04-07, decided by the owner on 05/12/2026: no review of book
@@ -198,6 +199,8 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
     },
     select: { id: true },
   });
+  // The catalogue match (story 15-03): another book's title in this language, same author, links both ways.
+  await linkNewBook(tx, created.id);
   return { id: created.id, created: true };
 }
 

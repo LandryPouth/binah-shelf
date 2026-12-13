@@ -42,6 +42,7 @@ const item = (n: number): BookCard => ({
   photoUrl: null,
   shopsCount: 1,
   minPriceXaf: 1000 + n,
+  matchedAlias: null,
 });
 const page = (number: number, total: number, size = 24): SearchResults => ({
   query: "oyono",

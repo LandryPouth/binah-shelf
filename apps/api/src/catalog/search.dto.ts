@@ -1,12 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { BookCondition, City, Rayon } from '../generated/prisma/enums.js';
 import { PRICE_MAX, SEARCH_SORTS, STORE_FACET_LIMIT, STORE_MAX_LENGTH, STORE_SLUG } from './search-filters.js';
 import { StoreSummaryDto } from './store-summary.dto.js';
 import { CURSOR_MAX_LENGTH, QUERY_MAX_LENGTH, SEARCH_MAX_PAGE, SEARCH_PAGE_SIZE, SUGGEST_AUTHORS, SUGGEST_MIN_LENGTH, SUGGEST_SIZE } from './search-query.js';
 
 export { SEARCH_MAX_PAGE };
+
+/** The reader's page languages (story 15-03), as the web's locales. */
+export const PAGE_LANGUAGES = ['fr', 'en'] as const;
+export type PageLanguage = (typeof PAGE_LANGUAGES)[number];
 
 /**
  * `GET /v1/search?q=&page=` and the filters of story 06-02. `q` is checked by the controller,
@@ -47,6 +51,11 @@ export class SearchQueryDto {
   @ApiPropertyOptional({ type: String, pattern: '^[a-z]{2}$', description: 'ISO 639-1', example: 'en' })
   @IsOptional()
   language?: unknown;
+
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: "The reader's page language (story 15-03): at an equal match, its books come first. Never a filter." })
+  @IsOptional()
+  @IsIn(PAGE_LANGUAGES)
+  lang?: PageLanguage;
 
   @ApiPropertyOptional({ enum: City, enumName: 'City' })
   @IsOptional()
@@ -111,6 +120,12 @@ export class SearchItemDto {
  * stock the list kept (in a search: the words and every active filter). `/books/{slug}` opens
  * the book with every offer.
  */
+/** Another title of a book, in the language it was published under (story 15-03). */
+export class MatchedAliasDto {
+  @ApiProperty({ example: 'Houseboy' }) title: string;
+  @ApiProperty({ pattern: '^[a-z]{2}$', description: 'ISO 639-1', example: 'en' }) language: string;
+}
+
 export class BookCardDto {
   @ApiProperty({ example: 'ville-cruelle' }) slug: string;
   @ApiProperty({ example: 'Ville cruelle' }) title: string;
@@ -125,6 +140,12 @@ export class BookCardDto {
   photoUrl: string | null;
   @ApiProperty({ minimum: 1, description: 'Distinct shops with a copy counted', example: 3 }) shopsCount: number;
   @ApiProperty({ description: 'The lowest price of the copies counted, whole CFA francs (XAF)', example: 2500 }) minPriceXaf: number;
+  @ApiProperty({
+    type: () => MatchedAliasDto,
+    nullable: true,
+    description: "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+  })
+  matchedAlias: MatchedAliasDto | null;
 }
 
 /** One value of a facet and the books it would leave, the other filters applied. */
@@ -211,6 +232,11 @@ export class SuggestQueryDto {
   @IsOptional()
   @IsString()
   q?: string;
+
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: "The reader's page language (story 15-03), as for the full search" })
+  @IsOptional()
+  @IsIn(PAGE_LANGUAGES)
+  lang?: PageLanguage;
 }
 
 /** An author whose name holds the query, among the copies in stock that match it. */

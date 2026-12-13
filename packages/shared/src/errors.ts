@@ -4,6 +4,9 @@
  * `apps/api/src/common/errors/error-codes.ts` by the API's `error-codes.spec.ts`.
  */
 export const API_ERROR_CODES = [
+  "ALIAS_NOT_FOUND",
+  "ALIAS_SAME_AS_TITLE",
+  "ALIAS_SAME_LANGUAGE",
   "ALREADY_PUBLISHED",
   "APPLICATION_EXISTS",
   "APPLICATION_INCOMPLETE",

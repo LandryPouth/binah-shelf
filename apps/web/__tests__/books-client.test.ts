@@ -42,6 +42,7 @@ const page: BookPage = {
   minPriceXaf: 7500,
   maxPriceXaf: 7500,
   sameRayon: [],
+  otherTitles: [],
 };
 
 describe("getBookPage", () => {
