@@ -110,6 +110,23 @@ module.exports = {
       },
     },
     {
+      name: 'support-boundaries',
+      comment: 'Epic 10 (story 10-01) : support n\'utilise que identity/public, prisma et common ; du client Prisma généré, seulement client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/support/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(support/|identity/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'support-public-only',
+      comment: 'Epic 10 : les autres modules n\'utilisent que support/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/support/' },
+      to: { path: '^apps/api/src/support/', pathNot: '^apps/api/src/support/public/' },
+    },
+    {
       name: 'catalog-no-shelf-no-identity',
       comment: 'Epics 06, 04 et 05 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings, ni de inventory (il lit les colonnes de Listing, rien de plus).',
       severity: 'error',

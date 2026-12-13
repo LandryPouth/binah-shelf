@@ -83,6 +83,13 @@ describe('per-user limits (story 14-03, ported)', () => {
     expect(headers['Retry-After']).toBe(42);
   });
 
+  it('a per-account refusal names its limit in details, so a client tells it from the per-address 429', async () => {
+    parentHandle.mockRejectedValueOnce(new ThrottlerException());
+    const refused = internals(userGuard()).handleRequest(props('perUserCart', CartLike.prototype.cart));
+    await expect(refused).rejects.toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'perUserCart' } });
+    await expect(refused).rejects.toHaveProperty('status', 429);
+  });
+
   it('one bucket per account and limit, shared by every route naming it', () => {
     const options = throttlerOptions();
     const cart = options.throttlers.find((t) => t.name === 'perUserCart')!;

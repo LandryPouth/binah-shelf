@@ -25,6 +25,8 @@ export const CLIENT_NAMESPACES = {
   account: ["myAccount", "auth", "accountEmails", "shell", "language"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels). */
   stores: ["book", "search", "stores", "catalogEditions"],
+  /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
+  help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
@@ -51,6 +53,8 @@ export const CLIENT_NAMESPACES = {
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
+  /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
+  adminIdeas: ["adminIdeas"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the

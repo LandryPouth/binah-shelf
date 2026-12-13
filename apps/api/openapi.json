@@ -1552,6 +1552,216 @@
         ]
       }
     },
+    "/v1/ideas": {
+      "post": {
+        "operationId": "IdeasController_send",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostIdeaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved; the same text again within a minute answers the same idea",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: text of 10 to 1 000 characters, page a path of the site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 ideas a day per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/v1/admin/ideas": {
+      "get": {
+        "operationId": "AdminIdeasController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "unread",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/unread-count": {
+      "get": {
+        "operationId": "AdminIdeasController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaUnreadCountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/{id}/read": {
+      "post": {
+        "operationId": "AdminIdeasController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Read (again: nothing changes)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IDEA_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -7703,6 +7913,147 @@
       "NoFieldsDto": {
         "type": "object",
         "properties": {}
+      },
+      "PostIdeaDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1000,
+            "example": "Pouvoir réserver un livre pour samedi"
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "/help",
+            "description": "The path of the site it was sent from: no host"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "IdeaSentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "IdeaAuthorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "First name and initial; null when the account is deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "The account was deleted: the guichet shows « Compte supprimé »"
+          }
+        },
+        "required": [
+          "name",
+          "deleted"
+        ]
+      },
+      "IdeaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "Shown as plain text, never as HTML or a link"
+          },
+          "page": {
+            "type": "string",
+            "nullable": true,
+            "example": "/help"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "READER",
+              "SELLER",
+              "ADMIN"
+            ],
+            "description": "The author's role when it was sent"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "nullable": true,
+            "description": "The author's language when it was sent; never translated"
+          },
+          "author": {
+            "$ref": "#/components/schemas/IdeaAuthorDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "page",
+          "role",
+          "locale",
+          "author",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "IdeaListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Unread first, then read; newest first in each",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdeaDto"
+            }
+          },
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "items",
+          "unreadCount"
+        ]
+      },
+      "IdeaUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
       },
       "CartLineState": {
         "type": "string",
