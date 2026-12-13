@@ -359,6 +359,14 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     renderWithIntl(<ListingPhotos id="p" available={false} onChange={vi.fn()} attempt={0} />);
     expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment : gardez ce livre en brouillon");
     expect(document.querySelector('input[type="file"]')).toBeNull();
+    // Review round 2 (P3): no « Photo principale » hint when there is no photo to choose from.
+    expect(screen.queryByText("Choisissez la photo que les lecteurs verront en premier.")).toBeNull();
+  });
+
+  it("shows the main-photo hint when photos can be added", () => {
+    api();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    expect(screen.getByText("Choisissez la photo que les lecteurs verront en premier.")).toBeInTheDocument();
   });
 });
 

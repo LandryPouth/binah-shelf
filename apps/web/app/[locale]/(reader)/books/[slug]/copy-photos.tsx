@@ -7,7 +7,7 @@ import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /**
  * A copy's photos on a stand (story 04-03; on the book page, an offer's « L'exemplaire » on a
@@ -84,6 +84,15 @@ export function CopyStand({
 export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
   const t = useTranslations("book.copyPhotos");
   const [shown, setShown] = useState(0);
+  const large = useRef<HTMLImageElement>(null);
+  const moveFocus = useRef(false);
+  // The tapped thumbnail leaves the strip: focus goes to the large photo it became (review round 2,
+  // P3), never to the page body, so a screen reader stays in place.
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    large.current?.focus();
+  }, [shown]);
   if (photos.length === 0) return null;
   const current = Math.min(shown, photos.length - 1);
   const label = (index: number) => (photos.length > 1 ? `${alt} (${t("count", { n: index + 1, total: photos.length })})` : alt);
@@ -93,6 +102,8 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
       {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
       {/* oxlint-disable-next-line nextjs/no-img-element */}
       <img
+        ref={large}
+        tabIndex={-1}
         src={photos[current]}
         alt={label(current)}
         data-slot="copy-photo-main"
@@ -108,7 +119,10 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
                   variant="bare"
                   type="button"
                   aria-label={t("show", { n: index + 1, total: photos.length })}
-                  onClick={() => setShown(index)}
+                  onClick={() => {
+                    moveFocus.current = true;
+                    setShown(index);
+                  }}
                   className={cn("block w-full overflow-hidden rounded-tile", focusRing)}
                 >
                   {/* oxlint-disable-next-line nextjs/no-img-element */}

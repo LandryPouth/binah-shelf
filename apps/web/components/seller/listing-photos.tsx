@@ -171,9 +171,10 @@ export function ListingPhotos({
   return (
     <div className="mt-2.5">
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
-      <p id={`${id}-main-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
       {available ? (
         <>
+          {/* The hint describes the « Photo principale » toggles: only when photos can be added (review round 2, P3). */}
+          <p id={`${id}-main-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
           <Input
             ref={input}
             id={`${id}-input`}

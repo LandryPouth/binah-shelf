@@ -68,6 +68,15 @@ describe("the offer's gallery on a phone (CopyPhotoList)", () => {
     expect(within(thumbnails()!).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([photos(3)[0], photos(3)[1]]);
   });
 
+  // Review round 2 (P3): the tapped thumbnail leaves the strip; focus moves to the large photo, never the body.
+  it("a tapped thumbnail hands focus to the large photo", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CopyPhotoList photos={photos(3)} alt="Photo" />);
+    await user.click(screen.getByRole("button", { name: "Voir la photo 2 sur 3" }));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveAttribute("data-slot", "copy-photo-main");
+  });
+
   it("no picture: nothing", () => {
     const { container } = renderWithIntl(<CopyPhotoList photos={[]} alt="Photo" />);
     expect(container).toBeEmptyDOMElement();

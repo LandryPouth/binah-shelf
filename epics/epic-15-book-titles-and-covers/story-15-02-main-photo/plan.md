@@ -66,5 +66,5 @@
 - [x] P3 spec/plan — risk not stated — fix: STANDARD — the plan already said it, in backticks that `storyRisk` does not read; line rewritten, DOGFOODING row added
 
 ### Round 2 — PASS (full diff; 0 P1)
-- [ ] P3 apps/web/app/[locale]/(reader)/books/[slug]/copy-photos.tsx:90,111 — focus lost (document.body) when a phone thumbnail is tapped — fix: keep every photo in the strip with aria-pressed (like CopyStand), or focus the large image (tabIndex -1); test activeElement ≠ body
-- [ ] P3 apps/web/components/seller/listing-photos.tsx:174 — the « Choisissez la photo… » hint shows when photos are unavailable — fix: render it in the `available` branch
+- [x] P3 apps/web/app/[locale]/(reader)/books/[slug]/copy-photos.tsx:90,111 — focus lost (document.body) when a phone thumbnail is tapped — fix: keep every photo in the strip with aria-pressed (like CopyStand), or focus the large image (tabIndex -1); test activeElement ≠ body
+- [x] P3 apps/web/components/seller/listing-photos.tsx:174 — the « Choisissez la photo… » hint shows when photos are unavailable — fix: render it in the `available` branch
