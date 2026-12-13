@@ -1,6 +1,6 @@
 # Tasks — Story 15-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -23,7 +23,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT=contact@example.org` on the API host (the run sets it in `.env.example` and the local `.env`)
+- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT` to the owner's contact address on the API host (`.env.example` holds the placeholder `contact@example.org`; the local `.env` holds the real one)
 - [ ] (later) A lawyer's opinion on showing edition covers: later, not blocking while the sources are free and open (owner, 13/12)
 
 ## Result
@@ -34,4 +34,7 @@
   - Search card, both widths: the cover. **Found and fixed:** the card still said « Photo de l'exemplaire » / « Photo » on the cover (ffbf795, `photoIsCover`).
   - Listing form: ISBN 9782266261548 → « Couverture de l'édition », « Utiliser cette couverture » checked, « Elle compte pour une des 6 photos », « Ajoutez des photos de votre exemplaire » (1440 and 390). Published with the cover alone → 201, copy PUBLISHED with `useEditionCover` and no photo. Unchecked → « Ajoutez au moins une photo de votre exemplaire. », nothing sent (checked at 1440; at 390 the clicks under touch emulation were unreliable and the servers had stopped). **Found and fixed:** the preview called the cover « Photo de l'exemplaire » (e097f0c).
   - Not checked in the browser: the 5-photo limit with the cover (it needs real uploads; covered by `listing-photos.test.tsx`).
-
+- Review round 1 (PASS, 5 P2 + 8 P3), all fixed (4c38257, 3f11772; see plan Decisions): covers moved to `listings/covers` (gate whole, lint-deps tests, DOGFOODING row); Open Library 403/429 → UNKNOWN, hops checked by hand, 5 MB streaming cap, bytes uploaded, one 8 s deadline, 15 lookups a minute; 10 lookups a minute per seller; takedown 503 when Cloudinary cannot destroy, `publicId` journaled; `photoIsCover` / `coverIncluded` so a kept cover is never « Photo de l'exemplaire »; never stuck past 6 pictures; « Réessayer »; 24 px credit targets; order pages draw the generated cover for a removed cover (`removedCovers`); the owner's address out of committed files.
+- Verify after the fixes: first run red (`.coding-flow/runs/2026-12-13T04-52-54-505Z-verify.json`: 5 e2e expectations missing the new `photoIsCover` / `coverIncluded`, fixed in 3f11772); then green (`.coding-flow/runs/2026-12-13T05-18-04-280Z-verify.json`: typecheck, test, lint, lint:deps) on the private test DB binah5_test. A browser-check copy left in binah5_test (shop `verif-1501`, an edition of `ville-cruelle` with ISBN 9782266261548) broke the search e2e's seed count; it was removed from that private DB.
+- Not re-checked in the browser after round 1: the cover-named offers, « Réessayer » and the larger credit targets (web tests cover them).
+- Rollback: the migration `edition_cover` has `apps/api/prisma/rollbacks/20261213120000_edition_cover.down.sql` (tested); the code reverts with the PR. Without `OPEN_LIBRARY_CONTACT` no cover is looked up (the feature is off).

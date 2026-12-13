@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T15:01:50.827Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-01-real-covers-by-isbn",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 5,
+    "p3": 8
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T15:01:48.950Z",
+    "git": {
+      "commit": "3f117725429e1f9b101e6c7e28926b4087292095",
+      "shortCommit": "3f11772",
+      "branch": "story-15-01-real-covers-by-isbn",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a13ffea43983979edf26703e7ad9510d26151869"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
