@@ -188,7 +188,7 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
       http()
         .put('/v1/seller/delivery/zones')
         .set('Cookie', me.cookie)
-        .send({ zones: [{ districts, restOfCity: false, city: 'YAOUNDE', carrier: 'SELLER', carrierName: 'Serge', delay: 'NEXT_DAY', feeXaf: 1000 }] });
+        .send({ zones: [{ districts, restOfCity: false, city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 }] });
     expect(rulesOf(await zones(['Nlongkak', 'Bastos 699 12 34 56']).expect(400), 'zones.0.districts')).toEqual(['TEXT_CONTAINS_PHONE']);
     expect(rulesOf(await zones(['wa.me/237699']).expect(400), 'zones.0.districts')).toEqual(['TEXT_CONTAINS_LINK']);
     // Plain district names, numbered ones included, are accepted.

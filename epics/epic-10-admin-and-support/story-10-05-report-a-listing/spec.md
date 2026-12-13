@@ -37,6 +37,13 @@ The owner cannot look at every copy. A reader who sees photos of another copy, a
 
 Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 5 confirmed: readers report a copy with the 4 reasons, once per reader per copy, one « Signalement » row per copy on the guichet.
 
+### Update 13/12/2026
+
+- Must land first: 10-04 only (07-02 and 07-03 have landed).
+- The 10-a-day cap is a 14-03 per-account limit (`perUserReport`, variable `REPORT_ACCOUNT_LIMIT`); `REPORT_LIMIT` becomes its message key.
+- The 4 reasons, the overlay, the toast and the guichet row are message keys in fr and en; the reader's note is shown as typed.
+- « Signaler » sits on each offer row of the book page as it is after epic 15 (main photo, gallery of 1 to 6 images); it reports the copy, never the book's cover or title.
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha signed in on « Ville cruelle », when she reports Feuillets' copy for « Photos d'un autre exemplaire », then one open report exists and the toast reads « Merci, nous allons regarder. ». When she reports it again, then no second row.

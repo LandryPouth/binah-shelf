@@ -22,6 +22,12 @@ A reader keeps copies on their shelf because they are not ready to buy yet. When
 - `shelf/public` is created and exports, for 11-07, the reader's shelf count and their latest unannounced drops (« 12 envies · 1 baisse »).
 - Web `/shelf` (board Favoris): a dropped copy shows its old price struck through, « Prix en baisse », until the reader opens the shelf. The ShelfItem's `seenPriceXaf` is not changed by opening; only the badge is dismissed (`priceDropSeenAt`).
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- The 15-minute sweep runs under 14-04's cron lock and is listed in `cron-lock-coverage.spec.ts`.
+- Messages go in the reader's language (one template per kind and language).
+- Prices come from `catalog/public` as today; a copy whose shop is suspended (epic 10) or withdrawn by the owner is not « back in stock ».
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha's shelf holds « Americanah » at 9 000 F, when Page 237 lowers it to 7 500 F and the sweep runs, then one `SHELF_PRICE_DROP` is queued for her naming 7 500 F; given another drop two days later, then nothing is sent until 7 days have passed since the first.
@@ -30,6 +36,7 @@ A reader keeps copies on their shelf because they are not ready to buy yet. When
 - [ ] Given Aïcha turned « Prix en baisse » off (11-03), when a drop happens, then the row is `SKIPPED · KIND_OFF` and `seenPriceXaf` still moves, so no backlog is sent when she turns it on.
 - [ ] Given `pnpm run lint:deps`, when `shelf` imports `listings` or `inventory` internals, then it fails.
 - [ ] Given `/shelf` at 390 px and 1440 px with a dropped copy, when rendered, then it shows the struck-through price and « Prix en baisse ».
+- [ ] Given two instances running the sweep at the same moment, when both start, then one sends and the other skips, and no reader gets the same alert twice.
 
 ## Edge Cases
 

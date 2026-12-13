@@ -8,7 +8,6 @@
 export const ZONES_MAX = 12;
 export const DISTRICTS_MAX = 30;
 export const DISTRICT_MAX = 40;
-export const CARRIER_NAME_MAX = 60;
 export const FEE_MIN_XAF = 0;
 export const FEE_MAX_XAF = 50_000;
 export const DELIVERY_NOTE_MAX = 120;

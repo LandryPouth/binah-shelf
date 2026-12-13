@@ -35,7 +35,7 @@ const page: BookPage = {
       quantity: 3,
       photos: [],
       description: null,
-      handover: { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null },
+      handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
     },
   ],
   shopsCount: 1,

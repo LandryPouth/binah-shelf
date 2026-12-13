@@ -166,12 +166,34 @@ describe('GET /v1/books/:slug', () => {
         // A French page shows the shop's own words (story 12-04: the description is a localised field).
         description: expect.objectContaining({ value: 'Coin corné.\nToutes les pages.', original: 'Coin corné.\nToutes les pages.', lang: 'fr' }),
         // A shop with no delivery zone (story 07-03): pickup only, orders open.
-        handover: { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null },
+        handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
       });
       expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: { value: 'Sous film.', original: 'Sous film.' } });
       expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800 });
       // Rule P5 of 06-03 is gone with its fields.
       for (const gone of ['listing', 'lastCopy', 'otherShopsCount', 'otherCopies', 'sameShopCopy']) expect(res.body).not.toHaveProperty(gone);
+    });
+
+    it('offer handover carries the district grid, no carrier', async () => {
+      const f = await fixture('e2e-offers-grid', [['only', 'a', 5000, 1]]);
+      const prisma = app.get(PrismaService);
+      // « Bastos, Nlongkak · Demain · 1 000 F » and « Reste de Yaoundé · Sous 48 h · 2 000 F » (story 07-08).
+      await prisma.deliveryZone.createMany({
+        data: [
+          { storeId: f.stores.a!, position: 0, districts: ['Nlongkak', 'Bastos'], restOfCity: false, city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+          { storeId: f.stores.a!, position: 1, districts: [], restOfCity: true, city: 'YAOUNDE', delay: 'WITHIN_48H', feeXaf: 2000 },
+        ],
+      });
+      const handover = (await get(f.slug)).body.offers[0].handover;
+      expect(handover.deliveryFromXaf).toBe(1000);
+      expect(handover.grid).toEqual({
+        districts: [
+          { district: 'Bastos', city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+          { district: 'Nlongkak', city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+        ],
+        rests: [{ city: 'YAOUNDE', delay: 'WITHIN_48H', feeXaf: 2000 }],
+      });
+      expect(JSON.stringify(handover)).not.toMatch(/carrier|partner|zoneId/i);
     });
 
     it('drafts, withdrawn, sold-out and pending shops are not offers', async () => {

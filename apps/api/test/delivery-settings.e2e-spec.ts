@@ -24,8 +24,8 @@ const PROFILE = {
 };
 
 /** The two zones of criterion 1 (board Vendeur-reglages). */
-const NEAR = { districts: ['Bastos', 'Nlongkak', 'Etoa-Meki'], restOfCity: false, city: 'YAOUNDE', carrier: 'SELLER', carrierName: 'Serge', delay: 'NEXT_DAY', feeXaf: 1000 };
-const REST = { districts: [], restOfCity: true, city: 'YAOUNDE', carrier: 'PARTNER', carrierName: 'Yango Delivery', delay: 'WITHIN_48H', feeXaf: 2000 };
+const NEAR = { districts: ['Bastos', 'Nlongkak', 'Etoa-Meki'], restOfCity: false, city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 };
+const REST = { districts: [], restOfCity: true, city: 'YAOUNDE', delay: 'WITHIN_48H', feeXaf: 2000 };
 const WEEK = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, opensAt: 540, closesAt: 1140 })).concat([{ weekday: 6, opensAt: 540, closesAt: 900 }]);
 
 /** Today and a later day, as dates in Douala (UTC+1, no summer time). */
@@ -123,7 +123,7 @@ describe('delivery and pickup settings (story 07-03)', () => {
     // A new shop: no zone, its address for pickup, no hours, no pause.
     expect((await settings(who.cookie).expect(200)).body).toEqual({ zones: [], address: PROFILE.address, district: 'Bastos', city: 'YAOUNDE', pickupNote: null, hours: [], pause: null });
 
-    const saved = await put(who.cookie, 'zones', { zones: [NEAR, { ...REST, carrierName: '  Yango   Delivery ' }] }).expect(200);
+    const saved = await put(who.cookie, 'zones', { zones: [NEAR, REST] }).expect(200);
     expect(saved.body.zones).toEqual([NEAR, REST]);
     expect((await settings(who.cookie).expect(200)).body.zones).toEqual([NEAR, REST]);
 
@@ -135,6 +135,26 @@ describe('delivery and pickup settings (story 07-03)', () => {
     // Empty: pickup only.
     await put(who.cookie, 'zones', { zones: [] }).expect(200);
     expect((await stored(shop.id)).zones).toEqual([]);
+  });
+
+  it('zones saved without carrier, read back in order; carrier in the body is 400', async () => {
+    const { who, shop } = await seller('nocarrier');
+    // « Bastos, Nlongkak · Demain · 1 000 F » and « Reste de Yaoundé · Sous 48 h · 2 000 F » (story 07-08).
+    const near = { ...NEAR, districts: ['Bastos', 'Nlongkak'] };
+    await put(who.cookie, 'zones', { zones: [near, REST] }).expect(200);
+    const read = (await settings(who.cookie).expect(200)).body.zones as Array<Record<string, unknown>>;
+    expect(read).toEqual([near, REST]);
+    for (const zone of read) {
+      expect(zone).not.toHaveProperty('carrier');
+      expect(zone).not.toHaveProperty('carrierName');
+    }
+    const before = await stored(shop.id);
+    // The shop delivers itself: a body that still names a carrier is refused, never ignored.
+    for (const extra of [{ carrier: 'SELLER' }, { carrier: 'PARTNER', carrierName: 'Yango Delivery' }, { carrierName: 'Serge' }]) {
+      const res = await put(who.cookie, 'zones', { zones: [{ ...near, ...extra }] }).expect(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    }
+    expect(await stored(shop.id)).toEqual(before);
   });
 
   it('pickup note and weekly hours; a pause saved, read, lifted', async () => {
@@ -212,7 +232,6 @@ describe('delivery and pickup settings (story 07-03)', () => {
     await refused([{ ...NEAR, districts: ['x'.repeat(41)] }]);
     await refused([{ ...NEAR, districts: ['   '] }]);
     await refused([{ ...REST, districts: ['Bastos'] }]);
-    await refused([{ ...NEAR, carrierName: '' }]);
     await refused([{ ...NEAR, delay: 'NEXT_WEEK' }]);
     await refused(Array.from({ length: 13 }, (_, i) => ({ ...NEAR, districts: [`Quartier ${i}`] })));
     // A district in two zones, case and accents aside; the rest of a city twice.
@@ -248,15 +267,15 @@ describe('delivery and pickup settings (story 07-03)', () => {
     const slug = await copyAt(shop, 'recevoir');
 
     // No zone: pickup alone, at the shop's address.
-    expect((await offerOf(slug)).handover).toEqual({ deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: PROFILE.address, pickupNote: null, pausedUntil: null });
+    expect((await offerOf(slug)).handover).toEqual({ deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: PROFILE.address, pickupNote: null, pausedUntil: null });
 
     await put(who.cookie, 'zones', { zones: [REST, NEAR] }).expect(200);
     await put(who.cookie, 'pickup', { note: 'à l’étage', hours: WEEK }).expect(200);
     const handover = (await offerOf(slug)).handover;
     expect(handover).toMatchObject({ deliveryFromXaf: 1000, pickup: true, pickupNote: 'à l’étage', pausedUntil: null });
-    // Every zone in the shop's order, never the deliverer's name.
+    // Every zone in the shop's order, and no carrier (story 07-08).
     expect(handover.zones.map((z: { feeXaf: number }) => z.feeXaf)).toEqual([2000, 1000]);
-    expect(JSON.stringify(handover)).not.toMatch(/Serge|Yango/);
+    expect(JSON.stringify(handover)).not.toMatch(/carrier|partner/i);
 
     // A pause to come is no pause yet; one covering today is.
     await put(who.cookie, 'pause', { pause: { from: doualaDate(1), until: doualaDate(3), note: null } }).expect(200);
@@ -292,9 +311,18 @@ describe('delivery and pickup settings (story 07-03)', () => {
     const options = await deliveryOptions(prisma, shop.id, friday);
     expect(options).toEqual({
       zones: [
-        { position: 0, districts: NEAR.districts, restOfCity: false, city: 'YAOUNDE', carrier: 'SELLER', delay: 'NEXT_DAY', feeXaf: 1000 },
-        { position: 1, districts: [], restOfCity: true, city: 'YAOUNDE', carrier: 'PARTNER', delay: 'WITHIN_48H', feeXaf: 2000 },
+        { position: 0, districts: NEAR.districts, restOfCity: false, city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+        { position: 1, districts: [], restOfCity: true, city: 'YAOUNDE', delay: 'WITHIN_48H', feeXaf: 2000 },
       ],
+      // The price of each district, by name (story 07-08).
+      grid: {
+        districts: [
+          { district: 'Bastos', city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+          { district: 'Etoa-Meki', city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+          { district: 'Nlongkak', city: 'YAOUNDE', delay: 'NEXT_DAY', feeXaf: 1000 },
+        ],
+        rests: [{ city: 'YAOUNDE', delay: 'WITHIN_48H', feeXaf: 2000 }],
+      },
       pickup: {
         address: PROFILE.address,
         district: 'Bastos',

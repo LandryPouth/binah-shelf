@@ -17,13 +17,11 @@ export type ZoneValues = {
   districts: string;
   restOfCity: boolean;
   city: DeliveryZone["city"];
-  carrier: DeliveryZone["carrier"];
-  carrierName: string;
   delay: DeliveryZone["delay"];
   fee: string;
 };
 
-export const EMPTY_ZONE: ZoneValues = { districts: "", restOfCity: false, city: "YAOUNDE", carrier: "SELLER", carrierName: "", delay: "NEXT_DAY", fee: "" };
+export const EMPTY_ZONE: ZoneValues = { districts: "", restOfCity: false, city: "YAOUNDE", delay: "NEXT_DAY", fee: "" };
 
 export function zoneValues(zone: DeliveryZone): ZoneValues {
   return { ...zone, districts: zone.districts.join(", "), fee: String(zone.feeXaf) };
@@ -38,8 +36,8 @@ export function districtsOf(line: string): string[] {
 }
 
 /** Keys of `sellerSettings.zone.errors`. */
-export type ZoneError = "districtsMissing" | "districtsTooMany" | "districtLong" | "districtTwice" | "carrierMissing" | "carrierLong" | "fee";
-export type ZoneErrors = Partial<Record<"districts" | "carrierName" | "fee", ZoneError>>;
+export type ZoneError = "districtsMissing" | "districtsTooMany" | "districtLong" | "districtTwice" | "fee";
+export type ZoneErrors = Partial<Record<"districts" | "fee", ZoneError>>;
 
 /** The zone's own rules, checked first; `others` are the shop's other zones (a district once). */
 export function checkZone(values: ZoneValues, others: DeliveryZone[]): ZoneErrors {
@@ -53,9 +51,6 @@ export function checkZone(values: ZoneValues, others: DeliveryZone[]): ZoneError
     else if (districts.some((d) => Array.from(d).length > DELIVERY_RULES.districtMax)) errors.districts = "districtLong";
     else if (new Set(keys).size !== keys.length || keys.some((k) => taken.has(k))) errors.districts = "districtTwice";
   } else if (others.some((z) => z.restOfCity && z.city === values.city)) errors.districts = "districtTwice";
-  const name = values.carrierName.trim().replace(/\s+/g, " ");
-  if (!name) errors.carrierName = "carrierMissing";
-  else if (Array.from(name).length > DELIVERY_RULES.carrierNameMax) errors.carrierName = "carrierLong";
   const fee = Number(values.fee.replace(/[\s  ]/g, ""));
   if (!/^\s*[\d\s  ]+\s*$/.test(values.fee) || !Number.isInteger(fee) || fee < DELIVERY_RULES.feeMin || fee > DELIVERY_RULES.feeMax) errors.fee = "fee";
   return errors;
@@ -67,8 +62,6 @@ export function zoneOf(values: ZoneValues): DeliveryZone {
     districts: values.restOfCity ? [] : districtsOf(values.districts),
     restOfCity: values.restOfCity,
     city: values.city,
-    carrier: values.carrier,
-    carrierName: values.carrierName.trim().replace(/\s+/g, " "),
     delay: values.delay,
     feeXaf: Number(values.fee.replace(/[\s  ]/g, "")),
   };

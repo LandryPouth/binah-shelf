@@ -51,7 +51,7 @@ dans le dossier technique.
 
 | # | Règle | Source |
 |---|---|---|
-| R1 | Trois modes : livraison par le vendeur, par un partenaire du vendeur, retrait. Les frais et leur bénéficiaire viennent du mode choisi ; pas de prix inventé. | décision 9, §7.3 |
+| R1 | Deux modes : livraison par la boutique elle-même, ou retrait à la boutique. Le prix de livraison est fixé par la boutique pour chaque quartier, à l'avance ; pas de prix inventé. | décision du propriétaire, 12/12/2026 (remplace la décision 9, §7.3) |
 | R2 | **Code de réception à 4 chiffres**, généré par le système, donné par le client à la remise, saisi par le vendeur ou le livreur. Le vendeur ne le voit jamais avant. | décision 8, §8.2, §7.4 |
 | R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
 

@@ -24,6 +24,10 @@ Rule A1 says the commission rate is « réglable dans l'admin ». Until now it i
 
 Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 8 confirmed: one rate for every shop, 0–30 % in steps of 0.5 %, reason required, history kept, applies to orders paid after the change.
 
+### Update 13/12/2026 — parked, depends on payment
+
+This story changes the rate `markPaid` copies on an order (rule A2). Until epic 08 (payment, planned on Monday 15/12/2026 with the payment provider), no order is paid for real and `markPaid` is a dev script, so the rate has no effect on anyone. Assumption (owner absent 13/12): it moves into epic 08's plan on Monday — the rate has no effect before real payment. **Parked** here; the rest of epic 10 does not wait for it. Its texts follow the same fr/en rule as the epic.
+
 ## Acceptance Criteria
 
 - [ ] Given no change saved and `COMMISSION_RATE_BPS` 1 000, when the owner opens « Réglages », then he reads « 10 % » marked as the default.

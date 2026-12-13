@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-12T23:37:13.268Z",
+  "story": "epics/epic-07-cart-and-order/story-07-08-two-handover-modes-and-district-prices",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 2
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-12T23:37:08.885Z",
+    "git": {
+      "commit": "a60dd1e4a2aae892adcf50ff497a40b661488d98",
+      "shortCommit": "a60dd1e",
+      "branch": "story-07-08-two-handover-modes-and-district-prices",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c77efabd3e86c380c3dbbac6c335314e0f49359b"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

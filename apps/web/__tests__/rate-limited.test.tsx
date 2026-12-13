@@ -27,7 +27,7 @@ const MESSAGE = { fr: "Trop d’essais, réessayez un peu plus tard.", en: "Too 
 /** The page's own words, French or English (story 12-03 translated cart and checkout). */
 const WORDS = {
   fr: { more: "Un exemplaire de plus de « Les Impatientes »", books: "2 livres", pickup: /Retrait à la boutique/, name: "Nom", phone: "Téléphone", pay: /^Payer 6\s500\sF$/ },
-  en: { more: "One more copy of “Les Impatientes”", books: "2 books", pickup: /Pickup at the bookshop/, name: "Name", phone: "Phone", pay: /^Pay 6,500\sFCFA$/ },
+  en: { more: "One more copy of “Les Impatientes”", books: "2 books", pickup: /Pickup at the shop/, name: "Name", phone: "Phone", pay: /^Pay 6,500\sFCFA$/ },
 } as const;
 
 /** As the browser of a `/fr` or `/en` page gets it: only the segment's groups. */
@@ -72,6 +72,7 @@ const checkout: Checkout = {
   cart,
   options: {
     zones: [],
+    grid: { districts: [], rests: [] },
     pickup: {
       address: "Rue 1.839, Bastos",
       district: "Bastos",

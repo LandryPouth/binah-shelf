@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T00:54:19.374Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-07-ci-catches-missing-and-hardcoded-text",
+  "ok": false,
+  "verdict": "fail",
+  "round": 2,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 1,
+    "p2": 2,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T00:54:15.959Z",
+    "git": {
+      "commit": "79abe4fbc249625ebd12c6cd64e5be947f46b0f7",
+      "shortCommit": "79abe4f",
+      "branch": "story-12-07-ci-catches-missing-and-hardcoded-text",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f290e5ea8f1bcec195c4471bbdccb5bddbed8c45"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

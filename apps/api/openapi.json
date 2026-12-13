@@ -5984,13 +5984,6 @@
           "status"
         ]
       },
-      "DeliveryCarrier": {
-        "type": "string",
-        "enum": [
-          "SELLER",
-          "PARTNER"
-        ]
-      },
       "DeliveryDelay": {
         "type": "string",
         "enum": [
@@ -6028,13 +6021,6 @@
               }
             ]
           },
-          "carrier": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DeliveryCarrier"
-              }
-            ]
-          },
           "delay": {
             "allOf": [
               {
@@ -6053,9 +6039,95 @@
           "districts",
           "restOfCity",
           "city",
-          "carrier",
           "delay",
           "feeXaf"
+        ]
+      },
+      "DistrictPriceDto": {
+        "type": "object",
+        "properties": {
+          "district": {
+            "type": "string",
+            "example": "Bastos",
+            "description": "In the seller’s words"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "delay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "example": 1000,
+            "description": "Whole CFA francs"
+          }
+        },
+        "required": [
+          "district",
+          "city",
+          "delay",
+          "feeXaf"
+        ]
+      },
+      "RestPriceDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "delay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "example": 2000,
+            "description": "Whole CFA francs"
+          }
+        },
+        "required": [
+          "city",
+          "delay",
+          "feeXaf"
+        ]
+      },
+      "DistrictGridDto": {
+        "type": "object",
+        "properties": {
+          "districts": {
+            "description": "Every named district, sorted by name (accents and case ignored)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DistrictPriceDto"
+            }
+          },
+          "rests": {
+            "description": "The price of every district of a city no zone names; empty: the shop delivers to its named districts only",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestPriceDto"
+            }
+          }
+        },
+        "required": [
+          "districts",
+          "rests"
         ]
       },
       "OfferHandoverDto": {
@@ -6077,6 +6149,14 @@
             "items": {
               "$ref": "#/components/schemas/HandoverZoneDto"
             }
+          },
+          "grid": {
+            "description": "The drawer « Recevoir le livre »: the price of each district (story 07-08)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DistrictGridDto"
+              }
+            ]
           },
           "pickupAddress": {
             "type": "string",
@@ -6100,6 +6180,7 @@
           "deliveryFromXaf",
           "pickup",
           "zones",
+          "grid",
           "pickupAddress",
           "pickupNote",
           "pausedUntil"
@@ -7498,13 +7579,6 @@
           "quantity"
         ]
       },
-      "DeliveryMode": {
-        "type": "string",
-        "enum": [
-          "SELLER_DELIVERY",
-          "SELLER_PARTNER_DELIVERY"
-        ]
-      },
       "CheckoutZoneDto": {
         "type": "object",
         "properties": {
@@ -7512,13 +7586,6 @@
             "type": "string",
             "format": "uuid",
             "description": "Changes whenever the seller saves the zones again"
-          },
-          "mode": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DeliveryMode"
-              }
-            ]
           },
           "label": {
             "type": "string",
@@ -7556,13 +7623,107 @@
         },
         "required": [
           "id",
-          "mode",
           "label",
           "districts",
           "restOfCity",
           "city",
           "delay",
           "feeXaf"
+        ]
+      },
+      "CheckoutDistrictPriceDto": {
+        "type": "object",
+        "properties": {
+          "district": {
+            "type": "string",
+            "example": "Nlongkak",
+            "description": "In the seller’s words"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "What `POST /v1/orders` sends as `zoneId` for this district"
+          },
+          "delay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "example": 1000
+          }
+        },
+        "required": [
+          "district",
+          "city",
+          "zoneId",
+          "delay",
+          "feeXaf"
+        ]
+      },
+      "CheckoutRestPriceDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "zoneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delay": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "feeXaf": {
+            "type": "number",
+            "example": 2000
+          }
+        },
+        "required": [
+          "city",
+          "zoneId",
+          "delay",
+          "feeXaf"
+        ]
+      },
+      "CheckoutGridDto": {
+        "type": "object",
+        "properties": {
+          "districts": {
+            "description": "Sorted by name (accents and case ignored)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutDistrictPriceDto"
+            }
+          },
+          "rests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutRestPriceDto"
+            }
+          }
+        },
+        "required": [
+          "districts",
+          "rests"
         ]
       },
       "CheckoutSlotDto": {
@@ -7667,6 +7828,9 @@
               "$ref": "#/components/schemas/CheckoutZoneDto"
             }
           },
+          "grid": {
+            "$ref": "#/components/schemas/CheckoutGridDto"
+          },
           "pickup": {
             "$ref": "#/components/schemas/CheckoutPickupDto"
           },
@@ -7683,6 +7847,7 @@
         },
         "required": [
           "zones",
+          "grid",
           "pickup",
           "paused"
         ]
@@ -7781,8 +7946,7 @@
         "type": "string",
         "enum": [
           "CUSTOMER_PICKUP",
-          "SELLER_DELIVERY",
-          "SELLER_PARTNER_DELIVERY"
+          "SELLER_DELIVERY"
         ]
       },
       "OrderShopDto": {
@@ -8037,7 +8201,7 @@
             "description": "The same key again answers the same order, never a second one"
           },
           "mode": {
-            "description": "A delivery mode must be the chosen zone’s carrier",
+            "description": "Two modes (story 07-08): the shop delivers itself, or the reader picks up",
             "allOf": [
               {
                 "$ref": "#/components/schemas/HandoverMode"
@@ -10107,21 +10271,6 @@
               }
             ]
           },
-          "carrier": {
-            "description": "SELLER: « votre livreur »; PARTNER: « coursier partenaire »",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DeliveryCarrier"
-              }
-            ]
-          },
-          "carrierName": {
-            "type": "string",
-            "example": "Serge",
-            "minLength": 1,
-            "maxLength": 60,
-            "description": "Who delivers: the deliverer or the partner, by name"
-          },
           "delay": {
             "allOf": [
               {
@@ -10141,8 +10290,6 @@
           "districts",
           "restOfCity",
           "city",
-          "carrier",
-          "carrierName",
           "delay",
           "feeXaf"
         ]

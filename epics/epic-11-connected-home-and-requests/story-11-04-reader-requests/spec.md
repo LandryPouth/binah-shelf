@@ -31,6 +31,13 @@ The reader asks for exactly the book they want: author, edition, the condition t
   - the rows with « moi aussi / vous aussi », « En recherche / Trouvé », and the footnote « Une demande reste ouverte 60 jours… »;
   - on a phone, the form opens in a drawer from « Demander un livre ».
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- `title`, `author` and `details` are public and go through 14-02's guard (links, emails and phone numbers refused; years and tome numbers allowed); « moi aussi » counts in 14-03's `perUserSupport`.
+- The expiry and found sweep runs under 14-04's cron lock and is added to `cron-lock-coverage.spec.ts`.
+- The request's cover photo follows the listing photo pipeline and rules of the time (Cloudinary, types and sizes); one photo per request.
+- A request's text is shown as typed in both languages: titles are never translated (owner rule), and the reader's details are not machine-translated (Assumption (owner absent 13/12): shown as typed — plan question 3).
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha publishes « Le Pauvre Christ de Bomba », Mongo Beti, Occasion, Douala, ≤ 4 000 F, when anyone opens `/requests`, then the row shows those facts and never her name; given her 11th open request, then 409 `TOO_MANY_OPEN_REQUESTS`.
@@ -39,6 +46,8 @@ The reader asks for exactly the book they want: author, edition, the condition t
 - [ ] Given a request created 61 days ago, when the daily sweep runs, then it is `CLOSED` and leaves « Les plus demandés ».
 - [ ] Given the owner hides a request, then it disappears from every list, and an audit entry names the owner and the reason; given a reader calling the route, then 403.
 - [ ] Given `/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Demande and Demande-mobile.
+- [ ] Given details « contact : wa.me/2376… », when the request is posted, then the 14-02 guard refuses it with its code and no row is written.
+- [ ] Given two runs of the expiry sweep at the same moment, when both start, then one runs and the other skips (14-04's lock).
 
 ## Edge Cases
 
