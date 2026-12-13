@@ -214,7 +214,7 @@ module.exports = {
       // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications[a-z-]*\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.

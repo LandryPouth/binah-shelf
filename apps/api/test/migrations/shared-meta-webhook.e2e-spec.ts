@@ -111,6 +111,16 @@ describe(`migration ${MIGRATION}`, () => {
     } finally {
       await db.query('ROLLBACK');
     }
+    // Only an inbound text keeps a length (review 11-02 round 1, P3).
+    const sized = (status: string) =>
+      `INSERT INTO "WhatsAppEvent" ("id", "wamid", "status", "metaTimestamp", "outcome", "textLength") VALUES (gen_random_uuid(), 'wamid.in-2', '${status}', now(), 'IGNORED', 4)`;
+    expect(await refusedBy(sized('delivered'))).toBe('WhatsAppEvent_text_length_inbound');
+    await db.query('BEGIN');
+    try {
+      await db.query(sized('inbound'));
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('the rollback, in one transaction, takes rows back to 11-01, drops what it made and forgets it; the migration applies again', async () => {
@@ -131,6 +141,7 @@ describe(`migration ${MIGRATION}`, () => {
     ]);
     expect((await db.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'WhatsAppOptOut'`)).rowCount).toBe(0);
     expect((await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'Notification' AND column_name = 'failedCode'`)).rowCount).toBe(0);
+    expect((await db.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'WhatsAppEvent' AND column_name = 'textLength'`)).rowCount).toBe(0);
     const values = await db.query(`SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname IN ('NotificationStatus', 'NotificationSkipReason') AND enumlabel IN ('DELIVERED', 'READ', 'OPTED_OUT')`);
     expect(values.rows).toEqual([]);
     expect((await db.query(`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = $1`, [MIGRATION])).rowCount).toBe(0);

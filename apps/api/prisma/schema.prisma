@@ -73,8 +73,8 @@ model Store {
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?      @db.Date
-  ordersPausedUntil DateTime?      @db.Date
+  ordersPausedFrom  DateTime?       @db.Date
+  ordersPausedUntil DateTime?       @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
@@ -542,6 +542,8 @@ model WhatsAppEvent {
   errorCode     Int?
   /// What was done: APPLIED, NOT_FORWARD, UNKNOWN, STALE, FUTURE or IGNORED (CHECK WhatsAppEvent_outcome).
   outcome       String
+  /// The length of an inbound text (story 11-02): never the text itself.
+  textLength    Int?
   receivedAt    DateTime @default(now())
 
   @@unique([wamid, status, metaTimestamp])
@@ -553,9 +555,13 @@ model WhatsAppEvent {
 
 /// A number that answered « STOP » (or « ARRÊT ») on WhatsApp (story 11-02): no notification goes to
 /// it until it answers « START ». Never blocks epic 03's codes, which the person asks for. Written by
-/// `notifications` only.
+/// `notifications` only. Kept indefinitely, account deletion included: the person's instruction about
+/// a number, not account data (story 11-02, privacy decision).
 model WhatsAppOptOut {
   phoneE164 String   @id
+  /// True after « STOP »; false after « START » (the row stays, so a late older word changes nothing).
+  optedOut  Boolean  @default(true)
+  /// When the person sent the last word (Meta's time).
   at        DateTime @default(now())
 }
 
@@ -719,16 +725,16 @@ enum DeliveryDelay {
 /// DeliveryZone_districts_or_rest); fee 0–50 000 F (CHECK DeliveryZone_fee_range). At most 12
 /// per shop and a district in one zone only: checked by the service in the write's transaction.
 model DeliveryZone {
-  id          String          @id @default(uuid()) @db.Uuid
-  storeId     String          @db.Uuid
-  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  position    Int
-  districts   String[]        @default([])
-  restOfCity  Boolean         @default(false)
-  city        City
-  delay       DeliveryDelay
-  feeXaf      Int
-  createdAt   DateTime        @default(now())
+  id         String        @id @default(uuid()) @db.Uuid
+  storeId    String        @db.Uuid
+  store      Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  position   Int
+  districts  String[]      @default([])
+  restOfCity Boolean       @default(false)
+  city       City
+  delay      DeliveryDelay
+  feeXaf     Int
+  createdAt  DateTime      @default(now())
 
   @@unique([storeId, position])
 }

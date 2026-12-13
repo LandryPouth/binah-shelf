@@ -1,5 +1,6 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
@@ -10,6 +11,7 @@ import { DevPhoneCodeSender } from '../../src/common/phone-messages/dev-phone-co
 import { PhoneCodeSender, type SentCode } from '../../src/common/phone-messages/phone-code-sender.js';
 import { fixtureBody } from '../../src/meta-webhook/scripts/whatsapp-event.js';
 import { DEV_PHONE_NUMBER_ID } from '../../src/meta-webhook/config.js';
+import { META_WEBHOOK_CLEANUP_JOB, MetaWebhookCleanup, WHATSAPP_EVENTS_KEPT_MS } from '../../src/meta-webhook/meta-webhook-cleanup.service.js';
 import { signMetaBody } from '../../src/meta-webhook/signature.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -253,11 +255,41 @@ describe('WhatsApp webhook (story 03-06)', () => {
 
   it('only our phone number id’s statuses: a foreign number and a user message change nothing', async () => {
     const { wamid } = await sentCode('foreign');
+    const optOuts = await prisma.whatsAppOptOut.count();
+    const notifications = await prisma.notification.count();
     await post(event('foreign-phone-number', wamid)).expect(200);
     await post(event('user-message', wamid)).expect(200);
     expect((await row(wamid)).deliveryStatus).toBe('SENT');
     // Since story 11-02 an inbound message is read (its own replay row, status `inbound`): no status was recorded.
     expect(await prisma.whatsAppEvent.count({ where: { wamid, status: { not: 'inbound' } } })).toBe(0);
+    // The user message is recorded once, as inbound, and changes no opt-out and no notification.
+    expect(await prisma.whatsAppEvent.count({ where: { wamid, status: 'inbound' } })).toBe(1);
+    expect(await prisma.whatsAppOptOut.count()).toBe(optOuts);
+    expect(await prisma.notification.count()).toBe(notifications);
+  });
+
+  // The webhook owns its replay rows (review 11-02 round 1, P3): its own daily job purges them.
+  it('the daily cleanup deletes replay rows older than 3 days, keeps the others', async () => {
+    expect(app.get(SchedulerRegistry).getCronJob(META_WEBHOOK_CLEANUP_JOB)).toBeDefined();
+    const now = Date.now();
+    const old = `wamid.e2e-${randomUUID()}`;
+    const recent = `wamid.e2e-${randomUUID()}`;
+    const row = (wamid: string, ago: number) => ({
+      wamid,
+      status: 'delivered',
+      metaTimestamp: new Date(now - ago),
+      outcome: 'UNKNOWN',
+      receivedAt: new Date(now - ago),
+    });
+    await prisma.whatsAppEvent.createMany({ data: [row(old, WHATSAPP_EVENTS_KEPT_MS + 60_000), row(recent, WHATSAPP_EVENTS_KEPT_MS - 60_000)] });
+    try {
+      // purge() runs over the whole test database: the assertions only read these two rows.
+      await app.get(MetaWebhookCleanup).purge(new Date(now));
+      const left = await prisma.whatsAppEvent.findMany({ where: { wamid: { in: [old, recent] } }, select: { wamid: true } });
+      expect(left.map((r) => r.wamid)).toEqual([recent]);
+    } finally {
+      await prisma.whatsAppEvent.deleteMany({ where: { wamid: { in: [old, recent] } } });
+    }
   });
 
   it('a batch: each status on its own, one malformed entry drops only itself', async () => {

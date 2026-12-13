@@ -2452,6 +2452,7 @@
     "UPLOAD_NOT_VERIFIED": "This photo could not be checked. Send it again.",
     "VALIDATION_FAILED": "Some of the information sent is invalid.",
     "WEBHOOK_BODY_INVALID": "Invalid body.",
+    "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",

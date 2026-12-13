@@ -2373,6 +2373,7 @@
     "UPLOAD_NOT_VERIFIED": "Cette photo n’a pas pu être vérifiée. Envoyez-la de nouveau.",
     "VALIDATION_FAILED": "Certaines informations envoyées sont invalides.",
     "WEBHOOK_BODY_INVALID": "Corps invalide.",
+    "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",

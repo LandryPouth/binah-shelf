@@ -191,8 +191,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     await post(statusBody(wamid, 'delivered', seconds())).expect(200);
     expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid } })).toMatchObject({ outcome: 'UNKNOWN' });
     await prisma.notification.update({ where: { id: sent.id }, data: { providerMessageId: wamid } });
-    const { MetaWebhookService } = await import('../src/meta-webhook/public/index.js');
-    await app.get(MetaWebhookService).applyPending(wamid);
+    const { MetaWebhookPending } = await import('../src/meta-webhook/public/index.js');
+    await app.get(MetaWebhookPending).applyPending(wamid);
     expect((await prisma.notification.findUniqueOrThrow({ where: { id: sent.id } })).status).toBe('DELIVERED');
   });
 
@@ -213,7 +213,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect(messages).toEqual([]);
 
     await inbound(reader.phone, 'start').response.expect(200);
-    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
+    // The number's row stays (its last word, START), so a late older « STOP » cannot win.
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone, optedOut: true } })).toBe(0);
     expect(messages).toEqual([expect.stringMatching(/ · text · en · WhatsApp messages from Binah Shelf are back on\./)]);
 
     messages.length = 0;
@@ -238,7 +239,57 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect((await response.expect(200)).body).toMatchObject({ applied: 0, skipped: 1 });
     expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
     expect(messages).toEqual([]);
-    expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid } })).toMatchObject({ status: 'inbound', outcome: 'IGNORED', errorCode: null });
+    // Only the text's length is kept, never the text.
+    expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid } })).toMatchObject({ status: 'inbound', outcome: 'IGNORED', errorCode: null, textLength: 'STOP please'.length });
+  });
+
+  // Review 11-02 round 1, P1: a transient error used to answer 200, so Meta never sent the STOP again.
+  it('a STOP whose processing fails is answered 503, and applied when Meta sends it again', async () => {
+    const reader = await readerWithNumber('retry');
+    const wamid = `wamid.e2e-nw-${randomUUID()}`;
+    inboundIds.push(wamid);
+    let failures = 1;
+    const { MetaWebhookHandlers } = await import('../src/meta-webhook/public/index.js');
+    // A handler after the outbox's one throws once, as a pool timeout or a deadlock would.
+    app.get(MetaWebhookHandlers).onInbound(async (_tx, message) => {
+      if (message.wamid === wamid && failures-- > 0) throw new Error('transient');
+      return { handled: false };
+    });
+    const body = inboundBody(reader.phone, 'STOP', wamid);
+    await post(body).expect(503);
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
+    expect(await prisma.whatsAppEvent.count({ where: { wamid } })).toBe(0);
+    expect(messages).toEqual([]);
+
+    expect((await post(body).expect(200)).body).toMatchObject({ applied: 1, retry: 0 });
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone, optedOut: true } })).toBe(1);
+    expect(messages).toHaveLength(1);
+  });
+
+  // Review 11-02 round 1, P1: Meta retries for 36 h; a STOP older than the statuses' 24 h window still counts.
+  it('a STOP Meta sends again more than 24 h later still turns messages off', async () => {
+    const reader = await readerWithNumber('late');
+    const wamid = `wamid.e2e-nw-${randomUUID()}`;
+    inboundIds.push(wamid);
+    expect((await post(inboundBody(reader.phone, 'STOP', wamid, seconds() - 30 * 3600)).expect(200)).body).toMatchObject({ applied: 1 });
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone, optedOut: true } })).toBe(1);
+    expect(await answeredRequest(reader, 'late')).toMatchObject({ status: 'SKIPPED', skipReason: 'OPTED_OUT' });
+  });
+
+  // Review 11-02 round 1, P2: Meta does not keep the order; the word sent last wins.
+  it('the last word sent wins, whatever order Meta delivers them in', async () => {
+    const reader = await readerWithNumber('order');
+    const t = seconds();
+    const stop = `wamid.e2e-nw-${randomUUID()}`;
+    const start = `wamid.e2e-nw-${randomUUID()}`;
+    inboundIds.push(stop, start);
+    // START sent at t-60, STOP at t-30; Meta delivers the STOP first.
+    await post(inboundBody(reader.phone, 'STOP', stop, t - 30)).expect(200);
+    expect((await post(inboundBody(reader.phone, 'START', start, t - 60)).expect(200)).body).toMatchObject({ applied: 0, skipped: 1 });
+    expect(await prisma.whatsAppOptOut.findUniqueOrThrow({ where: { phoneE164: reader.phone } })).toMatchObject({ optedOut: true });
+    // Only the STOP is confirmed: the stale START gets no reply.
+    expect(messages).toHaveLength(1);
+    expect(await answeredRequest(reader, 'order')).toMatchObject({ status: 'SKIPPED', skipReason: 'OPTED_OUT' });
   });
 
   // Epic 03 still sends the code the person asks for.
@@ -294,18 +345,49 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     await prisma.whatsAppEvent.deleteMany({ where: { wamid: { in: replies.map((r) => r.wamid) } } });
   });
 
-  // The list and the events are 404.
+  // The list and the events are 404: in production, and anywhere not development or test (review 11-02 round 1, P2).
   it('dev outbox refused in production', async () => {
     const reader = await readerWithNumber('prod');
     const sent = await answeredRequest(reader, 'prod');
     const saved = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
     try {
-      await http().get('/v1/dev/whatsapp').expect(404);
-      await http().post('/v1/dev/whatsapp/events').send({ kind: 'read', wamid: sent.providerMessageId }).expect(404);
+      for (const env of ['production', 'staging', undefined]) {
+        if (env === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = env;
+        await http().get('/v1/dev/whatsapp').expect(404);
+        await http().post('/v1/dev/whatsapp/events').send({ kind: 'read', wamid: sent.providerMessageId }).expect(404);
+      }
     } finally {
       process.env.NODE_ENV = saved;
     }
     expect((await prisma.notification.findUniqueOrThrow({ where: { id: sent.id } })).status).toBe('SENT');
+  });
+
+  // Review 11-02 round 1, P2: in development with a real sender (the Cloud API), a played STOP would reach Meta.
+  it('dev outbox refused when the message sender in use is not the simulated one', async () => {
+    const reader = await readerWithNumber('cloud');
+    const sent = await answeredRequest(reader, 'cloud');
+    const sender = app.get(WhatsAppMessageSender);
+    Object.defineProperty(sender, 'simulated', { value: false, configurable: true });
+    try {
+      await http().get('/v1/dev/whatsapp').expect(404);
+      await http().post('/v1/dev/whatsapp/events').send({ kind: 'inbound', wamid: sent.providerMessageId, text: 'STOP' }).expect(404);
+    } finally {
+      Object.defineProperty(sender, 'simulated', { value: true, configurable: true });
+    }
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
+  });
+
+  // A verification code is never shown on the page (review 11-02 round 1, P3).
+  it('the dev outbox masks verification codes', async () => {
+    const reader = await world.reader('masked');
+    await prisma.user.update({ where: { id: reader.id }, data: { emailVerifiedAt: new Date() } });
+    const phone = newPhone();
+    phones.push(phone);
+    await http().post('/v1/phone-verifications').set('Cookie', reader.cookie).send({ phone: phone.slice(4) }).expect(201);
+    const code = /→ (\d{6})/.exec(codes.join(''))![1]!;
+    const listed = await http().get('/v1/dev/whatsapp').expect(200);
+    expect((listed.body.messages as Array<Record<string, unknown>>).some((m) => m.template === 'code')).toBe(true);
+    expect(JSON.stringify(listed.body)).not.toContain(code);
   });
 });

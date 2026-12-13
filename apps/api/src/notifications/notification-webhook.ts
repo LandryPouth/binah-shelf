@@ -41,14 +41,21 @@ export class NotificationWebhook {
     return count === 1 ? 'APPLIED' : 'NOT_FORWARD';
   }
 
-  /** The inbound handler: only the exact opt-out words count; anything else is left alone. */
-  readonly onInbound = async (tx: Prisma.TransactionClient, message: InboundMessage, now: Date): Promise<InboundResult> => {
+  /**
+   * The inbound handler: only the exact opt-out words count; anything else is left alone. The
+   * number's last word wins by the time the person sent it, not by arrival: Meta does not keep
+   * the order, and retries reorder, so a « START » sent before a « STOP » never turns it back on.
+   */
+  readonly onInbound = async (tx: Prisma.TransactionClient, message: InboundMessage): Promise<InboundResult> => {
     const word = optOutWord(message.text);
     if (!word) return { handled: false };
-    if (word === 'STOP')
-      await tx.whatsAppOptOut.upsert({ where: { phoneE164: message.fromE164 }, create: { phoneE164: message.fromE164, at: now }, update: {} });
-    else await tx.whatsAppOptOut.deleteMany({ where: { phoneE164: message.fromE164 } });
-    return { handled: true, afterCommit: () => this.confirm(message.fromE164, word) };
+    const optedOut = word === 'STOP';
+    const phoneE164 = message.fromE164;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`whatsapp-opt-out:${phoneE164}`}))`;
+    const last = await tx.whatsAppOptOut.findUnique({ where: { phoneE164 }, select: { at: true } });
+    if (last && last.at > message.at) return { handled: false };
+    await tx.whatsAppOptOut.upsert({ where: { phoneE164 }, create: { phoneE164, optedOut, at: message.at }, update: { optedOut, at: message.at } });
+    return { handled: true, afterCommit: () => this.confirm(phoneE164, word) };
   };
 
   /** The confirmation, a plain text within Meta's 24 h window; logged by its type only. */

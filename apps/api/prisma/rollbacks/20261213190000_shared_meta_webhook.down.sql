@@ -2,10 +2,15 @@
 -- Runbook, on a database where the merge of 11-02 is reverted:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261213190000_shared_meta_webhook.down.sql
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row.
--- Lossy, and said so: opt-outs are dropped (write them down first if any are real); DELIVERED and
+-- Before it, keep the opt-outs (a later redeploy must not message people who said STOP):
+--   psql "$DATABASE_URL" -c "\copy (SELECT \"phoneE164\", \"at\" FROM \"WhatsAppOptOut\" WHERE \"optedOut\") TO 'whatsapp-opt-outs.csv' CSV HEADER"
+-- and load them back after the redeploy (`\copy "WhatsAppOptOut" ("phoneE164", "at") FROM … CSV HEADER`).
+-- Lossy, and said so: opt-outs are dropped (kept only by the copy above); DELIVERED and
 -- READ rows go back to SENT; OPTED_OUT rows become SKIPPED · NO_VERIFIED_NUMBER; failed codes go.
 
 DROP INDEX "WhatsAppEvent_inbound_wamid_key";
+ALTER TABLE "WhatsAppEvent" DROP CONSTRAINT "WhatsAppEvent_text_length_inbound";
+ALTER TABLE "WhatsAppEvent" DROP COLUMN "textLength";
 DROP TABLE "WhatsAppOptOut";
 
 ALTER TABLE "Notification" DROP CONSTRAINT "Notification_failed_code_when_failed";

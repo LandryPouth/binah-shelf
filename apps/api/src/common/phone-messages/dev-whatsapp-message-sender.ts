@@ -17,6 +17,8 @@ const toStdout: DevPhoneSink = (line) => {
  * (and with no `NODE_ENV`, which counts as production).
  */
 export class DevWhatsAppMessageSender extends WhatsAppMessageSender {
+  override readonly simulated = true;
+
   constructor(
     env: NodeJS.ProcessEnv = process.env,
     private readonly sink: DevPhoneSink = toStdout,

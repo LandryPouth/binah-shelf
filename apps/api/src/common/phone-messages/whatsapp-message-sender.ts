@@ -20,6 +20,8 @@ export interface SentMessage {
 export abstract class WhatsAppMessageSender {
   /** False when production has no message template configured: every send is skipped, never tried. */
   readonly configured: boolean = true;
+  /** True only for the dev sender: nothing leaves the machine (the dev outbox page relies on it). */
+  readonly simulated: boolean = false;
 
   /** Resolves once the provider accepted the message; rejects with `WhatsAppSendError`. */
   abstract send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage>;

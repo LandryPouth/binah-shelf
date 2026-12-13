@@ -20,6 +20,7 @@ export const CRON_LOCK = {
   PHONE_VERIFICATION_CLEANUP: 4,
   ORDER_EXPIRY_SWEEP: 5,
   NOTIFICATION_SWEEP: 6,
+  META_WEBHOOK_CLEANUP: 7,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

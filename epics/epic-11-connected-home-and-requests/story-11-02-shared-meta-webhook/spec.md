@@ -17,7 +17,7 @@ WhatsApp tells Binah Shelf what happened to each message (delivered, read, faile
   - Two owners: `phone-verification` (its delivery rules unchanged) and `notifications`.
 - `notifications`:
   - stores Meta's statuses on its outbox row, adding `DELIVERED | READ` to the statuses, plus `failedCode?`. Forward only: `read` never goes back to `delivered`, like epic 03's delivery rules;
-  - handles inbound « STOP » / « Stop » / « ARRÊT » (trimmed, case and accents ignored). It writes `WhatsAppOptOut(phoneE164, at)`, and from then on every send to that number is `SKIPPED · OPTED_OUT`. « START » removes it. Any other text is recorded as ignored (no text kept, only its length).
+  - handles inbound « STOP » / « Stop » / « ARRÊT » (trimmed, case and accents ignored). It writes `WhatsAppOptOut(phoneE164, at)`, and from then on every send to that number is `SKIPPED · OPTED_OUT`. « START » turns them back on (the row stays with the word's time, so a late older word never wins). Any other text is recorded as ignored (no text kept, only its length).
 - Epic 03's code messages are never blocked by an opt-out: a code is asked for by the person themselves.
 - The inbound message's number and text are not logged; the replay guard keeps no personal data.
 - Dev:

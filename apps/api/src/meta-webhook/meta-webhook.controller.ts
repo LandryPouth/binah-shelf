@@ -66,7 +66,8 @@ export class MetaWebhookController {
   /**
    * An event: the signature over the raw bytes first (401, nothing read), then the JSON (400 when
    * a signed body is not JSON), then 200 whatever the content, so Meta does not retry what we
-   * chose to drop. Processing errors are logged without the payload.
+   * chose to drop; but 503 when an inbound message could not be processed (a transient error, its
+   * replay row rolled back), so Meta sends it again. Processing errors are logged without the payload.
    */
   @Post()
   @HttpCode(HttpStatus.OK)
@@ -83,7 +84,9 @@ export class MetaWebhookController {
       this.logger.warn('WhatsApp webhook body is not JSON', { errorCode: 'WEBHOOK_BODY_INVALID' });
       throw new ApiError(HttpStatus.BAD_REQUEST, 'WEBHOOK_BODY_INVALID', 'Corps invalide.');
     }
-    return this.webhook.receive(body, config.phoneNumberId);
+    const tally = await this.webhook.receive(body, config.phoneNumberId);
+    if (tally.retry > 0) throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'WEBHOOK_RETRY', 'Réessayez plus tard.');
+    return tally;
   }
 
   /** Counts a refused request for its address: 429 past the limit; the log is sampled. */

@@ -34,7 +34,7 @@ describe('whatsapp:event (dev script)', () => {
   });
 
   it('a status the webhook did not apply is a failure, named; the ignored fixtures expect nothing applied', () => {
-    const tally = (applied: number, extra: object = {}) => ({ applied, duplicates: 0, skipped: 0, invalid: 0, foreign: 0, ...extra });
+    const tally = (applied: number, extra: object = {}) => ({ applied, duplicates: 0, skipped: 0, invalid: 0, foreign: 0, retry: 0, ...extra });
     expect(outcomeOf('delivered', 200, tally(1))).toEqual({ ok: true, line: 'whatsapp:event delivered → 200, applied' });
     expect(outcomeOf('delivered', 200, tally(0, { foreign: 1 }))).toEqual({
       ok: false,
@@ -45,5 +45,15 @@ describe('whatsapp:event (dev script)', () => {
     expect(outcomeOf('user-message', 200, tally(0)).ok).toBe(true);
     expect(outcomeOf('foreign-phone-number', 200, tally(0, { foreign: 1 })).ok).toBe(true);
     expect(outcomeOf('delivered', 401, null)).toEqual({ ok: false, line: 'whatsapp:event delivered → 401' });
+  });
+
+  it('inbound: a reply from a number, with its text; refuses a malformed number or an empty text', () => {
+    const args = parseArgs(['--', 'inbound', '--from', '+237690000001', '--text', 'STOP'], {}, 1_700_000_000_000);
+    expect(args).toMatchObject({ fixture: 'inbound', wamid: '', inbound: { fromE164: '+237690000001', text: 'STOP' }, timestamp: 1_700_000_000 });
+    expect(() => parseArgs(['inbound', '--from', '690000001', '--text', 'STOP'], {})).toThrow(/--from/);
+    expect(() => parseArgs(['inbound', '--from', '+237690000001'], {})).toThrow(/--text/);
+    const tally = { applied: 0, duplicates: 0, skipped: 1, invalid: 0, foreign: 0, retry: 0 };
+    expect(outcomeOf('inbound', 200, tally)).toMatchObject({ ok: false, line: expect.stringContaining('not STOP, ARRÊT or START') });
+    expect(outcomeOf('inbound', 200, { ...tally, applied: 1, skipped: 0 }).ok).toBe(true);
   });
 });

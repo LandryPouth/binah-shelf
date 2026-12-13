@@ -23,6 +23,20 @@ export interface WebhookTally {
   invalid: number;
   /** Changes for another phone number id than ours. */
   foreign: number;
+  /**
+   * Inbound messages not processed (a transient error, rolled back with their replay row): the
+   * webhook answers 503 so Meta sends them again. A « STOP » is a person's instruction, never dropped.
+   */
+  retry: number;
+}
+
+/**
+ * What a domain may call on the webhook (`meta-webhook/public`): apply the events that arrived
+ * before it stored a message id. Nothing else: an event only enters through the signed route (or
+ * the dev player, which never exists in production).
+ */
+export abstract class MetaWebhookPending {
+  abstract applyPending(wamid: string, now?: Date): Promise<void>;
 }
 
 /** One status as recorded: Meta's message id, status word, time and first error code. */
@@ -45,7 +59,7 @@ interface RawStatus {
  * of the payload is logged: no number, no name, no text, no message id.
  */
 @Injectable()
-export class MetaWebhookService {
+export class MetaWebhookService implements MetaWebhookPending {
   private readonly logger = new Logger(MetaWebhookService.name);
 
   constructor(
@@ -55,7 +69,7 @@ export class MetaWebhookService {
 
   /** `body` is the parsed JSON of a signed request; never throws for its content. */
   async receive(body: unknown, phoneNumberId: string, now = new Date()): Promise<WebhookTally> {
-    const tally: WebhookTally = { applied: 0, duplicates: 0, skipped: 0, invalid: 0, foreign: 0 };
+    const tally: WebhookTally = { applied: 0, duplicates: 0, skipped: 0, invalid: 0, foreign: 0, retry: 0 };
     const envelope = ENVELOPE.safeParse(body);
     if (!envelope.success) {
       tally.invalid++;
@@ -104,7 +118,8 @@ export class MetaWebhookService {
           try {
             count(await this.receiveInbound(inbound.data, now));
           } catch (error) {
-            tally.invalid++;
+            // Rolled back, replay row included: Meta's retry of this message is processed afresh.
+            tally.retry++;
             this.logError(error);
           }
         }
@@ -171,9 +186,11 @@ export class MetaWebhookService {
   }
 
   /**
-   * An inbound message, recorded once by its id (Meta retries for 36 h), then, when a text on
-   * time, given to every inbound handler in the same transaction; their replies go after the
-   * commit. Only the outcome is kept: no number, no text.
+   * An inbound message, recorded once by its id (Meta retries for 36 h), then, when a text not
+   * from the future, given to every inbound handler in the same transaction; their replies go
+   * after the commit. No 24 h window here: a retried « STOP » counts however late it comes (the
+   * handlers order words by `at`). Only the outcome and the text's length are kept: no number,
+   * no text.
    */
   private async receiveInbound(raw: { from: string; id: string; timestamp: string; type: string; text?: { body: string } }, now: Date) {
     const message: InboundMessage = { fromE164: `+${raw.from}`, text: raw.text?.body ?? '', wamid: raw.id, at: new Date(Number(raw.timestamp) * 1000) };
@@ -181,15 +198,15 @@ export class MetaWebhookService {
     const outcome = await this.prisma.$transaction(async (tx): Promise<EventOutcome | null> => {
       await this.lock(tx, message.wamid);
       const recorded = await tx.whatsAppEvent.createManyAndReturn({
-        data: [{ wamid: message.wamid, status: INBOUND_STATUS, metaTimestamp: message.at, outcome: 'IGNORED' }],
+        data: [{ wamid: message.wamid, status: INBOUND_STATUS, metaTimestamp: message.at, outcome: 'IGNORED', textLength: raw.text ? raw.text.body.length : null }],
         skipDuplicates: true,
         select: { id: true },
       });
       const row = recorded[0];
       if (!row) return null;
-      const timing = eventTiming(message.at, now);
-      let result: EventOutcome = timing === 'ON_TIME' ? 'IGNORED' : timing;
-      if (timing === 'ON_TIME' && raw.type === 'text' && raw.text)
+      const future = eventTiming(message.at, now) === 'FUTURE';
+      let result: EventOutcome = future ? 'FUTURE' : 'IGNORED';
+      if (!future && raw.type === 'text' && raw.text)
         for (const handler of this.handlers.inboundHandlers()) {
           const { handled, afterCommit } = await handler(tx, message, now);
           if (handled) result = 'APPLIED';

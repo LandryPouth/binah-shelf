@@ -3,7 +3,7 @@ import { WhatsAppMessageSender, type WhatsAppLanguage, type WhatsAppMessageTempl
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { NotificationKind, NotificationSkipReason } from '../generated/prisma/enums.js';
-import { MetaWebhookService } from '../meta-webhook/public/index.js';
+import { MetaWebhookPending } from '../meta-webhook/public/index.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -76,7 +76,7 @@ export class NotificationsService {
     private readonly sender: WhatsAppMessageSender,
     private readonly phones: VerifiedPhones,
     private readonly reporter: ErrorReporter,
-    private readonly webhook: MetaWebhookService,
+    private readonly webhook: MetaWebhookPending,
   ) {}
 
   /** Called once by the domain that owns `kind`, at module init. */
@@ -184,7 +184,7 @@ export class NotificationsService {
     const phone = await this.phones.latestOf(userId);
     if (!phone) return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
     // The number answered « STOP » (story 11-02): nothing goes to it until « START ».
-    if ((await this.prisma.whatsAppOptOut.count({ where: { phoneE164: phone } })) > 0) return { status: 'SKIPPED', skipReason: 'OPTED_OUT' };
+    if ((await this.prisma.whatsAppOptOut.count({ where: { phoneE164: phone, optedOut: true } })) > 0) return { status: 'SKIPPED', skipReason: 'OPTED_OUT' };
     if (!this.sender.configured) return { status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' };
     const language = await this.languageOf(userId);
     const renderer = this.renderers.get(kind);
