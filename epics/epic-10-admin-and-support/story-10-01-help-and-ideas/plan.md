@@ -38,6 +38,15 @@ Validation focus:
 - **Ideas live in a new `support` module**, not in `admin`: the write route is public (any signed-in account), and `admin` stays the place of `@Roles('ADMIN')` routes over other domains. The admin read is in `support` too, as it reads only its own table.
 - **The FAQ is static**: no table, no admin screen. A change is a code change (pending the owner's decision 3).
 - **Ideas are not « À traiter »**: nothing makes the owner answer them, so they never inflate the queue he works through (solo owner).
+- **The 5 a day is the 14-03 per-account limit** (`perUserIdea`: 24 h rolling, `IDEA_ACCOUNT_LIMIT`, dev and test only), as the 13/12 update says: the API answers 429 `RATE_LIMITED`, and `IDEA_LIMIT` is the web's message key (`ideas.errors.IDEA_LIMIT`). Every attempt counts, a refused one too; the count lives in memory per instance, like every 14-03 limit (a restart forgets it). Rejected: a count of today's rows (a second rule for the same thing).
+- **Validation answers `VALIDATION_FAILED`**, the project's existing code for the spec's « VALIDATION ». The text is tidied (spaces collapsed, at most one blank line, trimmed) by the shared `tidyIdeaText` before its 10–1 000 check, on the web and in the API; the database holds the same bounds as a CHECK.
+- **Two identical texts within 60 s from one account make one row**: under a per-account advisory lock, the second answers 201 with the first's id (the spec's double tap).
+- **`role` is the `Role` enum read from the database at sending** (an ADMIN who sends is stored as ADMIN, « équipe » on the desk); `locale` is `User.locale` at sending, shown as « en français » / « en anglais »; the text is never translated.
+- **The desk lists every unread idea, then the 100 newest read ones**: unread ideas are never hidden by a page size; old read ones stop mattering.
+- **The tab count is read by the admin layout** (`lib/ideas-server.ts`, as the seller layout reads « Colis »), before the gate: a visitor who is not an admin gets 403 and no count. « Marquer lue » refreshes the router, which reads it again.
+- **Contacts**: `SUPPORT_WHATSAPP` and `SUPPORT_PHONE` count only as 8–15 digits (`+`, spaces, dots and dashes allowed); `SUPPORT_HOURS` only as `8-20`, so each language words the hours itself (« 8 h – 20 h, 7 j / 7 » / « 8:00 – 20:00, 7 days a week »). Anything else reads as missing: « Contact bientôt disponible », no link.
+- **FAQ written from the business rules**, not the board's figures: no « Réponse moyenne : 12 min », no delivery price range, no « #150# »; payment, the 4-digit code and a dispute say « Bientôt » until epics 08 and 09 update them. The board's « Chercher » field is left out (spec); its « Libraires » column links to `#libraires`.
+- **Accordion** added to `packages/ui` by hand from the shadcn source (radix `Accordion`), the CLI's registry being unreachable from the run.
 
 ## Security Questions (for the STRICT review)
 
