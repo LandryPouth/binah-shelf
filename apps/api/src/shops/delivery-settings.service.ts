@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import type { City, DeliveryCarrier, DeliveryDelay } from '../generated/prisma/enums.js';
+import type { City, DeliveryDelay } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { dateOf, inDouala, pauseProblem, twiceNamed } from './delivery-rules.js';
@@ -24,9 +24,9 @@ const districtTwice = (name: string) =>
     { field: 'zones', rules: ['districtOnce'] },
   ]);
 
-const ZONE_COLUMNS = { districts: true, restOfCity: true, city: true, carrier: true, carrierName: true, delay: true, feeXaf: true } as const;
+const ZONE_COLUMNS = { districts: true, restOfCity: true, city: true, delay: true, feeXaf: true } as const;
 
-type ZoneRow = { districts: string[]; restOfCity: boolean; city: City; carrier: DeliveryCarrier; carrierName: string; delay: DeliveryDelay; feeXaf: number };
+type ZoneRow = { districts: string[]; restOfCity: boolean; city: City; delay: DeliveryDelay; feeXaf: number };
 
 /** The zones' shape, refused before any write: districts or the rest of the city, never both nor neither; a district once. */
 function checkZones(zones: DeliveryZoneDto[]): void {
@@ -77,8 +77,6 @@ export class DeliverySettingsService {
           districts: zone.restOfCity ? [] : zone.districts,
           restOfCity: zone.restOfCity,
           city: zone.city,
-          carrier: zone.carrier,
-          carrierName: zone.carrierName,
           delay: zone.delay,
           feeXaf: zone.feeXaf,
         })),

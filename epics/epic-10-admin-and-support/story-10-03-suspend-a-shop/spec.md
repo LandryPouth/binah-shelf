@@ -36,6 +36,12 @@ When a shop sells pirated copies or never hands over its parcels, the owner susp
 
 Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 7 confirmed: a shop with paid orders in progress can be suspended (reason required); its orders wait for epic 09's support.
 
+### Update 13/12/2026
+
+- A shop paused by its owner (`SHOP_PAUSED`) can be suspended; reinstating it brings it back paused, as it was. The seller's « Reprendre » cannot lift a suspension.
+- `SuspendedState`, the toast and the guichet rows are message keys in fr and en; the reason the owner types is shown as he wrote it (never machine-translated).
+- Orders of a suspended shop: the reader's order page keeps the WhatsApp link of 11-08 when the order was accepted, so the reader can still reach the shop about it.
+
 ## Acceptance Criteria
 
 - [ ] Given Feuillets approved with 3 published copies, when the owner suspends it with « vend des copies piratées », then its status is `SUSPENDED`, one `SHOP_SUSPENDED` line holds the reason, and search, the book page of each of its books, the stores list and `/stores/feuillets` no longer show it.
@@ -45,6 +51,7 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 - [ ] Given suspend sent twice, when both run, then one status change and one journal line.
 - [ ] Given a reader or a seller, when they call the admin shop routes, then 403 and nothing changes.
 - [ ] Given the guichet's « Boutiques » at 390 px and 1440 px, when the owner searches « baob » and suspends, then the row, the reason drawer (phone) or dialog (desktop) and the toast match the guichet's layout.
+- [ ] Given a shop paused by its owner, when the owner suspends it then reinstates it, then it is paused again, and its seller's « Reprendre » answered `SHOP_NOT_APPROVED` while it was suspended.
 
 ## Edge Cases
 

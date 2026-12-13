@@ -699,12 +699,6 @@ model BookOfferSummary {
   @@index([storeId])
 }
 
-/// Who delivers a zone (story 07-03): the shop's own deliverer, or a named partner.
-enum DeliveryCarrier {
-  SELLER
-  PARTNER
-}
-
 /// The delay a zone promises (story 07-03, board Vendeur-reglages).
 enum DeliveryDelay {
   SAME_DAY
@@ -725,8 +719,6 @@ model DeliveryZone {
   districts   String[]        @default([])
   restOfCity  Boolean         @default(false)
   city        City
-  carrier     DeliveryCarrier
-  carrierName String
   delay       DeliveryDelay
   feeXaf      Int
   createdAt   DateTime        @default(now())
@@ -788,10 +780,10 @@ enum OrderStatus {
 }
 
 /// How the buyer gets the books (dossier §8.1). Story 07-01 creates CUSTOMER_PICKUP only; 07-04 adds the choice.
+/// Two modes only since story 07-08 (owner, 12/12/2026): the shop delivers itself, or the reader picks up.
 enum HandoverMode {
   CUSTOMER_PICKUP
   SELLER_DELIVERY
-  SELLER_PARTNER_DELIVERY
 }
 
 /// An order (story 07-01): one shop, its lines' snapshot, its copies held through `inventory`'s
@@ -823,10 +815,19 @@ model Order {
   /// only once the order is paid (stories 07-06, 07-07).
   /// « Bastos, Nlongkak » or « Reste de Yaoundé »: the zone as it read then.
   zoneLabel              String?
-  carrier                DeliveryCarrier?
-  carrierName            String?
   /// « Demain », « Sous 48 h ».
   delayLabel             String?
+  /// The handover's facts as data (story 12-08), so the order reads in the reader's language; the
+  /// French labels above stay as they were frozen. Null on a row the backfill could not read (its
+  /// label is shown) and on orders of 07-01. The zone's delay…
+  delay                  DeliveryDelay?
+  /// …the city whose rest the zone covered (null for a zone of named districts)…
+  restOfCity             City?
+  /// …and the pickup half-day: its day in Douala and its minutes since midnight.
+  /// CHECK Order_pickup_window: all three or none, day as YYYY-MM-DD, 0 ≤ from < to ≤ 1440.
+  pickupDay              String?
+  pickupFrom             Int?
+  pickupTo               Int?
   recipientName          String?
   /// E.164, Cameroon (`+237…`).
   recipientPhone         String?

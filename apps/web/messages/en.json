@@ -94,18 +94,17 @@
     "receive": {
       "label": "Get it",
       "deliveryAndPickup": "Delivery from {fee} · Free pickup",
+      "deliveryFreeAndPickup": "Delivery free in some districts · Free pickup",
       "pickupOnly": "Pickup at the shop",
       "paused": "Orders paused until {date}",
       "title": "Get the book",
       "description": "How {shop} hands over books. You choose at checkout.",
       "pickupTitle": "Pickup at the shop",
       "free": "Free",
-      "zoneTitle": "Delivery to {place}",
-      "restOf": "Rest of {city}",
-      "carriers": {
-        "SELLER": "by the shop's own deliverer",
-        "PARTNER": "partner courier"
-      },
+      "deliveryTitle": "Delivery",
+      "otherDistricts": "Other districts of {city}",
+      "allDistricts": "All districts of {city}",
+      "districtInCity": "{district}, {city}",
       "open": "See how to get it from {shop}",
       "delays": {
         "SAME_DAY": "Today",
@@ -701,8 +700,7 @@
     },
     "modes": {
       "CUSTOMER_PICKUP": "Pickup at the shop",
-      "SELLER_DELIVERY": "Shop delivery",
-      "SELLER_PARTNER_DELIVERY": "Partner courier"
+      "SELLER_DELIVERY": "Delivery"
     },
     "due": {
       "leftHours": "{hours} h {minutes} left",
@@ -779,13 +777,38 @@
     "handover": "Handover",
     "modes": {
       "SELLER_DELIVERY": "Delivery",
-      "SELLER_PARTNER_DELIVERY": "Delivery",
       "CUSTOMER_PICKUP": "Pickup at the shop"
     },
     "deliveryTo": "{zone} · {delay}",
     "address": "{name} · {line}, {district}",
     "landmark": "Landmark: {landmark}",
     "pickupSlot": "{slot} · {address}",
+    "restOf": "Rest of {city}",
+    "delays": {
+      "SAME_DAY": "Same-day delivery",
+      "NEXT_DAY": "Next-day delivery",
+      "WITHIN_48H": "Delivery within 48 hours",
+      "THREE_TO_FOUR_DAYS": "Delivery in 3 to 4 days"
+    },
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "slot": "{day} {date} · {hours}",
     "back": "My orders",
     "delay": "Delay",
     "statuses": {
@@ -877,7 +900,8 @@
     "todo": "To handle",
     "shops": "Bookshops",
     "menu": "Desk, sections",
-    "translation": "Translation"
+    "translation": "Translation",
+    "mobile": "Desk, mobile navigation"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1197,7 +1221,7 @@
       "failed": "The books could not be loaded.",
       "retry": "Try again",
       "about": "About",
-      "pickup": "Pickup at the bookshop"
+      "pickup": "Pickup at the shop"
     },
     "seeStorefront": "See the storefront"
   },
@@ -1235,7 +1259,7 @@
       },
       "hand": {
         "title": "Hand over",
-        "body": "Your own delivery person, a partner courier or pickup at your place. The reader checks the book and gives their code."
+        "body": "You deliver yourself or the reader comes to the shop. The reader checks the book and gives their code."
       },
       "cash": {
         "title": "Get paid",
@@ -1262,7 +1286,7 @@
         "delivery": {
           "subject": "Delivery",
           "us": "Generates the code, tracks every parcel",
-          "you": "Choose your zones, your fees, your delivery person"
+          "you": "Set your delivery fee for each district"
         },
         "disputes": {
           "subject": "Disputes",
@@ -1439,12 +1463,9 @@
     "where": "Where should we deliver?",
     "when": "When will you come?",
     "modes": {
-      "SELLER_DELIVERY": "Delivery by the bookshop",
-      "SELLER_PARTNER_DELIVERY": "The bookshop’s partner courier",
-      "CUSTOMER_PICKUP": "Pickup at the bookshop"
+      "SELLER_DELIVERY": "Delivery",
+      "CUSTOMER_PICKUP": "Pickup at the shop"
     },
-    "zoneHint": "{place} · {delay}",
-    "restOf": "Anywhere in {city}",
     "cities": {
       "YAOUNDE": "Yaoundé",
       "DOUALA": "Douala",
@@ -1458,12 +1479,13 @@
     "free": "Free",
     "fields": {
       "name": "Name",
-      "phone": "Phone (for the courier)",
+      "phone": "Phone (for the delivery)",
       "pickupPhone": "Phone",
       "district": "District",
       "addressLine": "Address",
       "landmark": "Landmark to find the house",
-      "slots": "The next time slots"
+      "slots": "The next time slots",
+      "otherDistrict": "Your district"
     },
     "saved": "Your addresses",
     "newAddress": "+ New address",
@@ -1489,7 +1511,7 @@
     "errors": {
       "required": "Required.",
       "phone": "A Cameroonian number is expected (6XX XX XX XX).",
-      "district": "This district is not delivered with this method.",
+      "district": "Choose your district.",
       "slot": "Choose a time slot.",
       "failed": "The order could not be created. Check your connection, then try again."
     },
@@ -1503,7 +1525,16 @@
       "5": "Friday",
       "6": "Saturday",
       "7": "Sunday"
-    }
+    },
+    "from": "from {fee}",
+    "fromFree": "free in some districts",
+    "deliveryHint": "The fee depends on your district",
+    "districtHint": "{district} · {delay}",
+    "otherDistrict": "Another district of {city}",
+    "pickDistrict": "Choose your district",
+    "searchDistrict": "Search a district",
+    "noDistrict": "No district by that name: choose “Another district”.",
+    "notServed": "The shop does not deliver to {district}"
   },
   "myBooks": {
     "title": "My books",
@@ -1654,7 +1685,7 @@
     "delivery": {
       "title": "Handover",
       "soon": "coming soon",
-      "description": "Delivery by the bookshop, partner courier or pickup in the bookshop: you will soon choose how your readers receive their books."
+      "description": "You deliver yourself or the reader comes to the shop: you will soon choose how your readers receive their books."
     },
     "publish": "Publish on my storefront",
     "draft": "Keep as a draft",
@@ -1718,49 +1749,38 @@
       "action": "See my application"
     },
     "zones": {
-      "title": "Where you deliver",
-      "hint": "The customer sees their district’s fee before paying. The fees are passed on to you in full.",
-      "empty": "No zone yet: your readers can only come and collect their books.",
-      "add": "+ Add a zone",
-      "edit": "Edit the zone {title}",
-      "carriers": {
-        "SELLER": "your delivery person · {name}",
-        "PARTNER": "partner courier · {name}"
-      },
+      "title": "Your delivery fees by district",
+      "hint": "The customer sees their district’s fee as soon as they pick it. You deliver yourself; the fees are passed on to you in full.",
+      "empty": "No delivery fee yet: your readers can only come and collect their books.",
+      "add": "+ Add a fee",
+      "edit": "Edit the fee {title}",
       "restOf": "Rest of {city}"
     },
     "zone": {
-      "addTitle": "Add a zone",
-      "editTitle": "Edit the zone",
-      "description": "One fee per zone: the reader sees it before paying.",
+      "addTitle": "Add a fee",
+      "editTitle": "Edit the fee",
+      "description": "One fee for one or more districts: the reader sees it as soon as they pick their district. You deliver yourself.",
       "where": "Where",
       "districts": "Districts",
       "districtsHint": "Separated by commas: Bastos, Nlongkak, Etoa-Meki",
       "restOfCity": "The rest of the city",
       "city": "City",
-      "carrier": "Who delivers",
-      "carrierSeller": "Your delivery person",
-      "carrierPartner": "A partner courier",
-      "carrierName": "Their name",
-      "carrierNameHint": "Serge, Yango Delivery, travel agency…",
       "delay": "Delivery time",
       "fee": "Delivery fee (FCFA)",
-      "save": "Save the zone",
-      "delete": "Delete the zone",
+      "save": "Save the fee",
+      "delete": "Delete this fee",
       "cancel": "Cancel",
       "errors": {
         "districtsMissing": "Enter at least one district, or choose “The rest of the city”.",
         "districtsTooMany": "30 districts at most per zone.",
         "districtLong": "A district fits in 40 characters.",
         "districtTwice": "This district is already in a zone: a district has only one fee.",
-        "carrierMissing": "Enter who delivers.",
-        "carrierLong": "60 characters at most.",
         "fee": "An amount between 0 and 50,000 FCFA, no cents."
       },
-      "full": "12 zones at most."
+      "full": "12 fees at most."
     },
     "pickup": {
-      "title": "Pickup at the bookshop",
+      "title": "Pickup at the shop",
       "address": "{address}, {district}",
       "noAddress": "Address to complete in My storefront",
       "edit": "edit",
@@ -1906,7 +1926,8 @@
       "action": "Delete",
       "title": "Delete my account?",
       "description": "Your name and email are erased, your Google or Facebook sign-ins removed and all your devices signed out. This cannot be undone. An email will confirm it.",
-      "field": "Type SUPPRIMER (“delete”) to confirm",
+      "word": "DELETE",
+      "field": "Type {word} to confirm",
       "submit": "Delete my account",
       "cancel": "Keep my account",
       "done": "Your account is deleted.",
@@ -1953,7 +1974,7 @@
       "passwordShort": "8 characters at least.",
       "passwordLong": "128 characters at most.",
       "wrongPassword": "Wrong current password.",
-      "confirmation": "Type SUPPRIMER, in capital letters.",
+      "confirmation": "Type {word}, in capital letters.",
       "gone": "This device is no longer signed in.",
       "rateLimited": "Too many attempts. Try again in a minute.",
       "failed": "The request did not go through. Check your network and try again.",
@@ -2431,7 +2452,8 @@
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
-    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready."
+    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
+    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment."
   },
   "validation": {
     "isNotEmpty": "Required.",

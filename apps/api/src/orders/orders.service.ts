@@ -16,7 +16,7 @@ import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddre
 import { decideHandover, type HandoverChoice, type Recipient } from './handover-choice.js';
 import { OrderExpiry } from './order-expiry.service.js';
 import { orderRef } from './order-ref.js';
-import type { OrderDto } from './orders.dto.js';
+import type { OrderDto, OrderPickupWindowDto } from './orders.dto.js';
 import { formatCalendarDay, formatPrice } from '../common/format.js';
 
 const cartEmpty = () => new ApiError(HttpStatus.CONFLICT, 'CART_EMPTY', 'Votre panier est vide.');
@@ -58,6 +58,8 @@ const ORDER_SELECT = {
   termsAcceptedAt: true,
   zoneLabel: true,
   delayLabel: true,
+  delay: true,
+  restOfCity: true,
   recipientName: true,
   recipientPhone: true,
   district: true,
@@ -65,6 +67,9 @@ const ORDER_SELECT = {
   landmark: true,
   pickupAddress: true,
   pickupSlot: true,
+  pickupDay: true,
+  pickupFrom: true,
+  pickupTo: true,
   items: {
     select: {
       listingId: true,
@@ -90,8 +95,8 @@ const ORDER_SELECT = {
  */
 export type OrderChoice = { booksXaf: number; cartKey: string } & (
   | { mode: 'CUSTOMER_PICKUP'; slot: string; feeXaf: number; recipient: Recipient }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
-  | { mode: 'SELLER_DELIVERY' | 'SELLER_PARTNER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
+  | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; addressId: string }
+  | { mode: 'SELLER_DELIVERY'; zoneId: string; feeXaf: number; address: Omit<NewAddress, 'city'> }
 );
 
 /** The order's request: 400 VALIDATION_FAILED for a field its mode does not take or lacks, or a phone not from Cameroon. */
@@ -339,7 +344,7 @@ export class OrdersService {
       totalXaf: row.totalXaf,
       holdExpiresAt: row.holdExpiresAt,
       createdAt: row.createdAt,
-      // The reader's own order: their recipient and address, never the carrier's name.
+      // The reader's own order: their recipient and address.
       handover: row.termsAcceptedAt
         ? {
             zoneLabel: row.zoneLabel,
@@ -351,9 +356,22 @@ export class OrdersService {
             landmark: row.landmark,
             pickupAddress: row.pickupAddress,
             pickupSlot: row.pickupSlot,
+            delay: row.delay,
+            restOfCity: row.restOfCity,
+            pickupWindow: pickupWindow(row),
           }
         : null,
       history: row.history,
     };
   }
+}
+
+/**
+ * The pickup half-day as data (story 12-08), with its ISO weekday (1 = Monday) so the page names
+ * the day in its own language; null when the order has none or its label could not be read.
+ */
+export function pickupWindow(row: { pickupDay: string | null; pickupFrom: number | null; pickupTo: number | null }): OrderPickupWindowDto | null {
+  if (row.pickupDay === null || row.pickupFrom === null || row.pickupTo === null) return null;
+  const weekday = ((new Date(`${row.pickupDay}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  return { day: row.pickupDay, weekday, from: row.pickupFrom, to: row.pickupTo };
 }

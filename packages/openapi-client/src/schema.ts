@@ -1414,8 +1414,6 @@ export interface components {
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
         /** @enum {string} */
-        DeliveryCarrier: "SELLER" | "PARTNER";
-        /** @enum {string} */
         DeliveryDelay: "SAME_DAY" | "NEXT_DAY" | "WITHIN_48H" | "THREE_TO_FOUR_DAYS";
         HandoverZoneDto: {
             /** @description Its place in the shop’s list */
@@ -1430,13 +1428,41 @@ export interface components {
             districts: string[];
             restOfCity: boolean;
             city: components["schemas"]["City"];
-            carrier: components["schemas"]["DeliveryCarrier"];
             delay: components["schemas"]["DeliveryDelay"];
             /**
              * @description Whole CFA francs
              * @example 1000
              */
             feeXaf: number;
+        };
+        DistrictPriceDto: {
+            /**
+             * @description In the seller’s words
+             * @example Bastos
+             */
+            district: string;
+            city: components["schemas"]["City"];
+            delay: components["schemas"]["DeliveryDelay"];
+            /**
+             * @description Whole CFA francs
+             * @example 1000
+             */
+            feeXaf: number;
+        };
+        RestPriceDto: {
+            city: components["schemas"]["City"];
+            delay: components["schemas"]["DeliveryDelay"];
+            /**
+             * @description Whole CFA francs
+             * @example 2000
+             */
+            feeXaf: number;
+        };
+        DistrictGridDto: {
+            /** @description Every named district, sorted by name (accents and case ignored) */
+            districts: components["schemas"]["DistrictPriceDto"][];
+            /** @description The price of every district of a city no zone names; empty: the shop delivers to its named districts only */
+            rests: components["schemas"]["RestPriceDto"][];
         };
         OfferHandoverDto: {
             /**
@@ -1448,6 +1474,8 @@ export interface components {
             pickup: boolean;
             /** @description The shop’s zones, in its order */
             zones: components["schemas"]["HandoverZoneDto"][];
+            /** @description The drawer « Recevoir le livre »: the price of each district (story 07-08) */
+            grid: components["schemas"]["DistrictGridDto"];
             /** @description Where to collect (the shop’s public address) */
             pickupAddress: string | null;
             /** @example en face de la pharmacie, à l’étage */
@@ -1848,10 +1876,10 @@ export interface components {
         };
         DeleteAccountDto: {
             /**
-             * @description The reader typed « SUPPRIMER »
+             * @description The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals
              * @enum {string}
              */
-            confirmation: "SUPPRIMER";
+            confirmation: "SUPPRIMER" | "DELETE";
             current?: string;
             locale?: components["schemas"]["Locale"];
         };
@@ -1954,15 +1982,12 @@ export interface components {
             /** @example 1 */
             quantity: number;
         };
-        /** @enum {string} */
-        DeliveryMode: "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
         CheckoutZoneDto: {
             /**
              * Format: uuid
              * @description Changes whenever the seller saves the zones again
              */
             id: string;
-            mode: components["schemas"]["DeliveryMode"];
             /**
              * @description « Reste de Yaoundé » for the rest of a city
              * @example Bastos, Nlongkak
@@ -1975,6 +2000,35 @@ export interface components {
             delay: components["schemas"]["DeliveryDelay"];
             /** @example 1000 */
             feeXaf: number;
+        };
+        CheckoutDistrictPriceDto: {
+            /**
+             * @description In the seller’s words
+             * @example Nlongkak
+             */
+            district: string;
+            city: components["schemas"]["City"];
+            /**
+             * Format: uuid
+             * @description What `POST /v1/orders` sends as `zoneId` for this district
+             */
+            zoneId: string;
+            delay: components["schemas"]["DeliveryDelay"];
+            /** @example 1000 */
+            feeXaf: number;
+        };
+        CheckoutRestPriceDto: {
+            city: components["schemas"]["City"];
+            /** Format: uuid */
+            zoneId: string;
+            delay: components["schemas"]["DeliveryDelay"];
+            /** @example 2000 */
+            feeXaf: number;
+        };
+        CheckoutGridDto: {
+            /** @description Sorted by name (accents and case ignored) */
+            districts: components["schemas"]["CheckoutDistrictPriceDto"][];
+            rests: components["schemas"]["CheckoutRestPriceDto"][];
         };
         CheckoutSlotDto: {
             /**
@@ -2013,6 +2067,7 @@ export interface components {
         };
         CheckoutOptionsDto: {
             zones: components["schemas"]["CheckoutZoneDto"][];
+            grid: components["schemas"]["CheckoutGridDto"];
             pickup: components["schemas"]["CheckoutPickupDto"];
             /** @description Orders paused today: no « Payer » */
             paused: components["schemas"]["CheckoutPauseDto"] | null;
@@ -2042,7 +2097,7 @@ export interface components {
         /** @enum {string} */
         OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
         /** @enum {string} */
-        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY" | "SELLER_PARTNER_DELIVERY";
+        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY";
         OrderShopDto: {
             /** @example page-237 */
             slug: string;
@@ -2145,7 +2200,7 @@ export interface components {
              * @description The same key again answers the same order, never a second one
              */
             idempotencyKey: string;
-            /** @description A delivery mode must be the chosen zone’s carrier */
+            /** @description Two modes (story 07-08): the shop delivers itself, or the reader picks up */
             mode: components["schemas"]["HandoverMode"];
             /**
              * @description The fee the page showed for this choice: another fee now is 409 HANDOVER_CHANGED
@@ -2210,6 +2265,28 @@ export interface components {
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
         };
+        OrderPickupWindowDto: {
+            /**
+             * @description The day, in Douala
+             * @example 2026-12-12
+             */
+            day: string;
+            /**
+             * @description ISO weekday of `day` (1 = Monday)
+             * @example 6
+             */
+            weekday: number;
+            /**
+             * @description Start, minutes since midnight
+             * @example 540
+             */
+            from: number;
+            /**
+             * @description End, minutes since midnight
+             * @example 720
+             */
+            to: number;
+        };
         OrderHandoverDto: {
             /**
              * @description Delivery: the zone
@@ -2241,6 +2318,12 @@ export interface components {
              * @example Samedi 12 déc. · 9 h – 12 h
              */
             pickupSlot: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Delivery: the city whose rest the zone covered; null for a zone of named districts */
+            restOfCity: components["schemas"]["City"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
         };
         OrderHistoryDto: {
             /** @description Null for the order’s creation */
@@ -2937,13 +3020,6 @@ export interface components {
             /** @description « Reste de <ville> »: every district of the city no other zone names */
             restOfCity: boolean;
             city: components["schemas"]["City"];
-            /** @description SELLER: « votre livreur »; PARTNER: « coursier partenaire » */
-            carrier: components["schemas"]["DeliveryCarrier"];
-            /**
-             * @description Who delivers: the deliverer or the partner, by name
-             * @example Serge
-             */
-            carrierName: string;
             delay: components["schemas"]["DeliveryDelay"];
             /**
              * @description Whole CFA francs, all of it to the shop
@@ -4234,7 +4310,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed) */
             400: {
                 headers: {
                     [name: string]: unknown;

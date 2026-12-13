@@ -42,6 +42,13 @@ Signed-out visitors keep the public home.
   - « Le fil » is not built;
   - a new reader with no signal sees the tiles that apply and « Dites-nous ce que vous aimez » opening the dialog, instead of picks.
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- « En route » shows « Livraison » or « Retrait à la boutique » (07-08) and the delay from the order's handover facts in the reader's language (12-08); never a carrier or `SELLER_PARTNER_DELIVERY`. Once accepted, it may link to 11-08's « Écrire à la boutique ».
+- The greeting's date and every count use the shared format module in the reader's locale; tiles and dialogs exist in fr and en.
+- The `ProductView` purge (90 days) runs under 14-04's cron lock.
+- Book cards use epic 15's cover rule (book cover, else the cheapest copy's main photo), landed before this story.
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` order from Page 237 « Demain », when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Demain », and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
@@ -51,6 +58,7 @@ Signed-out visitors keep the public home.
 - [ ] Given Aïcha opens « Americanah » twice today and a signed-out visitor opens it, when views are read, then one row for Aïcha and none for the visitor; given a 91-day-old view, then the daily purge removes it; given reader B, then B's picks never use Aïcha's views.
 - [ ] Given `pnpm run lint:deps`, when `home` imports another module's internals, or a module imports `home`, then it fails.
 - [ ] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it follows the mockup's bento layout (boards Accueil-connecte and Accueil-connecte-mobile: tiles of different sizes on one grid, without « Le fil »), « Vos goûts » matches Accueil-connecte-gouts-mobile, and every text exists in French and English.
+- [ ] Given an accepted delivery order, when the connected home renders in `/en`, then « En route » reads « Delivery » with the delay in English, and no carrier name shows.
 
 ## Edge Cases
 

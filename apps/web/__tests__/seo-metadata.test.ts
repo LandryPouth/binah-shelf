@@ -28,7 +28,7 @@ const offer = (priceXaf: number, photos: string[] = []): Offer => ({
   quantity: 1,
   photos,
   description: null,
-  handover: { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null },
+  handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
 const PHOTO = "https://res.cloudinary.com/binah/image/upload/v1/couverture.jpg";
 const BOOK: BookPage = {

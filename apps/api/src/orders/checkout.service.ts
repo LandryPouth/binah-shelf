@@ -4,17 +4,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { checkoutOptions, type CheckoutDeliveryOptions } from '../shops/public/index.js';
 import type { CheckoutDto, CheckoutOptionsDto } from './checkout.dto.js';
 import { savedAddresses } from './delivery-addresses.js';
-import { MODE_OF_CARRIER, slotKey, slotLabel, zoneLabel } from './handover-choice.js';
+import { slotKey, slotLabel, zoneLabel } from './handover-choice.js';
 
 /**
  * The options as the reader reads them (`GET /v1/checkout` and the details of 409
- * HANDOVER_CHANGED): each zone's id, mode, words and fee, never its carrier's name.
+ * HANDOVER_CHANGED): each zone's id, words and fee, and the price of each district (story 07-08).
  */
 export function optionsDto(options: CheckoutDeliveryOptions): CheckoutOptionsDto {
   return {
     zones: options.zones.map((zone) => ({
       id: zone.id,
-      mode: MODE_OF_CARRIER[zone.carrier],
       label: zoneLabel(zone),
       districts: zone.districts,
       restOfCity: zone.restOfCity,
@@ -22,6 +21,7 @@ export function optionsDto(options: CheckoutDeliveryOptions): CheckoutOptionsDto
       delay: zone.delay,
       feeXaf: zone.feeXaf,
     })),
+    grid: options.grid,
     pickup: {
       address: options.pickup.address,
       district: options.pickup.district,

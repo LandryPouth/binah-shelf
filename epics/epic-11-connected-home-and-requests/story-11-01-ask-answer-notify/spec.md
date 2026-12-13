@@ -46,6 +46,13 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
 - Dependency-cruiser rules `requests-boundaries`, `requests-public-only`, `notifications-boundaries`, `notifications-public-only`, and the loosened `phone-messages-via-verification-only` (index `## Boundaries`).
 - Dev seed: Aïcha's request « Le Monde s'effondre » (Yaoundé), and Page 237 (Yaoundé) able to answer.
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- `WhatsAppMessageSender.send(phoneE164, template, language, params)`: `language` is the recipient's `User.locale` (French when unset); the Meta adapter sends the template of that language; the dev line shows it (`· en ·`).
+- `POST /v1/requests`: `title` goes through 14-02's guard (`@PlainText`, contact details refused with the guard's codes); the route counts in 14-03's `perUserRequest`; `POST …/answer` in `perUserRequestAnswer`.
+- Pages at `/fr|/en/requests` and `/fr|/en/seller/requests`; texts in `fr.json` and `en.json`.
+- A send failure is reported to Sentry (14-01) without the number or the parameters.
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha signed in, when she posts « Le Monde s'effondre » for Yaoundé, then `GET /v1/requests/mine` lists it `OPEN` with no answer, expiring 60 days later.
@@ -56,6 +63,8 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
 - [ ] Given the WhatsApp variables half set, when the API starts, then it refuses, naming the missing variables (never their values). Given `NODE_ENV=production` and none set, then the dev sender is never chosen.
 - [ ] Given `pnpm run lint:deps`, when `notifications` imports a domain module, or `requests` imports another module's internals, then it fails.
 - [ ] Given `/requests` and `/seller/requests` at 390 px and 1440 px, when Aïcha publishes and Page 237 answers, then « Mes demandes » shows « Trouvé chez Page 237 · 5 500 F ».
+- [ ] Given Aïcha's account in English, when Page 237 answers, then the outbox row is `SENT` and the dev sender's line names the English template.
+- [ ] Given a request titled « Appelez le 6 77 12 34 56 » or holding a link, when posted, then the 14-02 guard refuses it with its code and no row is written.
 
 ## Edge Cases
 

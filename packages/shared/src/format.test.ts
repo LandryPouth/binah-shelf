@@ -10,10 +10,12 @@ import {
   formatDate,
   formatDateTime,
   formatDayMonth,
+  formatMonth,
   formatMonthYear,
   formatPrice,
   formatTime,
   formatWeekdayDate,
+  formatWeekdayInSentence,
   languageName,
   priceDigits,
 } from './format.ts';
@@ -75,6 +77,12 @@ describe('formatDateTime pins Africa/Douala', () => {
     expect(formatCalendarDay('en', '2026-12-26', { year: true })).toBe('26 Dec 2026');
     expect(formatMonthYear('fr', '2026-11-01')).toBe('novembre 2026');
     expect(formatMonthYear('en', '2026-11-01')).toBe('November 2026');
+    // formatMonth: the year only when it is not Douala's current year (23:30 UTC on 31 Dec is January in Douala).
+    const march = new Date('2026-03-01T12:00:00.000Z');
+    expect(formatMonth('fr', '2025-12-31T23:30:00.000Z', march)).toBe('janvier');
+    expect(formatMonth('en', '2025-12-31T23:30:00.000Z', march)).toBe('January');
+    expect(formatMonth('fr', '2025-12-31T22:30:00.000Z', march)).toBe('décembre 2025');
+    expect(formatMonth('en', '2025-12-31T22:30:00.000Z', march)).toBe('December 2025');
   });
 });
 
@@ -85,6 +93,8 @@ describe('a board eyebrow: weekday date and the time in Douala', () => {
   it('weekday date, capitalised, in each language', () => {
     expect(formatWeekdayDate('fr', NOW)).toBe('Mercredi 2 décembre');
     expect(formatWeekdayDate('en', NOW)).toBe('Wednesday 2 December');
+    expect(formatWeekdayInSentence('fr', NOW)).toBe('mercredi 2 décembre');
+    expect(formatWeekdayInSentence('en', NOW)).toBe('Wednesday 2 December');
   });
 
   it('minutes after midnight in Douala, across midnight', () => {

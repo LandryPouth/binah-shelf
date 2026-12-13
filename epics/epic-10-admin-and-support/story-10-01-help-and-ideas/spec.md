@@ -40,6 +40,13 @@ A reader or a seller who is stuck opens « Aide » and finds the answer, or reac
 
 Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decisions 1–4 confirmed: signed-in accounts only, at most 5 ideas a day; no reply, the owner marks an idea « Lue »; the FAQ is static in `fr.json` and `en.json`, with a « Libraires » section; `/help` offers WhatsApp and a call, hours read from env, no « Être rappelé ».
 
+### Update 13/12/2026
+
+- `/help` lives at `/fr/help` and `/en/help`; the FAQ, the topics, the hero, the contact block, « Une idée ? » and the toast exist in `fr.json` and `en.json` (`help.*`, `ideas.*`), and the 12-07 checks stay green. The FAQ answers that need epic 09 (the 4-digit code, a dispute) say « bientôt » until 09 lands, then 09 updates them.
+- The 5-a-day cap is a 14-03 per-account limit (`perUserIdea`, a day, variable `IDEA_ACCOUNT_LIMIT`), answering the shared 429 code of that module; `IDEA_LIMIT` becomes that code's message key.
+- The admin nav's tab list includes « Traduction » (12-05) as it is today.
+- An idea keeps the author's language (`User.locale` at sending) so the owner sees which language it is in; it is never machine-translated.
+
 ## Acceptance Criteria
 
 - [ ] Given a visitor signed out on a phone, when they open `/help` and tap « À quoi sert le code à 4 chiffres ? », then its answer opens in place, and « Écrire sur WhatsApp » links to `https://wa.me/<SUPPORT_WHATSAPP>`.
@@ -51,6 +58,8 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 - [ ] Given 2 unread ideas and 1 read, when the owner opens « Idées », then he sees the 2 unread first with the tab count 2. When he marks one read twice, then the count reads 1. The « À traiter » sentence does not mention ideas.
 - [ ] Given an author who deletes their account, when the hook runs, then their ideas remain with no author, and the guichet shows « Compte supprimé ».
 - [ ] Given `/help` and `/admin/ideas` at 390 px and 1440 px, when rendered, then they match boards Aide, Aide-mobile and the guichet's row layout, with shadcn components only.
+- [ ] Given `/en/help`, when rendered, then every text is English from `en.json` (no French left), and « Envoyer » / « Send » posts the same idea.
+- [ ] Given the admin nav after this story, when the owner opens « Traduction », then the tab is current and the switch of 12-05 works unchanged.
 
 ## Edge Cases
 

@@ -22,6 +22,8 @@ if (typeof window !== "undefined") {
         dispatchEvent: () => false,
       }) as MediaQueryList;
   }
+  // cmdk (the shadcn `Command` of the checkout's district combobox) scrolls its active row into view.
+  if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
   if (typeof globalThis.ResizeObserver === "undefined") {
     globalThis.ResizeObserver = class {
       observe() {}

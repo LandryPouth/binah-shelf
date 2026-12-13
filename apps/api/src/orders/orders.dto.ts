@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString } from 'class-validator';
-import { BookCondition, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { BookCondition, City, DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
 import { ORDER_CURSOR_MAX } from './order-cursor.js';
 import { ORDER_TABS, type OrderTab } from './order-tabs.js';
 
@@ -32,6 +32,14 @@ export class OrderShopDto {
   address: string | null;
 }
 
+/** A pickup half-day as data (story 12-08). */
+export class OrderPickupWindowDto {
+  @ApiProperty({ example: '2026-12-12', description: 'The day, in Douala' }) day: string;
+  @ApiProperty({ example: 6, minimum: 1, maximum: 7, description: 'ISO weekday of `day` (1 = Monday)' }) weekday: number;
+  @ApiProperty({ example: 540, description: 'Start, minutes since midnight' }) from: number;
+  @ApiProperty({ example: 720, description: 'End, minutes since midnight' }) to: number;
+}
+
 /** How the order is handed over, as frozen at the checkout (story 07-04): the reader's own data. */
 export class OrderHandoverDto {
   @ApiProperty({ type: String, nullable: true, example: 'Bastos, Nlongkak', description: 'Delivery: the zone' }) zoneLabel: string | null;
@@ -43,6 +51,11 @@ export class OrderHandoverDto {
   @ApiProperty({ type: String, nullable: true, example: 'après la pharmacie' }) landmark: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Rue 1.839, Bastos · en face de la pharmacie', description: 'Pickup: the shop’s address then' }) pickupAddress: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Samedi 12 déc. · 9 h – 12 h', description: 'Pickup: the half-day chosen' }) pickupSlot: string | null;
+  // The same facts as data (story 12-08): the web writes them in the page's language, and shows
+  // the French labels above only when these are null (an old label the migration could not read).
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay', nullable: true, description: 'Delivery: the delay promised, as data' }) delay: DeliveryDelay | null;
+  @ApiProperty({ enum: City, enumName: 'City', nullable: true, description: 'Delivery: the city whose rest the zone covered; null for a zone of named districts' }) restOfCity: City | null;
+  @ApiProperty({ type: OrderPickupWindowDto, nullable: true, description: 'Pickup: the half-day chosen, as data' }) pickupWindow: OrderPickupWindowDto | null;
 }
 
 /** One step of an order's life (story 07-05): from which status to which, and when. Never who. */

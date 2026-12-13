@@ -28,6 +28,12 @@ WhatsApp tells Binah Shelf what happened to each message (delivered, read, faile
   - `meta-webhook-public-only`;
   - `phone-verification` may use `meta-webhook/public`.
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- The dev page is `/fr/dev/whatsapp` (and `/en/…`), in the `(dev)` group under `[locale]`, 404 in production as before; it shows each message's language.
+- An inbound « STOP » in either language (« STOP », « ARRET », « ARRÊT ») turns messages off; the confirmation reply uses the number owner's language.
+- The moved webhook keeps 14-01's reporting and never sends a phone number or a message body to Sentry.
+
 ## Acceptance Criteria
 
 - [ ] Given epic 03's existing webhook e2e, when run against the moved module, then every case passes unchanged: handshake, bad signature 401, limiter 429, replay, code statuses.
@@ -36,6 +42,7 @@ WhatsApp tells Binah Shelf what happened to each message (delivered, read, faile
 - [ ] Given an opt-out, when Aïcha asks epic 03 for a phone code, then the code is still sent.
 - [ ] Given an inbound message, when the API logs are read, then neither the number nor the text appear.
 - [ ] Given `/dev/whatsapp` in development, when « Marquer lu » is tapped on a message, then its status reads « Lu »; given `NODE_ENV=production`, then the page is 404 and the dev events are refused.
+- [ ] Given an inbound « ARRÊT » from a verified number, when the webhook receives it, then that number's messages are off, exactly as for « STOP ».
 
 ## Edge Cases
 

@@ -57,7 +57,7 @@ function row(n: number, status: OrderSummary["status"] = "PAID", mode: OrderSumm
 }
 
 const firstPage: OrderList = {
-  items: Array.from({ length: 20 }, (_, i) => row(i + 1, i === 0 ? "READY_FOR_HANDOVER" : i === 1 ? "PAYMENT_EXPIRED" : "PAID", i === 0 ? "CUSTOMER_PICKUP" : "SELLER_PARTNER_DELIVERY")),
+  items: Array.from({ length: 20 }, (_, i) => row(i + 1, i === 0 ? "READY_FOR_HANDOVER" : i === 1 ? "PAYMENT_EXPIRED" : "PAID", i === 0 ? "CUSTOMER_PICKUP" : "SELLER_DELIVERY")),
   nextCursor: "next-1",
   counts: { all: 25, active: 23, received: 0 },
   since: "2026-03-04T10:00:00.000Z",
@@ -172,9 +172,9 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     expect(orderTabOf(["received"])).toBe("received");
     expect(orderTabOf("litige")).toBe("all");
     expect(orderTabOf(undefined)).toBe("all");
-    expect(statusKey({ status: "READY_FOR_HANDOVER", mode: "SELLER_PARTNER_DELIVERY" })).toBe("READY_FOR_HANDOVER_DELIVERY");
+    expect(statusKey({ status: "READY_FOR_HANDOVER", mode: "SELLER_DELIVERY" })).toBe("READY_FOR_HANDOVER_DELIVERY");
     expect(statusKey({ status: "READY_FOR_HANDOVER", mode: "CUSTOMER_PICKUP" })).toBe("READY_FOR_HANDOVER_PICKUP");
-    expect(receiveKey("SELLER_PARTNER_DELIVERY")).toBe("delivery");
+    expect(receiveKey("SELLER_DELIVERY")).toBe("delivery");
     expect(receiveKey("CUSTOMER_PICKUP")).toBe("pickup");
     const now = new Date("2026-12-12T22:30:00.000Z");
     expect(orderDay("2026-12-12T23:10:00.000Z", "fr", "Aujourd’hui", new Date("2026-12-12T23:30:00.000Z"))).toBe("Aujourd’hui");
@@ -191,7 +191,7 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
 const order: Order = {
   ref: "BNH-1212-0006",
   status: "PENDING_PAYMENT",
-  mode: "SELLER_PARTNER_DELIVERY",
+  mode: "SELLER_DELIVERY",
   store: { slug: "page-237", name: "Page 237", district: "Bastos", address: "Rue 1.839, Bastos" },
   items: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1, unitPriceXaf: 6000, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, condition: "GOOD", photoUrl: null }],
   booksXaf: 6000,
@@ -202,6 +202,9 @@ const order: Order = {
   handover: {
     zoneLabel: "Bastos, Nlongkak",
     delayLabel: "Demain",
+    delay: null,
+    restOfCity: null,
+    pickupWindow: null,
     recipientName: "Aïcha N.",
     recipientPhone: "+237690123456",
     district: "Bastos",

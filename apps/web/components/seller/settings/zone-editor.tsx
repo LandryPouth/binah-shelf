@@ -7,7 +7,6 @@ import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@binah/ui/components/select";
-import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -33,8 +32,9 @@ export type ZoneEditorProps = {
 };
 
 /**
- * One zone in the one Overlay (story 07-03, board Vendeur-reglages): its districts or the rest of
- * the city, who delivers, the delay and the fee. Checked here first, the API decides.
+ * One price in the one Overlay (story 07-03, board Vendeur-reglages): its districts or the rest of
+ * the city, the delay and the fee. The shop delivers itself (story 07-08): no « Qui livre ».
+ * Checked here first, the API decides.
  */
 export function ZoneEditor(props: ZoneEditorProps) {
   return props.open ? <ZoneForm key={props.zone ? JSON.stringify(props.zone) : "new"} {...props} /> : null;
@@ -137,42 +137,6 @@ function ZoneForm({ zone, others, cityNames, busy, error, onSave, onDelete, onCl
             )}
           </TextField>
         )}
-
-        <div>
-          <p id={`${id}-carrier`} className="mb-2 text-[13px] text-ink-2">
-            {t("carrier")}
-          </p>
-          <ToggleGroup
-            type="single"
-            aria-labelledby={`${id}-carrier`}
-            value={values.carrier}
-            onValueChange={(carrier) => (carrier ? set({ carrier: carrier as ZoneValues["carrier"] }) : undefined)}
-            className="flex flex-wrap gap-2"
-          >
-            <ToggleGroupItem value="SELLER" variant="outline" className="h-10 rounded-full px-4">
-              {t("carrierSeller")}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="PARTNER" variant="outline" className="h-10 rounded-full px-4">
-              {t("carrierPartner")}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-
-        <TextField
-          id={`${id}-carrier-name`}
-          label={t("carrierName")}
-          value={values.carrierName}
-          placeholder={t("carrierNameHint")}
-          invalid={Boolean(errors.carrierName)}
-          describedBy={`${id}-carrier-name-error`}
-          onChange={(event) => set({ carrierName: event.target.value })}
-        >
-          {errors.carrierName ? (
-            <p id={`${id}-carrier-name-error`} role="alert" className="mt-1.5 text-[13px] text-destructive">
-              {t(`errors.${errors.carrierName}`)}
-            </p>
-          ) : null}
-        </TextField>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
