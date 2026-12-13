@@ -1,0 +1,229 @@
+{
+  "generatedAt": "2026-12-12T21:09:38.992Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch",
+  "provenance": {
+    "capturedAt": "2026-12-12T21:09:30.960Z",
+    "git": {
+      "commit": "b88dcf0d105631d8712dce96ccc4fba399d5176f",
+      "shortCommit": "b88dcf0",
+      "branch": "story-12-05-translation-guardrails-and-admin-switch",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "4ab510d8393fd7bdb637d2426f97c776f7ba7ce1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-12-bilingual-fr-en/story-12-05-translation-guardrails-and-admin-switch",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "0a1c31a510fc2b88448798a6c727fef367eb2d0a",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "b33cdbfbf77741c70a6d6b7ce17df502edfa714e5d97bf81cd1f6b037f732940"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "367d1066d1316423760db2866868198f6f695d03",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 10,
+    "unchecked": [
+      "Given « Appelez le 6 99 12 34 56 ou écrivez à page237@mail.cm, 7 500 F », When it is translated with the fake provider, Then the text the provider receives contains none of the number, the email or the amount, and the result restores all three unchanged.",
+      "Given 20 concurrent `/en` reads of a book page with an uncached description, When they complete, Then the provider was called once.",
+      "Given 300 uncached descriptions, When they are localised, Then every provider request stays under the byte limit, and if the second batch fails the first batch's entries are in the memory.",
+      "Given the provider answers 456, When further reads happen the same month, Then no call is made and `status` is `skipped`; Given the next month, Then calls resume.",
+      "Given a shop over its daily budget, When its copy is read in English, Then the original is served with `status: \"skipped\"` and another shop's copy is still translated.",
+      "Given a translated batch, When it completes, Then `TranslationUsage` gains its billed characters for today and that author, and no column holds text.",
+      "Given the owner switches translation off with a reason in `/admin/translation`, When an `/en` book page is read 30 s later, Then the original is served with `status: \"disabled\"`, the provider is not called, and the journal holds who, when, why, before and after.",
+      "Given no `DEEPL_API_KEY`, When `/admin/translation` opens, Then the switch is disabled and reads « Non configurée ».",
+      "Given a reader or seller account, When it calls `PUT /v1/admin/translation`, Then 403; signed out, 401.",
+      "Given the page at 390 px and 1440 px, When compared with the admin pages' layout, Then it holds."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "367d1066d1316423760db2866868198f6f695d03",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 445,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/translation:build: cache hit, replaying logs f3c8ff3a79540c3f\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/shared:build: cache hit, replaying logs 94d548023ad4953a\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: cache hit, replaying logs 449c0e96bf7c28ac\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/api:typecheck: cache hit, replaying logs abb8c7808c0d5db5\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs a6f17196972c17d6\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:typecheck: cache hit, replaying logs 06e5f68ab6d9ca00\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs 5ec36b4914c7f69c\n@binah/web:typecheck: cache hit, replaying logs 2feb9ccf6e827d09\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs cbabf8d12bd3ee55\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs 56bdeee6cbe768e0\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-05-my-orders/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    55ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 767285,
+      "cache": "partial",
+      "cached": 5,
+      "total": 10,
+      "stdoutTail": "r ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m238:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleAndLogRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m184:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.request ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m153:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m a ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:\u001b[2m1012:24\u001b[22m\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m storedSlug test/shops.e2e-spec.ts:\u001b[2m97:45\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m 95|\u001b[39m\n@binah/api:test:     \u001b[90m 96|\u001b[39m   /** The slug stored for a shop: the applicant is not told it before …\n@binah/api:test:     \u001b[90m 97|\u001b[39m   const storedSlug = async (id: string) => (await prisma.store.findUni…\n@binah/api:test:     \u001b[90m   |\u001b[39m                                             \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m 98|\u001b[39m\n@binah/api:test:     \u001b[90m 99|\u001b[39m   /** Accounts deleted here: anonymised, their email no longer carries…\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m test/shops.e2e-spec.ts:\u001b[2m166:54\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/session-store.e2e-spec.ts\u001b[2m > \u001b[22mSessionStore (refresh tokens in Postgres)\u001b[2m > \u001b[22mrefreshTokens: a revoked family stays revoked for tokens saved later; revokeUserRefreshTokens() covers every family of the user\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: a family stays revoked after a successor is saved\n@binah/api:test: \n@binah/api:test: false !== true\n@binah/api:test: \u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- true\u001b[39m\n@binah/api:test: \u001b[31m+ false\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m same ../../node_modules/.pnpm/@nestjs+authentication@0.1.8_@nestjs+common@12.6.3_class-transformer@0.5.1_class-valida_bef946c51a9bb81e7e07fea0490b2393/node_modules/@nestjs/authentication/dist/testing/index.js:\u001b[2m529:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/@nestjs+authentication@0.1.8_@nestjs+common@12.6.3_class-transformer@0.5.1_class-valida_bef946c51a9bb81e7e07fea0490b2393/node_modules/@nestjs/authentication/dist/testing/index.js:\u001b[2m211:9\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m10 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m587 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (598)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 21:56:59\n@binah/api:test: \u001b[2m   Duration \u001b[22m 739.87s\u001b[2m (tests 85%, import 14%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m61 workers spawned\u001b[39m\u001b[2m · ~171ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~10.27s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing bd7c34bc8fcf59de\n\n Tasks:    8 successful, 10 total\nCached:    5 cached, 10 total\n  Time:    12m46.753s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m7 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m54 passed\u001b[39m\u001b[22m\u001b[90m (61)\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m238:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleAndLogRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m184:12\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/session-store.e2e-spec.ts\u001b[2m > \u001b[22mSessionStore (refresh tokens in Postgres)\u001b[2m > \u001b[22mrefreshTokens: a revoked family stays revoked for tokens saved later; revokeUserRefreshTokens() covers every family of the user",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: a family stays revoked after a successor is saved",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m10 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m587 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (598)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7047,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "d-vars): Identifier 'act' is imported but never used.\n@binah/web:lint:    ,-[__tests__/cart.test.tsx:2:10]\n@binah/web:lint:  1 | import type { Cart, Order } from \"@binah/openapi-client\";\n@binah/web:lint:  2 | import { act, fireEvent, render, screen, waitFor, within } from \"@testing-library/react\";\n@binah/web:lint:    :          ^|^\n@binah/web:lint:    :           `-- 'act' is imported here\n@binah/web:lint:  3 | import { NextIntlClientProvider } from \"next-intl\";\n@binah/web:lint:    `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:531:50]\n@binah/web:lint:  530 |       const original = window.matchMedia;\n@binah/web:lint:  531 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  532 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 4 warnings and 0 errors.\n@binah/web:lint: Finished in 2.4s on 301 files with 171 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 55908e7d442026a4\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-01-error-reporting/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.\n@binah/ui:lint:      ,-[src/components/overlay.test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 953ms on 71 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    90ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4373,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1132 modules, 4358 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

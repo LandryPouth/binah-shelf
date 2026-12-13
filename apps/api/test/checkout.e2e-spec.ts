@@ -11,7 +11,7 @@ const PREFIX = 'checkout-e2e-';
 
 type Zone = { id: string; feeXaf: number; label: string; restOfCity: boolean };
 type Grid = { districts: Array<{ district: string; zoneId: string; feeXaf: number }>; rests: Array<{ city: string; zoneId: string; feeXaf: number }> };
-type Slot = { key: string; label: string };
+type Slot = { key: string; label: string; date: string; weekday: number; from: number; to: number };
 
 describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () => {
   let app: INestApplication;
@@ -126,6 +126,10 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
         landmark: 'après la pharmacie',
         pickupAddress: null,
         pickupSlot: null,
+        // Story 12-08: the same facts as data, for the page's language.
+        delay: 'NEXT_DAY',
+        restOfCity: null,
+        pickupWindow: null,
       },
     });
     const row = await prisma.order.findUniqueOrThrow({ where: { ref: res.body.ref } });
@@ -184,8 +188,20 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
       mode: 'CUSTOMER_PICKUP',
       deliveryFeeXaf: 0,
       totalXaf: 6000,
-      handover: { pickupAddress: 'Rue de Page 237, Bastos · en face de la pharmacie', pickupSlot: slot.label, recipientPhone: '+237690123456', district: null },
+      handover: {
+        pickupAddress: 'Rue de Page 237, Bastos · en face de la pharmacie',
+        pickupSlot: slot.label,
+        recipientPhone: '+237690123456',
+        district: null,
+        // Story 12-08: the half-day as data, with its ISO weekday, for the page's language.
+        delay: null,
+        restOfCity: null,
+        pickupWindow: { day: slot.date, weekday: slot.weekday, from: slot.from, to: slot.to },
+      },
     });
+    // GET answers the same facts.
+    const read = await http().get(`/v1/orders/${res.body.ref}`).set('Cookie', reader.cookie).expect(200);
+    expect(read.body.handover.pickupWindow).toEqual({ day: slot.date, weekday: slot.weekday, from: slot.from, to: slot.to });
     // A pickup's phone is the order's only: no address saved.
     expect(await prisma.deliveryAddress.count({ where: { userId: reader.id } })).toBe(0);
   });

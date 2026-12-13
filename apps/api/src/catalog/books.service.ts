@@ -10,7 +10,7 @@ import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
-import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale } from '../translation/public/index.js';
+import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -134,7 +134,7 @@ export class BooksService {
   private async descriptions(offers: BookOffer[], locale: ReaderLocale): Promise<Map<string, LocalizedDto>> {
     const described = offers.filter((o): o is BookOffer & { description: string } => o.description !== null && o.description !== '');
     const fields = await this.translation.localize(
-      described.map((o) => ({ field: LISTING_DESCRIPTION, text: o.description, sourceLang: o.descriptionLang })),
+      described.map((o) => ({ field: LISTING_DESCRIPTION, text: o.description, sourceLang: o.descriptionLang, author: shopAuthor(o.storeId) })),
       locale,
     );
     return new Map(described.map((o, i) => [o.listingId, fields[i]!]));

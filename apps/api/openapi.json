@@ -1038,7 +1038,7 @@
             "description": "Account deleted, signed out everywhere"
           },
           "400": {
-            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)",
+            "description": "INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5715,6 +5715,96 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/translation": {
+      "get": {
+        "operationId": "TranslationController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "TranslationController_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutTranslationSwitchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The switch set, journaled with the reason (nothing journaled when already in that state)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -7163,9 +7253,10 @@
           "confirmation": {
             "type": "string",
             "enum": [
-              "SUPPRIMER"
+              "SUPPRIMER",
+              "DELETE"
             ],
-            "description": "The reader typed « SUPPRIMER »"
+            "description": "The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals"
           },
           "current": {
             "type": "string",
@@ -8246,6 +8337,39 @@
           "photoUrl"
         ]
       },
+      "OrderPickupWindowDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "example": "2026-12-12",
+            "description": "The day, in Douala"
+          },
+          "weekday": {
+            "type": "number",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 7,
+            "description": "ISO weekday of `day` (1 = Monday)"
+          },
+          "from": {
+            "type": "number",
+            "example": 540,
+            "description": "Start, minutes since midnight"
+          },
+          "to": {
+            "type": "number",
+            "example": 720,
+            "description": "End, minutes since midnight"
+          }
+        },
+        "required": [
+          "day",
+          "weekday",
+          "from",
+          "to"
+        ]
+      },
       "OrderHandoverDto": {
         "type": "object",
         "properties": {
@@ -8295,6 +8419,34 @@
             "nullable": true,
             "example": "Samedi 12 déc. · 9 h – 12 h",
             "description": "Pickup: the half-day chosen"
+          },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "restOfCity": {
+            "nullable": true,
+            "description": "Delivery: the city whose rest the zone covered; null for a zone of named districts",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8306,7 +8458,10 @@
           "addressLine",
           "landmark",
           "pickupAddress",
-          "pickupSlot"
+          "pickupSlot",
+          "delay",
+          "restOfCity",
+          "pickupWindow"
         ]
       },
       "OrderHistoryDto": {
@@ -11654,6 +11809,128 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "TranslationAuthorDto": {
+        "type": "object",
+        "properties": {
+          "shopName": {
+            "type": "string",
+            "example": "Librairie du Centre"
+          },
+          "billedCharacters": {
+            "type": "number",
+            "example": 4200
+          }
+        },
+        "required": [
+          "shopName",
+          "billedCharacters"
+        ]
+      },
+      "TranslationCircuitDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "quota",
+              "failures"
+            ],
+            "nullable": true,
+            "description": "Why it is open; null when closed"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When calls resume; null when closed"
+          }
+        },
+        "required": [
+          "open",
+          "reason",
+          "until"
+        ]
+      },
+      "TranslationOverviewDto": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "A provider is configured (a DeepL key in production)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The owner's switch"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "monthBilledCharacters": {
+            "type": "number",
+            "description": "Billed characters since the 1st of the month (UTC)"
+          },
+          "monthlyBudget": {
+            "type": "number",
+            "example": 500000
+          },
+          "todayBilledCharacters": {
+            "type": "number"
+          },
+          "dailyBudget": {
+            "type": "number",
+            "example": 200000
+          },
+          "shopDailyBudget": {
+            "type": "number",
+            "example": 20000
+          },
+          "topShopsToday": {
+            "description": "Today's five most costly shops, most first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranslationAuthorDto"
+            }
+          },
+          "circuit": {
+            "$ref": "#/components/schemas/TranslationCircuitDto"
+          }
+        },
+        "required": [
+          "configured",
+          "enabled",
+          "changedAt",
+          "monthBilledCharacters",
+          "monthlyBudget",
+          "todayBilledCharacters",
+          "dailyBudget",
+          "shopDailyBudget",
+          "topShopsToday",
+          "circuit"
+        ]
+      },
+      "PutTranslationSwitchDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Lancement de la version anglaise."
+          }
+        },
+        "required": [
+          "enabled",
+          "reason"
         ]
       }
     }

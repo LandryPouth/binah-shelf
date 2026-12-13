@@ -29,8 +29,6 @@ export type AccountOutcome = { ok: true } | { ok: false; error: AccountError };
 /** A password change also says whether this device is still signed in (its cookies renewed) or was signed out. */
 export type PasswordOutcome = { ok: true; staysSignedIn: boolean } | { ok: false; error: AccountError };
 
-/** The word the reader types to delete their account. */
-export const DELETE_WORD = "SUPPRIMER";
 
 type ApiErrorBody = { error?: { code?: string } };
 
@@ -113,18 +111,20 @@ export async function signOutOthers(fetcher: typeof fetch = fetch): Promise<Acco
 }
 
 /**
- * Deletes the account: « SUPPRIMER » typed, and the current password when the account has
- * one (`current` null otherwise: a Google or Facebook sign-in of less than 10 minutes).
+ * Deletes the account: the page's word typed (`word`: « SUPPRIMER » on /fr, « DELETE » on /en,
+ * story 12-08; the API takes either), and the current password when the account has one
+ * (`current` null otherwise: a Google or Facebook sign-in of less than 10 minutes).
  */
 export async function deleteAccount(
   confirmation: string,
+  word: string,
   current: string | null,
   fetcher: typeof fetch = fetch,
   locale?: Locale,
 ): Promise<AccountOutcome> {
-  if (confirmation.trim() !== DELETE_WORD) return { ok: false, error: "confirmation" };
+  if (confirmation.trim() !== word) return { ok: false, error: "confirmation" };
   if (current !== null && !current) return { ok: false, error: "passwordMissing" };
   // The page's language, for the farewell email of an account without one (story 12-02, review round 2).
-  const body = { confirmation: DELETE_WORD, ...(current !== null && { current }), ...(locale && { locale }) };
+  const body = { confirmation: word, ...(current !== null && { current }), ...(locale && { locale }) };
   return outcome(await send("/api/v1/me", json("DELETE", body), fetcher));
 }

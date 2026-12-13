@@ -1,10 +1,13 @@
 /**
  * What other API modules may use from `translation` (epic 12, boundaries approved 11/12/2026):
- * `ContentTranslationModule` to import, `ContentTranslation.localize` for a public read's texts,
- * `readerLocale` for the reader's language, and the DTO of a localised field. Everything else is
- * internal; the translation tables are written by this module only.
+ * `ContentTranslationModule` to import, `ContentTranslation.localize` for a public read's texts
+ * (each with its author, `shopAuthor`), `readerLocale` for the reader's language, the DTO of a
+ * localised field; for `admin` (story 12-05), `TranslationDesk` (the overview and the switch)
+ * and its DTOs. Everything else is internal; the translation tables are written by this module only.
  */
-export { ContentTranslation, readerLocale, type ContentEntry, type ReaderLocale } from '../content-translation.js';
+export { ContentTranslation, readerLocale, shopAuthor, type ContentAuthor, type ContentEntry, type ReaderLocale } from '../content-translation.js';
+export { TranslationDesk, TOP_AUTHORS, type AuthorUsage, type TranslationOverview } from '../translation-desk.js';
+export { TRANSLATION_SWITCHED } from '../translation-switch.service.js';
 export { ContentTranslationModule } from '../translation.module.js';
 export { LocalizedDto } from '../localized.dto.js';
 export { LISTING_DESCRIPTION } from '../translation.config.js';

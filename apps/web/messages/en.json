@@ -783,6 +783,32 @@
     "address": "{name} · {line}, {district}",
     "landmark": "Landmark: {landmark}",
     "pickupSlot": "{slot} · {address}",
+    "restOf": "Rest of {city}",
+    "delays": {
+      "SAME_DAY": "Same-day delivery",
+      "NEXT_DAY": "Next-day delivery",
+      "WITHIN_48H": "Delivery within 48 hours",
+      "THREE_TO_FOUR_DAYS": "Delivery in 3 to 4 days"
+    },
+    "cities": {
+      "YAOUNDE": "Yaoundé",
+      "DOUALA": "Douala",
+      "KRIBI": "Kribi",
+      "LIMBE": "Limbé",
+      "BUEA": "Buea",
+      "BAFANG": "Bafang",
+      "BAFOUSSAM": "Bafoussam"
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "slot": "{day} {date} · {hours}",
     "back": "My orders",
     "delay": "Delay",
     "statuses": {
@@ -873,7 +899,8 @@
     "home": "Binah Shelf, home",
     "todo": "To handle",
     "shops": "Bookshops",
-    "menu": "Desk, sections"
+    "menu": "Desk, sections",
+    "translation": "Translation"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1898,7 +1925,8 @@
       "action": "Delete",
       "title": "Delete my account?",
       "description": "Your name and email are erased, your Google or Facebook sign-ins removed and all your devices signed out. This cannot be undone. An email will confirm it.",
-      "field": "Type SUPPRIMER (“delete”) to confirm",
+      "word": "DELETE",
+      "field": "Type {word} to confirm",
       "submit": "Delete my account",
       "cancel": "Keep my account",
       "done": "Your account is deleted.",
@@ -1945,7 +1973,7 @@
       "passwordShort": "8 characters at least.",
       "passwordLong": "128 characters at most.",
       "wrongPassword": "Wrong current password.",
-      "confirmation": "Type SUPPRIMER, in capital letters.",
+      "confirmation": "Type {word}, in capital letters.",
       "gone": "This device is no longer signed in.",
       "rateLimited": "Too many attempts. Try again in a minute.",
       "failed": "The request did not go through. Check your network and try again.",
@@ -2456,5 +2484,58 @@
     "pauseDates": "Check the pause’s dates: it starts today or later, ends after it starts and lasts 60 days at most.",
     "districtOnce": "A district can have only one rate.",
     "invalid": "Invalid value."
+  },
+  "adminTranslation": {
+    "eyebrow": "Desk · Translation",
+    "title": "Machine translation",
+    "lead": "Booksellers’ descriptions, translated for English-speaking readers. When it is off, every text shows as written.",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "unconfigured": "Not configured"
+    },
+    "switch": {
+      "title": "Switch",
+      "label": "Translate descriptions",
+      "noKey": "Add a DeepL key to turn it on.",
+      "changedAt": "Last changed on {date}",
+      "turnedOn": "Translation turned on.",
+      "turnedOff": "Translation turned off."
+    },
+    "confirm": {
+      "onTitle": "Turn translation on?",
+      "offTitle": "Turn translation off?",
+      "onDescription": "Descriptions will be sent to DeepL, without phone numbers, emails, links or amounts.",
+      "offDescription": "Readers will see each description as written.",
+      "reason": "Why? (kept in the log)",
+      "reasonHint": "Between {min} and {max} characters.",
+      "reasonShort": "Write at least {min} characters.",
+      "cancel": "Cancel",
+      "on": "Turn on",
+      "off": "Turn off"
+    },
+    "costs": {
+      "title": "Billed characters",
+      "month": "This month",
+      "today": "Today",
+      "of": "{used} of {budget}",
+      "shopBudget": "One shop: at most {budget} characters a day."
+    },
+    "shops": {
+      "title": "Most translated shops today",
+      "empty": "No description translated today.",
+      "shop": "Shop",
+      "characters": "Characters"
+    },
+    "circuit": {
+      "title": "Circuit breaker",
+      "closed": "Normal: translations go out.",
+      "quota": "Paused until {date}: this month’s DeepL quota is reached.",
+      "failures": "Paused until {date}: DeepL failed several times in a row."
+    },
+    "errors": {
+      "signedOut": "Your session has expired. Sign in again.",
+      "failed": "The change did not go through. Try again."
+    }
   }
 }

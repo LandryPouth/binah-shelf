@@ -27,6 +27,10 @@ export type HandoverChoice =
 export type HandoverSnapshot = {
   zoneLabel: string | null;
   delayLabel: string | null;
+  /** The same facts as data (story 12-08), read in the reader's language: the zone's delay… */
+  delay: DeliveryDelay | null;
+  /** …the city whose rest the zone covered (null for a zone of named districts: proper nouns)… */
+  restOfCity: City | null;
   recipientName: string;
   recipientPhone: string;
   district: string | null;
@@ -34,6 +38,10 @@ export type HandoverSnapshot = {
   landmark: string | null;
   pickupAddress: string | null;
   pickupSlot: string | null;
+  /** …and the pickup half-day: its day (YYYY-MM-DD, Douala) and minutes since midnight. */
+  pickupDay: string | null;
+  pickupFrom: number | null;
+  pickupTo: number | null;
 };
 
 export type HandoverDecision = { ok: true; mode: HandoverMode; feeXaf: number; snapshot: HandoverSnapshot } | { ok: false };
@@ -97,12 +105,17 @@ export function decideHandover(options: CheckoutOptions, choice: HandoverChoice,
       snapshot: {
         zoneLabel: null,
         delayLabel: null,
+        delay: null,
+        restOfCity: null,
         ...recipient,
         district: null,
         addressLine: null,
         landmark: null,
         pickupAddress: [address ?? district, note].filter(Boolean).join(' · '),
         pickupSlot: slotLabel(slot),
+        pickupDay: slot.date,
+        pickupFrom: slot.from,
+        pickupTo: slot.to,
       },
     };
   }
@@ -117,12 +130,17 @@ export function decideHandover(options: CheckoutOptions, choice: HandoverChoice,
     snapshot: {
       zoneLabel: zoneLabel(zone),
       delayLabel: DELAY_LABELS[zone.delay],
+      delay: zone.delay,
+      restOfCity: zone.restOfCity ? zone.city : null,
       ...recipient,
       district: choice.place.district,
       addressLine: choice.place.addressLine,
       landmark: choice.place.landmark,
       pickupAddress: null,
       pickupSlot: null,
+      pickupDay: null,
+      pickupFrom: null,
+      pickupTo: null,
     },
   };
 }
