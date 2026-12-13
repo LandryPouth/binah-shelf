@@ -143,7 +143,8 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
  * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
  * `useEditionCover`: whether it keeps its edition's cover (story 15-01).
  * A saved description left as it is is not sent (story 14-02): a text saved before the
- * contact-details guard is refused only when the seller edits it.
+ * contact-details guard is refused only when the seller edits it. `mainUploadId` (story 15-02): the
+ * seller's « Photo principale » among `photoUploadIds`, null for no choice (the first is the main one).
  */
 export async function saveListing(
   copy: Pick<MyListing, "id" | "edition"> & { description?: string | null },
@@ -151,6 +152,7 @@ export async function saveListing(
   values: CopyValues,
   photoUploadIds: string[],
   send: typeof fetch = fetch,
+  mainUploadId: string | null = null,
   useEditionCover = false,
   /** Story 15-03: the copy's other title when it changed (null: removed); undefined: left as it is. */
   otherTitle?: OtherTitle | null,
@@ -167,6 +169,7 @@ export async function saveListing(
     }),
     sellerRef: tidyListingText(values.sellerRef) || null,
     photoUploadIds,
+    mainUploadId,
     // Story 15-01: « Utiliser cette couverture », as the box stands (false when no cover was found).
     useEditionCover,
     ...(otherTitle !== undefined && { otherTitle }),

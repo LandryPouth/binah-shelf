@@ -359,15 +359,16 @@ export function bookOffers(bookId: string): Prisma.Sql {
 export type OfferPhoto = { listingId: string; url: string };
 
 /**
- * The photos of the copies `listingIds` (story 04-03), each copy's in their order, the first its
- * main one (`Listing.photoUrl`). For the book page's offers, once `bookOffers` chose them (so
- * only public copies). The values are bound parameters.
+ * The photos of the copies `listingIds` (story 04-03), each copy's main one first (story 15-02:
+ * the seller's `isMain`, else the first by position, = `Listing.photoUrl`), then the others in
+ * their order. For the book page's offers, once `bookOffers` chose them (so only public copies).
+ * The values are bound parameters.
  */
 export function offerPhotos(listingIds: string[]): Prisma.Sql {
   return Prisma.sql`
     SELECT p."listingId", p."url" FROM "ListingPhoto" p
     WHERE p."listingId" = ANY(${listingIds}::uuid[])
-    ORDER BY p."listingId", p."position"`;
+    ORDER BY p."listingId", p."isMain" DESC, p."position"`;
 }
 
 /** What `priceRangeOfOthers` answers: how many distinct shops, and their lowest and highest price (null with none). */

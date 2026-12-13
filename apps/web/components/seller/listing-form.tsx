@@ -138,7 +138,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
   const [round, setRound] = useState(0);
-  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null });
+  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null, mainUploadId: null });
   const photosChanged = useCallback((next: PhotosState) => {
     setPhotos(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
@@ -195,6 +195,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       publish,
       fetch,
       photos.ids,
+      photos.mainUploadId,
       coverKept,
       otherTitleBody(other.values, book.values.language),
     );

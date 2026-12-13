@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-13T15:17:15.493Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-02-main-photo",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-13T15:17:15.493Z",
+    "git": {
+      "commit": "0e4327e461192287b835fff6030a101e6844c02e",
+      "shortCommit": "0e4327e",
+      "branch": "story-15-02-main-photo",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "044bdfcc34b280a3d2423097bcee19832b606695"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-02-main-photo",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3474a5a28da33094e81c2c9f86a9f7f794381a60",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "authorization",
+      "role",
+      "password",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261213100000_listing_photo_main/migration.sql",
+      "apps/api/prisma/rollbacks/20261213100000_listing_photo_main.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/listing-photo-main.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261213100000_listing_photo_main/migration.sql, apps/api/prisma/rollbacks/20261213100000_listing_photo_main.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
