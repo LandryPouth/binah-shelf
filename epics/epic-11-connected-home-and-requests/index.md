@@ -95,6 +95,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
   - `apps/api/src/home` (new, story 11-07: the connected home and the reader's tastes) → `identity/public`, `catalog/public`, `shelf` (through a `shelf/public` created by 11-06), `requests/public`, `orders/public`, `shops/public`, `prisma`, `common`, the generated client's `client` and `enums`.
   - `apps/api/src/shelf` (story 11-06) may also use `notifications/public` and `catalog/public`.
   - `phone-verification` → `meta-webhook/public`: it registers its delivery-status handler.
+  - Preferences (story 11-03) are keyed on `PREFERENCE_KIND_OF` (`notifications/public`), never on the kind itself: `REQUEST_FOUND` (story 11-04) obeys `REQUEST_ANSWERED`'s « Réponses à mes demandes »; a later kind adds its line there.
   - `admin` → `requests/public` (hide a request, story 11-04, audited through `audit/public`); `listings/public` gains « has this shop ever listed this book » for `requests` (11-05).
 - **writes**:
   - `BookRequest`, `RequestSupport`, `RequestAnswer`: only from `requests`;

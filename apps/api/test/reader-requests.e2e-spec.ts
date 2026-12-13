@@ -246,6 +246,33 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: fresh.id } })).status).toBe('OPEN');
   });
 
+  it('found 60 days ago: off « Trouvés » at once, then closed by the daily sweep; found since: stays', async () => {
+    const aicha = await world.reader('aicha-found-expiry');
+    const { body: old } = await post(aicha.cookie, { title: 'Trouvé il y a longtemps', city: 'BAFOUSSAM' }).expect(201);
+    const { body: recent } = await post(aicha.cookie, { title: 'Trouvé hier', city: 'BAFOUSSAM' }).expect(201);
+    const found = (at: Date) => ({ status: 'FOUND' as const, foundAt: at, foundShops: 2, foundPriceXaf: 3000 });
+    await prisma.bookRequest.update({ where: { id: old.id }, data: found(new Date(Date.now() - 61 * DAY_MS)) });
+    await prisma.bookRequest.update({ where: { id: recent.id }, data: found(new Date(Date.now() - DAY_MS)) });
+    const shown = await list('tab=found&city=BAFOUSSAM');
+    expect(shown.items.map((item) => item.id)).toEqual([recent.id]);
+    expect(shown.counts.found).toBe(1);
+    await sweeps.closeExpired();
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id: old.id }, select: { status: true, foundAt: true, foundShops: true } })).toEqual({ status: 'CLOSED', foundAt: null, foundShops: null });
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: recent.id } })).status).toBe('FOUND');
+  });
+
+  it('a hidden request never turns FOUND, even when an offer fits', async () => {
+    const aicha = await world.reader('aicha-hidden-found');
+    const work = await book('Ville cruelle', 'Eza Boto');
+    const { body: request } = await post(aicha.cookie, { title: 'Ville cruelle', city: 'DOUALA', bookSlug: work.slug }).expect(201);
+    await prisma.bookRequest.update({ where: { id: request.id }, data: { hiddenAt: new Date() } });
+    const shop = await world.sellerShop('hidden-found', 'Librairie de Bonapriso', 'DOUALA');
+    await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.shop.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
+    await sweeps.markFound();
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: request.id } })).status).toBe('OPEN');
+    expect(await prisma.notification.count({ where: { kind: 'REQUEST_FOUND', refId: request.id } })).toBe(0);
+  });
+
   it('two expiry sweeps at once: one runs, the other skips', async () => {
     // A short hold keeps the test quick; the first run still holds the lock when the second tries.
     const runs = await Promise.all([sweeps.runExpiry({ minHoldMs: 2_000 }), sweeps.runExpiry({ minHoldMs: 2_000 })]);

@@ -5,7 +5,7 @@ import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../comm
 import { formatPrice } from '../common/format.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type AcceptedCondition, offerFits, REQUEST_REF } from './request-rules.js';
+import { type AcceptedCondition, foundShownSince, offerFits, REQUEST_REF } from './request-rules.js';
 
 export const REQUEST_EXPIRY_JOB = 'request-expiry';
 export const REQUEST_FOUND_JOB = 'request-found';
@@ -23,7 +23,8 @@ function foundFacts(fitting: InStockOffer[]) {
 }
 
 /**
- * The life of a request (story 11-04): the daily sweep closes the open ones past their 60 days;
+ * The life of a request (story 11-04): the daily sweep closes the open ones past their 60 days,
+ * and the found ones 60 days after they were found;
  * every ten minutes, an open request linked to a book turns FOUND once a shop of its city has the
  * book in stock in a condition it accepts and within its budget (read through `catalog/public`, so
  * `listings` never calls `requests`). The requester and every supporter get one `REQUEST_FOUND`.
@@ -54,12 +55,20 @@ export class RequestSweeps {
   }
 
   /**
-   * OPEN past its 60 days → CLOSED (the lists already leave it out from that moment). Its cover
-   * goes with it: let go here, destroyed by the daily photo cleanup (`listings`).
+   * OPEN past its 60 days → CLOSED (the lists already leave it out from that moment); FOUND 60 days
+   * after it was found → CLOSED too, so « Trouvés » does not grow for ever (its found facts go, as
+   * the database wants them only on FOUND). Their covers go with them: let go here, destroyed by the
+   * daily photo cleanup (`listings`).
    */
   async closeExpired(now = new Date()): Promise<number> {
-    const { count } = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: { status: 'CLOSED', photoUploadId: null, photoUrl: null } });
-    if (count > 0) this.logger.log(`Requests closed after 60 days: ${count}`);
+    const letGo = { status: 'CLOSED', photoUploadId: null, photoUrl: null } as const;
+    const open = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: letGo });
+    const found = await this.prisma.bookRequest.updateMany({
+      where: { status: 'FOUND', foundAt: { lte: foundShownSince(now) } },
+      data: { ...letGo, foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null },
+    });
+    const count = open.count + found.count;
+    if (count > 0) this.logger.log(`Requests closed: ${open.count} open past 60 days, ${found.count} found more than 60 days ago`);
     return count;
   }
 

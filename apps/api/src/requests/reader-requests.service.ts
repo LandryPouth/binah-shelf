@@ -6,7 +6,7 @@ import { lockActiveAccount } from '../identity/public/index.js';
 import { RequestPhotos } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
-import { expiryOf, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
+import { expiryOf, foundShownSince, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
 import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab } from './requests.dto.js';
 
 /** The most requests « Mes demandes » lists (newest first). */
@@ -54,6 +54,8 @@ const requestNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FO
 
 /** Open for anyone to see and support: OPEN, not past its 60 days, not hidden by the owner. */
 const live = (now: Date) => ({ status: 'OPEN', expiresAt: { gt: now }, hiddenAt: null }) satisfies Prisma.BookRequestWhereInput;
+/** On « Trouvés »: found in the last 60 days, not hidden (older ones the daily sweep closes). */
+const shownFound = (now: Date) => ({ status: 'FOUND', foundAt: { gt: foundShownSince(now) }, hiddenAt: null }) satisfies Prisma.BookRequestWhereInput;
 
 /**
  * The reader's side of « On cherche… » (stories 11-01, 11-04): post a request, read their own with
@@ -138,7 +140,7 @@ export class ReaderRequestsService {
     const after = rawCursor === undefined ? null : decodeRequestCursor(rawCursor);
     if (rawCursor !== undefined && !after) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de demandes n’est plus valable : rechargez la page.');
     const inCity = city ? { city: city as PublicRow['city'] } : {};
-    const base: Prisma.BookRequestWhereInput = tab === 'found' ? { status: 'FOUND', hiddenAt: null, ...inCity } : { ...live(now), ...inCity };
+    const base: Prisma.BookRequestWhereInput = tab === 'found' ? { ...shownFound(now), ...inCity } : { ...live(now), ...inCity };
     const at = tab === 'found' ? 'foundAt' : 'createdAt';
     const ranked = tab === 'popular';
     const keyset: Prisma.BookRequestWhereInput[] = [];
@@ -152,7 +154,7 @@ export class ReaderRequestsService {
     const orderBy: Prisma.BookRequestOrderByWithRelationInput[] = [...(ranked ? [{ supportCount: 'desc' as const }] : []), { [at]: 'desc' }, { id: 'desc' }];
     const [rows, found] = await Promise.all([
       this.prisma.bookRequest.findMany({ where: { AND: [base, ...keyset] }, orderBy, take: limit + 1, select: PUBLIC_SELECT }),
-      this.prisma.bookRequest.count({ where: { status: 'FOUND', hiddenAt: null, ...inCity } }),
+      this.prisma.bookRequest.count({ where: { ...shownFound(now), ...inCity } }),
     ]);
     const page = rows.slice(0, limit);
     const last = page.at(-1);

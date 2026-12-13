@@ -22,6 +22,14 @@ export const HIDE_REASON_MIN = 3;
 export const HIDE_REASON_MAX = 500;
 const DAY_MS = 24 * 3600_000;
 
+/** A found request stays on « Trouvés » this long after it was found, then the daily sweep closes it (story 11-04 review). */
+export const FOUND_SHOWN_DAYS = LIFETIME_DAYS;
+
+/** Found before this, a request has left « Trouvés » (and the daily sweep closes it). */
+export function foundShownSince(now: Date): Date {
+  return new Date(now.getTime() - FOUND_SHOWN_DAYS * DAY_MS);
+}
+
 /** When a request posted at `createdAt` closes. */
 export function expiryOf(createdAt: Date): Date {
   return new Date(createdAt.getTime() + LIFETIME_DAYS * DAY_MS);

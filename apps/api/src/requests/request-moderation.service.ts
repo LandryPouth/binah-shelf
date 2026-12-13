@@ -18,11 +18,15 @@ export class RequestModeration {
    */
   async hide(requestId: string, journal: (tx: Prisma.TransactionClient, request: { title: string }) => Promise<void>): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const request = await tx.bookRequest.findUnique({ where: { id: requestId }, select: { title: true, hiddenAt: true } });
+      const request = await tx.bookRequest.findUnique({ where: { id: requestId }, select: { title: true, hiddenAt: true, photoUploadId: true } });
       if (!request) throw new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FOUND', 'Cette demande est introuvable.');
-      // Its cover goes too: let go here, destroyed by the daily photo cleanup (story 11-04).
-      const { count } = await tx.bookRequest.updateMany({ where: { id: requestId, hiddenAt: null }, data: { hiddenAt: new Date(), photoUploadId: null, photoUrl: null } });
-      if (count === 1) await journal(tx, { title: request.title });
+      // Its cover goes too: let go here and marked DISCARDED, so the reader cannot put it on a new
+      // request (`RequestPhotos.take` wants READY); the daily photo cleanup destroys it (story 11-04).
+      const now = new Date();
+      const { count } = await tx.bookRequest.updateMany({ where: { id: requestId, hiddenAt: null }, data: { hiddenAt: now, photoUploadId: null, photoUrl: null } });
+      if (count !== 1) return;
+      if (request.photoUploadId) await tx.photoUpload.updateMany({ where: { id: request.photoUploadId, status: { not: 'DISCARDED' } }, data: { status: 'DISCARDED', discardedAt: now } });
+      await journal(tx, { title: request.title });
     });
   }
 }

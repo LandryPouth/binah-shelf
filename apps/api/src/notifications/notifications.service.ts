@@ -12,6 +12,16 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   REQUEST_FOUND: 'request_found',
 };
 
+/**
+ * The reader's preference (« ce que nous vous envoyons », story 11-03) each kind obeys: a found
+ * request is news about a request, so it follows « Réponses à mes demandes » (story 11-04 spec).
+ * 11-03 keys its preferences on these, never on the kind itself.
+ */
+export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationKind>> = {
+  REQUEST_ANSWERED: 'REQUEST_ANSWERED',
+  REQUEST_FOUND: 'REQUEST_ANSWERED',
+};
+
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
 export const QUEUED_GRACE_MS = 60_000;
 /**

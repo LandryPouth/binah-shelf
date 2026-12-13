@@ -11,7 +11,7 @@ import { IMAGES_CONFIG } from '../src/common/images/image-host.js';
 import type { Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PHOTO_CLEANUP_JOB, PhotoCleanup } from '../src/listings/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { RequestSweeps } from '../src/requests/public/index.js';
+import { RequestModeration, RequestSweeps } from '../src/requests/public/index.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -714,5 +714,44 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     await app.get(PhotoCleanup).purge();
     expect(cloudinary.destroyed).toContain(cover.publicId);
     expect(await prisma.photoUpload.count({ where: { id: cover.id } })).toBe(0);
+  });
+
+  it('a hidden request lets its cover go for good: DISCARDED, never on a new request, destroyed by the cleanup (story 11-04)', async () => {
+    const aicha = await account('hide-cover');
+    const ticket = (await http().post('/v1/request-photos').set('Cookie', aicha.cookie).expect(201)).body;
+    const publicId = `${ticket.assetFolder}/${ticket.publicId}`;
+    await http().post(`/v1/request-photos/${ticket.id}/confirm`).set('Cookie', aicha.cookie).send(cloudinary.put(publicId)).expect(200);
+    const post = () => http().post('/v1/requests').set('Cookie', aicha.cookie).send({ title: 'Annonce déguisée', city: 'YAOUNDE', photoId: ticket.id });
+    const { body: created } = await post().expect(201);
+
+    await app.get(RequestModeration).hide(created.id, () => Promise.resolve());
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id: created.id }, select: { photoUploadId: true, photoUrl: true } })).toEqual({ photoUploadId: null, photoUrl: null });
+    expect((await prisma.photoUpload.findUniqueOrThrow({ where: { id: ticket.id } })).status).toBe('DISCARDED');
+    // The reader cannot dress a new request with the cover the owner took down.
+    expect((await post().expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+    // A day later, the cleanup destroys it.
+    await prisma.photoUpload.update({ where: { id: ticket.id }, data: { createdAt: new Date(Date.now() - 25 * 3600_000) } });
+    await app.get(PhotoCleanup).purge();
+    expect(cloudinary.destroyed).toContain(publicId);
+    expect(await prisma.photoUpload.count({ where: { id: ticket.id } })).toBe(0);
+  });
+
+  it('a reader sends 10 covers an hour and 20 a day at most (story 11-04)', async () => {
+    const sent = async (label: string, count: number, ageMs: number) => {
+      const reader = await account(label);
+      const at = new Date(Date.now() - ageMs);
+      await prisma.photoUpload.createMany({ data: Array.from({ length: count }, () => ({ userId: reader.id, publicId: `test/listings/${randomUUID()}`, createdAt: at })) });
+      return reader;
+    };
+    const ask = (reader: { cookie: string }) => http().post('/v1/request-photos').set('Cookie', reader.cookie);
+    // Ten in the last hour: the eleventh waits, whatever else.
+    const hourly = await sent('hour-limit', 10, 10 * 60_000);
+    const hourRefusal = (await ask(hourly).expect(429)).body.error;
+    expect(hourRefusal).toMatchObject({ code: 'TOO_MANY_UPLOADS' });
+    expect(hourRefusal.message).toContain('une heure');
+    // Twenty earlier today (none in the last hour): the twenty-first waits for tomorrow.
+    const daily = await sent('day-limit', 20, 3 * 3600_000);
+    const dayRefusal = (await ask(daily).expect(429)).body.error;
+    expect(dayRefusal.message).toContain('aujourd');
   });
 });

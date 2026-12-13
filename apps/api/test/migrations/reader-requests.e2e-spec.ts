@@ -123,6 +123,19 @@ describe(`migration ${MIGRATION}`, () => {
       `INSERT INTO "BookRequest" ("id", "userId", "title", "city", "expiresAt", "status", "foundAt", "foundShops", "foundPriceXaf", "foundShopName", "foundCondition") VALUES ('${FOUND}', '${USER}', 'Ville cruelle', 'YAOUNDE', now() + interval '1 day', 'FOUND', now(), 1, 3000, 'Page 237', 'GOOD')`,
     );
     await db.query(`INSERT INTO "Notification" ("id", "userId", "kind", "refType", "refId") VALUES (gen_random_uuid(), '${USER}', 'REQUEST_FOUND', 'BookRequest', '${REQUEST}'), (gen_random_uuid(), '${USER}', 'REQUEST_ANSWERED', 'RequestAnswer', '${REQUEST}')`);
+    // A request the owner hid, and one the reader dressed with a cover of their own upload.
+    const HIDDEN = '00000000-0000-4000-8000-000000001145';
+    const HIDDEN_FOUND = '00000000-0000-4000-8000-000000001146';
+    const COVERED = '00000000-0000-4000-8000-000000001147';
+    const UPLOAD = '00000000-0000-4000-8000-000000001148';
+    await db.query(`INSERT INTO "BookRequest" ("id", "userId", "title", "city", "expiresAt", "hiddenAt") VALUES ('${HIDDEN}', '${USER}', 'Annonce déguisée', 'YAOUNDE', now() + interval '1 day', now())`);
+    await db.query(
+      `INSERT INTO "BookRequest" ("id", "userId", "title", "city", "expiresAt", "status", "foundAt", "foundShops", "foundPriceXaf", "hiddenAt") VALUES ('${HIDDEN_FOUND}', '${USER}', 'Le Vieux Nègre et la Médaille', 'YAOUNDE', now() + interval '1 day', 'FOUND', now(), 2, 3000, now())`,
+    );
+    await db.query(`INSERT INTO "PhotoUpload" ("id", "userId", "publicId") VALUES ('${UPLOAD}', '${USER}', 'binah/listings/reader-cover')`);
+    await db.query(
+      `INSERT INTO "BookRequest" ("id", "userId", "title", "city", "expiresAt", "photoUploadId", "photoUrl") VALUES ('${COVERED}', '${OTHER}', 'Une vie de boy', 'YAOUNDE', now() + interval '1 day', '${UPLOAD}', 'https://res.cloudinary.com/x/reader-cover.jpg')`,
+    );
     const rollback = readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8');
     await db.query('BEGIN');
     await db.query(rollback);
@@ -132,6 +145,16 @@ describe(`migration ${MIGRATION}`, () => {
     expect((await db.query(`SELECT typname FROM pg_type WHERE typname = 'RequestCondition'`)).rows).toEqual([]);
     // A FOUND request goes back to OPEN (its found facts went with their columns).
     expect((await db.query(`SELECT "status"::text FROM "BookRequest" WHERE "id" = $1`, [FOUND])).rows).toEqual([{ status: 'OPEN' }]);
+    // A hidden request stays out of sight: CLOSED, never OPEN again on the shops' list.
+    expect((await db.query(`SELECT "id", "status"::text FROM "BookRequest" WHERE "id" IN ($1, $2) ORDER BY "id"`, [HIDDEN, HIDDEN_FOUND])).rows).toEqual([
+      { id: HIDDEN, status: 'CLOSED' },
+      { id: HIDDEN_FOUND, status: 'CLOSED' },
+    ]);
+    // The readers' covers: the request keeps its row, the upload goes, and PhotoUpload is a shop's again.
+    expect((await db.query(`SELECT 1 FROM "BookRequest" WHERE "id" = $1`, [COVERED])).rowCount).toBe(1);
+    expect((await db.query(`SELECT 1 FROM "PhotoUpload" WHERE "id" = $1`, [UPLOAD])).rowCount).toBe(0);
+    expect((await db.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'PhotoUpload' AND column_name = 'userId'`)).rowCount).toBe(0);
+    expect((await db.query(`SELECT is_nullable FROM information_schema.columns WHERE table_name = 'PhotoUpload' AND column_name = 'storeId'`)).rows).toEqual([{ is_nullable: 'NO' }]);
     expect((await db.query(`SELECT "kind"::text FROM "Notification"`)).rows).toEqual([{ kind: 'REQUEST_ANSWERED' }]);
     expect((await db.query(`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = $1`, [MIGRATION])).rowCount).toBe(0);
     // The rest of the database is untouched.
