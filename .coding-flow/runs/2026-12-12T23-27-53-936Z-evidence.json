@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-12T23:27:42.880Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-12T23:27:42.881Z",
+    "git": {
+      "commit": "07c85b7cd04414e23daeb1aac6bac44ef75c1802",
+      "shortCommit": "07c85b7",
+      "branch": "story-12-05-translation-guardrails-and-admin-switch",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "5646dea42949f759f9ac516f5f777de59ab9a97c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-12-bilingual-fr-en/story-12-05-translation-guardrails-and-admin-switch",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "02c28a3321ee6ccf21fc159b83238ee1c2fea803",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "role",
+      "admin",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261212220000_translation_guardrails/migration.sql",
+      "apps/api/prisma/rollbacks/20261212220000_translation_guardrails.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/translation-guardrails.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261212220000_translation_guardrails/migration.sql, apps/api/prisma/rollbacks/20261212220000_translation_guardrails.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "`psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -1 -f apps/api/prisma/rollbacks/20261212220000_translation_guardrails.down.sql` after reverting the merge: it drops both tables (the register and the switch state are lost; the journal lines stay). The code of 12-04 then translates whenever a key is set.",
+  "remainingRisks": []
+}

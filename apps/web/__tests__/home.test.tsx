@@ -3,7 +3,6 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { messagesFor } from "@/lib/client-messages";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 
@@ -150,7 +149,7 @@ describe("/ (public home)", () => {
     getHome.mockResolvedValue(home());
     const { container } = await act(async () =>
       render(
-        <NextIntlClientProvider locale="en" messages={messagesFor("en", messages, english)}>
+        <NextIntlClientProvider locale="en" messages={english}>
           <HomePage />
         </NextIntlClientProvider>,
       ),

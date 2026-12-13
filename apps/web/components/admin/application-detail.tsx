@@ -11,7 +11,8 @@ import { Skeleton } from "@binah/ui/components/skeleton";
 import { ErrorState } from "@binah/ui/components/states";
 import { Textarea } from "@binah/ui/components/textarea";
 import { useRouter } from "@/i18n/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormat } from "@/lib/format";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -25,8 +26,6 @@ import {
   tidyReason,
 } from "@/lib/admin-shops";
 
-/** Dates of the desk read in the platform's country. */
-const TIME_ZONE = "Africa/Douala";
 const sectionTitle = "font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted uppercase";
 
 type Load = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; detail: ShopApplicationDetail };
@@ -271,8 +270,9 @@ function DetailBody({
 }) {
   const t = useTranslations("adminDesk");
   const stores = useTranslations("stores");
-  const format = useFormatter();
-  const date = (iso: string) => format.dateTime(new Date(iso), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+  const format = useFormat();
+  // « 3 déc. 2026, 11:00 » / « 3 Dec 2026, 11:00 »: the shared module's date and 24-hour time (story 12-03).
+  const date = (iso: string) => format.dateTime(iso);
   const id = useId();
   const canTick = !detail.ownedByYou && detail.status === "PENDING";
 

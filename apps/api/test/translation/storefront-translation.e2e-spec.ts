@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID, TranslationSwitchService } from '../../src/translation/translation-switch.service.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-shoptext-';
@@ -29,11 +30,22 @@ function fakeOf(app: INestApplication): FakeTranslationProvider {
   return (service as unknown as { options: { provider: FakeTranslationProvider } }).options.provider;
 }
 
+/**
+ * Story 12-05: translation is off until the owner turns it on. These files read it on and put it
+ * back as found; `switchTo` writes the row and drops this instance's 30 s cache, so a test sees
+ * the switch it set at once.
+ */
+async function switchTo(app: INestApplication, enabled: boolean) {
+  await app.get(PrismaService).translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled } });
+  (app.get(TranslationSwitchService) as unknown as { cached: unknown }).cached = null;
+}
+
 describe('a shop’s tagline and « À propos », translated (story 12-06)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let fake: FakeTranslationProvider;
   const storeIds: string[] = [];
+  let switchWas = false;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -41,6 +53,8 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
     await app.init();
     prisma = app.get(PrismaService);
     fake = fakeOf(app);
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await switchTo(app, true);
   });
 
   beforeEach(() => fake.configure({ latencyMs: 0, failWith: null, detectedSourceLang: 'fr' }));
@@ -54,6 +68,8 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
     await prisma.session.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
     await prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });
     await prisma.translationMemory.deleteMany({ where: { provider: 'fake', text: { contains: PREFIX } } });
+    await prisma.translationUsage.deleteMany({ where: { provider: 'fake', authorKey: { in: storeIds.map((id) => `store:${id}`) } } });
+    await switchTo(app, switchWas);
     await app.close();
   });
 
@@ -103,6 +119,21 @@ describe('a shop’s tagline and « À propos », translated (story 12-06)', () 
       expect(fr.body.about).toMatchObject({ value: s.about, status: 'same-language' });
     }
     expect(fake.calls.length).toBe(before + 1);
+  });
+
+  it('switch off: the storefront and the list show the originals, no label, nothing sent (criterion 5)', async () => {
+    const s = await shop('eteint');
+    await switchTo(app, false);
+    try {
+      const before = fake.calls.length;
+      const res = await storefront(s.slug, 'en');
+      expect(res.body.tagline).toEqual({ value: s.tagline, original: s.tagline, sourceLang: 'fr', lang: 'fr', status: 'disabled' });
+      expect(res.body.about).toMatchObject({ value: s.about, original: s.about, lang: 'fr', status: 'disabled' });
+      expect((await list('en')).find((i) => i.slug === s.slug)!.tagline).toMatchObject({ value: s.tagline, lang: 'fr', status: 'disabled' });
+      expect(fake.calls.length).toBe(before);
+    } finally {
+      await switchTo(app, true);
+    }
   });
 
   it('a shop without « À propos » or tagline: null, nothing sent', async () => {

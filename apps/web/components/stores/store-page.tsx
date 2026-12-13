@@ -4,15 +4,11 @@ import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ShopWords } from "@/components/catalog/shop-words";
 import { eyebrowClass } from "@/components/home/section-head";
+import { useFormat } from "@/lib/format";
 import { initialsOf } from "@/lib/initials";
 import { ShareStore } from "./share-store";
 import { StoreShelf } from "./store-shelf";
 import { StoreCover } from "./storefront";
-
-/** « novembre 2026 »: the month of `since` (`2026-11-01`), read as the date it names. */
-export function monthYear(since: string): string {
-  return new Intl.DateTimeFormat("fr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${since}T00:00:00Z`));
-}
 
 /**
  * A shop's page (story 03-05, boards Boutique and Boutique-mobile): the cover and the shop's
@@ -26,13 +22,14 @@ export function monthYear(since: string): string {
  */
 export function StorePage({ store, cityName, shelf }: { store: PublicStore; cityName: string; shelf: CopyResults | "empty" | null }) {
   const t = useTranslations("stores");
+  const format = useFormat();
   const storefront = useTranslations("storefront");
   // « À propos » (story 03-07) once the shop wrote one; its sentence until then. When the shop
   // wrote both, the sentence sits in the header card, translated with its own label (story 12-06).
   const about = store.about ?? store.tagline;
   const headerTagline = store.about ? store.tagline : null;
   const place = t("place", { district: store.district, city: cityName });
-  const since = monthYear(store.since);
+  const since = format.monthYear(store.since);
   return (
     <article data-slot="store-page" className="pt-0 desktop:pt-6">
       <header>

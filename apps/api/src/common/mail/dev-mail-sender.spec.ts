@@ -4,19 +4,14 @@ import { MailDeliveryError } from './mail-sender.js';
 import { ResendMailSender } from './resend-mail-sender.js';
 import { composeMail } from './templates.js';
 
-const message = composeMail('aicha@example.com', {
-  subject: 'Choisir un nouveau mot de passe',
-  line: 'Ce lien est valable 30 minutes.',
-  button: 'Choisir un mot de passe',
-  link: 'http://localhost:3300/reset-password?token=abc123',
-});
+const message = composeMail('aicha@example.com', 'fr', { key: 'passwordReset', link: 'http://localhost:3300/fr/reset-password?token=abc123' });
 
 describe('DevMailSender', () => {
-  it('writes the subject and the link to the dev log, never the address', async () => {
+  it('writes the language, the subject and the link to the dev log, never the address', async () => {
     const lines: string[] = [];
     await new DevMailSender({ NODE_ENV: 'development' }, (l) => lines.push(l)).send(message);
     expect(lines).toEqual([
-      '[mail] Choisir un nouveau mot de passe → http://localhost:3300/reset-password?token=abc123\n',
+      '[mail] (fr) Choisir un nouveau mot de passe → http://localhost:3300/fr/reset-password?token=abc123\n',
     ]);
     expect(lines.join('')).not.toContain('aicha@example.com');
   });
@@ -94,12 +89,14 @@ describe('ResendMailSender', () => {
 describe('composeMail', () => {
   it('plain text and HTML: the brand, one line, one button; the HTML escapes its values', () => {
     expect(message.text).toBe(
-      'Binah Shelf\n\nCe lien est valable 30 minutes.\n\nChoisir un mot de passe : http://localhost:3300/reset-password?token=abc123\n',
+      'Binah Shelf\n\nVous avez demandé à changer votre mot de passe Binah Shelf. Ce lien est valable 30 minutes. Si ce n’est pas vous, ignorez cet email.\n\nChoisir un mot de passe : http://localhost:3300/fr/reset-password?token=abc123\n',
     );
     expect(message.html).toContain('>Binah Shelf<');
     expect(message.html.match(/<a /g)).toHaveLength(1);
-    const odd = composeMail('a@b.c', { subject: 's', line: '<script>', button: 'b', link: 'http://x/?a=1&b="2"' });
+    const odd = composeMail('a@b.c', 'fr', { key: 'shopRefused', params: { shop: '<script>', note: '<b>' }, link: 'http://x/?a=1&b="2"' });
     expect(odd.html).toContain('&lt;script&gt;');
+    expect(odd.html).toContain('« &lt;b&gt; »');
+    expect(odd.html).not.toContain('<script>');
     expect(odd.html).toContain('href="http://x/?a=1&amp;b=&quot;2&quot;"');
   });
 });

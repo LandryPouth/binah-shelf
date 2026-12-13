@@ -11,6 +11,7 @@ import type {
   StoreStatus,
 } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID } from '../src/translation/translation-switch.service.js';
 import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: the shops and books it creates start with it and are deleted by it. */
@@ -145,6 +146,7 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
   let akwa: { slug: string; name: string };
   let pending: { slug: string };
   let empty: { slug: string; name: string };
+  let switchWas = false;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -154,6 +156,10 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
     await app.init();
     prisma = app.get(PrismaService);
     await cleanUp();
+    // Story 12-05: translation is off until the owner turns it on. The shop page below reads a
+    // tagline whose language the translator detects, so this file reads it on (put back after).
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: true } });
 
     // Named so that the order by name is not the order of creation.
     bastos = await shop('Bastos Livres');
@@ -196,6 +202,7 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
 
   afterAll(async () => {
     await cleanUp();
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: switchWas } });
     await app.close();
   });
 

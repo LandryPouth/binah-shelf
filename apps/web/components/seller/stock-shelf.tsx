@@ -1,5 +1,5 @@
 import type { MyListing, StockSummary } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { Badge } from "@binah/ui/components/badge";
 import { coverStyle } from "@binah/ui/components/book-cover";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
@@ -8,6 +8,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
+import { useFormat } from "@/lib/format";
 
 /** The id of a copy's row in « Mes livres »: the target of its spine (story 05-05). */
 export const bookRowId = (listingId: string) => `livre-${listingId}`;
@@ -25,11 +26,12 @@ const spineHeight = (index: number) => `${Math.round(((150 + ((index * 31) % 60)
  * when the summary did not come: no total is computed here.
  */
 export function StockTotals({ summary }: { summary: StockSummary | null }) {
+  const format = useFormat();
   const t = useTranslations("stockShelf");
   if (!summary) return null;
   return (
     <p data-slot="stock-totals" className={cn(eyebrowClass, "mb-3")}>
-      {t("totals", { copies: summary.copies, titles: summary.titles, value: formatXaf(summary.valueXaf) })}
+      {t("totals", { copies: summary.copies, titles: summary.titles, value: format.price(summary.valueXaf) })}
     </p>
   );
 }

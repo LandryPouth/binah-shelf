@@ -624,6 +624,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/orders/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerOrdersController_parcel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/items/{itemId}/picked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SellerOrdersController_pick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerOrdersController_ready"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/orders/{ref}/accept": {
         parameters: {
             query?: never;
@@ -1280,6 +1328,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/translation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TranslationController_overview"];
+        put: operations["TranslationController_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1291,7 +1355,7 @@ export interface components {
              */
             code: string;
             /**
-             * @description User-safe message, in French
+             * @description User-safe message in French, for logs and API clients; the web renders `code` (and `details`) in the reader language
              * @example Certaines informations envoyées sont invalides.
              */
             message: string;
@@ -1739,6 +1803,7 @@ export interface components {
         ForgotPasswordDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         ResetPasswordDto: {
             /** @description The token of the `/reset-password?token=` link */
@@ -1748,9 +1813,13 @@ export interface components {
         ChangePasswordDto: {
             current?: string;
             new: string;
+            locale?: components["schemas"]["Locale"];
         };
         PasswordChangedDto: {
             staysSignedIn: boolean;
+        };
+        ResendConfirmationDto: {
+            locale?: components["schemas"]["Locale"];
         };
         ConfirmEmailDto: {
             /** @description The token of the `/confirm-email?token=` link */
@@ -1784,6 +1853,7 @@ export interface components {
              */
             confirmation: "SUPPRIMER";
             current?: string;
+            locale?: components["schemas"]["Locale"];
         };
         DeviceSessionDto: {
             id: string;
@@ -1806,6 +1876,7 @@ export interface components {
         SocialEmailDto: {
             /** @example aicha@example.com */
             email: string;
+            locale?: components["schemas"]["Locale"];
         };
         SocialEmailConfirmDto: {
             /** @description The token of the `/complete-email?token=` link */
@@ -2288,6 +2359,131 @@ export interface components {
              * @example 2
              */
             acceptHours: number;
+        };
+        SellerParcelItemDto: {
+            /**
+             * Format: uuid
+             * @description The order line, the id `PUT …/items/{itemId}/picked` takes
+             */
+            id: string;
+            /** @example Les Impatientes */
+            title: string;
+            /** @example Djaïli Amadou Amal */
+            author: string;
+            /** @example Emmanuelle Collas, 2020 */
+            editionLabel: string | null;
+            condition: components["schemas"]["BookCondition"];
+            /** @example 1 */
+            quantity: number;
+            /** @example 4500 */
+            unitPriceXaf: number;
+            photoUrl: string | null;
+            /**
+             * @description The seller’s « Votre référence » of the copy, when it still exists; never shown to a reader
+             * @example rayon Jeunesse, étagère 2
+             */
+            shelfRef: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop ticked it as in hand; null: not yet
+             */
+            pickedAt: string | null;
+        };
+        SellerParcelBuyerDto: {
+            /**
+             * @description The recipient’s full name, as given at checkout
+             * @example Mireille Tchouta
+             */
+            name: string;
+            /**
+             * @description Delivery: the buyer’s district; null for a pickup
+             * @example Etoa-Meki
+             */
+            district: string | null;
+            /** @description Delivery: the address line */
+            addressLine: string | null;
+            /**
+             * @description Delivery: the landmark
+             * @example immeuble jaune après la boulangerie
+             */
+            landmark: string | null;
+            /**
+             * @description E.164. Only once the shop has accepted the order (ACCEPTED, READY_FOR_HANDOVER, owner’s decision of 12/12/2026); null before, and on an order with no recipient phone
+             * @example +237690123456
+             */
+            phone: string | null;
+            /**
+             * @description « 4e commande chez vous »: this buyer’s paid orders at this shop up to this one
+             * @example 4
+             */
+            nthOrder: number;
+        };
+        SellerParcelMoneyDto: {
+            /** @example 11800 */
+            booksXaf: number;
+            /**
+             * @description The delivery fee, 0 for a pickup; no commission on it (rule A1)
+             * @example 2000
+             */
+            deliveryFeeXaf: number;
+            /**
+             * @description Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`
+             * @example 1000
+             */
+            commissionRateBps: number | null;
+            /**
+             * @description The commission on the books at the copied rate, rounded half up; null when the rate is
+             * @example 1180
+             */
+            commissionXaf: number | null;
+            /**
+             * @description « Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is
+             * @example 12620
+             */
+            payoutXaf: number | null;
+        };
+        SellerParcelDto: {
+            /** @example BNH-2611-0469 */
+            ref: string;
+            /** @description PAID, ACCEPTED or READY_FOR_HANDOVER */
+            status: components["schemas"]["OrderStatus"];
+            mode: components["schemas"]["HandoverMode"];
+            /**
+             * @description Copies in the order (sum of the quantities)
+             * @example 3
+             */
+            itemCount: number;
+            /**
+             * @description Delivery: the delay promised; pickup: the half-day chosen
+             * @example Demain
+             */
+            handoverLabel: string | null;
+            /** @description Pickup: the shop’s address as the order froze it */
+            pickupAddress: string | null;
+            /** Format: date-time */
+            paidAt: string | null;
+            /**
+             * Format: date-time
+             * @description The answer deadline while PAID
+             */
+            acceptBy: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When « Colis prêt » was tapped
+             */
+            readyAt: string | null;
+            items: components["schemas"]["SellerParcelItemDto"][];
+            buyer: components["schemas"]["SellerParcelBuyerDto"];
+            money: components["schemas"]["SellerParcelMoneyDto"];
+        };
+        PickItemDto: {
+            /**
+             * @description true: in hand; false: not yet
+             * @example true
+             */
+            picked: boolean;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -3301,6 +3497,50 @@ export interface components {
         CallbackRequestListDto: {
             items: components["schemas"]["CallbackRequestDto"][];
         };
+        TranslationAuthorDto: {
+            /** @example Librairie du Centre */
+            shopName: string;
+            /** @example 4200 */
+            billedCharacters: number;
+        };
+        TranslationCircuitDto: {
+            open: boolean;
+            /**
+             * @description Why it is open; null when closed
+             * @enum {string|null}
+             */
+            reason: "quota" | "failures" | null;
+            /**
+             * Format: date-time
+             * @description When calls resume; null when closed
+             */
+            until: string | null;
+        };
+        TranslationOverviewDto: {
+            /** @description A provider is configured (a DeepL key in production) */
+            configured: boolean;
+            /** @description The owner's switch */
+            enabled: boolean;
+            /** Format: date-time */
+            changedAt: string | null;
+            /** @description Billed characters since the 1st of the month (UTC) */
+            monthBilledCharacters: number;
+            /** @example 500000 */
+            monthlyBudget: number;
+            todayBilledCharacters: number;
+            /** @example 200000 */
+            dailyBudget: number;
+            /** @example 20000 */
+            shopDailyBudget: number;
+            /** @description Today's five most costly shops, most first */
+            topShopsToday: components["schemas"]["TranslationAuthorDto"][];
+            circuit: components["schemas"]["TranslationCircuitDto"];
+        };
+        PutTranslationSwitchDto: {
+            enabled: boolean;
+            /** @example Lancement de la version anglaise. */
+            reason: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3854,7 +4094,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendConfirmationDto"];
+            };
+        };
         responses: {
             /** @description A link is on its way, unless the address is already confirmed */
             202: {
@@ -5117,6 +5361,197 @@ export interface operations {
              *     FORBIDDEN
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_parcel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parcel (story 07-07): steps, books with the shelf note, buyer (phone only once accepted), money */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerParcelDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickItemDto"];
+            };
+        };
+        responses: {
+            /** @description The book is ticked (in hand) or unticked; saved per book, so every device of the owner sees it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerParcelDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `picked` is not a boolean */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND; ORDER_ITEM_NOT_FOUND: not a book of this order */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PARCEL_NOT_IN_PREPARATION: the order is not ACCEPTED (not yet accepted, or already ready) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Colis prêt »: READY_FOR_HANDOVER (or already was) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerParcelDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7767,6 +8202,85 @@ export interface operations {
             };
             /** @description CALLBACK_CLOSED: already done, or replaced by a newer request */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TranslationController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationOverviewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TranslationController_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutTranslationSwitchDto"];
+            };
+        };
+        responses: {
+            /** @description The switch set, journaled with the reason (nothing journaled when already in that state) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationOverviewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

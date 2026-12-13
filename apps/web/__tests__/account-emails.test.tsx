@@ -47,9 +47,18 @@ describe("/forgot-password", () => {
       await screen.findByText("Si un compte existe pour cette adresse, un lien vient de partir. Il est valable 30 minutes."),
     ).toBeInTheDocument();
     expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/auth/password/forgot");
-    expect(sentBody()).toEqual({ email: "aicha@example.com" });
+    expect(sentBody()).toEqual({ email: "aicha@example.com", locale: "fr" });
     // The form is gone: focus moves to the new title, which screen readers then read.
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+
+  it("on /en the link is asked in English: the page's language goes in the body, whatever the browser's (review 12-02 round 1, P2-1)", async () => {
+    answer(202);
+    renderWithIntl(<ForgotPasswordForm />, "en");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "aicha@example.com" } });
+    fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(sentBody()).toEqual({ email: "aicha@example.com", locale: "en" });
   });
 
   it("clears the error once the address is edited, and says the same error again on the next try", async () => {

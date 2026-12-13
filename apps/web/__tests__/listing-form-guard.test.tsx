@@ -6,7 +6,6 @@ import { CONTACT_WARNING_DELAY_MS } from "@/components/seller/contact-warning";
 import { BookFields } from "@/components/seller/book-fields";
 import { CopyFields } from "@/components/seller/copy-fields";
 import { type BookErrors, type BookValues, EMPTY_BOOK } from "@/lib/book-fields";
-import { messagesFor } from "@/lib/client-messages";
 import { saveListing } from "@/lib/my-books";
 import { type CopyErrors, type CopyValues, checkCopy, EMPTY_COPY, readRefusal } from "@/lib/seller-listings";
 import english from "../messages/en.json";
@@ -63,13 +62,13 @@ describe("the listing form warns about contact details while typing (story 14-02
     expect(description).not.toHaveAttribute("aria-invalid");
   });
 
-  it("on /en the same warning is said in English (the form's own words stay French until listingForm is translated)", async () => {
+  it("on /en the same warning is said in English, and the form's own words too (story 12-03 translated listingForm)", async () => {
     render(
-      <NextIntlClientProvider locale="en" messages={messagesFor("en", french, english)}>
+      <NextIntlClientProvider locale="en" messages={english}>
         <Harness />
       </NextIntlClientProvider>,
     );
-    const description = screen.getByLabelText("Votre description (facultatif)");
+    const description = screen.getByLabelText("Your description (optional)");
     fireEvent.change(description, { target: { value: "Very good condition, call 6 99 12 34 56" } });
     await act(() => vi.advanceTimersByTimeAsync(CONTACT_WARNING_DELAY_MS));
     expect(screen.getByText("Remove the phone number: readers order on Binah.")).toBeInTheDocument();

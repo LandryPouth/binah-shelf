@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { localize } from "../core/localize.js";
+import { PendingCosts } from "../core/budgets.js";
+import { Circuit, type CircuitState } from "../core/circuit.js";
+import { type FailedRestores, type InFlight, localize } from "../core/localize.js";
 import { baseLanguage } from "../core/normalise.js";
 import { silentLogger, type Logger } from "../core/ports.js";
 import type { Localized, LocalizeEntry } from "../core/types.js";
@@ -12,12 +14,17 @@ export type FieldEntry = LocalizeEntry & { field: string };
 /**
  * Localises fields for a reader (story 12-04) under the host's policy: a field or a language the
  * policy does not name is never sent (`skipped`). With no provider, it says so once in the logs
- * and every field stays as written.
+ * and every field stays as written. Holds this instance's guardrails (story 12-05): the circuit
+ * the texts in flight and the characters sent but not yet registered; the switch, the register and the budgets come from the host.
  */
 @Injectable()
 export class TranslationService {
   private readonly options: TranslationModuleOptions;
   private readonly logger: Logger;
+  private readonly circuit = new Circuit();
+  private readonly inflight: InFlight = new Map();
+  private readonly reserved = new PendingCosts();
+  private readonly failedRestores: FailedRestores = new Map();
 
   constructor(@Inject(TRANSLATION_OPTIONS) options: TranslationModuleOptions) {
     validateOptions(options);
@@ -29,6 +36,11 @@ export class TranslationService {
   /** Whether a provider is configured. */
   get configured(): boolean {
     return this.options.provider !== null;
+  }
+
+  /** The circuit of this instance now (open after a quota error or a burst of failures). */
+  circuitState(): CircuitState {
+    return this.circuit.state((this.options.clock ?? { now: () => Date.now() }).now());
   }
 
   /** `options.cacheOnly`: the memory only, the provider never called (story 12-06: lists). */
@@ -44,7 +56,16 @@ export class TranslationService {
       timeoutMs: policy.timeoutMs,
       logger: this.logger,
       ...(options.cacheOnly ? { cacheOnly: true } : {}),
+      circuit: this.circuit,
+      inflight: this.inflight,
+      reserved: this.reserved,
+      failedRestores: this.failedRestores,
       ...(this.options.clock ? { clock: this.options.clock } : {}),
+      ...(this.options.enabled ? { enabled: this.options.enabled } : {}),
+      ...(this.options.usage ? { usage: this.options.usage } : {}),
+      ...(this.options.screen ? { screen: this.options.screen } : {}),
+      ...(policy.budget ? { budget: policy.budget } : {}),
+      ...(policy.maxRequestBytes ? { maxRequestBytes: policy.maxRequestBytes } : {}),
     });
     let next = 0;
     return entries.map((entry, i) => {

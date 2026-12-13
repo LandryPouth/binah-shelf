@@ -7,6 +7,7 @@ import { City } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ContentTranslation,
+  shopAuthor,
   STORE_ABOUT,
   STORE_TAGLINE,
   type ContentEntry,
@@ -80,7 +81,7 @@ export class PublicStoresService {
    * `cacheOnly` for a list (the memory only, never the provider).
    */
   private async localized(
-    texts: { field: ContentEntry['field']; text: string | null; sourceLang: ReaderLocale | null }[],
+    texts: { field: ContentEntry['field']; text: string | null; sourceLang: ReaderLocale | null; author: ContentEntry['author'] }[],
     locale: ReaderLocale,
     cacheOnly = false,
   ): Promise<(LocalizedDto | null)[]> {
@@ -106,7 +107,7 @@ export class PublicStoresService {
     const stock = await this.stock.read(shops.map((shop) => shop.id));
     // Each tagline from the memory only (story 12-06): a list never waits on, nor pays for, the translator.
     const taglines = await this.localized(
-      shops.map((shop) => ({ field: STORE_TAGLINE, text: shop.tagline, sourceLang: shop.textLang })),
+      shops.map((shop) => ({ field: STORE_TAGLINE, text: shop.tagline, sourceLang: shop.textLang, author: shopAuthor(shop.id) })),
       locale,
       true,
     );
@@ -155,8 +156,8 @@ export class PublicStoresService {
       this.stock.read([id]),
       this.localized(
         [
-          { field: STORE_TAGLINE, text: rest.tagline, sourceLang: textLang },
-          { field: STORE_ABOUT, text: rest.about, sourceLang: textLang },
+          { field: STORE_TAGLINE, text: rest.tagline, sourceLang: textLang, author: shopAuthor(id) },
+          { field: STORE_ABOUT, text: rest.about, sourceLang: textLang, author: shopAuthor(id) },
         ],
         locale,
       ),

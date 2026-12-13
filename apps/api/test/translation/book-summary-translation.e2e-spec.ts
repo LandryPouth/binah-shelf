@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID, TranslationSwitchService } from '../../src/translation/translation-switch.service.js';
 import { createWork } from '../fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -16,11 +17,22 @@ const SUMMARY = 'Trois femmes, un mariage, et ce que chacune tait.';
 let ipCount = 0;
 const nextIp = () => `10.47.${Math.floor(++ipCount / 250)}.${ipCount % 250}`;
 
+/**
+ * Story 12-05: translation is off until the owner turns it on. These files read it on and put it
+ * back as found; `switchTo` writes the row and drops this instance's 30 s cache, so a test sees
+ * the switch it set at once.
+ */
+async function switchTo(app: INestApplication, enabled: boolean) {
+  await app.get(PrismaService).translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled } });
+  (app.get(TranslationSwitchService) as unknown as { cached: unknown }).cached = null;
+}
+
 describe('a book’s summary, translated on its page (story 12-06)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let fake: FakeTranslationProvider;
   const bookIds: string[] = [];
+  let switchWas = false;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -29,6 +41,8 @@ describe('a book’s summary, translated on its page (story 12-06)', () => {
     prisma = app.get(PrismaService);
     const service = app.get(TranslationService, { strict: false });
     fake = (service as unknown as { options: { provider: FakeTranslationProvider } }).options.provider;
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await switchTo(app, true);
   });
 
   beforeEach(() => fake.configure({ latencyMs: 0, failWith: null, detectedSourceLang: 'fr' }));
@@ -36,6 +50,7 @@ describe('a book’s summary, translated on its page (story 12-06)', () => {
   afterAll(async () => {
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
     await prisma.translationMemory.deleteMany({ where: { provider: 'fake', text: { contains: PREFIX } } });
+    await switchTo(app, switchWas);
     await app.close();
   });
 
@@ -69,6 +84,18 @@ describe('a book’s summary, translated on its page (story 12-06)', () => {
     const before = fake.calls.length;
     expect((await page(b.slug, 'en')).body.summary).toMatchObject({ value: `[en] ${b.summary}`, status: 'cached' });
     expect(fake.calls.length).toBe(before);
+  });
+
+  it('switch off: the summary shows as written, no label, nothing sent (criterion 5)', async () => {
+    const b = await book('eteint', SUMMARY, 'fr');
+    await switchTo(app, false);
+    try {
+      const before = fake.calls.length;
+      expect((await page(b.slug, 'en')).body.summary).toEqual({ value: b.summary, original: b.summary, sourceLang: 'fr', lang: 'fr', status: 'disabled' });
+      expect(fake.calls.length).toBe(before);
+    } finally {
+      await switchTo(app, true);
+    }
   });
 
   it('a book with no summary: null, nothing sent', async () => {

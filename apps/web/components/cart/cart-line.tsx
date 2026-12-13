@@ -1,7 +1,7 @@
 "use client";
 
 import type { Cart, CartLine as CartLineData } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
+
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { type CartFailure, removeCartItem } from "@/lib/cart";
 import { useLineQuantity } from "@/lib/cart-sync";
 import { listingHref } from "@/lib/search";
+import { useFormat } from "@/lib/format";
 
 /** At most this many copies of one line (the API's `CART_LINE_MAX`): the stepper's + stops there too. */
 const LINE_MAX = 99;
@@ -48,6 +49,7 @@ export function CartLine({
   /** Nothing more on its way for this change. */
   onSettled: () => void;
 }) {
+  const format = useFormat();
   const t = useTranslations("cart");
   const tBook = useTranslations("book");
   const { copy } = item;
@@ -144,7 +146,7 @@ export function CartLine({
           </Button>
         </div>
       </div>
-      <span className={cn("self-start font-mono text-[17px] whitespace-nowrap text-ink desktop:text-lg", gone && "opacity-50")}>{formatXaf(copy.priceXaf)}</span>
+      <span className={cn("self-start font-mono text-[17px] whitespace-nowrap text-ink desktop:text-lg", gone && "opacity-50")}>{format.price(copy.priceXaf)}</span>
     </li>
   );
 }

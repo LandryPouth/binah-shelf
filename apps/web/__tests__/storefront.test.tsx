@@ -13,6 +13,7 @@ vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
+  getLocale: async () => "fr",
   getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "storefront" }),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));

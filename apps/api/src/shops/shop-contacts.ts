@@ -1,4 +1,5 @@
 import type { Prisma } from '../generated/prisma/client.js';
+import type { Locale } from '../generated/prisma/enums.js';
 
 /** A shop as another module's admin decision needs it: its name, whose it is, and where to email them. */
 export type ShopContact = {
@@ -6,13 +7,16 @@ export type ShopContact = {
   slug: string;
   name: string;
   ownerId: string | null;
-  /** Null when the owner deleted their account (or the shop has none, a seed shop): nobody is emailed. Admin use only. */
+  /** Null when the owner deleted their account (or the shop has none, a seed shop): nobody is emailed. */
   ownerEmail: string | null;
+  /** The owner's account language (story 12-01), null when unset or nobody is emailed: the email's language. */
+  ownerLocale: Locale | null;
 };
 
 /**
  * The shops `storeIds` by id, for the desk's book references (story 04-05: « Créée par <shop> »,
- * the admin's own shop, the email of a refusal or a merge). Read with `db` (a transaction's
+ * the admin's own shop, the email of a refusal or a merge) and the owner's new-order email
+ * (story 14-05: orders never read the owner's account itself). Read with `db` (a transaction's
  * client inside a decision).
  */
 export async function shopContacts(db: Pick<Prisma.TransactionClient, 'store'>, storeIds: string[]): Promise<Map<string, ShopContact>> {
@@ -20,9 +24,12 @@ export async function shopContacts(db: Pick<Prisma.TransactionClient, 'store'>, 
   if (unique.length === 0) return new Map();
   const rows = await db.store.findMany({
     where: { id: { in: unique } },
-    select: { id: true, slug: true, name: true, ownerId: true, owner: { select: { email: true, deletedAt: true } } },
+    select: { id: true, slug: true, name: true, ownerId: true, owner: { select: { email: true, deletedAt: true, locale: true } } },
   });
   return new Map(
-    rows.map(({ owner, ...row }) => [row.id, { ...row, ownerEmail: owner && !owner.deletedAt ? owner.email : null }]),
+    rows.map(({ owner, ...row }) => {
+      const live = owner && !owner.deletedAt ? owner : null;
+      return [row.id, { ...row, ownerEmail: live?.email ?? null, ownerLocale: live?.locale ?? null }];
+    }),
   );
 }

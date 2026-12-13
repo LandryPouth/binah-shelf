@@ -6,7 +6,7 @@ import { Overlay } from "@binah/ui/components/overlay";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { routes } from "@/lib/navigation";
 import { appendPage, fetchHistory, LATEST_LINES, signed, whenOf } from "@/lib/stock-history";
@@ -133,7 +133,8 @@ const sectionTitle = "text-[12px] font-semibold tracking-[0.1em] text-muted uppe
 /** One `.mv` line: time, then the book (in the shop's list) and the change, the cause under; the quantity after on the right. */
 function MovementLine({ line, title }: { line: StockHistoryLine; title?: string | null }) {
   const t = useTranslations("stockHistory");
-  const when = whenOf(line.createdAt);
+  const locale = useLocale();
+  const when = whenOf(line.createdAt, undefined, locale);
   const typeKey = `types.${line.type}` as const;
   // A type with its own word (a hold « réservé », its end « libéré », story 05-02) shows it, counted
   // from what it held (`heldDelta`), instead of a signed number; a sale keeps its signed number (board).

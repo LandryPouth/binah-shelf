@@ -10,7 +10,7 @@ import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
-import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale } from '../translation/public/index.js';
+import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, NO_AUTHOR, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -109,7 +109,7 @@ export class BooksService {
       this.photos(offers),
       offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
       this.descriptions(offers, locale),
-      work.summary ? this.translation.localize([{ field: BOOK_SUMMARY, text: work.summary, sourceLang: summaryLang }], locale).then(([field]) => field ?? null) : null,
+      work.summary ? this.translation.localize([{ field: BOOK_SUMMARY, text: work.summary, sourceLang: summaryLang, author: NO_AUTHOR }], locale).then(([field]) => field ?? null) : null,
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const among = new Set(offers.map((o) => o.editionId));
@@ -138,7 +138,7 @@ export class BooksService {
   private async descriptions(offers: BookOffer[], locale: ReaderLocale): Promise<Map<string, LocalizedDto>> {
     const described = offers.filter((o): o is BookOffer & { description: string } => o.description !== null && o.description !== '');
     const fields = await this.translation.localize(
-      described.map((o) => ({ field: LISTING_DESCRIPTION, text: o.description, sourceLang: o.descriptionLang })),
+      described.map((o) => ({ field: LISTING_DESCRIPTION, text: o.description, sourceLang: o.descriptionLang, author: shopAuthor(o.storeId) })),
       locale,
     );
     return new Map(described.map((o, i) => [o.listingId, fields[i]!]));

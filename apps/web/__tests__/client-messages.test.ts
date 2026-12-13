@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import messages from "../messages/fr.json";
 import english from "../messages/en.json";
-import { CLIENT_NAMESPACES, messagesFor, PENDING_EN_NAMESPACES, pickMessages } from "@/lib/client-messages";
+import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
 
 /** Every leaf key of a message tree, as `group.part.key`. */
 function leafKeys(tree: object, prefix = ""): string[] {
@@ -10,34 +12,29 @@ function leafKeys(tree: object, prefix = ""): string[] {
   );
 }
 
-describe("English messages (story 12-01)", () => {
-  it("en keys complete outside PENDING_EN_NAMESPACES: a key missing from en.json is named", () => {
-    const pending = new Set<string>(PENDING_EN_NAMESPACES);
+describe("English messages (stories 12-01, 12-03)", () => {
+  it("every fr key exists in en: the pending registry is gone, nothing French is laid under an /en page", async () => {
     const translated = new Set(leafKeys(english));
-    const missing = leafKeys(messages).filter((key) => !pending.has(key.split(".")[0]!) && !translated.has(key));
-    expect(missing).toEqual([]);
+    expect(leafKeys(messages).filter((key) => !translated.has(key))).toEqual([]);
     // en.json holds no key French does not have.
     const french = new Set(leafKeys(messages));
     expect(leafKeys(english).filter((key) => !french.has(key))).toEqual([]);
+    const registry = await import("@/lib/client-messages");
+    expect("PENDING_EN_NAMESPACES" in registry).toBe(false);
+    expect("messagesFor" in registry).toBe(false);
   });
 
-  it("an /en page lays French only under the pending namespaces, never a raw key", () => {
-    const en = messagesFor("en", messages, english) as typeof messages;
-    // /search is still pending: its words are French, not missing…
-    expect(PENDING_EN_NAMESPACES).toContain("search");
-    const { card: frenchCard, ...frenchSearch } = messages.search;
-    const { card: englishCard, ...pendingSearch } = en.search;
-    expect(pendingSearch).toEqual(frenchSearch);
-    // …except the book cards the English home shows (review 12-01 round 2): English, every key.
-    expect(Object.keys(englishCard).sort()).toEqual(Object.keys(frenchCard).sort());
-    expect(englishCard.from).toBe("from");
-    // A translated namespace stays English.
-    expect(en.nav.tabs.home).toBe("Home");
-    expect(en.home.hero.submit).toBe("Search");
-    // Outside the list, nothing French is laid under: a key dropped from en.json stays missing.
-    const partial = messagesFor("en", { nav: { a: "fr-a", b: "fr-b" }, search: { a: "fr-a", b: "fr-b" } }, { nav: { a: "en-a" }, search: { a: "en-a" } }, ["search"]);
-    expect(partial).toEqual({ nav: { a: "en-a" }, search: { a: "en-a", b: "fr-b" } });
-    expect(messagesFor("fr", messages, english)).toBe(messages);
+  it("every English plural has its other form, and none is a French word copied", () => {
+    const entries = leafKeys(english).map((key) => [key, key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], english) as string] as const);
+    const plurals = entries.filter(([, text]) => /, plural,/.test(text));
+    expect(plurals.length).toBeGreaterThan(50);
+    for (const [key, text] of plurals) expect(`${key}: ${/other \{/.test(text)}`).toBe(`${key}: true`);
+    // A sample of words only French writes, outside proper names and what users typed (city names stay).
+    const french = /\b(le|la|les|des|du|une|vous|votre|vos|est|pas|avec|pour|dans|sur|livre|boutique|panier|réessayez)\b/i;
+    const allowed = new Set(["myAccount.delete.field", "myAccount.errors.confirmation"]);
+    expect(entries.filter(([key, text]) => !allowed.has(key) && french.test(text.replace(/\{[^{}]*\}/g, ""))).map(([key]) => key)).toEqual([]);
+    // A price written the French way, « {price} F » or « 7 500 F »: English writes « 7,500 FCFA » (review 1 P2).
+    expect(entries.filter(([, text]) => /(\}|\d) F\b/.test(text)).map(([key]) => key)).toEqual([]);
   });
 
   it("the language switcher's words reach every page, in both languages", () => {
@@ -127,5 +124,60 @@ describe("copy decisions of 28/11", () => {
 
   it("the error page promises nothing it cannot check", () => {
     expect(messages.states.error.description).toBe("Rien n’a été validé pendant l’erreur. Réessayez, ou revenez à l’accueil.");
+  });
+});
+
+describe("an API code's sentence reaches the browser (review 12-02 round 2)", () => {
+  // The client components that say an API refusal by its code (`errorText` reads `errors.*`), and their segment.
+  const SAYS_CODES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
+    "components/cart/add-to-cart.tsx": "addToCart",
+    "components/cart/cart-view.tsx": "cart",
+    "components/checkout/checkout-view.tsx": "checkout",
+    "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+  };
+
+  it("each segment whose component calls errorText carries the errors group", () => {
+    for (const [file, segment] of Object.entries(SAYS_CODES)) {
+      expect(readFileSync(join(__dirname, "..", file), "utf8"), file).toContain("errorText(");
+      expect(CLIENT_NAMESPACES[segment], segment).toContain("errors");
+    }
+  });
+
+  it("a new component that calls errorText is named here, with its segment", () => {
+    const web = join(__dirname, "..");
+    const callers = ["components", "app"].flatMap((dir) =>
+      (readdirSync(join(web, dir), { recursive: true }) as string[])
+        // The `errorText` of lib/api-errors (a form may have its own local helper of that name).
+        .filter((file) => /\.tsx?$/.test(file) && /import \{[^}]*\berrorText\b[^}]*\} from "@\/lib\/api-errors"/.test(readFileSync(join(web, dir, file), "utf8")))
+        .map((file) => `${dir}/${file.split("\\").join("/")}`),
+    );
+    expect(callers.sort()).toEqual(Object.keys(SAYS_CODES).sort());
+  });
+});
+
+describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1)", () => {
+  // The client components that say a 400's field by its rule (`validationText` reads `validation.*`), and their segment.
+  const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
+    "components/checkout/checkout-view.tsx": "checkout",
+    "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/seller/listing-form.tsx": "listingForm",
+    "components/seller/listing-editor.tsx": "listingForm",
+  };
+
+  it("each segment whose component calls validationText carries the validation group", () => {
+    for (const [file, segment] of Object.entries(SAYS_RULES)) {
+      expect(readFileSync(join(__dirname, "..", file), "utf8"), file).toContain("validationText(");
+      expect(CLIENT_NAMESPACES[segment], segment).toContain("validation");
+    }
+  });
+
+  it("a new component that calls validationText is named here, with its segment", () => {
+    const web = join(__dirname, "..");
+    const callers = ["components", "app"].flatMap((dir) =>
+      (readdirSync(join(web, dir), { recursive: true }) as string[])
+        .filter((file) => file.endsWith(".tsx") && readFileSync(join(web, dir, file), "utf8").includes("validationText("))
+        .map((file) => `${dir}/${file.split("\\").join("/")}`),
+    );
+    expect(callers.sort()).toEqual(Object.keys(SAYS_RULES).sort());
   });
 });

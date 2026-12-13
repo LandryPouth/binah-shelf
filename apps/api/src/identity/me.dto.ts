@@ -58,6 +58,15 @@ export class ChangePasswordDto {
   @IsString()
   @Length(PASSWORD_MIN, PASSWORD_MAX)
   new: string;
+
+  /**
+   * The language of the page that asked (review 12-02 round 2, P2-1), sent by the web: an account
+   * without one hears it. Without it, `Accept-Language` decides.
+   */
+  @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
+  @ValidateIf((dto: { locale?: unknown }) => dto.locale !== undefined)
+  @IsIn(LOCALES)
+  locale?: UserLocale;
 }
 
 /**
@@ -74,6 +83,15 @@ export class DeleteAccountDto {
   @IsString()
   @Length(1, PASSWORD_MAX)
   current?: string;
+
+  /**
+   * The language of the page that asked (review 12-02 round 2, P2-1), sent by the web: an account
+   * without one hears it. Without it, `Accept-Language` decides.
+   */
+  @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
+  @ValidateIf((dto: { locale?: unknown }) => dto.locale !== undefined)
+  @IsIn(LOCALES)
+  locale?: UserLocale;
 }
 
 /** The answer of a password change. */
@@ -91,4 +109,16 @@ export class DeviceSessionDto {
   @ApiProperty({ format: 'date-time' }) createdAt: string;
   /** The session of this request: « cet appareil ». */
   @ApiProperty() current: boolean;
+}
+
+/** « Renvoyer le lien »: only the page's language (review 12-02 round 2, P2-1), optional. */
+export class ResendConfirmationDto {
+  /**
+   * The language of the page that asked (review 12-02 round 2, P2-1), sent by the web: an account
+   * without one hears it. Without it, `Accept-Language` decides.
+   */
+  @ApiPropertyOptional({ enum: LOCALES, enumName: 'Locale' })
+  @ValidateIf((dto: { locale?: unknown }) => dto.locale !== undefined)
+  @IsIn(LOCALES)
+  locale?: UserLocale;
 }

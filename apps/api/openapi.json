@@ -836,6 +836,16 @@
       "post": {
         "operationId": "AuthController_sendConfirmation",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendConfirmationDto"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "A link is on its way, unless the address is already confirmed"
@@ -2295,6 +2305,234 @@
           },
           "403": {
             "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}": {
+      "get": {
+        "operationId": "SellerOrdersController_parcel",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The parcel (story 07-07): steps, books with the shelf note, buyer (phone only once accepted), money",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/items/{itemId}/picked": {
+      "put": {
+        "operationId": "SellerOrdersController_pick",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The book is ticked (in hand) or unticked; saved per book, so every device of the owner sees it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `picked` is not a boolean",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND; ORDER_ITEM_NOT_FOUND: not a book of this order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PARCEL_NOT_IN_PREPARATION: the order is not ACCEPTED (not yet accepted, or already ready)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/ready": {
+      "post": {
+        "operationId": "SellerOrdersController_ready",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Colis prêt »: READY_FOR_HANDOVER (or already was)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -5525,6 +5763,96 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/translation": {
+      "get": {
+        "operationId": "TranslationController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "TranslationController_put",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutTranslationSwitchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The switch set, journaled with the reason (nothing journaled when already in that state)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationOverviewDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -5548,7 +5876,7 @@
           "message": {
             "type": "string",
             "example": "Certaines informations envoyées sont invalides.",
-            "description": "User-safe message, in French"
+            "description": "User-safe message in French, for logs and API clients; the web renders `code` (and `details`) in the reader language"
           },
           "details": {
             "type": "object",
@@ -6723,6 +7051,13 @@
           "email": {
             "type": "string",
             "example": "aicha@example.com"
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -6760,6 +7095,13 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 128
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -6776,6 +7118,18 @@
         "required": [
           "staysSignedIn"
         ]
+      },
+      "ResendConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
+          }
+        }
       },
       "ConfirmEmailDto": {
         "type": "object",
@@ -6880,6 +7234,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -6959,6 +7320,13 @@
           "email": {
             "type": "string",
             "example": "aicha@example.com"
+          },
+          "locale": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              }
+            ]
           }
         },
         "required": [
@@ -8236,6 +8604,263 @@
           "toPrepare",
           "counts",
           "acceptHours"
+        ]
+      },
+      "SellerParcelItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The order line, the id `PUT …/items/{itemId}/picked` takes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          },
+          "author": {
+            "type": "string",
+            "example": "Djaïli Amadou Amal"
+          },
+          "editionLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Emmanuelle Collas, 2020"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "unitPriceXaf": {
+            "type": "number",
+            "example": 4500
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "shelfRef": {
+            "type": "string",
+            "nullable": true,
+            "example": "rayon Jeunesse, étagère 2",
+            "description": "The seller’s « Votre référence » of the copy, when it still exists; never shown to a reader"
+          },
+          "pickedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop ticked it as in hand; null: not yet"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "editionLabel",
+          "condition",
+          "quantity",
+          "unitPriceXaf",
+          "photoUrl",
+          "shelfRef",
+          "pickedAt"
+        ]
+      },
+      "SellerParcelBuyerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Mireille Tchouta",
+            "description": "The recipient’s full name, as given at checkout"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true,
+            "example": "Etoa-Meki",
+            "description": "Delivery: the buyer’s district; null for a pickup"
+          },
+          "addressLine": {
+            "type": "string",
+            "nullable": true,
+            "description": "Delivery: the address line"
+          },
+          "landmark": {
+            "type": "string",
+            "nullable": true,
+            "example": "immeuble jaune après la boulangerie",
+            "description": "Delivery: the landmark"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+237690123456",
+            "description": "E.164. Only once the shop has accepted the order (ACCEPTED, READY_FOR_HANDOVER, owner’s decision of 12/12/2026); null before, and on an order with no recipient phone"
+          },
+          "nthOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 4,
+            "description": "« 4e commande chez vous »: this buyer’s paid orders at this shop up to this one"
+          }
+        },
+        "required": [
+          "name",
+          "district",
+          "addressLine",
+          "landmark",
+          "phone",
+          "nthOrder"
+        ]
+      },
+      "SellerParcelMoneyDto": {
+        "type": "object",
+        "properties": {
+          "booksXaf": {
+            "type": "number",
+            "example": 11800
+          },
+          "deliveryFeeXaf": {
+            "type": "number",
+            "example": 2000,
+            "description": "The delivery fee, 0 for a pickup; no commission on it (rule A1)"
+          },
+          "commissionRateBps": {
+            "type": "number",
+            "nullable": true,
+            "example": 1000,
+            "description": "Basis points, copied at payment (rule A2); null only on an order not paid through `markPaid`"
+          },
+          "commissionXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 1180,
+            "description": "The commission on the books at the copied rate, rounded half up; null when the rate is"
+          },
+          "payoutXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 12620,
+            "description": "« Pour vous, après la remise »: books less commission plus the delivery fee; null when the rate is"
+          }
+        },
+        "required": [
+          "booksXaf",
+          "deliveryFeeXaf",
+          "commissionRateBps",
+          "commissionXaf",
+          "payoutXaf"
+        ]
+      },
+      "SellerParcelDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-2611-0469",
+            "pattern": "^BNH-\\d{4}-\\d{4}$"
+          },
+          "status": {
+            "description": "PAID, ACCEPTED or READY_FOR_HANDOVER",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 3,
+            "description": "Copies in the order (sum of the quantities)"
+          },
+          "handoverLabel": {
+            "type": "string",
+            "nullable": true,
+            "example": "Demain",
+            "description": "Delivery: the delay promised; pickup: the half-day chosen"
+          },
+          "pickupAddress": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup: the shop’s address as the order froze it"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "acceptBy": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "The answer deadline while PAID"
+          },
+          "acceptedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "readyAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When « Colis prêt » was tapped"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerParcelItemDto"
+            }
+          },
+          "buyer": {
+            "$ref": "#/components/schemas/SellerParcelBuyerDto"
+          },
+          "money": {
+            "$ref": "#/components/schemas/SellerParcelMoneyDto"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "mode",
+          "itemCount",
+          "handoverLabel",
+          "pickupAddress",
+          "paidAt",
+          "acceptBy",
+          "acceptedAt",
+          "readyAt",
+          "items",
+          "buyer",
+          "money"
+        ]
+      },
+      "PickItemDto": {
+        "type": "object",
+        "properties": {
+          "picked": {
+            "type": "boolean",
+            "example": true,
+            "description": "true: in hand; false: not yet"
+          }
+        },
+        "required": [
+          "picked"
         ]
       },
       "StockReason": {
@@ -11039,6 +11664,128 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "TranslationAuthorDto": {
+        "type": "object",
+        "properties": {
+          "shopName": {
+            "type": "string",
+            "example": "Librairie du Centre"
+          },
+          "billedCharacters": {
+            "type": "number",
+            "example": 4200
+          }
+        },
+        "required": [
+          "shopName",
+          "billedCharacters"
+        ]
+      },
+      "TranslationCircuitDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "quota",
+              "failures"
+            ],
+            "nullable": true,
+            "description": "Why it is open; null when closed"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When calls resume; null when closed"
+          }
+        },
+        "required": [
+          "open",
+          "reason",
+          "until"
+        ]
+      },
+      "TranslationOverviewDto": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "A provider is configured (a DeepL key in production)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The owner's switch"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "monthBilledCharacters": {
+            "type": "number",
+            "description": "Billed characters since the 1st of the month (UTC)"
+          },
+          "monthlyBudget": {
+            "type": "number",
+            "example": 500000
+          },
+          "todayBilledCharacters": {
+            "type": "number"
+          },
+          "dailyBudget": {
+            "type": "number",
+            "example": 200000
+          },
+          "shopDailyBudget": {
+            "type": "number",
+            "example": 20000
+          },
+          "topShopsToday": {
+            "description": "Today's five most costly shops, most first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TranslationAuthorDto"
+            }
+          },
+          "circuit": {
+            "$ref": "#/components/schemas/TranslationCircuitDto"
+          }
+        },
+        "required": [
+          "configured",
+          "enabled",
+          "changedAt",
+          "monthBilledCharacters",
+          "monthlyBudget",
+          "todayBilledCharacters",
+          "dailyBudget",
+          "shopDailyBudget",
+          "topShopsToday",
+          "circuit"
+        ]
+      },
+      "PutTranslationSwitchDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500,
+            "example": "Lancement de la version anglaise."
+          }
+        },
+        "required": [
+          "enabled",
+          "reason"
         ]
       }
     }

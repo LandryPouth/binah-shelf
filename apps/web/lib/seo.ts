@@ -1,5 +1,6 @@
 import type { BookPage, PublicStore } from "@binah/openapi-client";
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
 import { DEFAULT_LOCALE, LOCALES, type Locale, withLocale } from "./locale";
 
 /** What the SEO helpers read of the environment (`process.env`, or a test's). */
@@ -46,6 +47,15 @@ export function localeAlternates(path: string, locale: Locale, env?: SeoEnv): No
       "x-default": localeUrl(path, DEFAULT_LOCALE, env),
     },
   };
+}
+
+/**
+ * The canonical and hreflang alternates of a page with no data of its own (home, search, the
+ * bookshops, sell, help; story 12-03), in the request's language.
+ */
+export async function pageAlternates(path: string): Promise<Pick<Metadata, "alternates">> {
+  const locale = (await getLocale()) as Locale;
+  return { alternates: localeAlternates(path, LOCALES.includes(locale) ? locale : DEFAULT_LOCALE) };
 }
 
 /** Plain text, one line, at most `max` characters (a search result's description), cut at a word. */

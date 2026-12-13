@@ -1,10 +1,11 @@
 "use client";
 
 import type { BookCondition } from "@binah/openapi-client";
-import { xafDigits } from "@binah/shared";
+
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { getPriceRange } from "@/lib/my-books";
+import { useFormat } from "@/lib/format";
 
 /**
  * « Autres « bon état » : 2 000 – 3 500 F » under the price (story 04-06, board Vendeur-ajout;
@@ -25,6 +26,7 @@ export function PriceHint({
   condition: BookCondition | null;
   onShown?: (shown: boolean) => void;
 }) {
+  const format = useFormat();
   const t = useTranslations("listingForm.copy");
   const tBook = useTranslations("book");
   const [range, setRange] = useState<{ key: string; minXaf: number; maxXaf: number } | null>(null);
@@ -45,7 +47,7 @@ export function PriceHint({
   if (!range || !shown || !condition) return null;
   return (
     <p id={id} data-slot="price-hint" className="mt-1.5 text-[12.5px] text-muted">
-      {t("priceHint", { condition: tBook(`conditions.${condition}`).toLocaleLowerCase("fr"), min: xafDigits(range.minXaf), max: xafDigits(range.maxXaf) })}
+      {t("priceHint", { condition: tBook(`conditions.${condition}`).toLocaleLowerCase("fr"), min: format.priceDigits(range.minXaf), max: format.priceDigits(range.maxXaf) })}
     </p>
   );
 }
