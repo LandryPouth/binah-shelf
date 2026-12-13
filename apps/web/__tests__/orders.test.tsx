@@ -202,6 +202,9 @@ const order: Order = {
   handover: {
     zoneLabel: "Bastos, Nlongkak",
     delayLabel: "Demain",
+    delay: null,
+    restOfCity: null,
+    pickupWindow: null,
     recipientName: "Aïcha N.",
     recipientPhone: "+237690123456",
     district: "Bastos",

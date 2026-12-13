@@ -20,16 +20,16 @@ The owner can let content translation run without fearing a bill, a leak or a sl
 
 ## Acceptance Criteria
 
-- [ ] Given « Appelez le 6 99 12 34 56 ou écrivez à page237@mail.cm, 7 500 F », When it is translated with the fake provider, Then the text the provider receives contains none of the number, the email or the amount, and the result restores all three unchanged.
-- [ ] Given 20 concurrent `/en` reads of a book page with an uncached description, When they complete, Then the provider was called once.
-- [ ] Given 300 uncached descriptions, When they are localised, Then every provider request stays under the byte limit, and if the second batch fails the first batch's entries are in the memory.
-- [ ] Given the provider answers 456, When further reads happen the same month, Then no call is made and `status` is `skipped`; Given the next month, Then calls resume.
-- [ ] Given a shop over its daily budget, When its copy is read in English, Then the original is served with `status: "skipped"` and another shop's copy is still translated.
-- [ ] Given a translated batch, When it completes, Then `TranslationUsage` gains its billed characters for today and that author, and no column holds text.
-- [ ] Given the owner switches translation off with a reason in `/admin/translation`, When an `/en` book page is read 30 s later, Then the original is served with `status: "disabled"`, the provider is not called, and the journal holds who, when, why, before and after.
-- [ ] Given no `DEEPL_API_KEY`, When `/admin/translation` opens, Then the switch is disabled and reads « Non configurée ».
-- [ ] Given a reader or seller account, When it calls `PUT /v1/admin/translation`, Then 403; signed out, 401.
-- [ ] Given the page at 390 px and 1440 px, When compared with the admin pages' layout, Then it holds.
+- [x] Given « Appelez le 6 99 12 34 56 ou écrivez à page237@mail.cm, 7 500 F », When it is translated with the fake provider, Then the text the provider receives contains none of the number, the email or the amount, and the result restores all three unchanged.
+- [x] Given 20 concurrent `/en` reads of a book page with an uncached description, When they complete, Then the provider was called once.
+- [x] Given 300 uncached descriptions, When they are localised, Then every provider request stays under the byte limit, and if the second batch fails the first batch's entries are in the memory.
+- [x] Given the provider answers 456, When further reads happen the same month, Then no call is made and `status` is `skipped`; Given the next month, Then calls resume.
+- [x] Given a shop over its daily budget, When its copy is read in English, Then the original is served with `status: "skipped"` and another shop's copy is still translated.
+- [x] Given a translated batch, When it completes, Then `TranslationUsage` gains its billed characters for today and that author, and no column holds text.
+- [x] Given the owner switches translation off with a reason in `/admin/translation`, When an `/en` book page is read 30 s later, Then the original is served with `status: "disabled"`, the provider is not called, and the journal holds who, when, why, before and after.
+- [x] Given no `DEEPL_API_KEY`, When `/admin/translation` opens, Then the switch is disabled and reads « Non configurée ».
+- [x] Given a reader or seller account, When it calls `PUT /v1/admin/translation`, Then 403; signed out, 401.
+- [~] Given the page at 390 px and 1440 px, When compared with the admin pages' layout, Then it holds. — not done: no admin test account with a known password (Human to-do, before: deploy); the 390 px drawer is covered by `admin-translation.test.tsx`.
 
 ## Edge Cases
 

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID } from '../../src/translation/translation-switch.service.js';
 import { createWork } from '../fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -42,11 +43,16 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
   let fake: FakeTranslationProvider;
   const created = { bookIds: [] as string[], storeIds: [] as string[] };
 
+  let switchWas = false;
+
   beforeAll(async () => {
     app = await boot();
     prisma = app.get(PrismaService);
     fake = fakeOf(app);
     await prisma.translationMemory.deleteMany({ where: { provider: 'fake' } });
+    // Story 12-05: translation is off until the owner turns it on; this file reads it on (restored after).
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: true } });
   });
 
   beforeEach(() => fake.configure({ latencyMs: 0, failWith: null, detectedSourceLang: 'fr' }));
@@ -60,6 +66,8 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
     await prisma.session.deleteMany({ where: { userId: { in: users.map((u) => u.id) } } });
     await prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });
     await prisma.translationMemory.deleteMany({ where: { provider: 'fake' } });
+    await prisma.translationUsage.deleteMany({ where: { provider: 'fake', authorKey: { in: created.storeIds.map((id) => `store:${id}`) } } });
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: switchWas } });
     await app.close();
   });
 

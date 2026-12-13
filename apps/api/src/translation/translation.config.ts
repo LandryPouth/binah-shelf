@@ -1,6 +1,7 @@
 import type { TranslationProvider } from '@binah/translation';
 import { DeepLProvider, FakeTranslationProvider, type TranslationPolicy } from '@binah/translation/server';
 import { isDevelopmentLike } from '../common/mail/dev-mail-sender.js';
+import { checkPlainText } from '../common/text-guard/text-guard.js';
 
 /** What the API lets the translator touch (story 12-04): a copy's description only, into French or English, 4 s at most. */
 export const TRANSLATION_POLICY: TranslationPolicy = {
@@ -33,4 +34,46 @@ export function createTranslationProvider(env: NodeJS.ProcessEnv = process.env):
   }
   if (chosen !== '') throw new Error('TRANSLATION_PROVIDER must be fake, deepl or empty');
   return key && !isDevelopmentLike(env) ? new DeepLProvider({ authKey: key, timeoutMs: TRANSLATION_POLICY.timeoutMs }) : null;
+}
+
+/** What a day and a month of machine translation may cost (story 12-05, R5), in billed characters. */
+export type TranslationBudget = {
+  appDailyCharacters: number;
+  /** One shop's texts, a day. */
+  authorDailyCharacters: number;
+  /** Shown on /admin/translation against the month's billed characters (DeepL Free: 500 000). */
+  monthlyCharacters: number;
+};
+
+/** A positive whole number from `name`, or `fallback` when unset. */
+function positiveWhole(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  if (!/^\d+$/.test(raw) || Number(raw) <= 0) throw new Error(`${name} must be a positive whole number`);
+  return Number(raw);
+}
+
+/**
+ * The ceilings of this environment (story 12-05, R5): `TRANSLATION_DAILY_CHARACTERS` (the app,
+ * default 200 000), `TRANSLATION_SHOP_DAILY_CHARACTERS` (one shop, default 20 000),
+ * `TRANSLATION_MONTHLY_CHARACTERS` (shown to the owner, default 500 000, DeepL Free's month).
+ * Errors name variables, never values.
+ */
+export function translationBudget(env: NodeJS.ProcessEnv = process.env): TranslationBudget {
+  const appDailyCharacters = positiveWhole(env, 'TRANSLATION_DAILY_CHARACTERS', 200_000);
+  const authorDailyCharacters = positiveWhole(env, 'TRANSLATION_SHOP_DAILY_CHARACTERS', 20_000);
+  const monthlyCharacters = positiveWhole(env, 'TRANSLATION_MONTHLY_CHARACTERS', 500_000);
+  if (authorDailyCharacters > appDailyCharacters) throw new Error('TRANSLATION_SHOP_DAILY_CHARACTERS must be at most TRANSLATION_DAILY_CHARACTERS');
+  return { appDailyCharacters, authorDailyCharacters, monthlyCharacters };
+}
+
+/**
+ * The contact screen of the translator (review round 2 of 12-05): true when a text holds a phone,
+ * an email, a link or markup in any form the anti-contact guard of story 14-02 knows (spaced,
+ * worded, in other digits…). Such a text is never sent to the provider, masked or not: `skipped`.
+ * Length is not its concern (`tooLong` never flags).
+ */
+export function screenContact(text: string): boolean {
+  const result = checkPlainText(text, { max: Number.MAX_SAFE_INTEGER, multiline: true });
+  return !result.ok;
 }

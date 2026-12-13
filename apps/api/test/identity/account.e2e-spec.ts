@@ -473,6 +473,21 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
   });
 
   describe('deletion', () => {
+    it('the word is « SUPPRIMER » or « DELETE », as typed on /fr or /en; any other word, empty or lower-case is refused (story 12-08)', async () => {
+      for (const confirmation of ['delete', 'Delete', 'EFFACER', '', ' ', 'SUPPRIMER DELETE']) {
+        const { device } = await signUp(`delete-word-${confirmation.trim().length}-${Math.random().toString(36).slice(2, 7)}`);
+        const refused = await http().delete('/v1/me').set('cookie', device.cookie).send({ confirmation, current: READER_PASS }).expect(400);
+        expect(refused.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [expect.objectContaining({ field: 'confirmation' })] });
+        await me(device).expect(200);
+      }
+      const english = await signUp('delete-word-en');
+      await http().delete('/v1/me').set('cookie', english.device.cookie).send({ confirmation: 'DELETE', current: READER_PASS }).expect(204);
+      expect(await prisma.user.findUnique({ where: { email: english.address } })).toBeNull();
+      const french = await signUp('delete-word-fr');
+      await http().delete('/v1/me').set('cookie', french.device.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+      expect(await prisma.user.findUnique({ where: { email: french.address } })).toBeNull();
+    });
+
     it('delete anonymises, frees the email, revokes', async () => {
       const { device: phone, address } = await signUp('delete');
       const laptop = await signIn(address);

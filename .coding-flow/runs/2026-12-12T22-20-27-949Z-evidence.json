@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-12T22:20:21.484Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-08-orders-and-confirm-word-bilingual",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-12T22:20:21.485Z",
+    "git": {
+      "commit": "e70384731d0ff5160c668b7764037a6c065e6701",
+      "shortCommit": "e703847",
+      "branch": "story-12-08-orders-and-confirm-word-bilingual",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0a92374236ee118898d78b3212f1c35e98882955"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-12-bilingual-fr-en/story-12-08-orders-and-confirm-word-bilingual",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "546a1aed7f62032df1f17c932dfa00e41dcbc927",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "secret",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261212210000_order_handover_facts/migration.sql",
+      "apps/api/prisma/rollbacks/20261212210000_order_handover_facts.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/checkout.e2e-spec.ts",
+      "apps/api/test/migrations/order-handover-facts.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261212210000_order_handover_facts/migration.sql, apps/api/prisma/rollbacks/20261212210000_order_handover_facts.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

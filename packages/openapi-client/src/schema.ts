@@ -1328,6 +1328,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/translation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TranslationController_overview"];
+        put: operations["TranslationController_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1831,10 +1847,10 @@ export interface components {
         };
         DeleteAccountDto: {
             /**
-             * @description The reader typed « SUPPRIMER »
+             * @description The reader typed « SUPPRIMER » (/fr) or « DELETE » (/en), in capitals
              * @enum {string}
              */
-            confirmation: "SUPPRIMER";
+            confirmation: "SUPPRIMER" | "DELETE";
             current?: string;
             locale?: components["schemas"]["Locale"];
         };
@@ -2193,6 +2209,28 @@ export interface components {
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
         };
+        OrderPickupWindowDto: {
+            /**
+             * @description The day, in Douala
+             * @example 2026-12-12
+             */
+            day: string;
+            /**
+             * @description ISO weekday of `day` (1 = Monday)
+             * @example 6
+             */
+            weekday: number;
+            /**
+             * @description Start, minutes since midnight
+             * @example 540
+             */
+            from: number;
+            /**
+             * @description End, minutes since midnight
+             * @example 720
+             */
+            to: number;
+        };
         OrderHandoverDto: {
             /**
              * @description Delivery: the zone
@@ -2224,6 +2262,12 @@ export interface components {
              * @example Samedi 12 déc. · 9 h – 12 h
              */
             pickupSlot: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Delivery: the city whose rest the zone covered; null for a zone of named districts */
+            restOfCity: components["schemas"]["City"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
         };
         OrderHistoryDto: {
             /** @description Null for the order’s creation */
@@ -3500,6 +3544,50 @@ export interface components {
         CallbackRequestListDto: {
             items: components["schemas"]["CallbackRequestDto"][];
         };
+        TranslationAuthorDto: {
+            /** @example Librairie du Centre */
+            shopName: string;
+            /** @example 4200 */
+            billedCharacters: number;
+        };
+        TranslationCircuitDto: {
+            open: boolean;
+            /**
+             * @description Why it is open; null when closed
+             * @enum {string|null}
+             */
+            reason: "quota" | "failures" | null;
+            /**
+             * Format: date-time
+             * @description When calls resume; null when closed
+             */
+            until: string | null;
+        };
+        TranslationOverviewDto: {
+            /** @description A provider is configured (a DeepL key in production) */
+            configured: boolean;
+            /** @description The owner's switch */
+            enabled: boolean;
+            /** Format: date-time */
+            changedAt: string | null;
+            /** @description Billed characters since the 1st of the month (UTC) */
+            monthBilledCharacters: number;
+            /** @example 500000 */
+            monthlyBudget: number;
+            todayBilledCharacters: number;
+            /** @example 200000 */
+            dailyBudget: number;
+            /** @example 20000 */
+            shopDailyBudget: number;
+            /** @description Today's five most costly shops, most first */
+            topShopsToday: components["schemas"]["TranslationAuthorDto"][];
+            circuit: components["schemas"]["TranslationCircuitDto"];
+        };
+        PutTranslationSwitchDto: {
+            enabled: boolean;
+            /** @example Lancement de la version anglaise. */
+            reason: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4193,7 +4281,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed) */
+            /** @description INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8146,6 +8234,85 @@ export interface operations {
             };
             /** @description CALLBACK_CLOSED: already done, or replaced by a newer request */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TranslationController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationOverviewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TranslationController_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutTranslationSwitchDto"];
+            };
+        };
+        responses: {
+            /** @description The switch set, journaled with the reason (nothing journaled when already in that state) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationOverviewDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -49,6 +49,8 @@ export const CLIENT_NAMESPACES = {
    * their review, story 04-08).
    */
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
+  /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
+  adminTranslation: ["adminTranslation"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
