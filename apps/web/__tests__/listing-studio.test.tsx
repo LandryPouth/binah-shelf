@@ -122,6 +122,93 @@ function studio(draft: ListingDraft) {
   return renderWithIntl(<ListingStudio draft={draft} shopName="Page 237" />);
 }
 
+
+/** A draft ready to publish (the missing list empty), for the publish refusals. */
+const readyDraft = (over: Partial<ListingDraft> = {}) =>
+  draftOf({
+    book: { title: "Ville cruelle", author: "Eza Boto", language: "fr" },
+    copy: { condition: "GOOD", priceXaf: 2500 },
+    photos: [{ id: PHOTO, url: `https://res.cloudinary.com/x/image/upload/v1/${PHOTO}.jpg` }],
+    missing: [],
+    ...over,
+  });
+
+/** Review round 1 (P2): the form's and the editor's regression tests, ported to the studio that replaced them. */
+describe("the studio keeps the old forms' rules (story 15-06, review P2)", () => {
+  it("the suggestions are a listbox: arrows, Enter, Escape (listing-form)", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions?") ? Response.json({ items: [VILLE, { ...VILLE, id: "11111111-1111-4111-8111-111111111112", publishedYear: 1960 }] }) : null);
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    const second = within(list).getAllByRole("option")[1]!;
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(title()).toHaveAttribute("aria-activedescendant", second.id);
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("Année")).toHaveValue("1960");
+    await user.type(title(), "s");
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("« Effacer » empties the book's step (listing-form)", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox", { name: "Livres que Binah connaît déjà" });
+    await user.click(within(list).getAllByRole("option")[0]!);
+    await user.click(screen.getByRole("button", { name: "Effacer" }));
+    expect(title()).toHaveValue("");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("");
+    expect(screen.getByLabelText("ISBN")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Effacer" })).not.toBeInTheDocument();
+  });
+
+  it("an ISBN of another book: said with that book, and « C'est ce livre » fills the fields (listing-form)", async () => {
+    const other = { ...VILLE, id: "55555555-5555-4555-8555-555555555555", title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013", publishedYear: 1956 };
+    const user = userEvent.setup();
+    studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: "9782000000013" } }));
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "ISBN_OTHER_BOOK", message: "x", details: { edition: other } } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    const notice = await screen.findByText("Cet ISBN est celui de « Le Pauvre Christ de Bomba » de Mongo Beti.");
+    expect(notice.closest("[role=alert]")).toHaveTextContent("C'est bien ce livre ? Tout se remplit. Sinon, corrigez ou effacez l'ISBN.");
+    expect(screen.getByLabelText("ISBN")).toHaveAttribute("aria-invalid", "true");
+    expect(toastSuccess).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "C'est ce livre" }));
+    expect(title()).toHaveValue("Le Pauvre Christ de Bomba");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Mongo Beti");
+    expect(screen.queryByText(/Cet ISBN est celui de/)).not.toBeInTheDocument();
+  });
+
+  it("the price hint describes the price input (my-books, review P3-8)", async () => {
+    const user = userEvent.setup();
+    // The hint asks as soon as the studio opens (its step is only hidden).
+    answer = (url) => (url.includes("/price-range") ? Response.json({ range: { minXaf: 2000, maxXaf: 3500 } }) : null);
+    studio(readyDraft({ fromEditionId: VILLE.id }));
+    await user.click(step("L'exemplaire"));
+    const hint = await screen.findByText(/Autres « bon état » : 2\s000 – 3\s500 F/);
+    expect(hint.id).not.toBe("");
+    await waitFor(() => expect(screen.getByLabelText(/^Prix/).getAttribute("aria-describedby")?.split(" ")).toContain(hint.id));
+  });
+
+  it("a language another shop's book keeps is said under its field, nothing published (my-books, review P2-3)", async () => {
+    const user = userEvent.setup();
+    studio(readyDraft());
+    answer = (url) =>
+      url.endsWith("/publish")
+        ? Response.json({ error: { code: "BOOK_SHARED", message: "", requestId: "r", details: [{ field: "book.language", rules: ["shared"] }] } }, { status: 409 })
+        : null;
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("D'autres boutiques vendent ce livre : il garde celui de sa fiche.")).toBeInTheDocument();
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 describe("the one studio (story 15-06)", () => {
   it("four steps, the same for a new copy and a change; one shown at a time, each reachable at any time", async () => {
     const user = userEvent.setup();
