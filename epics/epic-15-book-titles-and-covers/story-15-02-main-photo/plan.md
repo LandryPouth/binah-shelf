@@ -53,3 +53,14 @@
 | 6 | older copies unchanged | `apps/api/test/listing-photos.e2e-spec.ts::a copy from before the story: its first photo is its main photo, nothing changes` |
 | 7 | gallery with 1, 2 and 6 pictures | `apps/web/__tests__/copy-photos.test.tsx::1 picture: shown large, no count, no thumbnail row`; `apps/web/__tests__/copy-photos.test.tsx::%i pictures: opens on the main photo, the others as thumbnails in a scroll area` |
 | 8 | browser check | `tasks.md` § Result, browser check (cdt, 390 and 1440 px) |
+
+## Review findings
+
+### Round 1 — FAIL (schema, authorization, UI; 1 P1)
+- [ ] P1 apps/api/prisma/schema.prisma:279-282 — the partial unique index ListingPhoto_one_main is missing from the schema (yet partialIndexes is enabled): `migrate diff` proposes `DROP INDEX "ListingPhoto_one_main"`, the next migration would lose it — fix: `@@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))`, correct the comment, empty `migrate diff`, client regenerated; regression test: `migrate diff` empty (or check that the index exists after migrate)
+- [ ] P3 apps/api/test/listing-photos.e2e-spec.ts:484-512 — no test with another shop's upload or another copy's — fix: two cases → 400 MAIN_PHOTO_NOT_IN_PHOTOS
+- [ ] P3 apps/web/components/seller/listing-photos.tsx ~163-165 — fallback badge on a photo not ready — fix: first `ready` photo
+- [ ] P3 listing-photos.tsx:239 — bg-surface/90 fights glass-panel (reduced-transparency fallback) — fix: remove it, outline variant or class order
+- [ ] P3 accessibility — « radio-like » toggles not grouped — fix: shadcn ToggleGroup type="single" or role="group" with a label
+- [ ] P3 copy-photos.tsx CopyPhotoList — thumbnails can't be opened on a phone — fix: tap to swap with the large one (or note as deliberate)
+- [ ] P3 spec/plan — risk not stated — fix: STANDARD
