@@ -1,0 +1,68 @@
+name: E2E
+
+# The browser journeys (story 14-07): every night and on demand, never on a pull request, so a
+# PR's CI time stays as it is. A red night is fixed like a red CI.
+on:
+  schedule:
+    # 03:00 UTC, 04:00 in Yaoundé.
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  journeys:
+    name: Browser journeys (Chromium, 390 and 1440 px, fr and en)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: binah_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      # The suite's own database on the job's Postgres service (local host: the guard lets it through).
+      DATABASE_URL: postgresql://postgres:password@localhost:5432/binah_e2e
+      # A throw-away database each night: these values need not be secret.
+      JWT_SECRET: e2e-nightly-jwt-secret-not-a-real-one-0123456789
+      PHONE_CODE_PEPPER: e2e-nightly-phone-pepper-not-a-real-one-0123456789
+      EMAIL_FROM: "Binah Shelf <e2e@binah.invalid>"
+      NEXT_TELEMETRY_DISABLED: "1"
+      TURBO_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright's Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @binah/e2e-tests exec playwright install --with-deps chromium
+      # Migrates and seeds binah_e2e, then Playwright starts the API and the web itself.
+      - run: pnpm --filter @binah/e2e-tests test:e2e
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            packages/e2e-tests/playwright-report
+            packages/e2e-tests/test-results
+          retention-days: 14

@@ -28,8 +28,16 @@ module.exports = {
       name: 'packages-no-database',
       comment: 'Les packages partagés ne parlent jamais à une base : sinon apps/web y accéderait par eux.',
       severity: 'error',
-      from: { path: '^packages/' },
+      // packages/e2e-tests est un banc de test (story 14-07) : il prépare sa base binah_e2e, et aucune app ne l'importe (règle suivante).
+      from: { path: '^packages/', pathNot: '^packages/e2e-tests/' },
       to: { path: DATABASE_CLIENTS },
+    },
+    {
+      name: 'nothing-imports-e2e-tests',
+      comment: 'Story 14-07 : le banc E2E parle à sa base ; ni les apps ni les packages ne l\'importent.',
+      severity: 'error',
+      from: { pathNot: '^packages/e2e-tests/' },
+      to: { path: '^packages/e2e-tests/' },
     },
     {
       name: 'auth-library-in-identity-only',
@@ -339,6 +347,6 @@ module.exports = {
     // walked: its internals are not ours to lint.
     doNotFollow: { path: '(^|/)(node_modules|generated)/' },
     tsPreCompilationDeps: true,
-    exclude: { path: '^(apps|packages)/[^/]+/(dist|\\.next)/' },
+    exclude: { path: '^(apps|packages)/[^/]+/(dist|dist-e2e|\\.next)/' },
   },
 };
