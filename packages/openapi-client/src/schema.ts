@@ -2116,10 +2116,10 @@ export interface components {
              */
             school: boolean;
             /**
-             * Format: uuid
-             * @description The book picked among the suggestions: the request turns FOUND by itself when a shop of its city has it in stock
+             * @description The book picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it): the request turns FOUND by itself when a shop of its city has it in stock
+             * @example le-monde-s-effondre
              */
-            bookId?: string;
+            bookSlug?: string;
         };
         RequestAnswerDto: {
             /** @example Page 237 */
@@ -5108,7 +5108,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyRequestDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookId` names no book */
+            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;

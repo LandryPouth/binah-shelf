@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
-import { bookExists } from '../catalog/public/index.js';
+import { bookIdOfSlug } from '../catalog/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -70,7 +70,8 @@ export class ReaderRequestsService {
       if (!(await lockActiveAccount(tx, userId))) throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Connectez-vous pour continuer.');
       const open = await tx.bookRequest.count({ where: { userId, ...live(now) } });
       if (open >= OPEN_MAX) throw new ApiError(HttpStatus.CONFLICT, 'TOO_MANY_OPEN_REQUESTS', `Vous avez déjà ${OPEN_MAX} demandes ouvertes.`);
-      if (dto.bookId && !(await bookExists(tx, dto.bookId))) throw new ApiError(HttpStatus.BAD_REQUEST, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
+      const bookId = dto.bookSlug ? await bookIdOfSlug(tx, dto.bookSlug) : null;
+      if (dto.bookSlug && !bookId) throw new ApiError(HttpStatus.BAD_REQUEST, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
       return tx.bookRequest.create({
         data: {
           userId,
@@ -81,7 +82,7 @@ export class ReaderRequestsService {
           acceptedCondition: dto.acceptedCondition ?? 'ANY',
           budgetXaf: dto.budgetXaf ?? null,
           school: dto.school ?? false,
-          bookId: dto.bookId ?? null,
+          bookId,
           createdAt: now,
           expiresAt: expiryOf(now),
         },

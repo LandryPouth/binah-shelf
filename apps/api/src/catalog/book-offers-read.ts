@@ -15,7 +15,7 @@ export async function inStockOffersOf(db: Pick<Prisma.TransactionClient, '$query
   return rows.map((row) => ({ storeId: row.storeId, storeName: row.storeName, city: row.city as City, condition: row.condition as BookCondition, priceXaf: row.priceXaf }));
 }
 
-/** Whether the book `bookId` exists: a request links only to a real book (story 11-04). */
-export async function bookExists(db: Pick<Prisma.TransactionClient, 'book'>, bookId: string): Promise<boolean> {
-  return (await db.book.count({ where: { id: bookId } })) === 1;
+/** The id of the book at `/books/{slug}`, or null: a request links only to a real book (story 11-04). */
+export async function bookIdOfSlug(db: Pick<Prisma.TransactionClient, 'book'>, slug: string): Promise<string | null> {
+  return (await db.book.findUnique({ where: { slug }, select: { id: true } }))?.id ?? null;
 }

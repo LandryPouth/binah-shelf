@@ -111,7 +111,7 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     for (const bad of [{ budgetXaf: 499 }, { budgetXaf: 200_001 }, { author: 'a'.repeat(81) }, { details: 'd'.repeat(161) }, { acceptedCondition: 'MINT' }])
       expect((await post(other.cookie, { title: 'Ville cruelle', city: 'YAOUNDE', ...bad }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
     // An unknown book: 400, never a dangling link.
-    expect((await post(other.cookie, { title: 'Ville cruelle', city: 'YAOUNDE', bookId: randomUUID() }).expect(400)).body.error.code).toBe('BOOK_NOT_FOUND');
+    expect((await post(other.cookie, { title: 'Ville cruelle', city: 'YAOUNDE', bookSlug: 'no-such-book-here' }).expect(400)).body.error.code).toBe('BOOK_NOT_FOUND');
   });
 
   it('support is idempotent, not on own', async () => {
@@ -154,7 +154,7 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     const aicha = await world.reader('aicha-found');
     const paul = await world.reader('paul-found');
     const work = await book('Le Monde s’effondre', 'Chinua Achebe');
-    const { body: request } = await post(aicha.cookie, { title: 'Le Monde s’effondre', city: 'YAOUNDE', acceptedCondition: 'USED', budgetXaf: 6000, bookId: work.id }).expect(201);
+    const { body: request } = await post(aicha.cookie, { title: 'Le Monde s’effondre', city: 'YAOUNDE', acceptedCondition: 'USED', budgetXaf: 6000, bookSlug: work.slug }).expect(201);
     await support(paul.cookie, request.id).expect(200);
 
     // Too dear (7 000 F), in another city, or new when she accepts used: it stays OPEN.
@@ -182,7 +182,7 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
   it('two shops fit: « 2 boutiques · dès » the lowest price', async () => {
     const aicha = await world.reader('aicha-two');
     const work = await book('Les Soleils des indépendances', 'Ahmadou Kourouma');
-    const { body: request } = await post(aicha.cookie, { title: 'Les Soleils des indépendances', city: 'YAOUNDE', bookId: work.id }).expect(201);
+    const { body: request } = await post(aicha.cookie, { title: 'Les Soleils des indépendances', city: 'YAOUNDE', bookSlug: work.slug }).expect(201);
     const a = await world.sellerShop('two-a', 'Kiosque Mokolo', 'YAOUNDE');
     const b = await world.sellerShop('two-b', 'Page 237 bis', 'YAOUNDE');
     await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: a.shop.id, priceXaf: 3500, condition: 'GOOD', quantity: 1 } });

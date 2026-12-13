@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { SLUG_MAX } from '../common/slug.js';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
 import { BookCondition, BookRequestStatus, City, RequestCondition } from '../generated/prisma/enums.js';
@@ -72,10 +73,16 @@ export class CreateRequestDto {
   @IsBoolean()
   school?: boolean;
 
-  @ApiPropertyOptional({ format: 'uuid', description: 'The book picked among the suggestions: the request turns FOUND by itself when a shop of its city has it in stock' })
+  @ApiPropertyOptional({
+    maxLength: SLUG_MAX,
+    example: 'le-monde-s-effondre',
+    description: 'The book picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it): the request turns FOUND by itself when a shop of its city has it in stock',
+  })
   @IsOptional()
-  @IsUUID()
-  bookId?: string;
+  @IsString()
+  @MaxLength(SLUG_MAX)
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: '$property must be a book slug' })
+  bookSlug?: string;
 }
 
 /** `?tab=&city=&cursor=&limit=` of the public list (story 11-04). */

@@ -18,6 +18,7 @@ const { MyRequests } = await import("@/components/requests/my-requests");
 const { SellerRequests } = await import("@/components/seller/requests/seller-requests");
 const { answerRequest, postRequest } = await import("@/lib/requests");
 
+const NOW = new Date("2026-12-13T12:00:00.000Z");
 const REQUEST: MyRequest = {
   id: "8f1d2c3b-0000-4000-8000-000000000001",
   title: "Le Monde s'effondre",
@@ -49,17 +50,17 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     fireEvent.change(screen.getByLabelText("Titre du livre"), { target: { value: "  Le Monde s'effondre " } });
     fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
     fireEvent.click(screen.getByRole("button", { name: "Publier ma demande" }));
-    await waitFor(() => expect(send).toHaveBeenCalledWith("Le Monde s'effondre", "YAOUNDE"));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ title: "Le Monde s'effondre", city: "YAOUNDE", acceptedCondition: "ANY", school: false }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalledWith("Demande publiée. Les boutiques de Yaoundé la voient.");
     expect(screen.getByLabelText("Titre du livre")).toHaveValue("");
 
     // Before an answer: « En recherche »; after Page 237's: « Trouvé chez Page 237 · 5 500 F ».
-    const before = renderWithIntl(<MyRequests items={[REQUEST]} signInHref="/requests" />);
+    const before = renderWithIntl(<MyRequests items={[REQUEST]} signInHref="/requests" now={NOW} />);
     expect(screen.getByText("En recherche")).toBeInTheDocument();
     before.unmount();
     renderWithIntl(
-      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z" }] }]} signInHref="/requests" />,
+      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z" }] }]} signInHref="/requests" now={NOW} />,
     );
     expect(screen.getByText(/^Trouvé chez Page 237 · 5\s500\sF$/)).toBeInTheDocument();
     expect(screen.queryByText("En recherche")).not.toBeInTheDocument();
@@ -92,11 +93,11 @@ describe("ask, answer, see the answer (story 11-01)", () => {
   });
 
   it("« Mes demandes » is never blank: signed out and none yet each say so", () => {
-    const { unmount } = renderWithIntl(<MyRequests items={[]} signedOut signInHref="/requests?modal=login" />);
+    const { unmount } = renderWithIntl(<MyRequests items={[]} signedOut signInHref="/requests?modal=login" now={NOW} />);
     expect(screen.getByText("Connectez-vous pour suivre vos demandes.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Se connecter" })).toBeInTheDocument();
     unmount();
-    renderWithIntl(<MyRequests items={[]} signInHref="/requests" />);
+    renderWithIntl(<MyRequests items={[]} signInHref="/requests" now={NOW} />);
     expect(screen.getByText("Aucune demande pour l’instant.")).toBeInTheDocument();
   });
 
@@ -138,9 +139,9 @@ describe("ask, answer, see the answer (story 11-01)", () => {
 
   it("the browser calls go through the site's origin and read 401, 429 and refusals", async () => {
     const ok = answer(201);
-    expect(await postRequest("Petit Pays", "DOUALA", ok)).toEqual({ ok: true });
+    expect(await postRequest({ title: "Petit Pays", city: "DOUALA" }, ok)).toEqual({ ok: true });
     expect(ok).toHaveBeenCalledWith("/api/v1/requests", expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "Petit Pays", city: "DOUALA" }) }));
-    expect(await postRequest("Petit Pays", "DOUALA", answer(429))).toEqual({ ok: false, error: "rateLimited" });
+    expect(await postRequest({ title: "Petit Pays", city: "DOUALA" }, answer(429))).toEqual({ ok: false, error: "rateLimited" });
     const refused = await answerRequest(ASKED.id, 5500, answer(409, { error: { code: "ALREADY_ANSWERED" } }));
     expect(refused).toEqual({ ok: false, error: "refused", failure: { code: "ALREADY_ANSWERED", status: 409 } });
     const gone = vi.fn(async () => new Response(null, { status: 401 }));
