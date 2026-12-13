@@ -1,19 +1,19 @@
 # Tasks — Story 16-03
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] Stories 15-01 and 15-03 landed on `develop` (check with `ai-flow status`)
-- [ ] Read `spec.md`, `plan.md`, the epic index, story 11-07's spec (no overlap)
+- [x] Stories 15-01 and 15-03 merged into this branch (not yet on `develop`: PRs #111, #114), start SHA d1ba40b
+- [x] Read `spec.md`, `plan.md`, the epic index, story 11-07's spec (no overlap)
 
 ## Implementation
 
-- [ ] `rankDiscover` with red tests first (order, badges, thresholds)
-- [ ] `orders/public` paid-buyers count; `GET /v1/discover` cached, e2e incl. privacy
-- [ ] OpenAPI regenerated
-- [ ] Shelf row component, recent-search shelves, idle page composition, states
-- [ ] Badge slot on `BookCard`; messages fr/en
+- [x] `rankDiscover` with red tests first (order, badges, thresholds)
+- [x] Paid-buyers count (`RecentSales` registry, plan Decisions); `GET /v1/discover` cached, e2e incl. privacy
+- [x] OpenAPI regenerated
+- [x] Shelf row component, recent-search shelves, idle page composition, states
+- [x] Badge slot on `BookCard`; messages fr/en
 
 ## Validation
 
