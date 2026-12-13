@@ -23,6 +23,8 @@
 ## Human to-do
 
 - [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver le modèle `request_answered` en français et en anglais (mêmes 3 paramètres, dans l'ordre : nom de la boutique, prix, titre), puis renseigner `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` (nom du modèle) sur Render, avec `WHATSAPP_ACCESS_TOKEN` et `WHATSAPP_PHONE_NUMBER_ID`. Sans modèle, la production n'envoie rien (`SKIPPED · NOT_CONFIGURED`, un avertissement au démarrage) ; un réglage à moitié fait empêche l'API de démarrer.
+- [ ] (before: deploy) Ne pas mettre 11-01 en production sans 11-04 : le plafond de 10 demandes ouvertes par lecteur arrive avec 11-04 ; d'ici là, seule la limite de 10 demandes par minute protège la liste d'une ville (une ville affiche au plus 100 demandes).
+- [ ] (later) Seed de dev : la demande d'Aïcha « Le Monde s'effondre » (spec ligne 47) n'est pas semée, faute de comptes dans le seed (on n'en crée pas) ; à ajouter quand le seed aura un compte lecteur de démo, ou à tester via un compte existant.
 - [ ] (before: deploy) Render : `REQUEST_ACCOUNT_LIMIT` et `REQUEST_ANSWER_ACCOUNT_LIMIT` sont facultatifs (10 et 30 par minute par défaut).
 
 ## Result

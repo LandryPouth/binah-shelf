@@ -66,13 +66,15 @@ export class SellerRequestsService {
 
   /**
    * What the reader's message says (`request_answered`), in their language: the shop, its price
-   * and the title asked for; null once the answer is gone.
+   * and the title asked for; null once the answer is gone, or once its shop is no longer approved
+   * (« Mes demandes » hides it then too, review 11-01).
    */
   async answerMessage(answerId: string, language: 'fr' | 'en'): Promise<string[] | null> {
     const answer = await this.prisma.requestAnswer.findUnique({
       where: { id: answerId },
-      select: { priceXaf: true, store: { select: { name: true } }, request: { select: { title: true } } },
+      select: { priceXaf: true, store: { select: { name: true, status: true } }, request: { select: { title: true } } },
     });
-    return answer ? [answer.store.name, formatPrice(language, answer.priceXaf), answer.request.title] : null;
+    if (!answer || answer.store.status !== 'APPROVED') return null;
+    return [answer.store.name, formatPrice(language, answer.priceXaf), answer.request.title];
   }
 }

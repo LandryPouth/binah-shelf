@@ -16,7 +16,7 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
     - `id`, `requestId`, `storeId`, `priceXaf` (100–500 000), `createdAt`;
     - unique `(requestId, storeId)`: one answer per shop.
   - `Notification` (the outbox):
-    - `id`, `userId`, `kind` (`REQUEST_ANSWERED` here), `channel` `WHATSAPP`, `status` `QUEUED | SENT | SKIPPED | FAILED`, `skipReason?` (`NO_VERIFIED_NUMBER | NOT_CONFIGURED | PROVIDER_ERROR`), `providerMessageId?`, `refType` / `refId` (what it is about), `createdAt`, `sentAt?`;
+    - `id`, `userId`, `kind` (`REQUEST_ANSWERED` here), `channel` `WHATSAPP`, `status` `QUEUED | SENDING | SENT | SKIPPED | FAILED`, `skipReason?` (`NO_VERIFIED_NUMBER | NOT_CONFIGURED | REF_GONE` when SKIPPED; `PROVIDER_ERROR | TOO_MANY_ATTEMPTS` when FAILED), `providerMessageId?`, `refType` / `refId` (what it is about), `createdAt`, `sentAt?`, `claimedAt?`, `attempts`;
     - no message text and no phone number stored (they are rebuilt from the ref).
 - `common/phone-messages` gains the port `WhatsAppMessageSender.send(phoneE164, template, params) → { providerMessageId }`, with three implementations:
   - `DevWhatsAppMessageSender`: writes `[whatsapp] +237 6•• •• •• 12 · request_answered · Page 237 · 5 500 F` to the terminal and answers a `wamid.dev-…` id; refused in production;
@@ -70,7 +70,7 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
 
 - Two shops answering at once: two rows and two notifications. One shop answering twice in parallel: the unique key, one 409.
 - A request whose reader deleted their account disappears from the shops' list at once (the hook).
-- A notification sent after the transaction commits: a crash in between leaves a `QUEUED` row. A sweep every minute sends `QUEUED` rows older than 1 minute, so a send is never lost and never made twice (conditional update `QUEUED → SENT`).
+- A notification sent after the transaction commits: a crash in between leaves a `QUEUED` row. A sweep every minute sends `QUEUED` rows older than 1 minute, so a send is never lost and never made twice: a delivery claims its row (conditional update `QUEUED → SENDING`), sends outside any transaction, then settles only its own claim. A claim left by a crash is taken again after 10 minutes (at least once in that one case); a row whose sending keeps throwing ends `FAILED · TOO_MANY_ATTEMPTS` after 5 claims (review 11-01 P1). What it was about gone, or its shop no longer approved, before the send: `SKIPPED · REF_GONE`. A number another account verified since: `SKIPPED · NO_VERIFIED_NUMBER`.
 - Title with only spaces, or over 120 characters → 400 `VALIDATION_FAILED`.
 
 ## UX

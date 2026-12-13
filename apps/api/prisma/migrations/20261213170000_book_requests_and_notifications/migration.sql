@@ -10,10 +10,10 @@ CREATE TYPE "NotificationKind" AS ENUM ('REQUEST_ANSWERED');
 CREATE TYPE "NotificationChannel" AS ENUM ('WHATSAPP');
 
 -- CreateEnum
-CREATE TYPE "NotificationStatus" AS ENUM ('QUEUED', 'SENT', 'SKIPPED', 'FAILED');
+CREATE TYPE "NotificationStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'SKIPPED', 'FAILED');
 
 -- CreateEnum
-CREATE TYPE "NotificationSkipReason" AS ENUM ('NO_VERIFIED_NUMBER', 'NOT_CONFIGURED', 'REF_GONE', 'PROVIDER_ERROR');
+CREATE TYPE "NotificationSkipReason" AS ENUM ('NO_VERIFIED_NUMBER', 'NOT_CONFIGURED', 'REF_GONE', 'PROVIDER_ERROR', 'TOO_MANY_ATTEMPTS');
 
 -- CreateTable
 CREATE TABLE "BookRequest" (
@@ -52,6 +52,8 @@ CREATE TABLE "Notification" (
     "refId" UUID NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "sentAt" TIMESTAMP(3),
+    "claimedAt" TIMESTAMP(3),
+    "attempts" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "Notification_pkey" PRIMARY KEY ("id")
 );
@@ -96,7 +98,9 @@ ALTER TABLE "BookRequest" ADD CONSTRAINT "BookRequest_expires_after_created" CHE
 ALTER TABLE "RequestAnswer" ADD CONSTRAINT "RequestAnswer_price_range" CHECK ("priceXaf" BETWEEN 100 AND 500000);
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_sent_at_with_status" CHECK (("status" = 'SENT') = ("sentAt" IS NOT NULL));
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_reason_with_status" CHECK (
-  ("status" IN ('QUEUED', 'SENT') AND "skipReason" IS NULL)
-  OR ("status" = 'SKIPPED' AND "skipReason" IN ('NO_VERIFIED_NUMBER', 'NOT_CONFIGURED', 'REF_GONE'))
-  OR ("status" = 'FAILED' AND "skipReason" = 'PROVIDER_ERROR')
+  ("status" IN ('QUEUED', 'SENDING', 'SENT') AND "skipReason" IS NULL)
+  OR ("status" = 'SKIPPED' AND "skipReason" IS NOT NULL AND "skipReason" IN ('NO_VERIFIED_NUMBER', 'NOT_CONFIGURED', 'REF_GONE'))
+  OR ("status" = 'FAILED' AND "skipReason" IS NOT NULL AND "skipReason" IN ('PROVIDER_ERROR', 'TOO_MANY_ATTEMPTS'))
 );
+ALTER TABLE "Notification" ADD CONSTRAINT "Notification_claimed_when_sending" CHECK ("status" <> 'SENDING' OR "claimedAt" IS NOT NULL);
+ALTER TABLE "Notification" ADD CONSTRAINT "Notification_attempts_not_negative" CHECK ("attempts" >= 0);

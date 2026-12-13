@@ -13,10 +13,16 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
 export const QUEUED_GRACE_MS = 60_000;
+/**
+ * A row claimed (SENDING) longer ago than this is taken again by the sweep: its sender stopped
+ * between the claim and the settle (a crash). Far above Meta's own 10 s timeout, so a send still
+ * under way is never taken twice; a crash in that window may send twice (at least once, accepted).
+ */
+export const SENDING_GRACE_MS = 10 * 60_000;
 /** The most rows one sweep sends: the next minute takes the rest. */
 export const SWEEP_BATCH = 50;
-/** The longest a send may hold its row: Meta's own timeout is 10 s. */
-const DELIVERY_TIMEOUT_MS = 30_000;
+/** The most claims of one row: a row whose sending keeps throwing ends FAILED · TOO_MANY_ATTEMPTS. */
+export const MAX_ATTEMPTS = 5;
 
 /** What a notification is about, as the domain that asks for it names it. */
 export type NotificationRef = { type: string; id: string };
@@ -37,11 +43,15 @@ type Outcome =
   | { status: 'SKIPPED'; skipReason: Exclude<NotificationSkipReason, 'PROVIDER_ERROR'> }
   | { status: 'FAILED'; skipReason: 'PROVIDER_ERROR' };
 
+type Claimed = { userId: string; kind: NotificationKind; refId: string; attempts: number; claimedAt: Date };
+
 /**
  * The outbox (story 11-01). A domain writes a row in its own transaction (`notify`), then
  * delivers it after the commit; a crash in between leaves it QUEUED, and the sweep sends it a
- * minute later. A row is sent at most once: its delivery holds it (`FOR UPDATE SKIP LOCKED`) from
- * the send to its final status, and only a QUEUED row is sent. Nothing here ever throws back at
+ * minute later. A row is sent once: its delivery first claims it (`QUEUED → SENDING`, one
+ * conditional update, review 11-01 P1), then reads and sends outside any transaction, and settles
+ * only the claim it made (`SENDING` with its own `claimedAt`). No connection is held during the
+ * send, and no timeout can roll back a claim while its send goes on. Nothing here ever throws back at
  * the caller: a failed send is a FAILED row and a report without the number or the parameters.
  * Domains call this module, never the reverse: what a message says comes from the renderer the
  * domain registered for its kind.
@@ -70,39 +80,58 @@ export class NotificationsService {
   }
 
   /** Sends a QUEUED row once and records what became of it. Never throws. */
-  async deliver(id: string): Promise<void> {
+  async deliver(id: string, now = new Date()): Promise<void> {
+    let claimed: Claimed | undefined;
     try {
-      await this.prisma.$transaction(
-        async (tx) => {
-          const [row] = await tx.$queryRaw<Array<{ userId: string; kind: NotificationKind; refId: string }>>(Prisma.sql`
-            SELECT n."userId", n."kind", n."refId" FROM "Notification" n
-            WHERE n."id" = ${id}::uuid AND n."status" = 'QUEUED'
-            FOR UPDATE SKIP LOCKED`);
-          if (!row) return;
-          const outcome = await this.attempt(row);
-          await tx.notification.update({
-            where: { id },
-            data: outcome.status === 'SENT' ? { status: 'SENT', sentAt: new Date(), providerMessageId: outcome.providerMessageId } : outcome,
-          });
-        },
-        { timeout: DELIVERY_TIMEOUT_MS },
-      );
+      claimed = await this.claim(id, now);
+      if (!claimed) return;
+      const outcome = await this.attempt(claimed);
+      await this.settle(id, claimed.claimedAt, outcome.status === 'SENT' ? { status: 'SENT', sentAt: new Date(), providerMessageId: outcome.providerMessageId } : outcome);
     } catch (error) {
-      // The row stays QUEUED: the sweep tries it again.
       this.logger.error(`Notification ${id} not delivered: ${error instanceof Error ? error.name : 'unknown error'}`);
+      if (claimed) await this.release(id, claimed).catch(() => undefined);
     }
   }
 
-  /** The QUEUED rows older than a minute, sent one after the other (the sweep, every minute). */
+  /** The QUEUED rows older than a minute and the claims older than ten, sent one after the other (the sweep, every minute). */
   async sweep(now = new Date()): Promise<number> {
     const rows = await this.prisma.notification.findMany({
-      where: { status: 'QUEUED', createdAt: { lt: new Date(now.getTime() - QUEUED_GRACE_MS) } },
+      where: {
+        OR: [
+          { status: 'QUEUED', createdAt: { lt: new Date(now.getTime() - QUEUED_GRACE_MS) } },
+          { status: 'SENDING', claimedAt: { lt: new Date(now.getTime() - SENDING_GRACE_MS) } },
+        ],
+      },
       orderBy: { createdAt: 'asc' },
       take: SWEEP_BATCH,
       select: { id: true },
     });
-    for (const { id } of rows) await this.deliver(id);
+    for (const { id } of rows) await this.deliver(id, now);
     return rows.length;
+  }
+
+  /** QUEUED (or a stale SENDING) → SENDING, by one conditional update: whoever loses gets nothing. */
+  private async claim(id: string, now: Date): Promise<Claimed | undefined> {
+    const stale = new Date(now.getTime() - SENDING_GRACE_MS);
+    const [row] = await this.prisma.$queryRaw<Claimed[]>(Prisma.sql`
+      UPDATE "Notification" SET "status" = 'SENDING', "claimedAt" = clock_timestamp(), "attempts" = "attempts" + 1
+      WHERE "id" = ${id}::uuid AND ("status" = 'QUEUED' OR ("status" = 'SENDING' AND "claimedAt" < ${stale}))
+      RETURNING "userId", "kind", "refId", "attempts", "claimedAt"`);
+    return row;
+  }
+
+  /** Writes the outcome only over the claim this delivery made. */
+  private async settle(id: string, claimedAt: Date, data: Prisma.NotificationUpdateManyMutationInput): Promise<void> {
+    await this.prisma.notification.updateMany({ where: { id, status: 'SENDING', claimedAt }, data });
+  }
+
+  /** Sending threw before any outcome: back to QUEUED for the sweep, or FAILED after the last attempt. */
+  private async release(id: string, { attempts, claimedAt }: Claimed): Promise<void> {
+    await this.settle(
+      id,
+      claimedAt,
+      attempts >= MAX_ATTEMPTS ? { status: 'FAILED', skipReason: 'TOO_MANY_ATTEMPTS', claimedAt: null } : { status: 'QUEUED', claimedAt: null },
+    );
   }
 
   /** The account deletion hook: a deleted reader's outbox rows go with it. */

@@ -1030,21 +1030,25 @@ enum NotificationChannel {
   WHATSAPP
 }
 
-/// QUEUED when written (in the transaction of what caused it), then once SENT, SKIPPED or FAILED.
+/// QUEUED when written (in the transaction of what caused it), SENDING once a delivery claimed it,
+/// then once SENT, SKIPPED or FAILED.
 enum NotificationStatus {
   QUEUED
+  SENDING
   SENT
   SKIPPED
   FAILED
 }
 
-/// Why a notification was not sent: SKIPPED for the first three, FAILED for PROVIDER_ERROR.
+/// Why a notification was not sent: SKIPPED for the first three, FAILED for the last two.
 enum NotificationSkipReason {
   NO_VERIFIED_NUMBER
   NOT_CONFIGURED
   /// What it was about is gone (e.g. the answer was removed) before it was sent.
   REF_GONE
   PROVIDER_ERROR
+  /// Its sending threw before any outcome (a read or the renderer), MAX_ATTEMPTS times.
+  TOO_MANY_ATTEMPTS
 }
 
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
@@ -1067,6 +1071,10 @@ model Notification {
   createdAt         DateTime                @default(now())
   /// Set exactly when SENT (CHECK Notification_sent_at_with_status).
   sentAt            DateTime?
+  /// When a delivery claimed it (QUEUED → SENDING); the sweep takes a claim older than ten minutes again.
+  claimedAt         DateTime?
+  /// How many times a delivery claimed it.
+  attempts          Int                     @default(0)
 
   @@index([status, createdAt])
   @@index([userId])

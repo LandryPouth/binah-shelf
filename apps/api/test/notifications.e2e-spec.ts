@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
@@ -7,6 +8,8 @@ import { DevWhatsAppMessageSender } from '../src/common/phone-messages/dev-whats
 import { type SentMessage, type WhatsAppLanguage, WhatsAppMessageSender, type WhatsAppMessageTemplate } from '../src/common/phone-messages/whatsapp-message-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { NotificationsService } from '../src/notifications/public/index.js';
+import { MAX_ATTEMPTS } from '../src/notifications/notifications.service.js';
+import { VerifiedPhones } from '../src/phone-verification/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { eventually, requestWorld } from './fixtures/request-world.js';
 
@@ -23,10 +26,16 @@ class SilentMail extends MailSender {
 class SwitchableSender extends WhatsAppMessageSender {
   lines: string[] = [];
   failing = false;
+  /** A provider this slow (review 11-01 P1): the send outlasts what a delivery used to hold. */
+  delayMs = 0;
+  /** Called as each send starts, before its delay. */
+  onSend: () => void = () => {};
   private readonly dev = new DevWhatsAppMessageSender({ NODE_ENV: 'test' }, (line) => this.lines.push(line));
 
-  send(phone: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
-    if (this.failing) return Promise.reject(new Error(`provider down for ${phone} ${params.join(' ')}`));
+  async send(phone: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
+    this.onSend();
+    if (this.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+    if (this.failing) throw new Error(`provider down for ${phone} ${params.join(' ')}`);
     return this.dev.send(phone, template, language, params);
   }
 }
@@ -68,6 +77,8 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
   beforeEach(() => {
     sender.lines = [];
     sender.failing = false;
+    sender.delayMs = 0;
+    sender.onSend = () => {};
     reporter.captured = [];
   });
 
@@ -80,7 +91,7 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     await http().post(`/v1/seller/requests/${body.id}/answer`).set('Cookie', page.owner.cookie).send({ priceXaf }).expect(201);
     const rows = await eventually(
       () => prisma.notification.findMany({ where: { userId: reader.id } }),
-      (found) => found.length > 0 && found.every((n) => n.status !== 'QUEUED'),
+      (found) => found.length > 0 && found.every((n) => n.status !== 'QUEUED' && n.status !== 'SENDING'),
     );
     const mine = (await http().get('/v1/requests/mine').set('Cookie', reader.cookie).expect(200)).body.items as Array<{ answers: unknown[] }>;
     return { reader, rows, mine };
@@ -159,6 +170,100 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     const reader = await world.reader('gone');
     await world.verifiedNumber(reader.id, PHONE);
     const row = await prisma.notification.create({ data: { userId: reader.id, kind: 'REQUEST_ANSWERED', refType: 'RequestAnswer', refId: '00000000-0000-4000-8000-000000000000' } });
+    await notifications.deliver(row.id);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'REF_GONE' });
+    expect(sender.lines).toEqual([]);
+  });
+
+  /** A QUEUED row about the answer `refId`, for `userId` (as if its sender after the commit never ran). */
+  const queued = (userId: string, refId: string, data: { createdAt?: Date } = {}) =>
+    prisma.notification.create({ data: { userId, kind: 'REQUEST_ANSWERED', refType: 'RequestAnswer', refId, ...data } });
+
+  it('a burst of slow sends, more than the connection pool: each row sent once, none left QUEUED (review 11-01 P1)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('burst', (id) => world.verifiedNumber(id, PHONE));
+    const burst = await Promise.all(Array.from({ length: 14 }, () => queued(reader.id, rows[0]!.refId)));
+    sender.lines = [];
+    sender.delayMs = 400;
+    // Every delivery at once, twice over: a delivery holds no connection while it sends.
+    await Promise.all([...burst, ...burst].map(({ id }) => notifications.deliver(id)));
+    expect(sender.lines).toHaveLength(burst.length);
+    const settled = await prisma.notification.findMany({ where: { id: { in: burst.map(({ id }) => id) } } });
+    expect(settled.every((n) => n.status === 'SENT' && n.attempts === 1)).toBe(true);
+  }, 20_000);
+
+  it('a delivery or a sweep arriving while a slow send is under way never sends it again (review 11-01 P1)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('slow', (id) => world.verifiedNumber(id, PHONE));
+    const row = await queued(reader.id, rows[0]!.refId, { createdAt: new Date(Date.now() - 2 * 60_000) });
+    sender.lines = [];
+    sender.delayMs = 600;
+    let started!: () => void;
+    const sending = new Promise<void>((resolve) => (started = resolve));
+    sender.onSend = () => started();
+    const first = notifications.deliver(row.id);
+    await sending;
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SENDING', attempts: 1 });
+    // Another delivery, and the sweep five minutes on (past any old transaction timeout, inside the claim's grace).
+    await Promise.all([notifications.deliver(row.id), notifications.sweep(new Date(Date.now() + 5 * 60_000))]);
+    await first;
+    expect(sender.lines).toHaveLength(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SENT', attempts: 1 });
+  });
+
+  it('a claim its sender left behind (a crash) is taken again by the sweep after ten minutes, not before', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('stuck', (id) => world.verifiedNumber(id, PHONE));
+    const claimedAt = new Date(Date.now() - 2 * 60_000);
+    const stuck = await prisma.notification.create({
+      data: { userId: reader.id, kind: 'REQUEST_ANSWERED', refType: 'RequestAnswer', refId: rows[0]!.refId, status: 'SENDING', claimedAt, attempts: 1, createdAt: claimedAt },
+    });
+    sender.lines = [];
+    await notifications.sweep();
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: stuck.id } })).toMatchObject({ status: 'SENDING' });
+    expect(sender.lines).toEqual([]);
+    await notifications.sweep(new Date(Date.now() + 10 * 60_000));
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: stuck.id } })).toMatchObject({ status: 'SENT', attempts: 2 });
+    expect(sender.lines).toHaveLength(1);
+  });
+
+  it('a row whose sending keeps throwing goes back to QUEUED, then ends FAILED · TOO_MANY_ATTEMPTS', async () => {
+    const notifications = app.get(NotificationsService);
+    const phones = app.get(VerifiedPhones);
+    const reader = await world.reader('throwing');
+    const row = await queued(reader.id, '00000000-0000-4000-8000-000000000000');
+    const spy = vi.spyOn(phones, 'latestOf').mockRejectedValue(new Error('database gone'));
+    try {
+      for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await notifications.deliver(row.id);
+        expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'QUEUED', attempts: attempt, claimedAt: null });
+      }
+      await notifications.deliver(row.id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'FAILED', skipReason: 'TOO_MANY_ATTEMPTS', attempts: MAX_ATTEMPTS });
+    expect(sender.lines).toEqual([]);
+  });
+
+  it('a number another account verified since (recycled or shared) gets nothing: SKIPPED · NO_VERIFIED_NUMBER', async () => {
+    const recycled = await answered('recycled', async (id) => {
+      await world.verifiedNumber(id, PHONE);
+      const other = await world.reader('recycled-new-owner');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await world.verifiedNumber(other.id, PHONE);
+    });
+    expect(recycled.rows[0]).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' });
+    expect(sender.lines).toEqual([]);
+  });
+
+  it('a shop no longer approved between its answer and the send is not named: SKIPPED · REF_GONE', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('suspended', (id) => world.verifiedNumber(id, PHONE));
+    const answer = await prisma.requestAnswer.findUniqueOrThrow({ where: { id: rows[0]!.refId }, select: { storeId: true } });
+    await prisma.store.update({ where: { id: answer.storeId }, data: { status: 'CHANGES_REQUESTED' } });
+    const row = await queued(reader.id, rows[0]!.refId);
+    sender.lines = [];
     await notifications.deliver(row.id);
     expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'REF_GONE' });
     expect(sender.lines).toEqual([]);

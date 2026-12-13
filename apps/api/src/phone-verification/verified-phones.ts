@@ -28,15 +28,21 @@ export class VerifiedPhones {
   /**
    * The number the account verified last with epic 03's code, whenever it was, or null (story
    * 11-01): where `notifications` sends the reader's WhatsApp messages. A deleted account's
-   * verifications are gone with it, so it has none.
+   * verifications are gone with it, so it has none. Null too when another account verified that
+   * number after it (a recycled or shared number, review 11-01): the messages would reach them.
    */
   async latestOf(userId: string): Promise<string | null> {
     const row = await this.prisma.phoneVerification.findFirst({
       where: { userId, verifiedAt: { not: null } },
       orderBy: { verifiedAt: 'desc' },
-      select: { phoneE164: true },
+      select: { phoneE164: true, verifiedAt: true },
     });
-    return row?.phoneE164 ?? null;
+    if (!row?.verifiedAt) return null;
+    const takenSince = await this.prisma.phoneVerification.findFirst({
+      where: { phoneE164: row.phoneE164, userId: { not: userId }, verifiedAt: { gt: row.verifiedAt } },
+      select: { id: true },
+    });
+    return takenSince ? null : row.phoneE164;
   }
 
   static key({ userId, phone }: PhoneOfAccount): string {
