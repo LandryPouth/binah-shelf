@@ -2,7 +2,7 @@
 
 ## Implementation Context
 
-- Execution mode: `STANDARD`: a migration, a seller write rule, and the photo every card reads. TDD for the choice rules (one main photo, fallback on removal, kept on reorder) and the 400.
+- Execution mode: STANDARD — a migration, a seller write rule, and the photo every card reads. TDD for the choice rules (one main photo, fallback on removal, kept on reorder) and the 400.
 - Targets:
   - **Migration `listing_photo_main`:**
     - `ListingPhoto.isMain boolean NOT NULL DEFAULT false`;
@@ -57,10 +57,10 @@
 ## Review findings
 
 ### Round 1 — FAIL (schema, authorization, UI; 1 P1)
-- [ ] P1 apps/api/prisma/schema.prisma:279-282 — the partial unique index ListingPhoto_one_main is missing from the schema (yet partialIndexes is enabled): `migrate diff` proposes `DROP INDEX "ListingPhoto_one_main"`, the next migration would lose it — fix: `@@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))`, correct the comment, empty `migrate diff`, client regenerated; regression test: `migrate diff` empty (or check that the index exists after migrate)
-- [ ] P3 apps/api/test/listing-photos.e2e-spec.ts:484-512 — no test with another shop's upload or another copy's — fix: two cases → 400 MAIN_PHOTO_NOT_IN_PHOTOS
-- [ ] P3 apps/web/components/seller/listing-photos.tsx ~163-165 — fallback badge on a photo not ready — fix: first `ready` photo
-- [ ] P3 listing-photos.tsx:239 — bg-surface/90 fights glass-panel (reduced-transparency fallback) — fix: remove it, outline variant or class order
-- [ ] P3 accessibility — « radio-like » toggles not grouped — fix: shadcn ToggleGroup type="single" or role="group" with a label
-- [ ] P3 copy-photos.tsx CopyPhotoList — thumbnails can't be opened on a phone — fix: tap to swap with the large one (or note as deliberate)
-- [ ] P3 spec/plan — risk not stated — fix: STANDARD
+- [x] P1 apps/api/prisma/schema.prisma:279-282 — the partial unique index ListingPhoto_one_main is missing from the schema (yet partialIndexes is enabled): `migrate diff` proposes `DROP INDEX "ListingPhoto_one_main"`, the next migration would lose it — fix: `@@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))`, correct the comment, empty `migrate diff`, client regenerated; regression test: `migrate diff` empty (or check that the index exists after migrate) — done: `@@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))`, `migrate diff` against binah8_test « empty migration »; test `listing-photo-main.e2e-spec.ts` « schema.prisma declares ListingPhoto_one_main » (red on the previous schema)
+- [x] P3 apps/api/test/listing-photos.e2e-spec.ts:484-512 — no test with another shop's upload or another copy's — fix: two cases → 400 MAIN_PHOTO_NOT_IN_PHOTOS — done: « another shop's photo, or another copy's » (create + edit, nothing moves)
+- [x] P3 apps/web/components/seller/listing-photos.tsx ~163-165 — fallback badge on a photo not ready — fix: first `ready` photo — done, web test « photo 1 failed » (red before)
+- [x] P3 listing-photos.tsx:239 — bg-surface/90 fights glass-panel (reduced-transparency fallback) — fix: remove it, outline variant or class order — done: `glass-panel` on a wrapper, the Toggle transparent inside (solid fallback kept)
+- [x] P3 accessibility — « radio-like » toggles not grouped — fix: shadcn ToggleGroup type="single" or role="group" with a label — done differently: each toggle `aria-describedby` the hint « Choisissez la photo que les lecteurs verront en premier. » (tested). ToggleGroup would turn them into radios in a flex row and cannot span the list's tiles
+- [x] P3 copy-photos.tsx CopyPhotoList — thumbnails can't be opened on a phone — fix: tap to swap with the large one (or note as deliberate) — done: thumbnails are buttons « Voir la photo n sur total », tested
+- [x] P3 spec/plan — risk not stated — fix: STANDARD — the plan already said it, in backticks that `storyRisk` does not read; line rewritten, DOGFOODING row added

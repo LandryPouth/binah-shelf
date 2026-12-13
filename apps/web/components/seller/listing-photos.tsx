@@ -160,9 +160,10 @@ export function ListingPhotos({
     });
   };
 
-  /** Which photo wears « Principale »: the chosen one, else the first (the fallback, muted). */
+  /** Which photo wears « Principale »: the chosen one, else the first ready one (the fallback, muted),
+   *  the one the preview and the API fall back to; none while nothing is ready. */
   const chosenIndex = items.findIndex((item) => item.key === mainKey);
-  const mainIndex = chosenIndex >= 0 ? chosenIndex : items.length ? 0 : -1;
+  const mainIndex = chosenIndex >= 0 ? chosenIndex : items.findIndex((item) => item.status === "ready");
   const slotName = (index: number) => (index < GUIDES ? t(`guides.${index as 0 | 1 | 2 | 3}`) : t("extra", { n: index + 1 }));
   const empties = Math.min(PHOTO_RULES.max, Math.max(GUIDES, items.length + 1)) - items.length;
   const errorId = `${id}-photos-error`;
@@ -170,7 +171,7 @@ export function ListingPhotos({
   return (
     <div className="mt-2.5">
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
-      <p className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
+      <p id={`${id}-main-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
       {available ? (
         <>
           <Input
@@ -231,15 +232,20 @@ export function ListingPhotos({
                   </Badge>
                 ) : null}
                 {item.status === "ready" ? (
-                  <Toggle
-                    size="sm"
-                    pressed={item.key === mainKey}
-                    onPressedChange={(pressed) => setMainKey(pressed ? item.key : null)}
-                    aria-label={t("mainFor", { n: index + 1 })}
-                    className="absolute inset-x-2 bottom-12 h-8 justify-center rounded-field bg-surface/90 text-[12px] font-semibold text-ink glass-panel hover:bg-surface data-[state=on]:bg-accent data-[state=on]:text-paper"
-                  >
-                    {t("main")}
-                  </Toggle>
+                  // The glass sits on a wrapper: the Toggle's own transparent background would beat
+                  // `glass-panel` (and its solid fallback when the system asks for less transparency).
+                  <div className="absolute inset-x-2 bottom-12 overflow-hidden rounded-field glass-panel">
+                    <Toggle
+                      size="sm"
+                      pressed={item.key === mainKey}
+                      onPressedChange={(pressed) => setMainKey(pressed ? item.key : null)}
+                      aria-label={t("mainFor", { n: index + 1 })}
+                      aria-describedby={`${id}-main-hint`}
+                      className="h-8 w-full justify-center rounded-field text-[12px] font-semibold text-ink data-[state=on]:bg-accent data-[state=on]:text-paper"
+                    >
+                      {t("main")}
+                    </Toggle>
+                  </div>
                 ) : null}
                 <div className="absolute inset-x-2 bottom-2 rounded-field px-2.5 py-1.5 text-center text-[12px] font-semibold text-ink glass-panel" aria-live="polite">
                   {item.status === "ready" ? (

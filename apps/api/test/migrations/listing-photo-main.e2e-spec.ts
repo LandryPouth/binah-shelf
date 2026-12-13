@@ -159,4 +159,18 @@ describe(`migration ${MIGRATION}`, () => {
       ).rows[0].n,
     ).toBe(1);
   });
+
+  // Review round 1 (P1): the partial index lives in the migration AND in schema.prisma; without the
+  // schema line, the next `prisma migrate dev` would generate `DROP INDEX "ListingPhoto_one_main"`.
+  it('schema.prisma declares ListingPhoto_one_main, so a generated migration keeps it', () => {
+    const schema = readFileSync(`${PRISMA_DIR}schema.prisma`, 'utf8');
+    const model = schema.slice(schema.indexOf('model ListingPhoto {'));
+    const body = model.slice(0, model.indexOf('\n}'));
+    expect(body).toMatch(
+      /@@unique\(\[listingId\], map: "ListingPhoto_one_main", where: raw\("\\"isMain\\""\)\)/,
+    );
+    expect(migrationSql(MIGRATION)).toMatch(
+      /CREATE UNIQUE INDEX "ListingPhoto_one_main" ON "ListingPhoto"\s*\("listingId"\)\s*WHERE "isMain"/,
+    );
+  });
 });

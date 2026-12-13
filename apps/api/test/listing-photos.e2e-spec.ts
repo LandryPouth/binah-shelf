@@ -511,6 +511,29 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       expect((await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ mainUploadId: 'b' }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
     });
 
+    // Review round 1 (P3): the choice can never point at another shop's photo, nor another copy's.
+    it("another shop's photo, or another copy's: 400 MAIN_PHOTO_NOT_IN_PHOTOS, nothing changes", async () => {
+      const me = await seller('principale-a-moi');
+      const them = await seller('principale-a-eux');
+      const book = await work('principale-autre', 'Zephyrine Principale Autre');
+      const [a, b] = [await ready(me), await ready(me)];
+      const theirs = await ready(them);
+      const theirCopy = (await http().post('/v1/seller/listings').set('Cookie', them.cookie).send(copy(book, { photoUploadIds: [theirs.id] })).expect(201)).body.id as string;
+      const [c, d] = [await ready(me), await ready(me)];
+      const mine = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id], mainUploadId: a.id })).expect(201)).body.id as string;
+      const myOther = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [c.id, d.id] })).expect(201)).body.id as string;
+      // Another shop's photo, attached to its own copy: on create and on edit.
+      expect((await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [b.id], mainUploadId: theirs.id })).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      expect((await http().patch(`/v1/seller/listings/${mine}`).set('Cookie', me.cookie).send({ mainUploadId: theirs.id }).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      // A photo of another of my own copies.
+      expect((await http().patch(`/v1/seller/listings/${mine}`).set('Cookie', me.cookie).send({ mainUploadId: d.id }).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      // Nothing moved: my choice, my other copy and their copy as they were.
+      expect(await mainOf(mine)).toEqual([a.id]);
+      expect(await mainOf(myOther)).toEqual([]);
+      expect(await mainOf(theirCopy)).toEqual([]);
+      expect(await photoUrlOf(theirCopy)).toBe(theirs.url);
+    });
+
     it('on edit: kept on reorder, cleared when its photo is removed, chosen or cleared alone', async () => {
       const me = await seller('edition-principale');
       const book = await work('edition-principale', 'Zephyrine Edition Principale');

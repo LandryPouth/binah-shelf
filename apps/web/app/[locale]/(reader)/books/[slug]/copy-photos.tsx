@@ -79,19 +79,22 @@ export function CopyStand({
 /**
  * « L'exemplaire » on a phone (its drawer): the main photo large (story 15-02: the API sends it
  * first), then the others as thumbnails that scroll sideways (swipe); one photo alone, no strip.
+ * A tapped thumbnail takes the large place (review round 1, P3); the strip keeps the others in order.
  */
 export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
   const t = useTranslations("book.copyPhotos");
+  const [shown, setShown] = useState(0);
   if (photos.length === 0) return null;
-  const [main, ...others] = photos as [string, ...string[]];
+  const current = Math.min(shown, photos.length - 1);
   const label = (index: number) => (photos.length > 1 ? `${alt} (${t("count", { n: index + 1, total: photos.length })})` : alt);
+  const others = photos.flatMap((photo, index) => (index === current ? [] : [{ photo, index }]));
   return (
     <div className="mb-4" data-slot="copy-photo-list">
       {/* Cloudinary already delivers it optimised (f_auto,q_auto), as BookCover's photo. */}
       {/* oxlint-disable-next-line nextjs/no-img-element */}
       <img
-        src={main}
-        alt={label(0)}
+        src={photos[current]}
+        alt={label(current)}
         data-slot="copy-photo-main"
         referrerPolicy="no-referrer"
         className="aspect-[3/4] w-full max-w-[320px] rounded-tile bg-mist object-cover"
@@ -99,10 +102,18 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
       {others.length ? (
         <ScrollArea orientation="horizontal" data-part="copy-thumbnails" className="mt-2.5">
           <ol aria-label={t("label")} className="flex gap-2.5 pb-2.5">
-            {others.map((photo, index) => (
+            {others.map(({ photo, index }) => (
               <li key={photo} className="w-[76px] shrink-0">
-                {/* oxlint-disable-next-line nextjs/no-img-element */}
-                <img src={photo} alt={label(index + 1)} loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full rounded-tile bg-mist object-cover" />
+                <Button
+                  variant="bare"
+                  type="button"
+                  aria-label={t("show", { n: index + 1, total: photos.length })}
+                  onClick={() => setShown(index)}
+                  className={cn("block w-full overflow-hidden rounded-tile", focusRing)}
+                >
+                  {/* oxlint-disable-next-line nextjs/no-img-element */}
+                  <img src={photo} alt={label(index)} loading="lazy" referrerPolicy="no-referrer" className="aspect-[3/4] w-full bg-mist object-cover" />
+                </Button>
               </li>
             ))}
           </ol>

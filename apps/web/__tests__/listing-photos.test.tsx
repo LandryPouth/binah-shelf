@@ -242,6 +242,23 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
       for (const n of [1, 2]) expect(screen.getByRole("button", { name: `Photo principale : photo ${n}` })).toHaveAttribute("aria-pressed", "false");
     });
 
+    // Review round 1 (P3): the muted badge follows the photo readers will see, never a failed one.
+    it("no choice and photo 1 failed: the muted badge is on the first ready photo; each toggle says what it is for", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      cloudinaryAnswers = false;
+      await user.upload(picker(), jpeg("rate.jpg"));
+      expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+      expect(badgeOn()).toEqual([]);
+      cloudinaryAnswers = true;
+      await user.upload(picker(), jpeg("dos.jpg"));
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-2"], main: "blob:preview-2" })));
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: true }]);
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAccessibleDescription("Choisissez la photo que les lecteurs verront en premier.");
+    });
+
     it("one at a time; moving photos keeps it; removing it falls back to the first", async () => {
       api();
       const onChange = vi.fn();

@@ -58,6 +58,16 @@ describe("the offer's gallery on a phone (CopyPhotoList)", () => {
     expect(screen.getByRole("img", { name: `Photo (1/${n})` })).toBeInTheDocument();
   });
 
+  // Review round 1 (P3): on a phone, a thumbnail opens large.
+  it("a tapped thumbnail takes the large place; the strip keeps the others in order", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CopyPhotoList photos={photos(3)} alt="Photo" />);
+    await user.click(screen.getByRole("button", { name: "Voir la photo 3 sur 3" }));
+    expect(document.querySelector("[data-slot=copy-photo-main]")).toHaveAttribute("src", photos(3)[2]);
+    expect(screen.getByRole("img", { name: "Photo (3/3)" })).toHaveAttribute("data-slot", "copy-photo-main");
+    expect(within(thumbnails()!).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([photos(3)[0], photos(3)[1]]);
+  });
+
   it("no picture: nothing", () => {
     const { container } = renderWithIntl(<CopyPhotoList photos={[]} alt="Photo" />);
     expect(container).toBeEmptyDOMElement();
