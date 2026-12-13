@@ -52,3 +52,16 @@
 | 1 | draft created at once, found again elsewhere | see `tasks.md` |
 | 2–14 | | see `tasks.md` |
 | 15 | browser check | see `tasks.md` |
+
+## Review findings
+
+### Round 1 — FAIL (full story diff; 2 P1)
+- [ ] P1 apps/web/lib/draft-autosave.ts:86-89,143-149 + listing-studio.tsx:124-128 — a change typed during an in-flight save: `flush(true)` sends a stale revision, gets 409, shows a false « modifié ailleurs » toast, leaves `pending` unsent behind « Enregistré » (lost if the OS kills the hidden tab) — fix: chain the keepalive after `inFlight` with the new revision; conflict branch re-arms (saving state + timer); no toast for a 409 on a revision this saver produced; fake-timer test.
+- [ ] P1 tasks.md:41,55 — criterion 15 (browser check 390/1440) not done — fix: copy of the dev DB into binah11_browser migrated with this branch, an EXISTING seller account (e.g. test.seller.0703) with a scratch password set in the copy only (never create an account), `binah-heavy binah-serve` + cdt: draft → type → leave → resume from « À compléter », publish a change on a published copy, the indicator's 4 states, missing-list links; record in `## Result`.
+- [ ] P2 listing-form.test.tsx:160,217,230,276 + my-books.test.tsx:274,343 (at 9aaf45b) — regression tests deleted, not ported (listbox keyboard, « C'est ce livre », « Effacer », hint drop, price hint aria-describedby, kept language under its field) — fix: port each into listing-studio.test.tsx.
+- [ ] P3 seller-drafts-server.ts:21-26 — 429/5xx on POST drafts → 500 page — fix: DraftUnavailable kind.
+- [ ] P3 listing-studio.tsx:101,138-142 — lint warnings — fix: comment the false positive; move focus into goTo with rAF.
+- [ ] P3 plan.md:36 — invalid price/year typed is lost on reload (spec: never dropped) — fix: keep raw text in the draft.
+- [ ] P3 drafts.e2e-spec.ts:300-313 — criterion 8 checks reservedQuantity, not the earlier order line's price — fix: assert the price.
+- [ ] P3 studio/[draftId]/page.tsx:15 — metadata title always titleNew — fix: change title for a change.
+- [ ] P3 seller-drafts-server.ts:47 — failed GET /drafts hides « À compléter » silently — fix: an error state.
