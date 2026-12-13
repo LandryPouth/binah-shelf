@@ -38,6 +38,8 @@ export const routes = {
   sellerMoney: "/seller/money",
   sellerSettings: "/seller/settings",
   admin: "/admin",
+  /** The desk's « Traduction » (story 12-05). */
+  adminTranslation: "/admin/translation",
 } as const;
 
 /**

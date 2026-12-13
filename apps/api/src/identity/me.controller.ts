@@ -61,7 +61,7 @@ export class MeController {
   @ApiNoContentResponse({ description: 'Account deleted, signed out everywhere' })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
-    description: 'INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (« SUPPRIMER » not typed)',
+    description: 'INVALID_CREDENTIALS (wrong or missing current password), or VALIDATION_FAILED (neither « SUPPRIMER » nor « DELETE » typed)',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: 'REAUTH_REQUIRED: sign in with Google or Facebook again first' })
   async remove(

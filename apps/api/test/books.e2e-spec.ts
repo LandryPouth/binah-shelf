@@ -10,14 +10,23 @@ import { createWork } from './fixtures/works.js';
 
 describe('GET /v1/books/:slug', () => {
   let app: INestApplication;
+  let switchWas: boolean;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
+    // Story 12-05: translation is off until the owner turns it on. The offers below read the
+    // description as a localised field (12-04), so this file reads it on, whatever an earlier
+    // run left in the shared row, and restores it after.
+    const prisma = app.get(PrismaService);
+    // The table holds one row (CHECK): no id needed, so no import of translation's internals.
+    switchWas = (await prisma.translationSwitch.findFirstOrThrow()).enabled;
+    await prisma.translationSwitch.updateMany({ data: { enabled: true } });
   });
 
   afterAll(async () => {
+    await app.get(PrismaService).translationSwitch.updateMany({ data: { enabled: switchWas } });
     await app.close();
   });
 

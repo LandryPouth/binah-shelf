@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { vi } from 'vitest';
+import { SEED_STORE_SLUGS } from '../prisma/seed.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { BooksService } from '../src/catalog/books.service.js';
@@ -502,8 +503,11 @@ describe('shops (story 03-01): apply, approve, publish', () => {
   });
 
   it('the seed shops are approved and have no owner; an owned shop is never approved unreviewed', async () => {
-    expect(await prisma.store.count({ where: { ownerId: null, status: { not: 'APPROVED' } } })).toBe(0);
-    expect(await prisma.store.count({ where: { ownerId: null } })).toBeGreaterThan(0);
+    // Only the seed's own shops: other e2e files create ownerless PENDING or REFUSED shops of their own, and one
+    // left behind by an interrupted run stays until that file's next clean-up, which may come after this file.
+    const seeded = await prisma.store.findMany({ where: { slug: { in: [...SEED_STORE_SLUGS] } }, select: { slug: true, status: true, ownerId: true } });
+    expect(seeded.map((s) => s.slug).sort()).toEqual([...SEED_STORE_SLUGS].sort());
+    expect(seeded.filter((s) => s.status !== 'APPROVED' || s.ownerId !== null)).toEqual([]);
     const owner = await account('check');
     // The database refuses an owned shop APPROVED without a reviewer (CHECK Store_owned_approved_reviewed).
     await expect(
