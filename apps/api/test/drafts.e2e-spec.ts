@@ -85,6 +85,7 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     });
     const proposedBookIds = [...new Set(editions.map((e) => e.bookId))].filter((id) => !bookIds.includes(id));
     await prisma.listingDraft.deleteMany({ where: { storeId: { in: storeIds } } });
+    await prisma.order.deleteMany({ where: { storeId: { in: storeIds } } });
     await prisma.auditEntry.deleteMany({ where: { subjectId: { in: editions.map((e) => e.id) } } });
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
@@ -303,6 +304,22 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     const other = await work('reserve-autre');
     const published = (await http().post(`/v1/seller/drafts/${(await completeDraft(me, book)).id}/publish`).set('Cookie', me.cookie).expect(200)).body;
     await prisma.listing.update({ where: { id: published.id }, data: { quantity: 2, reservedQuantity: 1 } });
+    // The order that holds it, placed at the old price (review round 1 P3-4).
+    const order = await prisma.order.create({
+      data: {
+        ref: `BNH-15${String(Math.floor(Math.random() * 100)).padStart(2, '0')}-${String(Math.floor(Math.random() * 10_000)).padStart(4, '0')}`,
+        buyerId: me.id,
+        storeId: me.store.id,
+        status: 'PAID',
+        mode: 'CUSTOMER_PICKUP',
+        booksXaf: 2500,
+        totalXaf: 2500,
+        holdExpiresAt: new Date(Date.now() + 15 * 60_000),
+        idempotencyKey: randomUUID(),
+        items: { create: [{ listingId: published.id, quantity: 1, unitPriceXaf: 2500, title: book.title, author: book.author, condition: 'GOOD', storeName: me.store.name, storeDistrict: 'Bastos' }] },
+      },
+      include: { items: true },
+    });
     const change = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', me.cookie).expect(200)).body;
     const moved = await save(me, change.id, { revision: change.revision, book: { title: other.title, author: other.author }, fromEditionId: other.editionId }).expect(200);
     expect((await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('LISTING_RESERVED');
@@ -310,6 +327,8 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     await save(me, change.id, { revision: moved.body.revision, book: { title: book.title, author: book.author }, fromEditionId: book.editionId, copy: { priceXaf: 2800 } }).expect(200);
     await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', me.cookie).expect(200);
     expect(await prisma.listing.findUniqueOrThrow({ where: { id: published.id } })).toMatchObject({ editionId: book.editionId, priceXaf: 2800, reservedQuantity: 1 });
+    // The order already placed keeps its price.
+    expect(await prisma.orderItem.findUniqueOrThrow({ where: { id: order.items[0]!.id } })).toMatchObject({ listingId: published.id, unitPriceXaf: 2500 });
   });
 
   it('criterion 9: a save from an old revision is 409 DRAFT_CHANGED with the current draft', async () => {
