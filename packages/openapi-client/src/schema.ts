@@ -1533,7 +1533,7 @@ export interface components {
             /** @example Eza Boto */
             author: string;
             /**
-             * @description The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover
+             * @description The copy's main photo (story 15-02) of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
@@ -1686,7 +1686,7 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's main photo (story 15-02: the one its seller chose, else its first): an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
@@ -1922,7 +1922,7 @@ export interface components {
             book: components["schemas"]["SearchBookDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's main photo (story 15-02: the one its seller chose, else its first): an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
@@ -3132,8 +3132,13 @@ export interface components {
              * @example RAYON-B3
              */
             sellerRef?: string;
-            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07) */
+            /** @description The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07). The main photo is `mainUploadId`, else the first (story 15-02) */
             photoUploadIds?: string[];
+            /**
+             * Format: uuid
+             * @description « Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one
+             */
+            mainUploadId?: string;
             /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
             /** @description « Le livre »: title and author required, the rest optional */
@@ -3216,6 +3221,8 @@ export interface components {
              */
             id: string;
             url: string;
+            /** @description Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one */
+            isMain: boolean;
         };
         MyListingDto: {
             /** Format: uuid */
@@ -3281,8 +3288,13 @@ export interface components {
             description?: string | null;
             /** @description « Votre référence », trimmed; null clears it */
             sellerRef?: string | null;
-            /** @description The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop */
+            /** @description The new list of photos in order: the copy's own (`photos[].id`) and new ready uploads of the shop. The current main photo stays main if it stays, and the choice is cleared if it is removed (story 15-02) */
             photoUploadIds?: string[];
+            /**
+             * Format: uuid
+             * @description « Photo principale » (story 15-02): one of the photos the copy has after this change (`photoUploadIds` when sent, else its current ones), else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`; null: no choice, the first photo is the main one. Left out: the current choice is kept while its photo stays
+             */
+            mainUploadId?: string | null;
         };
         SellerEditionDto: {
             /**
@@ -7027,7 +7039,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
+            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7244,7 +7256,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already */
+            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02). */
             400: {
                 headers: {
                     [name: string]: unknown;

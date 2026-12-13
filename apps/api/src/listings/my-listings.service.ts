@@ -10,7 +10,7 @@ import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
-import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
+import { attachablePhotos, destroyDiscarded, mainChoice, mainPhotoUrl, photoRequired } from './listing-photos.js';
 import { deletable, shownStatus } from './listing-status.js';
 import { lostARace } from './seller-listings.service.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
@@ -43,7 +43,7 @@ const MY_LISTING = {
   editionId: true,
   book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
   edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true } },
-  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
+  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
 } satisfies Prisma.ListingSelect;
 
 type MyListingRow = Prisma.ListingGetPayload<{ select: typeof MY_LISTING }>;
@@ -57,7 +57,7 @@ type LockedCopy = {
   publishedAt: Date | null;
   editionId: string;
   bookId: string;
-  photos: Array<{ uploadId: string; url: string }>;
+  photos: Array<{ uploadId: string; url: string; isMain: boolean }>;
 };
 
 /** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
@@ -86,7 +86,7 @@ function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
       isbn: row.edition.isbn,
       pages: row.edition.pages,
     },
-    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url })),
+    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain })),
   };
 }
 
@@ -162,11 +162,22 @@ export class MyListingsService {
 
       let discarded: string[] = [];
       let photoCount = current.photos.length;
+      // The main photo (story 15-02), checked before any photo is written: a wrong one changes nothing.
+      const kept = current.photos.find((photo) => photo.isMain)?.uploadId ?? null;
       if (dto.photoUploadIds !== undefined) {
-        const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds);
+        const main = mainChoice(dto.photoUploadIds, dto.mainUploadId, kept);
+        const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds, main);
         discarded = result.discarded;
         photoCount = dto.photoUploadIds.length;
         data.photoUrl = result.mainUrl;
+      } else if (dto.mainUploadId !== undefined) {
+        const main = mainChoice(current.photos.map((photo) => photo.uploadId), dto.mainUploadId);
+        if (main !== kept) {
+          // Cleared first: the partial unique index allows one main photo per copy at any moment.
+          await tx.listingPhoto.updateMany({ where: { listingId: id, isMain: true }, data: { isMain: false } });
+          if (main !== null) await tx.listingPhoto.update({ where: { uploadId: main }, data: { isMain: true } });
+        }
+        data.photoUrl = mainPhotoUrl(current.photos, main);
       }
       // A public copy keeps its photo; a draft or a withdrawn one may lose it (publishing again asks for one).
       if (current.status === 'PUBLISHED' && photoCount === 0) throw photoRequired();
@@ -306,7 +317,7 @@ export class MyListingsService {
         publishedAt: true,
         editionId: true,
         bookId: true,
-        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
+        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
       },
     });
   }
@@ -321,13 +332,15 @@ export class MyListingsService {
   /**
    * The copy's photos become `uploadIds` in this order: its own kept as they are, new ones
    * taken from the shop's ready uploads (`attachablePhotos`: 400 `PHOTO_NOT_AVAILABLE` otherwise),
-   * the rest discarded. Answers the new main photo's URL and the public ids to destroy.
+   * the rest discarded; `main` (story 15-02, already checked to be one of them, or null) is marked
+   * `isMain`. Answers the main photo's URL (`main`, else the first) and the public ids to destroy.
    */
   private async replacePhotos(
     tx: Tx,
     storeId: string,
     current: { id: string; photos: Array<{ uploadId: string; url: string }> },
     uploadIds: string[],
+    main: string | null,
   ): Promise<{ mainUrl: string | null; discarded: string[] }> {
     const own = new Map(current.photos.map((photo) => [photo.uploadId, photo.url]));
     const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)));
@@ -335,8 +348,11 @@ export class MyListingsService {
     const removed = current.photos.map((photo) => photo.uploadId).filter((uploadId) => !uploadIds.includes(uploadId));
     await tx.listingPhoto.deleteMany({ where: { listingId: current.id } });
     if (uploadIds.length)
-      await tx.listingPhoto.createMany({ data: uploadIds.map((uploadId, position) => ({ listingId: current.id, uploadId, position, url: urls.get(uploadId)! })) });
-    return { mainUrl: uploadIds.length ? urls.get(uploadIds[0]!)! : null, discarded: await this.discard(tx, removed) };
+      await tx.listingPhoto.createMany({
+        data: uploadIds.map((uploadId, position) => ({ listingId: current.id, uploadId, position, url: urls.get(uploadId)!, isMain: uploadId === main })),
+      });
+    const photos = uploadIds.map((uploadId) => ({ uploadId, url: urls.get(uploadId)! }));
+    return { mainUrl: mainPhotoUrl(photos, main), discarded: await this.discard(tx, removed) };
   }
 
   /** Marks the uploads `uploadIds` DISCARDED (a listing can no longer take them); answers their public ids, to destroy once committed. */

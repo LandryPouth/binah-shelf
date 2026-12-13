@@ -18,7 +18,28 @@ export const photoRequired = () =>
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 
+export const mainPhotoNotInPhotos = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'MAIN_PHOTO_NOT_IN_PHOTOS', 'La photo principale doit être l’une des photos du livre.');
+
 export type AttachablePhoto = { uploadId: string; url: string };
+
+/**
+ * The copy's main photo choice (story 15-02) once its photos are `uploadIds`: `chosen` when given
+ * (one of them, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`), null for no choice. `kept` is the current
+ * choice on an edit that leaves `chosen` out: it stays while its photo stays, and is cleared when
+ * its photo is removed (never handed to another photo: the first is the fallback by rule).
+ */
+export function mainChoice(uploadIds: readonly string[], chosen: string | null | undefined, kept: string | null = null): string | null {
+  if (chosen === undefined) return kept !== null && uploadIds.includes(kept) ? kept : null;
+  if (chosen === null) return null;
+  if (!uploadIds.includes(chosen)) throw mainPhotoNotInPhotos();
+  return chosen;
+}
+
+/** The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position; none: null. */
+export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null): string | null {
+  return (mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId))?.url ?? photos[0]?.url ?? null;
+}
 
 /**
  * The photos `uploadIds` in their order, each a ready upload of the shop `storeId`, recent, and on

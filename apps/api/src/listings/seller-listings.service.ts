@@ -8,7 +8,7 @@ import type { SessionUser, UserLocale } from '../identity/public/index.js';
 import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
-import { attachablePhotos, photoRequired } from './listing-photos.js';
+import { attachablePhotos, mainChoice, mainPhotoUrl, photoRequired } from './listing-photos.js';
 import { QUANTITY_MIN, descriptionLanguage } from './listing-rules.js';
 import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
@@ -108,13 +108,16 @@ export class SellerListingsService {
 
   /**
    * The copy `copy` of `edition` in the shop `storeId`, inside `tx`, with its photos (story 04-03):
-   * the shop's ready uploads in the order given, the first one `photoUrl`; a copy is published
+   * the shop's ready uploads in the order given, the main one (`mainUploadId`, else the first, story 15-02)
+   * `photoUrl`; a copy is published
    * only with one, whatever its condition (`PHOTO_REQUIRED`, story 04-07). Its stock (story 05-01): the
    * copy is written at 0, then `inventory/public` opens it at `copy.quantity` (1 when left out) with
    * its `OPENING_BALANCE` movement by `actorId`, in the same transaction; `listings` never writes
    * `Listing.quantity` itself.
    */
   private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale) {
+    // The main photo (story 15-02) is checked first: a wrong one changes nothing.
+    const main = mainChoice(copy.photoUploadIds ?? [], copy.mainUploadId);
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
     if (copy.publish && photos.length === 0) throw photoRequired();
     const listing = await tx.listing.create({
@@ -130,13 +133,13 @@ export class SellerListingsService {
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,
-        photoUrl: photos[0]?.url ?? null,
+        photoUrl: mainPhotoUrl(photos, main),
       },
     });
     const quantity = await openingBalance(tx, { listingId: listing.id, storeId }, copy.quantity ?? QUANTITY_MIN, actorId);
     if (photos.length)
       await tx.listingPhoto.createMany({
-        data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url })),
+        data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url, isMain: photo.uploadId === main })),
       });
     return { listing, photos, quantity };
   }
