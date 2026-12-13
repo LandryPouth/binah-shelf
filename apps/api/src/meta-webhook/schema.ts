@@ -47,7 +47,9 @@ export type MetaStatus = z.infer<typeof STATUS>;
  * the body of a text. Other types (image, button, reaction…) are recorded and ignored.
  */
 export const INBOUND = z.object({
-  from: z.string().regex(/^[0-9]{6,15}$/),
+  // E.164 digits never start with 0: such a sender is invalid (200, dropped), never a retry loop
+  // against the opt-out table's CHECK.
+  from: z.string().regex(/^[1-9][0-9]{5,14}$/),
   id: z.string().regex(WAMID),
   timestamp: z.string().regex(/^[0-9]{1,12}$/),
   type: z.string().regex(/^[a-z_]{1,32}$/),

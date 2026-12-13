@@ -50,6 +50,11 @@ Validation focus:
 - **`phone-messages-via-verification-only` widened on purpose**: `common/phone-messages/meta-constants.ts` (Meta's id shape, which variables mean the Cloud API) is reachable by everyone, since the webhook reads Meta facts too; the moved e2e (`test/meta-webhook/`) and the two notifications e2e files (`test/notifications.e2e-spec.ts`, `test/notifications-webhook.e2e-spec.ts`, named, no wildcard) may import the dev senders, as the tests they come from did.
 - **The dev routes stay out of OpenAPI** (`@ApiExcludeController`, like the webhook): no generated client change, so no conflict with 11-04 on the generated files.
 
+- **Review 11-02 round 2 (13/12)**: an inbound message stamped beyond the allowed skew (`EVENT_MAX_SKEW_MS`) is refused before anything is written (`InboundFromTheFuture`): the webhook answers 503 and Meta sends it again once the clocks agree. A STOP is never kept as a final « FUTURE » outcome. Statuses keep their FUTURE outcome (a status lost that way costs nothing).
+- **Review 11-02 round 2 (13/12), accepted window**: a STOP committed between a send's opt-out check and the provider call lets that one message through. The check cannot be made atomic with an external HTTP call; re-checking in `settle` would not unsend it. At most one message per number in flight, so the window is one message wide.
+- **Review 11-02 round 2 (13/12)**: only a STOP sent as text counts (`type === 'text'`). A quick-reply button STOP (Meta's opt-out button on templates) is ignored today because no template carries a button; a story adding button templates must handle `type === 'button'` the same way.
+- **Review 11-02 round 2 (13/12)**: a sender number starting with 0 is not E.164: invalid, answered 200 and dropped (the opt-out table's CHECK would otherwise make every retry fail for 36 h).
+
 ## Test Plan
 
 - TDD:
@@ -103,9 +108,11 @@ Revert the merge, then run the rollback file in one transaction. It drops `Whats
 - [x] P3 .dependency-cruiser.cjs — `test/notifications[a-z-]*` wildcard — fix: list the two files. — **fixed**.
 
 ### Round 2 — PASS (tests/spec; 0 P1)
-- [ ] P2 apps/api/src/meta-webhook/meta-webhook.service.ts:207-215 — an inbound STOP stamped in the future (> EVENT_MAX_SKEW_MS) is committed as FUTURE, answered 200, never applied: lost for good — fix: for inbound messages keep no FUTURE row (clamp `at` to now and process, or throw → 503 so Meta retries); e2e: STOP at now+10 min still turns messages off (or 503 and no row)
-- [ ] P3 notifications.service.ts:186-187 — a STOP committed between the opt-out check and `sender.send` lets one message through — fix: re-check inside `settle`, or record the window in Decisions
-- [ ] P3 meta-webhook/schema.ts:50 — `from` accepts a leading 0, the table CHECK refuses it: 503 on every retry for 36 h + Sentry noise — fix: `^[1-9][0-9]{5,14}$` in INBOUND (invalid → 200)
-- [ ] P3 prisma/rollbacks/20261213190000_shared_meta_webhook.down.sql header — say that inbound messages (STOP) are dropped while reverted, and reload via a temp table + `INSERT … ON CONFLICT DO NOTHING`
-- [ ] P3 meta-webhook.service.ts:209 — only text STOP counts, a quick-reply button STOP is ignored — fix: record in Decisions (no button template today)
-- [ ] P3 tasks.md Validation — verify evidence predates 6ab6e8a7/bd8c16e3 — fix: re-run the closing verify
+- [x] P2 apps/api/src/meta-webhook/meta-webhook.service.ts:207-215 — an inbound STOP stamped in the future (> EVENT_MAX_SKEW_MS) is committed as FUTURE, answered 200, never applied: lost for good — fix: for inbound messages keep no FUTURE row (clamp `at` to now and process, or throw → 503 so Meta retries); e2e: STOP at now+10 min still turns messages off (or 503 and no row)
+- [x] P3 notifications.service.ts:186-187 — a STOP committed between the opt-out check and `sender.send` lets one message through — fix: re-check inside `settle`, or record the window in Decisions
+- [x] P3 meta-webhook/schema.ts:50 — `from` accepts a leading 0, the table CHECK refuses it: 503 on every retry for 36 h + Sentry noise — fix: `^[1-9][0-9]{5,14}$` in INBOUND (invalid → 200)
+- [x] P3 prisma/rollbacks/20261213190000_shared_meta_webhook.down.sql header — say that inbound messages (STOP) are dropped while reverted, and reload via a temp table + `INSERT … ON CONFLICT DO NOTHING`
+- [x] P3 meta-webhook.service.ts:209 — only text STOP counts, a quick-reply button STOP is ignored — fix: record in Decisions (no button template today)
+- [x] P3 tasks.md Validation — verify evidence predates 6ab6e8a7/bd8c16e3 — fix: re-run the closing verify
+
+Round 2 fixes (fixer, 13/12): a future-stamped inbound message throws `InboundFromTheFuture` before any write → 503, Meta retries (e2e: 503 with no row and no opt-out, then the same id applied); `INBOUND.from` is `^[1-9][0-9]{5,14}$` (e2e: a 0-led sender → 200, invalid 1, no row); the STOP-during-send window and the text-only STOP recorded in Decisions; the rollback runbook reloads through a temp table with `ON CONFLICT DO NOTHING` and names the dropped-STOP window; closing verify re-run.

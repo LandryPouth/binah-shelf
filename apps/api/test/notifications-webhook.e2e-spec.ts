@@ -276,6 +276,28 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect(await answeredRequest(reader, 'late')).toMatchObject({ status: 'SKIPPED', skipReason: 'OPTED_OUT' });
   });
 
+  // Review 11-02 round 2, P2: a STOP stamped ahead of our clock used to be kept as FUTURE, answered 200, and lost.
+  it('a STOP from the future is answered 503 with nothing written, and applied when Meta sends it again', async () => {
+    const reader = await readerWithNumber('future');
+    const wamid = `wamid.e2e-nw-${randomUUID()}`;
+    inboundIds.push(wamid);
+    await post(inboundBody(reader.phone, 'STOP', wamid, seconds() + 10 * 60)).expect(503);
+    expect(await prisma.whatsAppEvent.count({ where: { wamid } })).toBe(0);
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
+    expect(messages).toEqual([]);
+    // Meta's retry, once the clocks agree: the same message id is processed afresh.
+    expect((await post(inboundBody(reader.phone, 'STOP', wamid)).expect(200)).body).toMatchObject({ applied: 1, retry: 0 });
+    expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone, optedOut: true } })).toBe(1);
+  });
+
+  // Review 11-02 round 2, P3: a sender with a leading 0 is not E.164; it is dropped (200), never retried for 36 h.
+  it('a sender number starting with 0 is invalid and answered 200', async () => {
+    const wamid = `wamid.e2e-nw-${randomUUID()}`;
+    inboundIds.push(wamid);
+    expect((await post(inboundBody('+0699000000', 'STOP', wamid)).expect(200)).body).toMatchObject({ invalid: 1, retry: 0 });
+    expect(await prisma.whatsAppEvent.count({ where: { wamid } })).toBe(0);
+  });
+
   // Review 11-02 round 1, P2: Meta does not keep the order; the word sent last wins.
   it('the last word sent wins, whatever order Meta delivers them in', async () => {
     const reader = await readerWithNumber('order');

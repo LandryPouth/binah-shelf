@@ -4,7 +4,14 @@
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row.
 -- Before it, keep the opt-outs (a later redeploy must not message people who said STOP):
 --   psql "$DATABASE_URL" -c "\copy (SELECT \"phoneE164\", \"at\" FROM \"WhatsAppOptOut\" WHERE \"optedOut\") TO 'whatsapp-opt-outs.csv' CSV HEADER"
--- and load them back after the redeploy (`\copy "WhatsAppOptOut" ("phoneE164", "at") FROM … CSV HEADER`).
+-- and load them back after the redeploy through a temporary table, so rows written since the
+-- redeploy (a STOP or START that arrived meanwhile) win over the copy instead of stopping the load:
+--   CREATE TEMP TABLE opt_outs ("phoneE164" text, "at" timestamp(3));
+--   \copy opt_outs FROM 'whatsapp-opt-outs.csv' CSV HEADER
+--   INSERT INTO "WhatsAppOptOut" ("phoneE164", "at") SELECT "phoneE164", "at" FROM opt_outs ON CONFLICT DO NOTHING;
+-- While the merge is reverted, the epic-03 webhook answers 200 to inbound messages and drops
+-- them: a « STOP » sent in that window is lost (Meta does not retry a 200). Keep the window
+-- short, and tell support to apply any STOP reported meanwhile by hand.
 -- Lossy, and said so: opt-outs are dropped (kept only by the copy above); DELIVERED and
 -- READ rows go back to SENT; OPTED_OUT rows become SKIPPED · NO_VERIFIED_NUMBER; failed codes go.
 

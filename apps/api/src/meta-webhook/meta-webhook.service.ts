@@ -186,14 +186,18 @@ export class MetaWebhookService implements MetaWebhookPending {
   }
 
   /**
-   * An inbound message, recorded once by its id (Meta retries for 36 h), then, when a text not
-   * from the future, given to every inbound handler in the same transaction; their replies go
+   * An inbound message, recorded once by its id (Meta retries for 36 h), then, when a text,
+   * given to every inbound handler in the same transaction; their replies go
    * after the commit. No 24 h window here: a retried « STOP » counts however late it comes (the
    * handlers order words by `at`). Only the outcome and the text's length are kept: no number,
    * no text.
    */
   private async receiveInbound(raw: { from: string; id: string; timestamp: string; type: string; text?: { body: string } }, now: Date) {
     const message: InboundMessage = { fromE164: `+${raw.from}`, text: raw.text?.body ?? '', wamid: raw.id, at: new Date(Number(raw.timestamp) * 1000) };
+    // A message from the future (clocks apart by more than the allowed skew) is never kept as a
+    // final outcome: a « STOP » must not be lost. Nothing is written; the webhook answers 503 and
+    // Meta sends it again, by which time the clocks agree.
+    if (eventTiming(message.at, now) === 'FUTURE') throw new InboundFromTheFuture();
     const replies: (() => Promise<void>)[] = [];
     const outcome = await this.prisma.$transaction(async (tx): Promise<EventOutcome | null> => {
       await this.lock(tx, message.wamid);
@@ -204,9 +208,8 @@ export class MetaWebhookService implements MetaWebhookPending {
       });
       const row = recorded[0];
       if (!row) return null;
-      const future = eventTiming(message.at, now) === 'FUTURE';
-      let result: EventOutcome = future ? 'FUTURE' : 'IGNORED';
-      if (!future && raw.type === 'text' && raw.text)
+      let result: EventOutcome = 'IGNORED';
+      if (raw.type === 'text' && raw.text)
         for (const handler of this.handlers.inboundHandlers()) {
           const { handled, afterCommit } = await handler(tx, message, now);
           if (handled) result = 'APPLIED';
@@ -228,5 +231,14 @@ export class MetaWebhookService implements MetaWebhookPending {
       errorType: error instanceof Error ? error.name : 'unknown',
       code: (error as { code?: unknown } | null)?.code,
     });
+  }
+}
+
+/** An inbound message stamped beyond the allowed skew: refused for now, so Meta retries it. */
+export class InboundFromTheFuture extends Error {
+  readonly code = 'WHATSAPP_INBOUND_FUTURE';
+  constructor() {
+    super('Inbound WhatsApp message from the future');
+    this.name = 'InboundFromTheFuture';
   }
 }
