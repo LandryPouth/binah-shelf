@@ -11,7 +11,7 @@ import type {
   StoreStatus,
 } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { TRANSLATION_SWITCH_ID } from '../src/translation/translation-switch.service.js';
+import { TRANSLATION_SWITCH_ID } from '../src/translation/public/index.js';
 import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: the shops and books it creates start with it and are deleted by it. */

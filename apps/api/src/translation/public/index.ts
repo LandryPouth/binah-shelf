@@ -7,7 +7,7 @@
  */
 export { ContentTranslation, NO_AUTHOR, readerLocale, shopAuthor, type ContentAuthor, type ContentEntry, type ReaderLocale } from '../content-translation.js';
 export { TranslationDesk, TOP_AUTHORS, type AuthorUsage, type TranslationOverview } from '../translation-desk.js';
-export { TRANSLATION_SWITCHED } from '../translation-switch.service.js';
+export { TRANSLATION_SWITCH_ID, TRANSLATION_SWITCHED } from '../translation-switch.service.js';
 export { ContentTranslationModule } from '../translation.module.js';
 export { LocalizedDto } from '../localized.dto.js';
 export { BOOK_SUMMARY, LISTING_DESCRIPTION, STORE_ABOUT, STORE_TAGLINE } from '../translation.config.js';
