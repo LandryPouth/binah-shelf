@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { E2E_DB_NAME, e2eDatabaseUrl, e2eDatabaseRefusal, resolveDbUrl } from "./e2e-env";
+import { E2E_DB_NAME, assertE2eDatabase, e2eDatabaseUrl, e2eDatabaseRefusal, resolveDbUrl } from "./e2e-env";
 
 const LOCAL = "postgresql://postgres:password@localhost:5433/binah";
 
@@ -67,5 +67,31 @@ describe("resolveDbUrl", () => {
 
   it("is undefined when neither has it", () => {
     expect(resolveDbUrl({}, "/nonexistent/.env")).toBeUndefined();
+  });
+});
+
+describe("assertE2eDatabase (end to end: resolve, rewrite, refuse)", () => {
+  it("rewrites the local dev URL to binah_e2e and accepts it", () => {
+    expect(new URL(assertE2eDatabase({ DATABASE_URL: LOCAL })).pathname).toBe(`/${E2E_DB_NAME}`);
+  });
+
+  it("rewrites a local binah_test URL to binah_e2e: the Jest database is never the target", () => {
+    const url = assertE2eDatabase({ DATABASE_URL: "postgresql://postgres:password@127.0.0.1:5433/binah_test" });
+    expect(new URL(url).pathname).toBe(`/${E2E_DB_NAME}`);
+    expect(new URL(url).hostname).toBe("127.0.0.1");
+  });
+
+  it("still refuses a hosted database after the rewrite, without printing the password", () => {
+    const run = () => assertE2eDatabase({ DATABASE_URL: "postgresql://owner:s3cret@db.example.com:5432/binah" });
+    expect(run).toThrow(/db\.example\.com.*hôte non local/);
+    try {
+      run();
+    } catch (error) {
+      expect(String(error)).not.toContain("s3cret");
+    }
+  });
+
+  it("refuses a host smuggled through ?host= after the rewrite", () => {
+    expect(() => assertE2eDatabase({ DATABASE_URL: "postgresql://u:p@localhost/binah?host=db.example.com" })).toThrow(/Suite E2E refusée/);
   });
 });

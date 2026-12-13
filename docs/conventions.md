@@ -110,7 +110,10 @@ where it is shown or sent, never stored.
   1440×900, in `fr` (journeys 1–3) and `en` (journey 1). Its own database `binah_e2e` on the local
   server, never `binah` nor `binah_test`: the guard (`fixtures/e2e-env.ts`) refuses any other
   database, and any host that is not local, before a write. The database is created if missing,
-  migrated and seeded, never dropped; each run brings its own order and shop application.
+  migrated and seeded, never dropped; each run brings its own accounts, orders and shop application,
+  so `binah_e2e` grows a little each run (drop it by hand when wanted). One run at a time: two runs
+  share Page 237, and a `pnpm dev` already running in `apps/web` holds Next's dev lock (the run
+  fails at start). The API is built to `apps/api/dist-e2e`, so a dev server watching `dist/` is left alone.
 - Test file naming:
 - Fixture strategy:
 - Commands:

@@ -55,10 +55,19 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
   await page.getByRole("button", { name: new RegExp(`^${escape(m("cart.add"))}`) }).first().click();
   await expect(page.getByText(m("cart.added"))).toBeVisible();
 
-  // The add refreshes the page's data; a navigation started meanwhile can be aborted (ERR_ABORTED).
-  await expect(async () => {
-    await page.goto(`/${locale}/cart`);
-  }).toPass({ timeout: 30_000 });
+  // The reader's own way in: the cart link of the header (desktop) or of the tab bar (phone). The add
+  // refreshes the page's data first; a click during that refresh can be dropped by the router, so
+  // the page settles, and a dropped navigation is clicked once more, never more.
+  await page.waitForLoadState("networkidle");
+  const cartLink = page.locator(`a[href$="/${locale}/cart"], a[href="/cart"]`).filter({ visible: true }).first();
+  await cartLink.click();
+  const onCart = new RegExp(`/${locale}/cart(\\?|$)`);
+  try {
+    await page.waitForURL(onCart, { timeout: 15_000 });
+  } catch {
+    await cartLink.click();
+    await page.waitForURL(onCart);
+  }
   await expect(page.getByText(BOOK.title).first()).toBeVisible();
   // « Passer la commande » in the summary; the phone's bottom bar says « Commander ».
   const order = new RegExp(`^(${escape(m("cart.order"))}|${escape(m("cart.barOrder"))})$`);

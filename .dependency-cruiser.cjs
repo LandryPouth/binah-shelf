@@ -347,6 +347,6 @@ module.exports = {
     // walked: its internals are not ours to lint.
     doNotFollow: { path: '(^|/)(node_modules|generated)/' },
     tsPreCompilationDeps: true,
-    exclude: { path: '^(apps|packages)/[^/]+/(dist|\\.next)/' },
+    exclude: { path: '^(apps|packages)/[^/]+/(dist|dist-e2e|\\.next)/' },
   },
 };

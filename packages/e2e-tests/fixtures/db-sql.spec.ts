@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { pendingShopSql, sqlString, topUpStockSql } from "./db-sql";
+import { describe, expect, it, vi } from "vitest";
+import { pendingShopSql, sqlString, topUpStockSql, withE2eDb } from "./db-sql";
 
 describe("sqlString", () => {
   it("doubles single quotes", () => {
@@ -34,5 +34,21 @@ describe("pendingShopSql", () => {
     expect(sql).not.toContain("'APPROVED'");
     expect(sql).toContain("'e2e.applicant@binah.local'");
     expect(sql).toContain("'e2e-1'");
+  });
+});
+
+describe("withE2eDb", () => {
+  // Port 1 on loopback: if the guard let these through, the connection attempt would fail with
+  // ECONNREFUSED instead of the refusal; the callback must never run either way.
+  it("refuses binah_test before connecting", async () => {
+    const fn = vi.fn();
+    await expect(withE2eDb("postgresql://u:p@127.0.0.1:1/binah_test", fn)).rejects.toThrow(/Suite E2E refusée.*binah_test/);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hosted database before connecting", async () => {
+    const fn = vi.fn();
+    await expect(withE2eDb("postgresql://u:p@db.example.com:1/binah_e2e", fn)).rejects.toThrow(/hôte non local/);
+    expect(fn).not.toHaveBeenCalled();
   });
 });

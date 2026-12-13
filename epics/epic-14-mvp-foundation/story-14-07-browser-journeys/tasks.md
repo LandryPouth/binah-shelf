@@ -15,8 +15,8 @@
 
 ## Validation
 
-- [x] Typecheck, lint, unit tests green via `flock … heavy`
-- [ ] Local E2E run green under `flock … heavy`; workflow dispatched once
+- [x] Typecheck, lint, unit tests green via `heavy`
+- [ ] Local E2E run green under `heavy`; workflow dispatched once
 
 ## Human to-do
 

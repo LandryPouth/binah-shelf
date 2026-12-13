@@ -6,7 +6,9 @@ import { ports, urls } from "./fixtures/test-data";
  * The browser journeys (story 14-07). `prepare-e2e-db.ts` has already refused a non-local
  * database and migrated `binah_e2e`; this config refuses again (the URL is read at load time) and
  * hands it to the API server it starts. Neither server reuses one already running: a dev server
- * would be connected to the dev database.
+ * would be connected to the dev database. One run at a time (through `heavy`): two runs share
+ * binah_e2e and Page 237, and the web server takes `apps/web`'s Next dev lock, so a `pnpm dev`
+ * already running in `apps/web` makes the run fail at start (no data at risk).
  */
 const databaseUrl = assertE2eDatabase();
 const webOrigins = `${urls.web},http://localhost:${ports.web}`;
@@ -20,7 +22,9 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
   workers: 1,
+  // One retry in CI to collect a trace, but a journey that only passes on its retry still fails the job.
   retries: ci ? 1 : 0,
+  failOnFlakyTests: ci,
   // Next compiles each route on its first visit in dev: the first journey pays for it.
   timeout: 120_000,
   expect: { timeout: 30_000 },
@@ -41,7 +45,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "pnpm exec tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/main.js",
+      // Built to its own folder: a `pnpm dev` watching `dist/` is never rewritten (and restarted) by a run.
+      command: "pnpm exec tsc -p tsconfig.build.json --outDir dist-e2e && node --env-file-if-exists=.env dist-e2e/main.js",
       cwd: API_DIR,
       url: `${urls.api}/v1/health`,
       reuseExistingServer: false,
