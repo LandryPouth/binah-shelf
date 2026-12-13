@@ -282,6 +282,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
             priceXaf={readPrice(values.price)}
             shopName={shopName}
             photoUrl={photos.main ?? (coverKept ? cover.url : null)}
+            photoIsCover={!photos.main && coverKept}
           />
         </aside>
       </div>

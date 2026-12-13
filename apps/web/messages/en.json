@@ -1711,6 +1711,7 @@
     "draft": "Keep as a draft",
     "sending": "Sending…",
     "preview": {
+      "cover": "Edition cover",
       "title": "What readers will see",
       "placeholder": "Your book",
       "generated": "Generated cover",

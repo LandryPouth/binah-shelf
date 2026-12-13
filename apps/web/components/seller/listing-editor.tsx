@@ -271,7 +271,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
           </div>
         </form>
         <aside aria-label={tForm("preview.title")} className="wide:sticky wide:top-28">
-          <ListingPreview edition={previewOf(book.values)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main ?? (coverKept ? cover.url : null)} />
+          <ListingPreview edition={previewOf(book.values)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main ?? (coverKept ? cover.url : null)} photoIsCover={!photos.main && coverKept} />
         </aside>
       </div>
 

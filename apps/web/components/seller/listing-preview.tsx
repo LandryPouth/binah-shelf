@@ -20,6 +20,7 @@ export function ListingPreview({
   priceXaf,
   shopName,
   photoUrl = null,
+  photoIsCover = false,
 }: {
   edition: SellerEdition | null;
   condition: BookCondition | null;
@@ -27,6 +28,8 @@ export function ListingPreview({
   shopName: string;
   /** The main photo's local preview, once the seller picked one. */
   photoUrl?: string | null;
+  /** `photoUrl` is the edition's cover the seller keeps (story 15-01): no photo of the copy, so no tag says so. */
+  photoIsCover?: boolean;
 }) {
   const format = useFormat();
   const t = useTranslations("listingForm.preview");
@@ -41,12 +44,14 @@ export function ListingPreview({
           <BookCover
             title={title}
             author={edition?.author ?? ""}
-            photo={photoUrl ? { src: photoUrl, alt: t("photo") } : undefined}
+            photo={photoUrl ? { src: photoUrl, alt: photoIsCover ? t("cover") : t("photo") } : undefined}
             className={edition || photoUrl ? "w-full" : "w-full opacity-60"}
           />
-          <span className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark wide:inline-block">
-            {photoUrl ? t("photo") : t("generated")}
-          </span>
+          {photoIsCover ? null : (
+            <span data-slot="preview-tag" className="absolute bottom-2 left-2 hidden rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark wide:inline-block">
+              {photoUrl ? t("photo") : t("generated")}
+            </span>
+          )}
         </div>
         <div className="min-w-0 wide:mt-3">
           <p className={edition ? "truncate font-serif text-lg leading-tight text-ink" : "truncate font-serif text-lg leading-tight text-muted"}>{title}</p>

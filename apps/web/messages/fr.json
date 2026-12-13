@@ -1563,6 +1563,7 @@
     "draft": "Garder en brouillon",
     "sending": "Envoi…",
     "preview": {
+      "cover": "Couverture de l'édition",
       "title": "Ce que verront les lecteurs",
       "placeholder": "Votre livre",
       "generated": "Couverture générée",

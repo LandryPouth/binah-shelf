@@ -405,9 +405,10 @@ describe("the edition's cover in the form (story 15-01)", () => {
     const box = screen.getByRole("checkbox", { name: "Utiliser cette couverture" });
     expect(box).toBeChecked();
     expect(screen.getByText("Ajoutez des photos de votre exemplaire")).toBeInTheDocument();
-    // The preview shows the cover while there is no photo.
+    // The preview shows the cover while there is no photo, named as the cover: no « Photo de l'exemplaire » tag.
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
-    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", COVER_URL);
+    expect(within(preview).getByRole("img", { name: "Couverture de l'édition" })).toHaveAttribute("src", COVER_URL);
+    expect(preview.querySelector('[data-slot="preview-tag"]')).toBeNull();
 
     // Unchecked: no picture, the rule is said and nothing is sent.
     await user.click(box);
