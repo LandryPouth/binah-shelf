@@ -101,3 +101,11 @@ Revert the merge, then run the rollback file in one transaction. It drops `Whats
 - [x] P3 rollback drops opt-outs — fix: `COPY "WhatsAppOptOut" TO …` in the down file / runbook. — **fixed**: `\copy` out/in in the down file's runbook header.
 - [x] P3 WhatsAppOptOut kept indefinitely, survives deletion — fix: state it in the privacy note / RULES. — **fixed**: Decisions (privacy) + schema comment.
 - [x] P3 .dependency-cruiser.cjs — `test/notifications[a-z-]*` wildcard — fix: list the two files. — **fixed**.
+
+### Round 2 — PASS (tests/spec; 0 P1)
+- [ ] P2 apps/api/src/meta-webhook/meta-webhook.service.ts:207-215 — an inbound STOP stamped in the future (> EVENT_MAX_SKEW_MS) is committed as FUTURE, answered 200, never applied: lost for good — fix: for inbound messages keep no FUTURE row (clamp `at` to now and process, or throw → 503 so Meta retries); e2e: STOP at now+10 min still turns messages off (or 503 and no row)
+- [ ] P3 notifications.service.ts:186-187 — a STOP committed between the opt-out check and `sender.send` lets one message through — fix: re-check inside `settle`, or record the window in Decisions
+- [ ] P3 meta-webhook/schema.ts:50 — `from` accepts a leading 0, the table CHECK refuses it: 503 on every retry for 36 h + Sentry noise — fix: `^[1-9][0-9]{5,14}$` in INBOUND (invalid → 200)
+- [ ] P3 prisma/rollbacks/20261213190000_shared_meta_webhook.down.sql header — say that inbound messages (STOP) are dropped while reverted, and reload via a temp table + `INSERT … ON CONFLICT DO NOTHING`
+- [ ] P3 meta-webhook.service.ts:209 — only text STOP counts, a quick-reply button STOP is ignored — fix: record in Decisions (no button template today)
+- [ ] P3 tasks.md Validation — verify evidence predates 6ab6e8a7/bd8c16e3 — fix: re-run the closing verify
