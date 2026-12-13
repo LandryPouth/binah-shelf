@@ -17,6 +17,7 @@ import { EditionLabel } from "@/components/catalog/edition-label";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { BookCard } from "@/components/catalog/book-card";
+import { BookTitles } from "@/components/catalog/book-titles";
 import { SectionHead } from "@/components/home/section-head";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -82,15 +83,16 @@ export default async function BookPage({ params, searchParams }: Props) {
   const book = await bookOf(slug, localeOf(locale));
   if (!book) notFound();
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
-  const user = book.offers.length ? await getSessionUser() : null;
-  const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
+  // An admin sees « Retirer ce titre » under the book's other titles (story 15-03).
+  const user = book.offers.length || book.otherTitles.length ? await getSessionUser() : null;
+  const kept = user && book.offers.length ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
-  const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
+  const inCart = user && book.offers.length ? await readCartListingIds(await visitorApi()) : new Set<string>();
   return (
     <>
       {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
-      <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)))} />
-      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />
+      <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)), (other) => localeUrl(bookHref(other), localeOf(locale)))} />
+      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={user?.role === "ADMIN"} />
     </>
   );
 }
@@ -98,7 +100,7 @@ export default async function BookPage({ params, searchParams }: Props) {
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
 type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
 
-function BookView({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked: string | null; hearts: Hearts; admin: boolean }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const languageName = useLanguageName();
@@ -143,6 +145,7 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
             {book.title}
           </h1>
           <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
+          <BookTitles titles={book.otherTitles} admin={admin} />
           {cheapest ? <OffersCount book={book} className="mt-3 desktop:mt-4.5" /> : null}
 
           {book.summary ? (

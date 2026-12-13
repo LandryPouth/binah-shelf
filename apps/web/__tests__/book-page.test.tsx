@@ -748,4 +748,38 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
     });
   });
+
+  describe("other titles (story 15-03)", () => {
+    const titles = [
+      { id: id(901), title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true },
+      { id: id(902), title: "Der Boy", language: "de", linkedSlug: null, fullWeight: false },
+    ];
+
+    it("lists each title in the reader's words, a link to the linked book on sale, nothing to remove for a reader", async () => {
+      await renderPage({ ...book, otherTitles: titles });
+      const list = screen.getByRole("list", { name: "Autres titres du livre" });
+      const lines = within(list).getAllByRole("listitem");
+      expect(lines.map((line) => line.textContent)).toEqual(["Paru en anglais sous le titre Houseboy", "Paru en allemand sous le titre Der Boy"]);
+      expect(within(lines[0]!).getByRole("link", { name: "Houseboy" })).toHaveAttribute("href", "/books/houseboy");
+      expect(within(lines[1]!).queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Retirer ce titre" })).toBeNull();
+    });
+
+    it("an admin removes a title after confirming: DELETE, then the page is read again", async () => {
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await renderPage({ ...book, otherTitles: titles.slice(0, 1) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
+      expect(screen.getByText("Retirer « Houseboy » ?")).toBeInTheDocument();
+      const dialog = screen.getByRole("alertdialog");
+      await userEvent.setup().click(within(dialog).getByRole("button", { name: "Retirer ce titre" }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Titre retiré."));
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/title-aliases/${id(901)}`, expect.objectContaining({ method: "DELETE" }));
+    });
+
+    it("no other title: no list", async () => {
+      await renderPage(book);
+      expect(screen.queryByRole("list", { name: "Autres titres du livre" })).toBeNull();
+    });
+  });
 });

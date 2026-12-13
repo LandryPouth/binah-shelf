@@ -4852,9 +4852,9 @@
         ]
       }
     },
-    "/v1/seller/books/{id}/title-suggestions": {
+    "/v1/seller/editions/{id}/title-suggestions": {
       "get": {
-        "operationId": "SellerBooksController_suggestions",
+        "operationId": "SellerEditionTitlesController_suggestions",
         "parameters": [
           {
             "name": "id",
@@ -4877,7 +4877,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Empty for an unknown book",
+            "description": "Empty for an unknown edition",
             "content": {
               "application/json": {
                 "schema": {

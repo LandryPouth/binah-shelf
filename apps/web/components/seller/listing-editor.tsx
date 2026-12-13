@@ -18,7 +18,9 @@ import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
-import { ClearBook, previewOf, Section, useBookState } from "./listing-form";
+import { ClearBook, previewOf, Section, useBookState, useOtherTitleState } from "./listing-form";
+import { OtherTitleField } from "./other-title-field";
+import { checkOtherTitle, otherTitleBody, otherTitleValuesOf, sameOtherTitle } from "@/lib/other-title";
 
 type Busy = "save" | "publish" | "withdraw" | "remove";
 
@@ -43,6 +45,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   const actions = actionsOf(listing);
   const [saved] = useState(() => bookValuesOf(listing));
   const book = useBookState(saved, listing.edition.id);
+  const other = useOtherTitleState(otherTitleValuesOf(listing.otherTitle));
   const [values, setValues] = useState<CopyValues>(() => valuesOf(listing));
   const [errors, setErrors] = useState<CopyErrors>({});
   // A server refusal's sentence per field, in the page's language (story 12-02): shown while its error stands.
@@ -78,6 +81,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     setServerTexts(copyRefusalTexts(outcome.refusals, (refusal) => validationText(tAll, refusal)));
     book.setErrors(outcome.book ?? {});
     book.setIsbnOther(outcome.isbnOther ?? null);
+    other.setError(outcome.otherTitle);
     setFormError(outcome.form ?? null);
     setAttempt((n) => n + 1);
     // « La page est à jour » : the copy's state and buttons are read again (a copy whose stock was corrected loses « Supprimer », story 05-01).
@@ -89,7 +93,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const savedCopy = valuesOf(listing);
     const changed = (Object.keys(savedCopy) as Array<keyof CopyValues>).some((field) => values[field] !== savedCopy[field]);
     const photoIds = listing.photos.map((photo) => photo.id);
-    return changed || !sameBook(book.values, saved) || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
+    return changed || !sameBook(book.values, saved) || !sameOtherTitle(other.values, listing.otherTitle, book.values.language) || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
   }
 
   function done(message: string) {
@@ -104,16 +108,20 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const photoError = checkPhotos(publish || actions.withdraw, photos, photosAvailable);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
-    if (Object.keys(found).length || Object.keys(bookFound).length) {
+    const otherFound = checkOtherTitle(other.values, book.values.language, book.values.title);
+    if (Object.keys(found).length || Object.keys(bookFound).length || otherFound) {
       setErrors(found);
       setServerTexts({});
       book.setErrors(bookFound);
+      other.setError(otherFound);
       setAttempt((n) => n + 1);
       return false;
     }
     // « Le livre » goes when it changed.
     const changedBook = !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
-    const outcome = await saveListing(listing, changedBook, values, photos.ids);
+    // The other title goes when it changed, or with a book that changed (the API lets the old book's go): null takes it away (story 15-03).
+    const otherTitle = changedBook || !sameOtherTitle(other.values, listing.otherTitle, book.values.language) ? otherTitleBody(other.values, book.values.language) : undefined;
+    const outcome = await saveListing(listing, changedBook, values, photos.ids, fetch, otherTitle);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
   }
@@ -177,6 +185,17 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
               onChange={book.change}
               onPick={book.pick}
               onNotApproved={() => setFormError("notApproved")}
+              afterTitle={
+                <OtherTitleField
+                  id={`${id}-other-title`}
+                  values={other.values}
+                  bookLanguage={book.values.language}
+                  editionId={sameBook(book.values, saved) ? listing.edition.id : book.fromEditionId}
+                  error={other.error}
+                  attempt={attempt}
+                  onChange={other.change}
+                />
+              }
             />
           </Section>
           <Section number="02" title={tForm("copy.title")}>

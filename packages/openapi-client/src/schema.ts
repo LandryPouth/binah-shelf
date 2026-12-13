@@ -1120,14 +1120,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/seller/books/{id}/title-suggestions": {
+    "/v1/seller/editions/{id}/title-suggestions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["SellerBooksController_suggestions"];
+        get: operations["SellerEditionTitlesController_suggestions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7632,7 +7632,7 @@ export interface operations {
             };
         };
     };
-    SellerBooksController_suggestions: {
+    SellerEditionTitlesController_suggestions: {
         parameters: {
             query: {
                 /** @description The language of the other title, ISO 639-1 */
@@ -7646,7 +7646,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Empty for an unknown book */
+            /** @description Empty for an unknown edition */
             200: {
                 headers: {
                     [name: string]: unknown;

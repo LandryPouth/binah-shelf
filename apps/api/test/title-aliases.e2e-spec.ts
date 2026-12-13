@@ -153,13 +153,16 @@ describe('a book found by its title in another language (story 15-03)', () => {
     await onSale('house-s', `Houseboy ${TOKEN} cat`, 'en');
     await onSale('other-author', `Houseboy ${TOKEN} autre`, 'en', `Quelqu’un d’autre ${TOKEN}`);
 
-    const res = await http().get(`/v1/seller/books/${vie.id}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
+    // The form knows the edition a suggestion filled (or the copy's), not the book.
+    const res = await http().get(`/v1/seller/editions/${vie.editionId}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
     expect(res.body.items).toEqual([
       { title: `Houseboy ${TOKEN} ol`, language: 'en', kind: 'ALIAS' },
       { title: `Houseboy ${TOKEN} cat`, language: 'en', kind: 'CATALOGUE' },
     ]);
     const reader = await account('suggest-reader');
-    await http().get(`/v1/seller/books/${vie.id}/title-suggestions`).query({ language: 'en' }).set('Cookie', reader.cookie).expect(403);
+    await http().get(`/v1/seller/editions/${vie.editionId}/title-suggestions`).query({ language: 'en' }).set('Cookie', reader.cookie).expect(403);
+    const unknown = await http().get(`/v1/seller/editions/${randomUUID()}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
+    expect(unknown.body.items).toEqual([]);
   });
 
   it('3. a title and an author that match link two books both ways, never a title alone', async () => {

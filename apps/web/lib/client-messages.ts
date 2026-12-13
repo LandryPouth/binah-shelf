@@ -11,9 +11,9 @@ export const CLIENT_NAMESPACES = {
    * suggestions and recent searches its phone drawer shows before typing), the offline pill,
    * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
    * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01);
-   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04).
+   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04); the other title a live search row matched, its book page line and the admin's « Retirer ce titre » (story 15-03).
    */
-  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
@@ -58,7 +58,7 @@ export const CLIENT_NAMESPACES = {
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
    * contact-details warnings under the description (story 14-02).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation"],
+  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "titleAlias.languages"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);

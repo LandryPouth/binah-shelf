@@ -3,6 +3,7 @@ import { EmptyState, fullPageHeight } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/locale";
 import { SearchListings } from "@/components/catalog/search-listings";
 import { SearchError } from "@/components/catalog/search-error";
 import { RayonChips } from "@/components/search/rayon-chips";
@@ -15,6 +16,7 @@ import {
   hasSearchFilter,
   lastSearchPage,
   readSearchAddress,
+  type PageLanguage,
   type SearchAddress,
   searchAddressHref,
   searchListings,
@@ -25,7 +27,10 @@ import { SearchIdle } from "./idle";
 import type { Metadata } from "next";
 import { pageAlternates } from "@/lib/seo";
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+type Props = { params?: Promise<{ locale?: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+/** The page's language, sent to the search (story 15-03): at an equal match, its books first. */
+const pageLanguage = (locale: string | undefined): PageLanguage => (isLocale(locale) ? locale : DEFAULT_LOCALE);
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
@@ -34,7 +39,7 @@ export function generateMetadata(): Promise<Metadata> {
   return pageAlternates(routes.search);
 }
 
-export default async function SearchPage({ searchParams }: Props) {
+export default async function SearchPage({ params: route, searchParams }: Props) {
   const params = await searchParams;
   // The API's bounds (`INVALID_QUERY`, `INVALID_FILTER`, page cap), shared: out of them, a value
   // is dropped; with neither words nor a filter left, the page stays the search's start.
@@ -44,7 +49,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   let results: SearchResults;
   try {
-    results = await searchListings(address.q, page, await visitorApi(), { filters: address });
+    results = await searchListings(address.q, page, await visitorApi(), { filters: address, lang: pageLanguage((await route)?.locale) });
   } catch {
     return <SearchError />;
   }

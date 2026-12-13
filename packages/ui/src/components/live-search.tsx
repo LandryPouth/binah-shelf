@@ -53,6 +53,8 @@ export type LiveSearchBook = {
   author: string;
   /** « Mongo Beti · 3 boutiques ». */
   byline: string;
+  /** The other title the words matched (story 15-03), « *Houseboy* (anglais) », under the book's own. */
+  matched?: ReactNode;
   /** « 2 000 F », the book's lowest price. */
   price: string;
   /** « dès », before the price when several shops have the book (story 04-10). */
@@ -477,6 +479,7 @@ function Results({
             </span>
             <span className="min-w-0 flex-1">
               <b className="block truncate font-serif text-[17px] leading-tight font-normal">{book.title}</b>
+              {book.matched ? <span className="block truncate text-[13px] text-ink-2">{book.matched}</span> : null}
               <span className="block truncate text-[13px] text-muted">{book.byline}</span>
             </span>
             <span className="shrink-0 text-right text-[13px] whitespace-nowrap text-ink-2">
