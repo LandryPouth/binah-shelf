@@ -36,6 +36,7 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     deletable: state === "DRAFT",
     book: { slug: `livre-${n}`, title: `Livre ${state}`, author: "Mongo Beti", language: "fr", rayon: "ROMANS" },
     edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Clé", format: "POCHE", publishedYear: 1971, isbn: null, pages: 180 },
+    useEditionCover: false,
     photos: [{ id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }],
     ...extra,
   };

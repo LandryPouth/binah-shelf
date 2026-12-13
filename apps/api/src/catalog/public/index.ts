@@ -23,4 +23,4 @@ export { hasStock } from '../in-stock-copies.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
-export { type CoverAnswer, EditionCovers, editionCoverFound, isbn13OnlyOf } from '../covers/edition-covers.service.js';
+export { type CoverAnswer, EditionCovers, editionCoverFound, isbn13OnlyOf, isbnInvalid } from '../covers/edition-covers.service.js';

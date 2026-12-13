@@ -3,6 +3,7 @@ import { ImageHostUnavailable } from '../common/images/cloudinary-client.js';
 import type { ImageHost } from '../common/images/image-host.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PHOTOS_MAX } from './listing-rules.js';
 
 /**
  * How long a ready upload may wait for its listing (story 04-03): the daily cleanup destroys
@@ -15,6 +16,23 @@ export const ATTACH_WITHIN_MS = UPLOAD_TTL_MS - 60 * 60 * 1000;
 
 export const photoRequired = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_REQUIRED', 'Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.');
+const picturesTooMany = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', `${PHOTOS_MAX} photos au plus, couverture comprise.`, [
+    { field: 'photoUploadIds', rules: ['picturesWithCover'], limits: { max: PHOTOS_MAX } },
+  ]);
+
+/**
+ * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
+ * edition's cover when the seller keeps it and it is FOUND (`coverKept`), at most `PHOTOS_MAX` in
+ * all (400 `VALIDATION_FAILED` on `photoUploadIds`, rule `picturesWithCover`), and at least one to
+ * publish (400 `PHOTO_REQUIRED`). A draft may have none.
+ */
+export function checkPictures(publish: boolean, photos: number, coverKept: boolean): void {
+  const total = photos + (coverKept ? 1 : 0);
+  if (total > PHOTOS_MAX) throw picturesTooMany();
+  if (publish && total === 0) throw photoRequired();
+}
+
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 

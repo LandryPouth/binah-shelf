@@ -4666,6 +4666,65 @@
         ]
       }
     },
+    "/v1/seller/editions/cover": {
+      "get": {
+        "operationId": "SellerEditionsController_cover",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-13 with a valid check digit (hyphens and spaces allowed); an ISBN-10 is refused",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (20 a minute), copied once to Cloudinary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionCoverDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/editions": {
       "get": {
         "operationId": "SellerEditionsController_find",
@@ -5075,6 +5134,59 @@
         },
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/v1/admin/editions/{id}/cover": {
+      "delete": {
+        "operationId": "EditionCoversController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EDITION_NOT_FOUND: unknown, or an edition without ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -10530,12 +10642,16 @@
           },
           "photoUploadIds": {
             "maxItems": 6,
-            "description": "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07)",
+            "description": "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6)",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out"
           },
           "publish": {
             "type": "boolean",
@@ -10882,6 +10998,10 @@
             "items": {
               "$ref": "#/components/schemas/MyListingPhotoDto"
             }
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover"
           }
         },
         "required": [
@@ -10901,7 +11021,8 @@
           "deletable",
           "book",
           "edition",
-          "photos"
+          "photos",
+          "useEditionCover"
         ]
       },
       "MyListingsDto": {
@@ -10969,8 +11090,43 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out"
           }
         }
+      },
+      "EditionCoverStatus": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+      },
+      "EditionCoverDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+          }
+        },
+        "required": [
+          "status",
+          "url"
+        ]
       },
       "SellerEditionDto": {
         "type": "object",

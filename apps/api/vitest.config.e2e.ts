@@ -57,6 +57,9 @@ export default defineConfig({
       CLOUDINARY_API_KEY: 'test-only-key',
       CLOUDINARY_API_SECRET: 'test-only-cloudinary-secret',
       CLOUDINARY_LISTING_PRESET: 'binah_test_listings',
+      // Never Open Library from a test, even with OPEN_LIBRARY_CONTACT in apps/api/.env (story 15-01): the
+      // source has no network under NODE_ENV=test, and cover tests replace it with a fake.
+      OPEN_LIBRARY_CONTACT: '',
       CLOUDINARY_FOLDER: 'binah-test',
     },
     fileParallelism: false,
