@@ -1,6 +1,6 @@
 import { Controller, Delete, HttpCode, HttpStatus, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiNoContentResponse, ApiNotFoundResponse, ApiTags } from '@nestjs/swagger';
-import { EditionCovers } from '../catalog/public/index.js';
+import { EditionCovers } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 

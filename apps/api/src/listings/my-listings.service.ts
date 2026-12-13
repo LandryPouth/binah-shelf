@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { editionCoverFound, editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
+import { editionCoverFound } from './covers/edition-covers.service.js';
+import { editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -176,7 +177,8 @@ export class MyListingsService {
       // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
       const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
       const editionId = (data.editionId as string | undefined) ?? current.editionId;
-      checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)));
+      const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
+      checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
       if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
       return discarded;
@@ -204,7 +206,9 @@ export class MyListingsService {
   async publish(user: SessionUser, id: string): Promise<MyListingDto> {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
-      checkPictures(true, current.photos.length, current.useEditionCover && (await editionCoverFound(tx, current.editionId)));
+      // Publishing adds no picture: the cap is checked where pictures are added, never here (review P3).
+      const coverKept = current.useEditionCover && (await editionCoverFound(tx, current.editionId));
+      checkPictures(true, current.photos.length, coverKept, current.photos.length + (coverKept ? 1 : 0));
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     });

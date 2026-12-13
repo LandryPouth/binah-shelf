@@ -1,4 +1,4 @@
-import { isbn13Of } from '../isbn.js';
+import { isbn13Of } from '../../catalog/public/index.js';
 import { imageFacts } from './image-facts.js';
 import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
 
@@ -11,6 +11,8 @@ const COVER_ID = /\/(\d{1,12})-L\.jpg$/;
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DEFAULT_TIMEOUT_MS = 8_000;
+/** The archive moves a file between its own servers: a few hops at most. */
+const MAX_HOPS = 3;
 
 export type OpenLibraryConfig = { contact: string | null; version: string };
 
@@ -34,30 +36,44 @@ export class OpenLibraryCovers extends CoverSource {
     this.configured = config.contact !== null;
   }
 
-  async find(isbn13: string): Promise<FoundCover | null> {
+  async find(isbn13: string, deadline?: AbortSignal): Promise<FoundCover | null> {
     if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
     if (!this.configured) return null;
-    const signal = AbortSignal.timeout(this.timeoutMs);
+    const own = AbortSignal.timeout(this.timeoutMs);
+    const signal = deadline ? AbortSignal.any([own, deadline]) : own;
     const headers = { 'user-agent': `BinahShelf/${this.config.version} (+${this.config.contact})` };
 
     const first = await this.call(`https://${COVERS_HOST}/b/isbn/${isbn13}-L.jpg?default=false`, { headers, signal, redirect: 'manual' });
-    if (first.status === 404 || first.status === 403) return null;
+    if (first.status === 404) return null;
+    // Open Library answers 403 past its 100 lookups per 5 minutes per IP: « try later », never « no cover ».
+    if (first.status === 403 || first.status === 429) throw new CoverSourceUnavailable(`HTTP ${first.status}`);
     if (first.status < 300 || first.status >= 400) throw new CoverSourceUnavailable(`HTTP ${first.status}`);
     const imageUrl = imageLocation(first.headers.get('location'));
     if (!imageUrl) return null;
     const sourceId = COVER_ID.exec(new URL(imageUrl).pathname)![1]!;
 
-    const image = await this.call(imageUrl, { headers, signal, redirect: 'follow' });
+    // Each hop is checked before it is asked: HTTPS, Open Library or the Internet Archive only.
+    let url = imageUrl;
+    let image: Response | null = null;
+    for (let hop = 0; hop <= MAX_HOPS; hop++) {
+      const res = await this.call(url, { headers, signal, redirect: 'manual' });
+      if (res.status < 300 || res.status >= 400) {
+        image = res;
+        break;
+      }
+      const next = imageLocation(resolved(res.headers.get('location'), url), false);
+      if (!next) return null;
+      url = next;
+    }
+    if (!image) return null;
     if (image.status === 404 || image.status === 403) return null;
     if (!image.ok) throw new CoverSourceUnavailable(`HTTP ${image.status}`);
-    // The archive moves the file to one of its own servers; nowhere else.
-    if (image.url && !imageLocation(image.url, false)) return null;
     if (!TYPES.has((image.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase())) return null;
     const bytes = await this.body(image);
     if (bytes === null || bytes.length < COVER_MIN_BYTES) return null;
     const facts = imageFacts(bytes);
     if (!facts || facts.width < COVER_MIN_WIDTH || facts.height < COVER_MIN_HEIGHT) return null;
-    return { imageUrl, sourceId, width: facts.width, height: facts.height };
+    return { imageUrl, sourceId, width: facts.width, height: facts.height, bytes, type: facts.type };
   }
 
   private async call(url: string, init: RequestInit): Promise<Response> {
@@ -68,16 +84,39 @@ export class OpenLibraryCovers extends CoverSource {
     }
   }
 
-  /** The body, or null past MAX_BYTES; a read cut by the timeout is unavailable. */
+  /** The body, read as a stream and dropped as soon as it passes MAX_BYTES (null); a read cut by the deadline is unavailable. */
   private async body(res: Response): Promise<Buffer | null> {
     const length = Number(res.headers.get('content-length'));
     if (Number.isFinite(length) && length > MAX_BYTES) return null;
+    if (!res.body) return Buffer.alloc(0);
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
     try {
-      const bytes = Buffer.from(await res.arrayBuffer());
-      return bytes.length > MAX_BYTES ? null : bytes;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          return null;
+        }
+        chunks.push(value);
+      }
     } catch {
       throw new CoverSourceUnavailable('timeout');
     }
+    return Buffer.concat(chunks);
+  }
+}
+
+/** A Location header made absolute against the URL that answered it. */
+function resolved(location: string | null, base: string): string | null {
+  if (!location) return null;
+  try {
+    return new URL(location, base).toString();
+  } catch {
+    return null;
   }
 }
 

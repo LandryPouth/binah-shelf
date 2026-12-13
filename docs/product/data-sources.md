@@ -17,8 +17,11 @@ seulement ; un titre n'est jamais traduit.
   Library » renvoie à l'édition sur openlibrary.org. Pas de mention sur les cartes (trop
   petites) : cette page en tient lieu.
 - **Limites d'usage** : chaque requête s'identifie (`User-Agent: BinahShelf/<version>
-  (+<contact>)`, contact dans `OPEN_LIBRARY_CONTACT`) ; 20 recherches par minute au plus pour
-  le processus ; une couverture trouvée est copiée une fois sur notre Cloudinary et n'est plus
+  (+<contact>)`, contact dans `OPEN_LIBRARY_CONTACT`) ; 15 recherches par minute au plus pour
+  le processus (75 par 5 minutes, sous la limite d'Open Library de 100 par 5 minutes et par IP) ;
+  plusieurs processus derrière une même IP (Render) peuvent la dépasser : Open Library répond
+  alors 403, compris comme « inconnu, réessayez », jamais « aucune couverture » ; chaque vendeur
+  a en plus sa propre limite (10 recherches par minute) ; une couverture trouvée est copiée une fois sur notre Cloudinary et n'est plus
   jamais redemandée ; « aucune couverture » est redemandée au plus tous les 30 jours. Sans
   contact configuré, aucune requête ne part.
 - **Retrait** : sur demande d'un éditeur, un admin retire la couverture depuis la page du livre

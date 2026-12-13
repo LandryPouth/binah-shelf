@@ -65,6 +65,10 @@ export class OfferDto {
   })
   photos: string[];
   @ApiProperty({
+    description: "Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » »",
+  })
+  coverIncluded: boolean;
+  @ApiProperty({
     type: LocalizedDto,
     nullable: true,
     description:

@@ -1563,6 +1563,8 @@ export interface components {
             quantity: number;
             /** @description The copy's pictures in order: its photos (story 04-03), the first its main one, then its edition's cover when its seller kept it (story 15-01), each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
             photos: string[];
+            /** @description Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » » */
+            coverIncluded: boolean;
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
@@ -1743,6 +1745,8 @@ export interface components {
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -1979,6 +1983,8 @@ export interface components {
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -7498,7 +7504,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (20 a minute), copied once to Cloudinary */
+            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7527,6 +7533,15 @@ export interface operations {
             };
             /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 cover lookups a minute for this account */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

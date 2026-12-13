@@ -23,7 +23,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com` on the API host (the run sets it in `.env.example` and the local `.env`)
+- [ ] (before: deploy) Set `OPEN_LIBRARY_CONTACT=contact@example.org` on the API host (the run sets it in `.env.example` and the local `.env`)
 - [ ] (later) A lawyer's opinion on showing edition covers: later, not blocking while the sources are free and open (owner, 13/12)
 
 ## Result

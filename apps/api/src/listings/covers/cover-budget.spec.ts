@@ -1,11 +1,11 @@
 import { COVER_LOOKUPS_PER_MINUTE, CoverBudget } from './cover-budget.js';
 
 describe('CoverBudget', () => {
-  it('allows 20 lookups a minute for the process, then refuses until the oldest is a minute old', () => {
+  it('allows 15 lookups a minute for the process, then refuses until the oldest is a minute old', () => {
     const budget = new CoverBudget();
     const t0 = Date.parse('2026-12-13T10:00:00Z');
-    expect(COVER_LOOKUPS_PER_MINUTE).toBe(20);
-    for (let i = 0; i < 20; i++) expect(budget.take(t0 + i * 1000)).toBe(true);
+    expect(COVER_LOOKUPS_PER_MINUTE).toBe(15);
+    for (let i = 0; i < 15; i++) expect(budget.take(t0 + i * 1000)).toBe(true);
     expect(budget.take(t0 + 30_000)).toBe(false);
     expect(budget.take(t0 + 59_999)).toBe(false);
     // The first lookup is now a minute old: one more.

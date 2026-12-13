@@ -4,9 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { CoverBudget } from '../src/catalog/covers/cover-budget.js';
-import { CoverSource, CoverSourceUnavailable, type FoundCover } from '../src/catalog/covers/cover-source.js';
-import { COVER_BUDGET } from '../src/catalog/covers/edition-covers.service.js';
+import { COVER_BUDGET, CoverBudget, CoverSource, CoverSourceUnavailable, type FoundCover, removedCovers } from '../src/listings/public/index.js';
 import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/common/images/cloudinary-client.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -55,12 +53,16 @@ class FakeCovers extends CoverSource {
   }
 }
 
-/** Cloudinary, played: what a remote upload stores (by the image's URL), what was destroyed. */
+/** The bytes the played source hands over for cover id `id` (what Cloudinary is sent: never a URL). */
+const coverBytes = (id: string) => Buffer.from(`cover:${id}`);
+
+/** Cloudinary, played: what an upload stores (by the bytes sent), what was destroyed. */
 class FakeCloudinary extends AssetStore {
-  uploads: Array<{ url: string; publicId: string; assetFolder: string }> = [];
+  uploads: Array<{ bytes: string; type: string; publicId: string; assetFolder: string }> = [];
   destroyed: string[] = [];
   reports = new Map<string, Partial<AssetReport>>();
   failing = false;
+  destroyFailing = false;
   assets = new Map<string, AssetReport>();
 
   read(publicId: string): Promise<AssetReport | null> {
@@ -68,14 +70,15 @@ class FakeCloudinary extends AssetStore {
   }
 
   destroy(publicId: string): Promise<void> {
+    if (this.destroyFailing) return Promise.reject(new ImageHostUnavailable(502));
     this.destroyed.push(publicId);
     return Promise.resolve();
   }
 
-  override uploadRemote(url: string, publicId: string, assetFolder: string): Promise<AssetReport> {
+  override uploadImage(bytes: Buffer, type: string, publicId: string, assetFolder: string): Promise<AssetReport> {
     if (this.failing) return Promise.reject(new ImageHostUnavailable(502));
-    this.uploads.push({ url, publicId, assetFolder });
-    return Promise.resolve({ publicId, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900, assetFolder, ...this.reports.get(url) });
+    this.uploads.push({ bytes: bytes.toString(), type, publicId, assetFolder });
+    return Promise.resolve({ publicId, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900, assetFolder, ...this.reports.get(bytes.toString()) });
   }
 
   /** A seller's photo, sent by the browser (story 04-03): stored, and Cloudinary's signed answer. */
@@ -125,6 +128,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
     ip = nextIp();
     source.configured = true;
     cloudinary.failing = false;
+    cloudinary.destroyFailing = false;
     budget.take = () => true;
   });
 
@@ -179,7 +183,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
   }
 
   /** The cover found for `isbn` at the source: a 600×900 JPEG, cover id `id`. */
-  const sourceHas = (isbn: string, id = '2137711') => source.answers.set(isbn, { imageUrl: ARCHIVE(id), sourceId: id, width: 600, height: 900 });
+  const sourceHas = (isbn: string, id = '2137711') => source.answers.set(isbn, { imageUrl: ARCHIVE(id), sourceId: id, width: 600, height: 900, bytes: coverBytes(id), type: 'jpeg' });
   const ask = (me: { cookie: string }, isbn: string) => http().get(`/v1/seller/editions/cover?isbn=${encodeURIComponent(isbn)}`).set('Cookie', me.cookie);
 
   it('criterion 1: a cover found is FOUND with its Cloudinary URL, kept with its provenance and size, and never looked up again', async () => {
@@ -189,7 +193,8 @@ describe('edition covers by ISBN (story 15-01)', () => {
     const res = await ask(me, `${isbn.slice(0, 3)}-${isbn.slice(3)}`).expect(200);
     expect(res.body).toEqual({ status: 'FOUND', url: coverUrl(isbn) });
     expect(JSON.stringify(res.body)).not.toContain('archive.org');
-    expect(cloudinary.uploads.at(-1)).toEqual({ url: ARCHIVE('2137711'), publicId: `${FOLDER}/covers/${isbn}`, assetFolder: `${FOLDER}/covers` });
+    // The bytes the source read and checked are sent, never its URL for Cloudinary to fetch again (review P3).
+    expect(cloudinary.uploads.at(-1)).toEqual({ bytes: 'cover:2137711', type: 'jpeg', publicId: `${FOLDER}/covers/${isbn}`, assetFolder: `${FOLDER}/covers` });
     expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({
       status: 'FOUND',
       source: 'OPEN_LIBRARY',
@@ -223,7 +228,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
     // Cloudinary's own report is checked again: a copy too small is destroyed and the answer is NONE.
     const small = newIsbn();
     sourceHas(small, '128');
-    cloudinary.reports.set(ARCHIVE('128'), { width: 128, height: 212 });
+    cloudinary.reports.set('cover:128', { width: 128, height: 212 });
     expect((await ask(me, small).expect(200)).body).toEqual({ status: 'NONE', url: null });
     expect(cloudinary.destroyed).toContain(`${FOLDER}/covers/${small}`);
     expect((await prisma.editionCover.findUniqueOrThrow({ where: { isbn: small } })).status).toBe('NONE');
@@ -436,6 +441,15 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect(photosOf(alone.id)).toEqual([coverUrl(isbn)]);
     expect(photosOf(two.id)).toEqual([sellerPhoto('p1'), sellerPhoto('p2'), coverUrl(isbn)]);
     expect(photosOf(notKept.id)).toEqual([sellerPhoto('p3')]);
+    // Review P2-4: the page knows the last picture is the edition's cover, never « Photo de l'exemplaire ».
+    const coverIncluded = (id: string) => page.offers.find((o: { listingId: string }) => o.listingId === id).coverIncluded;
+    expect([coverIncluded(alone.id), coverIncluded(two.id), coverIncluded(notKept.id)]).toEqual([true, true, false]);
+    // A copy's own picture in a list of copies: the kept cover alone is said to be the cover.
+    const copies = (await http().get('/v1/search/copies').query({ store: me.store.slug }).expect(200)).body.items as Array<{ listingId: string; photoUrl: string | null; photoIsCover: boolean }>;
+    const itemOf = (id: string) => copies.find((c) => c.listingId === id);
+    expect(itemOf(alone.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
+    expect(itemOf(two.id)).toMatchObject({ photoUrl: sellerPhoto('p1'), photoIsCover: false });
+    expect(itemOf(notKept.id)).toMatchObject({ photoUrl: sellerPhoto('p3'), photoIsCover: false });
     expect(page.picture).toBe(coverUrl(isbn));
     expect(page.coverCredit).toEqual({ editionId: book.editionId, openLibraryUrl: `https://openlibrary.org/isbn/${isbn}` });
 
@@ -445,7 +459,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
     const after = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
     expect(after.coverCredit).toBeNull();
     expect(after.picture).toBeNull();
-    expect(after.offers.find((o: { listingId: string }) => o.listingId === alone.id).photos).toEqual([]);
+    expect(after.offers.find((o: { listingId: string }) => o.listingId === alone.id)).toMatchObject({ photos: [], coverIncluded: false });
     expect(after.offers.find((o: { listingId: string }) => o.listingId === two.id).photos).toEqual([sellerPhoto('p1'), sellerPhoto('p2')]);
     // A book with no cover: the cheapest offer's photo, no credit.
     const plain = await work('page-sans', newIsbn());
@@ -461,6 +475,14 @@ describe('edition covers by ISBN (story 15-01)', () => {
     await ask(me, isbn).expect(200);
     const book = await work('retrait', isbn);
     const admin = await account('admin', 'ADMIN');
+    // Cloudinary refusing the destroy: 503, nothing changes, the admin can try again (review P2-5:
+    // never a takedown reported done while the image is still public).
+    cloudinary.destroyFailing = true;
+    const refused = await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', admin.cookie).expect(503);
+    expect(refused.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', publicId: `${FOLDER}/covers/${isbn}` });
+    expect(await prisma.auditEntry.count({ where: { subjectType: 'BookEdition', subjectId: book.editionId } })).toBe(0);
+    cloudinary.destroyFailing = false;
     // Only an admin.
     expect((await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', me.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
     await http().delete(`/v1/admin/editions/${book.editionId}/cover`).expect(401);
@@ -469,7 +491,10 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect(cloudinary.destroyed).toContain(`${FOLDER}/covers/${isbn}`);
     const entry = await prisma.auditEntry.findFirstOrThrow({ where: { subjectType: 'BookEdition', subjectId: book.editionId } });
     expect(entry).toMatchObject({ actorId: admin.id, action: 'EDITION_COVER_REMOVED', after: { status: 'REMOVED' } });
-    expect(entry.before).toMatchObject({ isbn, status: 'FOUND', sourceId: '2137711' });
+    // The journal names the Cloudinary asset destroyed (review P2-5).
+    expect(entry.before).toMatchObject({ isbn, status: 'FOUND', sourceId: '2137711', publicId: `${FOLDER}/covers/${isbn}` });
+    // An order bought with that cover draws the generated cover now (review P3): the URL is read as removed; a photo never is.
+    expect(await removedCovers(prisma, [coverUrl(isbn), sellerPhoto('commande'), null])).toEqual(new Set([coverUrl(isbn)]));
     // Never looked up again, even 31 days later.
     const asked = source.asked.length;
     await prisma.editionCover.update({ where: { isbn }, data: { checkedAt: new Date(Date.now() - 31 * 24 * 3600 * 1000) } });

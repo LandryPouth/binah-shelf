@@ -70,6 +70,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   condition: "GOOD",
   quantity: 2,
   photos: [],
+  coverIncluded: false,
   description: null,
   handover: PICKUP_ONLY,
   ...over,
@@ -375,7 +376,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const covered = { ...book, picture: COVER, coverCredit: { editionId: EDITION, openLibraryUrl: "https://openlibrary.org/isbn/9782490155111" } };
 
     it("the header shows the cover, credited « Couverture : Open Library » to openlibrary.org; the offers keep their own photos first", async () => {
-      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [...FEUILLETS.photos, COVER] }, ESSOS, PAGE] });
+      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [...FEUILLETS.photos, COVER], coverIncluded: true }, ESSOS, PAGE] });
       const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
       expect(within(stand).getByRole("img", { name: "Couverture de « Les Impatientes »" })).toHaveAttribute("src", COVER);
       const credit = screen.getByRole("link", { name: "Couverture : Open Library" });
@@ -386,6 +387,13 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(document.body).not.toHaveTextContent(/Photo de l'édition/);
       // A reader: no removal.
       expect(screen.queryByRole("button", { name: "Retirer cette couverture" })).not.toBeInTheDocument();
+    });
+
+    it("an offer whose only picture is the kept cover names it the book's cover, never the copy's photo (review P2-4)", async () => {
+      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [COVER], coverIncluded: true }, ESSOS, PAGE] });
+      const row = rows()[0]!;
+      expect(within(row).getByRole("img", { name: "Couverture de « Les Impatientes »" })).toHaveAttribute("src", COVER);
+      expect(within(row).queryByRole("img", { name: "Photo de l'exemplaire, publiée par Feuillets" })).not.toBeInTheDocument();
     });
 
     it("no cover: no credit, the cheapest offer's photo", async () => {

@@ -102,6 +102,10 @@ export class SearchItemDto {
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
+  @ApiProperty({
+    description: "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo",
+  })
+  photoIsCover: boolean;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 3000 }) priceXaf: number;
 }
 

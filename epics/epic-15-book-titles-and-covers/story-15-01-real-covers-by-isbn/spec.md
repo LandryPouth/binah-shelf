@@ -8,13 +8,13 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 ### Lookup: API, module `catalog`, adapter behind a port
 
-- Port `CoverSource.find(isbn13)` → `{ imageUrl, sourceId, width, height } | null`.
+- Port `CoverSource.find(isbn13, deadline?)` → `{ imageUrl, sourceId, width, height, bytes, type } | null` (review round 1: the bytes checked are what Cloudinary stores).
   - The adapter is `OpenLibraryCovers`.
   - Tests use a fake. No test reaches the network.
 - Open Library request: `https://covers.openlibrary.org/b/isbn/<isbn13>-L.jpg?default=false`.
   - Only an ISBN-13 that passes its check digit is ever sent, and the host is fixed: no URL comes from a user.
   - Identified User-Agent: `BinahShelf/<version> (+<OPEN_LIBRARY_CONTACT>)`.
-  - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`, the address the owner gave on 13/12: in `apps/api/.env.example`, in the local `.env` and in the API's config schema. It is sent to Open Library only, in the User-Agent.
+  - `OPEN_LIBRARY_CONTACT=contact@example.org`, the address the owner gave on 13/12: in `apps/api/.env.example`, in the local `.env` and in the API's config schema. It is sent to Open Library only, in the User-Agent.
   - Without `OPEN_LIBRARY_CONTACT`, the adapter answers `null` for everything, logs once at start-up, and calls nothing.
 - These count as « no cover »:
   - an answer 404 or 403;
@@ -135,6 +135,6 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 None left. Settled by the owner on 13/12:
 - no « Photo de l'édition » label on an offer that shows the edition's cover;
-- `OPEN_LIBRARY_CONTACT` is `landryp.dev@gmail.com`;
+- `OPEN_LIBRARY_CONTACT` is `contact@example.org`;
 - the cover counts in the 6 photos;
 - a lawyer's opinion comes later and does not block, as long as the sources are free and open.

@@ -123,6 +123,7 @@ export class BooksService {
         condition: o.condition as BookCondition,
         quantity: o.quantity,
         photos: photos.get(o.listingId) ?? [],
+        coverIncluded: o.keptCoverUrl !== null && allowedPhotoUrl(o.keptCoverUrl) !== null,
         description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),

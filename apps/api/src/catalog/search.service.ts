@@ -315,6 +315,7 @@ type CopyListRow = {
     createdMs: number;
     condition: SearchItemDto['condition'];
     photoUrl: string | null;
+    photoIsCover: boolean;
     bookSlug: string;
     title: string;
     author: string;
@@ -330,9 +331,15 @@ function toCopyItem(row: CopyListRow['items'][number]): SearchItemDto {
     book: { slug: row.bookSlug, title: row.title, author: row.author },
     store: { slug: row.storeSlug, name: row.storeName, district: row.district },
     condition: row.condition,
-    photoUrl: allowedPhotoUrl(row.photoUrl),
+    ...copyPicture(row),
     priceXaf: row.priceXaf,
   };
+}
+
+/** A copy's picture as a reader may see it, and whether it is its edition's cover (story 15-01, review P2-4). */
+export function copyPicture(row: { photoUrl: string | null; photoIsCover: boolean }): Pick<SearchItemDto, 'photoUrl' | 'photoIsCover'> {
+  const photoUrl = allowedPhotoUrl(row.photoUrl);
+  return { photoUrl, photoIsCover: photoUrl !== null && row.photoIsCover };
 }
 
 export function toCard(row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'photoIsCover' | 'shopsCount' | 'minPriceXaf'>): BookCardDto {
@@ -765,7 +772,7 @@ export class SearchService {
             SELECT json_agg(json_build_object(
                 'rank', p."rank", 'score', p."score", 'listingId', p."listingId", 'priceXaf', p."priceXaf",
                 'createdMs', (extract(epoch FROM p."createdAt") * 1000)::bigint, 'condition', d."condition",
-                'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
+                'photoUrl', d."photoUrl", 'photoIsCover', d."photoIsCover", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
                 'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
               ORDER BY ${pageOrder(sort, 'p.', COPY_KEYS)})
             FROM page p

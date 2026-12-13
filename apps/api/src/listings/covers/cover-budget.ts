@@ -1,8 +1,10 @@
 /**
- * At most this many cover lookups a minute for the API process (story 15-01): well under Open
- * Library's 100 per 5 minutes per IP. Past it, a lookup answers « unknown, try later ».
+ * At most this many cover lookups a minute for the API process (story 15-01): 75 per 5 minutes,
+ * under Open Library's 100 per 5 minutes per IP with room for a second process on the same
+ * address (review P2-1). Past it, a lookup answers « unknown, try later »; so does Open Library's
+ * own 403 when several processes share an IP anyway (never « no cover »).
  */
-export const COVER_LOOKUPS_PER_MINUTE = 20;
+export const COVER_LOOKUPS_PER_MINUTE = 15;
 const WINDOW_MS = 60_000;
 
 /** A sliding minute of the lookups taken; a refused one is not counted. One per process. */

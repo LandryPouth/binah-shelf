@@ -58,6 +58,7 @@ function copy(listingId: string, title: string, priceXaf: number) {
       store: { slug: "page-237", name: "Page 237", district: "Bastos" },
       condition: "NEW" as const,
       photoUrl: null,
+      photoIsCover: false,
       priceXaf,
       inStock: true,
       withdrawn: false,

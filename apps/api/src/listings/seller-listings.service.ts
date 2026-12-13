@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { editionCoverFound, type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
+import { editionCoverFound } from './covers/edition-covers.service.js';
+import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';

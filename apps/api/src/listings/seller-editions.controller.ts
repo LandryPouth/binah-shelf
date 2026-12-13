@@ -7,9 +7,12 @@ import {
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { EditionCovers, isbnInvalid, SellerEditionsDto } from '../catalog/public/index.js';
+import { SellerEditionsDto } from '../catalog/public/index.js';
+import { EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
+import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { NOT_APPROVED } from './seller-listings.controller.js';
 import { MyListingsService } from './my-listings.service.js';
@@ -37,14 +40,16 @@ export class SellerEditionsController {
   ) {}
 
   @Get('cover')
+  @PerUserLimit('perUserCoverLookup')
   @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-13 with a valid check digit (hyphens and spaces allowed); an ISBN-10 is refused' })
   @ApiOkResponse({
     type: EditionCoverDto,
     description:
-      '« Couverture de l\'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process\'s budget (20 a minute), copied once to Cloudinary',
+      '« Couverture de l\'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process\'s budget (15 a minute; 10 a minute per account), copied once to Cloudinary',
   })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 cover lookups a minute for this account' })
   async cover(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<EditionCoverDto> {
     await this.listings.shop(user);
     if (typeof isbn !== 'string' || isbn.length > 40) throw isbnInvalid();

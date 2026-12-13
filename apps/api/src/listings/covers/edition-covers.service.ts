@@ -5,12 +5,14 @@ import { ImageHostUnavailable } from '../../common/images/cloudinary-client.js';
 import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { isbn13Of } from '../isbn.js';
+import { isbn13Of } from '../../catalog/public/index.js';
 import { CoverBudget } from './cover-budget.js';
 import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
 
 /** A cover found NONE is looked up again after this long; FOUND and REMOVED never are. */
 export const COVER_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+/** The whole lookup, the source and the copy to Cloudinary together (the spec's 8 s). */
+export const COVER_LOOKUP_DEADLINE_MS = 8_000;
 /** Cloudinary's `format` of a cover kept: the three types the source checked. */
 const COVER_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
@@ -22,6 +24,8 @@ export const COVER_BUDGET = Symbol('COVER_BUDGET');
 
 export const isbnInvalid = () => new ApiError(HttpStatus.BAD_REQUEST, 'ISBN_INVALID', 'Cet ISBN n’est pas valide : vérifiez les 13 chiffres.', [{ field: 'isbn', rules: ['isbn13'] }]);
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
+const takedownUnavailable = () =>
+  new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'SERVICE_UNAVAILABLE', 'La couverture n’a pas pu être supprimée chez notre hébergeur d’images : réessayez dans un instant.');
 
 /**
  * The editions' covers (story 15-01), keyed by ISBN-13 (`EditionCover`): looked up at the source
@@ -61,9 +65,10 @@ export class EditionCovers implements OnModuleInit {
     if (!this.source.configured) return { status: 'NONE' };
     // Without Cloudinary no cover can be kept: unknown, nothing sent.
     if (!this.images.available || !this.budget.take(now.getTime())) return { status: 'UNKNOWN' };
+    const started = Date.now();
     let found: FoundCover | null;
     try {
-      found = await this.source.find(isbn);
+      found = await this.source.find(isbn, AbortSignal.timeout(COVER_LOOKUP_DEADLINE_MS));
     } catch (error) {
       if (error instanceof CoverSourceUnavailable) return { status: 'UNKNOWN' };
       throw error;
@@ -72,14 +77,15 @@ export class EditionCovers implements OnModuleInit {
       await this.keep(isbn, { status: 'NONE' }, now);
       return { status: 'NONE' };
     }
-    return this.copy(isbn, found, now);
+    return this.copy(isbn, found, now, COVER_LOOKUP_DEADLINE_MS - (Date.now() - started));
   }
 
   /** The cover found, copied once to Cloudinary, checked again on Cloudinary's own report, kept. */
-  private async copy(isbn: string, found: FoundCover, now: Date): Promise<CoverAnswer> {
+  private async copy(isbn: string, found: FoundCover, now: Date, timeLeftMs: number): Promise<CoverAnswer> {
+    if (timeLeftMs <= 0) return { status: 'UNKNOWN' };
     let report;
     try {
-      report = await this.images.copyCover(found.imageUrl, isbn);
+      report = await this.images.copyCover(found.bytes, found.type, isbn, timeLeftMs);
     } catch (error) {
       if (error instanceof ImageHostUnavailable) return { status: 'UNKNOWN' };
       throw error;
@@ -127,19 +133,34 @@ export class EditionCovers implements OnModuleInit {
   }
 
   /**
-   * « Retirer cette couverture » (story 15-01, an admin, on a publisher's request): the cover of
-   * the edition `editionId` becomes REMOVED (never looked up again), its Cloudinary copy is
-   * destroyed, and the journal names the admin. An edition without ISBN, or unknown: 404. Copies
-   * published with that cover alone stay published and show the generated cover.
+   * « Retirer cette couverture » (story 15-01, an admin, on a publisher's request): the cover's
+   * Cloudinary copy is destroyed first; if Cloudinary cannot, 503 and nothing changes (the admin
+   * retries: a takedown is never reported done while the image is still public). Then the cover of
+   * the edition `editionId` becomes REMOVED (never looked up again),  the orders that kept its URL
+   * show the generated cover (`removedCovers`), and the journal names the admin and the Cloudinary asset. An edition
+   * without ISBN, or unknown: 404. Copies published with that cover alone stay published.
    */
   async remove(editionId: string, actorId: string, now = new Date()): Promise<void> {
-    const publicId = await this.prisma.$transaction(async (tx) => {
-      const edition = await tx.bookEdition.findUnique({ where: { id: editionId }, select: { isbn: true } });
-      if (!edition?.isbn) throw editionNotFound();
-      const before = await tx.editionCover.findUnique({ where: { isbn: edition.isbn }, select: { status: true, sourceId: true, publicId: true } });
+    const edition = await this.prisma.bookEdition.findUnique({ where: { id: editionId }, select: { isbn: true } });
+    if (!edition?.isbn) throw editionNotFound();
+    const isbn = edition.isbn;
+    const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { publicId: true } });
+    if (kept?.publicId) {
+      try {
+        await this.images.destroy(kept.publicId);
+      } catch (error) {
+        if (!(error instanceof ImageHostUnavailable)) throw error;
+        this.logger.warn(`Edition cover takedown refused: Cloudinary did not destroy ${kept.publicId}`);
+        throw takedownUnavailable();
+      }
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.editionCover.findUnique({ where: { isbn }, select: { status: true, sourceId: true, url: true, publicId: true } });
+      // A copy that landed between the destroy and this lock: destroyed too, after the commit.
+      const late = before?.publicId && before.publicId !== kept?.publicId ? before.publicId : null;
       await tx.editionCover.upsert({
-        where: { isbn: edition.isbn },
-        create: { isbn: edition.isbn, status: 'REMOVED', checkedAt: now },
+        where: { isbn },
+        create: { isbn, status: 'REMOVED', checkedAt: now },
         update: { status: 'REMOVED', source: null, sourceId: null, url: null, publicId: null, width: null, height: null, checkedAt: now },
       });
       await this.audit.record(tx, {
@@ -147,23 +168,40 @@ export class EditionCovers implements OnModuleInit {
         action: 'EDITION_COVER_REMOVED',
         subjectType: 'BookEdition',
         subjectId: editionId,
-        before: { isbn: edition.isbn, status: before?.status ?? null, sourceId: before?.sourceId ?? null },
+        before: { isbn, status: before?.status ?? null, sourceId: before?.sourceId ?? null, publicId: before?.publicId ?? kept?.publicId ?? null },
         after: { status: 'REMOVED' },
       });
-      return before?.publicId ?? null;
-    });
-    if (publicId) await this.destroy(publicId);
+      return late;
+    }).then((late) => (late ? this.destroy(late) : undefined));
   }
 
-  /** Destroys a cover's Cloudinary copy, best effort: a failure is logged, the copy is no longer shown anyway. */
+  /** Destroys a cover's Cloudinary copy, best effort: a failure is logged with the asset, the copy is no longer shown anyway. */
   private async destroy(publicId: string): Promise<void> {
     try {
       await this.images.destroy(publicId);
     } catch (error) {
       if (!(error instanceof ImageHostUnavailable)) throw error;
-      this.logger.warn('Edition cover not destroyed at Cloudinary: destroy it by hand if it matters');
+      this.logger.warn(`Edition cover not destroyed at Cloudinary: destroy ${publicId} by hand if it matters`);
     }
   }
+}
+
+/** A delivery URL of an edition cover kept at Cloudinary: `…/covers/<ISBN-13>`. */
+const COVER_PATH = /\/covers\/(97[89]\d{10})(?=$|[/.?])/;
+
+/**
+ * Which of `urls` are edition covers no longer kept (story 15-01, review P3): taken down, so
+ * destroyed at Cloudinary. An order keeps the picture it was bought with (its snapshot); the
+ * order pages read them through this and draw the generated cover instead of a broken image.
+ * One read; a URL that is no cover is never in the answer.
+ */
+export async function removedCovers(db: Prisma.TransactionClient, urls: ReadonlyArray<string | null>): Promise<Set<string>> {
+  const covers = [...new Set(urls.filter((url): url is string => url !== null && COVER_PATH.test(url)))];
+  if (covers.length === 0) return new Set();
+  const isbns = [...new Set(covers.map((url) => COVER_PATH.exec(url)![1]!))];
+  const kept = await db.editionCover.findMany({ where: { isbn: { in: isbns }, status: 'FOUND' }, select: { url: true } });
+  const live = new Set(kept.map((row) => row.url));
+  return new Set(covers.filter((url) => !live.has(url)));
 }
 
 /** The 13 digits of `typed` when it is an ISBN-13 with a valid check digit (separators allowed); an ISBN-10 is not one. */

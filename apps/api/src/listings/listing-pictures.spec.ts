@@ -32,4 +32,11 @@ describe('checkPictures (story 15-01: between 1 and 6 pictures, a kept cover cou
     // A draft too: the form disables « Ajouter une photo » at the limit.
     expect(refusal(() => checkPictures(false, 6, true))).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
+
+  it('never strands a copy at 7 (6 photos, its kept cover found later): kept or fewer passes, more is refused (review P3)', () => {
+    expect(refusal(() => checkPictures(true, 6, true, 7))).toBeNull();
+    expect(refusal(() => checkPictures(true, 5, true, 7))).toBeNull();
+    expect(refusal(() => checkPictures(true, 6, true, 6))).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(refusal(() => checkPictures(true, 7, true, 7))).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
 });

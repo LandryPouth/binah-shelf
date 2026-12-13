@@ -8,8 +8,8 @@ import { COVER_BUDGET, EditionCovers } from './edition-covers.service.js';
 
 /**
  * The editions' covers (story 15-01): looked up at Open Library by ISBN-13, copied once to
- * Cloudinary, taken down by an admin with an audit row. The one part of `catalog` that talks to
- * Cloudinary (dependency-cruiser `images-via-listings-only` lets this folder, and only it, in).
+ * Cloudinary, taken down by an admin with an audit row. In `listings`, the one module that talks to
+ * Cloudinary (dependency-cruiser `images-via-listings-only`).
  */
 @Module({
   imports: [ImagesModule, AuditModule],

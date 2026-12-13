@@ -147,9 +147,12 @@ const KEPT_COVER = Prisma.sql`(SELECT ec."url" FROM "BookEdition" e
 
 /**
  * A copy's own picture (story 15-01, rule 2): its main photo (rule P4), else its edition's cover
- * when its seller kept it, else null (the web draws a cover). Read from `l` (Listing), as `photoUrl`.
+ * when its seller kept it, else null (the web draws a cover). Read from `l` (Listing), as
+ * `photoUrl`, with `photoIsCover`: whether that picture is the edition's cover, not a photo of the
+ * copy (review P2-4: the web then never calls it « Photo de l'exemplaire »).
  */
-const COPY_PICTURE = Prisma.sql`COALESCE(l."photoUrl", ${KEPT_COVER}) AS "photoUrl"`;
+const COPY_PICTURE = Prisma.sql`COALESCE(l."photoUrl", ${KEPT_COVER}) AS "photoUrl",
+           (l."photoUrl" IS NULL AND ${KEPT_COVER} IS NOT NULL) AS "photoIsCover"`;
 
 /**
  * Each book's edition cover for its card (story 15-01, rules 1.1 and 1.2): among the counted
@@ -203,6 +206,7 @@ export type CopyDetails = {
   listingId: string;
   condition: string;
   photoUrl: string | null;
+  photoIsCover: boolean;
   storeSlug: string;
   storeName: string;
   district: string;
@@ -402,6 +406,8 @@ export type CopyFacts = {
   public: boolean;
   condition: string;
   photoUrl: string | null;
+  /** Read with the picture, left out of the facts: an order keeps the URL alone. */
+  photoIsCover: boolean;
   title: string;
   author: string;
   publisher: string | null;

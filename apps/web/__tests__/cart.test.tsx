@@ -50,6 +50,7 @@ const cart: Cart = {
         store: { slug: "page-237", name: "Page 237", district: "Bastos" },
         condition: "VERY_GOOD",
         photoUrl: null,
+        photoIsCover: false,
         priceXaf: 6500,
         inStock: true,
         withdrawn: false,

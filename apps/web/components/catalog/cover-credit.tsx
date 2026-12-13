@@ -37,12 +37,12 @@ export function CoverCredit({ credit, admin }: { credit: CoverCreditData; admin:
 
   return (
     <div data-slot="cover-credit" className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12.5px] text-muted desktop:justify-start">
-      <a href={credit.openLibraryUrl} target="_blank" rel="noopener noreferrer" className={cn("rounded-sm underline-offset-2 hover:underline", focusRing)}>
+      <a href={credit.openLibraryUrl} target="_blank" rel="noopener noreferrer" className={cn("inline-flex min-h-6 items-center rounded-sm py-1 underline-offset-2 hover:underline", focusRing)}>
         {t("credit")}
       </a>
       {admin ? (
         <>
-          <Button type="button" variant="link" className="h-auto p-0 text-[12.5px] text-destructive" disabled={busy} onClick={() => setConfirming(true)}>
+          <Button type="button" variant="link" className="h-auto min-h-6 px-0 py-1 text-[12.5px] text-destructive" disabled={busy} onClick={() => setConfirming(true)}>
             {t("remove")}
           </Button>
           <AlertOverlay

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { CoversModule } from './covers/covers.module.js';
 import { EditionCoversController } from './edition-covers.controller.js';
 import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
@@ -17,7 +18,8 @@ import { SellerListingsService } from './seller-listings.service.js';
  * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
  */
 @Module({
-  imports: [CatalogModule, ImagesModule],
+  // The editions' covers (story 15-01): Open Library, copied once to Cloudinary, the takedown journaled.
+  imports: [CatalogModule, ImagesModule, CoversModule],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
   controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController, EditionCoversController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],

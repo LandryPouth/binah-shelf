@@ -32,6 +32,7 @@ function copies(count: number): SearchItem[] {
       store: STORES[index % STORES.length]!,
       condition: used ? "GOOD" : "NEW",
       photoUrl: used ? `/seed/listings/photo-${index}.webp` : null,
+      photoIsCover: false,
       priceXaf: 2000 + index * 100,
     };
   });

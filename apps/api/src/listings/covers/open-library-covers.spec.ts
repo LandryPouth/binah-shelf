@@ -28,18 +28,61 @@ const covers = (send: typeof fetch, contact: string | null = 'contact@example.te
 describe('OpenLibraryCovers', () => {
   it('finds a 600×900 JPEG: its archive URL, Open Library cover id and size, asked with the identified User-Agent', async () => {
     const { send, calls } = fakeFetch(imageResponse(jpeg(600, 900)));
-    await expect(covers(send).find(ISBN)).resolves.toEqual({ imageUrl: ARCHIVE, sourceId: '2137711', width: 600, height: 900 });
+    const found = await covers(send).find(ISBN);
+    expect(found).toMatchObject({ imageUrl: ARCHIVE, sourceId: '2137711', width: 600, height: 900, type: 'jpeg' });
+    // The bytes read and checked are what Cloudinary will store (review P3: never the URL again).
+    expect(found!.bytes).toEqual(jpeg(600, 900));
     expect(calls[0]!.url).toBe(`https://covers.openlibrary.org/b/isbn/${ISBN}-L.jpg?default=false`);
     expect(calls[0]!.init.redirect).toBe('manual');
     expect(new Headers(calls[0]!.init.headers).get('user-agent')).toBe('BinahShelf/1.2.3 (+contact@example.test)');
     expect(new Headers(calls[1]!.init.headers).get('user-agent')).toBe('BinahShelf/1.2.3 (+contact@example.test)');
     expect(calls[1]!.url).toBe(ARCHIVE);
+    expect(calls[1]!.init.redirect).toBe('manual');
   });
 
-  it('answers null for no cover: 404, 403, a small image, a short body, another type', async () => {
+  it('is unavailable, never « no cover », when Open Library answers 403 or 429 (its rate limit, review P2-1)', async () => {
+    for (const status of [403, 429]) {
+      const { send } = fakeFetch(imageResponse(jpeg(600, 900)), () => new Response(null, { status }));
+      await expect(covers(send).find(ISBN)).rejects.toBeInstanceOf(CoverSourceUnavailable);
+    }
+  });
+
+  it('follows the own hops of the archive, each checked before it is asked (review P3)', async () => {
+    const MIRROR = 'https://ia800100.us.archive.org/view_archive.php?archive=/x/olcovers213-L.zip&file=2137711-L.jpg';
+    const hops = [() => new Response(null, { status: 302, headers: { location: MIRROR } }), imageResponse(jpeg(600, 900))];
+    const { send, calls } = fakeFetch(() => hops.shift()!());
+    await expect(covers(send).find(ISBN)).resolves.toMatchObject({ sourceId: '2137711' });
+    expect(calls.map((c) => c.url)).toEqual([expect.stringContaining('covers.openlibrary.org'), ARCHIVE, MIRROR]);
+    for (const location of ['https://evil.example/x.jpg', 'http://ia800100.us.archive.org/x.jpg', 'https://127.0.0.1/x.jpg', 'https://archive.org:8443/x.jpg']) {
+      const bad = [() => new Response(null, { status: 302, headers: { location } }), imageResponse(jpeg(600, 900))];
+      const run = fakeFetch(() => bad.shift()!());
+      await expect(covers(run.send).find(ISBN)).resolves.toBeNull();
+      // The bad hop is never asked.
+      expect(run.calls).toHaveLength(2);
+    }
+  });
+
+  it('drops a body past 5 MB while reading it, even without a Content-Length (review P3)', async () => {
+    let pulled = 0;
+    const endless = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            pulled += 1;
+            controller.enqueue(pulled === 1 ? new Uint8Array(jpeg(600, 900)) : new Uint8Array(1024 * 1024));
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'image/jpeg' } },
+      );
+    const { send } = fakeFetch(endless);
+    await expect(covers(send).find(ISBN)).resolves.toBeNull();
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it('answers null for no cover: 404, a file the archive refuses or lacks, a small image, a short body, another type', async () => {
     const none = [
       fakeFetch(imageResponse(jpeg(600, 900)), () => new Response(null, { status: 404 })),
-      fakeFetch(imageResponse(jpeg(600, 900)), () => new Response(null, { status: 403 })),
+      fakeFetch(imageResponse(Buffer.alloc(0), 'image/jpeg', 403)),
       fakeFetch(imageResponse(Buffer.alloc(0), 'image/jpeg', 404)),
       fakeFetch(imageResponse(jpeg(128, 212))),
       fakeFetch(imageResponse(jpeg(249, 900))),

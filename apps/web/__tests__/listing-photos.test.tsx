@@ -444,6 +444,21 @@ describe("the edition's cover in the form (story 15-01)", () => {
     }
   });
 
+  it("not known now: « Réessayer » asks again, and the cover found then is offered (review P3)", async () => {
+    coverAnswer = { status: "UNKNOWN", url: null };
+    editions = [VILLE_ISBN];
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    expect(screen.getByText("La couverture de l'édition n'a pas pu être cherchée pour l'instant.")).toBeInTheDocument();
+    coverAnswer = { status: "FOUND", url: COVER_URL };
+    await user.click(retry);
+    expect(await screen.findByRole("checkbox", { name: "Utiliser cette couverture" })).toBeChecked();
+    expect(calls.filter((c) => c.url.startsWith("/api/v1/seller/editions/cover?"))).toHaveLength(2);
+  });
+
   it("the cover kept: 5 photos at most, « Ajouter une photo » disabled at the limit and said", async () => {
     api();
     const user = userEvent.setup();
