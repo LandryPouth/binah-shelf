@@ -33,7 +33,7 @@ export class SellerRequestsService {
   async list(ownerId: string, now = new Date()): Promise<SellerRequestDto[]> {
     const shop = await ownApprovedShop(this.prisma, ownerId);
     const rows = await this.prisma.bookRequest.findMany({
-      where: { city: shop.city, status: 'OPEN', expiresAt: { gt: now } },
+      where: { city: shop.city, status: 'OPEN', expiresAt: { gt: now }, hiddenAt: null },
       orderBy: { createdAt: 'desc' },
       take: LIST_MAX,
       select: { id: true, title: true, city: true, createdAt: true, answers: { where: { storeId: shop.id }, select: { priceXaf: true } } },
@@ -54,7 +54,7 @@ export class SellerRequestsService {
         const [request] = await tx.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
           SELECT r."userId" FROM "BookRequest" r
           WHERE r."id" = ${requestId}::uuid AND r."city" = ${shop.city}::"City" AND r."status" = 'OPEN'
-            AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+            AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC') AND r."hiddenAt" IS NULL
           FOR SHARE`);
         if (!request) throw requestNotFound();
         const answer = await tx.requestAnswer.create({ data: { requestId, storeId: shop.id, priceXaf }, select: { id: true, createdAt: true } });

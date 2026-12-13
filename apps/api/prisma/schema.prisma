@@ -73,8 +73,8 @@ model Store {
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?      @db.Date
-  ordersPausedUntil DateTime?      @db.Date
+  ordersPausedFrom  DateTime?       @db.Date
+  ordersPausedUntil DateTime?       @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
@@ -154,6 +154,8 @@ model Book {
   searchAuthor   String?            @default(dbgenerated("binah_normalise(author)")) @ignore
   editions       BookEdition[]
   listings       Listing[]
+  /// Readers' requests linked to this book (story 11-04).
+  bookRequests   BookRequest[]
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
@@ -382,6 +384,7 @@ model User {
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
   bookRequests         BookRequest[]
+  requestSupports      RequestSupport[]
   notifications        Notification[]
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
   cart                 Cart?
@@ -709,16 +712,16 @@ enum DeliveryDelay {
 /// DeliveryZone_districts_or_rest); fee 0–50 000 F (CHECK DeliveryZone_fee_range). At most 12
 /// per shop and a district in one zone only: checked by the service in the write's transaction.
 model DeliveryZone {
-  id          String          @id @default(uuid()) @db.Uuid
-  storeId     String          @db.Uuid
-  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  position    Int
-  districts   String[]        @default([])
-  restOfCity  Boolean         @default(false)
-  city        City
-  delay       DeliveryDelay
-  feeXaf      Int
-  createdAt   DateTime        @default(now())
+  id         String        @id @default(uuid()) @db.Uuid
+  storeId    String        @db.Uuid
+  store      Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  position   Int
+  districts  String[]      @default([])
+  restOfCity Boolean       @default(false)
+  city       City
+  delay      DeliveryDelay
+  feeXaf     Int
+  createdAt  DateTime      @default(now())
 
   @@unique([storeId, position])
 }
@@ -989,21 +992,69 @@ enum BookRequestStatus {
 /// « On cherche… » (story 11-01): a book a signed-in reader could not find, shown to the approved
 /// shops of its city without the reader's name or id. Written by `requests` only.
 model BookRequest {
-  id        String            @id @default(uuid()) @db.Uuid
+  id                String            @id @default(uuid()) @db.Uuid
   /// The reader; their account's deletion removes the request (the `requests` deletion hook).
-  userId    String            @db.Uuid
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String            @db.Uuid
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// 2–120 characters, trimmed (CHECK BookRequest_title_length).
-  title     String
-  city      City
-  status    BookRequestStatus @default(OPEN)
-  createdAt DateTime          @default(now())
+  title             String
+  city              City
+  status            BookRequestStatus @default(OPEN)
+  createdAt         DateTime          @default(now())
   /// `createdAt` + 60 days (CHECK BookRequest_expires_after_created).
-  expiresAt DateTime
-  answers   RequestAnswer[]
+  expiresAt         DateTime
+  answers           RequestAnswer[]
+  /// Story 11-04: « Auteur (si vous le connaissez) », 1–80 characters, trimmed (CHECK BookRequest_author_length).
+  author            String?
+  /// « Édition, ISBN ou précision », 1–160 characters, trimmed (CHECK BookRequest_details_length). Shown as typed.
+  details           String?
+  /// « État accepté »: Neuf seulement / Occasion / Peu importe.
+  acceptedCondition RequestCondition  @default(ANY)
+  /// « Budget max FCFA », 500–200 000 (CHECK BookRequest_budget_range); none: any price.
+  budgetXaf         Int?
+  /// « Programme scolaire ».
+  school            Boolean           @default(false)
+  /// The book it asks for, when the reader picked a suggestion (or a shop's answer linked it, 11-05);
+  /// only a linked request turns FOUND by itself.
+  bookId            String?           @db.Uuid
+  book              Book?             @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  /// « moi aussi »: the count of `supports`, kept by the writes of `requests` (CHECK not negative).
+  supportCount      Int               @default(0)
+  supports          RequestSupport[]
+  /// FOUND only (CHECK BookRequest_found_facts): when, how many shops, the lowest price; with one
+  /// shop, its name and the copy's condition (« Trouvé chez Page 237 · Bon état · 5 500 F »).
+  foundAt           DateTime?
+  foundShops        Int?
+  foundPriceXaf     Int?
+  foundShopName     String?
+  foundCondition    BookCondition?
+  /// Hidden by the owner after the fact (audited): out of every list, its answers stay.
+  hiddenAt          DateTime?
 
   @@index([city, status, createdAt])
   @@index([userId, createdAt])
+  @@index([status, supportCount, createdAt])
+  @@index([status, foundAt])
+  @@index([bookId])
+}
+
+/// « État accepté » of a request (story 11-04). USED: a second-hand copy only (any condition but NEW).
+enum RequestCondition {
+  NEW_ONLY
+  USED
+  ANY
+}
+
+/// « moi aussi » (story 11-04): one per reader and request, never on one's own. Written by `requests` only.
+model RequestSupport {
+  requestId String      @db.Uuid
+  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String      @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@id([requestId, userId])
+  @@index([userId])
 }
 
 /// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
@@ -1024,6 +1075,8 @@ model RequestAnswer {
 /// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
 enum NotificationKind {
   REQUEST_ANSWERED
+  /// A request of the reader's, or one they support, is FOUND (story 11-04).
+  REQUEST_FOUND
 }
 
 enum NotificationChannel {

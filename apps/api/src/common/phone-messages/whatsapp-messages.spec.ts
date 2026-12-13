@@ -8,6 +8,7 @@ const META = {
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_TEMPLATE_NAME: 'binah_code',
   WHATSAPP_TEMPLATE_REQUEST_ANSWERED: 'binah_request_answered',
+  WHATSAPP_TEMPLATE_REQUEST_FOUND: 'binah_request_found',
 };
 
 const created = (env: NodeJS.ProcessEnv, warn: (m: string) => void = () => {}) => createWhatsAppMessageSender(env, warn);
@@ -30,12 +31,12 @@ describe('message sender by environment (story 11-01)', () => {
   it('none of the message templates in development and tests: the dev sender, even with the code sender set up', () => {
     expect(created({ NODE_ENV: 'development' })).toBeInstanceOf(DevWhatsAppMessageSender);
     expect(created({ NODE_ENV: 'test', WHATSAPP_TEMPLATE_REQUEST_ANSWERED: ' ' })).toBeInstanceOf(DevWhatsAppMessageSender);
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
     expect(created({ NODE_ENV: 'development', ...codeOnly })).toBeInstanceOf(DevWhatsAppMessageSender);
   });
 
   it('production without them never picks the dev sender: every send is skipped, with one warning at start', () => {
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
     for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: 'production', ...codeOnly }]) {
       const warnings: string[] = [];
       const sender = created(env, (m) => warnings.push(m));
@@ -81,7 +82,7 @@ describe('DevWhatsAppMessageSender', () => {
 });
 
 describe('WhatsAppCloudMessageSender', () => {
-  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered' } };
+  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found' } };
 
   it('sends the kind’s template in the recipient’s language with its parameters, and keeps a well-formed wamid', async () => {
     let body: unknown;

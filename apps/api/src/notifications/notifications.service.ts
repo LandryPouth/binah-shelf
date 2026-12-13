@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 /** The Meta template of each kind (one template name per kind, in each language). */
 const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> = {
   REQUEST_ANSWERED: 'request_answered',
+  REQUEST_FOUND: 'request_found',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

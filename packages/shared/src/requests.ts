@@ -12,4 +12,12 @@ export const REQUEST_RULES = {
   priceMax: 500_000,
   /** A request stays open this many days after it is posted. */
   lifetimeDays: 60,
+  /** Story 11-04: « Auteur », « Édition, ISBN ou précision », counted in characters. */
+  authorMax: 80,
+  detailsMax: 160,
+  /** « Budget max FCFA », whole francs; none: any price. */
+  budgetMin: 500,
+  budgetMax: 200_000,
+  /** Open requests a reader may have at once. */
+  openMax: 10,
 } as const;

@@ -471,7 +471,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ReaderRequestsController_list"];
         put?: never;
         post: operations["ReaderRequestsController_create"];
         delete?: never;
@@ -491,6 +491,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/{id}/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReaderRequestsController_support"];
+        delete: operations["ReaderRequestsController_unsupport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1408,6 +1424,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/requests/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminRequestsController_hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2007,6 +2039,50 @@ export interface components {
             items: components["schemas"]["ListingCopyDto"][];
         };
         NoFieldsDto: Record<string, never>;
+        /** @enum {string} */
+        BookRequestStatus: "OPEN" | "FOUND" | "CLOSED";
+        /** @enum {string} */
+        RequestCondition: "NEW_ONLY" | "USED" | "ANY";
+        RequestFoundDto: {
+            /** @description How many shops of its city had it in stock, fitting, when it was found */
+            shops: number;
+            /** @description The lowest fitting price then, in XAF */
+            priceXaf: number;
+            /** @description The shop, when only one had it */
+            shopName: string | null;
+            /** @description Its copy’s condition, when only one shop had it */
+            condition: components["schemas"]["BookCondition"] | null;
+            /** @description The book’s page, for « Voir l’offre »; null once the book is gone */
+            bookSlug: string | null;
+        };
+        PublicRequestDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            author: string | null;
+            /** @description Shown as typed, never translated */
+            details: string | null;
+            city: components["schemas"]["City"];
+            /** Format: date-time */
+            createdAt: string;
+            status: components["schemas"]["BookRequestStatus"];
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            budgetXaf: number | null;
+            school: boolean;
+            /** @description « moi aussi » count */
+            supportCount: number;
+            found: components["schemas"]["RequestFoundDto"] | null;
+        };
+        RequestCountsDto: {
+            /** @description « Trouvés · N » of the city (or of every city) */
+            found: number;
+        };
+        PublicRequestsDto: {
+            items: components["schemas"]["PublicRequestDto"][];
+            /** @description Pass it as `cursor` for the next page; null at the end */
+            nextCursor: string | null;
+            counts: components["schemas"]["RequestCountsDto"];
+        };
         CreateRequestDto: {
             /**
              * @description Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed
@@ -2014,9 +2090,37 @@ export interface components {
              */
             title: string;
             city: components["schemas"]["City"];
+            /**
+             * @description « Auteur (si vous le connaissez) »: trimmed, blank is none; no link, email, phone or HTML
+             * @example Mongo Beti
+             */
+            author?: string;
+            /**
+             * @description « Édition, ISBN ou précision »: trimmed, blank is none; years and tome numbers allowed, no contact
+             * @example Édition CLÉ, 1956
+             */
+            details?: string;
+            /**
+             * @description « État accepté »: NEW_ONLY a new copy, USED a second-hand one, ANY either
+             * @default ANY
+             */
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            /**
+             * @description « Budget max FCFA », whole francs; none: any price
+             * @example 4000
+             */
+            budgetXaf?: number;
+            /**
+             * @description « Programme scolaire »
+             * @default false
+             */
+            school: boolean;
+            /**
+             * Format: uuid
+             * @description The book picked among the suggestions: the request turns FOUND by itself when a shop of its city has it in stock
+             */
+            bookId?: string;
         };
-        /** @enum {string} */
-        BookRequestStatus: "OPEN" | "FOUND" | "CLOSED";
         RequestAnswerDto: {
             /** @example Page 237 */
             shopName: string;
@@ -2029,17 +2133,32 @@ export interface components {
             /** Format: uuid */
             id: string;
             title: string;
+            author: string | null;
+            /** @description Shown as typed, never translated */
+            details: string | null;
             city: components["schemas"]["City"];
-            status: components["schemas"]["BookRequestStatus"];
             /** Format: date-time */
             createdAt: string;
+            status: components["schemas"]["BookRequestStatus"];
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            budgetXaf: number | null;
+            school: boolean;
+            /** @description « moi aussi » count */
+            supportCount: number;
+            found: components["schemas"]["RequestFoundDto"] | null;
             /** Format: date-time */
             expiresAt: string;
             answers: components["schemas"]["RequestAnswerDto"][];
         };
         MyRequestsDto: {
-            /** @description Newest first */
+            /** @description Newest first; hidden ones left out */
             items: components["schemas"]["MyRequestDto"][];
+            /** @description The requests still open the reader said « moi aussi » to (« vous aussi ») */
+            supportedIds: string[];
+        };
+        RequestSupportDto: {
+            supportCount: number;
+            supportedByMe: boolean;
         };
         SellerRequestDto: {
             /** Format: uuid */
@@ -3743,6 +3862,10 @@ export interface components {
             /** @example Lancement de la version anglaise. */
             reason: string;
         };
+        HideRequestDto: {
+            /** @example Annonce déguisée */
+            reason: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4927,6 +5050,42 @@ export interface operations {
             };
         };
     };
+    ReaderRequestsController_list: {
+        parameters: {
+            query?: {
+                tab?: "popular" | "recent" | "found";
+                /** @description One city; none: every city */
+                city?: components["schemas"]["City"];
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anonymous: never a reader’s id or name. Hidden requests left out; open ones only before their 60 days */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicRequestsDto"];
+                };
+            };
+            /** @description INVALID_CURSOR: a `cursor` that is not a `nextCursor`; VALIDATION_FAILED: an unknown tab, city or field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     ReaderRequestsController_create: {
         parameters: {
             query?: never;
@@ -4949,7 +5108,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyRequestDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field */
+            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookId` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4960,6 +5119,15 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_OPEN_REQUESTS: 10 open requests already (owner decision 7) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4997,6 +5165,113 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ReaderRequestsController_support: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « moi aussi »: idempotent, counted once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestSupportDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND: no such open request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_REQUEST: the caller’s own request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 60 a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ReaderRequestsController_unsupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « vous aussi » withdrawn: idempotent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestSupportDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND: no such open request */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 60 a minute from one account (`Retry-After`) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8665,6 +8940,66 @@ export interface operations {
             };
             /** @description FORBIDDEN */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminRequestsController_hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Hidden from every list, the shops’ included; journaled with the owner and the reason (hidden twice: one line) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED: no reason, or not 3 to 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN: not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

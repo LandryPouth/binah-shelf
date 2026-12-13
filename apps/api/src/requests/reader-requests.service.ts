@@ -1,18 +1,41 @@
-import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { ApiError } from '../common/errors/api-error.js';
+import { bookExists } from '../catalog/public/index.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { lockActiveAccount } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { expiryOf } from './request-rules.js';
-import type { CreateRequestDto, MyRequestDto } from './requests.dto.js';
+import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
+import { expiryOf, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
+import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab } from './requests.dto.js';
 
 /** The most requests « Mes demandes » lists (newest first). */
 const MINE_MAX = 100;
+/** The most « vous aussi » ids `mine` answers (the open requests the reader supports). */
+const SUPPORTED_MAX = 500;
 
-const MINE_SELECT = {
+/** What anyone may read of a request (story 11-04): never its reader. */
+const PUBLIC_SELECT = {
   id: true,
   title: true,
+  author: true,
+  details: true,
   city: true,
-  status: true,
   createdAt: true,
+  status: true,
+  acceptedCondition: true,
+  budgetXaf: true,
+  school: true,
+  supportCount: true,
+  foundAt: true,
+  foundShops: true,
+  foundPriceXaf: true,
+  foundShopName: true,
+  foundCondition: true,
+  book: { select: { slug: true } },
+} satisfies Prisma.BookRequestSelect;
+
+const MINE_SELECT = {
+  ...PUBLIC_SELECT,
   expiresAt: true,
   // Only approved shops speak to readers (decision of 01/12/2026); oldest answer first.
   answers: {
@@ -22,44 +45,160 @@ const MINE_SELECT = {
   },
 } satisfies Prisma.BookRequestSelect;
 
+type PublicRow = Prisma.BookRequestGetPayload<{ select: typeof PUBLIC_SELECT }>;
 type MineRow = Prisma.BookRequestGetPayload<{ select: typeof MINE_SELECT }>;
 
+const requestNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FOUND', 'Cette demande n’est plus ouverte.');
+
+/** Open for anyone to see and support: OPEN, not past its 60 days, not hidden by the owner. */
+const live = (now: Date) => ({ status: 'OPEN', expiresAt: { gt: now }, hiddenAt: null }) satisfies Prisma.BookRequestWhereInput;
+
 /**
- * The reader's side of « On cherche… » (story 11-01): post a request, read their own with the
- * shops' answers. Keyed on the session's user only.
+ * The reader's side of « On cherche… » (stories 11-01, 11-04): post a request, read their own with
+ * the shops' answers, the public lists, « moi aussi ». Never the reader's id or name in a public answer.
  */
 @Injectable()
 export class ReaderRequestsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, { title, city }: CreateRequestDto): Promise<MyRequestDto> {
-    const createdAt = new Date();
-    const row = await this.prisma.bookRequest.create({
-      data: { userId, title, city, createdAt, expiresAt: expiryOf(createdAt) },
-      select: MINE_SELECT,
+  /**
+   * Published at once, OPEN for 60 days. At most `OPEN_MAX` open per reader (owner decision 7): the
+   * reader's account row is locked first, so two posts at once never make an eleventh.
+   */
+  async create(userId: string, dto: CreateRequestDto, now = new Date()): Promise<MyRequestDto> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveAccount(tx, userId))) throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Connectez-vous pour continuer.');
+      const open = await tx.bookRequest.count({ where: { userId, ...live(now) } });
+      if (open >= OPEN_MAX) throw new ApiError(HttpStatus.CONFLICT, 'TOO_MANY_OPEN_REQUESTS', `Vous avez déjà ${OPEN_MAX} demandes ouvertes.`);
+      if (dto.bookId && !(await bookExists(tx, dto.bookId))) throw new ApiError(HttpStatus.BAD_REQUEST, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
+      return tx.bookRequest.create({
+        data: {
+          userId,
+          title: dto.title,
+          city: dto.city,
+          author: dto.author ?? null,
+          details: dto.details ?? null,
+          acceptedCondition: dto.acceptedCondition ?? 'ANY',
+          budgetXaf: dto.budgetXaf ?? null,
+          school: dto.school ?? false,
+          bookId: dto.bookId ?? null,
+          createdAt: now,
+          expiresAt: expiryOf(now),
+        },
+        select: MINE_SELECT,
+      });
     });
-    return view(row);
+    return mineView(row);
   }
 
-  async mine(userId: string): Promise<MyRequestDto[]> {
-    const rows = await this.prisma.bookRequest.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: MINE_MAX, select: MINE_SELECT });
-    return rows.map(view);
+  /** « Mes demandes » (hidden ones left out) and the open requests the reader supports (« vous aussi »). */
+  async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; supportedIds: string[] }> {
+    const [rows, supports] = await Promise.all([
+      this.prisma.bookRequest.findMany({ where: { userId, hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: MINE_MAX, select: MINE_SELECT }),
+      this.prisma.requestSupport.findMany({ where: { userId, request: live(now) }, orderBy: { createdAt: 'desc' }, take: SUPPORTED_MAX, select: { requestId: true } }),
+    ]);
+    return { items: rows.map(mineView), supportedIds: supports.map((support) => support.requestId) };
   }
 
-  /** The account deletion hook: no reader data remains, the shops' answers go with their request. */
+  /**
+   * « Les plus demandés » (most « moi aussi » first), « Récentes » (newest first) — both the open
+   * ones — and « Trouvés » (latest found first), keyset-paged. Anonymous.
+   */
+  async list(tab: RequestTab, city: string | undefined, rawCursor: string | undefined, limit = REQUEST_PAGE_MAX, now = new Date()): Promise<PublicRequestsDto> {
+    const after = rawCursor === undefined ? null : decodeRequestCursor(rawCursor);
+    if (rawCursor !== undefined && !after) throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de demandes n’est plus valable : rechargez la page.');
+    const inCity = city ? { city: city as PublicRow['city'] } : {};
+    const base: Prisma.BookRequestWhereInput = tab === 'found' ? { status: 'FOUND', hiddenAt: null, ...inCity } : { ...live(now), ...inCity };
+    const at = tab === 'found' ? 'foundAt' : 'createdAt';
+    const ranked = tab === 'popular';
+    const keyset: Prisma.BookRequestWhereInput[] = [];
+    if (after) {
+      const older: Prisma.BookRequestWhereInput = { OR: [{ [at]: { lt: after.at } }, { [at]: after.at, id: { lt: after.id } }] };
+      keyset.push(ranked ? { OR: [{ supportCount: { lt: after.rank } }, { supportCount: after.rank, ...older }] } : older);
+    }
+    const orderBy: Prisma.BookRequestOrderByWithRelationInput[] = [...(ranked ? [{ supportCount: 'desc' as const }] : []), { [at]: 'desc' }, { id: 'desc' }];
+    const [rows, found] = await Promise.all([
+      this.prisma.bookRequest.findMany({ where: { AND: [base, ...keyset] }, orderBy, take: limit + 1, select: PUBLIC_SELECT }),
+      this.prisma.bookRequest.count({ where: { status: 'FOUND', hiddenAt: null, ...inCity } }),
+    ]);
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    const nextCursor = rows.length > limit && last ? encodeRequestCursor({ rank: ranked ? last.supportCount : 0, at: (tab === 'found' ? last.foundAt : last.createdAt) ?? last.createdAt, id: last.id }) : null;
+    return { items: page.map(publicView), nextCursor, counts: { found } };
+  }
+
+  /**
+   * « moi aussi »: once per reader, never on their own request, only on an open one. Idempotent:
+   * the count rises with the row only. The request row is locked, so the count follows the rows.
+   */
+  async support(userId: string, requestId: string, now = new Date()): Promise<RequestSupportDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await this.lockLive(tx, userId, requestId, now);
+      if (request.userId === userId) throw new ApiError(HttpStatus.CONFLICT, 'OWN_REQUEST', 'C’est votre propre demande.');
+      const { count } = await tx.requestSupport.createMany({ data: [{ requestId, userId }], skipDuplicates: true });
+      const supportCount = count === 1 ? (await tx.bookRequest.update({ where: { id: requestId }, data: { supportCount: { increment: 1 } }, select: { supportCount: true } })).supportCount : request.supportCount;
+      return { supportCount, supportedByMe: true };
+    });
+  }
+
+  /** « vous aussi » tapped again: the support goes, once. Idempotent. */
+  async unsupport(userId: string, requestId: string, now = new Date()): Promise<RequestSupportDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await this.lockLive(tx, userId, requestId, now);
+      const { count } = await tx.requestSupport.deleteMany({ where: { requestId, userId } });
+      const supportCount = count === 1 ? (await tx.bookRequest.update({ where: { id: requestId }, data: { supportCount: { decrement: 1 } }, select: { supportCount: true } })).supportCount : request.supportCount;
+      return { supportCount, supportedByMe: false };
+    });
+  }
+
+  /**
+   * The account deletion hook: no reader data remains. Their supports go and the counts drop;
+   * their requests go with the shops' answers and the supports of others.
+   */
   async forgetReader(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$executeRaw(Prisma.sql`
+      UPDATE "BookRequest" r SET "supportCount" = r."supportCount" - 1
+      WHERE r."id" IN (SELECT s."requestId" FROM "RequestSupport" s WHERE s."userId" = ${userId}::uuid)`);
+    await tx.requestSupport.deleteMany({ where: { userId } });
     await tx.bookRequest.deleteMany({ where: { userId } });
+  }
+
+  /** The supporter's account (as a deletion locks it first), then the live request, locked. */
+  private async lockLive(tx: Prisma.TransactionClient, userId: string, requestId: string, now: Date) {
+    if (!(await lockActiveAccount(tx, userId))) throw requestNotFound();
+    const [request] = await tx.$queryRaw<Array<{ userId: string; supportCount: number }>>(Prisma.sql`
+      SELECT r."userId", r."supportCount" FROM "BookRequest" r
+      WHERE r."id" = ${requestId}::uuid AND r."status" = 'OPEN' AND r."hiddenAt" IS NULL
+        AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC')
+      FOR UPDATE`);
+    if (!request) throw requestNotFound();
+    return request;
   }
 }
 
-function view(row: MineRow): MyRequestDto {
+function publicView(row: PublicRow): PublicRequestDto {
   return {
     id: row.id,
     title: row.title,
+    author: row.author,
+    details: row.details,
     city: row.city,
-    status: row.status,
     createdAt: row.createdAt.toISOString(),
+    status: row.status,
+    acceptedCondition: row.acceptedCondition,
+    budgetXaf: row.budgetXaf,
+    school: row.school,
+    supportCount: row.supportCount,
+    found:
+      row.status === 'FOUND' && row.foundShops !== null && row.foundPriceXaf !== null
+        ? { shops: row.foundShops, priceXaf: row.foundPriceXaf, shopName: row.foundShopName, condition: row.foundCondition, bookSlug: row.book?.slug ?? null }
+        : null,
+  };
+}
+
+function mineView(row: MineRow): MyRequestDto {
+  return Object.assign(publicView(row), {
     expiresAt: row.expiresAt.toISOString(),
     answers: row.answers.map((answer) => ({ shopName: answer.store.name, priceXaf: answer.priceXaf, answeredAt: answer.createdAt.toISOString() })),
-  };
+  });
 }

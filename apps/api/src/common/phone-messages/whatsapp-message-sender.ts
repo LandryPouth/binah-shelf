@@ -1,5 +1,5 @@
 /** The message templates Binah sends readers (story 11-01), one Meta template per kind, in French and English. */
-export const WHATSAPP_MESSAGE_TEMPLATES = ['request_answered'] as const;
+export const WHATSAPP_MESSAGE_TEMPLATES = ['request_answered', 'request_found'] as const;
 export type WhatsAppMessageTemplate = (typeof WHATSAPP_MESSAGE_TEMPLATES)[number];
 
 /** The recipient's language: their account's (`User.locale`), French when unset. */

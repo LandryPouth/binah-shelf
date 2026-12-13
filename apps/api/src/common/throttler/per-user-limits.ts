@@ -27,6 +27,8 @@ export const PER_USER_LIMITS = {
   perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
   /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
   perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
+  /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
+  perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -41,6 +43,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'LISTING_ACCOUNT_LIMIT',
   'REQUEST_ACCOUNT_LIMIT',
   'REQUEST_ANSWER_ACCOUNT_LIMIT',
+  'REQUEST_SUPPORT_ACCOUNT_LIMIT',
 ] as const;
 
 /**
