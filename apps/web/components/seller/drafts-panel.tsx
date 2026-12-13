@@ -40,7 +40,8 @@ export function DraftsPanel({ drafts }: { drafts: DraftSummary[] }) {
                 <span className="block text-[12.5px] text-accent-strong">
                   {draft.missing.length ? t("missing", { list: draft.missing.map((code) => tStudio(`missingShort.${code}`)).join(", ") }) : t("ready")}
                 </span>
-                <span className="block text-[12.5px] text-muted">{t("savedAgo", { ago: format.relativeTime(new Date(draft.updatedAt), now) })}</span>
+                {/* « il y a 12 s » on the server, 13 s on the phone: the relative time is the client's (no hydration error). */}
+                <span suppressHydrationWarning className="block text-[12.5px] text-muted">{t("savedAgo", { ago: format.relativeTime(new Date(draft.updatedAt), now) })}</span>
               </span>
               <Link
                 href={studioHref(draft.id)}

@@ -43,6 +43,7 @@
 ## Human to-do
 
 - None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
+- [ ] (later) DROP DATABASE binah11_browser (private copy of the dev DB migrated with this branch, for the browser check only; the run does not drop databases).
 
 ## Result
 
@@ -52,8 +53,14 @@
 - **Verify** green on 13/12 (`.coding-flow/runs/2026-12-13T17-44-54-820Z-verify.json`): typecheck, test, lint, lint:deps.
   - Coverage mode is test-file: 51 test files strengthened.
   - An earlier run failed only on lint:deps. The drafts e2e imported `drafts.service` and the image client directly. It now goes through `listings/public`, and its fake image client is allowed like the photos e2e.
-- **Browser check (criterion 15): not done.** `binah11_browser` is empty: no tables and no account. The brief forbids creating accounts or using another database. Left for the next run, with a seeded browser database.
+- **Browser check (criterion 15), 13/12, after review round 1:** `cdt` in the agents' browser, servers through `binah-heavy binah-serve` (stopped right after), the API on `binah11_browser`, a private copy of the dev DB migrated with this branch (the dev DB was not migrated). Existing account `test.seller.0703@binah.local` (L’Escale), with a scratch password set in the copy only; no account created.
+  - 390 px, fr: « Ajouter un livre » opens `/fr/seller/studio/{id}`; typing a title saves (PATCH 200); leaving for « Mes livres » shows « À compléter 1 » with the title, « Manque : … » and « Reprendre », which reopens the draft with its text.
+  - The indicator's four states: « Enregistrement… », « Enregistré il y a N secondes », « Hors ligne : vos changements seront envoyés » (network offline, then sent once back online), and « Saving failed » with « Try again » (a 500 forced on the save in the page, en); each state returned to « Saved » afterwards.
+  - Step 4 missing list (fr): « L'état de l'exemplaire », « Le prix », « Entre 1 et 6 photos… »; « Le prix » goes to step 2 and focuses the price field.
+  - 1440 px, en: `/en/seller/books/{id}` opens the change studio titled « Edit the book » (review P3); price 2 500 → 2 700, « Publish the changes »: the copy is PUBLISHED at 2 700, its draft is gone, and the page is back on « My books ». The seeded copies have only an old `photoUrl` and no `ListingPhoto`, so « Publish the changes » stays disabled for them. The pre-15-06 update path refused them too (`checkPictures`). For the check, one photo row was added to that copy in `binah11_browser` only.
+  - Found and fixed: a hydration error on « Mes livres ». The draft row's « Enregistré il y a N secondes » differed between server and client, so it now has `suppressHydrationWarning` (`drafts-panel.tsx`). After reload, there are no hydration errors and nothing overflows at 390 px.
+  - Seen, not this story: on a phone, the floating « Confirmez votre adresse email » reminder (`confirm-email-notice.tsx`) covers the studio's « Suivant » until it is dismissed. Under touch emulation, `cdt click` landed about 40 px below the button (a tooling offset), so the steps were driven by script clicks.
 - **Remaining risks.**
-  - The `pagehide` keepalive may 409 behind a save in flight (the next visit shows the last revision).
-  - Two `react` lint warnings remain in `listing-studio.tsx` (ref read in the saver's initialiser, focus set in an effect).
+  - Leaving the page while a save is in flight: the last change leaves after that save answers (review round 1 P1). A page that really closes may not live to send it; the next visit shows the last saved revision.
+  - Price or year typed as letters is not stored raw (review P3 set aside; Assumption in `plan.md`).
   - Under load, one hook run of the studio tests failed once and passed on retry; the waits on the 800 ms autosave were raised to 5 s.
