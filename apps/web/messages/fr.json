@@ -151,6 +151,7 @@
       "storefront": "Ma vitrine",
       "stock": "Mes livres",
       "orders": "Colis",
+      "requests": "Demandes",
       "money": "Mon argent",
       "settings": "Réglages"
     },
@@ -158,6 +159,7 @@
       "storefront": "Vitrine",
       "stock": "Livres",
       "orders": "Colis",
+      "requests": "Demandes",
       "money": "Argent",
       "settings": "Réglages"
     },
@@ -2540,6 +2542,77 @@
     "errors": {
       "signedOut": "Votre session a expiré. Reconnectez-vous.",
       "failed": "Le changement n’a pas abouti. Réessayez."
+    }
+  },
+  "requests": {
+    "metaTitle": "On cherche : demander un livre",
+    "eyebrow": "Demandes des lecteurs",
+    "title": "On cherche…",
+    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Les boutiques de la ville voient la demande ; dès que l’une d’elles l’a, vous êtes prévenu sur WhatsApp.",
+    "form": {
+      "label": "Demander un livre",
+      "title": "Titre du livre",
+      "titlePlaceholder": "Le Monde s’effondre",
+      "city": "Ville",
+      "submit": "Publier ma demande",
+      "sending": "Publication…",
+      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville et la date.",
+      "published": "Demande publiée. Les boutiques de {city} la voient.",
+      "tooShort": "Écrivez au moins {min} caractères.",
+      "tooLong": "{max} caractères au plus."
+    },
+    "mine": {
+      "title": "Mes demandes",
+      "searching": "En recherche",
+      "found": "Trouvé chez {shop} · {price}",
+      "meta": "{city} · {date}",
+      "lifetime": "Une demande reste ouverte {days} jours.",
+      "empty": {
+        "label": "Mes demandes",
+        "title": "Aucune demande pour l’instant.",
+        "description": "Le livre que vous cherchez n’est nulle part ? Demandez-le ci-dessus : vous suivrez ici les réponses des boutiques."
+      },
+      "signedOut": {
+        "label": "Mes demandes",
+        "title": "Connectez-vous pour suivre vos demandes.",
+        "description": "Vos demandes et les réponses des boutiques s’affichent ici une fois connecté.",
+        "action": "Se connecter"
+      }
+    }
+  },
+  "sellerRequests": {
+    "metaTitle": "Demandes des lecteurs",
+    "eyebrow": "On cherche · {city}",
+    "eyebrowNoCity": "On cherche",
+    "title": "Ce que les lecteurs n’ont pas trouvé.",
+    "intro": "Répondez « Je l’ai » avec un prix : le lecteur est prévenu sur WhatsApp.",
+    "listLabel": "Demandes ouvertes",
+    "asked": "Demandé le {date}",
+    "have": "Je l’ai",
+    "price": "Votre prix",
+    "currency": "FCFA",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "cancel": "Annuler",
+    "answered": "Vous avez répondu",
+    "answeredAt": "Vous avez répondu · {price}",
+    "sent": "Réponse envoyée : le lecteur est prévenu.",
+    "priceInvalid": "Un prix entre {min} et {max}.",
+    "empty": {
+      "label": "Demandes",
+      "title": "Aucune demande ouverte dans votre ville.",
+      "description": "Quand un lecteur cherche un livre introuvable, sa demande apparaît ici."
+    },
+    "forbidden": {
+      "label": "Demandes",
+      "title": "Réservé aux libraires.",
+      "description": "Les demandes des lecteurs sont lues par les boutiques."
+    },
+    "notApproved": {
+      "label": "Demandes",
+      "title": "Votre boutique n’est pas encore validée.",
+      "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
+      "action": "Voir ma demande d’ouverture"
     }
   }
 }
