@@ -1,6 +1,6 @@
 # Tasks — Story 10-03
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 

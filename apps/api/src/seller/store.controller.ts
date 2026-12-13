@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, Patch } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
-import { SellerStoreDto, StorefrontService, UpdateStorefrontDto } from '../shops/public/index.js';
+import { SellerStoreDto, SellerSuspensionDto, ShopSuspensionService, StorefrontService, UpdateStorefrontDto } from '../shops/public/index.js';
 
 const NO_STORE = 'NO_STORE: the session’s user has no approved shop';
 
@@ -15,13 +15,25 @@ const NO_STORE = 'NO_STORE: the session’s user has no approved shop';
 @Roles('SELLER', 'ADMIN')
 @Controller('seller/store')
 export class SellerStoreController {
-  constructor(private readonly storefront: StorefrontService) {}
+  constructor(
+    private readonly storefront: StorefrontService,
+    private readonly suspensions: ShopSuspensionService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: SellerStoreDto, description: 'The live shop' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NO_STORE })
   store(@CurrentUser() user: SessionUser): Promise<SellerStoreDto> {
     return this.storefront.mine(user);
+  }
+
+  /** Story 10-03: why the shop is suspended and since when, for « Ma boutique » (its writes are refused meanwhile). */
+  @Get('suspension')
+  @ApiOkResponse({ type: SellerSuspensionDto, description: 'The suspension: since when, and the reason as the owner typed it' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_SUSPENDED: the session’s user has no suspended shop' })
+  async suspension(@CurrentUser() user: SessionUser): Promise<SellerSuspensionDto> {
+    const { since, reason } = await this.suspensions.mine(user.id);
+    return { since: since.toISOString(), reason };
   }
 
   @Patch()

@@ -1762,6 +1762,284 @@
         ]
       }
     },
+    "/v1/admin/shops": {
+      "get": {
+        "operationId": "AdminShopsController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "A part of the name or the district, without case or accents",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Both when absent",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "suspended"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 400,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_CURSOR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shops/{id}/suspend": {
+      "post": {
+        "operationId": "AdminShopsController_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Suspended (or already): hidden from every public page, its owner’s writes refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopStandingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHOP_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shops/{id}/reinstate": {
+      "post": {
+        "operationId": "AdminShopsController_reinstate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved again (or already): public again, as it was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopStandingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHOP_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -4147,6 +4425,57 @@
           },
           "404": {
             "description": "NO_STORE: the session’s user has no approved shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/store/suspension": {
+      "get": {
+        "operationId": "SellerStoreController_suspension",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The suspension: since when, and the reason as the owner typed it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerSuspensionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_SUSPENDED: the session’s user has no suspended shop",
             "content": {
               "application/json": {
                 "schema": {
@@ -8055,6 +8384,135 @@
           "unreadCount"
         ]
       },
+      "ModeratedShopStatus": {
+        "type": "string",
+        "enum": [
+          "APPROVED",
+          "SUSPENDED"
+        ]
+      },
+      "AdminShopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Librairie Le Baobab"
+          },
+          "slug": {
+            "type": "string",
+            "example": "librairie-le-baobab"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "owner": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "Null without owner, or once the account is deleted"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedShopStatus"
+              }
+            ]
+          },
+          "publishedCount": {
+            "type": "number",
+            "description": "Its copies on sale (published)"
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "city",
+          "district",
+          "owner",
+          "status",
+          "publishedCount",
+          "suspendedAt"
+        ]
+      },
+      "AdminShopListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "By name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminShopDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null on the last"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ShopModerationReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "example": "Vend des copies piratées."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ShopStandingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedShopStatus"
+              }
+            ]
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "suspendedAt"
+        ]
+      },
       "CartLineState": {
         "type": "string",
         "enum": [
@@ -10253,7 +10711,8 @@
           "PENDING",
           "APPROVED",
           "REFUSED",
-          "CHANGES_REQUESTED"
+          "CHANGES_REQUESTED",
+          "SUSPENDED"
         ]
       },
       "ShopApplicationDto": {
@@ -10775,6 +11234,25 @@
           "activityType",
           "slug",
           "status"
+        ]
+      },
+      "SellerSuspensionDto": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-24T09:30:00.000Z"
+          },
+          "reason": {
+            "type": "string",
+            "description": "As the owner typed it, never translated",
+            "example": "Vend des copies piratées."
+          }
+        },
+        "required": [
+          "since",
+          "reason"
         ]
       },
       "StoreChangesDto": {

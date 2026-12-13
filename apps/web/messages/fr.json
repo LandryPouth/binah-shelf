@@ -1023,6 +1023,12 @@
       "title": "Votre boutique est en ligne",
       "description": "{name} est visible des lecteurs : ajoutez vos livres depuis votre espace.",
       "action": "Aller à mon espace"
+    },
+    "suspended": {
+      "label": "Boutique suspendue",
+      "title": "Votre boutique est suspendue",
+      "description": "« {name} » n’est plus visible pour l’instant. Ma boutique dit pourquoi.",
+      "action": "Voir ma boutique"
     }
   },
   "adminDesk": {
@@ -1172,6 +1178,64 @@
       "closed": "Ce rappel est déjà traité.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "L’action n’a pas abouti. Réessayez."
+    },
+    "shops": {
+      "title": "Toutes les boutiques",
+      "search": "Rechercher une boutique",
+      "searchPlaceholder": "Nom ou quartier",
+      "filters": "Statut des boutiques",
+      "approved": "Validées",
+      "suspended": "Suspendues",
+      "loading": "Chargement des boutiques…",
+      "more": "Voir plus de boutiques",
+      "row": {
+        "place": "{district}, {city}",
+        "owner": "Tenue par {owner}",
+        "noOwner": "Sans compte libraire",
+        "copies": "{count, plural, =0 {Aucun livre en vente} one {# livre en vente} other {# livres en vente}}",
+        "approved": "Validée",
+        "suspendedSince": "Suspendue depuis le {date}",
+        "suspend": "Suspendre",
+        "reinstate": "Réactiver",
+        "suspendNamed": "Suspendre {name}",
+        "reinstateNamed": "Réactiver {name}"
+      },
+      "empty": {
+        "label": "Boutiques",
+        "title": "Aucune boutique ne correspond",
+        "description": "Essayez un autre nom ou un autre quartier, ou retirez le filtre."
+      },
+      "none": {
+        "label": "Boutiques",
+        "title": "Aucune boutique validée pour l’instant",
+        "description": "Les boutiques apparaissent ici dès qu’elles sont validées."
+      },
+      "failed": {
+        "label": "Boutiques",
+        "title": "La liste n’a pas pu être lue",
+        "description": "Vérifiez la connexion puis réessayez.",
+        "retry": "Réessayer"
+      },
+      "reason": "Raison",
+      "reasonHint": "De {min} à {max} caractères. Le libraire la lit telle quelle, et elle reste au journal.",
+      "reasonShort": "Écrivez au moins {min} caractères.",
+      "cancel": "Annuler",
+      "suspendAsk": {
+        "title": "Suspendre {name} ?",
+        "description": "Elle disparaît de la recherche, des pages des livres et de la liste des boutiques ; sa vitrine n’est plus visible. Ses livres, sa pause et ses commandes restent tels quels."
+      },
+      "reinstateAsk": {
+        "title": "Réactiver {name} ?",
+        "description": "Elle revient en ligne telle qu’elle était, avec ses livres et sa pause éventuelle."
+      },
+      "suspendedToast": "{name} est suspendue.",
+      "reinstatedToast": "{name} est de nouveau en ligne.",
+      "errors": {
+        "notSuspendable": "Cette boutique n’est plus validée ni suspendue : la liste est relue.",
+        "notFound": "Cette boutique est introuvable : la liste est relue.",
+        "signedOut": "Votre session a expiré : reconnectez-vous.",
+        "failed": "La demande n’a pas abouti. Réessayez."
+      }
     }
   },
   "stores": {
@@ -1481,6 +1545,13 @@
     },
     "public": {
       "hours": "Horaires"
+    },
+    "suspended": {
+      "label": "Boutique suspendue",
+      "title": "Votre boutique est suspendue depuis le {date}",
+      "reason": "Raison donnée par Binah Shelf : {reason}",
+      "after": "Vos livres ne sont plus visibles et ne peuvent pas être modifiés pendant la suspension ; ils restent enregistrés.",
+      "action": "Nous contacter"
     }
   },
   "catalogEditions": {
@@ -2358,6 +2429,7 @@
     "NOT_PENDING": "Cette demande n’attend plus de validation.",
     "NOT_PUBLISHED": "Ce livre n’est pas en ligne.",
     "NOT_REFUSED": "Seule une demande refusée peut être reprise : rechargez la page.",
+    "NOT_SUSPENDED": "Cette boutique n’est pas suspendue.",
     "NO_APPLICATION": "Vous n’avez pas encore demandé de boutique.",
     "NO_CHANGE": "Rien n’a changé : modifiez au moins un élément de votre vitrine.",
     "NO_CURRENT_CODE": "Aucun code envoyé.",
@@ -2392,6 +2464,8 @@
     "SESSION_NOT_FOUND": "Cet appareil n’est plus connecté.",
     "SHELF_FULL": "Votre étagère est pleine. Retirez-en un livre pour garder celui-ci.",
     "SHOP_NOT_APPROVED": "Votre boutique doit être validée par Binah Shelf pour cela.",
+    "SHOP_NOT_FOUND": "Cette boutique est introuvable.",
+    "SHOP_NOT_SUSPENDABLE": "Seule une boutique validée peut être suspendue, et seule une boutique suspendue peut être réactivée : rechargez la page.",
     "SHOP_PAUSED": "Cette boutique a mis ses commandes en pause.",
     "SOCIAL_ALREADY_LINKED": "Ce compte Binah Shelf est déjà relié à un autre compte de ce service.",
     "SOCIAL_LINK_INVALID": "Ce lien n’est plus valable. Recommencez la connexion.",

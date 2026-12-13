@@ -6,13 +6,14 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { StockToday, StockTodayLoading } from "@/components/seller/stock-today";
+import { SuspendedState } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { StorefrontEditor } from "@/components/storefront/storefront-editor";
 import { visitorApi } from "@/lib/api";
 import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
-import { cityNames, getMyStorefront } from "@/lib/shops";
+import { cityNames, getMySuspension, getMyStorefront } from "@/lib/shops";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("storefront");
@@ -23,7 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * « Ma vitrine » (stories 03-07, 04-11): the seller's approved shop from `@Roles('SELLER', 'ADMIN')` with the
  * visitor's cookies (the layout's gate is UX only, RULES.md). No approved shop (none yet, or one
  * still under review: décision humaine du 02/12/2026) → « Vous n'avez pas encore de boutique »,
- * which leads to `/sell/onboarding`, where an application shows where it stands.
+ * which leads to `/sell/onboarding`, where an application shows where it stands. A suspended shop
+ * (story 10-03) shows its suspension instead.
  */
 export default async function SellerStorefrontPage() {
   const client = await visitorApi();
@@ -32,6 +34,16 @@ export default async function SellerStorefrontPage() {
   // Not a seller: the layout shows « réservé » in place of this page.
   if (mine.kind === "forbidden") return null;
   const t = await getTranslations("storefront");
+  if (mine.kind === "none") {
+    // Story 10-03: a suspended shop says since when and why, and how to reach the team.
+    const suspension = await getMySuspension(client);
+    if (suspension)
+      return (
+        <ClientMessages segment="storefront">
+          <SuspendedState since={suspension.since} reason={suspension.reason} />
+        </ClientMessages>
+      );
+  }
   if (mine.kind === "none")
     return (
       <EmptyState

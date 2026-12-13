@@ -1421,6 +1421,13 @@
     },
     "public": {
       "hours": "Opening hours"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop has been suspended since {date}",
+      "reason": "Reason given by Binah Shelf: {reason}",
+      "after": "Your books are not visible and cannot be changed during the suspension; they stay saved.",
+      "action": "Contact us"
     }
   },
   "cart": {
@@ -2174,6 +2181,64 @@
       "closed": "This call back has already been handled.",
       "signedOut": "Your session has expired: please sign in again.",
       "failed": "The action did not go through. Please try again."
+    },
+    "shops": {
+      "title": "All shops",
+      "search": "Search a shop",
+      "searchPlaceholder": "Name or district",
+      "filters": "Shop status",
+      "approved": "Approved",
+      "suspended": "Suspended",
+      "loading": "Loading the shops…",
+      "more": "Show more shops",
+      "row": {
+        "place": "{district}, {city}",
+        "owner": "Run by {owner}",
+        "noOwner": "No bookseller account",
+        "copies": "{count, plural, =0 {No book on sale} one {# book on sale} other {# books on sale}}",
+        "approved": "Approved",
+        "suspendedSince": "Suspended since {date}",
+        "suspend": "Suspend",
+        "reinstate": "Reinstate",
+        "suspendNamed": "Suspend {name}",
+        "reinstateNamed": "Reinstate {name}"
+      },
+      "empty": {
+        "label": "Shops",
+        "title": "No shop matches",
+        "description": "Try another name or district, or clear the filter."
+      },
+      "none": {
+        "label": "Shops",
+        "title": "No approved shop yet",
+        "description": "Shops show here as soon as they are approved."
+      },
+      "failed": {
+        "label": "Shops",
+        "title": "The list could not be read",
+        "description": "Check the connection, then try again.",
+        "retry": "Try again"
+      },
+      "reason": "Reason",
+      "reasonHint": "{min} to {max} characters. The bookseller reads it as written, and it stays in the log.",
+      "reasonShort": "Write at least {min} characters.",
+      "cancel": "Cancel",
+      "suspendAsk": {
+        "title": "Suspend {name}?",
+        "description": "It leaves the search, the book pages and the shop list; its storefront is no longer visible. Its books, pause and orders stay as they are."
+      },
+      "reinstateAsk": {
+        "title": "Reinstate {name}?",
+        "description": "It comes back online as it was, with its books and any pause."
+      },
+      "suspendedToast": "{name} is suspended.",
+      "reinstatedToast": "{name} is online again.",
+      "errors": {
+        "notSuspendable": "This shop is no longer approved or suspended: the list is read again.",
+        "notFound": "This shop cannot be found: the list is read again.",
+        "signedOut": "Your session has expired: sign in again.",
+        "failed": "The request did not go through. Try again."
+      }
     }
   },
   "onboarding": {
@@ -2303,6 +2368,12 @@
       "title": "Your bookshop is online",
       "description": "{name} is visible to readers: add your books from your space.",
       "action": "Go to my space"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop is suspended",
+      "description": "“{name}” is not visible for now. My shop says why.",
+      "action": "See my shop"
     }
   },
   "translation": {
@@ -2435,6 +2506,7 @@
     "NOT_PENDING": "This request is no longer waiting for approval.",
     "NOT_PUBLISHED": "This book is not online.",
     "NOT_REFUSED": "Only a refused request can be taken up again: reload the page.",
+    "NOT_SUSPENDED": "This shop is not suspended.",
     "NO_APPLICATION": "You have not asked for a shop yet.",
     "NO_CHANGE": "Nothing changed: edit at least one part of your storefront.",
     "NO_CURRENT_CODE": "No code sent.",
@@ -2469,6 +2541,8 @@
     "SESSION_NOT_FOUND": "This device is no longer signed in.",
     "SHELF_FULL": "Your shelf is full. Remove a book to keep this one.",
     "SHOP_NOT_APPROVED": "Your shop must be approved by Binah Shelf for this.",
+    "SHOP_NOT_FOUND": "This shop cannot be found.",
+    "SHOP_NOT_SUSPENDABLE": "Only an approved shop can be suspended, and only a suspended shop can be reinstated: reload the page.",
     "SHOP_PAUSED": "This shop has paused its orders.",
     "SOCIAL_ALREADY_LINKED": "This Binah Shelf account is already linked to another account of this service.",
     "SOCIAL_LINK_INVALID": "This link is no longer valid. Start signing in again.",

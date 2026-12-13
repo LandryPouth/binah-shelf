@@ -85,3 +85,14 @@ export async function getMyStorefront(client: ApiClient): Promise<MyStorefront> 
   if (!data) throw new Error(`GET /v1/seller/store failed with status ${response.status}`);
   return { kind: "store", store: data };
 }
+
+export type MySuspension = { since: string; reason: string } | null;
+
+/**
+ * Why the seller's shop is suspended and since when (story 10-03), from `@Roles('SELLER', 'ADMIN')`
+ * with the visitor's cookies; null when it is not (404 `NOT_SUSPENDED`), or on any other answer.
+ */
+export async function getMySuspension(client: ApiClient): Promise<MySuspension> {
+  const { data } = await client.GET("/v1/seller/store/suspension", { cache: "no-store" });
+  return data ?? null;
+}

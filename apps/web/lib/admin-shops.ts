@@ -1,5 +1,5 @@
-import type { ShopApplicationDetail, ShopCheckState } from "@binah/openapi-client";
-import { SHOP_REVIEW_RULES, type ShopCheck } from "@binah/shared";
+import type { AdminShopList, ShopApplicationDetail, ShopCheckState } from "@binah/openapi-client";
+import { SHOP_REVIEW_RULES, SHOP_SUSPENSION_RULES, type ShopCheck } from "@binah/shared";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -117,4 +117,51 @@ export async function fetchShopDetail(id: string, send: typeof fetch = fetch): P
 /** « Fait » on a callback request. */
 export async function markCallbackDone(id: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
   return outcome(await call(`callback-requests/${encodeURIComponent(id)}/done`, "POST", undefined, send));
+}
+
+/** Keys of `adminDesk.shops.errors`: why a suspension or a reinstatement did not go through (story 10-03). */
+export type ModerationError = "notSuspendable" | "notFound" | "signedOut" | "failed";
+export type ModerationOutcome = { ok: true } | { ok: false; error: ModerationError };
+
+/** Whether `value` may be sent as the reason to suspend or reinstate (`SHOP_SUSPENSION_RULES`, in code points as the API counts). */
+export function suspensionReasonFits(value: string): boolean {
+  const length = [...tidyReason(value)].length;
+  return length >= SHOP_SUSPENSION_RULES.reasonMin && length <= SHOP_SUSPENSION_RULES.reasonMax;
+}
+
+export type ShopListFilter = { q: string; status: "approved" | "suspended" | null };
+export type ShopListOutcome = { ok: true; list: AdminShopList } | { ok: false; error: ModerationError };
+
+/** « Toutes les boutiques » (story 10-03): the approved and suspended shops, by name, a page after `cursor`. */
+export async function fetchAdminShops(filter: ShopListFilter, cursor: string | null = null, send: typeof fetch = fetch): Promise<ShopListOutcome> {
+  const params = new URLSearchParams();
+  const q = filter.q.trim();
+  if (q) params.set("q", q);
+  if (filter.status) params.set("status", filter.status);
+  if (cursor) params.set("cursor", cursor);
+  const query = params.toString();
+  const res = await call(`shops${query ? `?${query}` : ""}`, "GET", undefined, send);
+  if (!res) return { ok: false, error: "failed" };
+  if (!res.ok) return { ok: false, error: res.status === 401 ? "signedOut" : "failed" };
+  return { ok: true, list: (await res.json()) as AdminShopList };
+}
+
+async function moderation(res: Response | null): Promise<ModerationOutcome> {
+  if (!res) return { ok: false, error: "failed" };
+  if (res.ok) return { ok: true };
+  if (res.status === 401) return { ok: false, error: "signedOut" };
+  const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
+  if (code === "SHOP_NOT_SUSPENDABLE") return { ok: false, error: "notSuspendable" };
+  if (code === "SHOP_NOT_FOUND") return { ok: false, error: "notFound" };
+  return { ok: false, error: "failed" };
+}
+
+/** « Suspendre », with its reason (5–300 characters): the shop leaves every public page. */
+export async function suspendShop(id: string, reason: string, send: typeof fetch = fetch): Promise<ModerationOutcome> {
+  return moderation(await call(`shops/${encodeURIComponent(id)}/suspend`, "POST", { reason: tidyReason(reason) }, send));
+}
+
+/** « Réactiver », with its reason (5–300 characters): the shop is approved again, as it was. */
+export async function reinstateShop(id: string, reason: string, send: typeof fetch = fetch): Promise<ModerationOutcome> {
+  return moderation(await call(`shops/${encodeURIComponent(id)}/reinstate`, "POST", { reason: tidyReason(reason) }, send));
 }

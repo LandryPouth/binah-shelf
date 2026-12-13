@@ -5,7 +5,7 @@
  * status, for reading its copies (story 04-06); the proposing shops of
  * book references, for `admin` (story 04-05); the delivery settings, for `seller`, and the
  * modes a reader can pick (`deliveryOptions`, `offerHandovers`), for `orders` and the catalogue
- * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03), and the checkout's own reading of them with zone ids (`checkoutOptions`, story 07-04), the price of each district (`districtGrid`, `priceOfDistrict`, story 07-08); an order's pickup point, for `orders` (story 07-01); a shop's WhatsApp number once an order is accepted, for `orders` (story 11-08). Everything else is
+ * seam, and the pause a cart refuses a copy on (`ordersPausedUntil`, through the catalogue seam) (story 07-03), and the checkout's own reading of them with zone ids (`checkoutOptions`, story 07-04), the price of each district (`districtGrid`, `priceOfDistrict`, story 07-08); an order's pickup point, for `orders` (story 07-01); a shop's WhatsApp number once an order is accepted, for `orders` (story 11-08); suspending and reinstating a shop, for `moderation`, and the owner's own suspension, for `seller` (story 10-03). Everything else is
  * internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
@@ -42,3 +42,17 @@ export {
 export { districtKey, type Pause, type PickupSlot } from '../delivery-rules.js';
 export { districtGrid, type DistrictGrid, type DistrictPrice, priceOfDistrict, type RestPrice, type ZonedDistrictGrid } from '../district-grid.js';
 export { shopPickup, type ShopPickup, shopSlugs, shopWhatsApp } from '../shop-pickup.js';
+export { ShopSuspensionModule } from '../shop-suspension.module.js';
+export {
+  type ListedShop,
+  SHOP_LIST_PAGE,
+  SHOP_LIST_PAGE_MAX,
+  SHOP_REINSTATED,
+  SHOP_SUSPENDED,
+  ShopSuspensionService,
+  type ShopStanding,
+  SUSPENSION_REASON_MAX,
+  SUSPENSION_REASON_MIN,
+  type Suspension,
+} from '../shop-suspension.service.js';
+export { SellerSuspensionDto } from '../shop-suspension.dto.js';
