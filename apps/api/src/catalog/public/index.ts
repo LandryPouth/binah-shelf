@@ -10,9 +10,12 @@
  * 07-02 adds the shop's « Aussi chez » (`shopSuggestions`) and its city (`CopyStoreDto`).
  * Story 15-01: an ISBN-13 checked (`isbn13Of`), for the editions' covers, which live in `listings/covers`
  * (the one module that talks to Cloudinary).
+ * Story 15-07: a book's facts by ISBN (`IsbnFactsService`: the studio's lookup, the lock's
+ * preparation before a write, the shops' reports, the owner's correction) and its source port.
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
+export { IsbnFactsModule } from '../isbn-facts/isbn-facts.module.js';
 export { editionOfWork, type EditionOfWork, referenceDecided, SellerEditionsService } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { readSearchQuery } from '../search-query.js';
@@ -27,3 +30,16 @@ export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
 export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
+export { IsbnFactsService, type FactsCorrection, type FactsReportRow, type IsbnLookup } from '../isbn-facts/isbn-facts.service.js';
+export { BookFactsSource, BookFactsUnavailable, FACT_NAMES, type BookFacts, type FactName, type FoundFacts } from '../isbn-facts/book-facts-source.js';
+export {
+  BookFactsDto,
+  FactsCorrectionDto,
+  FactsDismissDto,
+  FactsReportBodyDto,
+  FactsReportListDto,
+  FactsReportRowDto,
+  IsbnFactsLookupDto,
+  FACTS_ORIGINS,
+  LOOKUP_STATUSES,
+} from '../isbn-facts/isbn-facts.dto.js';

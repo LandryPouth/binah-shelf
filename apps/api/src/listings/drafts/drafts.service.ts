@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { claimedTitles, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
+import { claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { invalidFields } from '../../common/errors/validation.js';
 import { ImageHost } from '../../common/images/image-host.js';
@@ -106,6 +106,7 @@ export class DraftsService {
     private readonly images: ImageHost,
     private readonly listings: SellerListingsService,
     private readonly mine: MyListingsService,
+    private readonly facts: IsbnFactsService,
   ) {}
 
   /**
@@ -230,6 +231,7 @@ export class DraftsService {
           mainUploadId,
           ...(dto.useEditionCover !== undefined && { useEditionCover: dto.useEditionCover }),
           otherTitle: otherTitle ?? Prisma.DbNull,
+          ...(dto.isbnLookup !== undefined && { isbnLookup: dto.isbnLookup ? { status: dto.isbnLookup.status, source: dto.isbnLookup.source ?? null } : Prisma.DbNull }),
           revision: { increment: 1 },
         },
         include: DRAFT_ROW,
@@ -245,6 +247,10 @@ export class DraftsService {
    * written. Races lost on every run (another shop writing the same book) are 409 `REFERENCE_DECIDED`.
    */
   async publish(user: SessionUser, id: string, acceptLanguage?: string): Promise<MyListingDto> {
+    // The draft's ISBN, never looked up, is looked up first, outside the transaction: the lock reads its facts inside (story 15-07).
+    const typed = await this.prisma.listingDraft.findUnique({ where: { id }, select: { book: true } });
+    const isbn = (typed?.book as { isbn?: unknown } | undefined)?.isbn;
+    await this.facts.prepare(typeof isbn === 'string' ? isbn : null);
     let discarded: string[] = [];
     let listingId: string;
     try {
@@ -402,6 +408,7 @@ export class DraftsService {
       mainUploadId: content.mainUploadId,
       useEditionCover: content.useEditionCover,
       otherTitle: content.otherTitle,
+      isbnLookup: (row.isbnLookup as DraftDto['isbnLookup']) ?? null,
       missing: missingFor(content, errors, await this.coverFound(tx, content)),
       errors,
       createdAt: row.createdAt.toISOString(),

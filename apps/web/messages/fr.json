@@ -2453,6 +2453,8 @@
     "COPY_UNAVAILABLE": "Cet exemplaire n’est plus disponible en cette quantité.",
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
+    "FACTS_NOT_FOUND": "Binah ne connaît pas encore la fiche de cet ISBN.",
+    "FACTS_REPORT_NOT_FOUND": "Aucun signalement ouvert pour cet ISBN.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",
     "EMAIL_TAKEN": "Un compte existe déjà avec cet email.",
     "FORBIDDEN": "Vous n’avez pas accès à cette ressource.",

@@ -4705,6 +4705,75 @@
         ]
       }
     },
+    "/v1/seller/editions/by-isbn": {
+      "get": {
+        "operationId": "SellerEditionsController_byIsbn",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-10 or ISBN-13 with a valid check digit (hyphens and spaces allowed)",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« L'ISBN d'abord » (story 15-07): the catalogue edition, else the facts kept, else one lookup at Open Library within 8 s and the process's budget; the facts found are locked (`locked`), and held by the server on every write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsbnLookupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not a valid ISBN-10 or ISBN-13; nothing is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 ISBN lookups a minute for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/editions/cover": {
       "get": {
         "operationId": "SellerEditionsController_cover",
@@ -5844,6 +5913,92 @@
         ]
       }
     },
+    "/v1/seller/isbn-facts/{isbn}/reports": {
+      "post": {
+        "operationId": "IsbnFactsReportsController_report",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsReportBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent again: the shop's open report of this ISBN updated, still one"
+          },
+          "201": {
+            "description": "The shop's first open report of this ISBN"
+          },
+          "400": {
+            "description": "ISBN_INVALID; VALIDATION_FAILED: no fact named, an unknown one, a note over 300 characters or holding a phone, link, email or HTML",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_NOT_FOUND: Binah shows no facts for this ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 reports a day for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/admin/ping": {
       "get": {
         "operationId": "AdminPingController_ping",
@@ -6558,6 +6713,193 @@
           },
           "403": {
             "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/reports": {
+      "get": {
+        "operationId": "IsbnFactsController_reports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactsReportListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/{isbn}": {
+      "put": {
+        "operationId": "IsbnFactsController_correct",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Corrected in one transaction: the stored facts and the edition become the owner's (`ADMIN`), the work's title, author and language change for every edition (slug kept), the open reports CORRECTED, one journal line ISBN_FACTS_CORRECTED"
+          },
+          "400": {
+            "description": "ISBN_INVALID; VALIDATION_FAILED: a fact out of its rules, or no reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_REPORT_NOT_FOUND: no open report for this ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/{isbn}/dismiss": {
+      "post": {
+        "operationId": "IsbnFactsController_dismiss",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsDismissDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Every open report of the ISBN DISMISSED, journaled ISBN_FACTS_REPORT_DISMISSED"
+          },
+          "400": {
+            "description": "ISBN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_REPORT_NOT_FOUND: no open report for this ISBN",
             "content": {
               "application/json": {
                 "schema": {
@@ -11951,36 +12293,24 @@
           }
         }
       },
-      "EditionCoverStatus": {
+      "IsbnLookupStatus": {
         "type": "string",
         "enum": [
+          "CATALOGUE",
           "FOUND",
           "NONE",
           "UNKNOWN"
         ],
-        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+        "description": "CATALOGUE: an edition Binah knows; FOUND: read at Open Library or corrected by the owner; NONE: nobody knows it (manual entry); UNKNOWN: could not ask now (manual entry, « Réessayer »)"
       },
-      "EditionCoverDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionCoverStatus"
-              }
-            ]
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
-          }
-        },
-        "required": [
-          "status",
-          "url"
-        ]
+      "FactsOrigin": {
+        "type": "string",
+        "enum": [
+          "CATALOGUE",
+          "OPEN_LIBRARY",
+          "ADMIN"
+        ],
+        "description": "Whose facts: « D’après le catalogue Binah », « D’après Open Library », « D’après Binah » (the owner's correction)"
       },
       "SellerEditionDto": {
         "type": "object",
@@ -12060,6 +12390,165 @@
           "language",
           "rayon",
           "pages"
+        ]
+      },
+      "BookFactsDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "Can't Hurt Me",
+            "description": "As the source gives it: never translated nor re-cased"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "David Goggins",
+            "description": "Several authors joined « A, B » (3 at most)"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Lioncrest Publishing"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 2018
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "example": 366
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "ISO 639-1"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language"
+        ]
+      },
+      "FactName": {
+        "type": "string",
+        "enum": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language"
+        ],
+        "description": "The facts with a value: read-only in the studio, held by the server on every write"
+      },
+      "EditionCoverStatus": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+      },
+      "EditionCoverDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+          }
+        },
+        "required": [
+          "status",
+          "url"
+        ]
+      },
+      "IsbnLookupDto": {
+        "type": "object",
+        "properties": {
+          "isbn13": {
+            "type": "string",
+            "example": "9781544512280",
+            "description": "The ISBN-13 of what was typed (an ISBN-10 is turned into it)"
+          },
+          "status": {
+            "description": "CATALOGUE: an edition Binah knows; FOUND: read at Open Library or corrected by the owner; NONE: nobody knows it (manual entry); UNKNOWN: could not ask now (manual entry, « Réessayer »)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsbnLookupStatus"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "description": "Whose facts: « D’après le catalogue Binah », « D’après Open Library », « D’après Binah » (the owner's correction)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          },
+          "edition": {
+            "nullable": true,
+            "description": "The catalogue edition when CATALOGUE (`fromEditionId` once used)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerEditionDto"
+              }
+            ]
+          },
+          "facts": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFactsDto"
+              }
+            ]
+          },
+          "locked": {
+            "type": "array",
+            "description": "The facts with a value: read-only in the studio, held by the server on every write",
+            "items": {
+              "$ref": "#/components/schemas/FactName"
+            }
+          },
+          "cover": {
+            "description": "The cover of the ISBN (story 15-01), looked up at the same time",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "isbn13",
+          "status",
+          "source",
+          "edition",
+          "facts",
+          "locked",
+          "cover"
         ]
       },
       "SellerEditionsDto": {
@@ -12408,6 +12897,30 @@
           }
         }
       },
+      "DraftIsbnLookupDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsbnLookupStatus"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "source"
+        ]
+      },
       "DraftMissingCode": {
         "type": "string",
         "enum": [
@@ -12514,6 +13027,16 @@
               }
             ]
           },
+          "isbnLookup": {
+            "nullable": true,
+            "description": "What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftIsbnLookupDto"
+              }
+            ]
+          },
           "missing": {
             "type": "array",
             "description": "What « Publier » still needs, in the studio’s order; empty: ready",
@@ -12547,6 +13070,7 @@
           "mainUploadId",
           "useEditionCover",
           "otherTitle",
+          "isbnLookup",
           "missing",
           "errors",
           "createdAt",
@@ -12691,10 +13215,42 @@
                 "$ref": "#/components/schemas/DraftOtherTitleDto"
               }
             ]
+          },
+          "isbnLookup": {
+            "nullable": true,
+            "description": "Replaces the draft’s; null: none (the ISBN erased or changed)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftIsbnLookupDto"
+              }
+            ]
           }
         },
         "required": [
           "revision"
+        ]
+      },
+      "FactsReportBodyDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The facts the shop finds wrong, one at least",
+            "items": {
+              "$ref": "#/components/schemas/FactName"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Optional; no phone, link, email or HTML (story 14-02)"
+          }
+        },
+        "required": [
+          "fields"
         ]
       },
       "ApplicantDto": {
@@ -13394,6 +13950,161 @@
           "enabled",
           "reason"
         ]
+      },
+      "FactsReportFieldDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactName"
+              }
+            ]
+          },
+          "shops": {
+            "type": "number",
+            "description": "How many shops named it"
+          }
+        },
+        "required": [
+          "field",
+          "shops"
+        ]
+      },
+      "FactsReportRowDto": {
+        "type": "object",
+        "properties": {
+          "isbn13": {
+            "type": "string",
+            "example": "9781544512280"
+          },
+          "facts": {
+            "description": "What sellers see today (the edition's, else the stored facts)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFactsDto"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          },
+          "editionsOfWork": {
+            "type": "number",
+            "description": "The editions of its work (a title corrected changes them all); 0 without an edition"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactsReportFieldDto"
+            }
+          },
+          "shops": {
+            "type": "number",
+            "description": "Shops with an open report"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The oldest open report"
+          }
+        },
+        "required": [
+          "isbn13",
+          "facts",
+          "source",
+          "editionsOfWork",
+          "fields",
+          "shops",
+          "notes",
+          "since"
+        ]
+      },
+      "FactsReportListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One per ISBN with open reports, the oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactsReportRowDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FactsCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1450,
+            "maximum": 2100
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "ISO 639-1"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required: why (journaled)"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language",
+          "reason"
+        ]
+      },
+      "FactsDismissDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
       }
     }
   }

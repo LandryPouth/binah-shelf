@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;

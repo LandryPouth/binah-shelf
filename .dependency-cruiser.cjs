@@ -151,10 +151,10 @@ module.exports = {
     },
     {
       name: 'admin-no-catalog-listings',
-      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires.',
+      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires. Story 15-07 : seule exception, catalog/public pour corriger une fiche signalée (après coup, rien n\'attend le guichet).',
       severity: 'error',
       from: { path: '^apps/api/src/admin/' },
-      to: { path: '^apps/api/src/(catalog|listings)/' },
+      to: { path: '^apps/api/src/(catalog|listings)/', pathNot: '^apps/api/src/catalog/public/' },
     },
     {
       name: 'shops-public-only',

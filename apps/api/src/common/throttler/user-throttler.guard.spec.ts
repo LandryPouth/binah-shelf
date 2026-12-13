@@ -105,6 +105,9 @@ describe('per-user limits (story 14-03, ported)', () => {
       expect(limitOf('perUserOrderHour')).toEqual([3_600_000, 20]);
       expect(limitOf('perUserListing')).toEqual([60_000, 30]);
       expect(limitOf('perUserCoverLookup')).toEqual([60_000, 10]);
+      // Story 15-07: the lookup by ISBN, 10 a minute; « Signaler une erreur », 10 a day.
+      expect(limitOf('perUserIsbnLookup')).toEqual([60_000, 10]);
+      expect(limitOf('perUserFactsReport')).toEqual([86_400_000, 10]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
       expect(limitOf('perUserCart')).toEqual([60_000, 30]);
     } finally {

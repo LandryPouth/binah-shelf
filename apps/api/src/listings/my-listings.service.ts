@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { editionCoverFound } from './covers/edition-covers.service.js';
-import { claimedTitles, editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
+import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -114,6 +114,7 @@ export class MyListingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImageHost,
+    private readonly facts: IsbnFactsService,
   ) {}
 
   /** Every copy of the caller's shop, newest first, unpaged. */
@@ -147,6 +148,8 @@ export class MyListingsService {
    * made them and no copy is left on them (`removeIfOrphan`).
    */
   async update(user: SessionUser, id: string, dto: UpdateListingDto, acceptLanguage?: string): Promise<MyListingDto> {
+    // An ISBN never looked up is looked up first, outside the transaction (story 15-07).
+    if (dto.book) await this.facts.prepare(dto.book.isbn);
     const { listing, discarded } = await this.write(
       user,
       id,

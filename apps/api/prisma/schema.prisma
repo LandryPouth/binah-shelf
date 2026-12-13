@@ -1157,6 +1157,8 @@ model ListingDraft {
   useEditionCover Boolean  @default(false)
   /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
   otherTitle      Json?
+  /// What the ISBN lookup said (15-07): `{ status, source }`, or null (none kept).
+  isbnLookup      Json?
   /// +1 on each save; a save from another revision is 409 DRAFT_CHANGED.
   revision        Int      @default(1)
   createdAt       DateTime @default(now())

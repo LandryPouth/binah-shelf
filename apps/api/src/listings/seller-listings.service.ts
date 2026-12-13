@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { editionCoverFound } from './covers/edition-covers.service.js';
-import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
+import { type EditionOfWork, IsbnFactsService, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -52,6 +52,7 @@ export class SellerListingsService {
     private readonly prisma: PrismaService,
     private readonly editions: SellerEditionsService,
     private readonly images: ImageHost,
+    private readonly facts: IsbnFactsService,
   ) {}
 
   /** The caller's approved shop, or 403 `SHOP_NOT_APPROVED`. */
@@ -79,6 +80,8 @@ export class SellerListingsService {
    * condition (`PHOTO_REQUIRED`). Races lost on every run answer 409 `REFERENCE_DECIDED`.
    */
   async create(user: SessionUser, dto: CreateListingDto, acceptLanguage?: string): Promise<SellerListingDto> {
+    // An ISBN never looked up is looked up first, outside the transaction: the lock reads its facts inside (story 15-07).
+    await this.facts.prepare(dto.book.isbn);
     try {
       return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto, acceptLanguage));
     } catch (error) {

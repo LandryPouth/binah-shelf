@@ -1,0 +1,85 @@
+import type { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
+import { EDITION_KEY, OpenLibraryReader, OpenLibraryUnavailable } from '../../common/open-library/open-library-editions.js';
+import type { OpenDataIdentity } from '../../common/open-library/open-library-identity.js';
+import { isbn13Of } from '../isbn.js';
+import { openLibraryLanguage, publishedTitle } from '../title-links/sure-links.js';
+import { type BookFacts, BookFactsSource, BookFactsUnavailable, type FoundFacts } from './book-facts-source.js';
+
+/** An author's key as Open Library writes it; anything else is never fetched. */
+const AUTHOR_KEY = /^\/authors\/OL\d{1,12}A$/;
+/** At most this many authors are asked and joined (`Book.author` is one text). */
+export const AUTHORS_MAX = 3;
+const TEXT_MAX = 200;
+const YEAR_MIN = 1450;
+const PAGES_MAX = 10_000;
+
+/** A short text as given: trimmed, one line, at most 200 characters; null otherwise. */
+const shortText = (raw: unknown): string | null => publishedTitle(raw);
+
+/** The first plausible year of `publish_date` (« Dec 04, 2018 », « 2018 », « c1998 »): 1450 to next year. */
+function yearOf(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const match = /(?<!\d)(1[4-9]\d\d|20\d\d)(?!\d)/.exec(raw);
+  const year = match ? Number(match[1]) : Number.NaN;
+  return year >= YEAR_MIN && year <= new Date().getFullYear() + 1 ? year : null;
+}
+
+const pagesOf = (raw: unknown): number | null => (Number.isInteger(raw) && (raw as number) >= 1 && (raw as number) <= PAGES_MAX ? (raw as number) : null);
+
+/**
+ * A book's facts at Open Library by ISBN-13 (story 15-07): the edition (`/isbn/{isbn13}.json`, its
+ * one redirect to `/books/OL…M` on the same host), then at most 3 of its authors (`/authors/OL…A.json`).
+ * Through `OpenLibraryReader`: fixed host, one budget lookup per request (a seller waits: the full
+ * share), identified. The title is kept exactly as given; MARC languages become ISO 639-1.
+ */
+export class OpenLibraryFacts extends BookFactsSource {
+  readonly configured: boolean;
+  private readonly reader: OpenLibraryReader;
+
+  constructor(identity: OpenDataIdentity, budget: Pick<OpenLibraryBudget, 'take'>, send: typeof fetch = fetch) {
+    super();
+    this.reader = new OpenLibraryReader(identity, budget, send, 'all');
+    this.configured = this.reader.configured;
+  }
+
+  async find(isbn13: string, deadline?: AbortSignal): Promise<FoundFacts | null> {
+    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
+    if (!this.configured) throw new BookFactsUnavailable('not configured');
+    try {
+      const record = (await this.reader.edition(isbn13, deadline)) as Record<string, unknown> | null;
+      if (!record || typeof record !== 'object') return null;
+      const key = typeof record.key === 'string' && EDITION_KEY.test(record.key) ? record.key : null;
+      const title = publishedTitle(record.title);
+      if (!key || !title) return null;
+      const author = await this.authors(record.authors, deadline);
+      if (!author) return null;
+      const facts: BookFacts & { title: string; author: string } = {
+        title,
+        author,
+        publisher: Array.isArray(record.publishers) ? shortText(record.publishers[0]) : null,
+        publishedYear: yearOf(record.publish_date),
+        pages: pagesOf(record.number_of_pages),
+        language: openLibraryLanguage(record.languages),
+      };
+      return { facts, sourceId: key };
+    } catch (error) {
+      if (error instanceof OpenLibraryUnavailable) throw new BookFactsUnavailable(error.message);
+      throw error;
+    }
+  }
+
+  /** The names of the edition's first 3 well-formed author keys, joined « A, B », within 200 characters; null when none has a name. */
+  private async authors(raw: unknown, deadline?: AbortSignal): Promise<string | null> {
+    const keys = (Array.isArray(raw) ? raw : [])
+      .map((entry) => (entry as { key?: unknown } | null)?.key)
+      .filter((key): key is string => typeof key === 'string' && AUTHOR_KEY.test(key))
+      .slice(0, AUTHORS_MAX);
+    const names: string[] = [];
+    for (const key of keys) {
+      const author = (await this.reader.get(`${key}.json`, deadline)) as { name?: unknown } | null;
+      const name = shortText(author?.name);
+      if (name && [...names, name].join(', ').length <= TEXT_MAX) names.push(name);
+    }
+    return names.length ? names.join(', ') : null;
+  }
+}

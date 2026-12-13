@@ -61,6 +61,7 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   mainUploadId: null,
   useEditionCover: true,
   otherTitle: null,
+  isbnLookup: null,
   missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES"],
   errors: [],
   createdAt: "2026-12-13T10:00:00.000Z",
