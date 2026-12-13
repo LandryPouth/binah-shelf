@@ -16,7 +16,7 @@
 ## Validation
 
 - [x] Typecheck, lint, unit tests green via `heavy`
-- [ ] Local E2E run green under `heavy`; workflow dispatched once
+- [ ] Local E2E run green under `heavy` (done, 7 passed); workflow dispatched once
 
 ## Human to-do
 
@@ -26,6 +26,7 @@
 ## Result
 
 - Local journeys (2026-12-13, `heavy pnpm run test:e2e`, `E2E_CHROMIUM` = installed headless shell rev 1223, ports from env): **7 passed (2.2m)**, fr-390 ×3, fr-1440 ×3, en-390 journey 1; servers gone after the run (no `next dev` / `dist/main.js` left on the ports).
+- After review round 1 (2026-12-13, `heavy pnpm run test:e2e:web`, same Chromium, ports 8287/3287): first rerun 4 passed / 3 failed — at 390 px the tab bar's cart link stayed off screen (the bar steps aside while scrolled down, `data-bars-hidden`); the journey now scrolls back to the top and requires the link on screen before the click. Second rerun: **7 passed (7.3m)**, journey 2 accepting from the desk at both widths; ports free after.
 - Criterion 1 run: `DATABASE_URL=postgresql://u:…@db.example.com:5432/binah pnpm --filter @binah/e2e-tests test:e2e` → exit 1, « Suite E2E refusée : la base cible « db.example.com » (hôte non local)… », nothing written, password not printed.
 - Criterion 4: `binah_e2e` is its own database (created if missing, migrate deploy + seed, never reset); the guard refuses `binah_test` and the dev database (unit specs).
 - Criterion 3: workflow written, not dispatched (see Human to-do).

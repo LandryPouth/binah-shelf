@@ -57,9 +57,13 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
 
   // The reader's own way in: the cart link of the header (desktop) or of the tab bar (phone). The add
   // refreshes the page's data first; a click during that refresh can be dropped by the router, so
-  // the page settles, and a dropped navigation is clicked once more, never more.
+  // the page settles, and a dropped navigation is clicked once more, never more. On a phone the tab
+  // bar steps aside while the page is scrolled down (`data-bars-hidden`): back to the top, as a
+  // reader would, and the link must be on screen before the click.
   await page.waitForLoadState("networkidle");
+  await page.evaluate(() => window.scrollTo(0, 0));
   const cartLink = page.locator(`a[href$="/${locale}/cart"], a[href="/cart"]`).filter({ visible: true }).first();
+  await expect(cartLink).toBeInViewport();
   await cartLink.click();
   const onCart = new RegExp(`/${locale}/cart(\\?|$)`);
   try {
