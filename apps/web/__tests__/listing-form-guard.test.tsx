@@ -86,7 +86,7 @@ describe("the listing form warns about contact details while typing (story 14-02
   });
 
   it("a description saved before the guard is not sent again when left as it is; an edited one is (story 15-06: the studio saves what changed)", () => {
-    expect(saveBodyOf({ copy: { price: "3 000" } }, null)).toEqual({ copy: { priceXaf: 3000 } });
+    expect(saveBodyOf({ copy: { price: "3 000" } }, null)).toEqual({ copy: { priceXaf: 3000, priceText: null } });
     expect(saveBodyOf({ copy: { description: "Coin corné" } }, null)).toEqual({ copy: { description: "Coin corné" } });
   });
 

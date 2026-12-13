@@ -12301,6 +12301,11 @@
             "type": "number",
             "nullable": true
           },
+          "publishedYearText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The year as typed when it is no number (« mille neuf cent… »): kept, named in `errors`, `publishedYear` null"
+          },
           "isbn": {
             "type": "string",
             "nullable": true
@@ -12320,6 +12325,11 @@
           "pages": {
             "type": "number",
             "nullable": true
+          },
+          "pagesText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The pages as typed when they are no number: kept, named in `errors`, `pages` null"
           }
         }
       },
@@ -12338,6 +12348,11 @@
             "type": "number",
             "nullable": true,
             "description": "Whole francs CFA; 100–500 000 to publish"
+          },
+          "priceText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The price as typed when it is no number (« deux mille »): kept, named in `errors`, `priceXaf` null"
           },
           "description": {
             "type": "string",

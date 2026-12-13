@@ -36,10 +36,11 @@ export type StudioPatch = {
   useEditionCover?: boolean;
 };
 
-/** The studio's values from a draft. A number the API keeps is shown as typed digits. */
+/** The studio's values from a draft. A number the API keeps is shown as typed digits; one typed in letters, as typed. */
 export function valuesOfDraft(draft: ListingDraft): StudioValues {
   const book = draft.book;
   const copy = draft.copy;
+  const shown = (value: number | null | undefined, text: string | null | undefined) => (value === null || value === undefined ? (text ?? "") : String(value));
   return {
     book: {
       ...bookOf({
@@ -52,11 +53,13 @@ export function valuesOfDraft(draft: ListingDraft): StudioValues {
         rayon: (book.rayon ?? null) as Rayon | null,
         pages: book.pages ?? null,
       }),
+      year: shown(book.publishedYear, book.publishedYearText),
+      pages: shown(book.pages, book.pagesText),
     },
     fromEditionId: draft.fromEditionId,
     copy: {
       condition: (copy.condition ?? null) as BookCondition | null,
-      price: copy.priceXaf === null || copy.priceXaf === undefined ? "" : String(copy.priceXaf),
+      price: shown(copy.priceXaf, copy.priceText),
       description: copy.description ?? "",
       sellerRef: copy.sellerRef ?? "",
       quantity: copy.quantity ?? 1,
@@ -108,6 +111,10 @@ const digits = (value: string) => {
   const text = value.replace(/\s/g, "");
   return /^\d{1,7}$/.test(text) ? Number(text) : null;
 };
+/** The text of a number typed in letters, kept by the draft (review round 2 P3); none when it reads as a number or is blank. */
+const lettersOf = (value: string, read: number | null) => (read === null ? typed(value) : null);
+
+const TEXT_FIELD = { year: "publishedYearText", pages: "pagesText" } as const;
 
 const BOOK_FIELD: Record<keyof BookValues, string> = {
   title: "title",
@@ -127,7 +134,10 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     const book: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(patch.book) as Array<[keyof BookValues, string | null]>) {
       const key = BOOK_FIELD[field];
-      if (field === "year" || field === "pages") book[key] = digits(value ?? "");
+      if (field === "year" || field === "pages") {
+        book[key] = digits(value ?? "");
+        book[TEXT_FIELD[field]] = lettersOf(value ?? "", book[key] as number | null);
+      }
       else if (field === "language" || field === "rayon") book[key] = value ?? null;
       else book[key] = typed(value ?? "");
     }
@@ -138,7 +148,10 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     const copy: Record<string, unknown> = {};
     const sent = patch.copy;
     if (sent.condition !== undefined) copy.condition = sent.condition;
-    if (sent.price !== undefined) copy.priceXaf = readPrice(sent.price);
+    if (sent.price !== undefined) {
+      copy.priceXaf = readPrice(sent.price);
+      copy.priceText = lettersOf(sent.price, copy.priceXaf as number | null);
+    }
     if (sent.description !== undefined) copy.description = typed(sent.description);
     if (sent.sellerRef !== undefined) copy.sellerRef = typed(sent.sellerRef);
     if (sent.quantity !== undefined) copy.quantity = sent.quantity;

@@ -7,6 +7,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
+import { useRouter as usePlainRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -39,6 +40,7 @@ import { ListingPhotos, type PhotosState } from "../listing-photos";
 import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
 import { SaveIndicator } from "./save-indicator";
+import { useLeaveGuard } from "../../storefront/use-leave-guard";
 import { ClearBook, previewOf, Section } from "./studio-parts";
 
 type Busy = "publish" | "discard" | "remove" | "withdraw";
@@ -75,6 +77,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const tBooks = useTranslations("myBooks.editor");
   const tAll = useTranslations();
   const router = useRouter();
+  // The leave guard hands an address with its locale (`/fr/...`): pushed as it is.
+  const plainRouter = usePlainRouter();
   const id = useId();
   const [draft, setDraft] = useState(initial);
   const [values, setValues] = useState(() => valuesOfDraft(initial));
@@ -86,6 +90,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const [step, setStep] = useState<StudioStep>("book");
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null });
   const [photosBusy, setPhotosBusy] = useState(false);
+  const photosBusyRef = useRef(false);
   const [photosFailed, setPhotosFailed] = useState(false);
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   // A conflict re-reads the photos from the other device's draft.
@@ -107,9 +112,14 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         onState: setSaveState,
         onSaved: setDraft,
         onConflict: (other, unsent) => {
+          const next = applyPatch(valuesOfDraft(other), unsent);
+          // Read at once by the photos' own report, before the next render (review round 2 P3).
+          valuesRef.current = next;
           setDraft(other);
-          setValues(applyPatch(valuesOfDraft(other), unsent));
-          setPhotosRound((n) => n + 1);
+          setValues(next);
+          // The photos start again from the other device's only when the seller has no photo change
+          // of their own waiting and nothing is uploading: a remount would drop both.
+          if (!unsent.photos && !photosBusyRef.current) setPhotosRound((n) => n + 1);
           toast.info(t("conflict"));
         },
         onStop: (reason) => {
@@ -121,6 +131,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
 
   // Leaving the page (another tab, the phone locked, closed): what waits leaves with keepalive. Back online: it leaves again.
   useEffect(() => {
+    saver.revive();
     const leave = () => void saver.flush(true);
     const hidden = () => document.visibilityState === "hidden" && leave();
     const online = () => void saver.retry();
@@ -131,10 +142,14 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("online", online);
-      saver.dispose();
+      saver.close();
     };
   }, [saver]);
 
+
+  // Offline, or a save failed: what was typed is only in memory, so a link inside the app asks first (review round 2 P1).
+  const [leaving, setLeaving] = useState<string | null>(null);
+  useLeaveGuard(saveState.kind === "offline" || saveState.kind === "failed", setLeaving);
 
   const update = useCallback(
     (patch: StudioPatch) => {
@@ -164,6 +179,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const photosChanged = useCallback(
     (state: PhotosState) => {
       setPhotosBusy(state.busy);
+      photosBusyRef.current = state.busy;
       setPhotosFailed(state.failed);
       setMainUrl(state.main);
       const saved = valuesRef.current.photos;
@@ -253,6 +269,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       const outcome = await deleteListing(draft.listingId);
       setBusy(null);
       if (outcome.ok) return leave(tBooks("toasts.removed", { title }));
+      saver.revive();
       setFormError(outcome.form ? tBooks(`formErrors.${outcome.form}`) : t("errors.failed"));
       return;
     }
@@ -261,6 +278,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     const done = await discardDraft(draft.id);
     setBusy(null);
     if (done) return leave(action === "discard" ? t("toasts.discarded") : t("toasts.removed"));
+    saver.revive();
     setFormError(t("errors.failed"));
   }
 
@@ -497,6 +515,22 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         </aside>
       </div>
 
+      <AlertOverlay
+        open={leaving !== null}
+        onOpenChange={(open) => !open && setLeaving(null)}
+        title={t("leaveConfirm.title")}
+        description={t("leaveConfirm.description")}
+        cancelLabel={t("leaveConfirm.cancel")}
+        confirmLabel={t("leaveConfirm.confirm")}
+        destructive
+        onConfirm={() => {
+          const href = leaving;
+          setLeaving(null);
+          if (!href) return;
+          if (href.startsWith("/")) plainRouter.push(href);
+          else window.location.assign(href);
+        }}
+      />
       <AlertOverlay
         open={confirm === "discard"}
         onOpenChange={(open) => !open && setConfirm(null)}

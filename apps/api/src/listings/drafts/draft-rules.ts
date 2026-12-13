@@ -11,16 +11,21 @@ export type DraftBook = {
   author?: string | null;
   publisher?: string | null;
   publishedYear?: number | null;
+  /** The year as typed when it is no number: kept so the seller finds it again, and named as an error. */
+  publishedYearText?: string | null;
   isbn?: string | null;
   language?: string | null;
   rayon?: Rayon | null;
   pages?: number | null;
+  pagesText?: string | null;
 };
 
 /** The copy as typed: the create body's copy, every field optional. The quantity is read only for a new copy. */
 export type DraftCopy = {
   condition?: BookCondition | null;
   priceXaf?: number | null;
+  /** The price as typed when it is no number (« deux mille »): kept, and named as an error. */
+  priceText?: string | null;
   description?: string | null;
   sellerRef?: string | null;
   quantity?: number | null;
@@ -64,8 +69,16 @@ const text = (value: string | null | undefined) => (typeof value === 'string' &&
 /** A value typed, or undefined for none (null and blank are none). */
 const given = <T>(value: T | null | undefined) => (value === null || value === undefined ? undefined : typeof value === 'string' ? text(value) : value);
 
+/** A number's typed text (`priceText`…) is the draft's only: never part of the create body. */
+const TYPED_TEXT = new Set(['priceText', 'publishedYearText', 'pagesText']);
+
 function defined<T extends object>(object: T): Partial<T> {
-  return Object.fromEntries(Object.entries(object).map(([key, value]) => [key, given(value)]).filter(([, value]) => value !== undefined)) as Partial<T>;
+  return Object.fromEntries(
+    Object.entries(object)
+      .filter(([key]) => !TYPED_TEXT.has(key))
+      .map(([key, value]) => [key, given(value)])
+      .filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 }
 
 /**
@@ -94,7 +107,17 @@ export function createBodyOf(draft: DraftContent): Record<string, unknown> {
  */
 export function draftFieldErrors(draft: DraftContent): InvalidField[] {
   const body = plainToInstance(CreateListingDto, createBodyOf(draft));
-  return invalidFields(validateSync(body, { skipMissingProperties: true, validationError: { target: true, value: false } }));
+  const errors = invalidFields(validateSync(body, { skipMissingProperties: true, validationError: { target: true, value: false } }));
+  // A number typed in letters: no number to check, its text kept and named as a 400 would name it.
+  const letters: Array<[string, string | null | undefined, unknown]> = [
+    ['priceXaf', draft.copy.priceText, draft.copy.priceXaf],
+    ['book.publishedYear', draft.book.publishedYearText, draft.book.publishedYear],
+    ['book.pages', draft.book.pagesText, draft.book.pages],
+  ];
+  for (const [field, typed, value] of letters) {
+    if (text(typed) && (value === null || value === undefined)) errors.push({ field, rules: ['isInt'] });
+  }
+  return errors;
 }
 
 /** The codes the draft still lacks, `errors` its `draftFieldErrors`; `coverFound`: its edition's cover is FOUND (15-01). */
@@ -106,7 +129,7 @@ export function missingFor(draft: DraftContent, errors: readonly InvalidField[],
     TITLE: !text(draft.book.title),
     AUTHOR: !text(draft.book.author),
     CONDITION: !draft.copy.condition,
-    PRICE: draft.copy.priceXaf === null || draft.copy.priceXaf === undefined,
+    PRICE: (draft.copy.priceXaf === null || draft.copy.priceXaf === undefined) && !text(draft.copy.priceText),
     PICTURES: pictures === 0 || pictures > PHOTOS_MAX,
     CONTACT_IN_TEXT: contact,
     INVALID_FIELDS: invalid,

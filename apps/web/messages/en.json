@@ -1882,6 +1882,12 @@
       "title": "The studio is not answering right now",
       "description": "Try again in a moment: nothing you typed is lost.",
       "action": "Back to my books"
+    },
+    "leaveConfirm": {
+      "title": "Your latest changes are not saved",
+      "description": "The connection is gone or the save failed: if you leave the studio now, what you just typed will be lost.",
+      "cancel": "Stay",
+      "confirm": "Leave anyway"
     }
   },
   "sellerSettings": {

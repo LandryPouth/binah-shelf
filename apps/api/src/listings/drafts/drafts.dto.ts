@@ -40,6 +40,12 @@ export class DraftBookDto {
   @Max(STORED_NUMBER_MAX)
   publishedYear?: number | null;
 
+  @ApiProperty({ required: false, type: String, nullable: true, description: 'The year as typed when it is no number (« mille neuf cent… »): kept, named in `errors`, `publishedYear` null' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  publishedYearText?: string | null;
+
   @ApiProperty({ required: false, type: String, nullable: true })
   @IsOptional()
   @IsString()
@@ -63,6 +69,12 @@ export class DraftBookDto {
   @Min(-STORED_NUMBER_MAX)
   @Max(STORED_NUMBER_MAX)
   pages?: number | null;
+
+  @ApiProperty({ required: false, type: String, nullable: true, description: 'The pages as typed when they are no number: kept, named in `errors`, `pages` null' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  pagesText?: string | null;
 }
 
 export class DraftCopyDto {
@@ -77,6 +89,12 @@ export class DraftCopyDto {
   @Min(-STORED_NUMBER_MAX)
   @Max(STORED_NUMBER_MAX)
   priceXaf?: number | null;
+
+  @ApiProperty({ required: false, type: String, nullable: true, description: 'The price as typed when it is no number (« deux mille »): kept, named in `errors`, `priceXaf` null' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  priceText?: string | null;
 
   @ApiProperty({ required: false, type: String, nullable: true })
   @IsOptional()

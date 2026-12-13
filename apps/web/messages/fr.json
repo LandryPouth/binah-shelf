@@ -1716,6 +1716,12 @@
       "title": "Le studio ne répond pas pour l'instant",
       "description": "Réessayez dans un instant : rien de ce que vous avez saisi n'est perdu.",
       "action": "Revenir à mes livres"
+    },
+    "leaveConfirm": {
+      "title": "Vos derniers changements ne sont pas enregistrés",
+      "description": "La connexion manque ou l'enregistrement a échoué : si vous quittez le studio maintenant, ce que vous venez de taper sera perdu.",
+      "cancel": "Rester",
+      "confirm": "Quitter quand même"
     }
   },
   "listingPhotos": {

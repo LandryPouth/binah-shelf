@@ -175,6 +175,11 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     expect(draft).toMatchObject({ listingId: null, listingStatus: null, revision: 1, book: {}, copy: {}, photos: [], missing: ['TITLE', 'AUTHOR', 'CONDITION', 'PRICE', 'PICTURES'] });
     // Opened again before anything is typed: the same draft, not a second empty one.
     expect((await newDraft(me)).id).toBe(draft.id);
+    // Review round 2 P3: an untouched draft opened a while ago (another tab) is not given again.
+    const tabs = await seller('onglets');
+    const older = await newDraft(tabs);
+    await prisma.listingDraft.update({ where: { id: older.id }, data: { createdAt: new Date(Date.now() - 60_000) } });
+    expect((await newDraft(tabs)).id).not.toBe(older.id);
     await save(me, draft.id, { revision: 1, book: { title: 'Ville cruelle' } }).expect(200);
     // Once typed in, « Ajouter un livre » starts another.
     expect((await newDraft(me)).id).not.toBe(draft.id);
@@ -198,6 +203,12 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     expect(res.body.missing).toEqual(['AUTHOR', 'CONDITION', 'PRICE', 'PICTURES', 'INVALID_FIELDS']);
     // A field cleared (null) is gone; the others stay.
     expect((await save(me, draft.id, { revision: 3, book: { title: null, author: 'Eza Boto' } }).expect(200)).body.book).toEqual({ title: null, author: 'Eza Boto' });
+    // Review round 2 P3: a price and a year typed in letters are kept as typed, each named as an error; the price is no longer missing.
+    const letters = await save(me, draft.id, { revision: 4, book: { publishedYear: null, publishedYearText: 'mille neuf cent' }, copy: { priceXaf: null, priceText: 'deux mille' } }).expect(200);
+    expect(letters.body.copy).toMatchObject({ priceXaf: null, priceText: 'deux mille' });
+    expect(letters.body.book).toMatchObject({ publishedYearText: 'mille neuf cent' });
+    expect(letters.body.errors).toEqual(expect.arrayContaining([{ field: 'priceXaf', rules: ['isInt'] }, { field: 'book.publishedYear', rules: ['isInt'] }]));
+    expect(letters.body.missing).toEqual(['TITLE', 'CONDITION', 'PICTURES', 'INVALID_FIELDS']);
     // Past what a draft stores, or another type: nothing saved.
     expect((await save(me, draft.id, { revision: 4, book: { title: 'T'.repeat(2001) } }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
     expect((await save(me, draft.id, { revision: 4, copy: { priceXaf: 'cher' } }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');

@@ -17,13 +17,21 @@ const toastSuccess = vi.fn();
 const toastInfo = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), info: (...args: unknown[]) => toastInfo(...args), error: vi.fn() } }));
 // Section 03 is story 04-03's (listing-photos.test.tsx): here a ready photo is one tap.
-vi.mock("@/components/seller/listing-photos", () => ({
-  ListingPhotos: ({ onChange }: { onChange: (state: { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null }) => void }) => (
-    <button type="button" onClick={() => onChange({ ids: [PHOTO], busy: false, failed: false, main: null, mainUploadId: null })}>
-      Photo prête
-    </button>
-  ),
-}));
+// Like the real one, it reports the photos it starts from once mounted.
+vi.mock("@/components/seller/listing-photos", async () => {
+  const { useEffect } = await import("react");
+  type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null };
+  return {
+    ListingPhotos: ({ initial, onChange }: { initial: Array<{ id: string }>; onChange: (state: PhotosState) => void }) => {
+      useEffect(() => onChange({ ids: initial.map((photo) => photo.id), busy: false, failed: false, main: null, mainUploadId: null }), []); // eslint-disable-line react-hooks/exhaustive-deps
+      return (
+        <button type="button" onClick={() => onChange({ ids: [PHOTO], busy: false, failed: false, main: null, mainUploadId: null })}>
+          Photo prête
+        </button>
+      );
+    },
+  };
+});
 
 const PHOTO = "33333333-3333-4333-8333-333333333333";
 const VILLE = {
@@ -62,8 +70,8 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
 
 /** A fake API: saves merge into `server`, which computes its missing list as the API does (simplified). */
 let server: ListingDraft;
-let sent: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
-let answer: (url: string, method: string, body?: Record<string, unknown>) => Response | null = () => null;
+let sent: Array<{ url: string; method: string; body?: Record<string, unknown>; keepalive?: boolean }> = [];
+let answer: (url: string, method: string, body?: Record<string, unknown>) => Response | null | Promise<Response | null> = () => null;
 function missingOf(draft: ListingDraft): ListingDraft["missing"] {
   const codes: ListingDraft["missing"] = [];
   if (!draft.book.title) codes.push("TITLE");
@@ -79,8 +87,8 @@ function api() {
     const url = input as string;
     const method = init?.method ?? "GET";
     const body = init?.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : undefined;
-    sent.push({ url, method, body });
-    const custom = answer(url, method, body);
+    sent.push({ url, method, body, keepalive: init?.keepalive });
+    const custom = await answer(url, method, body);
     if (custom) return custom;
     if (url.startsWith("/api/v1/seller/editions?")) return Response.json({ items: [VILLE] });
     if (url.startsWith("/api/v1/seller/drafts/") && method === "PATCH" && body) {
@@ -345,6 +353,52 @@ describe("the one studio (story 15-06)", () => {
     await waitFor(() => expect(server).toMatchObject({ revision: 5, book: { title: "Ailleurs", author: "Eza Boto" } }));
   });
 
+  it("review round 2 P3: another device's save while a photo change waits: the seller's photos are kept and sent, not the other's", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    // The other device chose another photo.
+    const theirs = "44444444-4444-4444-8444-444444444441";
+    server = { ...server, revision: 4, book: { title: "Ailleurs" }, photos: [{ id: theirs, url: `https://res.cloudinary.com/x/image/upload/v1/${theirs}.jpg` }], missing: ["AUTHOR", "CONDITION", "PRICE"] };
+    // The seller's photo, sent again on the other device's revision, takes a moment to answer.
+    answer = (_url, method, body) => (method === "PATCH" && body?.revision === 4 ? new Promise((resolve) => setTimeout(() => resolve(null), 300)) : null);
+    await user.click(screen.getByRole("button", { name: "Photo prête" }));
+    await waitFor(() => expect(toastInfo).toHaveBeenCalled(), { timeout: 5000 });
+    await waitFor(() => expect(server.revision).toBe(5), { timeout: 5000 });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 1000)));
+    expect(server.photos.map((photo) => photo.id)).toEqual([PHOTO]);
+    await user.click(step("Le livre"));
+    expect(title()).toHaveValue("Ailleurs");
+  });
+
+  it("review round 2 P1: a link inside the app before the save leaves: the change is sent at once, with keepalive", async () => {
+    const user = userEvent.setup();
+    const { unmount } = studio(draftOf());
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    unmount();
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]).toMatchObject({ body: { book: { author: "Eza" }, revision: 1 }, keepalive: true });
+  });
+
+  it("review round 2 P1: offline, a link inside the app asks first; « Rester » keeps the studio, « Quitter quand même » leaves", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    answer = (_url, method) => {
+      if (method === "PATCH") throw new TypeError("Failed to fetch");
+      return null;
+    };
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 });
+    const books = screen.getByRole("link", { name: "Mes livres" });
+    await user.click(books);
+    const ask = await screen.findByRole("alertdialog", { name: "Vos derniers changements ne sont pas enregistrés" });
+    await user.click(within(ask).getByRole("button", { name: "Rester" }));
+    expect(push).not.toHaveBeenCalled();
+    await user.click(books);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitter quand même" }));
+    expect(push).toHaveBeenCalledWith(new URL(books.getAttribute("href")!, window.location.href).pathname);
+  });
+
   it("criterion 7: a change of a published copy: « Publier les modifications », « Abandonner les modifications » asks first; the quantity is only read", async () => {
     const user = userEvent.setup();
     studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500, quantity: 3 }, photos: [{ id: PHOTO, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }], missing: [] }));
@@ -438,11 +492,17 @@ describe("the draft as the studio holds it", () => {
     expect(values.book).toMatchObject({ title: "Ville cruelle", year: "1954", author: "" });
     expect(values.copy).toMatchObject({ price: "2500", condition: "GOOD", quantity: 1 });
     expect(saveBodyOf({ book: { year: "19 54", title: "  " }, copy: { price: "2 500 F", sellerRef: "RAYON-B3" } }, "fr")).toEqual({
-      book: { publishedYear: 1954, title: null },
-      copy: { priceXaf: 2500, sellerRef: "RAYON-B3" },
+      book: { publishedYear: 1954, publishedYearText: null, title: null },
+      copy: { priceXaf: 2500, priceText: null, sellerRef: "RAYON-B3" },
     });
-    // A price in letters cannot be stored: none, and the field says it.
-    expect(saveBodyOf({ copy: { price: "deux mille" } }, null)).toEqual({ copy: { priceXaf: null } });
+    // Review round 2 P3: a number typed in letters is kept as typed (no number), and read back as typed; the API names its error.
+    expect(saveBodyOf({ book: { year: "mille neuf cent", pages: "200 p" }, copy: { price: "deux mille" } }, null)).toEqual({
+      book: { publishedYear: null, publishedYearText: "mille neuf cent", pages: null, pagesText: "200 p" },
+      copy: { priceXaf: null, priceText: "deux mille" },
+    });
+    const typed = valuesOfDraft(draftOf({ book: { publishedYear: null, publishedYearText: "mille neuf cent", pagesText: "200 p" }, copy: { priceXaf: null, priceText: "deux mille" } }));
+    expect(typed.book).toMatchObject({ year: "mille neuf cent", pages: "200 p" });
+    expect(typed.copy.price).toBe("deux mille");
   });
 
   it("the draft's errors are said under their fields, and each missing code leads to its field", () => {

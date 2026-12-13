@@ -3654,15 +3654,21 @@ export interface components {
             author?: string | null;
             publisher?: string | null;
             publishedYear?: number | null;
+            /** @description The year as typed when it is no number (« mille neuf cent… »): kept, named in `errors`, `publishedYear` null */
+            publishedYearText?: string | null;
             isbn?: string | null;
             language?: string | null;
             rayon?: components["schemas"]["Rayon"] | null;
             pages?: number | null;
+            /** @description The pages as typed when they are no number: kept, named in `errors`, `pages` null */
+            pagesText?: string | null;
         };
         DraftCopyDto: {
             condition?: components["schemas"]["BookCondition"] | null;
             /** @description Whole francs CFA; 100–500 000 to publish */
             priceXaf?: number | null;
+            /** @description The price as typed when it is no number (« deux mille »): kept, named in `errors`, `priceXaf` null */
+            priceText?: string | null;
             description?: string | null;
             sellerRef?: string | null;
             /** @description A new copy only (its opening stock, 1 when left out); a change keeps the stock panel’s */

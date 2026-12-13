@@ -48,6 +48,13 @@ export class DraftSaver<P, D> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<void> | null = null;
   private stopped = false;
+  /** The studio is gone: no timer any more, but a leaving send already started still goes. */
+  private disposed = false;
+  /**
+   * A save whose answer never came (offline) may still have been written: the revision it would
+   * have made. A 409 naming it is this saver's own save, not another device.
+   */
+  private maybeWritten: number | null = null;
   /** The page is going away: the next send, whoever starts it, goes with `keepalive`. */
   private leaving = false;
   private state: SaveState = { kind: "saved", at: null };
@@ -58,11 +65,11 @@ export class DraftSaver<P, D> {
 
   /** A change typed: kept, and sent once nothing more is typed for the delay. */
   change(patch: P): void {
-    if (this.stopped) return;
+    if (this.stopped || this.disposed) return;
     this.pending = this.pending === null ? patch : this.options.merge(this.pending, patch);
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.flush(), this.options.delay ?? SAVE_DELAY_MS);
+    this.arm();
   }
+
 
   /** Whether something typed is not saved yet (waiting, or on its way). */
   get dirty(): boolean {
@@ -105,10 +112,35 @@ export class DraftSaver<P, D> {
     return this.flush();
   }
 
-  /** The page closes the studio: no more timer, nothing sent after. */
-  dispose(): void {
+  /**
+   * The studio closes (an in-app link, the page unmounted): what waits leaves with keepalive, after a
+   * save on its way, then no timer is armed again (review round 2 P1: nothing typed is dropped).
+   */
+  close(): void {
+    // Published, discarded or deleted already: nothing of it is sent.
+    if (this.disposed) return;
+    void this.flush(true);
+    this.disposed = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+  }
+
+  /** The draft is being published, discarded or deleted: no timer, nothing sent until `revive` (the action failed). */
+  dispose(): void {
+    this.disposed = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  /** The studio mounted again (React's development double mount), or a discard failed: saves resume. */
+  revive(): void {
+    this.disposed = false;
+  }
+
+  private arm() {
+    if (this.disposed) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.flush(), this.options.delay ?? SAVE_DELAY_MS);
   }
 
   private setState(state: SaveState) {
@@ -137,21 +169,23 @@ export class DraftSaver<P, D> {
       }
       this.inFlight = null;
       if (outcome.ok) {
+        this.maybeWritten = null;
         this.revision = outcome.revision;
         this.options.onSaved(outcome.draft);
         this.setState(this.pending === null ? { kind: "saved", at: Date.now() } : { kind: "saving" });
         return;
       }
       if ("conflict" in outcome) {
-        // A revision this saver already holds was written by its own save: no other device.
-        const own = outcome.revision === this.revision;
+        // The revision a save whose answer was lost would have made: that save was written, by this saver.
+        const own = this.maybeWritten !== null && outcome.revision === this.maybeWritten;
+        this.maybeWritten = null;
         this.revision = outcome.revision;
         // The seller's changes go again, on top of the current draft.
         this.pending = this.pending === null ? patch : this.options.merge(patch, this.pending);
         if (!own) this.options.onConflict(outcome.conflict, this.pending);
         // Never left behind « Enregistré »: the indicator says it is on its way, and it leaves.
         this.setState({ kind: "saving" });
-        if (!this.timer) this.timer = setTimeout(() => void this.flush(), this.options.delay ?? SAVE_DELAY_MS);
+        if (!this.timer) this.arm();
         return;
       }
       if ("stop" in outcome) {
@@ -161,7 +195,11 @@ export class DraftSaver<P, D> {
       }
       // Kept for the next try, under what was typed meanwhile.
       this.pending = this.pending === null ? patch : this.options.merge(patch, this.pending);
-      if ("offline" in outcome) this.setState({ kind: "offline" });
+      if ("offline" in outcome) {
+        // The request may have been written before the network went: its revision is remembered.
+        this.maybeWritten = this.revision + 1;
+        this.setState({ kind: "offline" });
+      }
       else {
         this.setState({ kind: "failed" });
         this.options.onFailed?.(outcome.failed);

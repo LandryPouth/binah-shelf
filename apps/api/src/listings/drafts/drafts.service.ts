@@ -35,6 +35,9 @@ const photosUnavailable = () =>
 const DRAFT_ROW = { listing: { select: { status: true, description: true } } } satisfies Prisma.ListingDraftInclude;
 type DraftRow = Prisma.ListingDraftGetPayload<{ include: typeof DRAFT_ROW }>;
 
+/** How recent an untouched draft is given again by « Ajouter un livre » (a double tap, a reload). */
+export const DRAFT_REUSE_MS = 10_000;
+
 const BOOK_KEYS = ['title', 'author', 'publisher', 'publishedYear', 'isbn', 'language', 'rayon', 'pages'] as const;
 
 function contentOf(row: DraftRow): DraftContent {
@@ -107,15 +110,16 @@ export class DraftsService {
 
   /**
    * « Ajouter un livre »: an empty draft of a new copy. The caller's newest draft never saved
-   * (revision 1, nothing typed) is given again instead: opening the page twice is one draft, and
-   * « À compléter » never fills with empty « Sans titre » rows.
+   * (revision 1, nothing typed) and opened in the last `DRAFT_REUSE_MS` is given again instead: a
+   * double tap or a reload is one draft, and « À compléter » never fills with empty « Sans titre »
+   * rows; two tabs opened apart are two drafts, never one book typed over another (review round 2 P3).
    */
   create(user: SessionUser): Promise<DraftDto> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       await this.lockShopDrafts(tx, shop.id);
       const untouched = await tx.listingDraft.findFirst({
-        where: { storeId: shop.id, createdBy: user.id, listingId: null, revision: 1 },
+        where: { storeId: shop.id, createdBy: user.id, listingId: null, revision: 1, createdAt: { gte: new Date(Date.now() - DRAFT_REUSE_MS) } },
         orderBy: { createdAt: 'desc' },
         include: DRAFT_ROW,
       });

@@ -4,6 +4,7 @@ import type { DraftSummary } from "@binah/openapi-client";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useSyncExternalStore } from "react";
 import { Link } from "@/i18n/navigation";
 import { studioHref } from "@/lib/navigation";
 
@@ -12,11 +13,15 @@ import { studioHref } from "@/lib/navigation";
  * title (« Sans titre » if none), its photo if any, « Manque : titre, prix » from its codes, the time
  * of its last save, and « Reprendre ». No draft: no panel (never an empty box).
  */
+const never = () => () => {};
+
 export function DraftsPanel({ drafts }: { drafts: DraftSummary[] }) {
   const t = useTranslations("myBooks.drafts");
   const tStudio = useTranslations("studio");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
+  // The relative time is the phone's clock only: on the server (and while hydrating) a blank line of the same height.
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
   if (!drafts.length) return null;
   return (
     <section aria-labelledby="drafts-panel-title" data-slot="drafts-panel" className="mb-8 border-t-2 border-ink pt-4">
@@ -40,8 +45,8 @@ export function DraftsPanel({ drafts }: { drafts: DraftSummary[] }) {
                 <span className="block text-[12.5px] text-accent-strong">
                   {draft.missing.length ? t("missing", { list: draft.missing.map((code) => tStudio(`missingShort.${code}`)).join(", ") }) : t("ready")}
                 </span>
-                {/* « il y a 12 s » on the server, 13 s on the phone: the relative time is the client's (no hydration error). */}
-                <span suppressHydrationWarning className="block text-[12.5px] text-muted">{t("savedAgo", { ago: format.relativeTime(new Date(draft.updatedAt), now) })}</span>
+                {/* « il y a 12 s » on the server, 13 s on the phone: written once hydrated, never patched over (review round 2 P3). */}
+                <span className="block min-h-[1lh] text-[12.5px] text-muted">{hydrated ? t("savedAgo", { ago: format.relativeTime(new Date(draft.updatedAt), now) }) : null}</span>
               </span>
               <Link
                 href={studioHref(draft.id)}

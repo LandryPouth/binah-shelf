@@ -171,7 +171,7 @@ describe("the studio's autosave (story 15-06)", () => {
     expect(states.at(-1)).toBe("saved");
   });
 
-  it("review round 1 P1: a 409 on a revision this saver produced is no conflict, and nothing stays behind « Enregistré »", async () => {
+  it("a 409 from another device is a conflict: told once, and the change goes again by itself on its revision", async () => {
     const { saver, sent, states, conflicts } = saverWith([
       () => ({ ok: false, conflict: { revision: 5, values: { title: "other" } }, revision: 5 }),
     ]);
@@ -183,5 +183,47 @@ describe("the studio's autosave (story 15-06)", () => {
     expect(sent[1]).toMatchObject({ patch: { title: "Ville cruelle" }, revision: 5 });
     expect(saver.dirty).toBe(false);
     expect(states.at(-1)).toBe("saved");
+  });
+
+  it("review round 2 P3: a save whose answer was lost (offline) but written is no conflict when its own revision comes back in a 409", async () => {
+    const { saver, sent, conflicts, states } = saverWith([
+      // Written as revision 2, but the answer never came back.
+      () => ({ ok: false, offline: true }),
+      // Sent again from revision 1: the API names the revision that save made.
+      () => ({ ok: false, conflict: { revision: 2, values: { title: "Ville" } }, revision: 2 }),
+    ]);
+    saver.change({ title: "Ville" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(states.at(-1)).toBe("offline");
+    await saver.retry();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(conflicts).toEqual([]);
+    expect(sent.at(-1)).toMatchObject({ patch: { title: "Ville" }, revision: 2 });
+    expect(saver.dirty).toBe(false);
+    expect(states.at(-1)).toBe("saved");
+  });
+
+  it("review round 2 P1: the studio closed (a link inside the app) sends what waits at once with keepalive, then nothing more", async () => {
+    const { saver, sent } = saverWith();
+    saver.change({ title: "Ville cruelle" });
+    saver.close();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([{ patch: { title: "Ville cruelle" }, revision: 1, keepalive: true }]);
+    saver.change({ author: "Eza Boto" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("a published, discarded or deleted draft (dispose) sends nothing when the studio closes; a failed discard resumes", async () => {
+    const { saver, sent } = saverWith();
+    saver.change({ title: "Ville cruelle" });
+    saver.dispose();
+    saver.close();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent).toEqual([]);
+    saver.revive();
+    saver.change({ author: "Eza Boto" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(sent).toEqual([{ patch: { title: "Ville cruelle", author: "Eza Boto" }, revision: 1, keepalive: false }]);
   });
 });
