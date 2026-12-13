@@ -11,12 +11,7 @@ import { SitemapBooksController } from './sitemap-books.controller.js';
 import { SitemapBooksService } from './sitemap-books.service.js';
 import { ShopStockModule } from './shop-stock.service.js';
 import { ContentTranslationModule } from '../translation/public/index.js';
-import { AuditModule } from '../audit/public/index.js';
-import { ImagesModule } from '../common/images/images.module.js';
-import { CoverBudget } from './covers/cover-budget.js';
-import { CoverSource } from './covers/cover-source.js';
-import { createCoverSource } from './covers/covers.config.js';
-import { COVER_BUDGET, EditionCovers } from './covers/edition-covers.service.js';
+import { CoversModule } from './covers/covers.module.js';
 
 /**
  * Books, and for now the listings and stores that sell them (split out in epics 03–04). The
@@ -29,7 +24,7 @@ import { COVER_BUDGET, EditionCovers } from './covers/edition-covers.service.js'
   // The shops' stock for the public shop pages (story 03-05), provided to every module.
   // A copy's description in the reader's language on the book page (story 12-04).
   // The editions' covers (story 15-01): Open Library, copied to Cloudinary, the takedown journaled.
-  imports: [ShopStockModule, ContentTranslationModule, ImagesModule, AuditModule],
+  imports: [ShopStockModule, ContentTranslationModule, CoversModule],
   controllers: [BooksController, SearchController, HomeController, SitemapBooksController],
   providers: [
     BooksService,
@@ -38,12 +33,9 @@ import { COVER_BUDGET, EditionCovers } from './covers/edition-covers.service.js'
     CatalogCopiesService,
     SellerEditionsService,
     SitemapBooksService,
-    EditionCovers,
-    { provide: CoverSource, useFactory: () => createCoverSource() },
-    { provide: COVER_BUDGET, useValue: new CoverBudget() },
   ],
   // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public.
   // EditionCovers: the seller's cover lookup and the admin's takedown (story 15-01), through catalog/public.
-  exports: [CatalogCopiesService, SellerEditionsService, EditionCovers],
+  exports: [CatalogCopiesService, SellerEditionsService, CoversModule],
 })
 export class CatalogModule {}
