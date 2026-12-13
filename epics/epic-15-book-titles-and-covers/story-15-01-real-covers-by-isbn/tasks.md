@@ -19,7 +19,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
 
 ## Human to-do
 
@@ -27,3 +27,11 @@
 - [ ] (later) A lawyer's opinion on showing edition covers: later, not blocking while the sources are free and open (owner, 13/12)
 
 ## Result
+
+- Verify (`TEST_DATABASE_URL=<binah5_test> heavy ai-flow verify --story …`): first run red (dependency rule `images-via-listings-only`: `catalog/covers` reached `common/images`), fixed in 4ce98b0; second run green (typecheck, test, lint, lint:deps). Coverage: evidence only (no lcov report). Later commits (ffbf795, e097f0c) were checked with targeted tests (API e2e covers, home, search, books: 85; web: 209) and typecheck/lint, not by a new verify.
+- Browser check (`binah-heavy binah-serve` on binah5_test, cdt, 390 and 1440 px). The API ran with `CLOUDINARY_CLOUD_NAME=demo` and the covers were Cloudinary demo images (`cld-sample-5`, `sample`) seeded as FOUND: no request to Open Library or to our Cloudinary. The browser used `s1501.localhost`, because another session's cookies on 127.0.0.1 were signing it out.
+  - Book page, both widths: the cover in the header, alt « Couverture de « … » », og:image the cover, « Couverture : Open Library » → openlibrary.org/isbn/9782490155000 (new tab); the offers keep their own photos. Admin with a confirmed email: « Retirer cette couverture », its dialog opened and was cancelled; the removal was not confirmed because it would call Cloudinary destroy on the demo cloud (covered by the e2e and web tests).
+  - Search card, both widths: the cover. **Found and fixed:** the card still said « Photo de l'exemplaire » / « Photo » on the cover (ffbf795, `photoIsCover`).
+  - Listing form: ISBN 9782266261548 → « Couverture de l'édition », « Utiliser cette couverture » checked, « Elle compte pour une des 6 photos », « Ajoutez des photos de votre exemplaire » (1440 and 390). Published with the cover alone → 201, copy PUBLISHED with `useEditionCover` and no photo. Unchecked → « Ajoutez au moins une photo de votre exemplaire. », nothing sent (checked at 1440; at 390 the clicks under touch emulation were unreliable and the servers had stopped). **Found and fixed:** the preview called the cover « Photo de l'exemplaire » (e097f0c).
+  - Not checked in the browser: the 5-photo limit with the cover (it needs real uploads; covered by `listing-photos.test.tsx`).
+
