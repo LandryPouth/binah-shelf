@@ -44,6 +44,17 @@
 - **No « Photo de l'édition » label** (owner, 13/12): the seller vouches for the copy's condition.
 - **Admin work kept to one rare action**: removing a cover on a publisher's request, from the book page. The owner runs the platform alone.
 
+- **Implementation decisions (run of 13/12, owner absent):**
+  - **Covers live in their own table `EditionCover`, keyed by the ISBN-13, not in `BookEdition` columns** (deviation from the context above). A seller types an ISBN before its edition exists (a new book is created only when the copy is sent), and the server must hold the answer so the publish check reads it, not the browser. `BookEdition.isbn` is unique and stored as 13 digits (CHECK `BookEdition_isbn_13`), so an edition reads its cover with one join. CHECKs: ISBN-13 shape, `FOUND` complete (URL, public id, size), URL of the Cloudinary shape, source id digits. The copy keeps `Listing.useEditionCover`. Rollback in `prisma/rollbacks/20261213120000_edition_cover.down.sql`, tested.
+  - **The redirect is checked, not followed blindly.** Open Library answers `302` to `archive.org/download/olcovers…/<coverId>-L.jpg` (checked once with one request on 13/12). The adapter asks with `redirect: manual`, accepts only an `https` target on `covers.openlibrary.org`, `archive.org` or `*.archive.org` ending in `<digits>-L.jpg`, takes the cover id from that path, then reads the image (type JPEG/PNG/WebP read from its bytes, 1 KB to 5 MB, 250×400 at least) before Cloudinary copies it from the same URL. 404/403: no cover; anything else or 8 s: unavailable (`UNKNOWN`).
+  - **Cloudinary's own report is checked again** after the copy (`uploadRemote`, signed): too small, it is destroyed and the answer is `NONE`; Cloudinary down: `UNKNOWN`, nothing kept.
+  - **`NONE` is kept 30 days, `FOUND` and `REMOVED` for ever**; a raw upsert never overwrites `REMOVED`. The budget (20 a minute, sliding window) is per process; past it, `UNKNOWN` and nothing is asked.
+  - **Without `OPEN_LIBRARY_CONTACT`, `NONE`** with nothing stored and nothing sent (a warning at start-up). Both vitest configs blank it, and the adapter has no network under `NODE_ENV=test`: no test reaches Open Library.
+  - **The admin route lives in `listings`** (`DELETE /v1/admin/editions/:id/cover`): `admin` may not import `catalog` (dependency-cruiser). 404 `EDITION_NOT_FOUND` for an unknown edition or one without ISBN.
+  - **Picture rules in SQL, one place (`in-stock-copies.ts`)**: `COPY_PICTURE` (a copy's main photo, else its edition's FOUND cover when kept) is read by `copyDetails`, `inStockCopyDetails`, `copiesWithStock`, `bookOffers` and `copyFacts` (cart, order snapshot, parcel); `editionCovers` + `cardPicture` give the card rule to `bookCards` and the three search paths. The no-word paths, read from the stock summary, read the page's counted copies again (`countedCopiesOf`, the condition and city filters on the copy and its shop) for their editions: the summaries keep no cover, so nothing to refresh.
+  - **The book page** answers `picture` (the card rule over its offers) and `coverCredit` (`editionId`, `https://openlibrary.org/isbn/<isbn>`) when the picture is an edition cover; each offer's photos are its own, then its kept cover.
+  - **Form**: the cover is asked once the ISBN typed is valid (an ISBN-10 is sent as its ISBN-13), once per ISBN; the box shows only for `FOUND`. The edit view sends the box when a cover is known, else the copy's saved choice.
+
 ## Test Plan
 
 - Unit tests:
@@ -64,12 +75,12 @@
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | found, stored, cached | |
-| 2 | refused images, timeout, 30-day retry | |
-| 3 | invalid ISBN, contact unset | |
-| 4 | publish rule | |
-| 5 | card picture everywhere | |
-| 6 | cover counts in the 6 photos | |
-| 7 | book page, attribution | |
-| 8 | admin removal | |
-| 9 | browser check | |
+| 1 | found, stored, cached | `apps/api/test/edition-covers.e2e-spec.ts::criterion 1: a cover found is FOUND with its Cloudinary URL, kept with its provenance and size, and never looked up again`; `apps/api/src/catalog/covers/open-library-covers.spec.ts::finds a 600×900 JPEG: its archive URL, Open Library cover id and size, asked with the identified User-Agent` |
+| 2 | refused images, timeout, 30-day retry | `apps/api/test/edition-covers.e2e-spec.ts::criterion 2: no cover, or one Cloudinary finds too small, is NONE, nothing kept at Cloudinary, not looked up again for 30 days; a timeout is UNKNOWN and kept nowhere`; `apps/api/src/catalog/covers/open-library-covers.spec.ts::answers null for no cover: 404, 403, a small image, a short body, another type`; `apps/api/src/catalog/covers/open-library-covers.spec.ts::is unavailable, not « no cover », on a timeout, a network error or a server error`; `apps/api/src/catalog/covers/cover-budget.spec.ts::allows 20 lookups a minute for the process, then refuses until the oldest is a minute old` |
+| 3 | invalid ISBN, contact unset | `apps/api/test/edition-covers.e2e-spec.ts::criterion 3: an invalid ISBN or an ISBN-10 is 400 and nothing is asked; without a contact NONE and nothing asked; a seller of an approved shop only`; `apps/api/src/catalog/covers/open-library-covers.spec.ts::sends nothing for an ISBN that is not a valid ISBN-13, nor without a contact`; `apps/api/src/catalog/covers/covers.config.spec.ts::is configured with a contact, not without` |
+| 4 | publish rule | `apps/api/test/edition-covers.e2e-spec.ts::criterion 4: published without a photo only with a FOUND cover kept; create, edit and publish again; the takedown leaves it published`; `apps/web/__tests__/listing-photos.test.tsx::a cover found: the box, checked; published with no photo, the cover kept; unchecked: « Ajoutez au moins une photo »` |
+| 5 | card picture everywhere | `apps/api/test/edition-covers.e2e-spec.ts::criterion 5: a card shows the edition cover first (another edition’s if the cheapest has none), else the cheapest copy’s photo, else none: search, no-word search, live search, home` |
+| 6 | cover counts in the 6 photos | `apps/api/test/edition-covers.e2e-spec.ts::criterion 6: between 1 and 6 pictures, the kept cover counting as one`; `apps/api/src/listings/listing-pictures.spec.ts::allows 6 in all: 6 photos, or 5 photos and the cover; refuses 6 photos and the cover`; `apps/web/__tests__/listing-photos.test.tsx::the cover kept: 5 photos at most, « Ajouter une photo » disabled at the limit and said` |
+| 7 | book page, attribution | `apps/api/test/edition-covers.e2e-spec.ts::criterion 7: the book page shows each offer’s photos then its kept cover, and the cover in its header and Open Graph image, credited to Open Library`; `apps/web/__tests__/book-page.test.tsx::the header shows the cover, credited « Couverture : Open Library » to openlibrary.org; the offers keep their own photos first`; `apps/web/__tests__/seo-metadata.test.ts::the edition's cover, when the page shows one, is the Open Graph image (story 15-01)` |
+| 8 | admin removal | `apps/api/test/edition-covers.e2e-spec.ts::criterion 8: the admin removes a cover: REMOVED, its copy destroyed, never looked up again, journaled with the admin`; `apps/api/test/edition-covers.e2e-spec.ts::criterion 5: a card shows the edition cover first (another edition’s if the cheapest has none), else the cheapest copy’s photo, else none: search, no-word search, live search, home` (the card falls back on the photo); `apps/web/__tests__/book-page.test.tsx::an admin removes it after confirming: DELETE /v1/admin/editions/{id}/cover` |
+| 9 | browser check | see `tasks.md` Result |
