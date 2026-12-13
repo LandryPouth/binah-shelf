@@ -28,7 +28,39 @@ seulement ; un titre n'est jamais traduit.
   (« Retirer cette couverture ») : copie Cloudinary supprimée, l'édition n'est plus jamais
   recherchée, le journal d'audit nomme l'admin.
 
+## Open Library : titres d'une édition dans d'autres langues (story 15-05)
+
+- **Ce qu'on lit** : par l'ISBN-13 d'une édition du catalogue seulement, l'édition
+  (`https://openlibrary.org/isbn/<isbn>.json`, qui redirige vers `/books/OL…M.json`), puis les
+  éditions de son œuvre (`/works/OL…W/editions.json`, 50 au plus). Jamais de recherche par titre.
+- **Ce qu'on écrit** : un titre seulement quand il relie deux éditions précises, chacune avec sa
+  clé, une seule langue (autre que celle du livre), un titre publié et un ISBN à elle. Le titre
+  est copié tel que publié (rogné, 200 caractères au plus), jamais traduit ni recasé ; la clé de
+  l'autre édition est gardée comme preuve (`sourceRef`).
+- **Licence** : « no rights claimed », comme pour les couvertures.
+- **Limites d'usage** : le même budget que les couvertures (15 requêtes par minute pour le
+  processus, partagé) et la même identité (`User-Agent`, `OPEN_LIBRARY_CONTACT`) ; chaque requête
+  HTTP en prend une. La recherche tourne en tâche de fond (toutes les 2 minutes, 5 éditions au
+  plus, sous le verrou des tâches planifiées), jamais pendant la requête d'un vendeur. Une
+  édition trouvée n'est plus redemandée ; « aucun titre » est redemandé après 30 jours ; une
+  source indisponible (budget épuisé, 403, 429, 5xx, délai) est retentée au passage suivant.
+  Sans contact configuré, aucune requête ne part.
+
+## Wikidata : titres d'une édition dans d'autres langues (story 15-05)
+
+- **Ce qu'on lit** : une requête SPARQL sur `https://query.wikidata.org/sparql` par édition :
+  l'élément de l'ISBN-13 (P212, demandé sous chacune de ses coupes à tirets), son œuvre (P629),
+  les autres éditions de l'œuvre (P747) avec leur langue (P407, code ISO 639-1 P218) et leur
+  titre (P1476).
+- **Ce qu'on écrit** : comme pour Open Library, seulement une édition avec une seule langue et un
+  seul titre ; l'identifiant de l'élément (QID) est gardé comme preuve.
+- **Licence** : CC0, aucune attribution exigée ; créditée ici quand même.
+- **Limites d'usage** : une requête par seconde au plus pour le processus, même `User-Agent` que
+  pour Open Library ; 429 ou 5xx compris comme « inconnu, réessayez ».
+- **Retrait** : un titre retiré par un admin depuis la page du livre (story 15-03) n'est plus
+  jamais réécrit, quelle que soit la source.
+
 ## À venir
 
-- Wikidata, pour relier les titres d'une même œuvre (story 15-03).
+- BnF (`data.bnf.fr`), même port que les titres ci-dessus.
 - La source de la story 15-04, quand elle sera choisie.
