@@ -1,0 +1,299 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import type { Role as UserRole } from '../src/generated/prisma/enums.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createWork } from './fixtures/works.js';
+
+/** Everything this file creates starts with this prefix and is deleted by it. */
+const PREFIX = 'e2e-aliases-';
+const PASS = 'lecture8';
+const PROOF = process.env.EDGE_PROXY_SECRET!;
+
+/** A word no other book holds, per run: the titles below never meet the seed's or another run's. */
+const TOKEN = `zq${randomUUID().replace(/[^a-f]/g, '').slice(0, 6)}`;
+const AUTHOR = `Ferdinand Oyono ${TOKEN}`;
+
+let ipCount = 0;
+const nextIp = () => `10.53.${Math.floor(++ipCount / 250)}.${ipCount % 250}`;
+
+function cookieHeader(res: request.Response): string {
+  const raw = res.headers['set-cookie'] as unknown;
+  const all = Array.isArray(raw) ? (raw as string[]) : typeof raw === 'string' ? [raw] : [];
+  return all.map((c) => c.split(';')[0]).join('; ');
+}
+
+type Card = { slug: string; title: string; matchedAlias: { title: string; language: string } | null };
+
+describe('a book found by its title in another language (story 15-03)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ip = nextIp();
+  const http = () => {
+    const agent = request(app.getHttpServer());
+    const at = <T extends request.Test>(test: T) => test.set('x-binah-client-ip', ip).set('x-binah-edge', PROOF);
+    return {
+      get: (url: string) => at(agent.get(url)),
+      post: (url: string) => at(agent.post(url)),
+      patch: (url: string) => at(agent.patch(url)),
+      delete: (url: string) => at(agent.delete(url)),
+    };
+  };
+
+  const search = async (q: string, lang?: 'fr' | 'en') =>
+    (await http().get('/v1/search').query(lang ? { q, lang } : { q }).expect(200)).body as { items: Card[]; total: number };
+  const slugs = (items: Card[]) => items.map((i) => i.slug);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(() => {
+    ip = nextIp();
+  });
+
+  afterAll(async () => {
+    const stores = await prisma.store.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
+    const storeIds = stores.map((s) => s.id);
+    const books = await prisma.book.findMany({ where: { OR: [{ slug: { startsWith: PREFIX } }, { author: AUTHOR }] }, select: { id: true } });
+    const bookIds = books.map((b) => b.id);
+    await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: storeIds } }, { bookId: { in: bookIds } }] } });
+    await prisma.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
+    await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
+    await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+    const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
+    const userIds = users.map((u) => u.id);
+    await prisma.auditEntry.deleteMany({ where: { actorId: { in: userIds } } });
+    await prisma.phoneVerification.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await app.close();
+  });
+
+  async function account(label: string, role: UserRole = 'READER') {
+    const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() }, select: { id: true } });
+    if (role === 'ADMIN') {
+      // The desk wants a verified phone too (as shop-review.e2e-spec.ts signs its admins in).
+      const at = new Date();
+      const phone = `+2376${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+      await prisma.phoneVerification.create({ data: { userId: user.id, phoneE164: phone, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at } });
+    }
+    return { id: user.id, cookie: cookieHeader(res) };
+  }
+
+  async function seller(label: string) {
+    const who = await account(label, 'SELLER');
+    const store = await prisma.store.create({
+      data: { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, name: `Boutique ${label}`, district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    return { ...who, store };
+  }
+
+  /** A book of `language` with one copy in stock in a shop of its own. */
+  async function onSale(label: string, title: string, language: string, author = AUTHOR) {
+    const book = await createWork(prisma, { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, title, author, language });
+    const shop = await prisma.store.create({ data: { slug: `${PREFIX}shop-${label}-${randomUUID().slice(0, 8)}`, name: `Shop ${label}`, district: 'Bastos' } });
+    await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1 } });
+    return book;
+  }
+
+  async function photo(storeId: string) {
+    const upload = await prisma.photoUpload.create({
+      data: { storeId, publicId: `${process.env.CLOUDINARY_FOLDER}/listings/${randomUUID()}`, status: 'READY', bytes: 1000, format: 'jpg', width: 1500, height: 2000, version: 1796411361n, readyAt: new Date() },
+    });
+    return [upload.id];
+  }
+
+  /** A seller lists a copy of `book` (typed as it is), with the other title `otherTitle`. */
+  async function list(me: Awaited<ReturnType<typeof seller>>, book: { title: string; author: string }, otherTitle: unknown, status: number) {
+    const photoUploadIds = await photo(me.store.id);
+    return http()
+      .post('/v1/seller/listings')
+      .set('Cookie', me.cookie)
+      .send({ book: { title: book.title, author: book.author }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds, otherTitle })
+      .expect(status);
+  }
+
+  const aliasesOf = (bookId: string) =>
+    prisma.bookTitleAlias.findMany({ where: { bookId }, select: { title: true, language: true, source: true, linkedBookId: true, removedAt: true } });
+  const rulesOf = (res: request.Response) => ((res.body.error?.details ?? []) as { rules: string[] }[]).flatMap((d) => d.rules);
+
+  it('1. a seller types the other title: published at once, found on /en; a phone or the own title refused', async () => {
+    const me = await seller('field');
+    const book = await onSale('petit', `Le Petit Prince ${TOKEN}`, 'fr');
+    await list(me, book, { title: `The Little Prince ${TOKEN}`, language: 'en' }, 201);
+    expect(await aliasesOf(book.id)).toEqual([{ title: `The Little Prince ${TOKEN}`, language: 'en', source: 'SELLER', linkedBookId: null, removedAt: null }]);
+
+    const found = await search(`little prince ${TOKEN}`, 'en');
+    expect(found.items.find((i) => i.slug === book.slug)).toMatchObject({ title: `Le Petit Prince ${TOKEN}`, matchedAlias: { title: `The Little Prince ${TOKEN}`, language: 'en' } });
+
+    const phone = await list(me, book, { title: 'Appelez le 677 12 34 56', language: 'en' }, 400);
+    expect(rulesOf(phone)).toContain('TEXT_CONTAINS_PHONE');
+    const link = await list(me, book, { title: 'Voir https://exemple.cm', language: 'en' }, 400);
+    expect(rulesOf(link)).toContain('TEXT_CONTAINS_LINK');
+    const same = await list(me, book, { title: `le petit PRINCE ${TOKEN}`, language: 'en' }, 400);
+    expect(same.body.error.code).toBe('ALIAS_SAME_AS_TITLE');
+    // Nothing of a refused write is kept: no copy, no title.
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(1);
+    expect(await aliasesOf(book.id)).toHaveLength(1);
+  });
+
+  it('2. the form offers the book\'s live titles and catalogue books by the same author', async () => {
+    const me = await seller('suggest');
+    const vie = await onSale('vie-s', `Une vie de boy ${TOKEN} s`, 'fr');
+    await prisma.bookTitleAlias.create({ data: { bookId: vie.id, title: `Houseboy ${TOKEN} ol`, language: 'en', source: 'OPEN_LIBRARY', sourceRef: 'OL123W' } });
+    await onSale('house-s', `Houseboy ${TOKEN} cat`, 'en');
+    await onSale('other-author', `Houseboy ${TOKEN} autre`, 'en', `Quelqu’un d’autre ${TOKEN}`);
+
+    const res = await http().get(`/v1/seller/books/${vie.id}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
+    expect(res.body.items).toEqual([
+      { title: `Houseboy ${TOKEN} ol`, language: 'en', kind: 'ALIAS' },
+      { title: `Houseboy ${TOKEN} cat`, language: 'en', kind: 'CATALOGUE' },
+    ]);
+    const reader = await account('suggest-reader');
+    await http().get(`/v1/seller/books/${vie.id}/title-suggestions`).query({ language: 'en' }).set('Cookie', reader.cookie).expect(403);
+  });
+
+  it('3. a title and an author that match link two books both ways, never a title alone', async () => {
+    const me = await seller('match');
+    const vie = await onSale('vie', `Une vie de boy ${TOKEN}`, 'fr');
+    const house = await onSale('house', `Houseboy ${TOKEN}`, 'en');
+    const stranger = await onSale('stranger', `Houseboy ${TOKEN}`, 'en', `Autre Auteur ${TOKEN}`);
+    await list(me, vie, { title: `Houseboy ${TOKEN}`, language: 'en' }, 201);
+
+    expect(await aliasesOf(vie.id)).toEqual([{ title: `Houseboy ${TOKEN}`, language: 'en', source: 'CATALOGUE_MATCH', linkedBookId: house.id, removedAt: null }]);
+    expect(await aliasesOf(house.id)).toEqual([{ title: `Une vie de boy ${TOKEN}`, language: 'fr', source: 'CATALOGUE_MATCH', linkedBookId: vie.id, removedAt: null }]);
+    expect(await aliasesOf(stranger.id)).toEqual([]);
+
+    // 4. Both found; the book in the page's language first; on /en, Houseboy carries no line.
+    const fr = await search(`houseboy ${TOKEN}`, 'fr');
+    expect(slugs(fr.items)[0]).toBe(vie.slug);
+    expect(slugs(fr.items)).toContain(house.slug);
+    expect(fr.items[0]!.matchedAlias).toEqual({ title: `Houseboy ${TOKEN}`, language: 'en' });
+    const en = await search(`houseboy ${TOKEN}`, 'en');
+    const enSlugs = slugs(en.items);
+    expect(enSlugs.indexOf(house.slug)).toBeGreaterThanOrEqual(0);
+    expect(enSlugs.indexOf(house.slug)).toBeLessThan(enSlugs.indexOf(vie.slug));
+    expect(en.items.find((i) => i.slug === house.slug)!.matchedAlias).toBeNull();
+
+    // 9. The book page lists the title, with a link to the linked book on sale, and the JSON-LD's source.
+    const page = await http().get(`/v1/books/${vie.slug}`).expect(200);
+    expect(page.body.otherTitles).toEqual([{ id: expect.any(String), title: `Houseboy ${TOKEN}`, language: 'en', linkedSlug: house.slug, fullWeight: true }]);
+  });
+
+  it('3b. a book created later links to a title already typed', async () => {
+    const me = await seller('later');
+    const vie = await onSale('vie-later', `Une vie de boy ${TOKEN} plus tard`, 'fr');
+    await list(me, vie, { title: `Houseboy ${TOKEN} plus tard`, language: 'en' }, 201);
+    const other = await seller('later-en');
+    const res = await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', other.cookie)
+      .send({ book: { title: `Houseboy ${TOKEN} plus tard`, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(other.store.id) })
+      .expect(201);
+    const house = await prisma.book.findUniqueOrThrow({ where: { slug: res.body.book.slug }, select: { id: true } });
+    expect(await aliasesOf(vie.id)).toEqual([expect.objectContaining({ linkedBookId: house.id, source: 'CATALOGUE_MATCH' })]);
+    expect(await aliasesOf(house.id)).toEqual([expect.objectContaining({ title: `Une vie de boy ${TOKEN} plus tard`, linkedBookId: vie.id })]);
+  });
+
+  it('5. a typo finds a full-weight title only; a short word never outranks a better own title', async () => {
+    const full = await onSale('typo-full', `Une vie typo ${TOKEN}`, 'fr');
+    await prisma.bookTitleAlias.create({ data: { bookId: full.id, title: `Houseboy ${TOKEN}a`, language: 'en', source: 'WIKIDATA', sourceRef: 'Q1' } });
+    const me = await seller('typo-weak');
+    const weak = await onSale('typo-weak', `Une vie faible ${TOKEN}`, 'fr');
+    await list(me, weak, { title: `Houseboy ${TOKEN}b`, language: 'en' }, 201);
+
+    expect(slugs((await search(`housebuy ${TOKEN}a`)).items)).toContain(full.slug);
+    expect(slugs((await search(`housebuy ${TOKEN}b`)).items)).not.toContain(weak.slug);
+    // Exact, the weak one is found.
+    expect(slugs((await search(`houseboy ${TOKEN}b`)).items)).toContain(weak.slug);
+
+    const own = await onSale('boy-own', `Boy ${TOKEN}`, 'fr');
+    const aliased = await onSale('boy-alias', `Autre titre ${TOKEN}`, 'fr');
+    await prisma.bookTitleAlias.create({ data: { bookId: aliased.id, title: `Le boy ${TOKEN} du roi`, language: 'en', source: 'BNF', sourceRef: 'ark:/1' } });
+    const order = slugs((await search(`boy ${TOKEN}`, 'en')).items);
+    expect(order.indexOf(own.slug)).toBeLessThan(order.indexOf(aliased.slug));
+    expect(order.indexOf(aliased.slug)).toBeGreaterThanOrEqual(0);
+
+    // At an equal tier, a title one shop typed comes after a book's own title.
+    const exactOwn = await onSale('tie-own', `Egal ${TOKEN}`, 'fr');
+    const exactWeak = await onSale('tie-weak', `Autre egal ${TOKEN}`, 'fr');
+    const tie = await seller('tie');
+    await list(tie, exactWeak, { title: `Egal ${TOKEN}`, language: 'en' }, 201);
+    expect(slugs((await search(`egal ${TOKEN}`, 'en')).items).slice(0, 2)).toEqual([exactOwn.slug, exactWeak.slug]);
+  });
+
+  it('6. a withdrawn copy takes its lone title with it; a second shop\'s claim keeps it', async () => {
+    const one = await seller('withdraw-1');
+    const two = await seller('withdraw-2');
+    const book = await onSale('withdraw', `Le Retrait ${TOKEN}`, 'fr');
+    const first = await list(one, book, { title: `The Withdrawal ${TOKEN}`, language: 'en' }, 201);
+    await http().post(`/v1/seller/listings/${first.body.id}/withdraw`).set('Cookie', one.cookie).expect(200);
+    expect(await aliasesOf(book.id)).toEqual([]);
+    expect(slugs((await search(`withdrawal ${TOKEN}`)).items)).not.toContain(book.slug);
+
+    const again = await list(one, book, { title: `The Withdrawal ${TOKEN}`, language: 'en' }, 201);
+    await list(two, book, { title: `The Withdrawal ${TOKEN}`, language: 'en' }, 201);
+    await http().post(`/v1/seller/listings/${again.body.id}/withdraw`).set('Cookie', one.cookie).expect(200);
+    expect(await aliasesOf(book.id)).toEqual([expect.objectContaining({ title: `The Withdrawal ${TOKEN}`, removedAt: null })]);
+    expect(slugs((await search(`withdrawal ${TOKEN}`)).items)).toContain(book.slug);
+
+    // « Mes livres » shows the copy's other title, and an edit drops it.
+    const mine = await http().get(`/v1/seller/listings`).set('Cookie', two.cookie).expect(200);
+    expect(mine.body.items[0].otherTitle).toEqual({ title: `The Withdrawal ${TOKEN}`, language: 'en' });
+    await http().patch(`/v1/seller/listings/${mine.body.items[0].id}`).set('Cookie', two.cookie).send({ otherTitle: null }).expect(200);
+    expect(await aliasesOf(book.id)).toEqual([]);
+  });
+
+  it('7. the admin removes a title: no longer matched, journaled, never written again; only the admin', async () => {
+    const me = await seller('remove');
+    const vie = await onSale('rm-vie', `Une vie retiree ${TOKEN}`, 'fr');
+    const house = await onSale('rm-house', `Houseboy retire ${TOKEN}`, 'en');
+    await list(me, vie, { title: `Houseboy retire ${TOKEN}`, language: 'en' }, 201);
+    const alias = await prisma.bookTitleAlias.findFirstOrThrow({ where: { bookId: vie.id } });
+
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).expect(401);
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', (await account('rm-reader')).cookie).expect(403);
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', me.cookie).expect(403);
+    const admin = await account('rm-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(404);
+
+    const vieTitles = await aliasesOf(vie.id);
+    expect(vieTitles).toEqual([expect.objectContaining({ removedAt: expect.any(Date) })]);
+    // The reverse title of the linked book goes with it.
+    expect(await aliasesOf(house.id)).toEqual([expect.objectContaining({ removedAt: expect.any(Date) })]);
+    const fr = await search(`houseboy retire ${TOKEN}`, 'fr');
+    expect(fr.items.find((i) => i.slug === vie.slug)).toBeUndefined();
+    const [line] = await prisma.auditEntry.findMany({ where: { action: 'TITLE_ALIAS_REMOVED', subjectId: alias.id } });
+    expect(line).toMatchObject({ actorId: admin.id, subjectType: 'BookTitleAlias', before: expect.objectContaining({ title: `Houseboy retire ${TOKEN}`, removedAt: null }), after: expect.objectContaining({ removedBy: admin.id }) });
+
+    // A seller typing it again: the copy saves, the title stays removed; a later match does not bring it back.
+    const other = await seller('remove-again');
+    await list(other, vie, { title: `Houseboy retire ${TOKEN}`, language: 'en' }, 201);
+    expect(await prisma.bookTitleAlias.count({ where: { bookId: vie.id, removedAt: null } })).toBe(0);
+    // From the other side: the linked book's seller types the French title; its removed reverse stays removed.
+    const english = await seller('remove-en');
+    await list(english, house, { title: `Une vie retiree ${TOKEN}`, language: 'fr' }, 201);
+    expect(await prisma.bookTitleAlias.count({ where: { bookId: house.id, removedAt: null } })).toBe(0);
+    expect(await prisma.bookTitleAlias.count({ where: { bookId: vie.id, removedAt: null } })).toBe(0);
+    const page = await http().get(`/v1/books/${vie.slug}`).expect(200);
+    expect(page.body.otherTitles).toEqual([]);
+  });
+
+  it('8. the live search shows the title it matched', async () => {
+    const me = await seller('live');
+    const book = await onSale('live', `Le Petit Prince live ${TOKEN}`, 'fr');
+    await list(me, book, { title: `The Little Prince live ${TOKEN}`, language: 'en' }, 201);
+    const res = await http().get('/v1/search/suggest').query({ q: `Little Prince live ${TOKEN}`, lang: 'fr' }).expect(200);
+    expect(res.body.items.find((i: Card) => i.slug === book.slug)).toMatchObject({ matchedAlias: { title: `The Little Prince live ${TOKEN}`, language: 'en' } });
+  });
+});

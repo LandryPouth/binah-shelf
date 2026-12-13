@@ -41,6 +41,7 @@ const page: BookPage = {
   shopsCount: 1,
   minPriceXaf: 7500,
   sameRayon: [],
+  otherTitles: [],
 };
 
 describe("getBookPage", () => {

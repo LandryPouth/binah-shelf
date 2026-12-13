@@ -5,6 +5,7 @@ import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
+import { SellerBooksController } from './seller-books.controller.js';
 import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
@@ -17,7 +18,7 @@ import { SellerListingsService } from './seller-listings.service.js';
  */
 @Module({
   imports: [CatalogModule, ImagesModule],
-  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController],
+  controllers: [SellerListingsController, SellerEditionsController, SellerBooksController, PhotoUploadsController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

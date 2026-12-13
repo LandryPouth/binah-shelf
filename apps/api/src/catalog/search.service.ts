@@ -86,7 +86,7 @@ const WORD_STARTS = ['', '% ', "%'", '%-'];
  * common for the index to help. Either way only the stored text is compared (the story's
  * p95 test on 20 000 books bounds it).
  */
-function wordMatches(word: string): Prisma.Sql {
+function wordMatches(word: string, column: Prisma.Sql = SEARCH_TEXT): Prisma.Sql {
   const length = Array.from(word).length;
   const patterns =
     length <= PREFIX_MAX_LENGTH
@@ -97,7 +97,7 @@ function wordMatches(word: string): Prisma.Sql {
   // reads the table when they are not. An array of patterns can never use the index.
   const anyOf = (list: string[]) =>
     Prisma.sql`(${Prisma.join(
-      list.map((pattern) => Prisma.sql`${SEARCH_TEXT} LIKE ${pattern}`),
+      list.map((pattern) => Prisma.sql`${column} LIKE ${pattern}`),
       ' OR ',
     )})`;
   const anchors = length <= PREFIX_MAX_LENGTH ? [] : oneEditAnchors(word);
@@ -115,7 +115,7 @@ export function matches(query: SearchQuery | null, normalised: Normalised): Pris
     return Prisma.sql`${SEARCH_TEXT} LIKE ${`%${query.digits}%`}`;
   const words = normalised.words.filter((word) => word.length > 0);
   if (words.length === 0) return Prisma.sql`FALSE`;
-  return Prisma.join(words.map(wordMatches), ' AND ');
+  return Prisma.join(words.map((word) => wordMatches(word)), ' AND ');
 }
 
 /**
@@ -133,14 +133,59 @@ export function rank(query: SearchQuery | null, normalised: Normalised): Prisma.
 }
 
 /**
+ * The book's other titles that match (story 15-03), best first per book, as the CTE `alias_best`:
+ * its tier (0 the whole title, 1 the query inside it, 3 every word, a typo allowed), whether it is
+ * weak, its title and language. A title one shop typed alone is weak: found only when it holds the
+ * query as typed (no typo, no word order of its own); a title from an open source, a catalogue
+ * match or two shops is full weight and matched like the book's own text. A removed title
+ * (tombstone) never matches. Words only: an ISBN has no title.
+ */
+function aliasCtes(normalised: Normalised): Prisma.Sql {
+  const inside = `%${escapeLike(normalised.text)}%`;
+  const words = normalised.words.filter((word) => word.length > 0);
+  const title = Prisma.sql`a."searchTitle"`;
+  const allWords = words.length === 0 ? Prisma.sql`FALSE` : Prisma.join(words.map((word) => wordMatches(word, title)), ' AND ');
+  return Prisma.sql`alias_hits AS (
+          SELECT a."bookId", a."title", a."language", a."searchTitle",
+            (a."source" = 'SELLER' AND (SELECT count(DISTINCT c."storeId") FROM "BookTitleAliasClaim" c WHERE c."aliasId" = a."id") < 2) AS "weak"
+          FROM "BookTitleAlias" a
+          WHERE a."removedAt" IS NULL AND (${title} LIKE ${inside} OR ${allWords})
+        ),
+        alias_best AS (
+          SELECT DISTINCT ON (h."bookId") h."bookId", h."title", h."language", h."searchTitle", h."weak",
+            CASE WHEN h."searchTitle" = ${normalised.text} THEN 0 WHEN h."searchTitle" LIKE ${inside} THEN 1 ELSE 3 END AS "tier"
+          FROM alias_hits h
+          WHERE h."searchTitle" LIKE ${inside} OR NOT h."weak"
+          ORDER BY h."bookId", "tier", h."weak", h."title"
+        ),`;
+}
+
+/**
+ * The book's place in the relevance order (story 15-03), one integer from 0 to 15, smaller first:
+ * the tier of its best match (own title or author, else another title) × 4, then 2 when that best
+ * match is a weak title (at an equal tier, a title one shop typed comes after a book's own title),
+ * then 1 when the reader's page is in another language than the book (`lang`; none, no difference).
+ * Reads `ranked`'s "ownTier" (4: its own text does not match) and `alias_best`.
+ */
+function compositeRank(lang: string | null): Prisma.Sql {
+  const tier = Prisma.sql`LEAST(r."ownTier", COALESCE(r."aliasTier", 4))`;
+  const weak = Prisma.sql`CASE WHEN r."aliasTier" < r."ownTier" AND r."aliasWeak" THEN 2 ELSE 0 END`;
+  const elsewhere = lang === null ? Prisma.sql`0` : Prisma.sql`CASE WHEN r."language" IS NOT NULL AND r."language" <> ${lang} THEN 1 ELSE 0 END`;
+  return Prisma.sql`(${tier} * 4 + ${weak} + ${elsewhere})`;
+}
+
+/**
  * Closeness to the whole query, to order books of the same rank (never a filter). Only the
- * books found through a typo (rank 3) need it: a book whose title or author contains the
+ * books found through a typo (tier 3) need it: a book whose title or author contains the
  * query scores 1 anyway, and skipping `word_similarity` there saves most of a broad search's
- * time (review round 2: ~40 % on 6 000 matching books). Reads the rank `ranked` computed once.
+ * time (review round 2: ~40 % on 6 000 matching books). Found through another title, that
+ * title is compared. Reads the tiers `ranked` computed once.
  */
 function score(query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
   if (query === null || query.kind === 'isbn') return Prisma.sql`0::float8`;
-  return Prisma.sql`CASE WHEN r."rank" < 3 THEN 1::float8 ELSE word_similarity(${normalised.text}, r."searchText") END`;
+  return Prisma.sql`CASE WHEN LEAST(r."ownTier", COALESCE(r."aliasTier", 4)) < 3 THEN 1::float8
+    WHEN r."aliasTier" < r."ownTier" THEN word_similarity(${normalised.text}, r."aliasText")
+    ELSE word_similarity(${normalised.text}, r."searchText") END`;
 }
 
 type Row = {
@@ -163,6 +208,8 @@ type CardRow = {
   title: string;
   author: string;
   photoUrl: string | null;
+  /** The other title the book was found by, in another language than the book's (story 15-03); null otherwise. */
+  matchedAlias: { title: string; language: string } | null;
 };
 
 type SuggestRow = {
@@ -258,17 +305,23 @@ ${withFacets ? Prisma.sql`book_store AS (
  * the oldest, then by id), so the picture and the « dès » price are the same copy's: only the
  * page's books are read for it.
  */
-function pageItems(sort: SearchSort): Prisma.Sql {
+function pageItems(sort: SearchSort, withAlias = true): Prisma.Sql {
+  // The title the book was found by (story 15-03), from `found`; none without words (the stock summary's path has no `found`).
+  const alias = withAlias
+    ? Prisma.sql`CASE WHEN f."matchedTitle" IS NULL THEN NULL ELSE json_build_object('title', f."matchedTitle", 'language', f."matchedLanguage") END`
+    : Prisma.sql`NULL`;
   return Prisma.sql`COALESCE((
             SELECT json_agg(json_build_object(
                 'bookId', p."bookId", 'rank', p."rank", 'score', p."score",
                 'minPriceXaf', p."minPriceXaf", 'shopsCount', ps."shopsCount",
                 'newestMs', (extract(epoch FROM p."newestAt") * 1000)::bigint,
-                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', d."photoUrl")
+                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', d."photoUrl",
+                'matchedAlias', ${alias})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
-            JOIN page_shops ps ON ps."bookId" = p."bookId"
+            JOIN page_shops ps ON ps."bookId" = p."bookId"${withAlias ? Prisma.sql`
+            LEFT JOIN found f ON f."id" = p."bookId"` : Prisma.empty}
             LEFT JOIN cover cv ON cv."bookId" = p."bookId"
             LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
           ), '[]'::json)`;
@@ -332,7 +385,9 @@ function toCopyItem(row: CopyListRow['items'][number]): SearchItemDto {
   };
 }
 
-export function toCard(row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'shopsCount' | 'minPriceXaf'>): BookCardDto {
+export function toCard(
+  row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'shopsCount' | 'minPriceXaf'> & Partial<Pick<CardRow, 'matchedAlias'>>,
+): BookCardDto {
   return {
     slug: row.slug,
     title: row.title,
@@ -340,6 +395,7 @@ export function toCard(row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUr
     photoUrl: allowedPhotoUrl(row.photoUrl),
     shopsCount: row.shopsCount,
     minPriceXaf: row.minPriceXaf,
+    matchedAlias: row.matchedAlias ?? null,
   };
 }
 
@@ -656,9 +712,9 @@ export class SearchService {
   async search(
     query: SearchQuery | null,
     from: number | SearchCursor,
-    options: { filters?: SearchFilters; sort?: SearchSort } = {},
+    options: { filters?: SearchFilters; sort?: SearchSort; lang?: string | null } = {},
   ): Promise<SearchResultsDto> {
-    const { filters = NO_FILTERS, sort = 'relevance' } = options;
+    const { filters = NO_FILTERS, sort = 'relevance', lang = null } = options;
     const page = typeof from === 'number' ? from : from.page + 1;
     const offset = typeof from === 'number' ? (from - 1) * SEARCH_PAGE_SIZE : 0;
     const after = typeof from === 'number' ? Prisma.sql`TRUE` : afterCursor(from);
@@ -690,11 +746,11 @@ export class SearchService {
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
         ),
         ${pageParts}${withFacets ? facetCtes(filters.store, facets) : Prisma.empty}
-        SELECT c."total", ${shops} AS "shops", ${pageItems(sort)} AS "items",
+        SELECT c."total", ${shops} AS "shops", ${pageItems(sort, !fromSummary)} AS "items",
                ${withFacets ? FACETS_JSON : Prisma.sql`NULL::json`} AS "facets"
         FROM counts c
       `);
-    });
+    }, { lang });
     const items = row.items.slice(0, SEARCH_PAGE_SIZE);
     const last = items.at(-1);
     return {
@@ -713,7 +769,7 @@ export class SearchService {
               priceXaf: last.minPriceXaf,
               createdMs: last.newestMs ?? 0,
               id: last.bookId,
-              scope: searchScope(query, filters),
+              scope: searchScope(query, filters, lang),
             })
           : null,
       items: items.map(toCard),
@@ -795,7 +851,7 @@ export class SearchService {
    * many books in stock and shops they have among those matches. No facets, no cursor. Under
    * its own short time limit (`suggestTimeoutMs`): asked at every pause in the typing.
    */
-  async suggest(query: SearchQuery): Promise<SuggestResultsDto> {
+  async suggest(query: SearchQuery, lang: string | null = null): Promise<SuggestResultsDto> {
     const statement = (found: Prisma.Sql) => this.prisma.$queryRaw<SuggestRow[]>(Prisma.sql`
         ${found},
         ${flagged([]).cte},
@@ -815,7 +871,7 @@ export class SearchService {
         SELECT (SELECT count(*) FROM books)::int AS "total", ${pageItems('relevance')} AS "items",
           COALESCE((SELECT json_agg(a ORDER BY a."books" DESC, a."shops" DESC, a."name") FROM authors a), '[]'::json) AS "authors"
       `);
-    const row = await this.inTimeLimit(query, statement, { timeoutMs: this.suggestTimeoutMs, authorMatch: true });
+    const row = await this.inTimeLimit(query, statement, { timeoutMs: this.suggestTimeoutMs, authorMatch: true, lang });
     return { query: query.text, total: row.total, items: row.items.map(toCard), authors: row.authors };
   }
 
@@ -829,21 +885,43 @@ export class SearchService {
   private async inTimeLimit<T>(
     query: SearchQuery | null,
     statement: (found: Prisma.Sql) => Prisma.PrismaPromise<T[]>,
-    options: { timeoutMs?: number; authorMatch?: boolean } = {},
+    options: { timeoutMs?: number; authorMatch?: boolean; lang?: string | null } = {},
   ): Promise<T> {
-    const { timeoutMs = this.statementTimeoutMs, authorMatch = false } = options;
+    const { timeoutMs = this.statementTimeoutMs, authorMatch = false, lang = null } = options;
     try {
       const normalised = await this.normalise(query);
       const author = authorMatch && query !== null ? Prisma.sql`, ${authorMatches(query, normalised)} AS "authorMatch"` : Prisma.empty;
       const carried = authorMatch ? Prisma.sql`, r."authorMatch"` : Prisma.empty;
-      const found = Prisma.sql`
-        WITH ranked AS (
+      // Words (story 15-03): a book is also found by another title of its own (`alias_best`), the
+      // books its own text matches first, then those only a title found (a handful, by id).
+      const words = query !== null && query.kind !== 'isbn';
+      const columns = Prisma.sql`b."id", b."searchText", b."rayon", b."language"`;
+      const aliasColumns = Prisma.sql`ab."tier" AS "aliasTier", ab."weak" AS "aliasWeak", ab."title" AS "aliasTitle", ab."language" AS "aliasLanguage", ab."searchTitle" AS "aliasText"`;
+      const ranked = words
+        ? Prisma.sql`${aliasCtes(normalised)}
+        ranked AS (
           -- Books first, so the text is matched once per book, not once per copy.
-          SELECT b."id", b."searchText", b."rayon", b."language", ${rank(query, normalised)} AS "rank"${author}
+          SELECT ${columns}, ${rank(query, normalised)} AS "ownTier", ${aliasColumns}${author}
+          FROM "Book" b LEFT JOIN alias_best ab ON ab."bookId" = b."id"
+          WHERE ${matches(query, normalised)}
+          UNION ALL
+          SELECT ${columns}, 4 AS "ownTier", ${aliasColumns}${author}
+          FROM alias_best ab JOIN "Book" b ON b."id" = ab."bookId"
+          WHERE NOT COALESCE(${matches(query, normalised)}, FALSE)
+        )`
+        : Prisma.sql`ranked AS (
+          SELECT ${columns}, ${rank(query, normalised)} AS "ownTier", NULL::int AS "aliasTier", FALSE AS "aliasWeak",
+            NULL::text AS "aliasTitle", NULL::text AS "aliasLanguage", NULL::text AS "aliasText"${author}
           FROM "Book" b
           WHERE ${matches(query, normalised)}
-        ), found AS (
-          SELECT r."id", r."rank", r."rayon", r."language", ${score(query, normalised)} AS "score"${carried} FROM ranked r
+        )`;
+      const found = Prisma.sql`
+        WITH ${ranked}, found AS (
+          SELECT r."id", ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", r."rayon", r."language", ${score(query, normalised)} AS "score",
+            -- The other title it was found by, shown on the card when its language is not the book's.
+            CASE WHEN r."aliasTier" < r."ownTier" AND r."aliasLanguage" IS DISTINCT FROM r."language" THEN r."aliasTitle" END AS "matchedTitle",
+            CASE WHEN r."aliasTier" < r."ownTier" AND r."aliasLanguage" IS DISTINCT FROM r."language" THEN r."aliasLanguage" END AS "matchedLanguage"${carried}
+          FROM ranked r
         ),
         -- Narrow: ids, price, rank and the filtered columns are all that counting, filtering and ordering need.
         -- An ISBN finds the work (its search text holds every edition's ISBN): every edition's copies.

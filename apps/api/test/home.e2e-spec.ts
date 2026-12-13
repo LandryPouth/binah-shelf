@@ -65,7 +65,7 @@ describe('GET /v1/home', () => {
     expect(slugs.length).toBeLessThanOrEqual(12);
     // The book's card: its shop (the sold-out copy's shop does not count), its lowest price in stock.
     expect(body.arrivals.items[0]).toEqual({
-      slug: book.slug, title: 'Deux Copies Témoins', author: 'Auteur Témoin', photoUrl: null, shopsCount: 1, minPriceXaf: 3000,
+      slug: book.slug, title: 'Deux Copies Témoins', author: 'Auteur Témoin', photoUrl: null, shopsCount: 1, minPriceXaf: 3000, matchedAlias: null,
     });
     // The shelf: books in stock, each once (which ones is the day's mix, tested below).
     expect(body.shelf.length).toBeGreaterThan(0);
@@ -382,7 +382,7 @@ describe('GET /v1/home', () => {
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.id, priceXaf: 5000, condition: 'NEW', quantity: 1, createdAt: new Date(later - 1000) } });
     const { arrivals } = await home.home(new Date(later + 1000));
     expect(arrivals.items[0]).toEqual({
-      slug: book.slug, title: 'Arrivage Groupé', author: 'Auteur Arrivage', photoUrl: '/seed/listings/open-book-apples.webp', shopsCount: 2, minPriceXaf: 1500,
+      slug: book.slug, title: 'Arrivage Groupé', author: 'Auteur Arrivage', photoUrl: '/seed/listings/open-book-apples.webp', shopsCount: 2, minPriceXaf: 1500, matchedAlias: null,
     });
     expect(arrivals.items.filter((i) => i.slug === book.slug)).toHaveLength(1);
   });

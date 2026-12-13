@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
+import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -91,6 +91,8 @@ export class SellerListingsService {
     const shop = await ownApprovedShop(tx, user.id);
     const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
     const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id, descriptionLanguage(user, acceptLanguage));
+    // « Ce livre existe aussi en … sous le titre… » (story 15-03): published at once, vouched for by this copy.
+    if (dto.otherTitle) await setCopyOtherTitle(tx, edition.bookId, { listingId: listing.id, storeId: shop.id }, dto.otherTitle);
     return {
       id: listing.id,
       status: listing.status,

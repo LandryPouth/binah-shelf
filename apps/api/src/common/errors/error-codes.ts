@@ -6,6 +6,8 @@
  * the two equal and fails on a code thrown in `src` that is not listed here.
  */
 export const API_ERROR_CODES = [
+  'ALIAS_NOT_FOUND',
+  'ALIAS_SAME_AS_TITLE',
   'ALREADY_PUBLISHED',
   'APPLICATION_EXISTS',
   'APPLICATION_INCOMPLETE',

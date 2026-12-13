@@ -47,6 +47,7 @@ const BOOK: BookPage = {
   shopsCount: 2,
   minPriceXaf: 12000,
   sameRayon: [],
+  otherTitles: [],
 };
 
 const metadata = (locale: string, book: BookPage | null = BOOK) => {

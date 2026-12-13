@@ -11,6 +11,7 @@ import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhoto
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
+import { bookTitles } from './title-aliases/title-aliases.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -103,10 +104,12 @@ export class BooksService {
     const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
     // Each description in the reader's language (story 12-04): never throws, the original on any failure.
-    const [photos, handovers, descriptions] = await Promise.all([
+    const [photos, handovers, descriptions, titles] = await Promise.all([
       this.photos(offers),
       offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
       this.descriptions(offers, locale),
+      // Its titles in other languages (story 15-03).
+      bookTitles(this.prisma, bookId),
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const among = new Set(offers.map((o) => o.editionId));
@@ -127,6 +130,7 @@ export class BooksService {
       })),
       ...offerSummary(offers),
       sameRayon,
+      otherTitles: titles.map(({ id, title, language, linkedSlug, fullWeight }) => ({ id, title, language, linkedSlug, fullWeight })),
     };
   }
 

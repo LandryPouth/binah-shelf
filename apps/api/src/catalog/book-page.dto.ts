@@ -4,6 +4,7 @@ import { BookCondition, BookFormat, City, DeliveryDelay, Rayon } from '../genera
 import { EditionLabelDto } from './edition-label.dto.js';
 import { BookCardDto } from './search.dto.js';
 import { CopyStoreDto } from './store-summary.dto.js';
+import { BookTitleAliasDto } from './title-aliases/title-alias.dto.js';
 
 /** The rail « Du même rayon »: at most this many books. */
 export const SAME_RAYON_MAX = 8;
@@ -85,6 +86,11 @@ export class OfferDto {
  * the work's only edition; all null when the offers are of several, each then labelled), and
  * every offer in stock of the book, every shop, cheapest first.
  */
+/** A title of the book in another language (story 15-03). */
+export class BookPageTitleDto extends BookTitleAliasDto {
+  @ApiProperty({ description: 'Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it' }) fullWeight: boolean;
+}
+
 export class BookPageDto {
   @ApiProperty({ example: 'les-impatientes' }) slug: string;
   @ApiProperty({ example: 'Les Impatientes' }) title: string;
@@ -110,4 +116,9 @@ export class BookPageDto {
     description: `Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most ${SAME_RAYON_MAX}`,
   })
   sameRayon: BookCardDto[];
+  @ApiProperty({
+    type: [BookPageTitleDto],
+    description: '« Paru en anglais sous le titre … » (story 15-03): the book\'s live titles in other languages, with the linked book\'s page while it is on sale; never machine-translated',
+  })
+  otherTitles: BookPageTitleDto[];
 }

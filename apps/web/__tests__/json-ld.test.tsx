@@ -34,6 +34,7 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   shopsCount: 2,
   minPriceXaf: 12000,
   sameRayon: [],
+  otherTitles: [],
   ...over,
 });
 

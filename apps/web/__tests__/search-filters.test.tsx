@@ -62,6 +62,7 @@ const item = (n: number) => ({
   photoUrl: null,
   shopsCount: 1,
   minPriceXaf: 3000,
+  matchedAlias: null,
 });
 
 const results = (over: Partial<SearchResults> = {}): SearchResults => ({
