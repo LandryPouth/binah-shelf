@@ -173,11 +173,16 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     const me = await seller('creer');
     const draft = await newDraft(me);
     expect(draft).toMatchObject({ listingId: null, listingStatus: null, revision: 1, book: {}, copy: {}, photos: [], missing: ['TITLE', 'AUTHOR', 'CONDITION', 'PRICE', 'PICTURES'] });
+    // Opened again before anything is typed: the same draft, not a second empty one.
+    expect((await newDraft(me)).id).toBe(draft.id);
     await save(me, draft.id, { revision: 1, book: { title: 'Ville cruelle' } }).expect(200);
+    // Once typed in, « Ajouter un livre » starts another.
+    expect((await newDraft(me)).id).not.toBe(draft.id);
     // Another browser session: the same account signed in again.
     const again = await http().post('/v1/auth/login').send({ email: (await prisma.user.findUniqueOrThrow({ where: { id: me.id } })).email, password: PASS }).expect(200);
     const list = (await http().get('/v1/seller/drafts').set('Cookie', cookieHeader(again)).expect(200)).body.items;
-    expect(list).toEqual([{ id: draft.id, listingId: null, title: 'Ville cruelle', photoUrl: null, missing: ['AUTHOR', 'CONDITION', 'PRICE', 'PICTURES'], updatedAt: expect.any(String) }]);
+    expect(list.find((item: { id: string }) => item.id === draft.id)).toEqual({ id: draft.id, listingId: null, title: 'Ville cruelle', photoUrl: null, missing: ['AUTHOR', 'CONDITION', 'PRICE', 'PICTURES'], updatedAt: expect.any(String) });
+    expect(list).toHaveLength(2);
     expect((await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', cookieHeader(again)).expect(200)).body.book).toEqual({ title: 'Ville cruelle' });
   });
 
@@ -223,7 +228,8 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     });
     const draft = await newDraft(me);
     const base = { book: { title: 'Le Petit Prince', author: 'Saint-Exupéry', isbn }, copy: { condition: 'GOOD', priceXaf: 2500 } };
-    let res = await save(me, draft.id, { revision: 1, ...base }).expect(200);
+    // A new draft keeps the edition's cover by default (15-01): unticked here, no picture at all.
+    let res = await save(me, draft.id, { revision: 1, ...base, useEditionCover: false }).expect(200);
     expect(res.body.missing).toEqual(['PICTURES']);
     res = await save(me, draft.id, { revision: 2, useEditionCover: true }).expect(200);
     expect(res.body.missing).toEqual([]);
@@ -303,9 +309,9 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     const owner = await seller('proprio');
     const intruder = await seller('intrus');
     const reader = await account('lecteur');
-    const draft = await newDraft(owner);
     const book = await work('proprio');
     const listing = (await http().post(`/v1/seller/drafts/${(await completeDraft(owner, book)).id}/publish`).set('Cookie', owner.cookie).expect(200)).body;
+    const draft = await newDraft(owner);
     const calls = (id: string) => [
       http().get(`/v1/seller/drafts/${id}`),
       http().patch(`/v1/seller/drafts/${id}`).send({ revision: 1, book: { title: 'Volé' } }),
@@ -334,7 +340,7 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
 
   it('criterion 11: 100 open drafts at most; the 121st save in a minute is 429', async () => {
     const me = await seller('limite');
-    await prisma.listingDraft.createMany({ data: Array.from({ length: DRAFTS_MAX }, () => ({ storeId: me.store.id, createdBy: me.id })) });
+    await prisma.listingDraft.createMany({ data: Array.from({ length: DRAFTS_MAX }, () => ({ storeId: me.store.id, createdBy: me.id, revision: 2, book: { title: 'Typé' } })) });
     const refused = await http().post('/v1/seller/drafts').set('Cookie', me.cookie).set('accept-language', 'en').expect(409);
     expect(refused.body.error.code).toBe('DRAFT_LIMIT');
     await prisma.listingDraft.deleteMany({ where: { storeId: me.store.id } });
@@ -378,9 +384,9 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
   it('an upload in another draft, or on a listing, is not available', async () => {
     const me = await seller('partage');
     const one = await newDraft(me);
-    const two = await newDraft(me);
     const photo = await upload(me.store.id);
     await save(me, one.id, { revision: 1, photoUploadIds: [photo.id] }).expect(200);
+    const two = await newDraft(me);
     expect((await save(me, two.id, { revision: 1, photoUploadIds: [photo.id] }).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
     expect((await save(me, two.id, { revision: 1, mainUploadId: photo.id }).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
   });

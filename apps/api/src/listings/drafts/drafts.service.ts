@@ -92,12 +92,24 @@ export class DraftsService {
     private readonly mine: MyListingsService,
   ) {}
 
-  /** « Ajouter un livre »: an empty draft of a new copy. */
+  /**
+   * « Ajouter un livre »: an empty draft of a new copy. The caller's newest draft never saved
+   * (revision 1, nothing typed) is given again instead: opening the page twice is one draft, and
+   * « À compléter » never fills with empty « Sans titre » rows.
+   */
   create(user: SessionUser): Promise<DraftDto> {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
+      await this.lockShopDrafts(tx, shop.id);
+      const untouched = await tx.listingDraft.findFirst({
+        where: { storeId: shop.id, createdBy: user.id, listingId: null, revision: 1 },
+        orderBy: { createdAt: 'desc' },
+        include: DRAFT_ROW,
+      });
+      if (untouched) return this.toDto(tx, untouched);
       await this.roomFor(tx, shop.id);
-      const row = await tx.listingDraft.create({ data: { storeId: shop.id, createdBy: user.id }, include: DRAFT_ROW });
+      // The edition's cover is kept unless the seller unticks it (story 15-01), as the form did: it counts only once found.
+      const row = await tx.listingDraft.create({ data: { storeId: shop.id, createdBy: user.id, useEditionCover: true }, include: DRAFT_ROW });
       return this.toDto(tx, row);
     });
   }

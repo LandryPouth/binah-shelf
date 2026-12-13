@@ -131,3 +131,9 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** The studio's draft (story 15-06): a copy being written, new or changed, saved as typed. */
+export type ListingDraft = components['schemas']['DraftDto'];
+export type DraftSummary = components['schemas']['DraftSummaryDto'];
+export type DraftMissingCode = components['schemas']['DraftMissingCode'];
+export type DraftFieldError = components['schemas']['DraftFieldErrorDto'];
+export type SaveDraft = components['schemas']['SaveDraftDto'];
