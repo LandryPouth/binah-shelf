@@ -28,7 +28,8 @@ const columnRule = "border-line pt-5 pb-2 desktop:[&+&]:border-l desktop:[&+&]:p
 
 export async function HelpPage({ contact, signedIn }: { contact: SupportContact; signedIn: boolean }) {
   const t = await getTranslations("help");
-  const reachable = contact.whatsapp !== null || contact.phone !== null;
+  // Criterion 2: without SUPPORT_WHATSAPP the block reads « Contact bientôt disponible », no link at all.
+  const reachable = contact.whatsapp !== null;
   const hours = contact.hours ? t("reach.hours", contact.hours) : null;
   return (
     <div data-slot="help" className="pb-8">
@@ -101,7 +102,7 @@ export async function HelpPage({ contact, signedIn }: { contact: SupportContact;
               {contact.phone ? (
                 <div className={columnRule}>
                   <h3 className="text-[17px] font-semibold text-ink">{t("reach.call.title")}</h3>
-                  <p className="mt-1 text-[14px] text-muted">{t("reach.call.hint")}</p>
+                  <p className="mt-1 text-[14px] text-muted">{[t("reach.call.hint"), hours].filter(Boolean).join(" · ")}</p>
                   <a
                     href={contact.phone.href}
                     aria-label={t("reach.call.actionNamed", { phone: contact.phone.display })}

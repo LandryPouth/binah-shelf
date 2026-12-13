@@ -89,6 +89,24 @@ describe("/help (story 10-01)", () => {
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
   });
 
+  it("with a phone but no SUPPORT_WHATSAPP still reads « Contact bientôt disponible », with no call link either", async () => {
+    const { container } = await show({ env: { SUPPORT_PHONE: CONTACT.SUPPORT_PHONE, SUPPORT_HOURS: "8-20" } });
+    expect(screen.getByText("Contact bientôt disponible")).toBeInTheDocument();
+    expect(container.querySelector('a[href^="https://wa.me"], a[href^="tel:"]')).toBeNull();
+  });
+
+  it("« Appeler » shows the hours too", async () => {
+    await show();
+    const call = screen.getByRole("link", { name: /Appeler l’équipe/ }).parentElement!;
+    expect(call).toHaveTextContent("8 h – 20 h, 7 j / 7");
+  });
+
+  it("a local number without its country code reads as missing, never a link to another country", async () => {
+    const { container } = await show({ env: { SUPPORT_WHATSAPP: "6 99 00 00 00", SUPPORT_PHONE: "699000001" } });
+    expect(screen.getByText("Contact bientôt disponible")).toBeInTheDocument();
+    expect(container.querySelector('a[href^="https://wa.me"], a[href^="tel:"]')).toBeNull();
+  });
+
   it("a number that is not one reads as missing, never a broken link", async () => {
     const { container } = await show({ env: { SUPPORT_WHATSAPP: "bientôt", SUPPORT_PHONE: "12" } });
     expect(screen.getByText("Contact bientôt disponible")).toBeInTheDocument();
@@ -124,7 +142,7 @@ describe("/help (story 10-01)", () => {
   });
 
   it("a 6th idea the same day says the IDEA_LIMIT message; a short text cannot be sent", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), { status: 429 }));
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: "RATE_LIMITED", details: { limit: "perUserIdea" } } }), { status: 429 }));
     await show({ signedIn: true });
     const field = screen.getByLabelText("Votre idée");
     fireEvent.change(field, { target: { value: "Trop cour" } });
@@ -133,6 +151,15 @@ describe("/help (story 10-01)", () => {
     fireEvent.change(field, { target: { value: IDEA } });
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(fr.ideas.errors.IDEA_LIMIT));
+  });
+
+  it("a 429 of the per-address limit says « try again », never the 5-a-day message", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: "RATE_LIMITED" } }), { status: 429 }));
+    await show({ signedIn: true });
+    fireEvent.change(screen.getByLabelText("Votre idée"), { target: { value: IDEA } });
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(fr.ideas.errors.failed));
+    expect(toast.error).not.toHaveBeenCalledWith(fr.ideas.errors.IDEA_LIMIT);
   });
 
   it("/en/help is English from en.json, no French left, and « Send » posts the same idea", async () => {

@@ -1,5 +1,6 @@
-import { applyDecorators, type ExecutionContext, Injectable, SetMetadata, UseGuards } from '@nestjs/common';
-import { ThrottlerGuard, type ThrottlerLimitDetail, type ThrottlerRequest } from '@nestjs/throttler';
+import { applyDecorators, type ExecutionContext, HttpStatus, Injectable, SetMetadata, UseGuards } from '@nestjs/common';
+import { ThrottlerException, ThrottlerGuard, type ThrottlerLimitDetail, type ThrottlerRequest } from '@nestjs/throttler';
+import { ApiError } from '../errors/api-error.js';
 import type { PerUserLimitName } from './per-user-limits.js';
 
 export const PER_USER_THROTTLERS_KEY = 'binah:perUserThrottlers';
@@ -19,7 +20,16 @@ export class UserThrottlerGuard extends ThrottlerGuard {
       context.getClass(),
     ]);
     if (!throttler.name || !named?.includes(throttler.name)) return true;
-    return super.handleRequest(requestProps);
+    try {
+      return await super.handleRequest(requestProps);
+    } catch (refusal) {
+      if (!(refusal instanceof ThrottlerException)) throw refusal;
+      // Names the per-account limit (`details.limit`), so a client tells it from the per-address
+      // 429 of the global guard: the web shows « 5 idées par jour » only for `perUserIdea` (review 10-01).
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Trop de requêtes : réessayez dans un instant.', {
+        limit: throttler.name,
+      });
+    }
   }
 
   /** 429 in the error envelope (`RATE_LIMITED`), with the seconds to wait. */

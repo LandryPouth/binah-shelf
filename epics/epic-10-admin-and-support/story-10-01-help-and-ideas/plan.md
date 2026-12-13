@@ -48,6 +48,10 @@ Validation focus:
 - **FAQ written from the business rules**, not the board's figures: no « Réponse moyenne : 12 min », no delivery price range, no « #150# »; payment, the 4-digit code and a dispute say « Bientôt » until epics 08 and 09 update them. The board's « Chercher » field is left out (spec); its « Libraires » column links to `#libraires`.
 - **Accordion** added to `packages/ui` by hand from the shadcn source (radix `Accordion`), the CLI's registry being unreachable from the run.
 
+- Review 10-01 round 1 (fixes): the idea cap is the 14-03 per-account limit as built: it counts every attempt (a refused 400 and a folded duplicate spend a try too, since the throttler runs before the handler), over a rolling 24 h window rather than the calendar day, kept in memory (reset on API restart, one count per instance). Accepted: a client blocks short and long texts before sending, so a normal author never hits it early; a per-route exemption would add a second counting path for no real gain.
+- Review 10-01 round 1 (fixes): without `SUPPORT_WHATSAPP` the contact block reads « Contact bientôt disponible » with no link, a phone alone included (criterion 2 as written). « Appeler » carries the hours too. A number counts only in international form (leading `+`).
+- Review 10-01 round 1 (fixes): a per-account 429 names its limit (`error.details.limit`, set by `UserThrottlerGuard`); the web shows « 5 idées par jour » only for `perUserIdea`, any other 429 reads « Réessayez dans un instant ». The tab count reads `GET /v1/admin/ideas/unread-count` (a `count()`); the list shows at most 200 unread, its `unreadCount` still the full count.
+
 ## Security Questions (for the STRICT review)
 
 - Who may act: any signed-in account sends; only `ADMIN` reads and marks read.
@@ -92,10 +96,10 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): it drop
 ## Review findings
 
 ### Round 1 — PASS (security, spec, tests)
-- [ ] P2 apps/web/components/help/help-page.tsx:80-118 — criterion 2 not held: phone set + WhatsApp unset shows « Appeler » instead of « Contact bientôt disponible »; test narrowed to "nor a phone" — fix: no SUPPORT_WHATSAPP → « Contact bientôt disponible » and no link (per criterion), test with phone set and WhatsApp unset
-- [ ] P2 apps/web/components/help/help-page.tsx:85-103 — hours missing next to « Appeler » — fix: show hours in the call column (or section header), test it
-- [ ] P3 apps/api/src/common/throttler/per-user-limits.ts:26-30 — cap counts attempts (400s, folded duplicates), rolling 24 h, in memory — fix: record in Decisions; make a folded duplicate not cost a token if simple
-- [ ] P3 apps/web/lib/ideas.ts:25 — any 429 (global per-IP throttler too) shows « 5 idées » — fix: show it only for the per-user limit, generic message otherwise, test
-- [ ] P3 apps/web/lib/ideas-server.ts:10 + apps/api/src/support/ideas.service.ts:52-53 — tab count fetches the whole unread list on every admin page — fix: count-only query (or take-limited list + count()), test
-- [ ] P3 apps/web/lib/support-contact.ts:14-18,33-34 — local-format numbers give wrong-country wa.me / tel: links — fix: require leading + (or 237 prefix), test
-- [ ] P3 spec.md criterion wording — `VALIDATION`/`IDEA_LIMIT` stale vs the 13/12 update — fix: reword criterion text to VALIDATION_FAILED / RATE_LIMITED (message key IDEA_LIMIT)
+- [x] P2 apps/web/components/help/help-page.tsx:80-118 — criterion 2 not held: phone set + WhatsApp unset shows « Appeler » instead of « Contact bientôt disponible »; test narrowed to "nor a phone" — fix: no SUPPORT_WHATSAPP → « Contact bientôt disponible » and no link (per criterion), test with phone set and WhatsApp unset
+- [x] P2 apps/web/components/help/help-page.tsx:85-103 — hours missing next to « Appeler » — fix: show hours in the call column (or section header), test it
+- [x] P3 apps/api/src/common/throttler/per-user-limits.ts:26-30 — cap counts attempts (400s, folded duplicates), rolling 24 h, in memory — fix: record in Decisions; make a folded duplicate not cost a token if simple
+- [x] P3 apps/web/lib/ideas.ts:25 — any 429 (global per-IP throttler too) shows « 5 idées » — fix: show it only for the per-user limit, generic message otherwise, test
+- [x] P3 apps/web/lib/ideas-server.ts:10 + apps/api/src/support/ideas.service.ts:52-53 — tab count fetches the whole unread list on every admin page — fix: count-only query (or take-limited list + count()), test
+- [x] P3 apps/web/lib/support-contact.ts:14-18,33-34 — local-format numbers give wrong-country wa.me / tel: links — fix: require leading + (or 237 prefix), test
+- [x] P3 spec.md criterion wording — `VALIDATION`/`IDEA_LIMIT` stale vs the 13/12 update — fix: reword criterion text to VALIDATION_FAILED / RATE_LIMITED (message key IDEA_LIMIT)

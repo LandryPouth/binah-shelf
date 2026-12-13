@@ -56,6 +56,10 @@ export class IdeaListDto {
   @ApiProperty({ description: 'Unread ideas, for the tab count' }) unreadCount: number;
 }
 
+export class IdeaUnreadCountDto {
+  @ApiProperty({ description: 'Unread ideas, for the tab count' }) unreadCount: number;
+}
+
 export class IdeaSentDto {
   @ApiProperty({ format: 'uuid' }) id: string;
 }

@@ -9,6 +9,8 @@ import type { IdeaDto, IdeaListDto } from './ideas.dto.js';
 const DUPLICATE_WINDOW_MS = 60_000;
 /** The read ideas the guichet lists under the unread ones: the newest, enough for a desk. */
 const READ_SHOWN = 100;
+/** Unread ideas listed at most; the tab count stays the full `count()`. */
+const UNREAD_SHOWN = 200;
 
 /** « Aïcha N. »: the first name and the last name's initial; a single name stays as it is. */
 export function firstNameAndInitial(name: string): string {
@@ -50,7 +52,10 @@ export class IdeasService {
   /** The guichet's « Idées »: unread first (all of them), then the newest read ones; newest first in each. */
   async list(state: 'unread' | 'all'): Promise<IdeaListDto> {
     const select = { id: true, text: true, page: true, role: true, locale: true, authorId: true, createdAt: true, readAt: true } as const;
-    const unread = await this.prisma.idea.findMany({ where: { readAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select });
+    const [unread, unreadCount] = await Promise.all([
+      this.prisma.idea.findMany({ where: { readAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: UNREAD_SHOWN, select }),
+      this.unreadCount(),
+    ]);
     const read =
       state === 'all'
         ? await this.prisma.idea.findMany({ where: { readAt: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: READ_SHOWN, select })
@@ -58,7 +63,7 @@ export class IdeasService {
     const rows = [...unread, ...read];
     const authors = await accountAuthors(this.prisma, rows.flatMap((row) => (row.authorId ? [row.authorId] : [])));
     return {
-      unreadCount: unread.length,
+      unreadCount,
       items: rows.map((row): IdeaDto => {
         const author = row.authorId ? authors.get(row.authorId) : undefined;
         return {
@@ -73,6 +78,11 @@ export class IdeasService {
         };
       }),
     };
+  }
+
+  /** Unread ideas, counted (the tab count of every guichet page). */
+  unreadCount(): Promise<number> {
+    return this.prisma.idea.count({ where: { readAt: null } });
   }
 
   /** Marks an idea read; again is a no-op (the first time is kept). */

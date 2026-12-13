@@ -2,7 +2,7 @@ import { Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Quer
 import { ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { Roles } from '../identity/public/index.js';
-import { IdeaListDto, IdeasQueryDto } from './ideas.dto.js';
+import { IdeaListDto, IdeasQueryDto, IdeaUnreadCountDto } from './ideas.dto.js';
 import { IdeasService } from './ideas.service.js';
 
 const ideaId = new ParseUUIDPipe({
@@ -20,6 +20,13 @@ export class AdminIdeasController {
   @ApiOkResponse({ type: IdeaListDto })
   async list(@Query() query: IdeasQueryDto): Promise<IdeaListDto> {
     return this.ideas.list(query.state ?? 'all');
+  }
+
+  /** The tab count of every guichet page: a count, never the list (review 10-01). */
+  @Get('unread-count')
+  @ApiOkResponse({ type: IdeaUnreadCountDto })
+  async unreadCount(): Promise<IdeaUnreadCountDto> {
+    return { unreadCount: await this.ideas.unreadCount() };
   }
 
   @Post(':id/read')

@@ -22,11 +22,23 @@ export async function sendIdea(text: string, page: string, send: typeof fetch = 
     );
     if (res.ok) return { ok: true };
     if (res.status === 401) return { ok: false, error: "signedOut" };
-    if (res.status === 429) return { ok: false, error: "IDEA_LIMIT" };
+    // Only the per-account cap is « 5 idées par jour »; the per-address 429 is a plain « try again ».
+    if (res.status === 429) return { ok: false, error: (await limitOf(res)) === "perUserIdea" ? "IDEA_LIMIT" : "failed" };
     if (res.status === 400) return { ok: false, error: "invalid" };
     return { ok: false, error: "failed" };
   } catch {
     return { ok: false, error: "failed" };
+  }
+}
+
+/** The per-account limit a 429 names (`error.details.limit`), if any. */
+async function limitOf(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { error?: { details?: { limit?: unknown } } };
+    const limit = body.error?.details?.limit;
+    return typeof limit === "string" ? limit : undefined;
+  } catch {
+    return undefined;
   }
 }
 

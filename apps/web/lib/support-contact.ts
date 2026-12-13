@@ -1,7 +1,8 @@
 /**
  * « Toujours bloqué ? » of `/help` (story 10-01): the team's WhatsApp and phone, read on the
  * server from `SUPPORT_WHATSAPP`, `SUPPORT_PHONE` and `SUPPORT_HOURS`. A number is kept only
- * when it holds 8 to 15 digits (an international number, `+` and spaces allowed); the hours only
+ * in international form: a leading `+` and 8 to 15 digits (spaces, dots, dashes allowed), since a
+ * local number would make `wa.me` and `tel:` point to another country; the hours only
  * as `8-20` (opening and closing hour), so each language says them its own way. Anything else
  * reads as missing: the page then says « Contact bientôt disponible », never a broken link.
  */
@@ -13,7 +14,7 @@ export type SupportContact = {
 
 function number(raw: string | undefined): { digits: string; display: string } | null {
   const display = raw?.trim() ?? "";
-  if (!/^\+?[\d\s.-]+$/.test(display)) return null;
+  if (!/^\+[\d\s.-]+$/.test(display)) return null;
   const digits = display.replace(/\D/g, "");
   return digits.length >= 8 && digits.length <= 15 ? { digits, display } : null;
 }

@@ -52,7 +52,7 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 - [ ] Given a visitor signed out on a phone, when they open `/help` and tap « À quoi sert le code à 4 chiffres ? », then its answer opens in place, and « Écrire sur WhatsApp » links to `https://wa.me/<SUPPORT_WHATSAPP>`.
 - [ ] Given `SUPPORT_WHATSAPP` unset, when `/help` renders, then the contact block reads « Contact bientôt disponible » and has no WhatsApp or call link.
 - [ ] Given a signed-in reader, when they send « Pouvoir réserver un livre pour samedi » from `/help`, then one `Idea` row exists with their id, role `READER` and page `/help`, and the toast reads « Merci, l'équipe la lira. ».
-- [ ] Given a text of 9 or 1 001 characters, or a 6th idea the same day, when it is posted, then the API answers 400 `VALIDATION` or 429 `IDEA_LIMIT` and no row is written.
+- [ ] Given a text of 9 or 1 001 characters, or a 6th idea the same day, when it is posted, then the API answers 400 `VALIDATION_FAILED` or 429 `RATE_LIMITED` (naming the limit `perUserIdea`; the web says the `IDEA_LIMIT` message) and no row is written.
 - [ ] Given a signed-out visitor, when they post to `/v1/ideas`, then 401. When they tap « Envoyer », then the sign-in modal opens with `next` back to `/help#idee`.
 - [ ] Given a reader or a seller, when they call `GET /v1/admin/ideas` or mark one read, then 403 and nothing changes.
 - [ ] Given 2 unread ideas and 1 read, when the owner opens « Idées », then he sees the 2 unread first with the tab count 2. When he marks one read twice, then the count reads 1. The « À traiter » sentence does not mention ideas.

@@ -97,6 +97,7 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
     for (let i = 1; i <= 5; i++) await send(busy, { text: `Idée numéro ${i} pour la boutique`, page: '/help' }).expect(201);
     const sixth = await send(busy, { text: 'Idée numéro 6 pour la boutique', page: '/help' }).expect(429);
     expect(sixth.body.error.code).toBe('RATE_LIMITED');
+    expect(sixth.body.error.details).toEqual({ limit: 'perUserIdea' });
     expect(await prisma.idea.count({ where: { authorId: busy.id } })).toBe(5);
   });
 
@@ -123,9 +124,11 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
     for (const role of ['READER', 'SELLER'] as const) {
       const other = await account(`no-${role.toLowerCase()}`, role);
       await http().get('/v1/admin/ideas').set('Cookie', other.cookie).expect(403);
+      await http().get('/v1/admin/ideas/unread-count').set('Cookie', other.cookie).expect(403);
       await http().post(`/v1/admin/ideas/${id}/read`).set('Cookie', other.cookie).expect(403);
     }
     await http().get('/v1/admin/ideas').expect(401);
+    await http().get('/v1/admin/ideas/unread-count').expect(401);
     expect((await prisma.idea.findUniqueOrThrow({ where: { id } })).readAt).toBeNull();
   });
 
@@ -166,6 +169,9 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
     await http().post(`/v1/admin/ideas/${ids[1]!.toUpperCase()}/read`).set('Cookie', admin.cookie).expect(204);
     expect((await prisma.idea.findUniqueOrThrow({ where: { id: ids[1] } })).readAt).toEqual(readAt);
     expect((await list()).unreadCount).toBe(before - 1);
+    // The tab count is a count-only route (review 10-01), equal to the list's.
+    const count = (await http().get('/v1/admin/ideas/unread-count').set('Cookie', admin.cookie).expect(200)).body as { unreadCount: number };
+    expect(count).toEqual({ unreadCount: before - 1 });
 
     for (const id of [randomUUID(), 'not-a-uuid'])
       expect((await http().post(`/v1/admin/ideas/${id}/read`).set('Cookie', admin.cookie).expect(404)).body.error.code).toBe('IDEA_NOT_FOUND');

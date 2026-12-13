@@ -1668,6 +1668,47 @@
         ]
       }
     },
+    "/v1/admin/ideas/unread-count": {
+      "get": {
+        "operationId": "AdminIdeasController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaUnreadCountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/ideas/{id}/read": {
       "post": {
         "operationId": "AdminIdeasController_markRead",
@@ -7759,6 +7800,18 @@
         },
         "required": [
           "items",
+          "unreadCount"
+        ]
+      },
+      "IdeaUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
           "unreadCount"
         ]
       },

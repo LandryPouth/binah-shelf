@@ -496,6 +496,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/ideas/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminIdeasController_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ideas/{id}/read": {
         parameters: {
             query?: never;
@@ -2039,6 +2055,10 @@ export interface components {
         IdeaListDto: {
             /** @description Unread first, then read; newest first in each */
             items: components["schemas"]["IdeaDto"][];
+            /** @description Unread ideas, for the tab count */
+            unreadCount: number;
+        };
+        IdeaUnreadCountDto: {
             /** @description Unread ideas, for the tab count */
             unreadCount: number;
         };
@@ -4973,6 +4993,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdeaListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminIdeasController_unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaUnreadCountDto"];
                 };
             };
             /** @description UNAUTHENTICATED */

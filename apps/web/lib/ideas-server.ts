@@ -7,7 +7,7 @@ import { visitorApi } from "./api";
  */
 export async function readUnreadIdeaCount(): Promise<number | null> {
   try {
-    const { data } = await (await visitorApi()).GET("/v1/admin/ideas", { params: { query: { state: "unread" } }, cache: "no-store" });
+    const { data } = await (await visitorApi()).GET("/v1/admin/ideas/unread-count", { cache: "no-store" });
     return data ? data.unreadCount : null;
   } catch {
     return null;
