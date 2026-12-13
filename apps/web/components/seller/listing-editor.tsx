@@ -54,7 +54,13 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<"withdraw" | "remove" | null>(null);
-  const [photos, setPhotos] = useState<PhotosState>({ ids: listing.photos.map((photo) => photo.id), busy: false, failed: false, main: listing.photos[0]?.url ?? null });
+  const [photos, setPhotos] = useState<PhotosState>({
+    ids: listing.photos.map((photo) => photo.id),
+    busy: false,
+    failed: false,
+    main: (listing.photos.find((photo) => photo.isMain) ?? listing.photos[0])?.url ?? null,
+    mainUploadId: listing.photos.find((photo) => photo.isMain)?.id ?? null,
+  });
   const photosChanged = useCallback((next: PhotosState) => {
     setPhotos(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
@@ -101,7 +107,8 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const savedCopy = valuesOf(listing);
     const changed = (Object.keys(savedCopy) as Array<keyof CopyValues>).some((field) => values[field] !== savedCopy[field]);
     const photoIds = listing.photos.map((photo) => photo.id);
-    return changed || !sameBook(book.values, saved) || coverSent !== listing.useEditionCover || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
+    const savedMain = listing.photos.find((photo) => photo.isMain)?.id ?? null;
+    return changed || !sameBook(book.values, saved) || coverSent !== listing.useEditionCover || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]) || photos.mainUploadId !== savedMain;
   }
 
   function done(message: string) {
@@ -125,7 +132,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     }
     // « Le livre » goes when it changed.
     const changedBook = !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
-    const outcome = await saveListing(listing, changedBook, values, photos.ids, fetch, coverSent);
+    const outcome = await saveListing(listing, changedBook, values, photos.ids, fetch, photos.mainUploadId, coverSent);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
   }

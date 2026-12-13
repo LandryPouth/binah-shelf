@@ -282,9 +282,14 @@ model ListingPhoto {
   position  Int
   /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
   url       String
+  /// The seller's main photo (story 15-02): at most one per copy, by the partial unique index
+  /// ListingPhoto_one_main `(listingId) WHERE "isMain"` (declared below, so migrate diff keeps it).
+  /// No choice: the first by position is the main photo.
+  isMain    Boolean     @default(false)
   createdAt DateTime    @default(now())
 
   @@unique([listingId, position])
+  @@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
@@ -319,7 +324,9 @@ model Listing {
   /// is at or below it, 0 = never; 0–99 (CHECK Listing_lowStockThreshold_range). Written by `inventory` only;
   /// a change of it moves no stock and writes no movement.
   lowStockThreshold Int                @default(1)
-  /// The seller's photo of this copy (path or URL); none: its edition's cover when `useEditionCover`, else a cover is generated.
+  /// The copy's main photo (story 15-02: the one chosen `isMain`, else the first by position), written by
+  /// `listings` only, with each change of photos or of the choice; none: its edition's cover when
+  /// `useEditionCover` (story 15-01), else a cover is generated.
   photoUrl          String?
   /// « Utiliser cette couverture » (story 15-01): with no photo of its own, the copy shows its edition's
   /// FOUND cover (`EditionCover`), and may be published with that cover alone.
@@ -341,7 +348,7 @@ model Listing {
   updatedAt         DateTime           @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
   keptBy            ShelfItem[]
-  /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
+  /// Its photos in order (story 04-03); the main one (15-02) is `photoUrl`. Deleted with it.
   photos            ListingPhoto[]
   /// Why its quantity moved (story 05-01), written by `inventory` only; deleted with it (a never-published draft).
   stockMovements    StockMovement[]

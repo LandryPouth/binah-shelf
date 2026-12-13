@@ -378,8 +378,10 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
     expect(within(drawer).getByText("Feuillets · Akwa, Douala")).toBeInTheDocument();
+    // The main photo large, the others as thumbnails (story 15-02).
+    expect(drawer.querySelector("[data-slot=copy-photo-main]")).toHaveAttribute("src", FEUILLETS.photos[0]);
     const list = within(drawer).getByRole("list", { name: "Photos de l'exemplaire" });
-    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(FEUILLETS.photos);
+    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(FEUILLETS.photos.slice(1));
     expect(within(drawer).getByText("Ce que veut dire « Bon état » :")).toBeInTheDocument();
     expect(within(drawer).getByText(messages.book.conditionText.GOOD)).toBeInTheDocument();
     expect(within(drawer).getByText("Le mot de la boutique")).toBeInTheDocument();

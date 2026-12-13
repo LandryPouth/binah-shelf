@@ -49,7 +49,7 @@ export class SellerListingsController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already',
+      'VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiConflictResponse({
@@ -90,7 +90,7 @@ export class SellerListingsController {
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
-      'VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop\'s, not ready or on a listing already',
+      'VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop\'s, not ready or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).',
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })

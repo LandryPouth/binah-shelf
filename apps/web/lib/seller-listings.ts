@@ -219,7 +219,8 @@ export function checkPhotos(
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
  * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
- * order (`photoUploadIds`, story 04-03) and whether it keeps its edition's cover (story 15-01).
+  * order (`photoUploadIds`, story 04-03), the seller's « Photo principale » (`mainUploadId`, story 15-02;
+  * none: the first photo is the main one) and whether it keeps its edition's cover (story 15-01).
  */
 export async function createListing(
   book: { values: BookValues; fromEditionId: string | null },
@@ -227,6 +228,7 @@ export async function createListing(
   publish: boolean,
   send: typeof fetch = fetch,
   photoUploadIds: string[] = [],
+  mainUploadId: string | null = null,
   useEditionCover = false,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
@@ -243,6 +245,7 @@ export async function createListing(
     ...(description && { description }),
     ...(sellerRef && { sellerRef }),
     ...(photoUploadIds.length && { photoUploadIds }),
+    ...(mainUploadId && { mainUploadId }),
     // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
     ...(useEditionCover && { useEditionCover }),
     publish,
