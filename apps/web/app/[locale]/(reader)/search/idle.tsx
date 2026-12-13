@@ -2,15 +2,19 @@ import { SearchIcon } from "@binah/ui/components/nav-icons";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { RecentShelves } from "@/components/search/recent-shelves";
 import { SearchDrawerTrigger } from "@/components/search/search-drawer-trigger";
 import { SearchSuggestions } from "@/components/search/search-suggestions";
 
 /**
  * `/search` before a query (story 06-05, board Recherche-mobile, idle part): « Chercher »,
  * the hint, then the suggestion chips and « Récentes » (`SearchSuggestions`, which the phone's
- * search drawer shows too). On a computer the chips wrap, in the results' place. The board's
- * « Ce qu'on cherche à Yaoundé » is not shown: there are no search statistics yet (no
- * invented data).
+ * search drawer shows too). On a computer the chips wrap, in the results' place.
+ *
+ * Never blank (story 16-03): under them, a shelf per recent search of this browser
+ * (`RecentShelves`), then `shelves`, the server's « Les plus demandés » and rayons (the board's
+ * « Ce qu'on cherche à Yaoundé », fed by real counts of paid orders, never invented).
  *
  * On a phone the board's floating glass bar (« Titre, auteur, ISBN… ») sits above the tab
  * bar, under the thumb: only a trigger, it opens the search drawer (decision of 30/11/2026;
@@ -18,7 +22,7 @@ import { SearchSuggestions } from "@/components/search/search-suggestions";
  * for story 06-02's filters, like the filter chips. Without JavaScript it links here; the
  * page is also where direct links land.
  */
-export function SearchIdle() {
+export function SearchIdle({ shelves }: { shelves?: ReactNode }) {
   const t = useTranslations("search.idle");
   const tLive = useTranslations("liveSearch");
   const tNav = useTranslations("nav");
@@ -32,6 +36,8 @@ export function SearchIdle() {
         <p className="mt-2.5 max-w-[280px] text-sm text-muted desktop:max-w-none desktop:text-base">{tLive("hint")}</p>
       </header>
       <SearchSuggestions className="mt-[22px] desktop:mt-8" />
+      <RecentShelves />
+      {shelves}
       <div
         data-slot="search-idle-bar"
         className="fixed inset-x-4 bottom-[calc(96px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[420px] rounded-dialog p-1.5 glass-panel desktop:hidden"

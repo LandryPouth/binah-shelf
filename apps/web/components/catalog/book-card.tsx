@@ -1,5 +1,6 @@
 import type { BookCard as Book } from "@binah/openapi-client";
 
+import { Badge } from "@binah/ui/components/badge";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -33,8 +34,10 @@ const LAYOUT = {
  * cheapest copy, else the generated cover. Only a copy's photo is tagged « Photo de l'exemplaire ».
  *
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals, « Du même rayon »).
+ * `badge`: one badge's words, over the picture's top-left (story 16-03, the idle search page's
+ * shelves); read after the author, so the link's name still starts with the title.
  */
-export function BookCard({ book, layout = "responsive" }: { book: Book; layout?: keyof typeof LAYOUT }) {
+export function BookCard({ book, layout = "responsive", badge }: { book: Book; layout?: keyof typeof LAYOUT; badge?: string }) {
   const format = useFormat();
   const l = LAYOUT[layout];
   const t = useTranslations("search.card");
@@ -65,6 +68,11 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
           photo={photo}
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
+        {badge ? (
+          <Badge variant="glass" data-slot="book-badge" aria-hidden="true" className="absolute top-2 left-2">
+            {badge}
+          </Badge>
+        ) : null}
         {copyPhoto ? (
           <span data-slot="photo-tag" aria-hidden="true" className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}>
             {t("photoTag")}
@@ -76,6 +84,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
         {/* Found by another title (story 15-03): the book keeps its own, the line says which one matched. */}
         {book.matchedAlias ? <PublishedAs alias={book.matchedAlias} className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-2" /> : null}
         <p className="mt-0.5 truncate text-sm text-muted">{book.author}</p>
+        {badge ? <span className="sr-only">{badge}</span> : null}
         <p data-slot="book-offers" className={`mt-1.5 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${l.tileFlex}`}>
           {/* Spaces between the parts, so the words read « 3 boutiques · dès 2 500 F », not run together. */}
           <span className="text-[12.5px] whitespace-nowrap text-ink-2">{shops}</span>{" "}
