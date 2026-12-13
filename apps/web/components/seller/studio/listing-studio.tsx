@@ -8,7 +8,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
 import { useRouter as usePlainRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { errorText, validationText } from "@/lib/api-errors";
@@ -71,6 +71,16 @@ function focusField(elementId: string) {
  * link to its field; « Publier » waits until the list is empty (the API checks again). A published
  * copy changes only on « Publier les modifications ».
  */
+/** The network's state, as the shell's offline notice reads it. */
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
 export function ListingStudio({ draft: initial, shopName, photosAvailable = true }: { draft: ListingDraft; shopName: string; photosAvailable?: boolean }) {
   const t = useTranslations("studio");
   const tForm = useTranslations("listingForm");
@@ -155,8 +165,10 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
 
 
   // Offline, or a save failed: what was typed is only in memory, so a link inside the app asks first (review round 2 P1).
+  // A change still waiting its 800 ms while the network is gone asks too: its keepalive could not leave (review round 3 P3).
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [leaving, setLeaving] = useState<string | null>(null);
-  useLeaveGuard(saveState.kind === "offline" || saveState.kind === "failed", setLeaving);
+  useLeaveGuard(saveState.kind === "offline" || saveState.kind === "failed" || (saveState.kind === "saving" && !online), setLeaving);
 
   const update = useCallback(
     (patch: StudioPatch) => {

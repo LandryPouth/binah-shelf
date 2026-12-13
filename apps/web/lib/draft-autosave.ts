@@ -73,6 +73,8 @@ export class DraftSaver<P, D> {
   change(patch: P): void {
     if (this.stopped || this.disposed) return;
     this.pending = this.pending === null ? patch : this.options.merge(this.pending, patch);
+    // Never « Enregistré » while a change waits its delay (review round 3 P3): offline or failed stay as they are.
+    if (this.state.kind === "saved") this.setState({ kind: "saving" });
     this.arm();
   }
 
@@ -150,6 +152,8 @@ export class DraftSaver<P, D> {
   }
 
   private setState(state: SaveState) {
+    // « Enregistrement… » already said: not said again.
+    if (state.kind === "saving" && this.state.kind === "saving") return;
     this.state = state;
     this.options.onState(state);
   }

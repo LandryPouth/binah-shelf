@@ -418,6 +418,32 @@ describe("the one studio (story 15-06)", () => {
     expect(push).toHaveBeenCalledWith(new URL(books.getAttribute("href")!, window.location.href).pathname);
   });
 
+  it("review round 3 P3: a change still waiting its delay says « Enregistrement… », and offline a link asks before it leaves", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    await act(async () => window.dispatchEvent(new Event("offline")));
+    await user.type(screen.getByLabelText("Auteur"), "E");
+    // Within the 800 ms: never « Enregistré » while the change waits.
+    expect(document.querySelector("[data-slot=save-indicator]")).toHaveAttribute("data-state", "saving");
+    expect(saves()).toHaveLength(0);
+    await user.click(screen.getByRole("link", { name: "Mes livres" }));
+    expect(await screen.findByRole("alertdialog", { name: "Vos derniers changements ne sont pas enregistrés" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
+
+  it("review round 3 P3: the price takes 32 characters at most; « il y a N s » is not re-read to screen readers", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    expect(screen.getByLabelText(/^Prix/)).toHaveAttribute("maxLength", "32");
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await waitFor(() => expect(document.querySelector("[data-slot=save-indicator]")).toHaveAttribute("data-state", "saved"), { timeout: 5000 });
+    const indicator = document.querySelector("[data-slot=save-indicator]")!;
+    expect(indicator.querySelector(".sr-only")).toHaveTextContent("Enregistré");
+    expect(indicator.querySelector("[aria-hidden=true]:not([class*=rounded-full])")).toHaveTextContent(/^Enregistré /);
+  });
+
   it("criterion 7: a change of a published copy: « Publier les modifications », « Abandonner les modifications » asks first; the quantity is only read", async () => {
     const user = userEvent.setup();
     studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500, quantity: 3 }, photos: [{ id: PHOTO, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }], missing: [] }));

@@ -48,6 +48,16 @@ describe("the studio's autosave (story 15-06)", () => {
     expect(sent[1]).toMatchObject({ patch: { author: "Mongo Beti" }, revision: 2 });
   });
 
+  it("review round 3 P3: a change waiting its delay is « saving » at once, said once; offline stays offline", async () => {
+    const { saver, states } = saverWith([() => ({ ok: false, offline: true })]);
+    saver.change({ title: "V" });
+    expect(states).toEqual(["saving"]);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(states).toEqual(["saving", "offline"]);
+    saver.change({ title: "Vi" });
+    expect(states.at(-1)).toBe("offline");
+  });
+
   it("a step change sends at once; leaving the page sends with keepalive", async () => {
     const { saver, sent } = saverWith();
     saver.change({ title: "Ville cruelle" });

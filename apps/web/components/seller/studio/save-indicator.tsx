@@ -24,7 +24,15 @@ export function SaveIndicator({ state, onRetry, className }: { state: SaveState;
     <output data-slot="save-indicator" data-state={state.kind} className={cn("flex min-h-11 items-center gap-2 text-[13px] text-ink-2", className)}>
       <span aria-hidden="true" className={dot} />
       {state.kind === "saved" ? (
-        at === null ? t("saved") : t("savedAgo", { ago: format.relativeTime(at, Math.max(now, at)) })
+        at === null ? (
+          t("saved")
+        ) : (
+          // The moving « il y a N s » is not re-announced every 5 s (review round 3 P3): screen readers hear « Enregistré » once.
+          <>
+            <span className="sr-only">{t("saved")}</span>
+            <span aria-hidden="true">{t("savedAgo", { ago: format.relativeTime(at, Math.max(now, at)) })}</span>
+          </>
+        )
       ) : state.kind === "saving" ? (
         t("saving")
       ) : state.kind === "offline" ? (
