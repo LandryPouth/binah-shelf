@@ -78,6 +78,11 @@ describe("JSON-LD (story 14-06)", () => {
     expect(serializeJsonLd({ a: "<>&" })).toBe('{"a":"\\u003c\\u003e\\u0026"}');
   });
 
+  it("the page's picture first: the edition's cover (story 15-01)", () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782708701231";
+    expect(bookJsonLd(book({ picture: cover }), URL).image).toBe(cover);
+  });
+
   it("a book with no offer left: one Offer OutOfStock, no price (an AggregateOffer needs lowPrice), no image", () => {
     const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, isbn: null }), URL);
     expect(data.offers).toEqual({ "@type": "Offer", priceCurrency: "XAF", availability: "https://schema.org/OutOfStock" });

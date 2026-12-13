@@ -128,6 +128,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     toast.info.mockReset();
     push.mockReset();
     toast.error.mockReset();
+    toast.success.mockReset();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     getBookPage.mockReset();
@@ -366,6 +367,52 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const shown = viewer.querySelector<HTMLElement>("[data-slot=book-stand]")!;
     expect(within(shown).getByRole("img")).toHaveAttribute("src", FEUILLETS.photos[2]);
     expect(within(shown).getByText("3/3")).toBeInTheDocument();
+  });
+
+  describe("the edition's cover (story 15-01)", () => {
+    const COVER = "https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/covers/9782490155111";
+    const EDITION = "55555555-5555-4555-8555-555555555555";
+    const covered = { ...book, picture: COVER, coverCredit: { editionId: EDITION, openLibraryUrl: "https://openlibrary.org/isbn/9782490155111" } };
+
+    it("the header shows the cover, credited « Couverture : Open Library » to openlibrary.org; the offers keep their own photos first", async () => {
+      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [...FEUILLETS.photos, COVER] }, ESSOS, PAGE] });
+      const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+      expect(within(stand).getByRole("img", { name: "Couverture de « Les Impatientes »" })).toHaveAttribute("src", COVER);
+      const credit = screen.getByRole("link", { name: "Couverture : Open Library" });
+      expect(credit).toHaveAttribute("href", "https://openlibrary.org/isbn/9782490155111");
+      expect(credit).toHaveAttribute("rel", expect.stringContaining("noopener"));
+      // The offer: its photos in the API's order, the kept cover last; no « Photo de l'édition » label.
+      expect(within(rows()[0]!).getByText("4 photos")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/Photo de l'édition/);
+      // A reader: no removal.
+      expect(screen.queryByRole("button", { name: "Retirer cette couverture" })).not.toBeInTheDocument();
+    });
+
+    it("no cover: no credit, the cheapest offer's photo", async () => {
+      await renderPage({ ...book, picture: FEUILLETS.photos[0]!, coverCredit: null });
+      expect(screen.queryByRole("link", { name: "Couverture : Open Library" })).not.toBeInTheDocument();
+      const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+      expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Feuillets" })).toHaveAttribute("src", FEUILLETS.photos[0]);
+    });
+
+    it("an admin removes it after confirming: DELETE /v1/admin/editions/{id}/cover", async () => {
+      getSessionUser.mockResolvedValue({ id: id(90), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      expect(fetchMock).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/editions/${EDITION}/cover`, expect.objectContaining({ method: "DELETE" })));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Couverture retirée."));
+    });
+
+    it("an admin whose address is not confirmed: no removal", async () => {
+      getSessionUser.mockResolvedValue({ id: id(91), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: false });
+      await renderPage(covered);
+      expect(screen.getByRole("link", { name: "Couverture : Open Library" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retirer cette couverture" })).not.toBeInTheDocument();
+    });
   });
 
   it("« Ce que veut dire » explains the condition (computer)", async () => {

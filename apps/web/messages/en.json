@@ -112,6 +112,17 @@
         "WITHIN_48H": "Within 48 hours",
         "THREE_TO_FOUR_DAYS": "3 to 4 days"
       }
+    },
+    "cover": {
+      "alt": "Cover of “{title}”",
+      "credit": "Cover: Open Library",
+      "remove": "Remove this cover",
+      "removeTitle": "Remove this cover?",
+      "removeDescription": "It will no longer be shown or looked up again. Copies that only had it show the drawn cover.",
+      "removeCancel": "Keep",
+      "removeConfirm": "Remove",
+      "removed": "Cover removed.",
+      "removeFailed": "The cover could not be removed. Try again."
     }
   },
   "nav": {
@@ -1075,6 +1086,16 @@
       "tooMany": "Too many photos sent for now: publish the books in progress, or try again later.",
       "failed": "The upload did not go through.",
       "notApproved": "Your bookshop is not approved yet."
+    },
+    "cover": {
+      "title": "Edition cover",
+      "use": "Use this cover",
+      "alt": "Edition cover found for this ISBN",
+      "looking": "Looking for the edition's cover…",
+      "counts": "It counts as one of the 6 photos.",
+      "addOwn": "Add photos of your copy",
+      "add": "Add a photo",
+      "full": "{max} photos at most, cover included."
     }
   },
   "phoneCode": {
@@ -1709,11 +1730,12 @@
       "priceHigh": "500,000 FCFA at most.",
       "refLong": "40 characters at most.",
       "refHidden": "This reference contains an invisible character: type it again.",
-      "photoMissing": "Add at least one photo of the book to publish it: readers buy from the photo.",
+      "photoMissing": "Add at least one photo of your copy.",
       "photoGone": "A photo is no longer available: remove it and add it again.",
       "photosBusy": "Wait for the photos to finish uploading.",
       "photosFailed": "A photo was not sent: retry it or remove it.",
-      "photosUnavailable": "Photos are unavailable for now: keep this book as a draft and publish it later."
+      "photosUnavailable": "Photos are unavailable for now: keep this book as a draft and publish it later.",
+      "picturesWithCover": "6 photos at most, cover included."
     },
     "formErrors": {
       "notApproved": "Your bookshop is not approved yet: you cannot put books on sale.",
@@ -2483,7 +2505,8 @@
     "closesAfterOpens": "Closing time comes after opening, before midnight.",
     "pauseDates": "Check the pause’s dates: it starts today or later, ends after it starts and lasts 60 days at most.",
     "districtOnce": "A district can have only one rate.",
-    "invalid": "Invalid value."
+    "invalid": "Invalid value.",
+    "picturesWithCover": "{max, number} photos at most, cover included."
   },
   "adminTranslation": {
     "eyebrow": "Desk · Translation",

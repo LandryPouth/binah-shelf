@@ -112,6 +112,17 @@
         "WITHIN_48H": "Sous 48 h",
         "THREE_TO_FOUR_DAYS": "3 à 4 jours"
       }
+    },
+    "cover": {
+      "alt": "Couverture de « {title} »",
+      "credit": "Couverture : Open Library",
+      "remove": "Retirer cette couverture",
+      "removeTitle": "Retirer cette couverture ?",
+      "removeDescription": "Elle ne sera plus affichée ni recherchée de nouveau. Les exemplaires qui n'avaient qu'elle montrent la couverture dessinée.",
+      "removeCancel": "Garder",
+      "removeConfirm": "Retirer",
+      "removed": "Couverture retirée.",
+      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
     }
   },
   "nav": {
@@ -1571,11 +1582,12 @@
       "priceHigh": "500 000 F au plus.",
       "refLong": "40 caractères au plus.",
       "refHidden": "Cette référence contient un caractère invisible : retapez-la.",
-      "photoMissing": "Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.",
+      "photoMissing": "Ajoutez au moins une photo de votre exemplaire.",
       "photoGone": "Une photo n'est plus disponible : retirez-la et ajoutez-la de nouveau.",
       "photosBusy": "Attendez la fin de l'envoi des photos.",
       "photosFailed": "Une photo n'a pas été envoyée : réessayez-la ou retirez-la.",
-      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard."
+      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard.",
+      "picturesWithCover": "6 photos au plus, couverture comprise."
     },
     "formErrors": {
       "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas mettre de livre en vente.",
@@ -1622,6 +1634,16 @@
       "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
       "notApproved": "Votre boutique n'est pas validée pour l'instant."
+    },
+    "cover": {
+      "title": "Couverture de l'édition",
+      "use": "Utiliser cette couverture",
+      "alt": "Couverture de l'édition trouvée pour cet ISBN",
+      "looking": "Recherche de la couverture de l'édition…",
+      "counts": "Elle compte pour une des 6 photos.",
+      "addOwn": "Ajoutez des photos de votre exemplaire",
+      "add": "Ajouter une photo",
+      "full": "{max} photos au plus, couverture comprise."
     }
   },
   "myBooks": {
@@ -2404,7 +2426,8 @@
     "closesAfterOpens": "L’heure de fermeture vient après l’ouverture, avant minuit.",
     "pauseDates": "Vérifiez les dates de la pause : elle commence aujourd’hui ou plus tard, finit après son début et dure 60 jours au plus.",
     "districtOnce": "Un quartier ne peut avoir qu’un tarif.",
-    "invalid": "Valeur invalide."
+    "invalid": "Valeur invalide.",
+    "picturesWithCover": "{max, number} photos au plus, couverture comprise."
   },
   "translation": {
     "label": "Traduit automatiquement",

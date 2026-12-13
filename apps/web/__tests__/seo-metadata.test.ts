@@ -87,6 +87,12 @@ describe("book page metadata (story 14-06)", () => {
     expect((meta.description as string).length).toBeLessThanOrEqual(160);
   });
 
+  it("the edition's cover, when the page shows one, is the Open Graph image (story 15-01)", async () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782708701231";
+    const meta = await metadata("fr", { ...BOOK, picture: cover, coverCredit: { editionId: "00000000-0000-4000-8000-000000000009", openLibraryUrl: "https://openlibrary.org/isbn/9782708701231" } });
+    expect(meta.openGraph).toMatchObject({ images: [{ url: cover, alt: "Ville cruelle" }] });
+  });
+
   it("no offer left: says so, no picture; an unknown book: nothing", async () => {
     const meta = await metadata("fr", { ...BOOK, offers: [], shopsCount: 0, minPriceXaf: null });
     expect(meta.description).toMatch(/plus en stock pour l'instant/);

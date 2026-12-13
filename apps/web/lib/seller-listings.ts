@@ -1,6 +1,6 @@
 import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
 import { type FieldRefusal, refusedFields } from "./api-errors";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
 import { fetchWithSession } from "./session-client";
@@ -44,7 +44,9 @@ export type CopyError =
   | "photoGone"
   | "photosBusy"
   | "photosFailed"
-  | "photosUnavailable";
+  | "photosUnavailable"
+  /** Story 15-01: more than 6 pictures, the kept edition cover counting as one. */
+  | "picturesWithCover";
 export type CopyErrors = Partial<Record<CopyField, CopyError>>;
 
 /** A contact detail the API refused (story 14-02), said with `contactGuard.<reason>`. */
@@ -114,7 +116,7 @@ export function checkCopy(values: CopyValues): CopyErrors {
 }
 
 /** The copy's field each API field is: what a server refusal's sentence goes under (story 12-02). */
-const COPY_FIELD_OF: Record<string, CopyField> = { condition: "condition", priceXaf: "price", description: "description", sellerRef: "sellerRef" };
+const COPY_FIELD_OF: Record<string, CopyField> = { condition: "condition", priceXaf: "price", description: "description", sellerRef: "sellerRef", photoUploadIds: "photos" };
 
 /** The copy's refused fields, each with the sentence of its rule, in the page's language (`say`: `validationText`). */
 export function copyRefusalTexts(refusals: FieldRefusal[] | undefined, say: (refusal: FieldRefusal) => string): Partial<Record<CopyField, string>> {
@@ -136,6 +138,8 @@ export function refusedCopyFields(named: Set<unknown>): CopyErrors {
   if (named.has("priceXaf")) errors.price = "priceInvalid";
   if (named.has("description")) errors.description = "descriptionLong";
   if (named.has("sellerRef")) errors.sellerRef = "refLong";
+  // Story 15-01: the photos and the kept cover, 6 pictures at most (`picturesWithCover`).
+  if (named.has("photoUploadIds")) errors.photos = "picturesWithCover";
   return errors;
 }
 
@@ -196,19 +200,26 @@ export type CreateOutcome =
 /**
  * The photos' rule (story 04-03; every condition since 04-07), checked first: none still on its
  * way, none failed (the seller sends it again or removes it: never saved without the photo they
- * think is there), and at least one to publish, « Neuf » included.
+ * think is there), and between 1 and 6 pictures to publish, « Neuf » included; the edition's cover
+ * the seller keeps (`coverKept`, story 15-01) counts as one, so it may be the only one.
  */
-export function checkPhotos(publish: boolean, photos: { ids: string[]; busy: boolean; failed: boolean }, available: boolean): CopyError | undefined {
+export function checkPhotos(
+  publish: boolean,
+  photos: { ids: string[]; busy: boolean; failed: boolean },
+  available: boolean,
+  coverKept = false,
+): CopyError | undefined {
   if (photos.busy) return "photosBusy";
   if (photos.failed) return "photosFailed";
-  if (publish && photos.ids.length === 0) return available ? "photoMissing" : "photosUnavailable";
+  if (photos.ids.length + (coverKept ? 1 : 0) > PHOTO_RULES.max) return "picturesWithCover";
+  if (publish && photos.ids.length === 0 && !coverKept) return available ? "photoMissing" : "photosUnavailable";
   return undefined;
 }
 
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
  * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
- * order (`photoUploadIds`, story 04-03).
+ * order (`photoUploadIds`, story 04-03) and whether it keeps its edition's cover (story 15-01).
  */
 export async function createListing(
   book: { values: BookValues; fromEditionId: string | null },
@@ -216,6 +227,7 @@ export async function createListing(
   publish: boolean,
   send: typeof fetch = fetch,
   photoUploadIds: string[] = [],
+  useEditionCover = false,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
   const bookErrors = checkBook(book.values);
@@ -231,6 +243,8 @@ export async function createListing(
     ...(description && { description }),
     ...(sellerRef && { sellerRef }),
     ...(photoUploadIds.length && { photoUploadIds }),
+    // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
+    ...(useEditionCover && { useEditionCover }),
     publish,
   };
   let res: Response;

@@ -6,6 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
+import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import { type CopyErrors, type CopyField, type CopyValues, checkCopy, checkPhoto
 import { validationText } from "@/lib/api-errors";
 import { BookFields } from "./book-fields";
 import { CopyFields } from "./copy-fields";
+import { EditionCover, useEditionCover } from "./edition-cover";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 import { ClearBook, previewOf, Section, useBookState } from "./listing-form";
@@ -58,6 +60,16 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     setErrors(({ photos: _photos, ...rest }) => rest);
   }, []);
   const title = listing.book.title;
+  // Story 15-01: the edition's cover for the ISBN, kept as the copy saved it (checked for a copy that never chose).
+  const cover = useEditionCover(isbn13Of(book.values.isbn));
+  const [useCover, setUseCover] = useState(listing.useEditionCover || listing.photos.length === 0);
+  const coverKept = cover?.status === "FOUND" && useCover;
+  // What the save sends: the box once a cover is known; the copy's own choice while none is (asking, or the source down).
+  const coverSent = cover?.status === "FOUND" ? useCover : cover?.status === "NONE" ? false : listing.useEditionCover;
+  const keepCover = (use: boolean) => {
+    setUseCover(use);
+    setErrors(({ photos: _photos, ...rest }) => rest);
+  };
 
   const change = (patch: Partial<CopyValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -89,7 +101,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const savedCopy = valuesOf(listing);
     const changed = (Object.keys(savedCopy) as Array<keyof CopyValues>).some((field) => values[field] !== savedCopy[field]);
     const photoIds = listing.photos.map((photo) => photo.id);
-    return changed || !sameBook(book.values, saved) || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
+    return changed || !sameBook(book.values, saved) || coverSent !== listing.useEditionCover || photos.ids.length !== photoIds.length || photos.ids.some((photoId, index) => photoId !== photoIds[index]);
   }
 
   function done(message: string) {
@@ -101,7 +113,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   /** The fields as typed, saved; `publish`: the photo rule of a publication is said first. */
   async function save(publish: boolean): Promise<boolean> {
     // A public copy keeps a photo; a draft or a withdrawn one may lose them (publishing asks again).
-    const photoError = checkPhotos(publish || actions.withdraw, photos, photosAvailable);
+    const photoError = checkPhotos(publish || actions.withdraw, photos, photosAvailable, coverKept);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
     if (Object.keys(found).length || Object.keys(bookFound).length) {
@@ -113,7 +125,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     }
     // « Le livre » goes when it changed.
     const changedBook = !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
-    const outcome = await saveListing(listing, changedBook, values, photos.ids);
+    const outcome = await saveListing(listing, changedBook, values, photos.ids, fetch, coverSent);
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
   }
@@ -199,6 +211,11 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
               onChange={photosChanged}
               error={errors.photos ? tForm(`errors.${errors.photos}`) : undefined}
               attempt={attempt}
+              cover={{
+                box: <EditionCover id={`${id}-cover`} lookup={cover} use={useCover} onUse={keepCover} />,
+                shown: cover?.status === "FOUND",
+                kept: coverKept,
+              }}
             />
           </Section>
           {formError ? (
@@ -254,7 +271,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
           </div>
         </form>
         <aside aria-label={tForm("preview.title")} className="wide:sticky wide:top-28">
-          <ListingPreview edition={previewOf(book.values)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main} />
+          <ListingPreview edition={previewOf(book.values)} condition={values.condition} priceXaf={readPrice(values.price)} shopName={shopName} photoUrl={photos.main ?? (coverKept ? cover.url : null)} />
         </aside>
       </div>
 
