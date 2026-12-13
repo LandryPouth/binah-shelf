@@ -341,7 +341,9 @@ export type AliasRemoval = { id: string; bookId: string; title: string; language
 
 /**
  * « Retirer ce titre » (the admin, from the book page): the alias becomes a tombstone (`removedAt`,
- * `removedBy`), and so does the reverse alias of the book it linked, in the caller's transaction.
+ * `removedBy`), and so does the reverse alias of the book it linked (the one linked back, or else this
+ * book's own title in its language there, kept linked to a third book by an older match: review
+ * round 4), in the caller's transaction.
  * Answers what was removed (for the journal), or null when there is no live alias `aliasId`.
  */
 export async function removeAlias(tx: Tx, aliasId: string, adminId: string): Promise<{ before: AliasRemoval; reverseId: string | null; removedAt: Date } | null> {
@@ -355,8 +357,13 @@ export async function removeAlias(tx: Tx, aliasId: string, adminId: string): Pro
   let reverseId: string | null = null;
   if (alias.linkedBookId) {
     const [reverse] = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "BookTitleAlias"
-      WHERE "bookId" = ${alias.linkedBookId}::uuid AND "linkedBookId" = ${alias.bookId}::uuid AND "removedAt" IS NULL
+      SELECT r."id" FROM "BookTitleAlias" r
+      WHERE r."bookId" = ${alias.linkedBookId}::uuid AND r."removedAt" IS NULL
+        AND (r."linkedBookId" = ${alias.bookId}::uuid
+          OR (r."language" = (SELECT "language" FROM "Book" WHERE "id" = ${alias.bookId}::uuid)
+            AND r."searchTitle" = (SELECT "searchTitle" FROM "Book" WHERE "id" = ${alias.bookId}::uuid)))
+      ORDER BY (r."linkedBookId" = ${alias.bookId}::uuid) DESC NULLS LAST
+      LIMIT 1
       FOR UPDATE`;
     if (reverse) {
       await tx.bookTitleAlias.update({ where: { id: reverse.id }, data: { removedAt: now, removedBy: adminId } });
@@ -401,14 +408,15 @@ export async function titleSuggestions(tx: Tx, bookId: string, language: string)
 
 /**
  * A book's live titles in other languages than its own, as its page shows them (story 15-03),
- * each with the linked book's slug while that book has a copy on sale (the link itself holds through
- * a sell-out: `aliasLinkHolds`; only the page link needs stock). `fullWeight`: the titles the search
+ * each with the linked book's slug while the link holds (`aliasLinkHolds`: never a link one shop made
+ * to its own sheet, review round 4) and that book has a copy on sale (the link itself holds through
+ * a sell-out; only the page link needs stock). `fullWeight`: the titles the search
  * trusts fully (an open source, a link that holds, or two shops), for the JSON-LD.
  */
 export async function bookTitles(tx: Pick<Tx, '$queryRaw'>, bookId: string): Promise<Array<{ id: string; title: string; language: string; linkedSlug: string | null; fullWeight: boolean }>> {
   return tx.$queryRaw`
     SELECT a."id", a."title", a."language",
-           (SELECT l."slug" FROM "Book" l WHERE l."id" = a."linkedBookId"
+           (SELECT l."slug" FROM "Book" l WHERE l."id" = a."linkedBookId" AND ${aliasLinkHolds('a')}
               AND EXISTS (SELECT 1 FROM "BookStockSummary" s WHERE s."bookId" = l."id")) AS "linkedSlug",
            ${aliasIsFull('a')} AS "fullWeight"
     FROM "BookTitleAlias" a

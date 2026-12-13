@@ -98,6 +98,16 @@ describe("the book's JSON-LD (criterion 9)", () => {
     });
   });
 
+  it("a page link the search does not trust fully names no translation (review round 4)", () => {
+    const data = bookJsonLd(
+      page([{ id: "c", title: "Linked own sheet", language: "en", linkedSlug: "own-sheet", fullWeight: false }]),
+      "https://binah.cm/fr/books/une-vie-de-boy",
+      (slug) => `https://binah.cm/fr/books/${slug}`,
+    );
+    expect(data).not.toHaveProperty("workTranslation");
+    expect(data).not.toHaveProperty("alternateName");
+  });
+
   it("no other title: neither key", () => {
     const data = bookJsonLd(page([]), "https://binah.cm/fr/books/une-vie-de-boy");
     expect(data).not.toHaveProperty("alternateName");

@@ -549,6 +549,43 @@ describe('a book found by its title in another language (story 15-03)', () => {
     expect(found.indexOf(stuffedBook.slug)).toBeGreaterThan(found.indexOf(real.slug));
   });
 
+  it('review round 4 P2-1: a title naming the shop\'s own sheet gives the real book no page link and no translation', async () => {
+    const real = await onSale('r4-link-real', `Une vie liee ${TOKEN}`, 'fr');
+    const shop = await seller('r4-link');
+    const sheetTitle = `Linked own sheet ${TOKEN}`;
+    // The shop's own sheet in English, on sale, then a copy of the real book naming that sheet.
+    const made = await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', shop.cookie)
+      .send({ book: { title: sheetTitle, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(shop.store.id) })
+      .expect(201);
+    await list(shop, real, { title: sheetTitle, language: 'en' }, 201);
+    const alias = (await aliasesOf(real.id)).find((a) => a.title === sheetTitle);
+    expect(alias?.linkedBookId).toBeTruthy();
+    const page = (await http().get(`/v1/books/${real.slug}`).expect(200)).body.otherTitles as { title: string; linkedSlug: string | null; fullWeight: boolean }[];
+    const shown = page.find((t) => t.title === sheetTitle);
+    // The title is the shop's word on its own copy (live, weak), never a link to its own sheet.
+    expect(shown).toMatchObject({ linkedSlug: null, fullWeight: false });
+    expect(page.some((t) => t.linkedSlug === made.body.book.slug)).toBe(false);
+  });
+
+  it('review round 4 P3: the admin removing a linked title also removes the reverse title kept from an older link', async () => {
+    const fr = await onSale('r4-rev-fr', `Le vieux titre ${TOKEN}`, 'fr');
+    const en = await onSale('r4-rev-en', `The old title ${TOKEN}`, 'en');
+    const third = await onSale('r4-rev-third', `Le vieux titre ${TOKEN}`, 'fr');
+    const admin = await account('r4-rev-admin', 'ADMIN');
+    // `en` already carries « Le vieux titre » in French, linked to a third book (an older match).
+    const older = await prisma.bookTitleAlias.create({
+      data: { bookId: en.id, title: fr.title, language: 'fr', kind: 'TRANSLATION', source: 'CATALOGUE_MATCH', linkedBookId: third.id },
+    });
+    const ours = await prisma.bookTitleAlias.create({
+      data: { bookId: fr.id, title: en.title, language: 'en', kind: 'TRANSLATION', source: 'CATALOGUE_MATCH', linkedBookId: en.id },
+    });
+    await http().delete(`/v1/admin/title-aliases/${ours.id}`).set('Cookie', admin.cookie).expect(204);
+    const after = await prisma.bookTitleAlias.findUnique({ where: { id: older.id }, select: { removedAt: true } });
+    expect(after?.removedAt).not.toBeNull();
+  });
+
   it('review round 2: a copy moved to another edition of the same book keeps its other title', async () => {
     const me = await seller('r2-move');
     const book = await onSale('r2-move', `Le Deplace ${TOKEN}`, 'fr');

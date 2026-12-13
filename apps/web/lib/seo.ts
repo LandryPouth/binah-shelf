@@ -82,7 +82,8 @@ export function bookJsonLd(book: BookPage, url: string, urlOf?: (slug: string) =
   // and the linked book on sale in another language. Which of the two is the original is not known
   // (no source says it yet, 15-05): each names the other as a translation of the same work.
   const trusted = book.otherTitles.filter((title) => title.fullWeight);
-  const linked = urlOf ? book.otherTitles.filter((title) => title.linkedSlug !== null) : [];
+  // Review round 4: only a link the search trusts (the API gives a page link only for a link that holds).
+  const linked = urlOf ? trusted.filter((title) => title.linkedSlug !== null) : [];
   return {
     "@context": SCHEMA,
     "@type": "Book",

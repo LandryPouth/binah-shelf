@@ -8,11 +8,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import type { SearchFilterValues } from "@/lib/search";
 
+const askedLang = vi.fn<(lang: string | undefined) => void>();
 const searchListings = vi.fn<(q: string | null, from: number | { after: string }, filters?: SearchFilterValues) => Promise<SearchResults>>();
 vi.mock("@/lib/search", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/search")>()),
-  searchListings: (q: string | null, from: number | { after: string }, _client: unknown, options?: { filters?: SearchFilterValues }) =>
-    searchListings(q, from, options?.filters),
+  searchListings: (q: string | null, from: number | { after: string }, _client: unknown, options?: { filters?: SearchFilterValues; lang?: string }) => {
+    askedLang(options?.lang);
+    return searchListings(q, from, options?.filters);
+  },
 }));
 vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}) }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
@@ -359,6 +362,8 @@ describe("/search with filters", () => {
     expect(within(drawer).getByRole("status")).toHaveTextContent("20 livres avec ces filtres");
     expect(drawer.querySelector("[aria-live]:not([role=status])")).toBeNull();
     expect(searchListings).toHaveBeenLastCalledWith("oyono", 1, expect.objectContaining({ conditions: ["NEW", "LIKE_NEW"], priceMax: 6000 }));
+    // Asked in the page's language, as the results are (story 15-03, review round 4): the same count.
+    expect(askedLang).toHaveBeenLastCalledWith("fr");
     expect(push).not.toHaveBeenCalled();
 
     await userEvent.click(within(drawer).getByRole("button", { name: "Voir 20 livres" }));
