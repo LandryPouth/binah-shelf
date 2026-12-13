@@ -21,8 +21,8 @@ export const CLIENT_NAMESPACES = {
    * (story 04-01).
    */
   search: ["book", "search", "nav", "shell", "catalogEditions"],
-  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01). */
-  account: ["myAccount", "auth", "accountEmails", "shell", "language"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code step (story 11-03). */
+  account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels). */
   stores: ["book", "search", "stores", "catalogEditions"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
@@ -78,7 +78,7 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels"],
   /** /requests (story 11-01): « Publier ma demande » with its field errors, toasts and the cities' names; a refusal's sentence from `errors`; « Trop d’essais ». */
-  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors"],
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "notificationPrefs.errors"],
   /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */

@@ -55,7 +55,8 @@ describe("messages sent to the browser", () => {
 
   it("/account gets its own copy, the password fields and the « Renvoyer le lien » messages, never the seller's or admin's", () => {
     const account = pickMessages(messages, CLIENT_NAMESPACES.account);
-    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "language", "myAccount", "shell"]);
+    // Story 11-03: « Ce qu'on vous envoie » and its WhatsApp code step.
+    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "language", "myAccount", "notificationPrefs", "phoneCode", "shell"]);
     expect(account).not.toHaveProperty("sellerNav");
     expect(account).not.toHaveProperty("adminNav");
   });

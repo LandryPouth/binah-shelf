@@ -7,6 +7,7 @@ import { RequestForm } from "@/components/requests/request-form";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
+import { readMyNotifications } from "@/lib/notifications-server";
 import { readMyRequests } from "@/lib/requests-server";
 import { NOINDEX_METADATA } from "@/lib/seo";
 import { canRefreshSession, getSessionUser } from "@/lib/session";
@@ -24,7 +25,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RequestsPage() {
   const user = await getSessionUser();
   if (await canRefreshSession(user)) return <SessionRefresh next={routes.requests} />;
-  const mine = user ? await readMyRequests(await visitorApi()) : ({ signedOut: true } as const);
+  const client = user ? await visitorApi() : null;
+  // « Me prévenir sur WhatsApp » (story 11-03): unreadable, the line is simply not shown.
+  const [mine, whatsapp] = client
+    ? await Promise.all([readMyRequests(client), readMyNotifications(client)])
+    : [{ signedOut: true } as const, null];
   const t = await getTranslations("requests");
   return (
     <ClientMessages segment="requests">
@@ -34,7 +39,7 @@ export default async function RequestsPage() {
           <h1 className={`mt-3 text-ink ${sectionTitleClass}`}>{t("title")}</h1>
           <p className="mt-3.5 max-w-[560px] text-base text-ink-2">{t("intro")}</p>
         </header>
-        <RequestForm signedIn={!mine.signedOut} />
+        <RequestForm signedIn={!mine.signedOut} whatsapp={whatsapp} />
         <MyRequests
           items={mine.signedOut ? [] : mine.items}
           signedOut={mine.signedOut}
