@@ -441,6 +441,182 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     expect((await http().delete(`/v1/seller/photo-uploads/${cover.id}`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('PHOTO_ATTACHED');
   });
 
+  describe('the main photo, chosen by the seller (story 15-02)', () => {
+    const mainOf = async (listingId: string) =>
+      (await prisma.listingPhoto.findMany({ where: { listingId, isMain: true }, select: { uploadId: true } })).map((p) => p.uploadId);
+    const photoUrlOf = async (listingId: string) => (await prisma.listing.findUniqueOrThrow({ where: { id: listingId } })).photoUrl;
+
+    it('chosen on create: main everywhere, first in the offer, on the search card', async () => {
+      const me = await seller('principale');
+      const book = await work('principale', 'Zephyrine Principale Choisie');
+      const [a, b, c] = [await ready(me), await ready(me), await ready(me)];
+      const res = await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(copy(book, { photoUploadIds: [a.id, b.id, c.id], mainUploadId: b.id }))
+        .expect(201);
+      const id = res.body.id as string;
+      expect(await mainOf(id)).toEqual([b.id]);
+      expect(await photoUrlOf(id)).toBe(b.url);
+      // The seller's order is kept; the reader sees the main photo first, then the others in order.
+      const page = await http().get(`/v1/books/${book.slug}`).expect(200);
+      expect(page.body.offers).toMatchObject([{ listingId: id, photos: [b.url, a.url, c.url] }]);
+      const found = await http().get('/v1/search').query({ q: 'zephyrine principale choisie' }).expect(200);
+      expect(found.body.items[0]).toMatchObject({ slug: book.slug, photoUrl: b.url });
+      // « Mes livres » says which one is main.
+      const mine = await http().get(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).expect(200);
+      expect(mine.body.photos).toEqual([
+        { id: a.id, url: a.url, isMain: false },
+        { id: b.id, url: b.url, isMain: true },
+        { id: c.id, url: c.url, isMain: false },
+      ]);
+    });
+
+    it('left out on create: none chosen, the first is the main photo', async () => {
+      const me = await seller('sans-choix');
+      const book = await work('sans-choix', 'Zephyrine Sans Choix');
+      const [a, b] = [await ready(me), await ready(me)];
+      const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id] })).expect(201)).body.id as string;
+      expect(await mainOf(id)).toEqual([]);
+      expect(await photoUrlOf(id)).toBe(a.url);
+    });
+
+    it('a main photo not among the photos: 400 MAIN_PHOTO_NOT_IN_PHOTOS, nothing changes', async () => {
+      const me = await seller('hors-photos');
+      const book = await work('hors-photos', 'Zephyrine Hors Photos');
+      const [a, b, other] = [await ready(me), await ready(me), await ready(me)];
+      // On create: no copy written, the uploads still free.
+      const refused = await http()
+        .post('/v1/seller/listings')
+        .set('Cookie', me.cookie)
+        .send(copy(book, { photoUploadIds: [a.id, b.id], mainUploadId: other.id }))
+        .expect(400);
+      expect(refused.body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
+      expect(await prisma.listingPhoto.count({ where: { uploadId: { in: [a.id, b.id] } } })).toBe(0);
+      // On edit, with and without a new list: the copy as it was.
+      const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id], mainUploadId: b.id })).expect(201)).body.id as string;
+      for (const body of [{ photoUploadIds: [a.id], mainUploadId: b.id }, { mainUploadId: other.id }, { priceXaf: 9000, mainUploadId: other.id }]) {
+        const res = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send(body).expect(400);
+        expect(res.body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      }
+      const after = await prisma.listing.findUniqueOrThrow({ where: { id }, include: { photos: { orderBy: { position: 'asc' } } } });
+      expect(after.priceXaf).toBe(2500);
+      expect(after.photoUrl).toBe(b.url);
+      expect(after.photos.map((p) => [p.uploadId, p.isMain])).toEqual([
+        [a.id, false],
+        [b.id, true],
+      ]);
+      // Not a uuid: the usual validation.
+      expect((await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ mainUploadId: 'b' }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    });
+
+    // Review round 1 (P3): the choice can never point at another shop's photo, nor another copy's.
+    it("another shop's photo, or another copy's: 400 MAIN_PHOTO_NOT_IN_PHOTOS, nothing changes", async () => {
+      const me = await seller('principale-a-moi');
+      const them = await seller('principale-a-eux');
+      const book = await work('principale-autre', 'Zephyrine Principale Autre');
+      const [a, b] = [await ready(me), await ready(me)];
+      const theirs = await ready(them);
+      const theirCopy = (await http().post('/v1/seller/listings').set('Cookie', them.cookie).send(copy(book, { photoUploadIds: [theirs.id] })).expect(201)).body.id as string;
+      const [c, d] = [await ready(me), await ready(me)];
+      const mine = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id], mainUploadId: a.id })).expect(201)).body.id as string;
+      const myOther = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [c.id, d.id] })).expect(201)).body.id as string;
+      // Another shop's photo, attached to its own copy: on create and on edit.
+      expect((await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [b.id], mainUploadId: theirs.id })).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      expect((await http().patch(`/v1/seller/listings/${mine}`).set('Cookie', me.cookie).send({ mainUploadId: theirs.id }).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      // A photo of another of my own copies.
+      expect((await http().patch(`/v1/seller/listings/${mine}`).set('Cookie', me.cookie).send({ mainUploadId: d.id }).expect(400)).body.error.code).toBe('MAIN_PHOTO_NOT_IN_PHOTOS');
+      // Nothing moved: my choice, my other copy and their copy as they were.
+      expect(await mainOf(mine)).toEqual([a.id]);
+      expect(await mainOf(myOther)).toEqual([]);
+      expect(await mainOf(theirCopy)).toEqual([]);
+      expect(await photoUrlOf(theirCopy)).toBe(theirs.url);
+    });
+
+    it('on edit: kept on reorder, cleared when its photo is removed, chosen or cleared alone', async () => {
+      const me = await seller('edition-principale');
+      const book = await work('edition-principale', 'Zephyrine Edition Principale');
+      const [a, b, c] = [await ready(me), await ready(me), await ready(me)];
+      const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id, c.id], mainUploadId: b.id })).expect(201)).body.id as string;
+      // Only the order changes, B left out of the body's choice: B stays main.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [c.id, b.id, a.id] }).expect(200);
+      expect(await mainOf(id)).toEqual([b.id]);
+      expect(await photoUrlOf(id)).toBe(b.url);
+      // An edit of another field keeps it too.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ priceXaf: 3000 }).expect(200);
+      expect(await mainOf(id)).toEqual([b.id]);
+      // B removed: no choice left, the first remaining photo is the fallback, on the card too.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [a.id, c.id] }).expect(200);
+      expect(await mainOf(id)).toEqual([]);
+      expect(await photoUrlOf(id)).toBe(a.url);
+      const found = await http().get('/v1/search').query({ q: 'zephyrine edition principale' }).expect(200);
+      expect(found.body.items[0]).toMatchObject({ slug: book.slug, photoUrl: a.url });
+      // Chosen alone (no new list): among the current photos.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ mainUploadId: c.id }).expect(200);
+      expect(await mainOf(id)).toEqual([c.id]);
+      expect(await photoUrlOf(id)).toBe(c.url);
+      expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toMatchObject([{ listingId: id, photos: [c.url, a.url] }]);
+      // Another choice replaces it (one main at a time), null clears it.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ mainUploadId: a.id }).expect(200);
+      expect(await mainOf(id)).toEqual([a.id]);
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ mainUploadId: null }).expect(200);
+      expect(await mainOf(id)).toEqual([]);
+      expect(await photoUrlOf(id)).toBe(a.url);
+      // A new list with a new photo chosen at once.
+      const d = await ready(me);
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [a.id, d.id], mainUploadId: d.id }).expect(200);
+      expect(await mainOf(id)).toEqual([d.id]);
+      expect(await photoUrlOf(id)).toBe(d.url);
+      // Every photo removed from a published copy: PHOTO_REQUIRED, as before.
+      expect((await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [] }).expect(400)).body.error.code).toBe('PHOTO_REQUIRED');
+      expect(await mainOf(id)).toEqual([d.id]);
+    });
+
+    it('only the copy’s seller chooses its main photo', async () => {
+      const me = await seller('proprietaire');
+      const other = await seller('voisin');
+      const book = await work('proprietaire', 'Zephyrine Proprietaire');
+      const [a, b] = [await ready(me), await ready(me)];
+      const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id] })).expect(201)).body.id as string;
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', other.cookie).send({ mainUploadId: b.id }).expect(404);
+      await http().patch(`/v1/seller/listings/${id}`).send({ mainUploadId: b.id }).expect(401);
+      expect(await mainOf(id)).toEqual([]);
+    });
+
+    it('at most one main photo per copy, in the database', async () => {
+      const me = await seller('unique');
+      const book = await work('unique', 'Zephyrine Unique');
+      const [a, b] = [await ready(me), await ready(me)];
+      const id = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { photoUploadIds: [a.id, b.id], mainUploadId: a.id })).expect(201)).body.id as string;
+      await expect(prisma.listingPhoto.update({ where: { uploadId: b.id }, data: { isMain: true } })).rejects.toMatchObject({ code: 'P2002' });
+      expect(await mainOf(id)).toEqual([a.id]);
+    });
+
+    it('a copy from before the story: its first photo is its main photo, nothing changes', async () => {
+      const me = await seller('avant');
+      const book = await work('avant', 'Zephyrine Avant Histoire');
+      const listing = await prisma.listing.create({
+        data: { bookId: book.id, editionId: book.editionId, storeId: me.store.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 },
+      });
+      const urls: string[] = [];
+      for (let position = 0; position < 2; position += 1) {
+        const publicId = `${FOLDER}/${randomUUID()}`;
+        const upload = await prisma.photoUpload.create({ data: { storeId: me.store.id, publicId } });
+        urls.push(urlOf(publicId));
+        // Written as before the migration: no isMain given (the column's default).
+        await prisma.$executeRaw`INSERT INTO "ListingPhoto" ("id", "listingId", "uploadId", "position", "url") VALUES (gen_random_uuid(), ${listing.id}::uuid, ${upload.id}::uuid, ${position}, ${urlOf(publicId)})`;
+      }
+      await prisma.listing.update({ where: { id: listing.id }, data: { photoUrl: urls[0] } });
+      expect(await mainOf(listing.id)).toEqual([]);
+      expect((await http().get(`/v1/books/${book.slug}`).expect(200)).body.offers).toMatchObject([{ listingId: listing.id, photos: urls }]);
+      expect(await photoUrlOf(listing.id)).toBe(urls[0]);
+      // An edit that does not touch the photos leaves photoUrl as it was.
+      await http().patch(`/v1/seller/listings/${listing.id}`).set('Cookie', me.cookie).send({ priceXaf: 2600 }).expect(200);
+      expect(await photoUrlOf(listing.id)).toBe(urls[0]);
+    });
+  });
+
   it('seven, foreign or pending uploads are refused', async () => {
     const me = await seller('attache');
     const other = await seller('attache-autre');

@@ -1080,6 +1080,10 @@
     "later": "Move photo {n} later",
     "retry": "Try again",
     "full": "{max} photos at most: the others were not added.",
+    "main": "Main photo",
+    "mainBadge": "Main",
+    "mainFor": "Main photo: photo {n}",
+    "mainHint": "Choose the photo readers see first.",
     "listLabel": "Photos, in the order readers see them",
     "unavailable": "Photos are unavailable for now: keep this book as a draft and publish it when they are back.",
     "errors": {
@@ -2438,6 +2442,7 @@
     "LAST_COPY_TAKEN": "This book was just reserved.",
     "LISTING_NOT_DELETABLE": "This book has been online already: take it off sale rather than delete it.",
     "LISTING_NOT_FOUND": "This copy cannot be found.",
+    "MAIN_PHOTO_NOT_IN_PHOTOS": "The main photo must be one of the book’s photos.",
     "METHOD_NOT_ALLOWED": "This method is not allowed.",
     "NOT_FOUND": "Not found.",
     "NOT_PENDING": "This request is no longer waiting for approval.",

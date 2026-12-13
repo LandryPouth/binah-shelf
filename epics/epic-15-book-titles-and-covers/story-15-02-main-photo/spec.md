@@ -53,14 +53,14 @@ A seller chooses which photo of their copy readers see first. It might be the wh
 
 ## Acceptance Criteria
 
-- [ ] Given a copy with photos A, B, C and `mainUploadId` B, when it is created, then B has `isMain`, `Listing.photoUrl` is B's URL, the book page offer lists B, A, C, and the search card of that book (when this copy is the cheapest and its edition has no cover) shows B.
-- [ ] Given two rows of one copy set `isMain` directly in the database, then the second write fails on the unique index (at most one main photo per copy).
-- [ ] Given `mainUploadId` that is not among the body's photos, then 400 `MAIN_PHOTO_NOT_IN_PHOTOS` with the sentence in the seller's language, and nothing changes.
-- [ ] Given main photo B is removed on edit (photos A, C sent), then no photo has `isMain`, `Listing.photoUrl` is A's URL, and the card shows A; given every photo removed on a published copy, then `PHOTO_REQUIRED` as today.
-- [ ] Given an edit that only reorders A and C with B kept as main, then B stays main.
-- [ ] Given a copy created before this story (no `isMain`), then nothing changes: its first photo is its main photo, and `photoUrl` is unchanged.
-- [ ] Given offers with 1, 2 and 6 pictures, when the book page renders, then with 1 there is no thumbnail strip and no arrow, with 2 and 6 the gallery opens on the main photo and lists the others as thumbnails (web test on the gallery component).
-- [ ] Browser check at 390 px and 1440 px: the book page with 1, 2 and 6 pictures; choose a main photo in « Vendre » and in « Mes livres », see the badge, remove it and see the fallback badge on the first, and check the book page gallery and the search card.
+- [x] Given a copy with photos A, B, C and `mainUploadId` B, when it is created, then B has `isMain`, `Listing.photoUrl` is B's URL, the book page offer lists B, A, C, and the search card of that book (when this copy is the cheapest and its edition has no cover) shows B.
+- [x] Given two rows of one copy set `isMain` directly in the database, then the second write fails on the unique index (at most one main photo per copy).
+- [x] Given `mainUploadId` that is not among the body's photos, then 400 `MAIN_PHOTO_NOT_IN_PHOTOS` with the sentence in the seller's language, and nothing changes.
+- [x] Given main photo B is removed on edit (photos A, C sent), then no photo has `isMain`, `Listing.photoUrl` is A's URL, and the card shows A; given every photo removed on a published copy, then `PHOTO_REQUIRED` as today.
+- [x] Given an edit that only reorders A and C with B kept as main, then B stays main.
+- [x] Given a copy created before this story (no `isMain`), then nothing changes: its first photo is its main photo, and `photoUrl` is unchanged.
+- [x] Given offers with 1, 2 and 6 pictures, when the book page renders, then with 1 there is no thumbnail strip and no arrow, with 2 and 6 the gallery opens on the main photo and lists the others as thumbnails (web test on the gallery component).
+- [x] Browser check at 390 px and 1440 px: the book page with 1, 2 and 6 pictures; choose a main photo in « Vendre » and in « Mes livres », see the badge, remove it and see the fallback badge on the first, and check the book page gallery and the search card.
 
 ## Edge Cases
 

@@ -1,11 +1,13 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingForm } from "@/components/seller/listing-form";
 import { ListingPhotos } from "@/components/seller/listing-photos";
 import { checkPhotoFile, PHOTO_ACCEPT, sendToCloudinary, uploadPhoto } from "@/lib/photo-upload";
 import { EMPTY_BOOK } from "@/lib/book-fields";
 import { checkPhotos, createListing, EMPTY_COPY } from "@/lib/seller-listings";
+import en from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -157,7 +159,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
       ["POST", "/api/v1/seller/photo-uploads", undefined],
       ["POST", "/api/v1/seller/photo-uploads/upload-1/confirm", { version: 1796411361, signature: "b".repeat(40) }],
     ]);
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1", mainUploadId: null });
   });
 
   it("orders, reorders and removes: the first is the main one", async () => {
@@ -175,7 +177,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
     // Removing the cover: the next one is the main one, and the API destroys the removed one.
     await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3", mainUploadId: null });
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/seller/photo-uploads/upload-1" });
   });
 
@@ -222,10 +224,120 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     cloudinaryAnswers = false;
     await user.upload(picker(), jpeg("rate.jpg"));
     expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
-    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null, mainUploadId: null });
     cloudinaryAnswers = true;
     await user.upload(picker(), jpeg("dos.jpg"));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2", mainUploadId: null }));
+  });
+
+  describe("« Photo principale » (story 15-02)", () => {
+    const tiles = () => within(screen.getByRole("list", { name: "Photos, dans l'ordre des lecteurs" })).getAllByRole("listitem").filter((li) => li.dataset.slot === "photo");
+    const badgeOn = () =>
+      tiles().flatMap((tile, index) => {
+        const badge = tile.querySelector<HTMLElement>("[data-slot=main-badge]");
+        return badge ? [{ photo: index + 1, text: badge.textContent, fallback: badge.dataset.fallback !== undefined }] : [];
+      });
+
+    it("says what it is for; with no choice the first wears « Principale », muted", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      expect(screen.getByText("Choisissez la photo que les lecteurs verront en premier.")).toBeInTheDocument();
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-2"], busy: false })));
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: true }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-1", mainUploadId: null }));
+      for (const n of [1, 2]) expect(screen.getByRole("button", { name: `Photo principale : photo ${n}` })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    // Review round 1 (P3): the muted badge follows the photo readers will see, never a failed one.
+    it("no choice and photo 1 failed: the muted badge is on the first ready photo; each toggle says what it is for", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      cloudinaryAnswers = false;
+      await user.upload(picker(), jpeg("rate.jpg"));
+      expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+      expect(badgeOn()).toEqual([]);
+      cloudinaryAnswers = true;
+      await user.upload(picker(), jpeg("dos.jpg"));
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-2"], main: "blob:preview-2" })));
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: true }]);
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAccessibleDescription("Choisissez la photo que les lecteurs verront en premier.");
+    });
+
+    it("one at a time; moving photos keeps it; removing it falls back to the first", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-2", "upload-3"], busy: false })));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "true");
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: false }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-2", mainUploadId: "upload-2" }));
+      // Another choice replaces it: one at a time.
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 3" }));
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "false");
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ mainUploadId: "upload-3" }));
+      // Moved first: still the main one (order and choice are independent).
+      await user.click(screen.getByRole("button", { name: "Avancer la photo 3" }));
+      await user.click(screen.getByRole("button", { name: "Avancer la photo 2" }));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-3", "upload-1", "upload-2"], mainUploadId: "upload-3" }));
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: false }]);
+      // Removed: no choice left, the first photo wears the muted badge.
+      await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
+      expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1", "upload-2"], busy: false, failed: false, main: "blob:preview-1", mainUploadId: null });
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: true }]);
+    });
+
+    it("pressed again: no choice", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false, ids: ["upload-1", "upload-2"] })));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-1", mainUploadId: null }));
+    });
+
+    it("the edit view starts from the copy's choice", () => {
+      const onChange = vi.fn();
+      renderWithIntl(
+        <ListingPhotos
+          id="p"
+          available
+          onChange={onChange}
+          attempt={0}
+          initial={[
+            { id: "u1", url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg", isMain: false },
+            { id: "u2", url: "https://res.cloudinary.com/x/image/upload/v1/b.jpg", isMain: true },
+          ]}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "true");
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: false }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "https://res.cloudinary.com/x/image/upload/v1/b.jpg", mainUploadId: "u2" }));
+    });
+
+    it("in English", async () => {
+      api();
+      const user = userEvent.setup();
+      render(
+        <NextIntlClientProvider locale="en" messages={en}>
+          <ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />
+        </NextIntlClientProvider>,
+      );
+      expect(screen.getByText("Choose the photo readers see first.")).toBeInTheDocument();
+      await user.upload(picker(), jpeg("a.jpg"));
+      expect(await screen.findByRole("button", { name: "Main photo: photo 1" })).toBeInTheDocument();
+      expect(screen.getByText("Main")).toBeInTheDocument();
+    });
   });
 
   it("six at most; a failed send says so and can be sent again", async () => {
@@ -256,6 +368,14 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     renderWithIntl(<ListingPhotos id="p" available={false} onChange={vi.fn()} attempt={0} />);
     expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment : gardez ce livre en brouillon");
     expect(document.querySelector('input[type="file"]')).toBeNull();
+    // Review round 2 (P3): no « Photo principale » hint when there is no photo to choose from.
+    expect(screen.queryByText("Choisissez la photo que les lecteurs verront en premier.")).toBeNull();
+  });
+
+  it("shows the main-photo hint when photos can be added", () => {
+    api();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    expect(screen.getByText("Choisissez la photo que les lecteurs verront en premier.")).toBeInTheDocument();
   });
 });
 
@@ -285,6 +405,21 @@ describe("the form with its photos", () => {
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
     expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", photoUploadIds: ["upload-2", "upload-1"], publish: true });
+  });
+
+  it("the chosen main photo is sent and shown in the preview (story 15-02)", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    await user.upload(picker(), [jpeg("couverture.jpg"), jpeg("table.jpg")]);
+    await screen.findByText("Dos ✓");
+    await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-2");
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
+    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1", "upload-2"], mainUploadId: "upload-2", publish: true });
   });
 
   it("a failed photo stops the send until it is sent again or removed", async () => {

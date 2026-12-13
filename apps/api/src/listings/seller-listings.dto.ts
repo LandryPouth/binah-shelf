@@ -78,7 +78,7 @@ export class ListingCopyDto {
     format: 'uuid',
     maxItems: PHOTOS_MAX,
     description:
-      "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6)",
+      "The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6). The main photo is `mainUploadId`, else the first (story 15-02)",
   })
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsArray()
@@ -95,6 +95,15 @@ export class ListingCopyDto {
   @ValidateIf((_: unknown, value: unknown) => value !== undefined)
   @IsBoolean()
   useEditionCover?: boolean;
+
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description: "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one",
+  })
+  @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
+  @IsUUID('all')
+  mainUploadId?: string;
 
   @ApiProperty({ description: 'true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
@@ -231,7 +240,7 @@ export class UpdateListingDto {
     type: [String],
     format: 'uuid',
     maxItems: PHOTOS_MAX,
-    description: 'The new list of photos in order, the first the main one: the copy\'s own (`photos[].id`) and new ready uploads of the shop',
+    description: 'The new list of photos in order: the copy\'s own (`photos[].id`) and new ready uploads of the shop. The current main photo stays main if it stays, and the choice is cleared if it is removed (story 15-02)',
   })
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined)
   @IsArray()
@@ -248,6 +257,18 @@ export class UpdateListingDto {
   @ValidateIf((_: unknown, value: unknown) => value !== undefined)
   @IsBoolean()
   useEditionCover?: boolean;
+
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description:
+      '« Photo principale » (story 15-02): one of the photos the copy has after this change (`photoUploadIds` when sent, else its current ones), else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`; null: no choice, the first photo is the main one. Left out: the current choice is kept while its photo stays',
+  })
+  @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined && value !== null)
+  @IsUUID('all')
+  mainUploadId?: string | null;
 }
 
 export class MyListingBookDto {
@@ -271,6 +292,8 @@ export class MyListingEditionDto {
 export class MyListingPhotoDto {
   @ApiProperty({ format: 'uuid', description: 'The upload, to keep it in `photoUploadIds`' }) id: string;
   @ApiProperty() url: string;
+  @ApiProperty({ description: 'Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one' })
+  isMain: boolean;
 }
 
 /** One of the caller's copies in « Mes livres » (story 04-06): what the row and the edit view show. */

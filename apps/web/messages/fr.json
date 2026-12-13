@@ -1645,6 +1645,10 @@
     "later": "Reculer la photo {n}",
     "retry": "Réessayer",
     "full": "{max} photos au plus : les autres n'ont pas été ajoutées.",
+    "main": "Photo principale",
+    "mainBadge": "Principale",
+    "mainFor": "Photo principale : photo {n}",
+    "mainHint": "Choisissez la photo que les lecteurs verront en premier.",
     "listLabel": "Photos, dans l'ordre des lecteurs",
     "unavailable": "Les photos sont indisponibles pour le moment : gardez ce livre en brouillon, et publiez-le quand elles reviennent.",
     "errors": {
@@ -2359,6 +2363,7 @@
     "LAST_COPY_TAKEN": "Ce livre vient d’être réservé.",
     "LISTING_NOT_DELETABLE": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
     "LISTING_NOT_FOUND": "Cet exemplaire est introuvable.",
+    "MAIN_PHOTO_NOT_IN_PHOTOS": "La photo principale doit être l’une des photos du livre.",
     "METHOD_NOT_ALLOWED": "Cette méthode n’est pas autorisée.",
     "NOT_FOUND": "Ressource introuvable.",
     "NOT_PENDING": "Cette demande n’attend plus de validation.",
