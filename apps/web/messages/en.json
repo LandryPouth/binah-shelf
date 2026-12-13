@@ -2614,5 +2614,36 @@
       "description": "Readers’ requests show here as soon as your shop is live.",
       "action": "See my application"
     }
+  },
+  "devWhatsapp": {
+    "label": "Development",
+    "title": "Simulated WhatsApp messages",
+    "description": "What the API would have sent on WhatsApp. Play what Meta would answer here: delivered, read, failed, or a reply from the number (STOP, ARRÊT, START).",
+    "loading": "Loading messages",
+    "errorTitle": "Messages unavailable",
+    "errorDescription": "The API does not answer or is not in development.",
+    "retry": "Try again",
+    "emptyTitle": "No simulated message",
+    "emptyDescription": "Codes and notifications sent in development will show here.",
+    "number": "Number",
+    "message": "Message",
+    "language": "Language",
+    "status": "Status",
+    "play": "Play",
+    "code": "Verification code",
+    "text": "Text reply",
+    "statuses": {
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "READ": "Read",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped"
+    },
+    "markDelivered": "Mark delivered",
+    "markRead": "Mark read",
+    "markFailed": "Fail 131026",
+    "replyLabel": "Reply from the number",
+    "reply": "Reply",
+    "refused": "The API refused this event."
   }
 }
