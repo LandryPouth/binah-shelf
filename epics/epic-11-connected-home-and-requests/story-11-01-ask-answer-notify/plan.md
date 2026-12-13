@@ -112,5 +112,5 @@ Revert the merge, then run the rollback file in one transaction (`psql -1`). It 
 - [x] P3 .dependency-cruiser.cjs:336 — `requests-boundaries` has no fixture — fix: fixture requests → orders.
 - [x] P3 apps/web/components/seller/requests/seller-requests.tsx:169-171 — ALREADY_ANSWERED leaves the row open — fix: mark answered (or refresh).
 - [x] P3 tasks.md:45 — empty `### Rollback Notes` — fix: fill or point to plan.md `## Rollback`.
-- [ ] P3 request-form.tsx:49 — title reported staying in the field after publish (test says cleared) — fix: re-check in the browser; if it reproduces, find why and make the test catch it.
+- [~] P3 request-form.tsx:49 — title reported staying in the field after publish (test says cleared) — fix: re-check in the browser; if it reproduces, find why and make the test catch it. — Re-checked 13/12 with `cdt`, typing the title key by key (`type_text`): after « Publier ma demande » the field is empty and « Mes demandes 2 » lists « Ville cruelle »; the first observation came from `cdt fill` setting the DOM value outside React. Nothing to fix.
 - [x] P3 requests.dto.ts:62 — after reload the seller row loses its price — fix: `myPriceXaf` in SellerRequestDto, same line in both states.

@@ -40,7 +40,7 @@
   - Seller, 1440 px fr then en: « Ce que les lecteurs n’ont pas trouvé. » / « What readers couldn’t find. », the row without the reader's name; « Je l’ai » opens « Votre prix · FCFA · Envoyer · Annuler »; 5 500 → « Vous avez répondu · 5 500 F ». Outbox row `SKIPPED · NO_VERIFIED_NUMBER`, attempts 1 (the copied reader has no verified number). No horizontal overflow (scrollWidth 1440).
   - Reader again: « Trouvé chez L’Escale · 5 500 F »; 390 px en: « Wanted… », « Found at L’Escale · 5,500 FCFA ».
   - Seller, 390 px fr: the 6-item tab bar (Vitrine, Livres, Colis, Demandes, Argent, Réglages) fits, « Demandes » marked current.
-  - Seen, not fixed (small): after publishing, the title stays in the field; after a reload the seller's row says « Vous avez répondu » without the price it showed right after answering.
+  - Seen, then settled in review round 2: the title « staying in the field » was a `cdt fill` artefact (re-checked typing key by key: the field empties, the list grows); the seller's row now keeps its price after a reload (`myPriceXaf`).
 
 ### Rollback Notes
 
