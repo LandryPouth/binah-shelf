@@ -38,6 +38,18 @@ for (const [file, what] of [
   });
 }
 
+for (const [file, what, rule] of [
+  ['apps/api/src/notifications/imports-a-domain.ts', 'notifications imports a domain module', /notifications-boundaries/],
+  ['apps/api/src/shelf/imports-requests-internals.ts', 'a module imports the internals of requests', /requests-public-only/],
+  ['apps/api/src/requests/imports-notifications-internals.ts', 'requests imports the internals of notifications', /notifications-public-only/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-01), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
 test('lint:deps passes on the real tree', () => {
   const r = spawnSync(DEPCRUISE, ['apps', 'packages', '--config', '.dependency-cruiser.cjs'], {
     cwd: ROOT,
