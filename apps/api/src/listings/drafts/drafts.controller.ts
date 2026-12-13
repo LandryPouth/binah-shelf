@@ -60,11 +60,13 @@ export class DraftsController {
   }
 
   @Post('listings/:id/draft')
+  @PerUserLimit('perUserListing')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: DraftDto, description: '« Modifier »: the copy\'s open draft, else a new one filled with the copy; the copy is untouched until « Publier »' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND: unknown, or another shop\'s copy' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'DRAFT_LIMIT: the shop already holds 100 open drafts' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: counted with the listing creations (`perUserListing`)' })
   openForListing(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<DraftDto> {
     return this.drafts.openForListing(user, id);
   }

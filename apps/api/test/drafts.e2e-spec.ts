@@ -215,6 +215,24 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     expect((await save(me, draft.id, { revision: 4, storeId: randomUUID() }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
   });
 
+  it('review round 3 P3: a price or a year typed in letters blocks publishing, for a new copy and for a change', async () => {
+    const me = await seller('lettres');
+    const book = await work('lettres');
+    const draft = await completeDraft(me, book);
+    await save(me, draft.id, { revision: draft.revision, copy: { priceXaf: null, priceText: 'deux mille' } }).expect(200);
+    const refused = await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).expect(409);
+    expect(refused.body.error).toMatchObject({ code: 'DRAFT_INCOMPLETE', details: { missing: expect.arrayContaining(['INVALID_FIELDS']) } });
+    expect(await prisma.listing.count({ where: { storeId: me.store.id } })).toBe(0);
+
+    const ready = await completeDraft(me, book);
+    const published = (await http().post(`/v1/seller/drafts/${ready.id}/publish`).set('Cookie', me.cookie).expect(200)).body;
+    const change = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', me.cookie).expect(200)).body;
+    await save(me, change.id, { revision: change.revision, book: { publishedYear: null, publishedYearText: 'mille neuf cent' } }).expect(200);
+    const kept = await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', me.cookie).expect(409);
+    expect(kept.body.error).toMatchObject({ code: 'DRAFT_INCOMPLETE', details: { missing: expect.arrayContaining(['INVALID_FIELDS']) } });
+    expect(await prisma.listingDraft.count({ where: { id: change.id } })).toBe(1);
+  });
+
   it('criterion 4: a phone number in the description is kept, named, and blocks publishing', async () => {
     const me = await seller('contact');
     const book = await work('contact');

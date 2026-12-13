@@ -5529,6 +5529,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: counted with the listing creations (`perUserListing`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [

@@ -111,6 +111,23 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     expect(refused.body.error.code).toBe('RATE_LIMITED');
   });
 
+  it("a copy's draft (« Modifier ») counts with the listing creations (story 15-06 review round 3): the 31st in a minute is 429", async () => {
+    const who = await world.reader('draft-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}draft-shop`, name: 'Les Brouillons', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    // The limiter runs before the handler: an unknown copy (404) counts too.
+    for (let i = 0; i < 30; i++) {
+      const res = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), `192.0.2.${i + 151}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), '192.0.2.200');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
   it('cover lookups across IPs (story 15-01 review P2-2): the 11th in a minute is 429 RATE_LIMITED', async () => {
     const who = await world.reader('cover-seller');
     await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
