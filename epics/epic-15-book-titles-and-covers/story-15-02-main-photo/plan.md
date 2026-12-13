@@ -64,3 +64,7 @@
 - [x] P3 accessibility — « radio-like » toggles not grouped — fix: shadcn ToggleGroup type="single" or role="group" with a label — done differently: each toggle `aria-describedby` the hint « Choisissez la photo que les lecteurs verront en premier. » (tested). ToggleGroup would turn them into radios in a flex row and cannot span the list's tiles
 - [x] P3 copy-photos.tsx CopyPhotoList — thumbnails can't be opened on a phone — fix: tap to swap with the large one (or note as deliberate) — done: thumbnails are buttons « Voir la photo n sur total », tested
 - [x] P3 spec/plan — risk not stated — fix: STANDARD — the plan already said it, in backticks that `storyRisk` does not read; line rewritten, DOGFOODING row added
+
+### Round 2 — PASS (full diff; 0 P1)
+- [ ] P3 apps/web/app/[locale]/(reader)/books/[slug]/copy-photos.tsx:90,111 — focus lost (document.body) when a phone thumbnail is tapped — fix: keep every photo in the strip with aria-pressed (like CopyStand), or focus the large image (tabIndex -1); test activeElement ≠ body
+- [ ] P3 apps/web/components/seller/listing-photos.tsx:174 — the « Choisissez la photo… » hint shows when photos are unavailable — fix: render it in the `available` branch
