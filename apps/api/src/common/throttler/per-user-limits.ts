@@ -28,6 +28,12 @@ export const PER_USER_LIMITS = {
    * the web shows the 429 as « 5 idées par jour » (`ideas.errors.IDEA_LIMIT`).
    */
   perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
+  /**
+   * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
+   * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
+   * seller, nor fill Cloudinary by walking ISBNs.
+   */
+  perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -41,6 +47,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'ORDER_ACCOUNT_LIMIT_HOUR',
   'LISTING_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
+  'COVER_ACCOUNT_LIMIT',
 ] as const;
 
 /**

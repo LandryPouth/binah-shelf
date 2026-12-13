@@ -25,6 +25,7 @@ describe('readImagesConfig', () => {
       apiSecret: 'test-only-cloudinary-secret',
       preset: 'binah_shelf_listings',
       assetFolder: 'binah-shelf/listings',
+      coverFolder: 'binah-shelf/covers',
     });
   });
 

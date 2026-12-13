@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
+import { LocalizedDto } from '../translation/public/index.js';
 import {
   City,
   StoreActivityType,
@@ -20,12 +21,12 @@ export class PublicStoreSummaryDto {
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ example: 'Bastos' }) district: string;
   @ApiProperty({
-    type: String,
+    type: LocalizedDto,
     nullable: true,
-    description: 'One sentence, at most 120 characters',
-    example: 'Librairie de quartier à Bastos.',
+    description:
+      'One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none',
   })
-  tagline: string | null;
+  tagline: LocalizedDto | null;
   @ApiProperty({
     enum: StoreSpeciality,
     enumName: 'StoreSpeciality',
@@ -59,11 +60,12 @@ export class PublicStoreDto extends PublicStoreSummaryDto {
   })
   address: string | null;
   @ApiProperty({
-    type: String,
+    type: LocalizedDto,
     nullable: true,
-    description: '« À propos »: plain text, paragraphs kept (story 03-07)',
+    description:
+      '« À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none',
   })
-  about: string | null;
+  about: LocalizedDto | null;
   @ApiProperty({
     type: String,
     nullable: true,

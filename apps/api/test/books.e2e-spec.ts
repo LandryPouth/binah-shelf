@@ -61,6 +61,7 @@ describe('GET /v1/books/:slug', () => {
           condition: 'NEW',
           quantity: 3,
           photos: [],
+          coverIncluded: false,
           description: null,
         },
       ],
@@ -163,13 +164,14 @@ describe('GET /v1/books/:slug', () => {
         condition: 'GOOD',
         quantity: 1,
         photos: [],
+        coverIncluded: false,
         // A French page shows the shop's own words (story 12-04: the description is a localised field).
         description: expect.objectContaining({ value: 'Coin corné.\nToutes les pages.', original: 'Coin corné.\nToutes les pages.', lang: 'fr' }),
         // A shop with no delivery zone (story 07-03): pickup only, orders open.
         handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
       });
       expect(res.body.offers[3]).toMatchObject({ condition: 'NEW', quantity: 2, description: { value: 'Sous film.', original: 'Sous film.' } });
-      expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800 });
+      expect(res.body).toMatchObject({ shopsCount: 3, minPriceXaf: 3800, maxPriceXaf: 7800 });
       // Rule P5 of 06-03 is gone with its fields.
       for (const gone of ['listing', 'lastCopy', 'otherShopsCount', 'otherCopies', 'sameShopCopy']) expect(res.body).not.toHaveProperty(gone);
     });
@@ -211,7 +213,7 @@ describe('GET /v1/books/:slug', () => {
       );
       const res = await get(f.slug);
       expect(ids(res.body)).toEqual([f.listings.public]);
-      expect(res.body).toMatchObject({ shopsCount: 1, minPriceXaf: 5000 });
+      expect(res.body).toMatchObject({ shopsCount: 1, minPriceXaf: 5000, maxPriceXaf: 5000 });
       for (const hidden of ['draft', 'withdrawn', 'soldOut', 'pending']) expect(JSON.stringify(res.body)).not.toContain(f.listings[hidden]!);
       expect(JSON.stringify(res.body)).not.toMatch(/Boutique [bcde]/);
     });
@@ -219,7 +221,7 @@ describe('GET /v1/books/:slug', () => {
     it('no offer: an empty list, no count, no price', async () => {
       const f = await fixture('e2e-offers-none', [['soldOut', 'a', 5000, 0]]);
       const res = await get(f.slug);
-      expect(res.body).toMatchObject({ offers: [], shopsCount: 0, minPriceXaf: null });
+      expect(res.body).toMatchObject({ offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
     });
 
     it("each offer's photos: a copy listed before photos had places shows its one; another cloud's never", async () => {

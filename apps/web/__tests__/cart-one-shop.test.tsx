@@ -63,6 +63,7 @@ function line(n: number, title: string, quantity: number, available: number, sta
       store: state === "WITHDRAWN" ? null : { slug: STORE.slug, name: STORE.name, district: STORE.district },
       condition: "NEW",
       photoUrl: null,
+      photoIsCover: false,
       priceXaf,
       inStock: state === "OK" || state === "LOW",
       withdrawn: state === "WITHDRAWN",

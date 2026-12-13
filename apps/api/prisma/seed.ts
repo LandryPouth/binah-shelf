@@ -417,6 +417,37 @@ type StoreWrites = Pick<
 >;
 
 /**
+ * Every book the seed writes, as `main()` writes it: its slug, its editions, its copies and the
+ * work row (story 12-06: the summary's language). `main()` iterates this list, so the seed guard
+ * test reads exactly what the seed writes.
+ */
+export function seedWorks() {
+  return BOOKS.map(
+    ({
+      slug,
+      title,
+      author,
+      isbn,
+      rayon = Rayon.ROMANS,
+      language = 'fr',
+      details: { summary, ...edition } = {},
+      editions = [{ ...edition, isbn }],
+      copies,
+    }) => ({
+      slug,
+      editions,
+      copies,
+      work: seedWork({ title, author, rayon, language, summary }),
+    }),
+  );
+}
+
+/** A seeded work: its summary is written in French (story 12-06); no summary, no language. */
+export function seedWork<W extends { summary?: string }>(work: W) {
+  return { ...work, summaryLang: work.summary ? ('fr' as const) : null };
+}
+
+/**
  * One dev shop, by slug: created, or brought back to the seed's values when it is still a seed
  * shop (no owner). A slug held by a real application or shop (it has an owner) is left as it
  * is: the seed answers null and warns, so it never rewrites an applicant's shop nor marks it
@@ -428,7 +459,8 @@ export async function seedShop(
   warn: (message: string) => void = console.warn,
 ): Promise<string | null> {
   // Dev shops have no owner and are public (story 03-01): a real shop is approved by an admin.
-  const shop = { ...values, status: 'APPROVED' as const };
+  // Its texts are written in French (story 12-06): an English reader gets them translated.
+  const shop = { ...values, status: 'APPROVED' as const, textLang: 'fr' as const };
   const existing = await store.findUnique({
     where: { slug },
     select: { id: true, ownerId: true },
@@ -538,18 +570,7 @@ async function main(): Promise<void> {
       if (id) storeIds.set(entry.slug, id);
     }
     let usedCopies = 0;
-    for (const {
-      slug,
-      title,
-      author,
-      isbn,
-      rayon = Rayon.ROMANS,
-      language = 'fr',
-      details: { summary, ...edition } = {},
-      editions = [{ ...edition, isbn }],
-      copies: listings,
-    } of BOOKS) {
-      const work = { title, author, rayon, language, summary };
+    for (const { slug, editions, copies: listings, work } of seedWorks()) {
       const book = await prisma.book.upsert({
         where: { slug },
         update: work,

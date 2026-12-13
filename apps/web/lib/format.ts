@@ -9,6 +9,7 @@ import {
   formatDayMonth,
   formatMonthYear,
   formatPrice,
+  formatPriceRange,
   formatTime,
   formatWeekdayDate,
   languageName,
@@ -53,6 +54,8 @@ export function formatFor(locale: string) {
   return {
     locale,
     price: (xaf: number) => formatPrice(locale, xaf),
+    /** « 3 800 – 7 500 F » / « 3,800 – 7,500 FCFA », one price when the bounds are equal (story 16-01). */
+    priceRange: (minXaf: number, maxXaf: number) => formatPriceRange(locale, minXaf, maxXaf),
     priceDigits: (xaf: number) => priceDigits(locale, xaf),
     date: (at: string | number | Date) => shown(() => formatDate(locale, at)),
     dayMonth: (at: string | number | Date) => shown(() => formatDayMonth(locale, at)),

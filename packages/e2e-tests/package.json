@@ -1,0 +1,28 @@
+{
+  "name": "@binah/e2e-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser journeys (story 14-07): Playwright on its own local database binah_e2e, nightly in CI. `test` runs the fixtures' unit specs only.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware fixtures tests",
+    "test": "vitest run",
+    "test:e2e": "tsx fixtures/prepare-e2e-db.ts && playwright test",
+    "test:e2e:headed": "tsx fixtures/prepare-e2e-db.ts && playwright test --headed"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@binah/typescript-config": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
