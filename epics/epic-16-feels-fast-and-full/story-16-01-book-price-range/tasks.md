@@ -1,6 +1,6 @@
 # Tasks — Story 16-01
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story` — `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json`
+- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story` — `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json`, closing run after review round 1: `.coding-flow/runs/2026-12-13T02-57-40-327Z-verify.json`
 - [x] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt` (see `## Result`)
 
 ## Human to-do
@@ -34,3 +34,5 @@
   - Screenshots only in the scratchpad, not committed.
 - Not seen in a browser: two shops at the same price (no such book on the dev database); covered by the web test.
 - Remaining risk: none known.
+- Review round 1: PASS (0 P1); 2 P2 (paperwork) and 4 P3 (fixtures, same-price API test, older-API fallback test, exact header assertion) fixed.
+- Rollback: revert the story commits; `maxPriceXaf` is an added, nullable field, so older web builds ignore it and the page falls back to the lowest price.
