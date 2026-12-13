@@ -141,6 +141,7 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
  * livre » when it changed (story 04-07), sent with the suggestion tapped as the hint (the copy's
  * edition when none was tapped); the API may move
  * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
+ * `useEditionCover`: whether it keeps its edition's cover (story 15-01).
  * A saved description left as it is is not sent (story 14-02): a text saved before the
  * contact-details guard is refused only when the seller edits it.
  */
@@ -152,6 +153,7 @@ export async function saveListing(
   send: typeof fetch = fetch,
   /** Story 15-03: the copy's other title when it changed (null: removed); undefined: left as it is. */
   otherTitle?: OtherTitle | null,
+  useEditionCover = false,
 ): Promise<EditOutcome> {
   const fields = checkCopy(values);
   const bookErrors: BookErrors = book ? checkBook(book.values) : {};
@@ -166,6 +168,8 @@ export async function saveListing(
     sellerRef: tidyListingText(values.sellerRef) || null,
     photoUploadIds,
     ...(otherTitle !== undefined && { otherTitle }),
+    // Story 15-01: « Utiliser cette couverture », as the box stands (false when no cover was found).
+    useEditionCover,
   };
   return call(copy.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, send);
 }

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
-import { shelfRefsOf } from '../listings/public/index.js';
+import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
@@ -118,8 +118,9 @@ export class SellerParcelService {
 
   private async dto(db: Prisma.TransactionClient, row: ParcelRow): Promise<SellerParcelDto> {
     const listingIds = row.items.flatMap((item) => (item.listingId ? [item.listingId] : []));
-    const [shelfRefs, paidBefore] = await Promise.all([
+    const [shelfRefs, removed, paidBefore] = await Promise.all([
       shelfRefsOf(db, row.storeId, listingIds),
+      removedCovers(db, row.items.map((item) => item.photoUrl)),
       // « 4e commande chez vous »: this buyer's paid orders at this shop placed up to this one.
       db.order.count({ where: { buyerId: row.buyerId, storeId: row.storeId, paidAt: { not: null }, createdAt: { lte: row.createdAt } } }),
     ]);
@@ -143,7 +144,7 @@ export class SellerParcelService {
         condition: item.condition,
         quantity: item.quantity,
         unitPriceXaf: item.unitPriceXaf,
-        photoUrl: item.photoUrl,
+        photoUrl: item.photoUrl && removed.has(item.photoUrl) ? null : item.photoUrl,
         shelfRef: (item.listingId && shelfRefs.get(item.listingId)) ?? null,
         pickedAt: item.pickedAt,
       })),

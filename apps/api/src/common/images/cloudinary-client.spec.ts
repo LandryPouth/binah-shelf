@@ -8,6 +8,7 @@ const CONFIG: ImagesConfig = {
   apiSecret: 'test-only-cloudinary-secret',
   preset: 'binah_shelf_listings',
   assetFolder: 'binah-shelf/listings',
+  coverFolder: 'binah-shelf/covers',
 };
 const PUBLIC_ID = 'binah-shelf/listings/0b7c1e9a-3f7e-4d2a-9d55-6a3c2a1d9e10';
 
@@ -67,5 +68,34 @@ describe('CloudinaryAssetStore', () => {
   it('an error message never holds the secret or the key', async () => {
     const error = (await new CloudinaryAssetStore(CONFIG, fakeFetch(() => json({}, 401)).send).read(PUBLIC_ID).catch((e: Error) => e)) as Error;
     expect(`${error.name}: ${error.message}`).not.toMatch(/test-only-cloudinary-secret|123456789012345/);
+  });
+  it('stores the bytes of a cover (story 15-01): a signed multipart upload to the cover folder, never a URL to fetch, answering its report', async () => {
+    const COVER = 'binah-shelf/covers/9782266261548';
+    const BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const { send, calls } = fakeFetch(() => json({ public_id: COVER, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900 }));
+    const report = await new CloudinaryAssetStore(CONFIG, send).uploadImage(BYTES, 'jpeg', COVER, CONFIG.coverFolder);
+    expect(report).toEqual({ publicId: COVER, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900, assetFolder: CONFIG.coverFolder });
+    expect(calls[0]!.url).toBe('https://api.cloudinary.com/v1_1/binah-test/image/upload');
+    const body = calls[0]!.init.body as FormData;
+    const file = body.get('file') as Blob;
+    expect(file.type).toBe('image/jpeg');
+    expect(Buffer.from(await file.arrayBuffer())).toEqual(BYTES);
+    expect(body.get('public_id')).toBe(COVER);
+    expect(body.get('signature')).toBe(
+      signParams({ public_id: COVER, asset_folder: CONFIG.coverFolder, overwrite: 'true', timestamp: Number(body.get('timestamp')) }, CONFIG.apiSecret),
+    );
+    expect([...body.values()].filter((v) => typeof v === 'string').join(' ')).not.toContain(CONFIG.apiSecret);
+    await expect(new CloudinaryAssetStore(CONFIG, fakeFetch(() => json({ error: { message: 'Invalid image file' } }, 400)).send).uploadImage(BYTES, 'jpeg', COVER, CONFIG.coverFolder)).rejects.toBeInstanceOf(
+      ImageHostUnavailable,
+    );
+  });
+
+  it('an upload past the deadline left is unavailable, nothing sent when no time is left (story 15-01, review P3)', async () => {
+    const { send, calls } = fakeFetch(() => json({}));
+    await expect(new CloudinaryAssetStore(CONFIG, send).uploadImage(Buffer.from([1]), 'png', 'x/covers/1', CONFIG.coverFolder, 0)).rejects.toBeInstanceOf(ImageHostUnavailable);
+    expect(calls).toHaveLength(0);
+    const slow = (async (_: unknown, init: RequestInit = {}) =>
+      new Promise<Response>((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))) as typeof fetch;
+    await expect(new CloudinaryAssetStore(CONFIG, slow).uploadImage(Buffer.from([1]), 'png', 'x/covers/1', CONFIG.coverFolder, 20)).rejects.toBeInstanceOf(ImageHostUnavailable);
   });
 });

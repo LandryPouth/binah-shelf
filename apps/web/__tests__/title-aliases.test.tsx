@@ -41,6 +41,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   title: "Le Petit Prince",
   author: "Antoine de Saint-Exupéry",
   photoUrl: null,
+  photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,

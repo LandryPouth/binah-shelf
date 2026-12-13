@@ -1088,6 +1088,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/editions/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_cover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/editions": {
         parameters: {
             query?: never;
@@ -1211,6 +1227,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["TitleAliasesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/editions/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["EditionCoversController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1409,6 +1441,18 @@ export interface components {
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
+        CoverCreditDto: {
+            /**
+             * Format: uuid
+             * @description The edition whose cover it is: the admin removes it with `DELETE /v1/admin/editions/{editionId}/cover`
+             */
+            editionId: string;
+            /**
+             * @description The edition on openlibrary.org
+             * @example https://openlibrary.org/isbn/9782266261548
+             */
+            openLibraryUrl: string;
+        };
         /** @enum {string} */
         City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
         CopyStoreDto: {
@@ -1549,8 +1593,10 @@ export interface components {
              * @example 3
              */
             quantity: number;
-            /** @description The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
+            /** @description The copy's pictures in order: its photos (story 04-03), the first its main one, then its edition's cover when its seller kept it (story 15-01), each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
             photos: string[];
+            /** @description Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » » */
+            coverIncluded: boolean;
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
@@ -1574,10 +1620,15 @@ export interface components {
             /** @example Eza Boto */
             author: string;
             /**
-             * @description The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover
+             * @description The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
             /**
              * @description Distinct shops with a copy counted
              * @example 3
@@ -1636,6 +1687,10 @@ export interface components {
             /** @example 240 */
             pages: number | null;
             summary: string | null;
+            /** @description The header picture and Open Graph image (story 15-01, the card rule): the edition cover of the cheapest offer whose edition has one, else the cheapest offer's main photo, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
+            picture: string | null;
+            /** @description `picture` is an edition cover: its credit, shown under it; null otherwise */
+            coverCredit: components["schemas"]["CoverCreditDto"] | null;
             /** @description Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
             offers: components["schemas"]["OfferDto"][];
             /**
@@ -1749,10 +1804,12 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -1985,10 +2042,12 @@ export interface components {
             book: components["schemas"]["SearchBookDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -3205,8 +3264,10 @@ export interface components {
              * @example RAYON-B3
              */
             sellerRef?: string;
-            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07) */
+            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6) */
             photoUploadIds?: string[];
+            /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out */
+            useEditionCover?: boolean;
             /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
             /** @description « Le livre »: title and author required, the rest optional */
@@ -3335,6 +3396,8 @@ export interface components {
             photos: components["schemas"]["MyListingPhotoDto"][];
             /** @description The other-language title this copy vouches for (story 15-03), while it is live */
             otherTitle: components["schemas"]["OtherTitleDto"] | null;
+            /** @description « Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover */
+            useEditionCover: boolean;
         };
         MyListingsDto: {
             /** @description Every copy of the caller's shop, newest first, unpaged */
@@ -3362,6 +3425,19 @@ export interface components {
             sellerRef?: string | null;
             /** @description The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop */
             photoUploadIds?: string[];
+            /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out */
+            useEditionCover?: boolean;
+        };
+        /**
+         * @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later
+         * @enum {string}
+         */
+        EditionCoverStatus: "FOUND" | "NONE" | "UNKNOWN";
+        EditionCoverDto: {
+            /** @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later */
+            status: components["schemas"]["EditionCoverStatus"];
+            /** @description The cover at Cloudinary (never the source's own URL); null unless FOUND */
+            url: string | null;
         };
         SellerEditionDto: {
             /**
@@ -7514,6 +7590,65 @@ export interface operations {
             };
         };
     };
+    SellerEditionsController_cover: {
+        parameters: {
+            query: {
+                /** @description An ISBN-13 with a valid check digit (hyphens and spaces allowed); an ISBN-10 is refused */
+                isbn: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionCoverDto"];
+                };
+            };
+            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 cover lookups a minute for this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerEditionsController_find: {
         parameters: {
             query: {
@@ -7952,6 +8087,53 @@ export interface operations {
                 };
             };
             /** @description ALIAS_NOT_FOUND: unknown, or already removed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    EditionCoversController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_NOT_FOUND: unknown, or an edition without ISBN */
             404: {
                 headers: {
                     [name: string]: unknown;

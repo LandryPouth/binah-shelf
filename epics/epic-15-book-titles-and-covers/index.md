@@ -70,7 +70,7 @@
    - A published copy has **between 1 and 6 pictures in all**, a kept edition cover counting as one: one photo or the kept cover at least; the cover + 5 photos, or 6 photos, at most. `PHOTOS_MAX = 6` stays.
    - No « Photo de l'édition » label: the seller vouches for the copy's condition.
    - The book page looks good with one picture as with six: one shows large with no empty gallery; several open on the main photo.
-   - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`.
+   - `OPEN_LIBRARY_CONTACT=contact@example.org`.
    - A lawyer's opinion comes later and does not block while the sources are free and open.
 8. **13/12/2026 — 15-04 last:** the seeded pairs run after every other epic, since what sellers will list is not yet known. The pairs are applied by the system when title and author match, with no validation.
 9. **13/12/2026 — titles, split and threshold:**
@@ -155,7 +155,7 @@ Shared files:
 
 ## Human prerequisites
 
-- None blocks. `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com` is given (owner, 13/12): the run writes it in `apps/api/.env.example` and the local `.env`; it is set on the API host at deploy.
+- None blocks. `OPEN_LIBRARY_CONTACT=contact@example.org` is given (owner, 13/12): the run writes it in `apps/api/.env.example` and the local `.env`; it is set on the API host at deploy.
 
 ## Later
 

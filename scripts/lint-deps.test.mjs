@@ -38,6 +38,17 @@ for (const [file, what] of [
   });
 }
 
+for (const [file, what] of [
+  ['apps/api/src/catalog/reaches-cloudinary.ts', 'catalog imports the Cloudinary client'],
+  ['apps/api/src/catalog/covers/reaches-cloudinary.ts', 'catalog/covers imports the Cloudinary client'],
+]) {
+  test(`lint:deps fails when ${what}, naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, /images-via-listings-only/);
+  });
+}
+
 test('lint:deps passes on the real tree', () => {
   const r = spawnSync(DEPCRUISE, ['apps', 'packages', '--config', '.dependency-cruiser.cjs'], {
     cwd: ROOT,

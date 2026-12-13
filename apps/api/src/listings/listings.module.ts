@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { CoversModule } from './covers/covers.module.js';
+import { EditionCoversController } from './edition-covers.controller.js';
 import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
@@ -19,9 +21,11 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
  * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
  */
 @Module({
-  // The admin's « Retirer ce titre » journals its removal (story 15-03).
-  imports: [CatalogModule, ImagesModule, AuditModule],
-  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController],
+  // The admin's « Retirer ce titre » journals its removal (story 15-03). The editions' covers
+  // (story 15-01): Open Library, copied once to Cloudinary, the takedown journaled.
+  imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
+  // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
+  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController, EditionCoversController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

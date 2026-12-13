@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { editionCoverFound } from './covers/edition-covers.service.js';
 import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
@@ -8,7 +9,7 @@ import type { SessionUser, UserLocale } from '../identity/public/index.js';
 import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
-import { attachablePhotos, photoRequired } from './listing-photos.js';
+import { attachablePhotos, checkPictures } from './listing-photos.js';
 import { QUANTITY_MIN, descriptionLanguage } from './listing-rules.js';
 import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
@@ -118,7 +119,9 @@ export class SellerListingsService {
    */
   private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale) {
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
-    if (copy.publish && photos.length === 0) throw photoRequired();
+    // Story 15-01: between 1 and 6 pictures to publish, the edition's FOUND cover counting as one when kept.
+    const useEditionCover = copy.useEditionCover ?? false;
+    checkPictures(copy.publish, photos.length, useEditionCover && (await editionCoverFound(tx, edition.editionId)));
     const listing = await tx.listing.create({
       data: {
         storeId,
@@ -133,6 +136,7 @@ export class SellerListingsService {
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,
         photoUrl: photos[0]?.url ?? null,
+        useEditionCover,
       },
     });
     const quantity = await openingBalance(tx, { listingId: listing.id, storeId }, copy.quantity ?? QUANTITY_MIN, actorId);

@@ -37,6 +37,9 @@ export default defineConfig({
       CLOUDINARY_API_KEY: '',
       CLOUDINARY_API_SECRET: '',
       CLOUDINARY_LISTING_PRESET: '',
+      // Never Open Library from a test, even with OPEN_LIBRARY_CONTACT in apps/api/.env (story 15-01): the
+      // source has no network under NODE_ENV=test, and cover tests replace it with a fake.
+      OPEN_LIBRARY_CONTACT: '',
       CLOUDINARY_FOLDER: '',
     },
   },
