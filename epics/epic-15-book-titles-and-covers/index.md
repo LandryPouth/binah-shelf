@@ -19,7 +19,7 @@
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
   - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
   - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
-- Appetite: 6 stories, about a week.
+- Appetite: 7 stories, about a week and a half (15-07 added by the owner on 13/12).
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -70,7 +70,7 @@
    - A published copy has **between 1 and 6 pictures in all**, a kept edition cover counting as one: one photo or the kept cover at least; the cover + 5 photos, or 6 photos, at most. `PHOTOS_MAX = 6` stays.
    - No « Photo de l'édition » label: the seller vouches for the copy's condition.
    - The book page looks good with one picture as with six: one shows large with no empty gallery; several open on the main photo.
-   - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`.
+   - `OPEN_LIBRARY_CONTACT`: the owner's contact address, given on 13/12, kept out of the repository (set in the local `.env` and on the API host).
    - A lawyer's opinion comes later and does not block while the sources are free and open.
 8. **13/12/2026 — 15-04 last:** the seeded pairs run after every other epic, since what sellers will list is not yet known. The pairs are applied by the system when title and author match, with no validation.
 9. **13/12/2026 — titles, split and threshold:**
@@ -80,6 +80,10 @@
    - « on doit avoir un seul studio de création et de modification »: one screen and one set of steps creates and changes a copy.
    - The draft exists on the server from « Ajouter un livre », saves as the seller types, may be half-filled, and is found again on another device; « Mes livres » lists « À compléter » with what is missing; publishing lists what blocks.
    - A published copy changes for readers only when its changes are published.
+11. **13/12/2026 — the ISBN first (story 15-07):**
+   - « si un vendeur rentre l'ISBN d'un livre, tous les autres champs qu'on peut trouver en ligne sur le livre peuvent être remplis automatiquement », without letting the seller change the title, the date or the book's other own facts; the seller keeps their description and pictures. The ISBN is the first field of the studio.
+   - Decision (owner 13/12): wrong facts go through « Signaler une erreur »; the owner corrects them on the guichet, once, for everyone; the seller can still publish meanwhile. A correction desk after the fact, not a validation queue (decision 6 holds).
+   - Decision (owner 13/12): 15-07 runs right after 15-06, before the rest of epic 11.
 
 ## Backbone
 
@@ -87,9 +91,10 @@
 s1   s2   s3      (covers, main photo, titles: independent; s1's card fallback reads the main photo s2 defines)
 s3 ──► s5          (s5 writes aliases through s3's service)
 s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, the other-title field)
-s5, s6 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN: s1's cover, s5's Open Library reader, s6's studio)
+s5, s6, s7 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
 
-Order: s1, s2, s3, s5, s6, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -112,6 +117,10 @@ Order: s1, s2, s3, s5, s6, then s4 last of all epics.
   - `ListingDraft` (a new copy, or changes to an existing one), saved as typed with a revision, half-filled allowed, missing codes translated by the web.
   - One studio replaces `ListingForm` and `ListingEditor`: steps Le livre, L'exemplaire, Photos, Vérifier et publier; a published copy changes on « Publier les modifications » only.
   - « Mes livres » gains « À compléter ».
+- **s7 — The ISBN first** · `STRICT` (added by the owner, 13/12)
+  - The ISBN is the studio's first field. A known ISBN (the catalogue first, then Open Library) fills the title, author, publisher, year, pages, language and cover, read-only; the seller keeps condition, price, description and photos. No ISBN or an unknown one: manual entry.
+  - The server holds the lock on every write route (`IsbnFacts` stored by ISBN, provenance on `BookEdition`).
+  - « Signaler une erreur » → a « Fiche à corriger » row on the guichet; the owner corrects once for everyone, journaled.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
@@ -122,6 +131,7 @@ Migrations, all additive:
 - s3 adds `BookTitleAlias` and `BookTitleAliasClaim` (new tables, `pg_trgm` already installed);
 - s5 adds `BookEdition.titleLinksStatus` and `titleLinksCheckedAt`;
 - s6 adds `ListingDraft`;
+- s7 adds `BookEdition.factsSource`/`factsSourceId`, `IsbnFacts` and `IsbnFactsReport`;
 - s4 adds none.
 
 Shared files:
@@ -135,7 +145,7 @@ Shared files:
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD`. None is `STRICT`:
+- Default execution mode: `STANDARD`. Only s7 is `STRICT` (a server-held lock on shared facts, an admin write route, a report route). The others are not:
   - no money, no access rule beyond the existing admin role, and no personal data;
   - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
   - s6's draft routes are checked for ownership like today's copy routes.
@@ -154,7 +164,7 @@ Shared files:
 
 ## Human prerequisites
 
-- None blocks. `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com` is given (owner, 13/12): the run writes it in `apps/api/.env.example` and the local `.env`; it is set on the API host at deploy.
+- None blocks. `OPEN_LIBRARY_CONTACT` is given (owner, 13/12): the run writes it in the local `.env` only (`apps/api/.env.example` holds a generic example); the owner sets it on the API host at deploy.
 
 ## Later
 
@@ -164,7 +174,7 @@ Shared files:
 ## Dependencies on other epics
 
 - After epic 12 is finished: s2's and s3's copy is bilingual, and 12-07's CI checks the catalogues.
-- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3, s5, s6).
+- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3, s5, s6); s7 before 11-05 (« Mettre en vente » opens the studio).
 - s4 after every other epic.
 - Story 06-05 (live search) and 04-10 (one card per book) are the surfaces s1, s2 and s3 change.
 - Story 14-06 (SEO): s1 changes the book page's Open Graph image to the cover first.
