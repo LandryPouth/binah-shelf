@@ -23,6 +23,9 @@
 - **An `isMain` flag rather than « position 0 is main »**, as the owner asked: « à défaut la première photo » means the choice and the order are two things. A seller can keep their order and still pick the main photo. The database enforces one main photo per copy with a partial unique index.
 - **`Listing.photoUrl` stays the one column readers' queries use**, now meaning « the main photo, else the first ». No summary, trigger or card query changes, and story 15-01's card rule (cover, else the cheapest copy's main photo) reads it as is.
 - **Removing the main photo clears the choice**, never promotes another photo to main. The first photo is the fallback by rule, so a later reorder still follows the seller's order.
+- **Assumption (owner absent): `mainUploadId` on edit.** Sent with `photoUploadIds`, it must be one of them. Sent alone, it must be one of the copy's current photos. `null` clears the choice. Left out, the current choice stays while its photo stays. The check runs before any photo is written, so a refusal changes nothing.
+- **Assumption (owner absent): the seller's control is a shadcn `Toggle` « Photo principale » on each ready photo.** Pressing it again clears the choice. The « Principale » `Badge` (glass) sits on the chosen photo, or muted on the first photo when there is no choice. One `aria-label` per photo: « Photo principale : photo n ».
+- **Assumption (owner absent): the phone drawer shows the main photo large (max 320 px), then the others in a horizontal `ScrollArea` strip.** The desktop stand keeps its large photo and puts its thumbnail row in a horizontal `ScrollArea`. With one photo there is no strip, count or button.
 
 ## Test Plan
 
@@ -42,11 +45,11 @@
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | chosen main shows first everywhere | |
-| 2 | one main per copy (index) | |
-| 3 | main not among photos → 400 | |
-| 4 | main removed → fallback | |
-| 5 | reorder keeps main | |
-| 6 | older copies unchanged | |
-| 7 | gallery with 1, 2 and 6 pictures | |
-| 8 | browser check | |
+| 1 | chosen main shows first everywhere | `apps/api/test/listing-photos.e2e-spec.ts::chosen on create: main everywhere, first in the offer, on the search card`; `apps/web/__tests__/listing-photos.test.tsx::the chosen main photo is sent and shown in the preview (story 15-02)`; `apps/web/__tests__/my-books.test.tsx::the row shows the chosen main photo, else the first` |
+| 2 | one main per copy (index) | `apps/api/test/listing-photos.e2e-spec.ts::at most one main photo per copy, in the database`; `apps/api/test/migrations/listing-photo-main.e2e-spec.ts::existing photos get no main one; one main per copy; the rollback puts photoUrl back to the first photo; it applies again` |
+| 3 | main not among photos → 400 | `apps/api/test/listing-photos.e2e-spec.ts::a main photo not among the photos: 400 MAIN_PHOTO_NOT_IN_PHOTOS, nothing changes`; `apps/api/src/listings/listing-photos.spec.ts::a chosen photo not among them: 400 MAIN_PHOTO_NOT_IN_PHOTOS` |
+| 4 | main removed → fallback | `apps/api/test/listing-photos.e2e-spec.ts::on edit: kept on reorder, cleared when its photo is removed, chosen or cleared alone`; `apps/web/__tests__/listing-photos.test.tsx::one at a time; moving photos keeps it; removing it falls back to the first` |
+| 5 | reorder keeps main | `apps/api/test/listing-photos.e2e-spec.ts::on edit: kept on reorder, cleared when its photo is removed, chosen or cleared alone`; `apps/api/src/listings/listing-photos.spec.ts::left out: the current choice stays while its photo stays, cleared once removed, never handed to another` |
+| 6 | older copies unchanged | `apps/api/test/listing-photos.e2e-spec.ts::a copy from before the story: its first photo is its main photo, nothing changes` |
+| 7 | gallery with 1, 2 and 6 pictures | `apps/web/__tests__/copy-photos.test.tsx::1 picture: shown large, no count, no thumbnail row`; `apps/web/__tests__/copy-photos.test.tsx::%i pictures: opens on the main photo, the others as thumbnails in a scroll area` |
+| 8 | browser check | `tasks.md` § Result, browser check (cdt, 390 and 1440 px) |
