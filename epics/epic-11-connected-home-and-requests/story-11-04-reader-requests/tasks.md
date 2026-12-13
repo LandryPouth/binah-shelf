@@ -16,7 +16,7 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green (verify at closure)
-- [x] `cdt` at 390 px and 1440 px with existing test accounts (13/12, see Result; the cover field after review round 1 is covered by Vitest, browser recheck at closure)
+- [x] `cdt` at 390 px and 1440 px with existing test accounts (13/12, see Result; the cover field rechecked at closure, see Result)
 
 ## Human to-do
 
@@ -27,6 +27,7 @@
 
 ## Result
 
+- Browser check at closure (13/12, after review round 2, `binah-serve` on `binah13_browser` brought to the current migration): `/fr/requests` and `/en/requests` show « Une photo de la couverture ? (facultatif) » / « A photo of the cover? (optional) » with « Ajouter une photo » / « Add a photo » (shadcn button); a request posted without a photo appears in « Mes demandes · 1 »; 390 px without horizontal overflow; no console error. No photo sent: it would reach the dev Cloudinary account; the upload path is proven by `listing-photos.e2e-spec.ts` with a fake Cloudinary.
 - Browser check (13/12, `binah-serve` on the private copy `binah13_browser`, existing reader account, sample requests added on the copy only): `/fr/requests` and `/en/requests` at 1440 and 390 px — form panel, tabs with counts, rows, « moi aussi » → « vous aussi » (42) kept after reload and undone, « Trouvés » line « 2 boutiques · dès 3 000 F » with « Voir l'offre », own request « votre demande » without button, mobile drawer with « Il est déjà en vente : voir » / « Le demander quand même »; no console error. Fixed on the way: `shell.close` and `book.conditions` sent to the client, drawer padding, English quotes in `en.json`.
 - API: migration `20261213200000_reader_requests` (request details, `RequestSupport`, found facts, `hiddenAt`, CHECKs) and its rollback; `GET /v1/requests` (anonymous, tabs, keyset pages, « Trouvés » count), `POST /v1/requests` (full form, 10 open max, `bookSlug`), `POST|DELETE /v1/requests/{id}/support`, `GET /v1/requests/mine` + `supportedIds`; `RequestSweeps` (expiry daily, lock 8; found every 10 min, lock 9; `REQUEST_FOUND` to requester and supporters); `POST /v1/admin/requests/{id}/hide` journaled; `perUserSupport`; codes `OWN_REQUEST`, `TOO_MANY_OPEN_REQUESTS`; `catalog/public` `inStockOffersOf`, `bookIdOfSlug`; OpenAPI regenerated.
 - Web: `/requests` per board Demande — sticky form panel (desktop) or drawer from « Demander un livre » (phone); suggestions « Il est déjà en vente : voir » / « Le demander quand même »; tabs with counts; rows with « moi aussi / vous aussi » and the found line; fr and en.
