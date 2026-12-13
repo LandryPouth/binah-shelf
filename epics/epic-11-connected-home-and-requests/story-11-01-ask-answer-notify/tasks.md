@@ -1,19 +1,19 @@
 # Tasks — Story 11-01
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] The owner answered the decisions of the epic index and approved `## Boundaries`; otherwise stop
-- [ ] Scout: `common/phone-messages`, `phone-verification/public`, `shelf` module, `ownApprovedShop`, `AccountDeletionHooks`
-- [ ] Read this story's `spec.md` and `plan.md`, boards Demande, Vendeur-demandes
+- [x] The owner answered the decisions of the epic index and approved `## Boundaries`; otherwise stop
+- [x] Scout: `common/phone-messages`, `phone-verification/public`, `shelf` module, `ownApprovedShop`, `AccountDeletionHooks`
+- [x] Read this story's `spec.md` and `plan.md`, boards Demande, Vendeur-demandes
 
 ## Implementation
 
-- [ ] Failing e2e: request, city scoping, anonymity, roles, one answer, notification states, deletion hooks
-- [ ] Migration and rollback file; `WhatsAppMessageSender` and its factory; `notifications` with outbox and sweep; `requests` routes
-- [ ] Dependency-cruiser rules; write-ownership specs; OpenAPI regenerated
-- [ ] `/requests` and `/seller/requests` (bare), seller navigation item; French copy; dev seed
+- [x] Failing e2e: request, city scoping, anonymity, roles, one answer, notification states, deletion hooks
+- [x] Migration and rollback file; `WhatsAppMessageSender` and its factory; `notifications` with outbox and sweep; `requests` routes
+- [x] Dependency-cruiser rules; write-ownership specs; OpenAPI regenerated
+- [x] `/requests` and `/seller/requests` (bare), seller navigation item; French and English copy; dev seed: none (see plan `## Decisions`)
 
 ## Validation
 
@@ -22,8 +22,14 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver le modèle `request_answered`, puis renseigner `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` sur Render. Sans compte, la production n'envoie rien (décision 3 de l'epic).
+- [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver le modèle `request_answered` en français et en anglais (mêmes 3 paramètres, dans l'ordre : nom de la boutique, prix, titre), puis renseigner `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` (nom du modèle) sur Render, avec `WHATSAPP_ACCESS_TOKEN` et `WHATSAPP_PHONE_NUMBER_ID`. Sans modèle, la production n'envoie rien (`SKIPPED · NOT_CONFIGURED`, un avertissement au démarrage) ; un réglage à moitié fait empêche l'API de démarrer.
+- [ ] (before: deploy) Render : `REQUEST_ACCOUNT_LIMIT` et `REQUEST_ANSWER_ACCOUNT_LIMIT` sont facultatifs (10 et 30 par minute par défaut).
 
 ## Result
+
+- API: tables `BookRequest`, `RequestAnswer`, `Notification` (migration `20261213170000_book_requests_and_notifications`, CHECKs on the title, the price, the expiry and the outbox states; rollback file). Modules `requests` (reader routes `POST /v1/requests`, `GET /v1/requests/mine`; seller routes `GET /v1/seller/requests`, `POST /v1/seller/requests/{id}/answer`) and `notifications` (outbox written in the answer's transaction, sent after commit, sweep every minute under its cron lock). Port `WhatsAppMessageSender` in `common/phone-messages` (dev, Cloud API, not configured) with its factory. Error codes `ALREADY_ANSWERED`, `REQUEST_NOT_FOUND`; per-account limits `perUserRequest`, `perUserRequestAnswer`; account-deletion hooks in both modules.
+- Boundaries: `requests-boundaries`, `requests-public-only`, `notifications-boundaries`, `notifications-public-only`, `phone-messages-via-verification-only` loosened for `notifications`; fixtures in `scripts/lint-deps.test.mjs`; table-ownership specs `request-writes.spec.ts`, `notification-writes.spec.ts`.
+- Web: `/requests` (« On cherche… », form, « Mes demandes ») and `/seller/requests` (rows, « Je l'ai », price, « Envoyer »), seller navigation « Demandes », fr and en.
+- Tests: `requests.e2e-spec.ts` (7), `notifications.e2e-spec.ts` (6) on the private DB `binah9_test`; `whatsapp-messages.spec.ts`; `__tests__/requests.test.tsx` (7).
 
 ### Rollback Notes

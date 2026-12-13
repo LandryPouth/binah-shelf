@@ -34,6 +34,16 @@ Validation focus: the shop sees only its city and never the reader; one answer p
 - **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual. If `apps/web/messages/en.json` does not exist, this story creates it with this epic's keys only; switching the app's English locale on is outside this epic.
 - **The webhook stays where it is in this story.** Nothing here reads inbound messages or statuses (owner decision 8, recommended answer). If the owner picks the alternative, this story waits for 11-02.
 - **One WhatsApp port for every kind of message**, next to `PhoneCodeSender`, rather than a second Meta client: the same variables, one place that knows Meta.
+- **Assumption (owner absent, 13/12/2026)**: the message sender's factory. No message template set: the dev sender in development and tests, `NOT_CONFIGURED` in production (each send `SKIPPED · NOT_CONFIGURED`, one warning at start). Some templates set, or templates without the connection: the API refuses to start, naming the missing variables. All set: the Cloud API sender.
+- **Assumption (owner absent)**: a skip reason `REF_GONE` is added to the spec's list: the answer (or its request) was deleted between the queueing and the send (an account deleted meanwhile). The row is settled `SKIPPED`, nothing is sent.
+- **Assumption (owner absent)**: the template `request_answered` takes three parameters, in this order: the shop's name, the price written in the reader's language (`5 500 F` / `5,500 FCFA`), the title.
+- **Assumption (owner absent)**: the send runs after the answer's commit and is not awaited by the route (the shop gets its 201 at once); the sweep (every minute, under `withCronLock(NOTIFICATION_SWEEP)`) sends a row left `QUEUED` for over a minute. Each delivery takes its row with `FOR UPDATE SKIP LOCKED` and holds it during the call to Meta (transaction timeout 30 s), so two deliveries never send one row twice. To revisit if Meta's latency makes it costly: a `SENDING` state instead of the lock.
+- **Assumption (owner absent)**: a reader's account deletion deletes their requests *with* the shops' answers (the spec: « no reader data remains »), rather than the index's « answers stay ».
+- **Assumption (owner absent)**: « Mes demandes » shows only answers of shops still approved; a shop suspended since its answer disappears from it.
+- **Assumption (owner absent)**: the cap of 10 open requests per reader is left to 11-04 (the per-account rate limit `perUserRequest` already applies).
+- **Assumption (owner absent)**: `OwnApprovedShop` (shops/public) gains the shop's `city`, which the seller's list needs; `VerifiedPhones.latestOf(userId)` reads the latest verified number, with no 30-day window (that window is the order flow's, not a notification's).
+- **Assumption (owner absent)**: no request in the dev seed. The seed creates no account and its shops have no owner, so « Aïcha » and a « Page 237 » able to answer do not exist there; the browser check uses dev test accounts instead (Result). The seed's request comes with the accounts, in a later story.
+- **Assumption (owner absent)**: the seller navigation gets « Demandes » in both the top bar and the phone's tab bar (6 tabs), between « Colis » and « Argent ».
 
 ## Test Plan
 
@@ -48,14 +58,16 @@ Validation focus: the shop sees only its city and never the reader; one answer p
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | reader posts a request | `apps/api/test/requests.e2e-spec.ts::reader posts and reads own request` |
+| 1 | reader posts a request, `OPEN`, 60 days | `apps/api/test/requests.e2e-spec.ts::reader posts and reads own request` |
 | 2 | city scoping, anonymity, roles | `apps/api/test/requests.e2e-spec.ts::shops see their city only, never the reader` |
-| 3 | one answer per shop | `apps/api/test/requests.e2e-spec.ts::answer once; other city 404` |
+| 3 | one answer per shop, other city 404 | `apps/api/test/requests.e2e-spec.ts::answer once; other city 404` |
 | 4 | notification sent or skipped | `apps/api/test/notifications.e2e-spec.ts::answer notifies verified number; skipped without` |
 | 5 | sender failure | `apps/api/test/notifications.e2e-spec.ts::sender failure keeps the answer` |
-| 6 | sender selection | `apps/api/src/common/phone-messages/phone-messages.module.spec.ts::message sender by environment` |
-| 7 | boundaries | `pnpm run lint:deps` (rules of index `## Boundaries`) |
-| 8 | screens | `apps/web/__tests__/requests.test.tsx::publish and see the answer`; `cdt` at 390 and 1440 px |
+| 6 | sender selection | `apps/api/src/common/phone-messages/whatsapp-messages.spec.ts::message sender by environment (story 11-01)` |
+| 7 | boundaries | `scripts/lint-deps.test.mjs::lint:deps fails when notifications imports a domain module (story 11-01), naming the rule` |
+| 8 | screens | `apps/web/__tests__/requests.test.tsx::publish and see the answer` |
+| 9 | English template | `apps/api/test/notifications.e2e-spec.ts::a reader whose account is in English gets the English template` |
+| 10 | contact guard on the title | `apps/api/test/requests.e2e-spec.ts::a title with only spaces, over 120 characters, or holding contact details is refused, and nothing is written` |
 
 ## Commands
 
