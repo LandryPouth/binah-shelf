@@ -23,6 +23,7 @@ Port: bethl's local hosts list (`postgres`, `bethl-postgres`) → binah's; Prism
 - **Projects**: `fr-390`, `fr-1440`, `en-390` (journey 1 only). Retries: 1 in CI, 0 locally.
 - **`E2E_CHROMIUM` (local only)**: Playwright 1.66 wants its headless shell rev 1259, not on this machine and not downloaded by the run (agents use `cdt`); the env var points `launchOptions.executablePath` at a Chromium already installed (rev 1223 here). CI installs Playwright's own build and never sets it.
 - **Empty cart first**: the reader's cart lives on the server and holds one shop; each order journey empties it through `DELETE /api/v1/cart`, so a journey's leftovers never change the next one.
+- **Dependency rules**: `packages-no-database` exempts `packages/e2e-tests` (it prepares and reads `binah_e2e` through `pg`); a new rule `nothing-imports-e2e-tests` keeps every app and package from importing it, so the database never leaks to `apps/web` through it.
 - **Seller opens the order by URL**: the desk row shows the ref but is not a link; the journey checks the ref is on the desk, then opens `/seller/orders/<ref>`.
 
 ## Test Plan
