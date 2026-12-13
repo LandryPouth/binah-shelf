@@ -38,8 +38,8 @@ class SwitchableSender extends WhatsAppMessageSender {
     return this.dev.send(phone, template, language, params);
   }
 
-  sendText(phone: string, text: string): Promise<SentMessage> {
-    return this.dev.sendText(phone, text);
+  sendText(phone: string, text: string, language: WhatsAppLanguage): Promise<SentMessage> {
+    return this.dev.sendText(phone, text, language);
   }
 }
 

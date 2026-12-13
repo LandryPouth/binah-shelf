@@ -33,10 +33,10 @@ export class DevWhatsAppMessageSender extends WhatsAppMessageSender {
     return Promise.resolve({ providerMessageId });
   }
 
-  sendText(phoneE164: string, text: string): Promise<SentMessage> {
+  sendText(phoneE164: string, text: string, language: WhatsAppLanguage): Promise<SentMessage> {
     const providerMessageId = `wamid.dev-msg-${randomUUID()}`;
-    this.sink(`[whatsapp] ${maskPhone(phoneE164)} · text · ${text}\n`);
-    devOutbox.record({ wamid: providerMessageId, phoneE164, template: 'text', language: '', params: [text] });
+    this.sink(`[whatsapp] ${maskPhone(phoneE164)} · text · ${language} · ${text}\n`);
+    devOutbox.record({ wamid: providerMessageId, phoneE164, template: 'text', language, params: [text] });
     return Promise.resolve({ providerMessageId });
   }
 }

@@ -56,8 +56,9 @@ export class NotificationWebhook {
     if (!this.sender.configured) return;
     const holder = await this.phones.holderOf(phoneE164);
     const locale = holder ? (await this.prisma.user.findUnique({ where: { id: holder }, select: { locale: true } }))?.locale : null;
+    const language = locale === 'en' ? 'en' : 'fr';
     try {
-      await this.sender.sendText(phoneE164, OPT_OUT_REPLIES[word][locale === 'en' ? 'en' : 'fr']);
+      await this.sender.sendText(phoneE164, OPT_OUT_REPLIES[word][language], language);
     } catch (error) {
       this.logger.warn(`WhatsApp ${word} confirmation not sent: ${error instanceof Error ? error.name : 'unknown error'}`);
     }

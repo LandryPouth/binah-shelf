@@ -149,7 +149,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     logs.length = 0;
   });
 
-  it('statuses move forward only: delivered then read reads READ, a late delivered leaves it, a failed 131026 keeps its code', async () => {
+  // Delivered then read reads READ, a late delivered leaves it, a failed 131026 keeps its code.
+  it('statuses move forward only', async () => {
     const reader = await readerWithNumber('statuses');
     const sent = await answeredRequest(reader, 'statuses');
     expect(sent).toMatchObject({ status: 'SENT', providerMessageId: expect.stringMatching(/^wamid\.dev-msg-/) });
@@ -195,12 +196,13 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect((await prisma.notification.findUniqueOrThrow({ where: { id: sent.id } })).status).toBe('DELIVERED');
   });
 
-  it('stop skips, start resumes; each is confirmed once, in the language of the account holding the number', async () => {
+  // Each is confirmed once, in the language of the account holding the number.
+  it('stop skips, start resumes', async () => {
     const reader = await readerWithNumber('stop', 'en');
     const stop = inbound(reader.phone, 'STOP');
     expect((await stop.response.expect(200)).body).toMatchObject({ applied: 1 });
     expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(1);
-    expect(messages).toEqual([expect.stringMatching(/ · text · Binah Shelf will send you no more WhatsApp messages\. Reply START/)]);
+    expect(messages).toEqual([expect.stringMatching(/ · text · en · Binah Shelf will send you no more WhatsApp messages\. Reply START/)]);
     // Meta retries the same message: recorded once, confirmed once.
     expect((await post(inboundBody(reader.phone, 'STOP', stop.wamid)).expect(200)).body).toMatchObject({ applied: 0, duplicates: 1 });
     expect(messages).toHaveLength(1);
@@ -212,7 +214,7 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
 
     await inbound(reader.phone, 'start').response.expect(200);
     expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
-    expect(messages).toEqual([expect.stringMatching(/ · text · WhatsApp messages from Binah Shelf are back on\./)]);
+    expect(messages).toEqual([expect.stringMatching(/ · text · en · WhatsApp messages from Binah Shelf are back on\./)]);
 
     messages.length = 0;
     const resumed = await answeredRequest(reader, 'stop-2');
@@ -220,11 +222,12 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect(messages).toEqual([expect.stringMatching(/ · request_answered · en · /)]);
   });
 
-  it('ARRÊT turns the number off exactly as STOP, the reply in French by default', async () => {
+  // The reply in French by default.
+  it('ARRÊT works like STOP', async () => {
     const reader = await readerWithNumber('arret');
     await inbound(reader.phone, ' Arrêt ').response.expect(200);
     expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(1);
-    expect(messages).toEqual([expect.stringMatching(/ · text · Binah Shelf ne vous enverra plus de messages WhatsApp\. Répondez START/)]);
+    expect(messages).toEqual([expect.stringMatching(/ · text · fr · Binah Shelf ne vous enverra plus de messages WhatsApp\. Répondez START/)]);
     const skipped = await answeredRequest(reader, 'arret');
     expect(skipped).toMatchObject({ status: 'SKIPPED', skipReason: 'OPTED_OUT' });
   });
@@ -238,7 +241,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect(await prisma.whatsAppEvent.findFirstOrThrow({ where: { wamid } })).toMatchObject({ status: 'inbound', outcome: 'IGNORED', errorCode: null });
   });
 
-  it('opt-out never blocks a code: epic 03 still sends the code the person asks for', async () => {
+  // Epic 03 still sends the code the person asks for.
+  it('opt-out never blocks a code', async () => {
     const reader = await world.reader('code');
     await prisma.user.update({ where: { id: reader.id }, data: { emailVerifiedAt: new Date() } });
     const phone = newPhone();
@@ -256,7 +260,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect((await prisma.phoneVerification.findUniqueOrThrow({ where: { id: row.id } })).deliveryStatus).toBe('DELIVERED');
   });
 
-  it('inbound not logged: neither the number nor the text reach the API logs', async () => {
+  // Neither the number nor the text reach the API logs.
+  it('inbound not logged', async () => {
     const reader = await readerWithNumber('quiet');
     const text = `Bonjour ${randomUUID()}`;
     await inbound(reader.phone, text).response.expect(200);
@@ -289,7 +294,8 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     await prisma.whatsAppEvent.deleteMany({ where: { wamid: { in: replies.map((r) => r.wamid) } } });
   });
 
-  it('dev outbox refused in production: the list and the events are 404', async () => {
+  // The list and the events are 404.
+  it('dev outbox refused in production', async () => {
     const reader = await readerWithNumber('prod');
     const sent = await answeredRequest(reader, 'prod');
     const saved = process.env.NODE_ENV;

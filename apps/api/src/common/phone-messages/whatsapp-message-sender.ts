@@ -28,7 +28,7 @@ export abstract class WhatsAppMessageSender {
    * A plain text answering the person's own message (story 11-02: the « STOP » / « START »
    * confirmation). Meta allows it within 24 h of their message, without a template.
    */
-  abstract sendText(phoneE164: string, text: string): Promise<SentMessage>;
+  abstract sendText(phoneE164: string, text: string, language: WhatsAppLanguage): Promise<SentMessage>;
 }
 
 /**

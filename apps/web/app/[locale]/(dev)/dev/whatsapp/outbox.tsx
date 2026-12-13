@@ -55,9 +55,9 @@ export function DevWhatsAppOutbox({ load = loadOutbox, play = playEvent }: Props
           <TableHeader>
             <TableRow>
               <TableHead>{t("number")}</TableHead>
+              <TableHead>{t("status")}</TableHead>
               <TableHead>{t("message")}</TableHead>
               <TableHead>{t("language")}</TableHead>
-              <TableHead>{t("status")}</TableHead>
               <TableHead>{t("play")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -81,14 +81,15 @@ function OutboxRow({ message, send }: { message: DevMessage; send: (event: DevEv
   return (
     <TableRow>
       <TableCell className="whitespace-nowrap tabular-nums">{message.phoneMasked}</TableCell>
+      {/* Second, so a phone sees it before the table scrolls sideways. */}
+      <TableCell>
+        <Badge variant={message.status === "FAILED" ? "destructive" : message.status === "READ" ? "default" : "secondary"}>{status}</Badge>
+      </TableCell>
       <TableCell>
         <span className="font-medium">{message.template === "code" ? t("code") : message.template === "text" ? t("text") : message.template}</span>
         <span className="block max-w-md truncate text-sm text-muted-foreground">{message.params.join(" · ")}</span>
       </TableCell>
       <TableCell>{message.language ? <Badge variant="outline">{message.language.toUpperCase()}</Badge> : <span className="text-muted-foreground">—</span>}</TableCell>
-      <TableCell>
-        <Badge variant={message.status === "FAILED" ? "destructive" : message.status === "READ" ? "default" : "secondary"}>{status}</Badge>
-      </TableCell>
       <TableCell>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" disabled={message.status !== "SENT"} onClick={() => void send({ kind: "delivered", wamid: message.wamid })}>

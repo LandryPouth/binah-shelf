@@ -41,7 +41,7 @@ export class WhatsAppCloudMessageSender extends WhatsAppMessageSender {
   }
 
   /** A plain text, allowed by Meta only within 24 h of the person's own message (story 11-02's « STOP » reply). */
-  sendText(phoneE164: string, text: string): Promise<SentMessage> {
+  sendText(phoneE164: string, text: string, _language: WhatsAppLanguage): Promise<SentMessage> {
     return this.post({ messaging_product: 'whatsapp', recipient_type: 'individual', to: phoneE164, type: 'text', text: { body: text } });
   }
 

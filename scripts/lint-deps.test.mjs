@@ -51,6 +51,17 @@ for (const [file, what, rule] of [
   });
 }
 
+for (const [file, what, rule] of [
+  ['apps/api/src/meta-webhook/imports-a-domain.ts', 'meta-webhook imports a domain module', /meta-webhook-boundaries/],
+  ['apps/api/src/notifications/imports-meta-webhook-internals.ts', 'a domain imports the internals of meta-webhook', /meta-webhook-public-only/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-02), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
 test('lint:deps passes on the real tree', () => {
   const r = spawnSync(DEPCRUISE, ['apps', 'packages', '--config', '.dependency-cruiser.cjs'], {
     cwd: ROOT,

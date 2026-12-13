@@ -33,7 +33,8 @@ afterEach(() => {
 });
 
 describe("the dev WhatsApp outbox (story 11-02)", () => {
-  it("marks read: « Marquer lu » plays the status, then the row reads « Lu »", async () => {
+  // « Marquer lu » plays the status, then the row reads « Lu »; the page is 404 in a production build.
+  it("marks read", async () => {
     let status: DevMessage["status"] = "SENT";
     const load = vi.fn(async () => [{ ...MESSAGE, status }]);
     const play = vi.fn(async () => {
@@ -50,6 +51,9 @@ describe("the dev WhatsApp outbox (story 11-02)", () => {
     // Once read, nothing sends it back: « remis » and « échec » are off.
     expect(screen.getByRole("button", { name: "Marquer remis" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Échec 131026" })).toBeDisabled();
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => DevWhatsAppPage()).toThrow("NEXT_NOT_FOUND");
   });
 
   it("plays a reply from the message's number, never a number of its own", async () => {
