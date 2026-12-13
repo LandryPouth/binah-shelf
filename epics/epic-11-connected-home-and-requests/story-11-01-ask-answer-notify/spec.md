@@ -55,16 +55,16 @@ A signed-in reader asks for a book they cannot find on Binah Shelf: they give a 
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha signed in, when she posts « Le Monde s'effondre » for Yaoundé, then `GET /v1/requests/mine` lists it `OPEN` with no answer, expiring 60 days later.
-- [ ] Given Page 237 (Yaoundé, approved) and Feuillets (Douala, approved), when each calls `GET /v1/seller/requests`, then Page 237 sees Aïcha's request without her name or id, and Feuillets does not see it; given a reader account or a shop awaiting approval, then 403.
-- [ ] Given Page 237 answers 5 500 F, when Aïcha reads `GET /v1/requests/mine`, then the answer shows « Page 237 · 5 500 F »; given Page 237 answers again, then 409 `ALREADY_ANSWERED`; given Feuillets answers it by id, then 404.
-- [ ] Given Aïcha verified +237 6 77 … 12 with epic 03's code, when Page 237 answers, then one `Notification` `REQUEST_ANSWERED` is `SENT` with a `wamid.dev-…` id, and the dev sender's terminal line shows the masked number, the template and the shop; given a reader with no verified number, then the row is `SKIPPED · NO_VERIFIED_NUMBER` and the answer is still saved.
-- [ ] Given the sender throws, when Page 237 answers, then the answer is saved, and the row is `FAILED · PROVIDER_ERROR`.
-- [ ] Given the WhatsApp variables half set, when the API starts, then it refuses, naming the missing variables (never their values). Given `NODE_ENV=production` and none set, then the dev sender is never chosen.
-- [ ] Given `pnpm run lint:deps`, when `notifications` imports a domain module, or `requests` imports another module's internals, then it fails.
-- [ ] Given `/requests` and `/seller/requests` at 390 px and 1440 px, when Aïcha publishes and Page 237 answers, then « Mes demandes » shows « Trouvé chez Page 237 · 5 500 F ».
-- [ ] Given Aïcha's account in English, when Page 237 answers, then the outbox row is `SENT` and the dev sender's line names the English template.
-- [ ] Given a request titled « Appelez le 6 77 12 34 56 » or holding a link, when posted, then the 14-02 guard refuses it with its code and no row is written.
+- [x] Given Aïcha signed in, when she posts « Le Monde s'effondre » for Yaoundé, then `GET /v1/requests/mine` lists it `OPEN` with no answer, expiring 60 days later.
+- [x] Given Page 237 (Yaoundé, approved) and Feuillets (Douala, approved), when each calls `GET /v1/seller/requests`, then Page 237 sees Aïcha's request without her name or id, and Feuillets does not see it; given a reader account or a shop awaiting approval, then 403.
+- [x] Given Page 237 answers 5 500 F, when Aïcha reads `GET /v1/requests/mine`, then the answer shows « Page 237 · 5 500 F »; given Page 237 answers again, then 409 `ALREADY_ANSWERED`; given Feuillets answers it by id, then 404.
+- [x] Given Aïcha verified +237 6 77 … 12 with epic 03's code, when Page 237 answers, then one `Notification` `REQUEST_ANSWERED` is `SENT` with a `wamid.dev-…` id, and the dev sender's terminal line shows the masked number, the template and the shop; given a reader with no verified number, then the row is `SKIPPED · NO_VERIFIED_NUMBER` and the answer is still saved.
+- [x] Given the sender throws, when Page 237 answers, then the answer is saved, and the row is `FAILED · PROVIDER_ERROR`.
+- [x] Given the WhatsApp variables half set, when the API starts, then it refuses, naming the missing variables (never their values). Given `NODE_ENV=production` and none set, then the dev sender is never chosen.
+- [x] Given `pnpm run lint:deps`, when `notifications` imports a domain module, or `requests` imports another module's internals, then it fails.
+- [x] Given `/requests` and `/seller/requests` at 390 px and 1440 px, when Aïcha publishes and Page 237 answers, then « Mes demandes » shows « Trouvé chez Page 237 · 5 500 F ».
+- [x] Given Aïcha's account in English, when Page 237 answers, then the outbox row is `SENT` and the dev sender's line names the English template.
+- [x] Given a request titled « Appelez le 6 77 12 34 56 » or holding a link, when posted, then the 14-02 guard refuses it with its code and no row is written.
 
 ## Edge Cases
 
