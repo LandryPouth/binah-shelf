@@ -50,6 +50,9 @@ model Store {
   /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
   /// Written by the seller from « Ma vitrine », live at once (story 04-11).
   about             String?
+  /// The language `tagline` and `about` are written in (story 12-06): the writer's `User.locale`,
+  /// else the page's, set whenever either is written. Null: unknown (the provider detects it).
+  textLang          Locale?
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
   hours             String?
   /// Its sellers' photo uploads (story 04-03).
@@ -145,6 +148,9 @@ model Book {
   language       String?
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
   summary        String?
+  /// The language `summary` is written in (story 12-06): its writer's, set with the summary.
+  /// Null: unknown or no summary (CHECK Book_summaryLang_with_summary).
+  summaryLang    Locale?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
   /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
   editionsText   String?            @ignore
@@ -320,8 +326,11 @@ model Listing {
   /// is at or below it, 0 = never; 0–99 (CHECK Listing_lowStockThreshold_range). Written by `inventory` only;
   /// a change of it moves no stock and writes no movement.
   lowStockThreshold Int                @default(1)
-  /// The seller's photo of this copy (path or URL); none: a cover is generated.
+  /// The seller's photo of this copy (path or URL); none: its edition's cover when `useEditionCover`, else a cover is generated.
   photoUrl          String?
+  /// « Utiliser cette couverture » (story 15-01): with no photo of its own, the copy shows its edition's
+  /// FOUND cover (`EditionCover`), and may be published with that cover alone.
+  useEditionCover   Boolean            @default(false)
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
   /// The default serves copies written without it (the seed, tests); the listings module always sets it.
   status            ListingStatus      @default(PUBLISHED)
@@ -1055,4 +1064,40 @@ model BookTitleAliasVoucher {
 
   @@id([aliasId, storeId])
   @@index([storeId])
+}
+
+/// Where a cover came from (story 15-01).
+enum CoverSource {
+  OPEN_LIBRARY
+}
+
+/// What became of an ISBN's cover lookup (story 15-01).
+enum CoverStatus {
+  /// A valid cover, copied once to Cloudinary; never looked up again.
+  FOUND
+  /// No valid cover; looked up again after 30 days.
+  NONE
+  /// Taken down by an admin (a publisher's request); never looked up again.
+  REMOVED
+}
+
+/// The cover of the edition of ISBN-13 `isbn` (story 15-01), found at Open Library and copied to
+/// Cloudinary. Keyed by the ISBN, not by `BookEdition`: the seller's form looks a cover up before the
+/// edition exists. `BookEdition.isbn` is unique, so an edition reads its cover by its ISBN.
+/// CHECKs: EditionCover_isbn_13, EditionCover_found_complete, EditionCover_url_allowed, EditionCover_sourceId_digits.
+model EditionCover {
+  isbn      String       @id
+  status    CoverStatus
+  source    CoverSource?
+  /// Open Library's cover id.
+  sourceId  String?
+  /// The Cloudinary delivery URL (FOUND only).
+  url       String?
+  /// The Cloudinary public id (`<CLOUDINARY_FOLDER>/covers/<isbn>`), to destroy it on removal.
+  publicId  String?
+  width     Int?
+  height    Int?
+  /// The last lookup (or the removal).
+  checkedAt DateTime
+  updatedAt DateTime     @default(now()) @updatedAt
 }

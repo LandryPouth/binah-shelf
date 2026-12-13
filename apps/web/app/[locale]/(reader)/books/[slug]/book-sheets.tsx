@@ -11,8 +11,8 @@ export type BookSheet = {
   key: string;
   /** The row's grey key (« L’exemplaire ») */
   label: string;
-  /** The row's value, one line. */
-  value: string;
+  /** The row's value, one line (a node, so a shop's words carry their own `lang`). */
+  value: ReactNode;
   /** The row's right-aligned extra (« 240 p. »). */
   extra?: string;
   /** The drawer's title and description. */

@@ -10,7 +10,7 @@ import { HOME_MAX_AGE_S, HOME_STATEMENT_TIMEOUT_MS } from './home.service.js';
 import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhotos } from './in-stock-copies.js';
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
-import { ContentTranslation, LISTING_DESCRIPTION, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
+import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, NO_AUTHOR, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
 import { bookTitles } from './title-aliases/title-aliases.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
@@ -93,6 +93,7 @@ export class BooksService {
         rayon: true,
         language: true,
         summary: true,
+        summaryLang: true,
         editions: {
           select: { id: true, isbn: true, publisher: true, publishedYear: true, format: true, pages: true },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -100,23 +101,28 @@ export class BooksService {
       },
     });
     if (!book) return null;
-    const { id: bookId, editions, ...work } = book;
+    const { id: bookId, editions, summaryLang, ...work } = book;
     const [offers, sameRayon] = await Promise.all([this.offers(bookId), book.rayon ? this.sameRayon(book.slug, book.rayon) : []]);
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
     // Each description in the reader's language (story 12-04): never throws, the original on any failure.
-    const [photos, handovers, descriptions, titles] = await Promise.all([
+    // The book's summary too (story 12-06): one text shared by every shop selling it, one memory entry per language.
+    const [photos, handovers, descriptions, summary, titles] = await Promise.all([
       this.photos(offers),
       offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
       this.descriptions(offers, locale),
+      work.summary ? this.translation.localize([{ field: BOOK_SUMMARY, text: work.summary, sourceLang: summaryLang, author: NO_AUTHOR }], locale).then(([field]) => field ?? null) : null,
       // Its titles in other languages (story 15-03).
       bookTitles(this.prisma, bookId),
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
+    const header = await this.picture(offers, editions, photos);
     const among = new Set(offers.map((o) => o.editionId));
     const label = labelled ? labeller(editions.filter((e) => among.has(e.id))) : () => ({});
     return {
       ...work,
+      summary,
       ...reference(editions.find((e) => e.id === shown)),
+      ...header,
       offers: offers.map((o) => ({
         listingId: o.listingId,
         store: { slug: o.storeSlug, name: o.storeName, district: o.district, city: o.city as City },
@@ -124,6 +130,7 @@ export class BooksService {
         condition: o.condition as BookCondition,
         quantity: o.quantity,
         photos: photos.get(o.listingId) ?? [],
+        coverIncluded: o.keptCoverUrl !== null && allowedPhotoUrl(o.keptCoverUrl) !== null,
         description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
         ...label(o.editionId),
@@ -144,14 +151,36 @@ export class BooksService {
     return new Map(described.map((o, i) => [o.listingId, fields[i]!]));
   }
 
+  /**
+   * The header picture (story 15-01, the card rule of `cardPicture`, over the offers): the FOUND
+   * cover of the cheapest offer's edition that has one, credited to Open Library; else the
+   * cheapest offer's main photo; else none (the web draws a cover).
+   */
+  private async picture(offers: BookOffer[], editions: Edition[], photos: Map<string, string[]>): Promise<Pick<BookPageDto, 'picture' | 'coverCredit'>> {
+    const isbnOf = new Map(editions.map((e) => [e.id, e.isbn]));
+    const isbns = [...new Set(offers.map((o) => isbnOf.get(o.editionId)).filter((isbn): isbn is string => !!isbn))];
+    const covers = isbns.length
+      ? await this.prisma.editionCover.findMany({ where: { isbn: { in: isbns }, status: 'FOUND' }, select: { isbn: true, url: true } })
+      : [];
+    const urlOf = new Map(covers.map((c) => [c.isbn, allowedPhotoUrl(c.url)]));
+    for (const offer of offers) {
+      const isbn = isbnOf.get(offer.editionId);
+      const url = isbn ? urlOf.get(isbn) : null;
+      if (isbn && url) return { picture: url, coverCredit: { editionId: offer.editionId, openLibraryUrl: `https://openlibrary.org/isbn/${isbn}` } };
+    }
+    const cheapest = offers[0];
+    return { picture: (cheapest && photos.get(cheapest.listingId)?.[0]) ?? null, coverCredit: null };
+  }
+
   /** Every offer of the book, in stock, ordered (`bookOffers`). */
   private offers(bookId: string): Promise<BookOffer[]> {
     return this.prisma.$queryRaw<BookOffer[]>(bookOffers(bookId));
   }
 
   /**
-   * Each offer's photos in order (story 04-03), in one read, each one a reader may see
-   * (`allowedPhotoUrl`). A copy listed before photos had places (the seed) shows its one photo.
+   * Each offer's pictures in order (story 04-03), in one read, each one a reader may see
+   * (`allowedPhotoUrl`): its photos, then its edition's cover when its seller kept it (story
+   * 15-01). A copy listed before photos had places (the seed) shows its one photo.
    */
   private async photos(offers: BookOffer[]): Promise<Map<string, string[]>> {
     const rows = offers.length ? await this.prisma.$queryRaw<OfferPhoto[]>(offerPhotos(offers.map((o) => o.listingId))) : [];
@@ -159,7 +188,9 @@ export class BooksService {
     for (const row of rows) byOffer.set(row.listingId, [...(byOffer.get(row.listingId) ?? []), row.url]);
     return new Map(
       offers.map((o) => {
-        const urls = byOffer.get(o.listingId) ?? (o.photoUrl ? [o.photoUrl] : []);
+        // `photoUrl` falls back on the kept cover (rule 2): a copy with no photo row then has none of its own.
+        const own = byOffer.get(o.listingId) ?? (o.photoUrl && o.photoUrl !== o.keptCoverUrl ? [o.photoUrl] : []);
+        const urls = o.keptCoverUrl ? [...own, o.keptCoverUrl] : own;
         return [o.listingId, urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null)];
       }),
     );

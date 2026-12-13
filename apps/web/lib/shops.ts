@@ -1,15 +1,19 @@
 import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, SellerStore, ShopApplication } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
+import { DEFAULT_LOCALE, type Locale } from "./locale";
 
 /**
  * Shops read on the server (story 03-01). The reader's application and the admin's queue are
  * fetched with the visitor's own client (`visitorApi()`): the API decides from their session.
  */
 
-/** The approved shop of `slug`, or null when the API answers 404 (unknown, or not approved). */
-export async function getStore(slug: string, client: ApiClient = api): Promise<PublicStore | null> {
-  const { data, response } = await client.GET("/v1/stores/{slug}", { params: { path: { slug } }, cache: "no-store" });
+/**
+ * The approved shop of `slug`, or null when the API answers 404 (unknown, or not approved). In
+ * the page's language (story 12-06): its tagline and « À propos » come in it when translated.
+ */
+export async function getStore(slug: string, client: ApiClient = api, locale: Locale = DEFAULT_LOCALE): Promise<PublicStore | null> {
+  const { data, response } = await client.GET("/v1/stores/{slug}", { params: { path: { slug }, header: { "accept-language": locale } }, cache: "no-store" });
   if (response.status === 404) return null;
   if (!data) throw new Error(`GET /v1/stores/${slug} failed with status ${response.status}`);
   return data;

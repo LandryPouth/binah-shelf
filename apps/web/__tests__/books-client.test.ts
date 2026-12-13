@@ -26,6 +26,8 @@ const page: BookPage = {
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [
     {
       listingId: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d",
@@ -34,12 +36,14 @@ const page: BookPage = {
       condition: "NEW",
       quantity: 3,
       photos: [],
+      coverIncluded: false,
       description: null,
       handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
     },
   ],
   shopsCount: 1,
   minPriceXaf: 7500,
+  maxPriceXaf: 7500,
   sameRayon: [],
   otherTitles: [],
 };

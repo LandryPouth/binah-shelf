@@ -6,6 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
+import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import { BookFields } from "./book-fields";
 import { OtherTitleField } from "./other-title-field";
 import { checkOtherTitle, EMPTY_OTHER_TITLE, type OtherTitleError, type OtherTitleValues, otherTitleBody } from "@/lib/other-title";
 import { CopyFields } from "./copy-fields";
+import { EditionCover, useEditionCover } from "./edition-cover";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 
@@ -142,6 +144,14 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     setErrors(({ photos: _photos, ...rest }) => rest);
   }, []);
   const notApproved = useCallback(() => setFormError("notApproved"), []);
+  // Story 15-01: the edition's cover for the ISBN typed, kept unless the seller unchecks it.
+  const cover = useEditionCover(isbn13Of(book.values.isbn));
+  const [useCover, setUseCover] = useState(true);
+  const coverKept = cover?.status === "FOUND" && useCover;
+  const keepCover = (use: boolean) => {
+    setUseCover(use);
+    setErrors(({ photos: _photos, ...rest }) => rest);
+  };
 
   const change = (patch: Partial<CopyValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -158,6 +168,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     other.reset(EMPTY_OTHER_TITLE);
     setValues(EMPTY_COPY);
     setErrors({});
+    setUseCover(true);
     setRound((n) => n + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -166,7 +177,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     if (pending) return;
     setFormError(null);
     setServerTexts({});
-    const photoError = checkPhotos(publish, photos, photosAvailable);
+    const photoError = checkPhotos(publish, photos, photosAvailable, coverKept);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
     const otherFound = checkOtherTitle(other.values, book.values.language, book.values.title);
@@ -184,6 +195,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       publish,
       fetch,
       photos.ids,
+      coverKept,
       otherTitleBody(other.values, book.values.language),
     );
     setPending(null);
@@ -265,6 +277,11 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
               onChange={photosChanged}
               error={errors.photos ? t(`errors.${errors.photos}`) : undefined}
               attempt={attempt}
+              cover={{
+                box: <EditionCover id={`${id}-cover`} lookup={cover} use={useCover} onUse={keepCover} />,
+                shown: cover?.status === "FOUND",
+                kept: coverKept,
+              }}
             />
           </Section>
           <Section
@@ -306,7 +323,8 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
             condition={values.condition}
             priceXaf={readPrice(values.price)}
             shopName={shopName}
-            photoUrl={photos.main}
+            photoUrl={photos.main ?? (coverKept ? cover.url : null)}
+            photoIsCover={!photos.main && coverKept}
           />
         </aside>
       </div>

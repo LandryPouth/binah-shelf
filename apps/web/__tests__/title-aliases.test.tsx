@@ -41,6 +41,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   title: "Le Petit Prince",
   author: "Antoine de Saint-Exupéry",
   photoUrl: null,
+  photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,
@@ -162,13 +163,14 @@ describe("the form's other title (criteria 1, 2)", () => {
       false,
       send,
       [],
+      false,
       { title: "The Little Prince", language: "en" },
     );
     expect(JSON.parse(String(send.mock.calls[0]![1]!.body))).toMatchObject({ otherTitle: { title: "The Little Prince", language: "en" } });
 
     const edit = vi.fn<typeof fetch>(async () => json({}, 200));
     const copy = { id: "l1", edition: { id: "e1" }, description: null } as unknown as Pick<MyListing, "id" | "edition">;
-    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], edit, null);
+    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], edit, false, null);
     expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty("otherTitle", null);
     const keep = vi.fn<typeof fetch>(async () => json({}, 200));
     await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], keep);

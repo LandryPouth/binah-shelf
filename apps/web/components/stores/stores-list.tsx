@@ -8,6 +8,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { Check } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { ShopWordsLine } from "@/components/catalog/shop-words";
 import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head";
 import { initialsOf } from "@/lib/initials";
 import { routes } from "@/lib/navigation";
@@ -136,6 +137,12 @@ function StoreEntry({ store }: { store: PublicStoreListItem }) {
           <span className="block text-[12.5px] text-muted">{t("place", { district: store.district, city: tFilters(`cities.${store.city}`) })}</span>
         </span>
       </div>
+      {store.tagline ? (
+        <span className="mt-3 block text-[13.5px] break-words text-ink-2">
+          {/* Its sentence, translated once its page was read in this language (story 12-06: the list never waits on the translator). */}
+          <ShopWordsLine field={store.tagline} className="block" />
+        </span>
+      ) : null}
       {store.specialities.length > 0 ? (
         <p className="mt-3 text-[13px] text-ink-2">{store.specialities.map((speciality) => t(`specialities.${speciality}`)).join(" · ")}</p>
       ) : null}

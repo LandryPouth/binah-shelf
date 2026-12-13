@@ -77,7 +77,8 @@ const SCHEMA = "https://schema.org";
  */
 export function bookJsonLd(book: BookPage, url: string, urlOf?: (slug: string) => string) {
   const prices = book.offers.map((offer) => offer.priceXaf);
-  const image = book.offers.find((offer) => offer.photos.length)?.photos[0];
+  // The page's header picture (story 15-01: the edition cover first), else an offer's photo.
+  const image = book.picture ?? book.offers.find((offer) => offer.photos.length)?.photos[0];
   // Story 15-03: the titles the search trusts fully (an open source, a catalogue match, two shops),
   // and the linked book on sale in another language. Which of the two is the original is not known
   // (no source says it yet, 15-05): each names the other as a translation of the same work.
@@ -115,7 +116,7 @@ export function storeJsonLd(store: PublicStore, url: string, cityName: string) {
     "@context": SCHEMA,
     "@type": "BookStore",
     name: store.name,
-    ...(store.tagline ? { description: store.tagline } : {}),
+    ...(store.tagline ? { description: store.tagline.value } : {}),
     url,
     address: {
       "@type": "PostalAddress",

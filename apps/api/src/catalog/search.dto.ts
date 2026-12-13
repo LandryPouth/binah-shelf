@@ -107,10 +107,14 @@ export class SearchItemDto {
     type: String,
     nullable: true,
     description:
-      "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+      "The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
+  @ApiProperty({
+    description: "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo",
+  })
+  photoIsCover: boolean;
   @ApiProperty({ description: 'Price in whole CFA francs (XAF)', example: 3000 }) priceXaf: number;
 }
 
@@ -134,10 +138,16 @@ export class BookCardDto {
     type: String,
     nullable: true,
     description:
-      "The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover",
+      "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
+  @ApiProperty({
+    description:
+      "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+    example: false,
+  })
+  photoIsCover: boolean;
   @ApiProperty({ minimum: 1, description: 'Distinct shops with a copy counted', example: 3 }) shopsCount: number;
   @ApiProperty({ description: 'The lowest price of the copies counted, whole CFA francs (XAF)', example: 2500 }) minPriceXaf: number;
   @ApiProperty({

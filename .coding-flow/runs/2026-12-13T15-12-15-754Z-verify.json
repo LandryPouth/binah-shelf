@@ -1,0 +1,256 @@
+{
+  "generatedAt": "2026-12-13T15:12:15.754Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys",
+  "provenance": {
+    "capturedAt": "2026-12-13T15:12:10.955Z",
+    "git": {
+      "commit": "c23a96ad7e21a0335399c9e2f240cf3ea0b078b5",
+      "shortCommit": "c23a96a",
+      "branch": "story-14-07-browser-journeys",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c1effcc1aa05e371bb04c58a657e2efa50a2da90"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-14-mvp-foundation/story-14-07-browser-journeys",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "23eaec1da483f76de2fdca08207d93811308affe",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "74299bd5645c9fa4e783434200db43a86fa0f1dc349278beb79911060bc59bd8"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "7 test file(s) strengthened alongside 15 behavior file(s)",
+    "riskSource": "story",
+    "changedFiles": [
+      ".dependency-cruiser.cjs",
+      ".github/workflows/e2e.yml",
+      ".gitignore",
+      "docs/DOGFOODING.md",
+      "docs/conventions.md",
+      "epics/epic-14-mvp-foundation/story-14-07-browser-journeys/plan.md",
+      "epics/epic-14-mvp-foundation/story-14-07-browser-journeys/spec.md",
+      "epics/epic-14-mvp-foundation/story-14-07-browser-journeys/tasks.md",
+      "package.json",
+      "packages/e2e-tests/.gitignore",
+      "packages/e2e-tests/fixtures/db-sql.spec.ts",
+      "packages/e2e-tests/fixtures/db-sql.ts",
+      "packages/e2e-tests/fixtures/e2e-env.spec.ts",
+      "packages/e2e-tests/fixtures/e2e-env.ts",
+      "packages/e2e-tests/fixtures/global-setup.ts",
+      "packages/e2e-tests/fixtures/host-guard.spec.ts",
+      "packages/e2e-tests/fixtures/host-guard.ts",
+      "packages/e2e-tests/fixtures/journeys.ts",
+      "packages/e2e-tests/fixtures/prepare-e2e-db.ts",
+      "packages/e2e-tests/fixtures/test-data.ts",
+      "packages/e2e-tests/package.json",
+      "packages/e2e-tests/playwright.config.ts",
+      "packages/e2e-tests/tests/admin-approves.spec.ts",
+      "packages/e2e-tests/tests/reader-orders.spec.ts",
+      "packages/e2e-tests/tests/seller-accepts.spec.ts",
+      "packages/e2e-tests/tsconfig.json",
+      "packages/e2e-tests/vitest.config.ts",
+      "pnpm-lock.yaml",
+      "scripts/fixtures/boundaries/apps/web/imports-e2e-tests.ts",
+      "scripts/fixtures/boundaries/packages/e2e-tests/prepares-its-database.ts",
+      "scripts/fixtures/boundaries/packages/shared/imports-e2e-tests.ts",
+      "scripts/lint-deps.test.mjs"
+    ],
+    "testFiles": [
+      "packages/e2e-tests/fixtures/db-sql.spec.ts",
+      "packages/e2e-tests/fixtures/e2e-env.spec.ts",
+      "packages/e2e-tests/fixtures/host-guard.spec.ts",
+      "packages/e2e-tests/tests/admin-approves.spec.ts",
+      "packages/e2e-tests/tests/reader-orders.spec.ts",
+      "packages/e2e-tests/tests/seller-accepts.spec.ts",
+      "scripts/lint-deps.test.mjs"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 4,
+    "unchecked": [
+      "Given the workflow, when triggered manually on `develop`, then it runs on its own Postgres service and uploads the report; given a failing journey, then the job is red."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given the workflow, when triggered manually on `develop`, then it runs on its own Postgres service and uploads the report; given a failing journey, then the job is red."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [
+        ".dependency-cruiser.cjs",
+        "packages/e2e-tests/tsconfig.json",
+        "packages/e2e-tests/vitest.config.ts"
+      ],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 391,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": " Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs 5996e56d40b9484c\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs d2255af62f0fc4c8\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs e611042a2e4ffd92\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: cache hit, replaying logs cfa1ce4e528360d4\n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 5b68107f62a93854\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:build: cache hit, replaying logs 0ada7beeefc089d6\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs e19566e453744f8f\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs b9bdcc59e52dbe16\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    60ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 621215,
+      "cache": "partial",
+      "cached": 9,
+      "total": 11,
+      "stdoutTail": "  ---\n  duration_ms: 2.281237\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.672129\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.430693\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 0.490221\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.804174\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 51.346772\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.312993\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports @prisma/client, naming the rule\nok 91 - lint:deps fails when apps/web imports @prisma/client, naming the rule\n  ---\n  duration_ms: 954.238159\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\nok 92 - lint:deps fails when apps/web imports the API generated Prisma client, naming the rule\n  ---\n  duration_ms: 684.240694\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 617.470478\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 629.044336\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 730.277459\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 586.998416\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 97 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 622.332135\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 98 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 629.610871\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 99 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1249.688972\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 100 - lint:deps passes on the real tree\n  ---\n  duration_ms: 4379.667735\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 101 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 174.80052\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 102 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 144.871404\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 103 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 125.605215\n  type: 'test'\n  ...\n1..103\n# tests 103\n# suites 0\n# pass 103\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11241.76152\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7101,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "nt(no-unused-vars): Identifier 'act' is imported but never used.\n@binah/web:lint:    ,-[__tests__/cart.test.tsx:2:10]\n@binah/web:lint:  1 | import type { Cart, Order } from \"@binah/openapi-client\";\n@binah/web:lint:  2 | import { act, fireEvent, render, screen, waitFor, within } from \"@testing-library/react\";\n@binah/web:lint:    :          ^|^\n@binah/web:lint:    :           `-- 'act' is imported here\n@binah/web:lint:  3 | import { NextIntlClientProvider } from \"next-intl\";\n@binah/web:lint:    `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! eslint(no-unused-vars): Identifier 'french' is imported but never used.\n@binah/web:lint:     ,-[__tests__/listing-form-guard.test.tsx:12:8]\n@binah/web:lint:  11 | import english from \"../messages/en.json\";\n@binah/web:lint:  12 | import french from \"../messages/fr.json\";\n@binah/web:lint:     :        ^^^|^^\n@binah/web:lint:     :           `-- 'french' is imported here\n@binah/web:lint:  13 | import { renderWithIntl } from \"./intl\";\n@binah/web:lint:     `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! jsx-a11y(prefer-tag-over-role): Prefer `input, select` over `role` attribute `combobox`.\n@binah/web:lint:      ,-[components/checkout/checkout-view.tsx:641:11]\n@binah/web:lint:  640 |           variant=\"outline\"\n@binah/web:lint:  641 |           role=\"combobox\"\n@binah/web:lint:      :           ^^^^^^^^^^^^^^^\n@binah/web:lint:  642 |           aria-expanded={open}\n@binah/web:lint:      `----\n@binah/web:lint:   help: Replace HTML elements with `role` attribute `combobox` to corresponding semantic HTML tag `input, select`.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:530:50]\n@binah/web:lint:  529 |       const original = window.matchMedia;\n@binah/web:lint:  530 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  531 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 6 warnings and 0 errors.\n@binah/web:lint: Finished in 2.3s on 318 files with 171 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    51ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4095,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1233 modules, 4769 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

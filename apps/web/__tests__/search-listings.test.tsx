@@ -40,6 +40,7 @@ const item = (n: number): BookCard => ({
   title: `Livre ${n}`,
   author: "Auteur",
   photoUrl: null,
+  photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 1000 + n,
   matchedAlias: null,

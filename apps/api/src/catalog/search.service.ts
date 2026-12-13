@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conditionMask, enumBit, enumPosition, keptBooks, keptOffers, pageOffers, pageSummaries, shopsOfOffers, stockGroups } from './book-stock-summary.js';
-import { copyDetails, cte, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { cardPicture, cardPictureIsCover, copyDetails, countedCopiesOf, cte, editionCovers, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
 import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
@@ -227,6 +227,7 @@ type CardRow = {
   photoUrl: string | null;
   /** The other title the book was found by, in another language than the book's (story 15-03); null otherwise. */
   matchedAlias: { title: string; language: string } | null;
+  photoIsCover: boolean;
 };
 
 type SuggestRow = {
@@ -318,9 +319,9 @@ ${withFacets ? Prisma.sql`book_store AS (
 
 /**
  * The books of the CTE `page` (from `books`) as cards, in the page order, as one JSON array
- * (`[]` when empty). The photo is the main one of the book's cheapest copy among `copies` (then
- * the oldest, then by id), so the picture and the « dès » price are the same copy's: only the
- * page's books are read for it.
+ * (`[]` when empty). The picture is `cardPicture` (story 15-01): the edition cover of the book's
+ * cheapest copy among `copies` that has one (`page_covers`), else the own picture of its cheapest
+ * copy (then the oldest, then by id): only the page's books are read for it.
  */
 function pageItems(sort: SearchSort, withAlias = true): Prisma.Sql {
   // The title the book was found by (story 15-03), from `found`; none without words (the stock summary's path has no `found`).
@@ -332,8 +333,8 @@ function pageItems(sort: SearchSort, withAlias = true): Prisma.Sql {
                 'bookId', p."bookId", 'rank', p."rank", 'score', p."score",
                 'minPriceXaf', p."minPriceXaf", 'shopsCount', ps."shopsCount",
                 'newestMs', (extract(epoch FROM p."newestAt") * 1000)::bigint,
-                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', d."photoUrl",
-                'matchedAlias', ${alias})
+                 'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', ${cardPicture('ec', 'd')}, 'photoIsCover', ${cardPictureIsCover('ec')},
+                 'matchedAlias', ${alias})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
@@ -341,6 +342,7 @@ function pageItems(sort: SearchSort, withAlias = true): Prisma.Sql {
             LEFT JOIN found f ON f."id" = p."bookId"` : Prisma.empty}
             LEFT JOIN cover cv ON cv."bookId" = p."bookId"
             LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
+            LEFT JOIN page_covers ec ON ec."bookId" = p."bookId"
           ), '[]'::json)`;
 }
 
@@ -368,6 +370,7 @@ function pageCtes(kept: Prisma.Sql, size: number): Prisma.Sql {
           LIMIT ${size}
         ),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_copies'))}),
         page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_copies GROUP BY "bookId")`;
 }
 
@@ -382,6 +385,7 @@ type CopyListRow = {
     createdMs: number;
     condition: SearchItemDto['condition'];
     photoUrl: string | null;
+    photoIsCover: boolean;
     bookSlug: string;
     title: string;
     author: string;
@@ -397,19 +401,27 @@ function toCopyItem(row: CopyListRow['items'][number]): SearchItemDto {
     book: { slug: row.bookSlug, title: row.title, author: row.author },
     store: { slug: row.storeSlug, name: row.storeName, district: row.district },
     condition: row.condition,
-    photoUrl: allowedPhotoUrl(row.photoUrl),
+    ...copyPicture(row),
     priceXaf: row.priceXaf,
   };
 }
 
+/** A copy's picture as a reader may see it, and whether it is its edition's cover (story 15-01, review P2-4). */
+export function copyPicture(row: { photoUrl: string | null; photoIsCover: boolean }): Pick<SearchItemDto, 'photoUrl' | 'photoIsCover'> {
+  const photoUrl = allowedPhotoUrl(row.photoUrl);
+  return { photoUrl, photoIsCover: photoUrl !== null && row.photoIsCover };
+}
+
 export function toCard(
-  row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'shopsCount' | 'minPriceXaf'> & Partial<Pick<CardRow, 'matchedAlias'>>,
+  row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'photoIsCover' | 'shopsCount' | 'minPriceXaf'> & Partial<Pick<CardRow, 'matchedAlias'>>,
 ): BookCardDto {
+  const photoUrl = allowedPhotoUrl(row.photoUrl);
   return {
     slug: row.slug,
     title: row.title,
     author: row.author,
-    photoUrl: allowedPhotoUrl(row.photoUrl),
+    photoUrl,
+    photoIsCover: photoUrl !== null && row.photoIsCover,
     shopsCount: row.shopsCount,
     minPriceXaf: row.minPriceXaf,
     matchedAlias: row.matchedAlias ?? null,
@@ -606,6 +618,10 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
   const onCondition = conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.sql`"condition" = ANY(${conditions}::"BookCondition"[])`;
   const onCity = city === null ? Prisma.sql`TRUE` : Prisma.sql`"city" = ${city}::"City"`;
   const keptOffer = Prisma.sql`${onBook} AND ${onCondition} AND ${onCity}`;
+  // The same condition and city read from a copy (`l`) and its shop (`s`): the page's counted
+  // copies, for their edition covers (story 15-01). The rayon and language are the book's own.
+  const keptCopy = Prisma.sql`${conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.sql`l."condition" = ANY(${conditions}::"BookCondition"[])`}
+    AND ${city === null ? Prisma.sql`TRUE` : Prisma.sql`s."city" = ${city}::"City"`}`;
   const newestAt = sort === 'newest' ? Prisma.sql`"newestAt"` : Prisma.sql`NULL::timestamp(3)`;
   const byStore = Prisma.sql`by_store AS (${shopsOfOffers(keptOffer, conditions.length === 0 ? null : conditions, CONDITIONS)})`;
   const shops = Prisma.sql`(SELECT count(*) FILTER (WHERE "kept") FROM by_store)::int`;
@@ -623,6 +639,8 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
       page: Prisma.sql`page_summaries AS MATERIALIZED (${pageSummaries()}),
         cover AS (SELECT "bookId", "listingId" FROM page_summaries),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_counted AS (${countedCopiesOf(cte('page_summaries'))}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'))}),
         page_shops AS (SELECT "bookId", "shopsCount" FROM page_summaries)`,
       shops,
       facets: { groups: groups(Prisma.sql`TRUE`, Prisma.sql`"conditionBits"`, Prisma.sql`"cityBits"`, true) },
@@ -656,6 +674,8 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
           LIMIT ${SEARCH_PAGE_SIZE + 1}
         ),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_counted AS (${countedCopiesOf(cte('page'), keptCopy)}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'))}),
         page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_offers GROUP BY "bookId")`,
     shops,
     facets: {
@@ -825,7 +845,7 @@ export class SearchService {
             SELECT json_agg(json_build_object(
                 'rank', p."rank", 'score', p."score", 'listingId', p."listingId", 'priceXaf', p."priceXaf",
                 'createdMs', (extract(epoch FROM p."createdAt") * 1000)::bigint, 'condition', d."condition",
-                'photoUrl', d."photoUrl", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
+                'photoUrl', d."photoUrl", 'photoIsCover', d."photoIsCover", 'bookSlug', b."slug", 'title', b."title", 'author', b."author",
                 'storeSlug', d."storeSlug", 'storeName', d."storeName", 'district', d."district")
               ORDER BY ${pageOrder(sort, 'p.', COPY_KEYS)})
             FROM page p

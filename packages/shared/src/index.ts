@@ -67,6 +67,7 @@ export {
   formatMonth,
   formatMonthYear,
   formatPrice,
+  formatPriceRange,
   formatTime,
   formatWeekdayDate,
   formatWeekdayInSentence,
@@ -74,4 +75,5 @@ export {
   priceDigits,
   type AppLocale,
 } from './format.ts';
+export { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";
