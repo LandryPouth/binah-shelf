@@ -72,7 +72,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
       <div className="min-w-0">
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{book.title}</p>
         {/* Found by another title (story 15-03): the book keeps its own, the line says which one matched. */}
-        {book.matchedAlias ? <PublishedAs alias={book.matchedAlias} className="mt-0.5 truncate text-[13px] text-ink-2" /> : null}
+        {book.matchedAlias ? <PublishedAs alias={book.matchedAlias} className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-2" /> : null}
         <p className="mt-0.5 truncate text-sm text-muted">{book.author}</p>
         <p data-slot="book-offers" className={`mt-1.5 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${l.tileFlex}`}>
           {/* Spaces between the parts, so the words read « 3 boutiques · dès 2 500 F », not run together. */}

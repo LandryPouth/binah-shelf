@@ -18,13 +18,13 @@ export const CLIENT_NAMESPACES = {
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
    * the shell's own words); an ISBN search's edition labels and « Autres éditions de ce livre »
-   * (story 04-01).
+   * (story 04-01); « Paru en anglais sous le titre … » under a card found by another title (story 15-03).
    */
-  search: ["book", "search", "nav", "shell", "catalogEditions"],
+  search: ["book", "search", "nav", "shell", "catalogEditions", "titleAlias"],
   /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01). */
   account: ["myAccount", "auth", "accountEmails", "shell", "language"],
-  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels). */
-  stores: ["book", "search", "stores", "catalogEditions"],
+  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
+  stores: ["book", "search", "stores", "catalogEditions", "titleAlias"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */

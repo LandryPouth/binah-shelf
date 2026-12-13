@@ -32,6 +32,18 @@
 - **Interface language**: read from the request's locale (12-01), passed to the search like the filters.
 - **Split (owner, 13/12).** The Open Library and Wikidata lookup is story 15-05, right after this one. This story ships the seller field, the catalogue match, the search and the admin removal. The alias table already holds the open sources' `source` values and weight, so 15-05 needs no change to it.
 - **Two sellers lift a typed title to full weight** (owner, 13/12).
+- **Implementation decisions (run of 13/12):**
+  - **A claim names the shop** (`BookTitleAliasClaim.storeId`), not the account: a seller is their shop, and « two different sellers » counts distinct shops.
+  - **A linked seller title becomes `CATALOGUE_MATCH`.** Assumption (owner absent): once a title and an author match a catalogue book, the title is no longer one shop's word. It gets full weight and stays when that shop withdraws its copy. Its claims stay recorded.
+  - **The admin's removal tombstones the reverse title too.** The link is symmetric, so removing « Houseboy » on « Une vie de boy » also removes « Une vie de boy » on « Houseboy », in the same transaction and audit line (`after.reverseAliasRemoved`). A seller who types either one again saves the copy, and the title stays removed.
+  - **Relevance is one integer from 0 to 15**, read by the cursor: `tier × 4 + 2 (weak title best) + 1 (book not in the page's language)`. The tiers are 0 (exact), 1 (inside the title), 2 (author) and 3 (typo or other words). The cursor's rank range grew from 0–3 to 0–15. `searchScope` includes the page language, so a `/fr` cursor never continues `/en`. Without `lang` (the API called as before), the language bit is 0 and existing orders do not change. The sellers' edition search (`rank()`, `matches()`) is unchanged.
+  - **A weak title matches only as typed** (`searchTitle LIKE %query%`). A full-weight title also matches word by word with one edit, like the book's own text. `word_similarity` is computed against the alias's title when the alias found the book.
+  - **`matchedAlias` is set only when the alias matched strictly better** than the book's own text, and is in another language than the book. At an equal tier, the book's own title wins and the card shows no line.
+  - **Suggestions are asked by edition** (`GET /v1/seller/editions/:id/title-suggestions`), not by book. The form knows the edition a suggestion filled, or the copy's edition in « Mes livres ». A new book that is not in the catalogue yet gets no suggestion.
+  - **Re-publishing a withdrawn copy does not bring its title back.** The withdrawal released the claim. The seller types the title again in « Mes livres ».
+  - **Language names:** `titleAlias.languages` for fr and en. Any other code falls back to `Intl`'s name rather than the bare code, lower-cased inside a French sentence (« Paru en allemand »). Assumption (owner absent): the spec allowed the code as fallback, and a name reads better.
+  - **JSON-LD:** `alternateName` lists full-weight titles only, and `workTranslation` lists linked books on sale. `translationOfWork` is not written: nothing says which book is the original until 15-05 brings a source for it. Assumption (owner absent).
+  - **Risk recorded:** a title typed on a draft copy is live at once, as the spec says every typed title is; it leaves with the copy only when that copy is withdrawn or deleted.
 
 ## Test Plan
 
@@ -49,13 +61,13 @@
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | seller field published, guarded | |
-| 2 | suggestions in the form | |
-| 3 | auto-match on title and author | |
-| 4 | linked books ranked by locale | |
-| 5 | typo by weight, short word | |
-| 6 | withdrawn with its listing | |
-| 7 | admin removal, roles, tombstone | |
-| 8 | live search | |
-| 9 | book page line, JSON-LD | |
-| 10 | browser check | |
+| 1 | seller field published, guarded | `apps/api/test/title-aliases.e2e-spec.ts::1. a seller types the other title: published at once, found on /en; a phone or the own title refused` |
+| 2 | suggestions in the form | `apps/api/test/title-aliases.e2e-spec.ts::2. the form offers the book's live titles and catalogue books by the same author` |
+| 3 | auto-match on title and author | `apps/api/test/title-aliases.e2e-spec.ts::3. a title and an author that match link two books both ways, never a title alone` |
+| 4 | linked books ranked by locale | `apps/api/test/title-aliases.e2e-spec.ts::3. a title and an author that match link two books both ways, never a title alone` |
+| 5 | typo by weight, short word | `apps/api/test/title-aliases.e2e-spec.ts::5. a typo finds a full-weight title only; a short word never outranks a better own title` |
+| 6 | withdrawn with its listing | `apps/api/test/title-aliases.e2e-spec.ts::6. a withdrawn copy takes its lone title with it; a second shop's claim keeps it` |
+| 7 | admin removal, roles, tombstone | `apps/api/test/title-aliases.e2e-spec.ts::7. the admin removes a title: no longer matched, journaled, never written again; only the admin` |
+| 8 | live search | `apps/api/test/title-aliases.e2e-spec.ts::8. the live search shows the title it matched` |
+| 9 | book page line, JSON-LD | `apps/web/__tests__/book-page.test.tsx::lists each title in the reader's words, a link to the linked book on sale, nothing to remove for a reader` |
+| 10 | browser check | browser check of 13/12 on `binah6_test` (cdt, 390 and 1440 px), noted in `tasks.md` `## Result` |

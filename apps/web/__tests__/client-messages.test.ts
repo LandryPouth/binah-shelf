@@ -79,6 +79,11 @@ describe("messages sent to the browser", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.stores)).toHaveProperty("catalogEditions", messages.catalogEditions);
   });
 
+  it("/search and a shop's « Le rayon » get the line under a card found by another title (story 15-03)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.search)).toHaveProperty("titleAlias", messages.titleAlias);
+    expect(pickMessages(messages, CLIENT_NAMESPACES.stores)).toHaveProperty("titleAlias", messages.titleAlias);
+  });
+
   it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
     const shelf = pickMessages(messages, CLIENT_NAMESPACES.shelf);
     expect(Object.keys(shelf).sort()).toEqual(["book", "search", "shelf"]);
