@@ -19,12 +19,12 @@
     "breadcrumb": "Où vous êtes",
     "books": "Livres",
     "photoAlt": "Photo de l'exemplaire, publiée par {shop}",
+    "coverAlt": "Couverture de « {title} »",
     "where": "{district}, {city}",
     "stock": "{count} en stock",
     "lastCopy": "Dernier exemplaire",
     "offers": {
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
-      "from": "dès {price}",
       "title": "Où l'acheter",
       "order": "Du moins cher au plus cher",
       "marked": "Celui que vous avez ouvert",
@@ -39,7 +39,7 @@
       "shopWords": "Le mot de la boutique",
       "edition": "Édition",
       "seeShop": "Voir la boutique",
-      "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+      "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez. La couverture de l'édition, quand une boutique l'ajoute, montre le livre, pas l'exemplaire.",
       "seeOffers": "Voir les offres",
       "seeOffer": "Voir l’offre",
       "keep": "Garder l’exemplaire de {shop}, {condition}, {price}",
@@ -112,6 +112,17 @@
         "WITHIN_48H": "Sous 48 h",
         "THREE_TO_FOUR_DAYS": "3 à 4 jours"
       }
+    },
+    "cover": {
+      "alt": "Couverture de « {title} »",
+      "credit": "Couverture : Open Library",
+      "remove": "Retirer cette couverture",
+      "removeTitle": "Retirer cette couverture ?",
+      "removeDescription": "Elle ne sera plus affichée ni recherchée de nouveau. Les exemplaires qui n'avaient qu'elle montrent la couverture dessinée.",
+      "removeCancel": "Garder",
+      "removeConfirm": "Retirer",
+      "removed": "Couverture retirée.",
+      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
     }
   },
   "nav": {
@@ -334,6 +345,7 @@
     "card": {
       "photoTag": "Photo de l’exemplaire",
       "photoAlt": "Photo d’un exemplaire",
+      "coverAlt": "Couverture de « {title} »",
       "photoChip": "Photo",
       "soldOut": "Plus en stock",
       "unavailable": "Plus disponible",
@@ -1553,6 +1565,7 @@
     "draft": "Garder en brouillon",
     "sending": "Envoi…",
     "preview": {
+      "cover": "Couverture de l'édition",
       "title": "Ce que verront les lecteurs",
       "placeholder": "Votre livre",
       "generated": "Couverture générée",
@@ -1572,11 +1585,12 @@
       "priceHigh": "500 000 F au plus.",
       "refLong": "40 caractères au plus.",
       "refHidden": "Cette référence contient un caractère invisible : retapez-la.",
-      "photoMissing": "Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.",
+      "photoMissing": "Ajoutez au moins une photo de votre exemplaire.",
       "photoGone": "Une photo n'est plus disponible : retirez-la et ajoutez-la de nouveau.",
       "photosBusy": "Attendez la fin de l'envoi des photos.",
       "photosFailed": "Une photo n'a pas été envoyée : réessayez-la ou retirez-la.",
-      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard."
+      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard.",
+      "picturesWithCover": "6 photos au plus, couverture comprise."
     },
     "formErrors": {
       "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas mettre de livre en vente.",
@@ -1627,6 +1641,18 @@
       "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
       "notApproved": "Votre boutique n'est pas validée pour l'instant."
+    },
+    "cover": {
+      "title": "Couverture de l'édition",
+      "use": "Utiliser cette couverture",
+      "alt": "Couverture de l'édition trouvée pour cet ISBN",
+      "looking": "Recherche de la couverture de l'édition…",
+      "unknown": "La couverture de l'édition n'a pas pu être cherchée pour l'instant.",
+      "retry": "Réessayer",
+      "counts": "Elle compte pour une des 6 photos.",
+      "addOwn": "Ajoutez des photos de votre exemplaire",
+      "add": "Ajouter une photo",
+      "full": "{max} photos au plus, couverture comprise."
     }
   },
   "myBooks": {
@@ -2123,6 +2149,17 @@
       "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
     }
   },
+  "orderContact": {
+    "readerButton": "Écrire à {shop} sur WhatsApp",
+    "readerHint": "Convenez du lieu de livraison ou demandez votre chemin.",
+    "readerWait": "Vous pourrez écrire à la boutique sur WhatsApp dès qu’elle aura accepté la commande.",
+    "readerDelivery": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l’heure de la livraison ?",
+    "readerPickup": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. Je passe la retirer : comment trouver la boutique ?",
+    "shopButton": "Écrire à {firstName} sur WhatsApp",
+    "shopWait": "Le numéro de {firstName} s’affiche quand vous acceptez la commande.",
+    "shopDelivery": "Bonjour {firstName}, ici {shop} pour votre commande {ref} sur Binah Shelf. Où et quand vous livrer ?",
+    "shopPickup": "Bonjour {firstName}, ici {shop} pour votre commande {ref} sur Binah Shelf. Votre commande vous attend à la boutique : {pickupAddress}."
+  },
   "checkout": {
     "steps": {
       "label": "Étapes de la commande",
@@ -2411,7 +2448,8 @@
     "closesAfterOpens": "L’heure de fermeture vient après l’ouverture, avant minuit.",
     "pauseDates": "Vérifiez les dates de la pause : elle commence aujourd’hui ou plus tard, finit après son début et dure 60 jours au plus.",
     "districtOnce": "Un quartier ne peut avoir qu’un tarif.",
-    "invalid": "Valeur invalide."
+    "invalid": "Valeur invalide.",
+    "picturesWithCover": "{max, number} photos au plus, couverture comprise."
   },
   "translation": {
     "label": "Traduit automatiquement",
@@ -2466,9 +2504,7 @@
       "landmark": "Repère : {landmark}",
       "address": "Adresse : {address}",
       "pickupAt": "Retrait : {slot}",
-      "call": "Appeler · {number}",
-      "whatsapp": "WhatsApp",
-      "phoneLater": "Son numéro s’affiche quand vous acceptez la commande."
+      "call": "Appeler · {number}"
     },
     "money": {
       "title": "L’argent",

@@ -121,6 +121,17 @@ describe("TranslationModule.forRootAsync", () => {
     expect(german!.status).toBe("skipped");
     expect(provider.textsSent).toBe(1);
   });
+
+  it("cacheOnly passes through: the memory only, the provider never called (story 12-06)", async () => {
+    const provider = new FakeTranslationProvider();
+    const service = await boot(() => ({ provider, store: new InMemoryStore(), policy: POLICY }));
+    const entry = { field: "listing.description", text: "Coins usés", sourceLang: "fr" };
+    expect((await service.localize([entry], "en", { cacheOnly: true }))[0]).toMatchObject({ value: "Coins usés", status: "original" });
+    expect(provider.textsSent).toBe(0);
+    await service.localize([entry], "en");
+    expect((await service.localize([entry], "en", { cacheOnly: true }))[0]).toMatchObject({ value: "[en] Coins usés", status: "cached" });
+    expect(provider.textsSent).toBe(1);
+  });
 });
 
 /** A stand-in for DeepL's client: what it was asked, and what it answers. */

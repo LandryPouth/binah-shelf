@@ -1,6 +1,6 @@
 "use client";
 
-import { type ToggleProps, TranslatedText } from "@binah/translation/react";
+import { isTranslated, type ToggleProps, TranslatedText } from "@binah/translation/react";
 import type { Localized } from "@binah/translation/react";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -53,5 +53,27 @@ export function ShopWords({
       {...(slot ? { textProps: { "data-slot": slot } } : {})}
       labelClassName="block text-[12.5px] text-muted"
     />
+  );
+}
+
+/**
+ * A shop's own words inside a link (story 12-06, a row of `/stores`): the text in the reader's
+ * language with « Traduit automatiquement » under it when translated, but no « Voir l'original »:
+ * a button inside a link is not allowed, and the shop's page, one tap away, has it.
+ */
+export function ShopWordsLine({ field, className }: { field: Localized; className?: string }) {
+  const t = useTranslations("translation");
+  const translated = isTranslated(field);
+  return (
+    <>
+      <span lang={(translated ? field.lang : field.sourceLang) ?? undefined} className={className}>
+        {translated ? field.value : field.original}
+      </span>
+      {translated ? (
+        <span className="block text-[12.5px] text-muted" data-slot="translation-label">
+          {t("label")}
+        </span>
+      ) : null}
+    </>
   );
 }

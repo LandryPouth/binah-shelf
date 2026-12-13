@@ -11,6 +11,7 @@ import type {
   StoreStatus,
 } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TRANSLATION_SWITCH_ID } from '../src/translation/public/index.js';
 import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: the shops and books it creates start with it and are deleted by it. */
@@ -145,6 +146,7 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
   let akwa: { slug: string; name: string };
   let pending: { slug: string };
   let empty: { slug: string; name: string };
+  let switchWas = false;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -154,6 +156,10 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
     await app.init();
     prisma = app.get(PrismaService);
     await cleanUp();
+    // Story 12-05: translation is off until the owner turns it on. The shop page below reads a
+    // tagline whose language the translator detects, so this file reads it on (put back after).
+    switchWas = (await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled;
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: true } });
 
     // Named so that the order by name is not the order of creation.
     bastos = await shop('Bastos Livres');
@@ -196,6 +202,7 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
 
   afterAll(async () => {
     await cleanUp();
+    await prisma.translationSwitch.update({ where: { id: TRANSLATION_SWITCH_ID }, data: { enabled: switchWas } });
     await app.close();
   });
 
@@ -292,7 +299,14 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         name: ango.name,
         city: 'YAOUNDE',
         district: 'Bastos',
-        tagline: 'Des classiques et des occasions.',
+        // Story 12-06: a shop's own words as a French reader reads them (the shop's language detected: French).
+        tagline: {
+          value: 'Des classiques et des occasions.',
+          original: 'Des classiques et des occasions.',
+          sourceLang: 'fr',
+          lang: 'fr',
+          status: 'same-language',
+        },
         address: 'Rue 1.839, face à la pharmacie',
         about: null,
         hours: null,
@@ -302,7 +316,21 @@ describe("public shops (story 03-05): the list and a shop's page", () => {
         inStock: 25,
         usedInStock: 6,
       });
-      for (const body of [JSON.stringify(listed), JSON.stringify(page)]) {
+      // Story 12-06: a shop's words carry their own translation `status`; checked for its keys, then
+      // read as their texts (value and original), so a store's status anywhere else still fails the scan below.
+      const LOCALIZED_KEYS = ['lang', 'original', 'sourceLang', 'status', 'value'];
+      const words = (row: Record<string, unknown>) =>
+        Object.fromEntries(
+          Object.entries(row).map(([key, value]) => {
+            if (key !== 'tagline' && key !== 'about') return [key, value];
+            if (value === null) return [key, null];
+            expect(Object.keys(value as object).sort()).toEqual(LOCALIZED_KEYS);
+            // Both texts the reader can get: the translation and the original (review 1).
+            const { value: text, original } = value as { value: string; original: string };
+            return [key, { text, original }];
+          }),
+        );
+      for (const body of [JSON.stringify(words(listed as unknown as Record<string, unknown>)), JSON.stringify(words(page))]) {
         for (const secret of [
           '+237690000123',
           `Note privée ${run}`,

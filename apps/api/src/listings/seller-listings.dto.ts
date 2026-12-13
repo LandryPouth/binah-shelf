@@ -77,7 +77,8 @@ export class ListingCopyDto {
     type: [String],
     format: 'uuid',
     maxItems: PHOTOS_MAX,
-    description: "The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07). The main photo is `mainUploadId`, else the first (story 15-02)",
+    description:
+      "The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6). The main photo is `mainUploadId`, else the first (story 15-02)",
   })
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsArray()
@@ -94,6 +95,15 @@ export class ListingCopyDto {
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsUUID('all')
   mainUploadId?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out',
+  })
+  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
+  @IsBoolean()
+  useEditionCover?: boolean;
 
   @ApiProperty({ description: 'true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
@@ -226,6 +236,15 @@ export class UpdateListingDto {
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined && value !== null)
   @IsUUID('all')
   mainUploadId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out',
+  })
+  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
+  @IsBoolean()
+  useEditionCover?: boolean;
 }
 
 export class MyListingBookDto {
@@ -286,6 +305,7 @@ export class MyListingDto {
   @ApiProperty({ type: MyListingBookDto }) book: MyListingBookDto;
   @ApiProperty({ type: MyListingEditionDto }) edition: MyListingEditionDto;
   @ApiProperty({ type: [MyListingPhotoDto], description: 'In order, the first the main one' }) photos: MyListingPhotoDto[];
+  @ApiProperty({ description: '« Utiliser cette couverture » (story 15-01): the seller keeps the edition\'s cover' }) useEditionCover: boolean;
 }
 
 export class MyListingsDto {
@@ -311,4 +331,18 @@ export class PriceRangeDto {
     description: 'The lowest and highest price of the work (every edition, story 04-07) in this condition in 3 or more other approved shops (published, in stock); null below 3 shops',
   })
   range: PriceRangeValueDto | null;
+}
+
+export const EDITION_COVER_STATUSES = ['FOUND', 'NONE', 'UNKNOWN'] as const;
+
+/** « Couverture de l'édition » (story 15-01): the cover of the ISBN typed in the form. */
+export class EditionCoverDto {
+  @ApiProperty({
+    enum: EDITION_COVER_STATUSES,
+    enumName: 'EditionCoverStatus',
+    description: 'FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later',
+  })
+  status: (typeof EDITION_COVER_STATUSES)[number];
+  @ApiProperty({ type: String, nullable: true, description: 'The cover at Cloudinary (never the source\'s own URL); null unless FOUND' })
+  url: string | null;
 }

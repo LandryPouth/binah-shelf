@@ -16,13 +16,15 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * fieldset, the shown one `aria-pressed` (a tablist would promise arrow keys and a tab panel).
  * Without photo, the generated cover. `children`: what sits on the stand. Story 15-02: the photos
  * come main photo first; one photo is shown alone (no count, no row); the row of 2 to 6 scrolls
- * sideways (`ScrollArea`) and never reserves room for photos that do not exist.
+ * sideways (`ScrollArea`) and never reserves room for photos that do not exist. `coverAlt`: the last
+ * picture is the edition's cover its seller kept (story 15-01), named so rather than as a photo.
  */
 export function CopyStand({
   title,
   author,
   photos,
   alt,
+  coverAlt,
   initial = 0,
   children,
 }: {
@@ -30,13 +32,16 @@ export function CopyStand({
   author: string;
   photos: string[];
   alt: string;
+  coverAlt?: string;
   /** The photo shown first (a thumbnail tapped on an offer's row). */
   initial?: number;
   children?: ReactNode;
 }) {
   const t = useTranslations("book.copyPhotos");
   const [shown, setShown] = useState(initial);
-  const current = photos[Math.min(shown, photos.length - 1)];
+  const shownIndex = Math.min(shown, photos.length - 1);
+  const current = photos[shownIndex];
+  const currentAlt = coverAlt && shownIndex === photos.length - 1 ? coverAlt : alt;
   return (
     <>
       <div
@@ -44,7 +49,7 @@ export function CopyStand({
         className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet"
       >
         {children}
-        <BookCover title={title} author={author} photo={current ? { src: current, alt } : undefined} className="w-[40%] desktop:w-[58%]" />
+        <BookCover title={title} author={author} photo={current ? { src: current, alt: currentAlt } : undefined} className="w-[40%] desktop:w-[58%]" />
         {photos.length > 1 ? (
           <span data-slot="photo-count" className="absolute right-4 bottom-4 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark">
             {t("count", { n: shown + 1, total: photos.length })}
@@ -80,8 +85,9 @@ export function CopyStand({
  * « L'exemplaire » on a phone (its drawer): the main photo large (story 15-02: the API sends it
  * first), then the others as thumbnails that scroll sideways (swipe); one photo alone, no strip.
  * A tapped thumbnail takes the large place (review round 1, P3); the strip keeps the others in order.
+ * `coverAlt`: the last picture is the edition's cover its seller kept (story 15-01).
  */
-export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
+export function CopyPhotoList({ photos, alt, coverAlt }: { photos: string[]; alt: string; coverAlt?: string }) {
   const t = useTranslations("book.copyPhotos");
   const [shown, setShown] = useState(0);
   const large = useRef<HTMLImageElement>(null);
@@ -95,7 +101,8 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
   }, [shown]);
   if (photos.length === 0) return null;
   const current = Math.min(shown, photos.length - 1);
-  const label = (index: number) => (photos.length > 1 ? `${alt} (${t("count", { n: index + 1, total: photos.length })})` : alt);
+  const altOf = (index: number) => (coverAlt && index === photos.length - 1 ? coverAlt : alt);
+  const label = (index: number) => (photos.length > 1 ? `${altOf(index)} (${t("count", { n: index + 1, total: photos.length })})` : altOf(index));
   const others = photos.flatMap((photo, index) => (index === current ? [] : [{ photo, index }]));
   return (
     <div className="mb-4" data-slot="copy-photo-list">
