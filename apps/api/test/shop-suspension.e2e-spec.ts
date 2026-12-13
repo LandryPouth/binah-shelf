@@ -180,7 +180,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     expect(await visible(shop, copies)).toEqual({ searched: [false, false, false], offered: [false, false, false], listed: false, storefront: 404 });
   });
 
-  it('owner writes refused while suspended; reads of his own copies and the reason stay', async () => {
+  it('owner writes refused', async () => {
     const { who, shop } = await seller('writes');
     const published = await copy(shop.id);
     const draft = await copy(shop.id, 'DRAFT');
@@ -198,8 +198,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
           .expect(403),
       ),
     ).toBe('SHOP_NOT_APPROVED');
-    // « Ma vitrine » answers as for any shop not approved: no storefront (decision of 02/12).
-    expect(code(await http().patch('/v1/seller/store').set('Cookie', who.cookie).send({ changes: { hours: 'Lun – sam · 9 h – 19 h' } }).expect(404))).toBe('NO_STORE');
+    expect(code(await http().patch('/v1/seller/store').set('Cookie', who.cookie).send({ changes: { hours: 'Lun – sam · 9 h – 19 h' } }).expect(403))).toBe('SHOP_NOT_APPROVED');
     // Nothing changed.
     expect(await prisma.listing.findMany({ where: { storeId: shop.id }, select: { id: true, status: true, quantity: true }, orderBy: { status: 'asc' } })).toEqual(
       expect.arrayContaining([
@@ -278,7 +277,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id }, select: { suspendedAt: true } })).suspendedAt).toEqual(suspendedAt);
   });
 
-  it('reader and seller get 403, signed out 401, and nothing changes', async () => {
+  it('reader and seller get 403', async () => {
     const { who: sellerAccount, shop } = await seller('roles');
     const reader = await account('reader');
     for (const who of [reader, sellerAccount]) {

@@ -67,7 +67,7 @@ const page = async () => renderWithIntl(await AdminPage());
 const lists = () => calls.filter((c) => c.method === "GET").map((c) => c.url);
 
 describe("« Toutes les boutiques » (story 10-03)", () => {
-  it("search and suspend: the rows, a search, then « Suspendre » asks a reason and toasts", async () => {
+  it("search and suspend", async () => {
     setViewport(1440);
     const user = userEvent.setup();
     await page();
@@ -105,7 +105,7 @@ describe("« Toutes les boutiques » (story 10-03)", () => {
     ]);
   });
 
-  it("reinstating on a phone: a bottom drawer, then « … est de nouveau en ligne. »", async () => {
+  it("reinstating on a phone", async () => {
     setViewport(390);
     const user = userEvent.setup();
     actionReply = () => Response.json({ id: PAGE.id, status: "APPROVED", suspendedAt: null });

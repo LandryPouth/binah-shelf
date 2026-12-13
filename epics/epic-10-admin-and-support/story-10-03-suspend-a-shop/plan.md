@@ -38,6 +38,14 @@ Validation focus:
 - **Suspension writes stay in `shops`**: `Store` is written only by `shops` (epic 03 rule); `moderation` calls `shops/public`.
 - **The reason lives in the journal only**: one place for « why », read by the seller's state through `shops/public` (`lastSuspension(storeId)`), never a free-text column on `Store`.
 - **No new visibility filter**: the suspension is proven through the existing predicates, which is the epic's riskiest assumption.
+- **Scout of `Store.status` readers (14/12)**: public reads (`approvedShop`, `inApprovedShop`, public-stores, sitemap, delivery-options) and seller writes (`ownApprovedShop` in listings, inventory, photos, delivery settings, seller orders) all ask for APPROVED: SUSPENDED is hidden and locked with no change. Readers that had to learn SUSPENDED: `forgetOwner` (a suspended shop stays suspended when its owner deletes the account, as an approved one does), the PHONE_IN_USE lookups at submission and approval, `shopWhatsApp` (an accepted order keeps the shop's WhatsApp link, spec), the storefront PATCH (403 `SHOP_NOT_APPROVED` for a suspended shop, criterion 2; still 404 `NO_STORE` for a shop never approved, decision of 02/12), the onboarding page (a SUSPENDED case pointing to `/seller`), `/seller` (SuspendedState).
+- **Two migrations**: `20261214120000_store_suspended` adds the enum value and `suspendedAt`; `20261214120100_store_suspended_phone` widens `Store_phone_approved_key` to APPROVED and SUSPENDED (a suspended shop keeps its number, so reinstating can never clash) and adds CHECK `Store_suspended_dated` (dated exactly when suspended). Two because PostgreSQL refuses a new enum value in the transaction that adds it. Rollbacks newest first; the first one rebuilds the enum without SUSPENDED (suspended shops go back to APPROVED, said in the file). Migration test `test/migrations/store-suspended.e2e-spec.ts`.
+- **`ShopSuspensionService` in `shops`, not free functions**: it needs `AuditService` injected; exported with `ShopSuspensionModule` through `shops/public`, imported by `ModerationModule` (admin routes) and `SellerModule` (`GET /v1/seller/store/suspension`). Each change locks the row `FOR UPDATE` then writes the status and one journal line; doing it again returns the same state without a line; `onceMoreIfCrossed` retries a deadlock with the book-summary triggers.
+- **List**: `GET /v1/admin/shops?q=&status=approved|suspended&cursor=&limit=`, by name then id, keyset cursor (`nextCursor`, as orders); `q` matches name or district without case or accents (`unaccent(lower())`); owner as « Prénom I. », never phone or email.
+- **AlertOverlay gains a body slot and a confirm that can keep it open** (`onConfirm` answering `false`): the reason field lives in the confirmation itself (spec), and a short reason is said under the field without closing. Tested in `packages/ui/src/components/alert-overlay.test.tsx`.
+- **`/help#contact`**: the help page's « Nous joindre » section gets `id="contact"` so « Nous contacter » lands on the contacts.
+- Assumption (owner absent): `AUDIT_KINDS` is story 10-02's and not on `develop`; the journal codes are the plain `SHOP_SUSPENDED` / `SHOP_REINSTATED` (exported from `shops/public`), and 10-02 maps them under « Modération ».
+- Assumption (owner absent): the admin may suspend their own shop; nothing in the spec forbids it and the journal names the actor.
 
 ## Security Questions (for the STRICT review)
 
@@ -63,7 +71,8 @@ Validation focus:
 | 4 | refusals | `apps/api/test/shop-suspension.e2e-spec.ts::pending shop and short reason refused` |
 | 5 | idempotent | `apps/api/test/shop-suspension.e2e-spec.ts::double suspend writes one line` |
 | 6 | non-admin refused | `apps/api/test/shop-suspension.e2e-spec.ts::reader and seller get 403` |
-| 7 | both widths | `apps/web/__tests__/admin-shops.test.tsx::search and suspend`; browser check with `cdt` at 390 px and 1440 px (outside verify) |
+| 7 | both widths | `apps/web/__tests__/admin-shops.test.tsx::search and suspend`, `…::reinstating on a phone`; browser check with `cdt` at 390 px and 1440 px, fr and en (outside verify) |
+| 8 | pause kept, « Reprendre » refused | `apps/api/test/shop-suspension.e2e-spec.ts::a paused shop suspended then reinstated is paused again; « Reprendre » is refused while suspended` |
 
 ## Commands
 

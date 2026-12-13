@@ -4414,7 +4414,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the shop is suspended (story 10-03)",
             "content": {
               "application/json": {
                 "schema": {

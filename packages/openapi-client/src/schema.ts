@@ -7475,7 +7475,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the shop is suspended (story 10-03) */
             403: {
                 headers: {
                     [name: string]: unknown;
