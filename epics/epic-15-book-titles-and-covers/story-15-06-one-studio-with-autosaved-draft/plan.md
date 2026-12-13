@@ -73,3 +73,14 @@
 - [x] P3 drafts.service.ts:113-122 — two « Ajouter un livre » tabs share one untouched draft — fix: reuse only within a few seconds, or keep the draft id per tab. — Fixed: an untouched draft is reused only within `DRAFT_REUSE_MS` (10 s: a double tap, a reload); e2e: one backdated a minute gets a new draft.
 - [x] P3 plan.md:36 — round 1 P3-3 set aside: price/year typed with letters lost on reload — fix: keep raw text (priceText/yearText) in the jsonb, flagged by draftFieldErrors. — Fixed: `priceText`, `publishedYearText`, `pagesText` kept in the draft (DTO + jsonb, never in the create body), named `isInt` by `draftFieldErrors`, read back as typed by the studio; a price in letters is INVALID_FIELDS, not PRICE. OpenAPI regenerated; e2e + web tests.
 - [x] P3 drafts-panel.tsx:44 — suppressHydrationWarning leaves stale « il y a N s » for a minute — fix: render the relative time after mount. — Fixed: written once hydrated (`useSyncExternalStore`), a blank line of the same height before; `suppressHydrationWarning` gone.
+
+### Round 3 — PASS (tests/spec; 0 P1)
+- [ ] P2 apps/web/lib/draft-autosave.ts:178-185 — offline save (maybeWritten R+1), another device saves R+1, retry gets 409 R+1 and treats it as its own: no UI refresh, the studio shows stale fields and « Publier » publishes content the seller never saw — fix: in the « own » branch still apply the server draft to the UI without toast (or decide « own » only when the conflict draft holds every field of the lost patch); test: offline save → other revision → retry → UI shows the other device's field
+- [ ] P2 criterion 15 for round-2 changes not browser-checked — leave dialog (Rester / Quitter quand même) and keepalive PATCH on a real Next soft navigation, at 390 and 1440 px
+- [ ] P3 apps/api/src/listings/drafts/drafts.controller.ts:61-68 — `POST listings/:id/draft` lacks `@PerUserLimit('perUserListing')` (spec: creating a draft counts) — fix + e2e
+- [ ] P3 draft-autosave.ts:67-71 + listing-studio.tsx:147 — « Enregistré » shown during the 800 ms debounce; offline leave within it is not guarded — fix: show « Enregistrement… » as soon as a change is pending, or guard on `dirty && !navigator.onLine`
+- [ ] P3 apps/web/components/copy-fields.tsx:85-97 — price input has no maxLength (paste > STORED_TEXT_MAX → stuck 400) — fix: maxLength ~32
+- [ ] P3 apps/api/test/drafts.e2e-spec.ts:207-211 — assert publish answers 409 DRAFT_INCOMPLETE with priceText/publishedYearText invalid (new copy and change)
+- [ ] P3 save-indicator.tsx:25 — `<output>` live region re-announces « il y a N s » every 5 s — fix: keep the relative time outside the live region
+- [ ] P3 tasks.md `## Result` — stale « Remaining risks » (raw typed numbers, suppressHydrationWarning) — fix: update
+- [ ] P3 drafts.service.ts:316 (low confidence) — `bookChanged` compares with current catalogue values, not the draft's opening snapshot — fix: compare against a snapshot taken when the draft opens, or record why harmless
