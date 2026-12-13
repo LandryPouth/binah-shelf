@@ -19,6 +19,13 @@
 - **Sure means two precise editions.** A missed link costs nothing; a wrong one shows a wrong title to every reader. So a label alone writes nothing.
 - **No new alias table or source value.** 15-03 already has `OPEN_LIBRARY`, `WIKIDATA` and their weight.
 - **The admin only removes**, from the book page (15-03). The tombstone binds this job too.
+- **Assumption (owner absent): `UNKNOWN` with no date is the queue.** The spec's three states stay the only ones: a seller's create or edit sets `UNKNOWN`/`NULL` on an edition with an ISBN and no state yet (`queueTitleLinks`, end of `resolveBook`, same transaction); existing editions stay `NULL`, so nothing is backfilled (out of scope). CHECKs: a state needs an ISBN, `FOUND`/`NONE` need a date. When an ISBN is moved away from an edition (04-07's `byIsbn`), its state goes with it, so the next ISBN is looked up afresh.
+- **Assumption (owner absent): the budget is 15 a minute, not 20.** 15-01 lowered the process budget to 15 (under Open Library's 100 per 5 minutes per IP); this story shares that one object (moved to `common/open-library/`, with the identity), one lookup per HTTP request (up to 3 per edition). The job takes 5 editions every 2 minutes, half the budget at most, the sellers' covers keep the rest.
+- **Assumption (owner absent): sure = same work.** Open Library's `translation_of` is a label (no edition behind it) and is never enough alone; an edition of the same work with its own key, one known language, a title and its own ISBN-13 is. Wikidata: an edition item of the same work (P629/P747) with exactly one P407 (as P218 ISO code) and one P1476. The book's language is the catalogue's, else the looked-up edition's own.
+- **Wikidata by ISBN: every hyphenation.** P212 is stored hyphenated and the split needs the ISBN agency's ranges; the query asks the 28 possible splits at once (`VALUES`), digits and hyphens only.
+- **Kind.** The first title of a language is `TRANSLATION`, a further one (already on the book, or written earlier in the run) `VARIANT` (spec edge case). Same title from both sources: 15-03's unique row keeps the first (Open Library is asked first).
+- **Status.** Any source unavailable → `UNKNOWN` (dated, retried next run); else `FOUND` if a title was created or kept, else `NONE` (a tombstoned or guard-refused title counts as none).
+- **No network in tests.** Real adapters get a played `fetch` in the e2e; `createTitleLinkSources` gives `noNetwork` under `NODE_ENV=test` (its own: `common/images`' one may not be imported from catalog).
 
 ## Test Plan
 
@@ -31,11 +38,11 @@
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | Open Library sure link published | |
-| 2 | Wikidata sure link published | |
-| 3 | unsure answers write nothing | |
-| 4 | contact unset, budget, retry dates | |
-| 5 | tombstone respected | |
-| 6 | catalogue match after the job | |
-| 7 | no outbound call in the request | |
-| 8 | 14-02 guard on found titles | |
+| 1 | Open Library sure link published | apps/api/test/title-links.e2e-spec.ts::1. a sure Open Library link: « Houseboy » published at once, found on /fr with the line, the edition FOUND and never asked again |
+| 2 | Wikidata sure link published | apps/api/test/title-links.e2e-spec.ts::2. a Wikidata edition item with P407 and P1476: the alias with source WIKIDATA and the item's QID |
+| 3 | unsure answers write nothing | apps/api/test/title-links.e2e-spec.ts::3. a work label alone, an edition with no language or no title, or one in the book's own language: nothing written, NONE |
+| 4 | contact unset, budget, retry dates | apps/api/test/title-links.e2e-spec.ts::4. no contact: no request leaves; budget spent: UNKNOWN, looked up at the next run; NONE 29 days ago not again, 31 days ago again |
+| 5 | tombstone respected | apps/api/test/title-links.e2e-spec.ts::5. a title the admin removed (15-03) is not written again from another edition of the book |
+| 6 | catalogue match after the job | apps/api/test/title-links.e2e-spec.ts::6. the alias links a catalogue book of the same author both ways, never one by another author |
+| 7 | no outbound call in the request | apps/api/test/title-links.e2e-spec.ts::7. a seller's copy with an ISBN-13: no outbound call in the request, the edition queued; one with no ISBN is never queued |
+| 8 | 14-02 guard on found titles | apps/api/test/title-links.e2e-spec.ts::8. a title carrying a phone number or a link is not written (14-02 guard), the edition NONE |
