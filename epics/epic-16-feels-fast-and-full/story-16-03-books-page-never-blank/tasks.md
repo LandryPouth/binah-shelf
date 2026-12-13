@@ -1,6 +1,6 @@
 # Tasks — Story 16-03
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -17,7 +17,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
 - [x] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
@@ -33,3 +33,4 @@
 - Merge follow-up: `test/search.e2e-spec.ts`'s ISBN card (15-01) now carries 15-03's `matchedAlias: null` — the first verify failed only on it.
 - Browser check (binah14_browser = dev copy migrated by this branch, existing data, no account used: the page is public), `/fr/search` and `/en/search` at 390 and 1440 px: recent-search shelves « Pour « Mongo Beti » », « Pour « Oyono » », none for a search without results, then « Les plus demandés » (12, two rows of 6 on desktop) and the 7 rayon shelves; « Tout voir → » to `?q=` and `?rayon=`; short rows close with the « Tout voir » tile at one cover's size; sideways scroll on the phone; « Effacer » removes the recent shelves; no horizontal page overflow and no console error after the fixes. Found and fixed during the check: the badge covered the generated cover's title (now lifted on the cover's top edge); a card's `sr-only` badge text escaped the scrolled row and widened the page by 174 px (items are now `relative`); the recent shelves' copy was missing on the client (they now get the search's client messages).
 - The dev data only shows « Nouveau » (every copy is under 14 days old, and no book has 2 paid buyers yet): « Très demandé » and « Dans N boutiques » are proven by the tests, not seen in the browser.
+- Rollback: revert the merge; the index migration has its reverse, `apps/api/prisma/rollbacks/20261213140000_order_status_paid_at_index.down.sql` (lossless, an index only). The rest is code and messages, no data.
