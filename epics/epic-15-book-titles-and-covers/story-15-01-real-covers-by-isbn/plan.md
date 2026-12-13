@@ -87,3 +87,20 @@
 | 7 | book page, attribution | `apps/api/test/edition-covers.e2e-spec.ts::criterion 7: the book page shows each offer’s photos then its kept cover, and the cover in its header and Open Graph image, credited to Open Library`; `apps/web/__tests__/book-page.test.tsx::the header shows the cover, credited « Couverture : Open Library » to openlibrary.org; the offers keep their own photos first`; `apps/web/__tests__/seo-metadata.test.ts::the edition's cover, when the page shows one, is the Open Graph image (story 15-01)` |
 | 8 | admin removal | `apps/api/test/edition-covers.e2e-spec.ts::criterion 8: the admin removes a cover: REMOVED, its copy destroyed, never looked up again, journaled with the admin`; `apps/api/test/edition-covers.e2e-spec.ts::criterion 5: a card shows the edition cover first (another edition’s if the cheapest has none), else the cheapest copy’s photo, else none: search, no-word search, live search, home` (the card falls back on the photo); `apps/web/__tests__/book-page.test.tsx::an admin removes it after confirming: DELETE /v1/admin/editions/{id}/cover` |
 | 9 | browser check | see `tasks.md` Result |
+
+## Review findings
+
+### Round 1 — PASS (lookup safety, abuse, rules, spec; 0 P1)
+- [ ] P2 open-library-covers.ts:44 + edition-covers.service.ts:71-73 — an Open Library 403 (rate limit, 100/5 min/IP) is stored as NONE for 30 days — fix: 403 from covers.openlibrary.org → CoverSourceUnavailable (UNKNOWN, nothing stored); 403/404 from archive.org stay NONE; budget lowered to ~15/min and the multi-process risk noted in docs/product/data-sources.md
+- [ ] P2 seller-editions.controller.ts (~l.39) — no per-account limit on GET /v1/seller/editions/cover (one seller drains the global budget, fills EditionCover and Cloudinary) — fix: `perUserCoverLookup` (~10/min) in common/throttler/per-user-limits.ts + @PerUserLimit on the route + e2e
+- [ ] P2 .dependency-cruiser.cjs:233 — `images-via-listings-only` exempted for catalog/covers after a red verify, without a DOGFOODING row (RULES.md:145) — fix (gate kept whole, preferred): lookup in catalog/covers, Cloudinary copy and destroy behind listings, exemption reverted; otherwise DOGFOODING row + lint-deps test "catalog outside covers → common/images fails"
+- [ ] P2 listing-card.tsx:91-97, offer-row.tsx:80, copy-photos.tsx:53,81, offers.photosNote — the false « Photo de l'exemplaire » label stays on a kept edition cover — fix: carry photoIsCover / isCover in the DTOs (search copy item, ListingCopyDto, book-page offer), hide the tag, alt « Couverture de « titre » »
+- [ ] P2 edition-covers.service.ts:140-165 — the takedown answers 204 even when Cloudinary destroy fails, and loses publicId — fix: publicId in the audit `before` and the log; 503 + destroy kept to retry rather than a false success
+- [ ] P3 open-library-covers.ts:51 — redirect: 'follow' blind — fix: follow by hand, check each hop; upload the bytes already read rather than having Cloudinary re-download the URL
+- [ ] P3 open-library-covers.ts:73-81 — arrayBuffer() with no streaming cap — fix: read the stream, stop at 5 MB
+- [ ] P3 8 s timeout not end to end (+10 s Cloudinary) — fix: one shared deadline
+- [ ] P3 copy stuck at 7 pictures (useEditionCover + 6 photos, cover found later) — fix: count the cover only when it is FOUND at write time and only when the total grows, or store useEditionCover only when FOUND
+- [ ] P3 cover-credit.tsx:45 + credit link — tap targets ~20/17 px — fix: ~24 px (py-1)
+- [ ] P3 edition-cover.tsx — UNKNOWN never retried in the form — fix: a « Réessayer » button
+- [ ] P3 orders after a takedown: destroyed Cloudinary URL in order history — fix: fall back to the generated cover when the URL is a removed cover (or note it as a deliberate compromise)
+- [ ] P3 OPEN_LIBRARY_CONTACT: the owner's email in apps/api/.env.example — fix: generic placeholder in .env.example; the real address only in the untracked .env (the spec can keep naming the variable without the address)
