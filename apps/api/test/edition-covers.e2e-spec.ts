@@ -348,6 +348,111 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect(await prisma.listingPhoto.count({ where: { listingId: five.id } })).toBe(5);
   });
 
+  /** A seller's photo URL, as the API writes it (story 04-03). */
+  const sellerPhoto = (name: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1796411361/${FOLDER}/listings/${name}`;
+  /** A FOUND cover kept for `isbn` (as a lookup leaves it). */
+  const foundCover = (isbn: string) =>
+    prisma.editionCover.create({ data: { isbn, status: 'FOUND', source: 'OPEN_LIBRARY', sourceId: '42', url: coverUrl(isbn), publicId: `${FOLDER}/covers/${isbn}`, width: 600, height: 900, checkedAt: new Date() } });
+  /** A published copy in stock of `book`'s edition `editionId`, at `priceXaf`, with `photoUrl`. */
+  const onSale = (me: Seller, book: { id: string }, editionId: string, priceXaf: number, photoUrl: string | null, useEditionCover = false) =>
+    prisma.listing.create({
+      data: { bookId: book.id, editionId, storeId: me.store.id, priceXaf, condition: 'GOOD', quantity: 1, status: 'PUBLISHED', publishedAt: new Date(), photoUrl, useEditionCover },
+    });
+  /** A word no other book has, letters only (the search's words). */
+  const word = () => `Zorglaph${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')}`;
+
+  it('criterion 5: a card shows the edition cover first (another edition’s if the cheapest has none), else the cheapest copy’s photo, else none: search, no-word search, live search, home', async () => {
+    const me = await seller('cartes');
+    const key = word();
+    const lang = 'zu';
+    const make = async (label: string) => {
+      const book = await createWork(prisma, { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, title: `${key} ${label}`, author: 'Auteur Témoin', language: lang }, { isbn: newIsbn() });
+      return book;
+    };
+    // The cheapest copy has a photo, its edition a cover: the cover.
+    const covered = await make('couverte');
+    const coveredIsbn = (await prisma.bookEdition.findUniqueOrThrow({ where: { id: covered.editionId } })).isbn!;
+    await foundCover(coveredIsbn);
+    await onSale(me, covered, covered.editionId, 1500, sellerPhoto('couverte'));
+    // Two editions: the cheapest copy's has none, the other's has one: that cover; « dès » stays the cheapest.
+    const twoEditions = await make('deux');
+    const other = await prisma.bookEdition.create({ data: { bookId: twoEditions.id, isbn: newIsbn() } });
+    await foundCover(other.isbn!);
+    await onSale(me, twoEditions, twoEditions.editionId, 1000, sellerPhoto('deux'));
+    await onSale(me, twoEditions, other.id, 4000, sellerPhoto('deux-autre'));
+    // No cover: the cheapest copy's photo.
+    const photo = await make('photo');
+    await onSale(me, photo, photo.editionId, 2000, sellerPhoto('photo'));
+    await onSale(me, photo, photo.editionId, 3000, sellerPhoto('photo-chere'));
+    // Neither: none (the generated cover).
+    const bare = await make('nue');
+    await onSale(me, bare, bare.editionId, 2500, null);
+
+    const expected = {
+      [covered.slug]: coverUrl(coveredIsbn),
+      [twoEditions.slug]: coverUrl(other.isbn!),
+      [photo.slug]: sellerPhoto('photo'),
+      [bare.slug]: null,
+    };
+    const pictures = (items: Array<{ slug: string; photoUrl: string | null }>) =>
+      Object.fromEntries(items.filter((i) => i.slug in expected).map((i) => [i.slug, i.photoUrl]));
+    const search = (query: Record<string, unknown>) => http().get('/v1/search').query(query).expect(200);
+    // The search with words.
+    expect(pictures((await search({ q: key })).body.items)).toEqual(expected);
+    // The no-word search (the stock summary), without and with a condition (its per-offer rows).
+    expect(pictures((await search({ language: lang })).body.items)).toEqual(expected);
+    expect(pictures((await search({ language: lang, condition: 'GOOD' })).body.items)).toEqual(expected);
+    // The live search.
+    expect(pictures((await http().get('/v1/search/suggest').query({ q: key }).expect(200)).body.items)).toEqual(expected);
+    // The home's arrivals (the newest books: these four).
+    expect(pictures((await http().get('/v1/home').expect(200)).body.arrivals.items)).toEqual(expected);
+    // « dès » stays the cheapest copy's.
+    expect((await search({ q: key })).body.items.find((i: { slug: string }) => i.slug === twoEditions.slug).minPriceXaf).toBe(1000);
+
+    // Criterion 8: the admin removes the cover: the card falls back on the photo.
+    const admin = await account('admin-cartes', 'ADMIN');
+    await http().delete(`/v1/admin/editions/${covered.editionId}/cover`).set('Cookie', admin.cookie).expect(204);
+    expect(pictures((await search({ q: key })).body.items)[covered.slug]).toBe(sellerPhoto('couverte'));
+    expect(pictures((await search({ language: lang })).body.items)[covered.slug]).toBe(sellerPhoto('couverte'));
+  });
+
+  it('criterion 7: the book page shows each offer’s photos then its kept cover, and the cover in its header and Open Graph image, credited to Open Library', async () => {
+    const me = await seller('page');
+    const book = await work('page', newIsbn());
+    const isbn = (await prisma.bookEdition.findUniqueOrThrow({ where: { id: book.editionId } })).isbn!;
+    await foundCover(isbn);
+    // The cheapest: kept cover alone. Then: 2 photos and the kept cover. Then: a photo, the cover not kept.
+    const alone = await onSale(me, book, book.editionId, 1000, null, true);
+    const two = await onSale(me, book, book.editionId, 2000, sellerPhoto('p1'), true);
+    for (const [position, name] of ['p1', 'p2'].entries()) {
+      const upload = await prisma.photoUpload.create({ data: { storeId: me.store.id, publicId: `${FOLDER}/listings/${name}-${randomUUID()}` } });
+      await prisma.listingPhoto.create({ data: { listingId: two.id, uploadId: upload.id, position, url: sellerPhoto(name) } });
+    }
+    const notKept = await onSale(me, book, book.editionId, 3000, sellerPhoto('p3'));
+
+    const page = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
+    const photosOf = (id: string) => page.offers.find((o: { listingId: string }) => o.listingId === id).photos;
+    expect(photosOf(alone.id)).toEqual([coverUrl(isbn)]);
+    expect(photosOf(two.id)).toEqual([sellerPhoto('p1'), sellerPhoto('p2'), coverUrl(isbn)]);
+    expect(photosOf(notKept.id)).toEqual([sellerPhoto('p3')]);
+    expect(page.picture).toBe(coverUrl(isbn));
+    expect(page.coverCredit).toEqual({ editionId: book.editionId, openLibraryUrl: `https://openlibrary.org/isbn/${isbn}` });
+
+    // Removed: no credit, the header shows the cheapest offer's main photo (here none: the generated cover).
+    const admin = await account('admin-page', 'ADMIN');
+    await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', admin.cookie).expect(204);
+    const after = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
+    expect(after.coverCredit).toBeNull();
+    expect(after.picture).toBeNull();
+    expect(after.offers.find((o: { listingId: string }) => o.listingId === alone.id).photos).toEqual([]);
+    expect(after.offers.find((o: { listingId: string }) => o.listingId === two.id).photos).toEqual([sellerPhoto('p1'), sellerPhoto('p2')]);
+    // A book with no cover: the cheapest offer's photo, no credit.
+    const plain = await work('page-sans', newIsbn());
+    await onSale(me, plain, plain.editionId, 1500, sellerPhoto('plain'));
+    const plainPage = (await http().get(`/v1/books/${plain.slug}`).expect(200)).body;
+    expect(plainPage).toMatchObject({ picture: sellerPhoto('plain'), coverCredit: null });
+  });
+
   it('criterion 8: the admin removes a cover: REMOVED, its copy destroyed, never looked up again, journaled with the admin', async () => {
     const me = await seller('retrait');
     const isbn = newIsbn();

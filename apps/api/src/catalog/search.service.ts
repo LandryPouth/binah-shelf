@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conditionMask, enumBit, enumPosition, keptBooks, keptOffers, pageOffers, pageSummaries, shopsOfOffers, stockGroups } from './book-stock-summary.js';
-import { copyDetails, cte, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { cardPicture, copyDetails, countedCopiesOf, cte, editionCovers, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
 import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
@@ -254,9 +254,9 @@ ${withFacets ? Prisma.sql`book_store AS (
 
 /**
  * The books of the CTE `page` (from `books`) as cards, in the page order, as one JSON array
- * (`[]` when empty). The photo is the main one of the book's cheapest copy among `copies` (then
- * the oldest, then by id), so the picture and the « dès » price are the same copy's: only the
- * page's books are read for it.
+ * (`[]` when empty). The picture is `cardPicture` (story 15-01): the edition cover of the book's
+ * cheapest copy among `copies` that has one (`page_covers`), else the own picture of its cheapest
+ * copy (then the oldest, then by id): only the page's books are read for it.
  */
 function pageItems(sort: SearchSort): Prisma.Sql {
   return Prisma.sql`COALESCE((
@@ -264,13 +264,14 @@ function pageItems(sort: SearchSort): Prisma.Sql {
                 'bookId', p."bookId", 'rank', p."rank", 'score', p."score",
                 'minPriceXaf', p."minPriceXaf", 'shopsCount', ps."shopsCount",
                 'newestMs', (extract(epoch FROM p."newestAt") * 1000)::bigint,
-                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', d."photoUrl")
+                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', ${cardPicture('ec', 'd')})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
             JOIN page_shops ps ON ps."bookId" = p."bookId"
             LEFT JOIN cover cv ON cv."bookId" = p."bookId"
             LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
+            LEFT JOIN page_covers ec ON ec."bookId" = p."bookId"
           ), '[]'::json)`;
 }
 
@@ -298,6 +299,7 @@ function pageCtes(kept: Prisma.Sql, size: number): Prisma.Sql {
           LIMIT ${size}
         ),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_copies'))}),
         page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_copies GROUP BY "bookId")`;
 }
 
@@ -533,6 +535,10 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
   const onCondition = conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.sql`"condition" = ANY(${conditions}::"BookCondition"[])`;
   const onCity = city === null ? Prisma.sql`TRUE` : Prisma.sql`"city" = ${city}::"City"`;
   const keptOffer = Prisma.sql`${onBook} AND ${onCondition} AND ${onCity}`;
+  // The same condition and city read from a copy (`l`) and its shop (`s`): the page's counted
+  // copies, for their edition covers (story 15-01). The rayon and language are the book's own.
+  const keptCopy = Prisma.sql`${conditions.length === 0 ? Prisma.sql`TRUE` : Prisma.sql`l."condition" = ANY(${conditions}::"BookCondition"[])`}
+    AND ${city === null ? Prisma.sql`TRUE` : Prisma.sql`s."city" = ${city}::"City"`}`;
   const newestAt = sort === 'newest' ? Prisma.sql`"newestAt"` : Prisma.sql`NULL::timestamp(3)`;
   const byStore = Prisma.sql`by_store AS (${shopsOfOffers(keptOffer, conditions.length === 0 ? null : conditions, CONDITIONS)})`;
   const shops = Prisma.sql`(SELECT count(*) FILTER (WHERE "kept") FROM by_store)::int`;
@@ -550,6 +556,8 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
       page: Prisma.sql`page_summaries AS MATERIALIZED (${pageSummaries()}),
         cover AS (SELECT "bookId", "listingId" FROM page_summaries),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_counted AS (${countedCopiesOf(cte('page_summaries'))}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'))}),
         page_shops AS (SELECT "bookId", "shopsCount" FROM page_summaries)`,
       shops,
       facets: { groups: groups(Prisma.sql`TRUE`, Prisma.sql`"conditionBits"`, Prisma.sql`"cityBits"`, true) },
@@ -583,6 +591,8 @@ function summaryPath(filters: SearchFilters, sort: SearchSort): Path {
           LIMIT ${SEARCH_PAGE_SIZE + 1}
         ),
         cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+        page_counted AS (${countedCopiesOf(cte('page'), keptCopy)}),
+        page_covers AS MATERIALIZED (${editionCovers(cte('page_counted'))}),
         page_shops AS (SELECT "bookId", count(DISTINCT "storeId")::int AS "shopsCount" FROM page_offers GROUP BY "bookId")`,
     shops,
     facets: {

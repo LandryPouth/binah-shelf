@@ -26,6 +26,8 @@ const page: BookPage = {
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [
     {
       listingId: "8b0c7d7e-1c1f-4f63-9a43-1f0f3a4b5c6d",

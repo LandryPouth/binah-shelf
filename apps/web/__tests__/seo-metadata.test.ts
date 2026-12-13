@@ -43,6 +43,8 @@ const BOOK: BookPage = {
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [offer(12000, [PHOTO]), offer(14500)],
   shopsCount: 2,
   minPriceXaf: 12000,

@@ -95,6 +95,8 @@ const book: BookPageData = {
   format: "BROCHE",
   pages: 240,
   summary: "Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.",
+  picture: null,
+  coverCredit: null,
   offers: [FEUILLETS, ESSOS, PAGE],
   shopsCount: 3,
   minPriceXaf: 3800,

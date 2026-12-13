@@ -136,6 +136,62 @@ export function countsByCity(counts: CteName): Prisma.Sql {
      GROUP BY s."city"`;
 }
 
+/**
+ * The cover of a copy's edition when its seller kept it (« Utiliser cette couverture », story
+ * 15-01) and it is FOUND: rule 2.2 of a copy's own picture. Read from `l` (Listing). A removed
+ * cover (`REMOVED`) is none: the copy then shows the generated cover until its seller adds a photo.
+ */
+const KEPT_COVER = Prisma.sql`(SELECT ec."url" FROM "BookEdition" e
+      JOIN "EditionCover" ec ON ec."isbn" = e."isbn" AND ec."status" = 'FOUND'::"CoverStatus"
+      WHERE e."id" = l."editionId" AND l."useEditionCover")`;
+
+/**
+ * A copy's own picture (story 15-01, rule 2): its main photo (rule P4), else its edition's cover
+ * when its seller kept it, else null (the web draws a cover). Read from `l` (Listing), as `photoUrl`.
+ */
+const COPY_PICTURE = Prisma.sql`COALESCE(l."photoUrl", ${KEPT_COVER}) AS "photoUrl"`;
+
+/**
+ * Each book's edition cover for its card (story 15-01, rules 1.1 and 1.2): among the counted
+ * copies of the CTE `copies` (`listingId`, `bookId`, `priceXaf`, `createdAt`), the FOUND cover of
+ * the cheapest copy's edition that has one (then the oldest, then by id), whether its seller kept
+ * it or not: `bookId`, `url`. A book none of whose counted copies' editions has one is absent.
+ * The caller restricts `copies` to the books it shows.
+ */
+export function editionCovers(copies: CteName): Prisma.Sql {
+  return Prisma.sql`
+    SELECT DISTINCT ON (c."bookId") c."bookId", ec."url"
+    FROM ${copies} c
+    JOIN "Listing" l ON l."id" = c."listingId"
+    JOIN "BookEdition" e ON e."id" = l."editionId"
+    JOIN "EditionCover" ec ON ec."isbn" = e."isbn" AND ec."status" = 'FOUND'::"CoverStatus"
+    ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"`;
+}
+
+/**
+ * A book card's picture (story 15-01, rule 1, the one place it is written): the edition cover
+ * (`editionCovers`, read under `covers`), else the cheapest counted copy's own picture
+ * (`copyDetails`, read under `details`), else null: the web draws a cover.
+ */
+export function cardPicture(covers: string, details: string): Prisma.Sql {
+  if (!/^[a-z_]+$/.test(covers) || !/^[a-z_]+$/.test(details)) throw new Error('Not an alias');
+  return Prisma.raw(`COALESCE(${covers}."url", ${details}."photoUrl")`);
+}
+
+/**
+ * The counted copies of the books of the CTE `books` (`bookId`): in stock (rule P3) in an
+ * approved shop, passing `kept` (read from `l`, Listing, and `s`, Store: the search's condition and
+ * city), narrow: `listingId`, `bookId`, `priceXaf`, `createdAt`. For the cards of the searches read
+ * from the stock summary (story 05-06), which keeps no edition: their page's covers (`editionCovers`).
+ */
+export function countedCopiesOf(books: CteName, kept: Prisma.Sql = Prisma.sql`TRUE`): Prisma.Sql {
+  return Prisma.sql`
+    SELECT l."id" AS "listingId", l."bookId", l."priceXaf", l."createdAt"
+    FROM "Listing" l
+    JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
+    WHERE l."bookId" IN (SELECT "bookId" FROM ${books}) AND ${IN_STOCK} AND ${kept}`;
+}
+
 /** What `copyDetails` answers for each copy, under these column names. */
 export type CopyDetails = {
   listingId: string;
@@ -152,7 +208,7 @@ export type CopyDetails = {
  */
 export function copyDetails(copies: CteName): Prisma.Sql {
   return Prisma.sql`
-    SELECT c."listingId", l."condition", l."photoUrl", ${STORE_COLUMNS}
+    SELECT c."listingId", l."condition", ${COPY_PICTURE}, ${STORE_COLUMNS}
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId" AND ${PUBLISHED}
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}`;
@@ -169,7 +225,7 @@ export type InStockCopy = CopyDetails & { bookId: string; createdAt: Date; price
 export function inStockCopyDetails(): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."bookId", l."createdAt", l."priceXaf",
-           l."condition", l."photoUrl", ${STORE_COLUMNS}
+           l."condition", ${COPY_PICTURE}, ${STORE_COLUMNS}
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId"
     WHERE ${IN_STOCK} AND ${inApprovedShop(Prisma.sql`l."storeId"`)}`;
@@ -244,7 +300,7 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
-    SELECT c."listingId", l."bookId", l."priceXaf", l."condition", l."photoUrl",
+    SELECT c."listingId", l."bookId", l."priceXaf", l."condition", ${COPY_PICTURE},
            (${IN_STOCK} AND ${approvedShop()}) AS "inStock",
            (l."status" = 'WITHDRAWN'::"ListingStatus") AS "withdrawn",
            CASE WHEN ${approvedShop()} THEN s."slug" END AS "storeSlug",
@@ -267,6 +323,8 @@ export type BookOffer = CopyDetails & {
   /** The language the description is written in (story 12-04); null: unknown (written before). */
   descriptionLang: 'fr' | 'en' | null;
   createdAt: Date;
+  /** Its edition's FOUND cover when its seller kept it (story 15-01), shown after its own photos; null otherwise. */
+  keptCoverUrl: string | null;
 };
 
 /**
@@ -278,8 +336,9 @@ export type BookOffer = CopyDetails & {
  */
 export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", l."photoUrl",
-           l."description", l."descriptionLang"::text AS "descriptionLang", l."createdAt", ${STORE_COLUMNS}, s."city"::text AS "city"
+    SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", ${COPY_PICTURE},
+           l."description", l."descriptionLang"::text AS "descriptionLang", l."createdAt", ${KEPT_COVER} AS "keptCoverUrl",
+           ${STORE_COLUMNS}, s."city"::text AS "city"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
     WHERE l."bookId" = ${bookId}::uuid AND ${IN_STOCK}
@@ -360,7 +419,7 @@ export function copyFacts(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."storeId", l."priceXaf", GREATEST(${AVAILABLE}, 0)::int AS "available",
            (${PUBLISHED} AND ${approvedShop()}) AS "public",
-           l."condition"::text AS "condition", l."photoUrl", b."title", b."author",
+           l."condition"::text AS "condition", ${COPY_PICTURE}, b."title", b."author",
            e."publisher", e."format"::text AS "format", e."publishedYear", e."isbn",
            s."slug" AS "storeSlug", s."name" AS "storeName", s."district" AS "storeDistrict",
            s."city"::text AS "storeCity"

@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { copyDetails, cte, inStockCopyRows } from './in-stock-copies.js';
+import { cardPicture, copyDetails, cte, editionCovers, inStockCopyRows } from './in-stock-copies.js';
 
 /**
  * A book card as the home and the book page's rail read it (story 04-10, décidé par le
@@ -21,10 +21,10 @@ export type BookCardRow = {
 /**
  * The books in stock as cards, the newest copy first (then by book id: the order is total), at
  * most `limit`; `where` keeps books by their `Book` row (`b`), `TRUE` for all. Each book once:
- * its distinct shops, its lowest price, and the main photo of its cheapest copy (then the
- * oldest, then by id), so the picture and the « dès » price are the same copy's. The grouping
- * reads narrow copy rows (shop ids, no shop details: review P3-3); the photo is read for the
- * kept books' cover copies only. Every value is a bound parameter.
+ * its distinct shops, its lowest price, and its picture (`cardPicture`, story 15-01): the edition
+ * cover of its cheapest copy that has one, else the own picture of its cheapest copy (then the
+ * oldest, then by id). The grouping reads narrow copy rows (shop ids, no shop details: review
+ * P3-3); the pictures are read for the kept books only. Every value is a bound parameter.
  */
 export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
   return Prisma.sql`
@@ -44,11 +44,14 @@ export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
       ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"
     ),
     -- Read once: joined inline, a plan without statistics (a fresh database) reads it per book.
-    cover_details AS MATERIALIZED (${copyDetails(cte('cover'))})
-    SELECT k."bookId", b."slug", b."title", b."author", d."photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
+    cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
+    kept_copies AS (SELECT c.* FROM stock c WHERE c."bookId" IN (SELECT "bookId" FROM kept)),
+    edition_covers AS MATERIALIZED (${editionCovers(cte('kept_copies'))})
+    SELECT k."bookId", b."slug", b."title", b."author", ${cardPicture('ec', 'd')} AS "photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
     FROM kept k
     JOIN "Book" b ON b."id" = k."bookId"
     LEFT JOIN cover cv ON cv."bookId" = k."bookId"
     LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
+    LEFT JOIN edition_covers ec ON ec."bookId" = k."bookId"
     ORDER BY k."newestAt" DESC, k."bookId" DESC`;
 }

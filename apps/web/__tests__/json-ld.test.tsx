@@ -30,6 +30,8 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [offer(1, 12000, ["https://res.cloudinary.com/binah/image/upload/v1/a.jpg"]), offer(2, 14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
