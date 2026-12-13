@@ -286,7 +286,7 @@ describe('GET /v1/search', () => {
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000 };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, matchedAlias: null };
 
       // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
       for (const q of ['978-2-7087-0999-9', '9782708708886'])
