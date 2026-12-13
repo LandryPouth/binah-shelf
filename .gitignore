@@ -1,6 +1,7 @@
 node_modules/
 .next/
 dist/
+dist-e2e/
 coverage/
 .turbo/
 *.tsbuildinfo
@@ -15,3 +16,9 @@ coverage/
 .claude/settings.local.json
 apps/api/src/generated/
 next-env.d.ts
+
+# Browser journeys (story 14-07): reports, traces and signed-in states stay local.
+playwright-report/
+test-results/
+blob-report/
+packages/e2e-tests/.auth/
