@@ -4,6 +4,9 @@ import { BooksService } from './books.service.js';
 import { CatalogCopiesService } from './catalog-copies.service.js';
 import { HomeController } from './home.controller.js';
 import { HomeService } from './home.service.js';
+import { DiscoverController } from './discover.controller.js';
+import { DiscoverService } from './discover.service.js';
+import { RecentSales } from './recent-sales.js';
 import { SearchController } from './search.controller.js';
 import { SearchService } from './search.service.js';
 import { SellerEditionsService } from './seller-editions.service.js';
@@ -23,7 +26,7 @@ import { ContentTranslationModule } from '../translation/public/index.js';
   // The shops' stock for the public shop pages (story 03-05), provided to every module.
   // A copy's description in the reader's language on the book page (story 12-04).
   imports: [ShopStockModule, ContentTranslationModule],
-  controllers: [BooksController, SearchController, HomeController, SitemapBooksController],
+  controllers: [BooksController, SearchController, HomeController, DiscoverController, SitemapBooksController],
   providers: [
     BooksService,
     SearchService,
@@ -31,8 +34,11 @@ import { ContentTranslationModule } from '../translation/public/index.js';
     CatalogCopiesService,
     SellerEditionsService,
     SitemapBooksService,
+    DiscoverService,
+    RecentSales,
   ],
   // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public.
-  exports: [CatalogCopiesService, SellerEditionsService],
+  // RecentSales: `orders` registers the copies it sold, for « Les plus demandés » (story 16-03).
+  exports: [CatalogCopiesService, SellerEditionsService, RecentSales],
 })
 export class CatalogModule {}

@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import type { DiscoverDto } from '../src/catalog/discover.dto.js';
+import { DiscoverService } from '../src/catalog/discover.service.js';
+import { Prisma } from '../src/generated/prisma/client.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { cartWorld } from './fixtures/cart-world.js';
+import { createWork } from './fixtures/works.js';
+
+/** Everything this file creates starts with this prefix and is deleted by it. */
+const PREFIX = 'e2e-discover-';
+const DAY = 24 * 60 * 60 * 1000;
+
+describe('GET /v1/discover (story 16-03)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let discover: DiscoverService;
+  const world = cartWorld(PREFIX, () => app, () => prisma);
+  /** Only this file's books: the seed's catalogue stays out of the shelves under test. */
+  const ours = Prisma.sql`b."slug" LIKE ${`${PREFIX}%`}`;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    discover = app.get(DiscoverService);
+    await world.cleanUp();
+  });
+
+  afterEach(() => world.cleanUp());
+
+  afterAll(async () => {
+    await world.cleanUp();
+    await app.close();
+  });
+
+  /** A book of `rayon` with one copy in stock at each shop, first published `daysAgo` days ago. */
+  async function book(name: string, rayon: 'ROMANS' | 'SCOLAIRE', shops: { id: string }[], daysAgo: number) {
+    const work = await createWork(prisma, { slug: `${PREFIX}${name}`, title: `Livre ${name}`, author: 'Auteur Témoin', rayon });
+    const publishedAt = new Date(Date.now() - daysAgo * DAY);
+    const copies = [];
+    for (const shop of shops) {
+      copies.push(await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 2, publishedAt, createdAt: publishedAt } }));
+    }
+    return { ...work, copies };
+  }
+
+  /** An order of `listingId` by `buyerId`, written straight in the table, `daysAgo` days ago. */
+  async function order(buyerId: string, storeId: string, listingId: string, status: 'PAID' | 'ACCEPTED' | 'PENDING_PAYMENT' | 'CANCELLED', daysAgo = 1) {
+    const at = new Date(Date.now() - daysAgo * DAY);
+    return prisma.order.create({
+      data: {
+        ref: `BNH-98${String(Math.floor(Math.random() * 100)).padStart(2, '0')}-${String(Math.floor(Math.random() * 10_000)).padStart(4, '0')}`,
+        buyerId,
+        storeId,
+        status,
+        mode: 'CUSTOMER_PICKUP',
+        booksXaf: 3000,
+        deliveryFeeXaf: 0,
+        totalXaf: 3000,
+        holdExpiresAt: new Date(at.getTime() + 15 * 60_000),
+        idempotencyKey: randomUUID(),
+        createdAt: at,
+        paidAt: status === 'PAID' || status === 'ACCEPTED' ? at : null,
+        items: { create: [{ listingId, quantity: 1, unitPriceXaf: 3000, title: 'Livre', author: 'Auteur Témoin', condition: 'GOOD', storeName: 'Boutique', storeDistrict: 'Bastos' }] },
+        history: { create: { from: null, to: 'PENDING_PAYMENT', at } },
+      },
+    });
+  }
+
+  it('criteria 1-2: popular by distinct paid buyers, then shops, then the newest; one badge; rayons in the chips’ order', async () => {
+    const [s1, s2, s3, s4] = [await world.shop('Un'), await world.shop('Deux'), await world.shop('Trois'), await world.shop('Quatre')];
+    const pending = await prisma.store.create({ data: { slug: `${PREFIX}pending-${randomUUID().slice(0, 8)}`, name: 'En attente', district: 'Akwa', status: 'PENDING' } });
+    const [r1, r2, r3, r4] = [await world.reader('r1'), await world.reader('r2'), await world.reader('r3'), await world.reader('r4')];
+
+    const a = await book('a', 'ROMANS', [s1], 60);
+    const b = await book('b', 'ROMANS', [s1, s2, s3, s4], 60);
+    const c = await book('c', 'SCOLAIRE', [s1], 3);
+    const d = await book('d', 'SCOLAIRE', [s1], 40);
+    // A: two distinct buyers (one bought twice) of paid orders: much asked.
+    await order(r1.id, s1.id, a.copies[0]!.id, 'PAID');
+    await order(r1.id, s1.id, a.copies[0]!.id, 'ACCEPTED');
+    await order(r2.id, s1.id, a.copies[0]!.id, 'PAID');
+    // B: one paid buyer; unpaid, cancelled and too old orders do not count.
+    await order(r3.id, s2.id, b.copies[1]!.id, 'PAID');
+    await order(r4.id, s1.id, b.copies[0]!.id, 'PENDING_PAYMENT');
+    await order(r4.id, s1.id, b.copies[0]!.id, 'CANCELLED');
+    await order(r2.id, s1.id, b.copies[0]!.id, 'PAID', 31);
+    // Out: a sold-out book that sold well, and a book in stock only at a shop not approved.
+    const sold = await book('sold-out', 'ROMANS', [s1], 60);
+    await prisma.listing.update({ where: { id: sold.copies[0]!.id }, data: { quantity: 0 } });
+    await order(r1.id, s1.id, sold.copies[0]!.id, 'PAID');
+    await order(r2.id, s1.id, sold.copies[0]!.id, 'PAID');
+    await book('hidden', 'ROMANS', [pending], 1);
+
+    const shelves = await discover.discover(new Date(), ours);
+    expect(shelves.popular.map((x) => [x.slug, x.badge])).toEqual([
+      [a.slug, 'MUCH_ASKED'],
+      [b.slug, 'MANY_SHOPS'],
+      [c.slug, 'NEW'],
+      [d.slug, null],
+    ]);
+    expect(shelves.popular[1]).toMatchObject({ title: 'Livre b', shopsCount: 4, minPriceXaf: 3000 });
+    expect(shelves.rayons.map((r) => [r.rayon, r.books.map((x) => x.slug)])).toEqual([
+      ['ROMANS', [b.slug, a.slug]],
+      ['SCOLAIRE', [c.slug, d.slug]],
+    ]);
+  });
+
+  it('criterion 3: public, cached 60 s, and no buyer, name or order in the answer', async () => {
+    const shop = await world.shop('Cache');
+    const reader = await world.reader('cache');
+    const work = await book('cache', 'ROMANS', [shop], 60);
+    const placed = await order(reader.id, shop.id, work.copies[0]!.id, 'PAID');
+
+    const res = await world.http().get('/v1/discover').expect(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=60');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const body = res.body as DiscoverDto;
+    expect(Object.keys(body).sort()).toEqual(['popular', 'rayons']);
+    expect(body.popular.length).toBeLessThanOrEqual(12);
+    expect(body.rayons.every((r) => r.books.length >= 1 && r.books.length <= 6)).toBe(true);
+    const raw = JSON.stringify(body);
+    for (const secret of [reader.id, placed.id, placed.ref, 'Aïcha', 'buyer']) expect(raw).not.toContain(secret);
+  });
+
+  it('stopped at its time limit: 503 DISCOVER_TOO_SLOW, never a hung connection', async () => {
+    // A filter certain to outlast the limit (it sleeps 5 s on the first book it meets), in the
+    // service's own time-limited transaction; a 1 ms limit on the real read would be a race.
+    const SLEEP_S = 5;
+    const limit = discover.statementTimeoutMs;
+    discover.statementTimeoutMs = 200;
+    const started = performance.now();
+    try {
+      await expect(discover.discover(new Date(), Prisma.sql`pg_sleep(${SLEEP_S}) IS NOT NULL`)).rejects.toMatchObject({ status: 503, code: 'DISCOVER_TOO_SLOW' });
+      expect(performance.now() - started).toBeLessThan((SLEEP_S * 1000) / 2);
+    } finally {
+      discover.statementTimeoutMs = limit;
+    }
+    const sleeping = await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid() AND state = 'active'`;
+    expect(sleeping[0]!.n).toBe(0);
+  });
+});

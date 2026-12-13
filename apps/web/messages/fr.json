@@ -2336,6 +2336,7 @@
     "CONFLICT": "Cette action entre en conflit avec l’état actuel.",
     "COPIES_UNAVAILABLE": "Un livre de votre panier n’est plus disponible en cette quantité.",
     "COPY_UNAVAILABLE": "Cet exemplaire n’est plus disponible en cette quantité.",
+    "DISCOVER_TOO_SLOW": "Les rayons ont pris trop de temps à charger. Réessayez dans un instant.",
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",

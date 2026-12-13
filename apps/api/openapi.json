@@ -532,6 +532,37 @@
         ]
       }
     },
+    "/v1/discover": {
+      "get": {
+        "operationId": "DiscoverController_shelves",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DISCOVER_TOO_SLOW`: the database stopped the shelves at their time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discover"
+        ]
+      }
+    },
     "/v1/sitemap/books": {
       "get": {
         "operationId": "SitemapBooksController_list",
@@ -7345,6 +7376,130 @@
           "arrivals",
           "example",
           "stores"
+        ]
+      },
+      "DiscoverBadge": {
+        "type": "string",
+        "enum": [
+          "MUCH_ASKED",
+          "NEW",
+          "MANY_SHOPS"
+        ],
+        "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds"
+      },
+      "DiscoverBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "ville-cruelle"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+            "example": false
+          },
+          "shopsCount": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Distinct shops with a copy counted",
+            "example": 3
+          },
+          "minPriceXaf": {
+            "type": "number",
+            "description": "The lowest price of the copies counted, whole CFA francs (XAF)",
+            "example": 2500
+          },
+          "matchedAlias": {
+            "nullable": true,
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchedAliasDto"
+              }
+            ]
+          },
+          "badge": {
+            "nullable": true,
+            "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverBadge"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "photoUrl",
+          "photoIsCover",
+          "shopsCount",
+          "minPriceXaf",
+          "matchedAlias",
+          "badge"
+        ]
+      },
+      "DiscoverRayonDto": {
+        "type": "object",
+        "properties": {
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "books": {
+            "description": "At most 6, by shops in stock, then the most recent arrival",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverBookDto"
+            }
+          }
+        },
+        "required": [
+          "rayon",
+          "books"
+        ]
+      },
+      "DiscoverDto": {
+        "type": "object",
+        "properties": {
+          "popular": {
+            "description": "« Les plus demandés »: at most 12 books in stock, by distinct buyers over 30 days, then shops in stock, then the newest first copy",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverBookDto"
+            }
+          },
+          "rayons": {
+            "description": "One shelf per rayon with books in stock, in the chips’ order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverRayonDto"
+            }
+          }
+        },
+        "required": [
+          "popular",
+          "rayons"
         ]
       },
       "SitemapEntryDto": {

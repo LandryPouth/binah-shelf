@@ -1,6 +1,8 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { CartModule } from '../cart/public/index.js';
-import { CatalogModule } from '../catalog/public/index.js';
+import { CatalogModule, RecentSales } from '../catalog/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { recentSales } from './recent-sales.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { InventoryModule } from '../inventory/public/index.js';
 import { CheckoutController } from './checkout.controller.js';
@@ -33,10 +35,16 @@ import { ReaderOrdersService } from './reader-orders.service.js';
   exports: [OrderPayments],
 })
 export class OrdersModule implements OnModuleInit {
-  constructor(private readonly hooks: AccountDeletionHooks) {}
+  constructor(
+    private readonly hooks: AccountDeletionHooks,
+    private readonly sales: RecentSales,
+    private readonly prisma: PrismaService,
+  ) {}
 
   /** A deleted account is anonymised, never removed (02-06): its saved addresses go; its orders keep their snapshot. */
   onModuleInit(): void {
     this.hooks.register((tx, userId) => forgetAddresses(tx, userId));
+    // « Les plus demandés » counts the distinct buyers of paid orders (story 16-03).
+    this.sales.register((since) => recentSales(this.prisma, since));
   }
 }

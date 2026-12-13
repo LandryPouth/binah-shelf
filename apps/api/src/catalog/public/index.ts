@@ -10,6 +10,7 @@
  * 07-02 adds the shop's « Aussi chez » (`shopSuggestions`) and its city (`CopyStoreDto`).
  * Story 15-01: an ISBN-13 checked (`isbn13Of`), for the editions' covers, which live in `listings/covers`
  * (the one module that talks to Cloudinary).
+ * Story 16-03: `RecentSales`, where `orders` registers the copies of its paid orders (counts only).
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
@@ -27,3 +28,4 @@ export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
 export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
+export { RecentSales, type RecentSale, type RecentSalesSource } from '../recent-sales.js';
