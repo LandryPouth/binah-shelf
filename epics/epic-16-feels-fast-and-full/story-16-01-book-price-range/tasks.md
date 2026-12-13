@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story` — `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json`
 - [x] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt` (see `## Result
 
 - API: `offerSummary` returns `maxPriceXaf` beside `minPriceXaf` (both null with no offer); `BookPageDto.maxPriceXaf` nullable, OpenAPI and the client schema regenerated.

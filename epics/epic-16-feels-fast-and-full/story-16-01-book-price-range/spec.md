@@ -26,10 +26,10 @@ Owner, 13/12: « ici on doit avoir n boutiques et une range de prix (prix a qui 
 
 ## Acceptance Criteria
 
-- [ ] Given offers at 3 800, 5 000 and 7 500 F in 3 shops, when `GET /v1/books/:slug` answers, then `shopsCount` 3, `minPriceXaf` 3800, `maxPriceXaf` 7500; given no offer, both prices null.
-- [ ] Given `formatPriceRange`, then fr (3800, 7500) is « 3 800 – 7 500 F », en is « 3,800 – 7,500 FCFA », and (6500, 6500) equals `formatPrice` in both languages (unit tests, with the exact spaces).
-- [ ] Given that book in `/fr`, when the page renders, then the header reads « 3 boutiques · 3 800 – 7 500 F » with no « dès », and the phone's glass bar shows the same; given one offer at 6 500 F, « 1 boutique · 6 500 F »; given two shops at the same price, « 2 boutiques · 6 500 F » (web tests, fr and en).
-- [ ] Browser check at 390 px and 1440 px on the dev database: a book with one offer and a book with several, in `/fr` and `/en`; the range never wraps between its two amounts.
+- [x] Given offers at 3 800, 5 000 and 7 500 F in 3 shops, when `GET /v1/books/:slug` answers, then `shopsCount` 3, `minPriceXaf` 3800, `maxPriceXaf` 7500; given no offer, both prices null.
+- [x] Given `formatPriceRange`, then fr (3800, 7500) is « 3 800 – 7 500 F », en is « 3,800 – 7,500 FCFA », and (6500, 6500) equals `formatPrice` in both languages (unit tests, with the exact spaces).
+- [x] Given that book in `/fr`, when the page renders, then the header reads « 3 boutiques · 3 800 – 7 500 F » with no « dès », and the phone's glass bar shows the same; given one offer at 6 500 F, « 1 boutique · 6 500 F »; given two shops at the same price, « 2 boutiques · 6 500 F » (web tests, fr and en).
+- [x] Browser check at 390 px and 1440 px on the dev database: a book with one offer and a book with several, in `/fr` and `/en`; the range never wraps between its two amounts.
 
 ## Edge Cases
 
