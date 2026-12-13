@@ -1,27 +1,47 @@
 # Tasks — Story 15-06
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 15-01, 15-02, 15-03 and 15-05 landed on `develop` (cover box, 1 to 6 pictures, main photo, the other-title field moves into the studio)
-- [ ] Read `spec.md`, `plan.md`, the epic index (owner decisions 7 and 10)
+- [x] 15-01, 15-02 and 15-03 landed on `develop`; 15-05 not awaited (Assumption in `plan.md`)
+- [x] Read `spec.md`, `plan.md`, the epic index (owner decisions 7 and 10)
 
 ## Implementation
 
-- [ ] Migration `listing_draft` with rollback and its test
-- [ ] `missingFor` and the draft service: create, open for a copy, save with revision, discard (red tests first)
-- [ ] Publish in one transaction through the create and update paths, reservation rule (red tests first)
-- [ ] Limits, error codes, photo cleanup keeping draft uploads
-- [ ] Web studio: steps, step bar and list, live preview, `useDraftAutosave`, indicator, missing list
-- [ ] Entry points and redirects; remove `ListingForm` and `ListingEditor`
-- [ ] « Mes livres »: « À compléter », « Modifications non publiées », filter
-- [ ] Messages fr/en, `docs/product/business-rules.md`
+- [x] Migration `listing_draft` with rollback and its test
+- [x] `missingFor` and the draft service: create, open for a copy, save with revision, discard (red tests first)
+- [x] Publish in one transaction through the create and update paths, reservation rule (red tests first)
+- [x] Limits, error codes, photo cleanup keeping draft uploads
+- [x] Web studio: steps, step bar and list, live preview, `DraftSaver` autosave, indicator, missing list
+- [x] Entry points and redirects; remove `ListingForm` and `ListingEditor`
+- [x] « Mes livres »: « À compléter », « Modifications non publiées », filter
+- [x] Messages fr/en, `docs/product/business-rules.md` (P7)
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+
+## Acceptance Traceability
+
+1. `apps/api/test/drafts.e2e-spec.ts::criterion 1: « Ajouter un livre » makes an empty draft; a title typed is found again in « À compléter » with what is missing` · `apps/web/__tests__/my-books.test.tsx::criterion 6: « À compléter » lists each new copy's draft, « Sans titre », what it misses, « Reprendre »; counted in « Brouillons »`
+2. `apps/web/__tests__/draft-autosave.test.ts::criterion 2: one save leaves 800 ms after the last keystroke, not one per keystroke` · `apps/web/__tests__/listing-studio.test.tsx::criterion 2: one save 800 ms after the last keystroke, the indicator « Enregistrement… » then « Enregistré »` · `apps/web/__tests__/listing-studio.test.tsx::criterion 2: a failed save says « Échec de l'enregistrement — Réessayer », and « Réessayer » sends the changes`
+3. `apps/api/test/drafts.e2e-spec.ts::criterion 3: half filled is saved; a 300-character title is kept with its length error` · `apps/api/src/listings/drafts/draft-rules.spec.ts::an empty draft lacks its title, author, condition, price and pictures, in that order`
+4. `apps/api/test/drafts.e2e-spec.ts::criterion 4: a phone number in the description is kept, named, and blocks publishing` · `apps/web/__tests__/listing-studio.test.tsx::criterion 4: the API's errors stay under their fields; a contact detail says the 14-02 sentence`
+5. `apps/api/test/drafts.e2e-spec.ts::criterion 5: pictures between 1 and 6, a kept FOUND cover counting as one` · `apps/api/src/listings/drafts/draft-rules.spec.ts::pictures: between 1 and 6, a kept FOUND cover counting as one (15-01)` · `apps/web/__tests__/listing-photos.test.tsx::a cover found: the box, checked; the cover alone is enough to publish; unchecked: a picture is missing again`
+6. `apps/api/test/drafts.e2e-spec.ts::criterion 6: a complete draft publishes a new copy with the create rules; the draft is gone and readers find it` · `apps/web/__tests__/listing-studio.test.tsx::criterion 5: the missing list links to its fields; « Publier » waits until it is empty, then publishes and leaves`
+7. `apps/api/test/drafts.e2e-spec.ts::criterion 7: a published copy's change waits for « Publier les modifications »; « Abandonner » leaves it untouched` · `apps/web/__tests__/listing-studio.test.tsx::criterion 7: a change of a published copy: « Publier les modifications », « Abandonner les modifications » asks first; the quantity is only read` · `apps/web/__tests__/my-books.test.tsx::criterion 7: a published copy with unpublished changes says so on its row, with « Reprendre »; it stays out of « À compléter »`
+8. `apps/api/test/drafts.e2e-spec.ts::criterion 8: another edition is refused while the copy is held; a price change is published`
+9. `apps/api/test/drafts.e2e-spec.ts::criterion 9: a save from an old revision is 409 DRAFT_CHANGED with the current draft` · `apps/web/__tests__/listing-studio.test.tsx::criterion 9: another device's save: the current draft is shown, the seller's unsent change kept and sent on it, the sentence said`
+10. `apps/api/test/drafts.e2e-spec.ts::criterion 10: another shop's draft is 404 on every route; signed out 401; a reader 403`
+11. `apps/api/test/drafts.e2e-spec.ts::criterion 11: 100 open drafts at most; the 121st save in a minute is 429`
+12. `apps/api/test/drafts.e2e-spec.ts::criterion 12: the daily cleanup keeps an upload a draft holds; deleting the draft destroys it`
+13. `apps/api/test/drafts.e2e-spec.ts::criterion 13: an old DRAFT listing opens filled; publishing it publishes the listing and keeps its id`
+14. `apps/web/__tests__/listing-studio.test.tsx::four steps, the same for a new copy and a change; one shown at a time, each reachable at any time` · `apps/web/__tests__/client-messages.test.ts::a new component that calls validationText is named here, with its segment` · `scripts/check-native-elements.mjs` and `scripts/check-messages.mjs` in `pnpm lint`
+15. Browser check (cdt), recorded in `## Result`.
 
 ## Human to-do
+
+- None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
 
 ## Result

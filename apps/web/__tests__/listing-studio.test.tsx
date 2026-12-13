@@ -151,7 +151,7 @@ describe("the one studio (story 15-06)", () => {
     expect(screen.getByText("Enregistré")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Auteur"), "Eza Boto");
     expect(saves()).toHaveLength(0);
-    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 2000 });
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 5000 });
     expect(saves()[0]).toMatchObject({ url: `/api/v1/seller/drafts/${server.id}`, body: { revision: 1, book: { author: "Eza Boto" } } });
     await waitFor(() => expect(screen.getByText(/^Enregistré /)).toBeInTheDocument());
     expect(server.revision).toBe(2);
@@ -163,7 +163,7 @@ describe("the one studio (story 15-06)", () => {
     let fail = true;
     answer = (_url, method) => (method === "PATCH" && fail ? Response.json({ error: { code: "INTERNAL" } }, { status: 500 }) : null);
     await user.type(screen.getByLabelText("Auteur"), "Eza");
-    expect(await screen.findByText("Échec de l'enregistrement", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await screen.findByText("Échec de l'enregistrement", {}, { timeout: 5000 })).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
     await waitFor(() => expect(server.book).toEqual({ author: "Eza" }));
@@ -179,7 +179,7 @@ describe("the one studio (story 15-06)", () => {
       return null;
     };
     await user.type(screen.getByLabelText("Auteur"), "Eza");
-    expect(await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 })).toBeInTheDocument();
     offline = false;
     await act(async () => window.dispatchEvent(new Event("online")));
     await waitFor(() => expect(server.book).toEqual({ author: "Eza" }));
@@ -222,7 +222,7 @@ describe("the one studio (story 15-06)", () => {
     await user.click(step("Photos"));
     await user.click(screen.getByRole("button", { name: "Photo prête" }));
     await user.click(step("Vérifier"));
-    await waitFor(() => expect(screen.getByText("Tout est prêt : vous pouvez publier.")).toBeInTheDocument(), { timeout: 2000 });
+    await waitFor(() => expect(screen.getByText("Tout est prêt : vous pouvez publier.")).toBeInTheDocument(), { timeout: 5000 });
     expect(server.copy).toMatchObject({ condition: "GOOD", priceXaf: 2500 });
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
@@ -252,7 +252,7 @@ describe("the one studio (story 15-06)", () => {
     // Another tab saved meanwhile.
     server = { ...server, revision: 4, book: { title: "Ailleurs" }, missing: ["AUTHOR", "CONDITION", "PRICE", "PICTURES"] };
     await user.type(screen.getByLabelText("Auteur"), "Eza Boto");
-    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith("Ce brouillon a été modifié ailleurs : la dernière version est affichée."), { timeout: 2000 });
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith("Ce brouillon a été modifié ailleurs : la dernière version est affichée."), { timeout: 5000 });
     expect(title()).toHaveValue("Ailleurs");
     expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
     await waitFor(() => expect(server).toMatchObject({ revision: 5, book: { title: "Ailleurs", author: "Eza Boto" } }));

@@ -25,6 +25,16 @@
 - **A published copy changes on « Publier les modifications » only.** Autosave on a live copy would show half-typed prices to readers.
 - **Revision number, not last-write-wins**, so a second device never overwrites silently.
 - **Missing codes in the API, sentences in the web.** Same rule as 12-02: the API says codes, the reader's language is the web's job.
+- **Assumption (owner absent): no `DESCRIPTION` code.** The description is optional since 04-07, so the missing list has no such code; a field with an error of its own (too long, hidden characters) is `INVALID_FIELDS`.
+- **Assumption (owner absent): 15-05 not awaited.** The studio carries 15-03's other-title field itself; 15-05 runs in parallel and only shares message files.
+- **Assumption (owner absent): a change draft counts toward the 100 open drafts**; saves are 120 a minute per account (`perUserDraftSave`).
+- **Assumption (owner absent): uploads.** An upload held by a draft is kept by the daily cleanup past 23 h; an upload is never shared between two drafts (or a draft and a listing); deleting a draft destroys only the uploads it alone held.
+- **Assumption (owner absent): `LISTING_RESERVED`** applies to the direct `PATCH /v1/seller/listings/:id` too, so no route moves a held copy to another edition; the API's `publish: false` on create stays accepted (old clients).
+- **Assumption (owner absent): roles.** Saves need the caller's own shop; create, open and publish need it approved (a shop asked for changes keeps its drafts and cannot publish).
+- **Assumption (owner absent): one empty draft.** « Ajouter un livre » reuses the caller's newest untouched draft (revision 1), so tapping it twice, or a prefetch, never piles up empty drafts. New drafts keep the edition's cover by default (15-01's box starts checked).
+- **Assumption (owner absent): a description saved before 14-02's contact guard** blocks nothing until it is edited (the copy's saved text, unchanged, is not re-judged).
+- **Assumption (owner absent): a price or year typed in letters is saved as none**, the field saying its local error; the conflict sentence is a toast; on a phone the preview sits in step 4; « Retirer de la vente » keeps the studio open on the copy, now to put back.
+- **Known limit:** the `pagehide` keepalive save may answer 409 when a save is already on its way; the next visit shows the last revision. The draft is created by the GET of `/seller/books/new` (a page, not a link prefetched: no `loading.tsx` there).
 - **No `localStorage`.** The server holds the draft, so another device finds it; offline changes wait in memory and are sent on reconnect.
 
 ## Test Plan
@@ -39,18 +49,6 @@
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | draft created at once, found again elsewhere | |
-| 2 | debounced save, indicator, retry | |
-| 3 | half-filled accepted, field errors kept | |
-| 4 | contact guard kept, blocks publish | |
-| 5 | pictures rule 1 to 6 | |
-| 6 | publish a new copy | |
-| 7 | change to a published copy waits for publish | |
-| 8 | reservation rule, order snapshot | |
-| 9 | revision conflict | |
-| 10 | ownership and roles | |
-| 11 | limits | |
-| 12 | photo cleanup keeps draft uploads | |
-| 13 | old draft listings open in the studio | |
-| 14 | one studio, old screens gone, shadcn, no hard-coded text | |
-| 15 | browser check | |
+| 1 | draft created at once, found again elsewhere | see `tasks.md` |
+| 2–14 | | see `tasks.md` |
+| 15 | browser check | see `tasks.md` |
