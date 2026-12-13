@@ -1,22 +1,22 @@
 # Tasks — Story 11-03
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] Stories 11-01 and 11-02 landed on `develop`; otherwise stop
-- [ ] Read this story's `spec.md` and `plan.md`, boards Compte, Compte-notifs-mobile, Code-whatsapp*
+- [x] Stories 11-01 and 11-02 landed on `develop`; otherwise stop. Not landed yet: the coordinator stacked this branch on `story-11-02-shared-meta-webhook` (bf665e7a), so 11-03 merges after 11-02 (decision in `plan.md`)
+- [x] Read this story's `spec.md` and `plan.md`, boards Compte, Compte-notifs-mobile, Code-whatsapp*
 
 ## Implementation
 
-- [ ] Failing e2e: consent, kind off, no consent, new number, ownership
-- [ ] Migration and rollback file; preference routes; `notify()` checks; OpenAPI regenerated
-- [ ] « Ce qu'on vous envoie » section and drawer; request form WhatsApp line; French copy
+- [x] Failing e2e: consent, kind off, no consent, new number, ownership
+- [x] Migration and rollback file; preference routes; `notify()` checks; OpenAPI regenerated
+- [x] « Ce qu'on vous envoie » section and drawer; request form WhatsApp line; French copy
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
-- [ ] `cdt` at 390 px and 1440 px with an existing test account
+- [x] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
+- [x] `cdt` at 390 px and 1440 px with an existing test account
 
 ## Human to-do
 
@@ -24,4 +24,21 @@
 
 ## Result
 
+- Commits: ba1f7f99 (API: consent per number, one switch per kind, migration + rollback, OpenAPI), 7494ecfc (web: section, drawer, /requests line, fr/en copy), 327db787 (decisions), afb32fb5 (dependency-cruiser exemption for the preferences e2e).
+- Tests: `apps/api/test/notification-preferences.e2e-spec.ts`, `apps/api/test/migrations/notification-preferences.e2e-spec.ts`, `apps/web/__tests__/account-notifications.test.tsx` (10); 11-01/11-02 notification e2e now give consent through `consentedNumber` (the no-number case expects `NO_CONSENT`).
+- Verify: `heavy ai-flow verify` green (typecheck, test, lint, lint:deps), evidence `.coding-flow/runs/2026-12-13T21-26-49-436Z-verify.json`; no coverage figure printed.
+- Browser (copy `binah17_browser`, existing reader, agents' Chromium): 1440 px `/fr/account` with no number shows « Confirmer mon numéro » and every switch disabled; code step with the dev code, consent prompt, « Oui, sur WhatsApp » turns the four kinds on; one switch off survives a reload; Phase 2 rows disabled; 390 px TapRow « 3 alertes actives sur 4 » opens the drawer; `/en/account` in English; `/fr/requests` checkbox « Me prévenir sur WhatsApp au +237 6•• •• •• 12 » toggles « Réponses à mes demandes » both ways; no console error.
+- Risks: purge window of the residual consent after a number is taken (see `plan.md`); `PREFERENCE_KIND_OF` shape must merge with 11-04; no confirmation on « Ne plus rien recevoir ».
+
 ### Rollback Notes
+
+See `plan.md` § Rollback: revert, then run `apps/api/prisma/rollbacks/20261213210000_notification_preferences.down.sql` in one transaction.
+
+## Acceptance Traceability
+
+- apps/api/test/notification-preferences.e2e-spec.ts::consent turns the four kinds on
+- apps/api/test/notification-preferences.e2e-spec.ts::kind off skips
+- apps/api/test/notification-preferences.e2e-spec.ts::verified for a shop is not consent
+- apps/api/test/notification-preferences.e2e-spec.ts::new number needs new consent
+- apps/api/test/notification-preferences.e2e-spec.ts::own preferences only
+- apps/web/__tests__/account-notifications.test.tsx::section and switches
