@@ -112,3 +112,9 @@
 - [x] P3 migration — BookTitleAliasClaim.storeId FK cascade without index — fix: @@index([storeId]) in the story's migration
 - [x] P3 JSON-LD translationOfWork absent — fix: note on the epic index for 15-05
 - [x] P3 my-listings.service.ts:179-181 — moving a copy to another edition of the same book loses its other title — fix: re-create the claim when the book doesn't change
+
+### Round 3 — FAIL (abuse at query time, full diff; 1 P1)
+- [ ] P1 title-aliases.ts:66-72 standsApart + :286-296 releaseClaims — one shop gets round « one shop alone never makes a link » by dropping its claim (PATCH otherTitle:null, copy still published): its own copy on B then « stands apart », the link becomes full weight on the real book — fix: record at link time the shops that made it (linkedByStoreId or a table of linking shops) and exclude them from standsApart for good (not only the current claimers); or releaseClaims drops the link when no other shop and no catalogue edition holds it; e2e: sheet published, PATCH otherTitle:null, the real book has neither the title on its page nor in search
+- [ ] P2 title-aliases.ts:133-139 nearTombstone (similarity ≥ 0.5) — after removing « The Little Prince best price », the real « The Little Prince » is refused for good (a shop can block a book's real title) — fix: only « same letters » (spaces/punctuation removed + homoglyphs 0→o, 1→l, 3→e) or one edit at most; test « X + suffix » removed then « X » accepted
+- [ ] P3 search.service.ts compositeRank — a weak alias matched « inside » (tier 1) outranks books matched by their author (tier 2): an author's name stuffed as another title comes first — fix: a weak alias never better than tier 2
+- [ ] P3 story migration edited after being applied on binah6_test (checksum fe4c77… vs f21e6565…) — fix: update the checksum row in binah6_test._prisma_migrations (private DB) or re-create binah6_test from scratch, and note it in tasks.md
