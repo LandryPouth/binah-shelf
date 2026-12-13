@@ -3699,7 +3699,9 @@ export interface components {
              *       "max": 200
              *     }
              */
-            limits?: Record<string, never>;
+            limits?: {
+                [key: string]: number;
+            };
         };
         DraftDto: {
             /** Format: uuid */

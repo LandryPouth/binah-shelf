@@ -101,8 +101,7 @@ describe("the studio's autosave (story 15-06)", () => {
   it("what is typed during a save leaves right after it, never two saves at once", async () => {
     let release!: () => void;
     const { saver, sent } = saverWith([
-      (patch, revision) => {
-        void patch;
+      (_patch, revision) => {
         return { ok: true, draft: { revision: revision + 1, values: {} }, revision: revision + 1 };
       },
     ]);

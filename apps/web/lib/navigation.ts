@@ -34,6 +34,8 @@ export const routes = {
   /** « Mes livres » (story 04-06); `new`: « Ajouter un livre » (story 04-02). */
   sellerBooks: "/seller/books",
   sellerBookNew: "/seller/books/new",
+  /** The studio (story 15-06): `/seller/studio/{draftId}`, see `studioHref`. */
+  sellerStudio: "/seller/studio",
   sellerOrders: "/seller/orders",
   sellerMoney: "/seller/money",
   sellerSettings: "/seller/settings",
@@ -91,7 +93,7 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 
 const SELLER_TABS: Rule<SellerTab>[] = [
   { key: "storefront", exact: [routes.seller] },
-  { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks] },
+  { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks, routes.sellerStudio] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "money", prefixes: [routes.sellerMoney] },
   { key: "settings", prefixes: [routes.sellerSettings] },
@@ -106,3 +108,6 @@ export const currentPathOf = pathOf;
 
 /** The home page draws its hero under a transparent top bar. */
 export const isHome = (url: string) => pathOf(url) === routes.home;
+
+/** A draft in the studio (story 15-06). */
+export const studioHref = (draftId: string) => `${routes.sellerStudio}/${encodeURIComponent(draftId)}`;

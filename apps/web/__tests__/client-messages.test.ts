@@ -62,7 +62,7 @@ describe("messages sent to the browser", () => {
   });
 
   it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »; story 05-04, « Stock bas » and « Alerte stock bas à »)", () => {
-    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"]);
+    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "studio"]);
   });
 
   it("seller pages get the seller bar instead of the reader's", () => {
@@ -140,6 +140,7 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/seller/studio/listing-studio.tsx": "listingForm",
   };
 
   it("each segment whose component calls errorText carries the errors group", () => {
@@ -166,8 +167,8 @@ describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1
   const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
-    "components/seller/listing-form.tsx": "listingForm",
-    "components/seller/listing-editor.tsx": "listingForm",
+    // Story 15-06: « Ajouter un livre » and « Modifier » are one studio.
+    "components/seller/studio/listing-studio.tsx": "listingForm",
   };
 
   it("each segment whose component calls validationText carries the validation group", () => {

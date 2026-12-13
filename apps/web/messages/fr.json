@@ -1563,7 +1563,6 @@
       "description": "Vous livrez vous-même ou le lecteur passe à la boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
     },
     "publish": "Publier sur ma vitrine",
-    "draft": "Garder en brouillon",
     "sending": "Envoi…",
     "preview": {
       "cover": "Couverture de l'édition",
@@ -1600,8 +1599,7 @@
     },
     "toasts": {
       "published": "« {title} » est en vente sur votre vitrine.",
-      "view": "Voir sa page",
-      "drafted": "« {title} » est gardé en brouillon. Les lecteurs ne le voient pas."
+      "view": "Voir sa page"
     },
     "notApproved": {
       "label": "Boutique en attente",
@@ -1624,6 +1622,94 @@
         "languageMissing": "Choisissez la langue de ce titre."
       },
       "afterWithdrawal": "Le retrait a ôté l’autre titre de ce livre : tapez-le à nouveau, il reparaîtra quand le livre sera remis en ligne."
+    }
+  },
+  "studio": {
+    "titleNew": "Ajouter un livre",
+    "titleChange": "Modifier le livre",
+    "crumb": "Mes livres",
+    "crumbNew": "nouveau livre",
+    "crumbChange": "modifier",
+    "stepsLabel": "Étapes",
+    "stepOf": "Étape {current} sur {total}",
+    "steps": {
+      "book": "Le livre",
+      "copy": "L'exemplaire",
+      "photos": "Photos",
+      "publish": "Vérifier et publier"
+    },
+    "previous": "Précédent",
+    "next": "Suivant",
+    "saving": {
+      "saved": "Enregistré",
+      "savedAgo": "Enregistré {ago}",
+      "saving": "Enregistrement…",
+      "offline": "Hors ligne : vos changements seront envoyés",
+      "failed": "Échec de l'enregistrement",
+      "retry": "Réessayer"
+    },
+    "conflict": "Ce brouillon a été modifié ailleurs : la dernière version est affichée.",
+    "untitled": "Sans titre",
+    "missing": {
+      "title": "Ce qu'il manque pour publier",
+      "none": "Tout est prêt : vous pouvez publier.",
+      "TITLE": "Le titre du livre",
+      "AUTHOR": "L'auteur",
+      "CONDITION": "L'état de l'exemplaire",
+      "PRICE": "Le prix",
+      "PICTURES": "Entre 1 et 6 photos (la couverture gardée compte pour une)",
+      "CONTACT_IN_TEXT": "Un texte contient un numéro, un lien ou une adresse : retirez-le",
+      "INVALID_FIELDS": "Un champ est à corriger"
+    },
+    "missingShort": {
+      "TITLE": "titre",
+      "AUTHOR": "auteur",
+      "CONDITION": "état",
+      "PRICE": "prix",
+      "PICTURES": "photos",
+      "CONTACT_IN_TEXT": "coordonnées à retirer",
+      "INVALID_FIELDS": "champ à corriger"
+    },
+    "publishNew": "Publier sur ma vitrine",
+    "publishChange": "Publier les modifications",
+    "publishing": "Publication…",
+    "discard": "Abandonner les modifications",
+    "remove": "Supprimer le brouillon",
+    "discardConfirm": {
+      "title": "Abandonner les modifications ?",
+      "description": "« {title} » reste tel qu'il est sur votre vitrine.",
+      "cancel": "Continuer",
+      "confirm": "Abandonner"
+    },
+    "removeConfirm": {
+      "title": "Supprimer ce brouillon ?",
+      "description": "« {title} » et ses photos seront effacés. Cette action est définitive.",
+      "cancel": "Garder",
+      "confirm": "Supprimer"
+    },
+    "toasts": {
+      "published": "« {title} » est en vente sur votre vitrine.",
+      "changed": "« {title} » est à jour sur votre vitrine.",
+      "discarded": "Les modifications sont abandonnées.",
+      "removed": "Le brouillon est supprimé."
+    },
+    "errors": {
+      "notSaved": "Vos derniers changements ne sont pas encore enregistrés : réessayez.",
+      "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
+      "failed": "L'envoi n'a pas abouti. Votre brouillon est gardé : réessayez.",
+      "gone": "Ce brouillon n'existe plus : il a été publié ou supprimé ailleurs."
+    },
+    "notFound": {
+      "label": "Introuvable",
+      "title": "Ce brouillon n'est pas dans votre boutique",
+      "description": "Il a peut-être été publié ou supprimé.",
+      "action": "Revenir à mes livres"
+    },
+    "limit": {
+      "label": "Brouillons",
+      "title": "Vous avez déjà 100 brouillons ouverts",
+      "description": "Publiez-en ou supprimez-en depuis « Mes livres » avant d'en commencer un autre.",
+      "action": "Voir mes livres"
     }
   },
   "listingPhotos": {
@@ -1755,6 +1841,17 @@
         "description": "Il a peut-être été supprimé.",
         "action": "Revenir à mes livres"
       }
+    },
+    "drafts": {
+      "title": "À compléter",
+      "label": "Brouillons à compléter",
+      "missing": "Manque : {list}",
+      "ready": "Prêt à publier",
+      "savedAgo": "Enregistré {ago}",
+      "resume": "Reprendre",
+      "resumeNamed": "Reprendre « {title} »",
+      "untitled": "Sans titre",
+      "pendingChange": "Modifications non publiées"
     }
   },
   "stock": {
@@ -2425,7 +2522,12 @@
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
-    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant."
+    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
+    "DRAFT_CHANGED": "Ce brouillon a été modifié ailleurs : la dernière version est affichée.",
+    "DRAFT_INCOMPLETE": "Ce brouillon n’est pas complet : voyez ce qu’il manque.",
+    "DRAFT_LIMIT": "Vous avez déjà 100 brouillons ouverts : publiez-en ou supprimez-en avant d’en commencer un autre.",
+    "DRAFT_NOT_FOUND": "Ce brouillon est introuvable dans votre boutique.",
+    "LISTING_RESERVED": "Ce livre est réservé : vous pourrez changer d’édition après la réservation."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",

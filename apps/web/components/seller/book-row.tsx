@@ -10,6 +10,8 @@ import { StockStepper } from "./stock-correction";
 import { BookTitle } from "./stock-history";
 import { bookRowId } from "./stock-shelf";
 import { useFormat } from "@/lib/format";
+import { Link } from "@/i18n/navigation";
+import { studioHref } from "@/lib/navigation";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -69,7 +71,7 @@ function Spine({ listing }: { listing: MyListing }) {
  * screen reader (review P3-8). The title opens the book's stock history on the page (story 05-03),
  * whose overlay leads to its edit view; without the page's stock tools, the edit view itself.
  */
-export function BookRow({ listing }: { listing: MyListing }) {
+export function BookRow({ listing, pendingDraftId = null }: { listing: MyListing; /** Its open change in the studio (story 15-06): « Modifications non publiées », « Reprendre ». */ pendingDraftId?: string | null }) {
   const format = useFormat();
   const t = useTranslations("myBooks");
   const tBook = useTranslations("book");
@@ -104,6 +106,7 @@ export function BookRow({ listing }: { listing: MyListing }) {
           )}
         </span>
         <EditionLabel edition={{ ...listing.edition, isbn: listing.edition.isbn ?? undefined }} className="block truncate text-[12.5px]" />
+        {pendingDraftId ? <PendingChange draftId={pendingDraftId} title={listing.book.title} /> : null}
       </span>
       <span data-slot="condition-cell" className={STATE_COLUMN}>
         <span
@@ -121,6 +124,19 @@ export function BookRow({ listing }: { listing: MyListing }) {
       <StockCell listing={listing} />
       <ReservedCell listing={listing} />
     </li>
+  );
+}
+
+/** « Modifications non publiées » on a copy whose change waits in the studio (story 15-06), with « Reprendre ». */
+function PendingChange({ draftId, title }: { draftId: string; title: string }) {
+  const t = useTranslations("myBooks.drafts");
+  return (
+    <span data-slot="pending-change" className="block text-[12.5px] text-accent-strong">
+      {t("pendingChange")} ·{" "}
+      <Link href={studioHref(draftId)} aria-label={t("resumeNamed", { title })} className={cn("rounded-sm text-accent underline-offset-4 hover:underline", focusRing)}>
+        {t("resume")}
+      </Link>
+    </span>
   );
 }
 

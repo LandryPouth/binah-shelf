@@ -32,7 +32,7 @@ const draftIncomplete = (missing: MissingCode[]) =>
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 
-const DRAFT_ROW = { listing: { select: { status: true } } } satisfies Prisma.ListingDraftInclude;
+const DRAFT_ROW = { listing: { select: { status: true, description: true } } } satisfies Prisma.ListingDraftInclude;
 type DraftRow = Prisma.ListingDraftGetPayload<{ include: typeof DRAFT_ROW }>;
 
 const BOOK_KEYS = ['title', 'author', 'publisher', 'publishedYear', 'isbn', 'language', 'rayon', 'pages'] as const;
@@ -64,6 +64,19 @@ function comparable(key: (typeof BOOK_KEYS)[number], value: unknown): unknown {
   if (!text) return null;
   return key === 'isbn' ? (isbn13Of(text) ?? text) : text;
 }
+
+/**
+ * The draft's field errors. A change keeps the copy's description as it was saved: a text saved
+ * before the contact-details guard (14-02) is refused only once the seller edits it, as before.
+ */
+function errorsOf(row: DraftRow, content: DraftContent) {
+  const errors = draftFieldErrors(content);
+  return keptDescription(row, content) ? errors.filter((error) => error.field !== 'description') : errors;
+}
+
+/** A change whose description is the copy's own, untouched. */
+const keptDescription = (row: DraftRow, content: DraftContent) =>
+  row.listing !== null && (content.copy.description ?? '').trim() === (row.listing.description ?? '').trim();
 
 /** `body` as `cls`, checked with every rule of the route (whitelist included); else 400 `VALIDATION_FAILED`. */
 function checked<T extends object>(cls: new () => T, body: object): T {
@@ -183,7 +196,7 @@ export class DraftsService {
           listingId: row.listingId,
           title: content.book.title?.trim() || null,
           photoUrl: (main && photos.get(main)) ?? null,
-          missing: missingFor(content, draftFieldErrors(content), await this.coverFound(tx, content)),
+          missing: missingFor(content, errorsOf(row, content), await this.coverFound(tx, content)),
           updatedAt: row.updatedAt.toISOString(),
         });
       }
@@ -236,7 +249,7 @@ export class DraftsService {
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
         const content = contentOf(row);
-        const missing = missingFor(content, draftFieldErrors(content), await this.coverFound(tx, content));
+        const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
         const hint = content.fromEditionId && (await tx.bookEdition.findUnique({ where: { id: content.fromEditionId }, select: { id: true } })) ? content.fromEditionId : null;
@@ -246,7 +259,7 @@ export class DraftsService {
           const dto = checked(CreateListingDto, createBodyOf({ ...content, fromEditionId: hint }));
           published = (await this.listings.createCopy(tx, user, dto, acceptLanguage, held)).id;
         } else {
-          const dto = checked(UpdateListingDto, await this.changeOf(tx, row.listingId, { ...content, fromEditionId: hint }));
+          const dto = checked(UpdateListingDto, await this.changeOf(tx, row.listingId, { ...content, fromEditionId: hint }, row));
           discarded = await this.mine.applyDraft(tx, user, shop.id, row.listingId, dto, acceptLanguage, held);
           published = row.listingId;
         }
@@ -286,7 +299,7 @@ export class DraftsService {
   }
 
   /** The update body that turns the copy `listingId` into `content`: the book only when it changed, the other title only when it changed. */
-  private async changeOf(tx: Tx, listingId: string, content: DraftContent): Promise<Record<string, unknown>> {
+  private async changeOf(tx: Tx, listingId: string, content: DraftContent, row: DraftRow): Promise<Record<string, unknown>> {
     const copy = await tx.listing.findUniqueOrThrow({
       where: { id: listingId },
       select: {
@@ -306,7 +319,7 @@ export class DraftsService {
       ...((bookChanged || titleChanged) && { otherTitle: wanted }),
       condition: content.copy.condition,
       priceXaf: content.copy.priceXaf,
-      description: text(content.copy.description),
+      ...(!keptDescription(row, content) && { description: text(content.copy.description) }),
       sellerRef: text(content.copy.sellerRef),
       photoUploadIds: content.photoUploadIds,
       mainUploadId: content.mainUploadId,
@@ -371,7 +384,7 @@ export class DraftsService {
 
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
     const content = contentOf(row);
-    const errors = draftFieldErrors(content);
+    const errors = errorsOf(row, content);
     const urls = await this.photosOf(tx, content.photoUploadIds);
     return {
       id: row.id,

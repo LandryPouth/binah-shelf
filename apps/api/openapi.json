@@ -12415,6 +12415,9 @@
           },
           "limits": {
             "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
             "example": {
               "max": 200
             }

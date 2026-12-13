@@ -182,7 +182,7 @@ export class DraftFieldErrorDto {
   @ApiProperty({ type: [String], example: ['maxLength'] })
   rules: string[];
 
-  @ApiProperty({ required: false, type: Object, example: { max: 200 } })
+  @ApiProperty({ required: false, type: Object, additionalProperties: { type: 'number' }, example: { max: 200 } })
   limits?: { min?: number; max?: number };
 }
 

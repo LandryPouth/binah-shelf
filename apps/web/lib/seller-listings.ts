@@ -1,7 +1,7 @@
-import type { BookCondition, OtherTitle, SellerEdition, SellerListing } from "@binah/openapi-client";
+import type { BookCondition, SellerEdition } from "@binah/openapi-client";
 import { type FieldRefusal, refusedFields } from "./api-errors";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, charLength, tidyListingText } from "@binah/shared";
-import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
+import { type BookErrors, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
 import type { OtherTitleError } from "./other-title";
 import { fetchWithSession } from "./session-client";
@@ -202,84 +202,6 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
   }
 }
 
-export type CreateOutcome =
-  | { ok: true; listing: SellerListing }
-  | ({ ok: false; signedOut?: true; form?: "notApproved" | "rateLimited" | "failed" } & Partial<BookRefusal> & { fields: CopyErrors });
-
-/**
- * The photos' rule (story 04-03; every condition since 04-07), checked first: none still on its
- * way, none failed (the seller sends it again or removes it: never saved without the photo they
- * think is there), and between 1 and 6 pictures to publish, « Neuf » included; the edition's cover
- * the seller keeps (`coverKept`, story 15-01) counts as one, so it may be the only one.
- */
-export function checkPhotos(
-  publish: boolean,
-  photos: { ids: string[]; busy: boolean; failed: boolean },
-  available: boolean,
-  coverKept = false,
-): CopyError | undefined {
-  if (photos.busy) return "photosBusy";
-  if (photos.failed) return "photosFailed";
-  if (photos.ids.length + (coverKept ? 1 : 0) > PHOTO_RULES.max) return "picturesWithCover";
-  if (publish && photos.ids.length === 0 && !coverKept) return available ? "photoMissing" : "photosUnavailable";
-  return undefined;
-}
-
-/**
- * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
- * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
- * order (`photoUploadIds`, story 04-03), whether it keeps its edition's cover (story 15-01) and the
- * seller's « Photo principale » (`mainUploadId`, story 15-02; none: the first photo is the main one).
- */
-export async function createListing(
-  book: { values: BookValues; fromEditionId: string | null },
-  values: CopyValues,
-  publish: boolean,
-  send: typeof fetch = fetch,
-  photoUploadIds: string[] = [],
-  otherTitle: OtherTitle | null = null,
-  useEditionCover = false,
-  mainUploadId: string | null = null,
-): Promise<CreateOutcome> {
-  const fields = checkCopy(values);
-  const bookErrors = checkBook(book.values);
-  if (Object.keys(fields).length || Object.keys(bookErrors).length) return { ok: false, fields, book: bookErrors };
-  const description = tidyListingText(values.description);
-  const sellerRef = tidyListingText(values.sellerRef);
-  const body = {
-    book: bookBody(book.values),
-    ...(book.fromEditionId && { fromEditionId: book.fromEditionId }),
-    condition: values.condition,
-    priceXaf: readPrice(values.price),
-    quantity: clampQuantity(values.quantity),
-    ...(description && { description }),
-    ...(sellerRef && { sellerRef }),
-    ...(photoUploadIds.length && { photoUploadIds }),
-    ...(otherTitle && { otherTitle }),
-    // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
-    ...(useEditionCover && { useEditionCover }),
-    ...(mainUploadId && { mainUploadId }),
-    publish,
-  };
-  let res: Response;
-  try {
-    res = await fetchWithSession("/api/v1/seller/listings", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }, send);
-  } catch {
-    return { ok: false, fields: {}, form: "failed" };
-  }
-  if (res.ok) return { ok: true, listing: (await res.json()) as SellerListing };
-  if (res.status === 401) return { ok: false, signedOut: true, fields: {} };
-  if (res.status === 429) return { ok: false, fields: {}, form: "rateLimited" };
-  const error = ((await res.json().catch(() => ({}))) as { error?: { code?: string; details?: unknown } }).error;
-  if (res.status === 403) return { ok: false, fields: {}, form: "notApproved" };
-  const refusal = readRefusal(error);
-  return refusal ? { ok: false, ...refusal } : { ok: false, fields: {}, form: "failed" };
-}
 
 export type EditionsOutcome = { ok: true; items: SellerEdition[] } | { ok: false; signedOut?: true; reason: "notApproved" | "invalid" | "failed" };
 

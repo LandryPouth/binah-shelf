@@ -6,10 +6,9 @@ import { CONTACT_WARNING_DELAY_MS } from "@/components/seller/contact-warning";
 import { BookFields } from "@/components/seller/book-fields";
 import { CopyFields } from "@/components/seller/copy-fields";
 import { type BookErrors, type BookValues, EMPTY_BOOK } from "@/lib/book-fields";
-import { saveListing } from "@/lib/my-books";
+import { saveBodyOf } from "@/lib/listing-drafts";
 import { type CopyErrors, type CopyValues, checkCopy, EMPTY_COPY, readRefusal } from "@/lib/seller-listings";
 import english from "../messages/en.json";
-import french from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("@/components/seller/price-hint", () => ({ PriceHint: () => null }));
@@ -82,22 +81,13 @@ describe("the listing form warns about contact details while typing (story 14-02
     expect(screen.getByRole("alert")).toHaveTextContent("Retirez l’adresse e-mail : les lecteurs commandent sur Binah.");
   });
 
-  it("« Enregistrer » still sends: the form's own checks never refuse a contact detail, the API decides", () => {
+  it("the studio still saves: the form's own checks never refuse a contact detail, the API decides", () => {
     expect(checkCopy({ ...EMPTY_COPY, condition: "GOOD", price: "2 500", description: "appelez le 6 99 12 34 56" })).toEqual({});
   });
 
-  it("a description saved before the guard is not sent again when left as it is; an edited one is", async () => {
-    const sent: unknown[] = [];
-    const send = vi.fn(async (_url: unknown, init?: RequestInit) => {
-      sent.push(JSON.parse(init!.body as string));
-      return Response.json({});
-    }) as unknown as typeof fetch;
-    const copy = { id: "l1", edition: { id: "e1" }, description: "appelez le 6 99 12 34 56" } as Parameters<typeof saveListing>[0];
-    const values = { ...EMPTY_COPY, condition: "GOOD" as const, price: "3 000", description: "appelez le 6 99 12 34 56 " };
-    await saveListing(copy, null, values, [], send);
-    expect(sent[0]).not.toHaveProperty("description");
-    await saveListing(copy, null, { ...values, description: "Coin corné" }, [], send);
-    expect(sent[1]).toMatchObject({ description: "Coin corné" });
+  it("a description saved before the guard is not sent again when left as it is; an edited one is (story 15-06: the studio saves what changed)", () => {
+    expect(saveBodyOf({ copy: { price: "3 000" } }, null)).toEqual({ copy: { priceXaf: 3000 } });
+    expect(saveBodyOf({ copy: { description: "Coin corné" } }, null)).toEqual({ copy: { description: "Coin corné" } });
   });
 
   it("the book's title and author warn too; the API's refusal on the author says why (owner, 12/12/2026)", async () => {

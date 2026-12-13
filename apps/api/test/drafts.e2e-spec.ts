@@ -282,6 +282,22 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     expect(cloudinary.destroyed).not.toContain((await prisma.photoUpload.findUniqueOrThrow({ where: { id: row.photos[0]!.uploadId } })).publicId);
   });
 
+  it('a description saved before the contact guard (14-02) blocks nothing until it is edited', async () => {
+    const me = await seller('ancienne');
+    const book = await work('ancienne');
+    const published = (await http().post(`/v1/seller/drafts/${(await completeDraft(me, book)).id}/publish`).set('Cookie', me.cookie).expect(200)).body;
+    await prisma.listing.update({ where: { id: published.id }, data: { description: 'Appelez le 6 99 12 34 56' } });
+    const change = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', me.cookie).expect(200)).body;
+    expect(change).toMatchObject({ copy: { description: 'Appelez le 6 99 12 34 56' }, missing: [], errors: [] });
+    await save(me, change.id, { revision: change.revision, copy: { priceXaf: 3100 } }).expect(200);
+    await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', me.cookie).expect(200);
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: published.id } })).toMatchObject({ priceXaf: 3100, description: 'Appelez le 6 99 12 34 56' });
+    // Edited, the guard applies.
+    const again = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', me.cookie).expect(200)).body;
+    const edited = (await save(me, again.id, { revision: again.revision, copy: { description: 'Appelez le 6 99 12 34 57' } }).expect(200)).body;
+    expect(edited.missing).toEqual(['CONTACT_IN_TEXT']);
+  });
+
   it('criterion 8: another edition is refused while the copy is held; a price change is published', async () => {
     const me = await seller('reserve');
     const book = await work('reserve');
