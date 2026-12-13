@@ -82,6 +82,43 @@ describe("ICU arguments (story 12-07)", () => {
     ]);
   });
 
+  it("an English plural or selectordinal that shows # somewhere but not in other is named (review 3)", () => {
+    const french = {
+      cart: {
+        books: "{count, plural, one {# livre} other {# livres}}",
+        rank: "{n, selectordinal, other {#e}}",
+        named: "{count, plural, one {# livre} other {# livres}}",
+      },
+    };
+    const english = {
+      cart: {
+        books: "{count, plural, one {# book} other {books}}",
+        rank: "{n, selectordinal, one {#st} other {th}}",
+        named: "{count, plural, one {# book} other {{count} books}}",
+      },
+    };
+    expect(icuGaps(french, english)).toEqual([
+      "cart.books — fr shows {count} in its other branch, en's other branch never does",
+      "cart.rank — fr shows {n} in its other branch, en's other branch never does",
+    ]);
+  });
+
+  it("a rich-text tag left open or closed out of order is named, as formatjs would throw (review 3)", () => {
+    const french = { a: { open: "Lire <link>ici</link>", order: "<b><i>x</i></b>", nested: "{c, plural, other {<b>#</b>}}" } };
+    const english = { a: { open: "Read <link>here", order: "<b><i>x</b></i>", nested: "{c, plural, other {<b>#}</b>}" } };
+    const gaps = icuGaps(french, english);
+    expect(gaps).toHaveLength(3);
+    expect(gaps[0]).toMatch(/^a\.open — unclosed <link>/);
+    expect(gaps[1]).toMatch(/^a\.order — <\/b> closes no open <b>/);
+    expect(gaps[2]).toMatch(/^a\.nested — unclosed <b>/);
+  });
+
+  it("an English select branch that drops what the French same branch shows is named (review 3)", () => {
+    const french = { a: { here: "{g, select, female {{name} est là} other {{name} est là}}", ok: "{g, select, female {Elle} other {{name}}}" } };
+    const english = { a: { here: "{g, select, female {She is here} other {{name} is here}}", ok: "{g, select, female {She} other {{name}}}" } };
+    expect(icuGaps(french, english)).toEqual(["a.here — en branch g → female drops {name}"]);
+  });
+
   it("a message ICU cannot read is named too", () => {
     expect(icuGaps({ a: { b: "{count, plural, one {x}" } }, { a: { b: "x" } })[0]).toMatch(/^a\.b — unclosed/);
   });

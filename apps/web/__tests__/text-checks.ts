@@ -57,16 +57,22 @@ export function icuDetails(message: string): {
   hashed: Set<string>;
   shownInOther: Set<string>;
   withoutOther: string[];
+  selectBranches: Map<string, Set<string>>;
 } {
   const found = new Map<string, string>();
   const hashed = new Set<string>();
   const shownInOther = new Set<string>();
   const withoutOther: string[] = [];
+  /** `name|selector` of each `select` branch → the arguments and tags it shows (nested ones included). */
+  const selectBranches = new Map<string, Set<string>>();
+  /** The `select` branches being read, innermost last: an argument read inside belongs to each. */
+  const openBranches: Set<string>[] = [];
   /** The counted arguments whose branch is being read, innermost last, with whether it is `other`. */
   const plurals: { name: string; other: boolean }[] = [];
   let i = 0;
 
   const add = (name: string, type: string) => {
+    for (const branch of openBranches) branch.add(name);
     const before = found.get(name);
     // A name used bare and formatted elsewhere keeps the stronger type.
     if (!before || before === "text") found.set(name, type);
@@ -74,6 +80,11 @@ export function icuDetails(message: string): {
 
   /** Plain text up to a `{` or (inside a branch) its closing `}`; returns at `}` or the end. */
   const text = (inBranch: boolean): void => {
+    /** Rich-text tags opened in this stretch of text: formatjs throws on one left open or closed out of order. */
+    const tags: string[] = [];
+    const closeAll = () => {
+      if (tags.length > 0) throw new Error(`unclosed <${tags[tags.length - 1]}> in « ${message} »`);
+    };
     while (i < message.length) {
       const c = message[i]!;
       if (c === "'") {
@@ -102,19 +113,27 @@ export function icuDetails(message: string): {
         continue;
       }
       if (c === "}") {
+        closeAll();
         if (inBranch) return;
         throw new Error(`unbalanced } at ${i} in « ${message} »`);
       }
       if (c === "<") {
-        const tag = /^<\/?([A-Za-z][\w-]*)\s*\/?>/.exec(message.slice(i));
+        const tag = /^<(\/?)([A-Za-z][\w-]*)\s*(\/?)>/.exec(message.slice(i));
         if (tag) {
-          add(`<${tag[1]}>`, "tag");
+          const [, closing, name, selfClosing] = tag;
+          if (closing) {
+            if (tags.pop() !== name) throw new Error(`</${name}> closes no open <${name}> in « ${message} »`);
+          } else if (!selfClosing) {
+            tags.push(name!);
+          }
+          add(`<${name}>`, "tag");
           i += tag[0].length;
           continue;
         }
       }
       i += 1;
     }
+    closeAll();
     if (inBranch) throw new Error(`unclosed { in « ${message} »`);
   };
 
@@ -152,8 +171,14 @@ export function icuDetails(message: string): {
         if (message[i] !== "{") throw new Error(`branch of ${name} without {…} in « ${message} »`);
         i += 1;
         if (counted) plurals.push({ name, other: selector[1] === "other" });
+        const branch = new Set<string>();
+        if (!counted) {
+          selectBranches.set(`${name}|${selector[1]}`, branch);
+          openBranches.push(branch);
+        }
         text(true);
         if (counted) plurals.pop();
+        else openBranches.pop();
         i += 1; // the branch's closing }
       }
       throw new Error(`unclosed ${type} ${name} in « ${message} »`);
@@ -165,7 +190,7 @@ export function icuDetails(message: string): {
   };
 
   text(false);
-  return { args: found, hashed, shownInOther, withoutOther };
+  return { args: found, hashed, shownInOther, withoutOther, selectBranches };
 }
 
 /** An argument named like a count (`count`, `n`, `total`, `bookCount`…): a plain one may be pluralised. */
@@ -211,6 +236,21 @@ export function icuGaps(fr: MessageTree, en: MessageTree): string[] {
     }
     for (const name of frDetails.hashed) {
       if (COUNTED.has(enArgs.get(name) ?? "") && !enDetails.hashed.has(name)) gaps.push(`${key} — fr shows the number of {${name}} (#), en never does`);
+    }
+    // French shows the number in its `other` branch (« # livres »): English's `other`, read for 0 and 2+, must too.
+    for (const name of frDetails.shownInOther) {
+      const alreadyNamed =
+        (frDetails.hashed.has(name) && !enDetails.hashed.has(name)) || enDetails.withoutOther.some((argument) => argument.startsWith(`{${name},`));
+      if (!alreadyNamed && COUNTED.has(enArgs.get(name) ?? "") && !enDetails.shownInOther.has(name)) {
+        gaps.push(`${key} — fr shows {${name}} in its other branch, en's other branch never does`);
+      }
+    }
+    // A `select` branch both languages have must show what the French one shows (« {name} est là » in each).
+    for (const [branch, frShown] of frDetails.selectBranches) {
+      const enShown = enDetails.selectBranches.get(branch);
+      if (!enShown) continue;
+      const lost = [...frShown].filter((name) => !enShown.has(name));
+      if (lost.length > 0) gaps.push(`${key} — en branch ${branch.replace("|", " → ")} drops ${lost.map((name) => `{${name}}`).join(", ")}`);
     }
     // French « {count} livres » shows the number; an English plural must still show it where it is read most.
     for (const [name, type] of frArgs) {
@@ -313,6 +353,13 @@ function literals(node: Node | undefined | null): Node[] {
     case "TSSatisfiesExpression":
     case "ParenthesizedExpression":
       return literals(node.expression as Node);
+    case "CallExpression": {
+      // `String("…")`, and a string's own method (`"…".trim()`, `` `…`.toUpperCase() ``) still show it.
+      const callee = node.callee as Node;
+      if (callee.type === "Identifier" && callee.name === "String") return literals(((node.arguments as Node[]) ?? [])[0]);
+      if (callee.type === "MemberExpression" && !callee.computed) return literals(callee.object as Node);
+      return [];
+    }
     default:
       return [];
   }
@@ -329,28 +376,45 @@ function propName(node: Node): string {
   return String(name.name);
 }
 
-/** The local names `toast` goes by in a file: `toast`, and any `import { toast as notify }`. */
-function toastNames(ast: Node): Set<string> {
+/**
+ * The local names `toast` goes by in a file: `toast`, any `import { toast as notify }`, and the
+ * namespaces it is reached through (`import * as sonner from "sonner"` → `sonner.toast`).
+ */
+function toastNames(ast: Node): { names: Set<string>; namespaces: Set<string> } {
   const names = new Set(["toast"]);
+  const namespaces = new Set<string>();
   const body = ((ast.program as Node | undefined)?.body as Node[]) ?? [];
   for (const statement of body) {
     if (statement.type !== "ImportDeclaration") continue;
     for (const specifier of (statement.specifiers as Node[]) ?? []) {
       if (specifier.type === "ImportSpecifier" && (specifier.imported as Node).name === "toast") names.add(String((specifier.local as Node).name));
+      if (specifier.type === "ImportNamespaceSpecifier") namespaces.add(String((specifier.local as Node).name));
     }
   }
-  return names;
+  return { names, namespaces };
 }
 
-/** `toast("…")`, `toast.error("…")`, `notify.success(…)`… */
-function isToast(callee: Node, names: Set<string>): boolean {
-  if (callee.type === "Identifier") return names.has(String(callee.name));
+const isMember = (node: Node) => node.type === "MemberExpression" || node.type === "OptionalMemberExpression";
+
+/** Whether an expression is `toast` itself: a local name, or `<namespace>.toast`. */
+function isToastName(node: Node, toasts: ReturnType<typeof toastNames>): boolean {
+  if (node.type === "Identifier") return toasts.names.has(String(node.name));
   return (
-    (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
-    (callee.object as Node).type === "Identifier" &&
-    names.has(String((callee.object as Node).name))
+    isMember(node) &&
+    !node.computed &&
+    (node.property as Node).name === "toast" &&
+    (node.object as Node).type === "Identifier" &&
+    toasts.namespaces.has(String((node.object as Node).name))
   );
 }
+
+/** `toast("…")`, `toast.error("…")`, `notify.success(…)`, `sonner.toast.error(…)`… */
+function isToast(callee: Node, toasts: ReturnType<typeof toastNames>): boolean {
+  return isToastName(callee, toasts) || (isMember(callee) && isToastName(callee.object as Node, toasts));
+}
+
+/** `globalThis`, `window` and `self`: `Intl` reached through them is still `Intl`. */
+const GLOBALS = new Set(["globalThis", "window", "self"]);
 
 const isJsxParent = (parent: Node | undefined) => parent?.type === "JSXElement" || parent?.type === "JSXFragment";
 
@@ -447,7 +511,17 @@ export function scanSource(file: string, source: string, options: { intlAllowed?
       case "MemberExpression":
       case "OptionalMemberExpression":
         if (!options.intlAllowed && (node.object as Node).type === "Identifier" && (node.object as Node).name === "Intl") {
-          locale(node, `Intl.${String((node.property as Node).name)}`);
+          const property = node.property as Node;
+          locale(node, `Intl.${String(node.computed && property.type === "StringLiteral" ? property.value : node.computed ? "[…]" : property.name)}`);
+        }
+        if (
+          !options.intlAllowed &&
+          !node.computed &&
+          (node.property as Node).name === "Intl" &&
+          (node.object as Node).type === "Identifier" &&
+          GLOBALS.has(String((node.object as Node).name))
+        ) {
+          locale(node, `${String((node.object as Node).name)}.Intl`);
         }
         break;
       case "Identifier": {

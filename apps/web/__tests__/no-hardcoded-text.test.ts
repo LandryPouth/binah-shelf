@@ -4,7 +4,7 @@ import { EXCLUDED_FOLDERS, HARDCODED_TEXT_EXCEPTIONS, INTL_MODULES } from "./har
 import { type Finding, readText, scanSource, sourceFiles } from "./text-checks";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
-const FOLDERS = ["apps/web/app", "apps/web/components", "apps/web/lib", "packages/ui/src/components"];
+const FOLDERS = ["apps/web/app", "apps/web/components", "apps/web/lib", "packages/ui/src/components", "packages/ui/src/hooks", "packages/ui/src/lib"];
 const show = (f: Finding) => `${f.file}:${f.line} — ${f.text}`;
 
 describe("no hard-coded French in a component (story 12-07)", () => {
@@ -140,6 +140,29 @@ describe("no hard-coded French in a component (story 12-07)", () => {
     expect(scanSource("x.tsx", source).map(show)).toEqual(["x.tsx:3 — Mes commandes"]);
     const arrow = 'export const generateMetadata = async () => ({ title: "Votre panier" });';
     expect(scanSource("x.tsx", arrow).map(show)).toEqual(["x.tsx:1 — Votre panier"]);
+  });
+
+  it("closes the review 3 bypasses: Intl through globalThis or window, a namespace toast, String(\"…\")", () => {
+    const source = [
+      'import * as sonner from "sonner";',
+      "export function Price({ value }: { value: number }) {",
+      "  const a = globalThis.Intl.NumberFormat();",
+      "  const b = window.Intl.DateTimeFormat();",
+      '  const c = Intl["NumberFormat"];',
+      '  sonner.toast.error("Paiement refusé");',
+      '  sonner.toast("Commande envoyée");',
+      '  return <p>{String("Réessayer")}</p>;',
+      "}",
+    ].join("\n");
+    expect(scanSource("components/price.tsx", source).map(show)).toEqual([
+      "components/price.tsx:3 — globalThis.Intl",
+      "components/price.tsx:4 — window.Intl",
+      "components/price.tsx:5 — Intl.NumberFormat",
+      "components/price.tsx:6 — Paiement refusé",
+      "components/price.tsx:7 — Commande envoyée",
+      "components/price.tsx:8 — Réessayer",
+    ]);
+    expect(scanSource("lib/format.ts", "export const f = globalThis.Intl.NumberFormat;", { intlAllowed: true })).toEqual([]);
   });
 
   it("every exception and format module has its reason", () => {
