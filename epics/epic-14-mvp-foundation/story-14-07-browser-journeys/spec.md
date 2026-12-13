@@ -22,10 +22,10 @@ Every night, a real browser walks the journeys that make Binah work — a reader
 
 ## Acceptance Criteria
 
-- [ ] Given `DATABASE_URL` pointing to a non-local host, when the E2E command starts, then it stops before any write with a clear message (host guard spec + run).
-- [ ] Given a local run, when the suite finishes, then journeys 1–3 pass at 390 and 1440 px in fr, and journey 1 in en, and no server is left running.
+- [x] Given `DATABASE_URL` pointing to a non-local host, when the E2E command starts, then it stops before any write with a clear message (host guard spec + run).
+- [x] Given a local run, when the suite finishes, then journeys 1–3 pass at 390 and 1440 px in fr, and journey 1 in en, and no server is left running.
 - [ ] Given the workflow, when triggered manually on `develop`, then it runs on its own Postgres service and uploads the report; given a failing journey, then the job is red.
-- [ ] Given `binah_test` used by a running Jest suite, when the E2E suite runs, then neither touches the other's database.
+- [x] Given `binah_test` used by a running Jest suite, when the E2E suite runs, then neither touches the other's database.
 
 ## Edge Cases
 

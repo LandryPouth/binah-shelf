@@ -1,6 +1,6 @@
 # Tasks — Story 14-07
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -33,3 +33,4 @@
 - Fixture unit specs: 34 passed.
 
 ### Rollback Notes
+- Closing verify (2026-12-13, `heavy ai-flow verify`): passed, run `.coding-flow/runs/2026-12-13T15-12-15-754Z-verify.json`; warning: criterion 3 open (workflow dispatch on `develop` after merge, Actions blocked by billing), accepted in the review capture.
