@@ -97,3 +97,16 @@ Revert the merge, then run the rollback file in one transaction (`psql -1`). It 
 - [x] P3 no migration e2e — fix: small e2e for each CHECK and the down file in one transaction.
 - [~] P3 dev seed has no request (spec line 47) — fix: decide (seed impossible without accounts: note in Decisions + « Au retour »). — set aside: the seed creates no accounts and its shops have no owner; a `(later)` Human to-do line in tasks.md says when to add it.
 - [x] P3 no per-reader cap until 11-04 — fix: note in Human to-do `(before: deploy)` that 11-01 must not reach prod without 11-04, or add a minimal cap. — done as the `(before: deploy)` line in tasks.md.
+
+### Round 2 — PASS (tests and spec, full diff; 0 P1)
+- [ ] P2 apps/api/src/notifications/notifications.service.ts:85-93,129-135 — a SENT attempt whose settle throws is released to QUEUED and sent again — fix: once the provider accepted, never release; retry the SENT settle, else leave the claim and log the id; e2e: first settle throws once → exactly one send.
+- [ ] P2 seller-requests.service.ts:48-55 + notifications.module.ts:25 / requests.module.ts:257 — account deletion racing an answer leaves a reader Notification row (notifications hook runs before requests hook); deliver() may message a reader being deleted — fix: delete Notification rows after requests (requests hook calls notifications forget, or order hooks), skip delivery when the reader is deleted/anonymised; test interleaving the two transactions.
+- [ ] P3 notifications.service.ts:116-119 — stale SENDING reclaim has no attempts cap — fix: `AND attempts < MAX_ATTEMPTS` in the claim, older rows settled FAILED · TOO_MANY_ATTEMPTS.
+- [ ] P3 notifications.service.ts:115-118, seller-requests.service.ts:51 — DB clock vs app clock on TIMESTAMP without zone — fix: one clock everywhere.
+- [ ] P3 notifications.service.ts:156 — warn log may carry message parameters — fix: log name and reason only.
+- [ ] P3 apps/web/messages/fr.json:2588,2599 (+ en) — copy promises « le lecteur est prévenu sur WhatsApp » — fix: « le lecteur voit votre réponse », without revealing whether he has WhatsApp.
+- [ ] P3 .dependency-cruiser.cjs:336 — `requests-boundaries` has no fixture — fix: fixture requests → orders.
+- [ ] P3 apps/web/components/seller/requests/seller-requests.tsx:169-171 — ALREADY_ANSWERED leaves the row open — fix: mark answered (or refresh).
+- [ ] P3 tasks.md:45 — empty `### Rollback Notes` — fix: fill or point to plan.md `## Rollback`.
+- [ ] P3 request-form.tsx:49 — title reported staying in the field after publish (test says cleared) — fix: re-check in the browser; if it reproduces, find why and make the test catch it.
+- [ ] P3 requests.dto.ts:62 — after reload the seller row loses its price — fix: `myPriceXaf` in SellerRequestDto, same line in both states.
