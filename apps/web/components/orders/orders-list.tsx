@@ -1,7 +1,7 @@
 "use client";
 
 import type { OrderList, OrderSummary } from "@binah/openapi-client";
-import { doualaDay, formatDate, formatDayMonth, type OrderTab } from "@binah/shared";
+import { doualaDay, formatDate, formatDayMonth, formatMonth, type OrderTab } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -34,10 +34,7 @@ export function orderDay(at: string, locale: string, today: string, now: Date = 
 
 /** « mars », « mars 2025 »: the month of the first order, for the eyebrow; the year as Douala reads it. */
 export function sinceMonth(at: string, locale: string, now: Date = new Date()): string {
-  const date = new Date(at);
-  const year = (instant: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala", year: "numeric" }).format(instant);
-  const sameYear = year(date) === year(now);
-  return new Intl.DateTimeFormat(locale, { timeZone: "Africa/Douala", month: "long", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
+  return formatMonth(locale, at, now);
 }
 
 /**

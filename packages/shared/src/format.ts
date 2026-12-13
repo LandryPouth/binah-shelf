@@ -95,6 +95,21 @@ export function formatMonthYear(locale: string, day: string): string {
   return dateFormat(locale, { month: 'long', year: 'numeric' }, 'UTC').format(new Date(`${day}T00:00:00Z`));
 }
 
+/**
+ * `fr` « mars », `en` « March »: the month of `value` in Douala; the year added (« mars 2025 ») when
+ * it is not the year of `now` in Douala.
+ */
+export function formatMonth(locale: string, value: string | number | Date, now: Date = new Date()): string {
+  const year = (instant: Date) => doualaDay(instant).slice(0, 4);
+  const date = at(value);
+  return dateFormat(locale, year(date) === year(now) ? { month: 'long' } : { month: 'long', year: 'numeric' }).format(date);
+}
+
+/** `fr` « vendredi 27 novembre », `en` « Friday 27 November »: the day in Douala, written inside a sentence. */
+export function formatWeekdayInSentence(locale: string, value: string | number | Date): string {
+  return dateFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(at(value));
+}
+
 /** The calendar day in Douala, `YYYY-MM-DD` (the key that tells today from yesterday). */
 export function doualaDay(value: string | number | Date): string {
   const parts = dateFormat('fr', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at(value));

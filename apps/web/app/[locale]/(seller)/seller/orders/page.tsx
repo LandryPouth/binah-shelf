@@ -39,7 +39,7 @@ export default async function SellerOrdersPage() {
       />
     );
   const now = new Date();
-  const today = doualaWeekday(now, (await getLocale()) === "en" ? "en-GB" : "fr-FR");
+  const today = doualaWeekday(now, await getLocale());
   const { toAccept, toPrepare } = mine.orders.counts;
   return (
     <ClientMessages segment="sellerParcels">

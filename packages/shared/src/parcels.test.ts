@@ -20,7 +20,7 @@ describe('acceptCountdown (story 07-06)', () => {
 
 describe('doualaWeekday', () => {
   it('the day in Douala, not in UTC', () => {
-    expect(doualaWeekday(new Date('2026-11-27T23:30:00Z'), 'fr-FR')).toBe('samedi 28 novembre');
-    expect(doualaWeekday(NOW, 'en-GB')).toBe('Friday 27 November');
+    expect(doualaWeekday(new Date('2026-11-27T23:30:00Z'), 'fr')).toBe('samedi 28 novembre');
+    expect(doualaWeekday(NOW, 'en')).toBe('Friday 27 November');
   });
 });

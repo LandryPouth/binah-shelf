@@ -9,6 +9,15 @@ import {
 import { ApiError, toApiError } from './api-error.js';
 import { invalidFields } from './validation.js';
 
+describe('ApiError', () => {
+  it('takes a listed code only, so tsc catches one passed through a variable (story 12-07, review 3)', () => {
+    const helper = (code: string) =>
+      // @ts-expect-error — a plain string is not an ApiErrorCode: list the code in error-codes.ts first.
+      new ApiError(HttpStatus.BAD_REQUEST, code, 'x');
+    expect(helper('NOT_A_LISTED_CODE').code).toBe('NOT_A_LISTED_CODE');
+  });
+});
+
 describe('toApiError', () => {
   it('keeps the code, French message and details of an ApiError', () => {
     expect(

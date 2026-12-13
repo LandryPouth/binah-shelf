@@ -1,6 +1,6 @@
-import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
+import { getLocale, getMessages } from "next-intl/server";
 import { CLIENT_NAMESPACES, pickMessages } from "@/lib/client-messages";
+import { ClientIntlProvider } from "./client-intl-provider";
 
 /** Sends the browser only the message groups the segment's client components read. */
 export async function ClientMessages({
@@ -11,5 +11,9 @@ export async function ClientMessages({
   children: React.ReactNode;
 }) {
   const messages = pickMessages(await getMessages(), CLIENT_NAMESPACES[segment]);
-  return <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>;
+  return (
+    <ClientIntlProvider locale={await getLocale()} messages={messages}>
+      {children}
+    </ClientIntlProvider>
+  );
 }

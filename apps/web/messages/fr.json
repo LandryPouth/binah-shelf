@@ -2372,7 +2372,8 @@
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
-    "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt."
+    "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
+    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
