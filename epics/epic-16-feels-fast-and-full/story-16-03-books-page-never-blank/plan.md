@@ -41,3 +41,16 @@
 | 5 | loading, failure, empty | `search-shelves.test.tsx` « criterion 5 » ×3 |
 | 6 | badge copy, one at most | `search-shelves.test.tsx` « criterion 6 » |
 | 7 | browser check | `tasks.md` Result, browser check |
+
+## Review findings
+
+### Round 1 — PASS (full story diff; 0 P1)
+- [ ] P2 apps/web/components/search/recent-shelves.tsx:189-227 — a recent search named `constructor` (prototype key) crashes /search for good — fix: Map (or Object.create(null) + Object.hasOwn); web test with « constructor ».
+- [ ] P2 apps/api/src/catalog/discover.service.ts:118 + orders/recent-sales.ts:11-17 — sales read outside the time-limited transaction, unbounded, raw buyer UUIDs shipped into catalog — fix: orders registers a SQL fragment (bookId + distinct buyers) embedded as the `sold` CTE in the one time-limited query.
+- [ ] P2 discover-rank.ts:48-49 + discover.service.ts:188 — one buyer lifts a book publicly, revealing single sales — fix: k ≥ 2 floor (buyers counted only from MUCH_ASKED_BUYERS) in SQL and popularOrder.
+- [ ] P2 orders/recent-sales.ts:16 — paid statuses duplicated, follow-up in prose — fix: one exported SOLD_STATUSES; line in epic 09's index; e2e for READY_FOR_HANDOVER and paidAt null → createdAt.
+- [ ] P3 test/discover.e2e-spec.ts:148-163 — privacy test can pass vacuously — fix: assert the paid book is present.
+- [ ] P3 discover.service.ts:102-111 — 60 s reuse untested — fix: fake-clock unit test.
+- [ ] P3 recent-shelves.tsx:202 — first 3 searches, not first 3 with results — fix: take the first 3 with results from the 5 stored.
+- [ ] P3 epic index line 47 — message keys differ (`search.discover.*`) — fix: update the index.
+- [ ] P3 no index for the sales filter — fix: index with the P2-2 rework.
