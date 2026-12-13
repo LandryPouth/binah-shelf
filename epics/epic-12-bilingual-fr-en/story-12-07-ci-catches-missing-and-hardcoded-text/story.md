@@ -1,6 +1,6 @@
 # Story 12-07 — The CI goes red on missing or hard-coded text
 
-## Status: in-progress
+## Status: done
 
 Mode: **FAST** (tests and one script; no product code). Scout: no. Starts once **12-02** and **12-03** have landed on `develop`; 12-04 to 12-06 landing later keep it green.
 
@@ -12,12 +12,12 @@ Avoid: the catalogues themselves (except fixing what the tests reveal); comments
 
 ## Acceptance Criteria
 
-- [ ] Given a key added to `fr.json` only, When `pnpm run test` runs, Then `messages-parity.test.ts` fails naming the key.
-- [ ] Given an English message that loses `{count}` or turns a `plural` into text, When the tests run, Then `messages-icu.test.ts` fails naming the key.
-- [ ] Given `throw new ApiError(…, 'NEW_CODE', …)` without `errors.NEW_CODE`, When the tests run, Then `api-codes.test.ts` fails naming the code.
-- [ ] Given `<span>Réessayer plus tard</span>` in a component, When the tests run, Then `no-hardcoded-text.test.ts` fails naming the file and line; Given the same words in a comment, Then nothing.
-- [ ] Given `toLocaleString("fr-FR")` outside the format module, When the tests run, Then the detector fails.
-- [ ] Given `develop` after 12-02 and 12-03, When the tests run, Then all four tests are green with a registry where every line has a reason.
+- [x] Given a key added to `fr.json` only, When `pnpm run test` runs, Then `messages-parity.test.ts` fails naming the key.
+- [x] Given an English message that loses `{count}` or turns a `plural` into text, When the tests run, Then `messages-icu.test.ts` fails naming the key.
+- [x] Given `throw new ApiError(…, 'NEW_CODE', …)` without `errors.NEW_CODE`, When the tests run, Then `api-codes.test.ts` fails naming the code.
+- [x] Given `<span>Réessayer plus tard</span>` in a component, When the tests run, Then `no-hardcoded-text.test.ts` fails naming the file and line; Given the same words in a comment, Then nothing.
+- [x] Given `toLocaleString("fr-FR")` outside the format module, When the tests run, Then the detector fails.
+- [x] Given `develop` after 12-02 and 12-03, When the tests run, Then all four tests are green with a registry where every line has a reason.
 
 ## Decisions
 

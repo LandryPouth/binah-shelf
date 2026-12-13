@@ -1,0 +1,225 @@
+{
+  "generatedAt": "2026-12-12T23:20:39.245Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text",
+  "provenance": {
+    "capturedAt": "2026-12-12T23:20:35.289Z",
+    "git": {
+      "commit": "c4035edefd27c6bf316c7e84e0554a49ca39ff61",
+      "shortCommit": "c4035ed",
+      "branch": "story-12-07-ci-catches-missing-and-hardcoded-text",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2dfeab9f490652a5e6e3bab4e654fc5c8ede09c2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-12-bilingual-fr-en/story-12-07-ci-catches-missing-and-hardcoded-text",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "4e61f8625282239d1bb3d29ebf9d4d702cf1f593",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "05deb6a1fed2bc851e1ced038f099619c12beb40edeadaa53fd439e5abac899d"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "02c28a3321ee6ccf21fc159b83238ee1c2fea803",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given a key added to `fr.json` only, When `pnpm run test` runs, Then `messages-parity.test.ts` fails naming the key.",
+      "Given an English message that loses `{count}` or turns a `plural` into text, When the tests run, Then `messages-icu.test.ts` fails naming the key.",
+      "Given `throw new ApiError(…, 'NEW_CODE', …)` without `errors.NEW_CODE`, When the tests run, Then `api-codes.test.ts` fails naming the code.",
+      "Given `<span>Réessayer plus tard</span>` in a component, When the tests run, Then `no-hardcoded-text.test.ts` fails naming the file and line; Given the same words in a comment, Then nothing.",
+      "Given `toLocaleString(\"fr-FR\")` outside the format module, When the tests run, Then the detector fails.",
+      "Given `develop` after 12-02 and 12-03, When the tests run, Then all four tests are green with a registry where every line has a reason."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "02c28a3321ee6ccf21fc159b83238ee1c2fea803",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 393,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 5b1253a0c206a3a8\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: cache hit, replaying logs 2338d7dd2a03d69c\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs 3055e811d5409c03\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-02-server-codes-and-emails-in-the-reader-language/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs a972b3b5c6799628\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-02-server-codes-and-emails-in-the-reader-language/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs 9a653291c8cefacf\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-06-seller-parcels/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 63567c1e3708581c\n@binah/translation:typecheck: cache hit, replaying logs 42e7cd146fe0bc19\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-03-every-screen-in-english-with-local-formats/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:build: cache hit, replaying logs ddb2b2ef9a82ae65\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-04-copy-description-translated-on-the-book-page/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-04-copy-description-translated-on-the-book-page/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs dd9eeca97ae0f0eb\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 436b20024b0fbb51\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    44ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 843349,
+      "cache": "partial",
+      "cached": 8,
+      "total": 10,
+      "stdoutTail": "tus: \u001b[33m503\u001b[39m }\n@binah/api:test: ServiceUnavailableException: Service Unavailable Exception\n@binah/api:test:     at HealthCheckService.check (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/node_modules/.pnpm/@nestjs+terminus@12.2.0_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0_4a36c466fa00f081d613109f63504211/node_modules/@nestjs/terminus/dist/health-check/health-check.service.js:57:23)\n@binah/api:test:     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n@binah/api:test:     at async file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/router/router-execution-context.js:88:48\n@binah/api:test:  \u001b[32m✓\u001b[39m test/health.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1476\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m GET /v1/health \u001b[2m(2)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 200 when the database answers\u001b[33m 352\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 503 when db down: the database is unreachable (a closed port, the shared container is never stopped)\u001b[33m 1123\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/identity/session-store.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 645\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shops.e2e-spec.ts\u001b[2m > \u001b[22mshops (story 03-01): apply, approve, publish\u001b[2m > \u001b[22mthe seed shops are approved and have no owner; an owned shop is never approved unreviewed\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected 1 to be +0 // Object.is equality\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- 0\u001b[39m\n@binah/api:test: \u001b[31m+ 1\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/shops.e2e-spec.ts:\u001b[2m505:97\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m503|\u001b[39m\n@binah/api:test:     \u001b[90m504|\u001b[39m   it('the seed shops are approved and have no owner; an owned shop is …\n@binah/api:test:     \u001b[90m505|\u001b[39m     expect(await prisma.store.count({ where: { ownerId: null, status: …\n@binah/api:test:     \u001b[90m   |\u001b[39m                                                                                                 \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m506|\u001b[39m     expect(await prisma.store.count({ where: { ownerId: null } })).toB…\n@binah/api:test:     \u001b[90m507|\u001b[39m     \u001b[35mconst\u001b[39m owner \u001b[33m=\u001b[39m \u001b[35mawait\u001b[39m \u001b[34maccount\u001b[39m(\u001b[32m'check'\u001b[39m)\u001b[33m;\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m63 passed\u001b[39m\u001b[22m\u001b[90m (64)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m622 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (624)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 00:06:40\n@binah/api:test: \u001b[2m   Duration \u001b[22m 826.20s\u001b[2m (tests 87%, import 12%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m64 workers spawned\u001b[39m\u001b[2m · ~160ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~10.11s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing cdd009387cade456\n\n Tasks:    8 successful, 10 total\nCached:    8 cached, 10 total\n  Time:    14m2.934s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception",
+        "@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shops.e2e-spec.ts\u001b[2m > \u001b[22mshops (story 03-01): apply, approve, publish\u001b[2m > \u001b[22mthe seed shops are approved and have no owner; an owned shop is never approved unreviewed",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected 1 to be +0 // Object.is equality\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m63 passed\u001b[39m\u001b[22m\u001b[90m (64)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m622 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (624)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5217,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "e unintentional scoping of `this`.\n@binah/api:lint:     ,-[src/orders/order-expiry.spec.ts:29:12]\n@binah/api:lint:  28 |     expect(holds.endHolderIn).toHaveBeenCalledWith(tx, 'fine', NOW);\n@binah/api:lint:  29 |     expect(holds.endHolderIn).not.toHaveBeenCalledWith(tx, 'broken', NOW);\n@binah/api:lint:     :            ^^^^^^^^^^^^^^^^^|\n@binah/api:lint:     :                    |        `-- This reference may be unbound and lose `this` context\n@binah/api:lint:  30 |     expect(logged).toHaveBeenCalledWith(expect.stringContaining('broken'));\n@binah/api:lint:     `----\n@binah/api:lint:   help: If your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 22 warnings and 0 errors.\n@binah/api:lint: Finished in 3.3s on 429 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    41ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3085,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-07-ci-catches-missing-and-hardcoded-text\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1186 modules, 4579 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
