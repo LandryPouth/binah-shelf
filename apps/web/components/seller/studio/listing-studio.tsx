@@ -101,6 +101,18 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const [refusal, setRefusal] = useState<BookRefusal | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  // The server's current draft, with the seller's unsent changes on top.
+  function showCurrent(current: ListingDraft, unsent: StudioPatch) {
+    const next = applyPatch(valuesOfDraft(current), unsent);
+    // Read at once by the photos' own report, before the next render (review round 2 P3).
+    valuesRef.current = next;
+    setDraft(current);
+    setValues(next);
+    // The photos start again from the current draft's only when the seller has no photo change
+    // of their own waiting and nothing is uploading: a remount would drop both.
+    if (!unsent.photos && !photosBusyRef.current) setPhotosRound((n) => n + 1);
+  }
+
   const [saver] = useState(
     // oxlint-disable-next-line react/refs -- `valuesRef` is read when a save leaves (a timer, an event), never during render.
     () =>
@@ -112,16 +124,11 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         onState: setSaveState,
         onSaved: setDraft,
         onConflict: (other, unsent) => {
-          const next = applyPatch(valuesOfDraft(other), unsent);
-          // Read at once by the photos' own report, before the next render (review round 2 P3).
-          valuesRef.current = next;
-          setDraft(other);
-          setValues(next);
-          // The photos start again from the other device's only when the seller has no photo change
-          // of their own waiting and nothing is uploading: a remount would drop both.
-          if (!unsent.photos && !photosBusyRef.current) setPhotosRound((n) => n + 1);
+          showCurrent(other, unsent);
           toast.info(t("conflict"));
         },
+        // Most likely the seller's own save, whose answer was lost: shown, without the sentence.
+        onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
           if (reason === "signedOut") router.refresh();
           else setFormError(t("errors.gone"));

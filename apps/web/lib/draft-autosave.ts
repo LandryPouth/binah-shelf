@@ -33,6 +33,12 @@ export type DraftSaverOptions<P, D> = {
   onSaved: (draft: D) => void;
   /** Another device's draft, and the seller's changes not saved yet (kept: they leave on top of it). */
   onConflict: (draft: D, unsent: P) => void;
+  /**
+   * A 409 naming the revision a save whose answer was lost would have made: most likely this saver's
+   * own save, so nothing is said; but another device may have made that revision meanwhile, so the
+   * current draft is still shown, with the seller's unsent changes on it (review round 3 P2-1).
+   */
+  onRefresh?: (draft: D, unsent: P) => void;
   onFailed?: (reason: string) => void;
   onStop?: (reason: "signedOut" | "gone") => void;
   delay?: number;
@@ -182,7 +188,8 @@ export class DraftSaver<P, D> {
         this.revision = outcome.revision;
         // The seller's changes go again, on top of the current draft.
         this.pending = this.pending === null ? patch : this.options.merge(patch, this.pending);
-        if (!own) this.options.onConflict(outcome.conflict, this.pending);
+        if (own) this.options.onRefresh?.(outcome.conflict, this.pending);
+        else this.options.onConflict(outcome.conflict, this.pending);
         // Never left behind « Enregistré »: the indicator says it is on its way, and it leaves.
         this.setState({ kind: "saving" });
         if (!this.timer) this.arm();

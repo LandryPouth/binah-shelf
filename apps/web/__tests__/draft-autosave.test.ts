@@ -10,6 +10,7 @@ function saverWith(answers: Array<(patch: Patch, revision: number) => SaveOutcom
   const states: SaveState["kind"][] = [];
   const conflicts: Array<{ draft: Draft; unsent: Patch }> = [];
   const saved: Draft[] = [];
+  const refreshed: Array<{ draft: Draft; unsent: Patch }> = [];
   const saver = new DraftSaver<Patch, Draft>({
     revision: 1,
     send: async (patch, revision, keepalive) => {
@@ -22,8 +23,9 @@ function saverWith(answers: Array<(patch: Patch, revision: number) => SaveOutcom
     onState: (state) => states.push(state.kind),
     onSaved: (draft) => saved.push(draft),
     onConflict: (draft, unsent) => conflicts.push({ draft, unsent }),
+    onRefresh: (draft, unsent) => refreshed.push({ draft, unsent }),
   });
-  return { saver, sent, states, conflicts, saved };
+  return { saver, sent, states, conflicts, saved, refreshed };
 }
 
 describe("the studio's autosave (story 15-06)", () => {
@@ -201,6 +203,21 @@ describe("the studio's autosave (story 15-06)", () => {
     expect(sent.at(-1)).toMatchObject({ patch: { title: "Ville" }, revision: 2 });
     expect(saver.dirty).toBe(false);
     expect(states.at(-1)).toBe("saved");
+  });
+
+  it("review round 3 P2-1: that revision made by another device meanwhile: its draft is still shown (refreshed), the change sent on it", async () => {
+    const other = { revision: 2, values: { author: "Other device" } };
+    const { saver, sent, conflicts, refreshed } = saverWith([
+      () => ({ ok: false, offline: true }),
+      () => ({ ok: false, conflict: other, revision: 2 }),
+    ]);
+    saver.change({ title: "Mine" });
+    await vi.advanceTimersByTimeAsync(800);
+    await saver.retry();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(conflicts).toEqual([]);
+    expect(refreshed).toEqual([{ draft: other, unsent: { title: "Mine" } }]);
+    expect(sent.at(-1)).toMatchObject({ patch: { title: "Mine" }, revision: 2 });
   });
 
   it("review round 2 P1: the studio closed (a link inside the app) sends what waits at once with keepalive, then nothing more", async () => {

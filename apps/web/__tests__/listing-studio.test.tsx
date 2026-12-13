@@ -353,6 +353,25 @@ describe("the one studio (story 15-06)", () => {
     await waitFor(() => expect(server).toMatchObject({ revision: 5, book: { title: "Ailleurs", author: "Eza Boto" } }));
   });
 
+  it("review round 3 P2-1: a save lost offline, then another device's save of that revision: its fields are shown, the seller's change sent on it", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let offline = true;
+    answer = (_url, method) => {
+      if (method === "PATCH" && offline) throw new TypeError("Failed to fetch");
+      return null;
+    };
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    expect(await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 })).toBeInTheDocument();
+    // Meanwhile, another device saved: the revision the lost save would have made.
+    server = { ...server, revision: server.revision + 1, book: { title: "Ailleurs" }, missing: ["AUTHOR", "CONDITION", "PRICE", "PICTURES"] };
+    offline = false;
+    await act(async () => window.dispatchEvent(new Event("online")));
+    await waitFor(() => expect(title()).toHaveValue("Ailleurs"), { timeout: 5000 });
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza");
+    await waitFor(() => expect(server.book).toEqual({ title: "Ailleurs", author: "Eza" }));
+  });
+
   it("review round 2 P3: another device's save while a photo change waits: the seller's photos are kept and sent, not the other's", async () => {
     const user = userEvent.setup();
     studio(draftOf());
