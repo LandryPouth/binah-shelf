@@ -1742,8 +1742,10 @@
         "long": "The title is 200 characters at most.",
         "invalid": "This title is not accepted.",
         "sameAsTitle": "This is already the book’s title.",
+        "sameLanguage": "This title must be in another language than the book.",
         "languageMissing": "Choose the language of this title."
-      }
+      },
+      "afterWithdrawal": "Withdrawing the book removed its other title: type it again, it will show once the book is back online."
     }
   },
   "sellerSettings": {
@@ -2364,6 +2366,7 @@
     "genericNoReference": "Something went wrong. Try again later.",
     "ALIAS_NOT_FOUND": "This title no longer exists.",
     "ALIAS_SAME_AS_TITLE": "This is already the book’s title.",
+    "ALIAS_SAME_LANGUAGE": "This title must be in another language than the book.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
     "APPLICATION_INCOMPLETE": "The request is incomplete: fill in the shop’s presentation.",

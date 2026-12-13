@@ -4871,7 +4871,11 @@
             "description": "The language of the other title, ISO 639-1",
             "schema": {
               "example": "en",
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
             }
           }
         ],
@@ -10737,8 +10741,12 @@
           },
           "language": {
             "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
             "example": "en",
-            "description": "ISO 639-1, two lower-case letters"
+            "description": "ISO 639-1, one of the catalogue's languages, not the book's own (400 ALIAS_SAME_LANGUAGE)"
           }
         },
         "required": [

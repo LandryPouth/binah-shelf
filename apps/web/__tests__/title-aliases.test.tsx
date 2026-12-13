@@ -121,6 +121,27 @@ describe("the form's other title (criteria 1, 2)", () => {
   it("the API's refusals are said under the field: the book's own title, a contact detail (14-02)", () => {
     expect(readRefusal({ code: "ALIAS_SAME_AS_TITLE" })).toMatchObject({ otherTitle: "sameAsTitle" });
     expect(readRefusal({ code: "VALIDATION_FAILED", details: [{ field: "otherTitle.title", rules: ["TEXT_CONTAINS_PHONE"] }] })).toMatchObject({ otherTitle: "contact:phone" });
+    expect(readRefusal({ code: "ALIAS_SAME_LANGUAGE" })).toMatchObject({ otherTitle: "sameLanguage" });
+  });
+
+  it("the 14-02 refusal reads as its sentence in the seller's language under the field (criterion 1)", () => {
+    const shown = (locale: "fr" | "en", error: "contact:phone" | "contact:link" | "sameLanguage") => {
+      const { unmount } = render(
+        withIntl(<OtherTitleField id="r" values={{ title: "x", language: null }} bookLanguage="fr" editionId={null} error={error} attempt={1} onChange={() => undefined} />, locale),
+      );
+      const text = document.body.textContent;
+      unmount();
+      return text;
+    };
+    expect(shown("fr", "contact:phone")).toContain("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.");
+    expect(shown("en", "contact:phone")).toContain("Remove the phone number: readers order on Binah.");
+    expect(shown("fr", "contact:link")).toContain("Retirez le lien : les lecteurs commandent sur Binah.");
+    expect(shown("fr", "sameLanguage")).toContain("Ce titre doit être dans une autre langue que le livre.");
+  });
+
+  it("« Mes livres », a withdrawn copy: the field says the withdrawal took its other title (review P3-7)", () => {
+    render(withIntl(<OtherTitleField id="w" values={EMPTY_OTHER_TITLE} bookLanguage="fr" editionId={null} error={undefined} attempt={0} note={french.listingForm.otherTitle.afterWithdrawal} onChange={() => undefined} />));
+    expect(screen.getByText(/Le retrait a ôté l’autre titre de ce livre/)).toBeInTheDocument();
   });
 
   it("sent with the copy; « Mes livres » sends null to take it away", async () => {

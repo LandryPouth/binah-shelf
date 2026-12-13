@@ -1604,8 +1604,10 @@
         "long": "Le titre fait 200 caractères au plus.",
         "invalid": "Ce titre n’est pas accepté.",
         "sameAsTitle": "C’est déjà le titre du livre.",
+        "sameLanguage": "Ce titre doit être dans une autre langue que le livre.",
         "languageMissing": "Choisissez la langue de ce titre."
-      }
+      },
+      "afterWithdrawal": "Le retrait a ôté l’autre titre de ce livre : tapez-le à nouveau, il reparaîtra quand le livre sera remis en ligne."
     }
   },
   "listingPhotos": {
@@ -2285,6 +2287,7 @@
     "genericNoReference": "Une erreur est survenue. Réessayez plus tard.",
     "ALIAS_NOT_FOUND": "Ce titre n’existe plus.",
     "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
+    "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
     "APPLICATION_INCOMPLETE": "La demande est incomplète : complétez la présentation de la boutique.",

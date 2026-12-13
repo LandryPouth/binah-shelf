@@ -3177,10 +3177,11 @@ export interface components {
             /** @example The Little Prince */
             title: string;
             /**
-             * @description ISO 639-1, two lower-case letters
+             * @description ISO 639-1, one of the catalogue's languages, not the book's own (400 ALIAS_SAME_LANGUAGE)
              * @example en
+             * @enum {string}
              */
-            language: string;
+            language: "fr" | "en";
         };
         CreateListingDto: {
             condition: components["schemas"]["BookCondition"];
@@ -7636,7 +7637,7 @@ export interface operations {
         parameters: {
             query: {
                 /** @description The language of the other title, ISO 639-1 */
-                language: string;
+                language: "fr" | "en";
             };
             header?: never;
             path: {

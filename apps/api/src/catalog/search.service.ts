@@ -19,6 +19,7 @@ import {
   type SearchQuery,
 } from './search-query.js';
 import type { BookCardDto, CopyResultsDto, SearchFacetCountDto, SearchFacetsDto, SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
+import { aliasIsFull, aliasIsLive, aliasLinkedOnSale, aliasShopsOf } from './title-aliases/title-aliases.js';
 
 /**
  * What a book is searched by: title, author, and its editions' publishers and ISBN digits,
@@ -136,20 +137,30 @@ export function rank(query: SearchQuery | null, normalised: Normalised): Prisma.
  * The book's other titles that match (story 15-03), best first per book, as the CTE `alias_best`:
  * its tier (0 the whole title, 1 the query inside it, 3 every word, a typo allowed), whether it is
  * weak, its title and language. A title one shop typed alone is weak: found only when it holds the
- * query as typed (no typo, no word order of its own); a title from an open source, a catalogue
- * match or two shops is full weight and matched like the book's own text. A removed title
- * (tombstone) never matches. Words only: an ISBN has no title.
+ * query as typed (no typo, no word order of its own); a title from an open source, a link to a book
+ * on sale or two shops is full weight and matched like the book's own text (`aliasIsFull`). Only a
+ * live title matches (`aliasIsLive`: not removed, and vouched for by a published copy, a link or a
+ * source). Words only: an ISBN has no title.
  */
 function aliasCtes(normalised: Normalised): Prisma.Sql {
   const inside = `%${escapeLike(normalised.text)}%`;
   const words = normalised.words.filter((word) => word.length > 0);
   const title = Prisma.sql`a."searchTitle"`;
   const allWords = words.length === 0 ? Prisma.sql`FALSE` : Prisma.join(words.map((word) => wordMatches(word, title)), ' AND ');
-  return Prisma.sql`alias_hits AS (
-          SELECT a."bookId", a."title", a."language", a."searchTitle",
-            (a."source" = 'SELLER' AND (SELECT count(DISTINCT c."storeId") FROM "BookTitleAliasClaim" c WHERE c."aliasId" = a."id") < 2) AS "weak"
+  const vouching = { shops: Prisma.sql`COALESCE(v."shops", 0)`, linked: aliasLinkedOnSale('a') };
+  // The titles that hold the words first (the trigram index), materialised: only those few are
+  // then asked who vouches for them, never every alias of the catalogue.
+  return Prisma.sql`alias_text AS MATERIALIZED (
+          SELECT a."id", a."bookId", a."title", a."language", a."searchTitle", a."source", a."linkedBookId", a."removedAt"
           FROM "BookTitleAlias" a
           WHERE a."removedAt" IS NULL AND (${title} LIKE ${inside} OR ${allWords})
+        ),
+        alias_shops AS (${aliasShopsOf('alias_text')}),
+        alias_hits AS (
+          SELECT a."bookId", a."title", a."language", a."searchTitle",
+            NOT ${aliasIsFull('a', vouching)} AS "weak"
+          FROM alias_text a LEFT JOIN alias_shops v ON v."aliasId" = a."id"
+          WHERE ${aliasIsLive('a', vouching)}
         ),
         alias_best AS (
           SELECT DISTINCT ON (h."bookId") h."bookId", h."title", h."language", h."searchTitle", h."weak",

@@ -193,6 +193,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
                   editionId={sameBook(book.values, saved) ? listing.edition.id : book.fromEditionId}
                   error={other.error}
                   attempt={attempt}
+                  note={listing.state === "WITHDRAWN" && !listing.otherTitle ? tForm("otherTitle.afterWithdrawal") : undefined}
                   onChange={other.change}
                 />
               }

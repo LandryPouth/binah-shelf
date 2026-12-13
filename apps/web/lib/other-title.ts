@@ -17,7 +17,7 @@ export type OtherTitleValues = { title: string; language: string | null };
 export const EMPTY_OTHER_TITLE: OtherTitleValues = { title: "", language: null };
 
 /** Keys of `listingForm.otherTitle.errors`, or a contact detail (14-02, keys of `contactGuard`). */
-export type OtherTitleError = "long" | "invalid" | "sameAsTitle" | "languageMissing" | `contact:${ContactReason}`;
+export type OtherTitleError = "long" | "invalid" | "sameAsTitle" | "sameLanguage" | "languageMissing" | `contact:${ContactReason}`;
 
 /** The other of fr and en; a book in another language, or none given, lets the seller choose. */
 export function otherLanguageOf(bookLanguage: string | null): string | null {
@@ -37,8 +37,11 @@ export function otherTitleBody(values: OtherTitleValues, bookLanguage: string | 
   const title = tidyListingText(values.title);
   if (!title) return null;
   const language = values.language ?? otherLanguageOf(bookLanguage);
-  return language ? { title, language } : null;
+  return isTitleLanguage(language) ? { title, language } : null;
 }
+
+/** One of the catalogue's languages, the only ones the API takes for another title. */
+const isTitleLanguage = (language: string | null): language is OtherTitle["language"] => (BOOK_LANGUAGES as readonly (string | null)[]).includes(language);
 
 /** Said before sending: too long, no language for a book in neither fr nor en, or the book's own title. */
 export function checkOtherTitle(values: OtherTitleValues, bookLanguage: string | null, bookTitle: string): OtherTitleError | undefined {

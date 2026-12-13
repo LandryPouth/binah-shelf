@@ -29,6 +29,7 @@ export function OtherTitleField({
   editionId,
   error,
   attempt,
+  note,
   onChange,
 }: {
   id: string;
@@ -37,6 +38,8 @@ export function OtherTitleField({
   editionId: string | null;
   error: OtherTitleError | undefined;
   attempt: number;
+  /** A line under the hint (« Mes livres »: the withdrawal took the copy's other title). */
+  note?: string;
   onChange: (next: OtherTitleValues) => void;
 }) {
   const t = useTranslations("listingForm.otherTitle");
@@ -104,6 +107,7 @@ export function OtherTitleField({
         {errorLine}
       </TextField>
       <p className="mt-1.5 text-[13px] text-muted">{t("hint")}</p>
+      {note ? <p className="mt-1 text-[13px] text-muted">{note}</p> : null}
       {shown.length ? (
         <div className="mt-2.5">
           <p id={`${id}-suggestions`} className="text-[12.5px] font-medium text-ink-2">

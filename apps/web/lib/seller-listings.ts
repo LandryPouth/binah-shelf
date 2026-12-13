@@ -157,6 +157,8 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
     // Story 15-03: the copy's other title is the book's own.
     case "ALIAS_SAME_AS_TITLE":
       return { fields: {}, book: {}, otherTitle: "sameAsTitle" };
+    case "ALIAS_SAME_LANGUAGE":
+      return { fields: {}, book: {}, otherTitle: "sameLanguage" };
     case "ISBN_INVALID":
       return { fields: {}, book: { isbn: "isbnInvalid" } };
     case "ISBN_OTHER_BOOK": {

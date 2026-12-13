@@ -1,7 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Matches } from 'class-validator';
+import { IsIn, IsString } from 'class-validator';
 import { PlainText } from '../../common/text-guard/plain-text.decorator.js';
-import { LANGUAGE, REFERENCE_RULES, ReferenceText } from '../reference-text.js';
+import { REFERENCE_RULES, ReferenceText } from '../reference-text.js';
+
+/**
+ * The languages a seller may give another title in: the catalogue's (the form offers these), never
+ * the book's own (400 `ALIAS_SAME_LANGUAGE`). An unknown code would show a bare code and dodge a removal.
+ */
+export const ALIAS_LANGUAGES = ['fr', 'en'] as const;
 
 /**
  * « Ce livre existe aussi en anglais sous le titre… » (story 15-03): a title as published in
@@ -14,9 +20,9 @@ export class OtherTitleDto {
   @PlainText({ max: REFERENCE_RULES.titleMax })
   title: string;
 
-  @ApiProperty({ example: 'en', description: 'ISO 639-1, two lower-case letters' })
+  @ApiProperty({ enum: ALIAS_LANGUAGES, example: 'en', description: 'ISO 639-1, one of the catalogue\'s languages, not the book\'s own (400 ALIAS_SAME_LANGUAGE)' })
   @IsString()
-  @Matches(LANGUAGE)
+  @IsIn(ALIAS_LANGUAGES)
   language: string;
 }
 
@@ -36,9 +42,9 @@ export class TitleSuggestionsDto {
 }
 
 export class TitleSuggestionsQueryDto {
-  @ApiProperty({ example: 'en', description: 'The language of the other title, ISO 639-1' })
+  @ApiProperty({ enum: ALIAS_LANGUAGES, example: 'en', description: 'The language of the other title, ISO 639-1' })
   @IsString()
-  @Matches(LANGUAGE)
+  @IsIn(ALIAS_LANGUAGES)
   language: string;
 }
 

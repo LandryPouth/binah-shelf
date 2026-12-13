@@ -446,6 +446,25 @@ describe('GET /v1/search', () => {
         createdAt: new Date(Date.UTC(2026, 0, 1) + (i % 5_000) * 60_000),
       })),
     });
+    // Other titles (story 15-03, review P3-6): one book in five has one, in the other language; one
+    // in ten of those from an open source, the rest typed by the shop of its copy (a claim), so the
+    // search's alias match and its vouching subqueries run at this scale too.
+    await prisma.$executeRaw`
+      INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source", "sourceRef")
+      SELECT gen_random_uuid(), n."id", left(n."author" || ' ' || n."title", 200),
+        CASE WHEN n."language" = 'fr' THEN 'en' ELSE 'fr' END,
+        (CASE WHEN n."rn" % 50 = 0 THEN 'OPEN_LIBRARY' ELSE 'SELLER' END)::"BookTitleAliasSource",
+        CASE WHEN n."rn" % 50 = 0 THEN 'OL' || n."rn" || 'W' END
+      FROM (SELECT b.*, row_number() OVER (ORDER BY b."slug") AS "rn" FROM "Book" b WHERE b."slug" LIKE ${`${PREFIX}perf-%`}) n
+      WHERE n."rn" % 5 = 0`;
+    await prisma.$executeRaw`
+      INSERT INTO "BookTitleAliasClaim" ("aliasId", "listingId", "storeId")
+      SELECT a."id", l."id", l."storeId" FROM "BookTitleAlias" a
+      JOIN "Book" b ON b."id" = a."bookId" AND b."slug" LIKE ${`${PREFIX}perf-%`}
+      JOIN "Listing" l ON l."bookId" = a."bookId"
+      WHERE a."source" = 'SELLER'`;
+    await prisma.$executeRaw`ANALYZE "BookTitleAlias"`;
+    await prisma.$executeRaw`ANALYZE "BookTitleAliasClaim"`;
     await prisma.$executeRaw`ANALYZE "Book"`;
     await prisma.$executeRaw`ANALYZE "Listing"`;
     // The stock summary the triggers filled (story 05-06): statistics, as for the tables above.
