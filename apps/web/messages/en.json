@@ -2410,6 +2410,7 @@
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
+    "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept.",
     "PHONE_NOT_VERIFIED": "First verify this number with the code received on WhatsApp.",
     "PHONE_PROVIDER_UNAVAILABLE": "WhatsApp is not answering. Try again in a moment.",
     "PHONE_REFUSED": "WhatsApp refuses this number: check it or use another one.",

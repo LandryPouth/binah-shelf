@@ -2331,6 +2331,7 @@
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
     "PHONE_NOT_ON_WHATSAPP": "Ce numéro n’a pas WhatsApp.",
+    "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.",
     "PHONE_NOT_VERIFIED": "Vérifiez d’abord ce numéro avec le code reçu sur WhatsApp.",
     "PHONE_PROVIDER_UNAVAILABLE": "WhatsApp ne répond pas. Réessayez dans un instant.",
     "PHONE_REFUSED": "WhatsApp refuse ce numéro : vérifiez-le ou utilisez-en un autre.",
