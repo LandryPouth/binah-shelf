@@ -45,3 +45,15 @@
 - None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
 
 ## Result
+
+- **What changed.**
+  - API: `ListingDraft` (migration and rollback), `/v1/seller/drafts`. It saves as typed, with a revision, missing codes, publish in one transaction, discard, opening an existing copy, `LISTING_RESERVED`, limits, and cleanup that keeps draft uploads.
+  - Web: one four-step studio at `/seller/studio/[draftId]` with `DraftSaver` autosave and a save indicator. « Mes livres » shows « À compléter » and « Modifications non publiées ». `ListingForm` and `ListingEditor` were removed and their tests ported. Business rule P7 was added.
+- **Verify** green on 13/12 (`.coding-flow/runs/2026-12-13T17-44-54-820Z-verify.json`): typecheck, test, lint, lint:deps.
+  - Coverage mode is test-file: 51 test files strengthened.
+  - An earlier run failed only on lint:deps. The drafts e2e imported `drafts.service` and the image client directly. It now goes through `listings/public`, and its fake image client is allowed like the photos e2e.
+- **Browser check (criterion 15): not done.** `binah11_browser` is empty: no tables and no account. The brief forbids creating accounts or using another database. Left for the next run, with a seeded browser database.
+- **Remaining risks.**
+  - The `pagehide` keepalive may 409 behind a save in flight (the next visit shows the last revision).
+  - Two `react` lint warnings remain in `listing-studio.tsx` (ref read in the saver's initialiser, focus set in an effect).
+  - Under load, one hook run of the studio tests failed once and passed on retry; the waits on the 800 ms autosave were raised to 5 s.
