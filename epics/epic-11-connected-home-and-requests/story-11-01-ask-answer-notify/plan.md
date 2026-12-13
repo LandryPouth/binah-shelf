@@ -81,3 +81,16 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction (`psql -1`). It drops `Notification`, `RequestAnswer`, `BookRequest` and their enums, and deletes the migration's `_prisma_migrations` row. Requests and answers are lost; nothing else references them.
+
+## Review findings
+
+### Round 1 — FAIL (security and bypass; 1 P1)
+- [ ] P1 apps/api/src/notifications/notifications.service.ts:449-506 — `deliver()` holds a pooled connection in its transaction while `attempt()` reads through `this.prisma` (2nd connection): ~10 concurrent deliveries exhaust the pool; at the 30 s timeout the tx rolls back but the callback still sends, the settle throws, row stays QUEUED, the sweep sends again (double send) — fix: claim `QUEUED → SENDING` in a short conditional update, read and send outside any transaction, settle `WHERE status='SENDING'`; sweep reclaims stuck SENDING only after a long grace; e2e with a renderer/sender slower than the timeout asserting exactly one send.
+- [ ] P3 epics/epic-11-connected-home-and-requests/index.md:120 — index says answers stay on account deletion, spec and code delete them — fix: align index line 120 with the spec.
+- [ ] P3 spec.md skip reasons — `REF_GONE` missing — fix: add it to the spec.
+- [ ] P3 apps/api/src/phone-verification/verified-phones.ts:31-40 — `latestOf` may return a number another account verified later — fix: null when a later verification of the same phoneE164 belongs to another account, with a test.
+- [ ] P3 notifications.service.ts:473-482 — a row that always throws is retried forever and can block the sweep's oldest-50 window — fix: attempts count (or nextAttemptAt), settle FAILED after N tries.
+- [ ] P3 apps/api/src/requests/seller-requests.service.ts:79-86 — renderer sends a shop's name after the shop was suspended — fix: `REF_GONE` when store not APPROVED, with a test.
+- [ ] P3 no migration e2e — fix: small e2e for each CHECK and the down file in one transaction.
+- [ ] P3 dev seed has no request (spec line 47) — fix: decide (seed impossible without accounts: note in Decisions + « Au retour »).
+- [ ] P3 no per-reader cap until 11-04 — fix: note in Human to-do `(before: deploy)` that 11-01 must not reach prod without 11-04, or add a minimal cap.
