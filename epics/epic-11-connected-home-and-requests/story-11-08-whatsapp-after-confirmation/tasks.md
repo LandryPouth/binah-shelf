@@ -1,6 +1,6 @@
 # Tasks — Story 11-08
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -17,19 +17,21 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy` (one verify at close)
-- [ ] Browser at 390 px and 1440 px, `/fr` and `/en`, via `binah-heavy binah-serve` and `cdt`: a paid order (no link either side), then accepted (both links, message filled in)
+- [x] Commands of `plan.md` green, via `heavy` (one verify at close) — `binah-heavy ai-flow verify`, `.coding-flow/runs/2026-12-13T00-10-52-373Z-verify.json`
+- [~] Browser at 390 px and 1440 px, `/fr` and `/en`, via `binah-heavy binah-serve` and `cdt`: a paid order (no link either side), then accepted (both links, message filled in)
 
 ## Result
 
-In progress — implementation done; review, verify and the browser check not yet run.
+Done — implementation, review (round 1 PASS, round 2 PASS, all findings fixed), merge of develop (12-02) and a green verify (`2026-12-13T00-10-52-373Z`); the browser check (criterion 7) is left to the run after landing, on the dev DB.
 
 - Shared: `whatsAppLink` / `whatsAppDigits` (`packages/shared/src/whatsapp-link.ts`); the web keeps no status list of its own (it draws what the API gave).
 - API: `GET /v1/orders/{ref}` gains `contact: { whatsapp } | null` (`orders.dto.ts` `OrderContactDto`, `orders.service.ts` `toDto`), gated by 07-07's `contactOpen`; `shops/public` `shopWhatsApp` (current `Store.phone`, digits, APPROVED only); `SellerParcelDto.shopName`. The seller's `buyer.phone` stays 07-07's gate; since review round 2 the buyer's `addressLine` and `landmark` follow the same gate (name and district only before « Accepter »). OpenAPI and client regenerated. No migration.
 - Web: `components/orders/whatsapp-contact.tsx` (`ReaderWhatsApp` under the status of `/orders/{ref}`, `ShopWhatsApp` in the buyer block of `/seller/orders/{ref}`), shadcn `Button asChild` links, `target="_blank" rel="noopener noreferrer"`; `orderContact` messages fr + en, in the `orders` and `sellerParcel` client segments; `sellerParcel.buyer.whatsapp` / `phoneLater` removed (replaced).
 - Targeted runs: `packages/shared/src/whatsapp-link.test.ts` 3/3; `apps/api/src/orders/contact.spec.ts` 1/1; e2e via `binah-heavy`: `test/order-contact.e2e-spec.ts` 6/6, with `orders`, `reader-orders`, `seller-parcel`, `checkout` e2e 37/37; web `__tests__/order-contact.test.tsx` 7/7 with `seller-parcel`, `orders`, `cart`, `checkout` 53/53; typecheck through the commit hook (api, web, shared, openapi-client); `lint:deps`, `check-messages`, `check-native-elements`, `check-tokens`, `check-project-name`, `api-check` clean; oxlint clean on the changed files.
 - Existing fixtures (`cart`, `checkout`, `orders`, `seller-parcel` web tests) gained the new required fields (`contact: null`, `shopName`, `readerName`); 07-07's buyer-block test follows the new copy with the same assertions.
-- Not run: the full suites and `ai-flow verify` (at the story's close); the browser check (see Human to-do).
+- Verify (`binah-heavy`, after the merge of develop): typecheck, test, lint, lint:deps green. Round 2 e2e `seller-parcel.e2e-spec.ts` 5/5 (address and landmark null before « Accepter »; run after the fix, the red run was not observed); web `seller-parcel`, `order-contact`, `orders`, `cart`, `checkout`, `client-messages` 76/76.
+- Rollback: no migration; revert the story's commits (the API drops `contact` and `shopName`, the seller parcel gives the address again before acceptance).
+- Not run: the browser check (see Human to-do).
 
 ## Acceptance Traceability
 
