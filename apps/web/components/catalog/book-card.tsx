@@ -69,7 +69,7 @@ export function BookCard({ book, layout = "responsive", badge }: { book: Book; l
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
         {badge ? (
-          <Badge variant="glass" data-slot="book-badge" aria-hidden="true" className="absolute top-2 left-2">
+          <Badge variant="glass" data-slot="book-badge" aria-hidden="true" className="absolute -top-2.5 left-2 z-10">
             {badge}
           </Badge>
         ) : null}

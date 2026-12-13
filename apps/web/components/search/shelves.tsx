@@ -23,7 +23,8 @@ const CLOSE_ROW: Record<number, string> = {
 };
 
 /** A phone's card width (~140 px) in the sideways row; a computer's grid column. */
-const ITEM = "w-[140px] flex-none desktop:w-auto";
+// `relative`: a card's screen-reader words (`sr-only`, absolute) stay inside the scrolled row.
+const ITEM = "relative w-[140px] flex-none desktop:w-auto";
 
 /** A card of a shelf: the book, and its badge's words when it has one (story 16-03). */
 export type ShelfBook = Book & { badge?: DiscoverBook["badge"] };
@@ -64,7 +65,8 @@ export function Shelf({ title, books, more }: { title: string; books: ShelfBook[
           </li>
         ))}
         {short > 0 ? (
-          <li data-slot="shelf-end" className={cn(ITEM, CLOSE_ROW[SHELF_ROW - short])}>
+          // `--span`: the columns it closes; its outline keeps one column's width, a cover's size.
+          <li data-slot="shelf-end" className={cn(ITEM, CLOSE_ROW[SHELF_ROW - short])} style={{ "--span": SHELF_ROW - short } as React.CSSProperties}>
             {more ? <SeeAllTile href={more} title={title} /> : <SellTile />}
           </li>
         ) : null}
@@ -81,7 +83,7 @@ function ShelfRow({ label, children }: { label: string; children: React.ReactNod
   return (
     <div className="-mx-[18px] desktop:mx-0">
       <ScrollArea orientation="horizontal" className="desktop:contents" viewportClassName="desktop:contents desktop:[&>div]:contents!">
-        <ul aria-label={label} className="flex gap-4 px-[18px] pb-2 desktop:grid desktop:grid-cols-6 desktop:gap-x-6 desktop:gap-y-10 desktop:px-0 desktop:pb-0">
+        <ul aria-label={label} className="flex gap-4 px-[18px] pt-3 pb-2 desktop:grid desktop:grid-cols-6 desktop:gap-x-6 desktop:gap-y-10 desktop:px-0 desktop:pb-0">
           {children}
         </ul>
       </ScrollArea>
@@ -94,7 +96,7 @@ function SeeAllTile({ href, title }: { href: string; title: string }) {
   const t = useTranslations("search.discover");
   return (
     <Link href={href} aria-label={t("seeAllOf", { shelf: title })} className={cn("group flex h-full flex-col rounded-sm no-underline", focusRing)}>
-      <span aria-hidden="true" className="flex aspect-[2/3] w-full max-w-[196px] items-center justify-center rounded-r-cover border-[1.5px] border-dashed border-muted text-sm font-medium text-ink group-hover:border-ink">
+      <span aria-hidden="true" className="flex aspect-[2/3] w-full items-center desktop:w-[calc((100%-(var(--span)-1)*1.5rem)/var(--span))] justify-center rounded-r-cover border-[1.5px] border-dashed border-muted text-sm font-medium text-ink group-hover:border-ink">
         {t("seeAll")} →
       </span>
     </Link>
@@ -106,7 +108,7 @@ function SellTile() {
   const t = useTranslations("search.discover.sellTile");
   return (
     <div className="flex h-full flex-col">
-      <div aria-hidden="true" className="aspect-[2/3] w-full max-w-[196px] rounded-r-cover border-[1.5px] border-dashed border-muted" />
+      <div aria-hidden="true" className="aspect-[2/3] w-full desktop:w-[calc((100%-(var(--span)-1)*1.5rem)/var(--span))] rounded-r-cover border-[1.5px] border-dashed border-muted" />
       <p className="mt-3 font-serif text-lg leading-tight text-ink">{t("title")}</p>
       <Link href={routes.sell} className={buttonVariants({ variant: "ink", className: "mt-3 h-11 w-fit px-4 text-[13.5px] no-underline" })}>
         {t("action")}

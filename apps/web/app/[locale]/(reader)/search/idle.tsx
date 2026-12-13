@@ -3,7 +3,6 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { RecentShelves } from "@/components/search/recent-shelves";
 import { SearchDrawerTrigger } from "@/components/search/search-drawer-trigger";
 import { SearchSuggestions } from "@/components/search/search-suggestions";
 
@@ -12,8 +11,8 @@ import { SearchSuggestions } from "@/components/search/search-suggestions";
  * the hint, then the suggestion chips and « Récentes » (`SearchSuggestions`, which the phone's
  * search drawer shows too). On a computer the chips wrap, in the results' place.
  *
- * Never blank (story 16-03): under them, a shelf per recent search of this browser
- * (`RecentShelves`), then `shelves`, the server's « Les plus demandés » and rayons (the board's
+ * Never blank (story 16-03): under them, `shelves` (from the page): a shelf per recent search of
+ * this browser (`RecentShelves`), then the server's « Les plus demandés » and rayons (the board's
  * « Ce qu'on cherche à Yaoundé », fed by real counts of paid orders, never invented).
  *
  * On a phone the board's floating glass bar (« Titre, auteur, ISBN… ») sits above the tab
@@ -36,7 +35,6 @@ export function SearchIdle({ shelves }: { shelves?: ReactNode }) {
         <p className="mt-2.5 max-w-[280px] text-sm text-muted desktop:max-w-none desktop:text-base">{tLive("hint")}</p>
       </header>
       <SearchSuggestions className="mt-[22px] desktop:mt-8" />
-      <RecentShelves />
       {shelves}
       <div
         data-slot="search-idle-bar"

@@ -13,6 +13,7 @@ vi.mock("@/lib/search", async (importOriginal) => ({
   searchListings: (q: string, page: number) => searchListings(q, page),
 }));
 vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}), api: {} }));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: React.ReactNode }) => children }));
 const getDiscover = vi.fn();
 vi.mock("@/lib/discover", () => ({ getDiscover: () => getDiscover() }));
 const refresh = vi.fn();

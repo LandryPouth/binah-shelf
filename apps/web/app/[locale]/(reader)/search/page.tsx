@@ -27,6 +27,7 @@ import { SearchIdle } from "./idle";
 import { Suspense } from "react";
 import { DiscoverShelves } from "@/components/search/discover-shelves";
 import { ShelvesLoading } from "@/components/search/shelves";
+import { RecentShelves } from "@/components/search/recent-shelves";
 import { getDiscover } from "@/lib/discover";
 import type { Metadata } from "next";
 import { pageAlternates } from "@/lib/seo";
@@ -49,13 +50,19 @@ export default async function SearchPage({ params: route, searchParams }: Props)
   // is dropped; with neither words nor a filter left, the page stays the search's start.
   const address = readSearchAddress(params);
   if (address.q === null && !hasSearchFilter(address)) {
-    // The shelves stream in under the chips (story 16-03): the page answers without waiting for them.
+    // Under the chips (story 16-03): the shelves of this browser's recent searches, drawn in the
+    // browser with the search's words, then the server's, streamed in: the page does not wait.
     return (
       <SearchIdle
         shelves={
-          <Suspense fallback={<ShelvesLoading />}>
-            <DiscoverShelves answer={getDiscover()} />
-          </Suspense>
+          <>
+            <ClientMessages segment="search">
+              <RecentShelves />
+            </ClientMessages>
+            <Suspense fallback={<ShelvesLoading />}>
+              <DiscoverShelves answer={getDiscover()} />
+            </Suspense>
+          </>
         }
       />
     );
