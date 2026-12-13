@@ -26,6 +26,14 @@
 
 ## Decisions
 
+- **Owner 13/12: catalogue written at publish only.** Book facts enter the catalogue (`Book`, `BookEdition`) only when a copy is written by a seller's publish path, never from a lookup or a studio draft. `IsbnFacts` is a lookup cache keyed by ISBN, separate from the catalogue: it only spares a second Open Library call. The edition with `factsSource` `OPEN_LIBRARY` is created inside the publish transaction (`resolveBook`, rule 1b); once published, the next seller typing that ISBN gets CATALOGUE with no call (only the first seller pays the Open Library cost). Covers are out of scope: 15-08 moves the cover fetch to the background and its Cloudinary copy to publish time; 15-01's cover code is left as it is. Left as is and named for the reviewer: `POST /v1/seller/listings` with `publish: false` (the pre-studio route, not used by the studio) still makes an edition as 04-07 does, the lock applied.
+- **`by-isbn` answers the facts only, without `cover`** (the spec's shape had one): per the owner's rule a lookup copies nothing to Cloudinary, and the studio keeps 15-01's own cover route and hook, untouched, until 15-08.
+- **Shared Open Library reader** (`common/open-library/open-library-editions.ts`): the title links (15-05) and the facts share the URL, redirect and budget rules; the facts take the whole budget share, the background job half.
+- **The facts adapter returns null (NONE) when the edition has no title or no author**: FOUND always means both (CHECK `IsbnFacts_found_complete`).
+- **`IsbnFactsModule` with no controller:** the guichet imports it alone (importing `CatalogModule` would put the public catalogue routes in the admin space, roles coverage). The dependency rule `admin-no-catalog-listings` now lets `admin` reach `catalog/public` only.
+- **The draft's `isbnLookup`** is its own column (`ListingDraft.isbnLookup`, additive migration `20261214091000_draft_isbn_lookup`) rather than a key of the `book` JSON, so the create body built from `book` never carries it.
+- **Plan files taken without merging `develop`**: the plan branch was cut from a newer develop; only the story folder and the epic index line were brought. `develop` is merged when the stacked bases (15-01, 15-05, 15-06) land.
+
 - **Decision (owner 13/12): the ISBN is the first field;** a known ISBN fills the book's facts and locks them; the seller keeps the copy's condition, price, description and photos; no ISBN or an unknown one: manual entry as today.
 - **Decision (owner 13/12): wrong facts go through « Signaler une erreur »;** the owner corrects them on the guichet, once, for everyone, journaled; the seller can still publish meanwhile. This is a correction desk after the fact, not a validation queue: decision 6 (no admin validation queue) still holds, nothing waits for the owner.
 - **Decision (owner 13/12): runs right after 15-06,** before the rest of epic 11 (11-05 « Mettre en vente » opens this studio).

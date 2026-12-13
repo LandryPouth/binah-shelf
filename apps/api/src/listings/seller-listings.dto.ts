@@ -15,7 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
-import { BookFieldsDto, IsbnFactsLookupDto, OtherTitleDto } from '../catalog/public/index.js';
+import { BookFieldsDto, OtherTitleDto } from '../catalog/public/index.js';
 import { BookCondition, BookFormat, ListingStatus, Rayon } from '../generated/prisma/enums.js';
 import { STOCK_STATES, type StockState } from '../inventory/public/index.js';
 import {
@@ -373,8 +373,3 @@ export class EditionCoverDto {
   url: string | null;
 }
 
-/** « L'ISBN d'abord » (story 15-07): what Binah knows of a typed ISBN, and its cover. */
-export class IsbnLookupDto extends IsbnFactsLookupDto {
-  @ApiProperty({ type: EditionCoverDto, description: 'The cover of the ISBN (story 15-01), looked up at the same time' })
-  cover: EditionCoverDto;
-}

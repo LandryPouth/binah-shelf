@@ -9,14 +9,14 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { IsbnFactsService, SellerEditionsDto } from '../catalog/public/index.js';
+import { IsbnFactsLookupDto, IsbnFactsService, SellerEditionsDto } from '../catalog/public/index.js';
 import { EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { NOT_APPROVED } from './seller-listings.controller.js';
 import { MyListingsService } from './my-listings.service.js';
-import { EditionCoverDto, IsbnLookupDto, PriceRangeDto, PriceRangeQueryDto } from './seller-listings.dto.js';
+import { EditionCoverDto, PriceRangeDto, PriceRangeQueryDto } from './seller-listings.dto.js';
 import { SellerListingsService } from './seller-listings.service.js';
 
 /** An id that is not a UUID names no edition. */
@@ -44,19 +44,17 @@ export class SellerEditionsController {
   @PerUserLimit('perUserIsbnLookup')
   @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-10 or ISBN-13 with a valid check digit (hyphens and spaces allowed)' })
   @ApiOkResponse({
-    type: IsbnLookupDto,
+    type: IsbnFactsLookupDto,
     description:
       '« L\'ISBN d\'abord » (story 15-07): the catalogue edition, else the facts kept, else one lookup at Open Library within 8 s and the process\'s budget; the facts found are locked (`locked`), and held by the server on every write',
   })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not a valid ISBN-10 or ISBN-13; nothing is sent' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 ISBN lookups a minute for this account' })
-  async byIsbn(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<IsbnLookupDto> {
+  async byIsbn(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<IsbnFactsLookupDto> {
     await this.listings.shop(user);
-    const isbn13 = this.facts.isbn13(isbn);
-    // The facts and the cover side by side: one wait, not two.
-    const [lookup, cover] = await Promise.all([this.facts.lookup(isbn13), this.covers.cover(isbn13)]);
-    return { ...lookup, cover: { status: cover.status, url: cover.status === 'FOUND' ? cover.url : null } };
+    // The cover stays its own route (15-01; 15-08 moves it to the background): no Cloudinary copy from a lookup.
+    return this.facts.lookup(isbn);
   }
 
   @Get('cover')

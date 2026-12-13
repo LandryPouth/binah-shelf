@@ -4723,7 +4723,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/IsbnLookupDto"
+                  "$ref": "#/components/schemas/IsbnFactsLookupDto"
                 }
               }
             }
@@ -12450,38 +12450,7 @@
         ],
         "description": "The facts with a value: read-only in the studio, held by the server on every write"
       },
-      "EditionCoverStatus": {
-        "type": "string",
-        "enum": [
-          "FOUND",
-          "NONE",
-          "UNKNOWN"
-        ],
-        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
-      },
-      "EditionCoverDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionCoverStatus"
-              }
-            ]
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
-          }
-        },
-        "required": [
-          "status",
-          "url"
-        ]
-      },
-      "IsbnLookupDto": {
+      "IsbnFactsLookupDto": {
         "type": "object",
         "properties": {
           "isbn13": {
@@ -12531,14 +12500,6 @@
             "items": {
               "$ref": "#/components/schemas/FactName"
             }
-          },
-          "cover": {
-            "description": "The cover of the ISBN (story 15-01), looked up at the same time",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionCoverDto"
-              }
-            ]
           }
         },
         "required": [
@@ -12547,8 +12508,38 @@
           "source",
           "edition",
           "facts",
-          "locked",
-          "cover"
+          "locked"
+        ]
+      },
+      "EditionCoverStatus": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+      },
+      "EditionCoverDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+          }
+        },
+        "required": [
+          "status",
+          "url"
         ]
       },
       "SellerEditionsDto": {

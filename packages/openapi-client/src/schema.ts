@@ -3657,18 +3657,7 @@ export interface components {
          * @enum {string}
          */
         FactName: "title" | "author" | "publisher" | "publishedYear" | "pages" | "language";
-        /**
-         * @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later
-         * @enum {string}
-         */
-        EditionCoverStatus: "FOUND" | "NONE" | "UNKNOWN";
-        EditionCoverDto: {
-            /** @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later */
-            status: components["schemas"]["EditionCoverStatus"];
-            /** @description The cover at Cloudinary (never the source's own URL); null unless FOUND */
-            url: string | null;
-        };
-        IsbnLookupDto: {
+        IsbnFactsLookupDto: {
             /**
              * @description The ISBN-13 of what was typed (an ISBN-10 is turned into it)
              * @example 9781544512280
@@ -3683,8 +3672,17 @@ export interface components {
             facts: components["schemas"]["BookFactsDto"] | null;
             /** @description The facts with a value: read-only in the studio, held by the server on every write */
             locked: components["schemas"]["FactName"][];
-            /** @description The cover of the ISBN (story 15-01), looked up at the same time */
-            cover: components["schemas"]["EditionCoverDto"];
+        };
+        /**
+         * @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later
+         * @enum {string}
+         */
+        EditionCoverStatus: "FOUND" | "NONE" | "UNKNOWN";
+        EditionCoverDto: {
+            /** @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later */
+            status: components["schemas"]["EditionCoverStatus"];
+            /** @description The cover at Cloudinary (never the source's own URL); null unless FOUND */
+            url: string | null;
         };
         SellerEditionsDto: {
             /** @description At most 10, the most relevant first; in stock anywhere or not */
@@ -8011,7 +8009,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IsbnLookupDto"];
+                    "application/json": components["schemas"]["IsbnFactsLookupDto"];
                 };
             };
             /** @description ISBN_INVALID: not a valid ISBN-10 or ISBN-13; nothing is sent */
