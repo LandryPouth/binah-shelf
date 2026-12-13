@@ -101,7 +101,7 @@ approved by: Assumption (owner absent 13/12): approved as planned — same split
 ## Dependencies on other epics
 
 - Epic 07 (landed): statuses up to `READY_FOR_HANDOVER`, the parcel page (07-07), the order page (07-05), the two modes (07-08).
-- Epic 11: `notifications/public`, preferences (11-03), 11-08's WhatsApp link (used as the way reader and shop talk in a dispute). Epic 11 runs before this epic.
+- Epic 11: `notifications/public`, preferences (11-03), 11-08's WhatsApp link (used as the way reader and shop talk in a dispute). Epic 11 runs before this epic (order: 12/14, 11-08, 15, 11, 10, 09, 13, then 15-04).
 - Epic 10: the admin tab list (10-01), the journal (10-02) for s5. Epic 10 runs before this epic.
 - Epic 08 (Monday): s6, and every money consequence of s4/s5.
 - The FAQ answers of 10-01 about the code and disputes stop saying « bientôt » when s1 and s4 land (each updates its own `help.faq.*` keys).

@@ -36,8 +36,9 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 
 ### Update 13/12/2026 (see the epic's Revision)
 
-- The table-of-contents photo is one of the copy's 1 to 6 images (epic 15's rule, a kept online cover counting as one), never a 7th; until epic 15 lands, today's `PHOTOS_MAX` (6) applies to it the same way.
-- « Mettre en vente » prefills today's sell form; epic 15's single studio (15-06, after this epic) keeps the prefill.
+- The table-of-contents photo is one of the copy's 1 to 6 images (epic 15's rule, a kept online cover counting as one), never a 7th, added in the « Photos » step of 15-06's studio; it is never the main photo unless the seller picks it (15-02).
+- « Mettre en vente » opens 15-06's studio on a new draft prefilled with the book, the price and the condition (epic 15 lands before this story); the request is marked found when that draft is published.
+- Where this spec says « the add-book form (`/seller/books/new`) », read « the studio of 15-06 ».
 - The seller's « Signaler » on a request uses the existing admin callback pattern until epic 10's reports exist (decision 7).
 - The answer route counts in 14-03's `perUserRequestAnswer`; texts in fr and en.
 

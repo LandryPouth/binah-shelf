@@ -183,7 +183,7 @@ Re-read against what landed since 11/12 (epics 07, 12 and 14, story 07-08) and t
 - **Book sheets, titles and covers.** Epic 15 (runs before this epic) gives the owner « Retirer ce titre » and « Retirer cette couverture » on the book page. They are not part of « Catalogue » (10-04), which stays about one shop's copy. 10-02's journal shows their lines under « Modération » once 15 has landed (`AUDIT_KINDS`).
 - **Shop pause.** `SHOP_PAUSED` / `SHOP_REOPENED` exist (the seller's own pause). 10-03's suspension is distinct: the seller cannot lift it, and a paused shop can still be suspended.
 - **10-06 commission rate — depends on payment.** It changes what `markPaid` copies on an order. Until epic 08 (payment, planned on Monday 15/12 with the payment provider) no money moves, and `markPaid` is a dev script. Assumption (owner absent 13/12): it moves into epic 08's plan on Monday; it is **parked** here, and the rest of the epic does not wait for it.
-- **Order.** Epic 10 runs after epics 11 and 15 (15-01, 15-02, 15-03, 15-05, 15-06), before epic 09. 10-05 no longer waits for 07-02/07-03 (landed).
+- **Order.** Epic 10 runs after epic 15 (15-01, 15-02, 15-03, 15-05, 15-06) and epic 11, before epic 09. 10-05 no longer waits for 07-02/07-03 (landed).
 
 ## Decisions (13/12/2026, owner away)
 

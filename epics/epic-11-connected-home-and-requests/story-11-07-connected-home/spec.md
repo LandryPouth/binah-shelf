@@ -47,7 +47,7 @@ Signed-out visitors keep the public home.
 - « En route » shows « Livraison » or « Retrait à la boutique » (07-08) and the delay from the order's handover facts in the reader's language (12-08); never a carrier or `SELLER_PARTNER_DELIVERY`. Once accepted, it may link to 11-08's « Écrire à la boutique ».
 - The greeting's date and every count use the shared format module in the reader's locale; tiles and dialogs exist in fr and en.
 - The `ProductView` purge (90 days) runs under 14-04's cron lock.
-- Book cards use the cover rule of epic 15 when it has landed (book cover, else the cheapest copy's main photo); before, today's rule.
+- Book cards use epic 15's cover rule (book cover, else the cheapest copy's main photo), landed before this story.
 
 ## Acceptance Criteria
 
