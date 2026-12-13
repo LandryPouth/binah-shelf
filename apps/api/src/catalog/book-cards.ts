@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { cardPicture, copyDetails, cte, editionCovers, inStockCopyRows } from './in-stock-copies.js';
+import { cardPicture, cardPictureIsCover, copyDetails, cte, editionCovers, inStockCopyRows } from './in-stock-copies.js';
 
 /**
  * A book card as the home and the book page's rail read it (story 04-10, décidé par le
@@ -13,6 +13,7 @@ export type BookCardRow = {
   title: string;
   author: string;
   photoUrl: string | null;
+  photoIsCover: boolean;
   shopsCount: number;
   minPriceXaf: number;
   newestAt: Date;
@@ -47,7 +48,7 @@ export function bookCards(where: Prisma.Sql, limit: number): Prisma.Sql {
     cover_details AS MATERIALIZED (${copyDetails(cte('cover'))}),
     kept_copies AS (SELECT c.* FROM stock c WHERE c."bookId" IN (SELECT "bookId" FROM kept)),
     edition_covers AS MATERIALIZED (${editionCovers(cte('kept_copies'))})
-    SELECT k."bookId", b."slug", b."title", b."author", ${cardPicture('ec', 'd')} AS "photoUrl", k."shopsCount", k."minPriceXaf", k."newestAt"
+    SELECT k."bookId", b."slug", b."title", b."author", ${cardPicture('ec', 'd')} AS "photoUrl", ${cardPictureIsCover('ec')} AS "photoIsCover", k."shopsCount", k."minPriceXaf", k."newestAt"
     FROM kept k
     JOIN "Book" b ON b."id" = k."bookId"
     LEFT JOIN cover cv ON cv."bookId" = k."bookId"

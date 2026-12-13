@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conditionMask, enumBit, enumPosition, keptBooks, keptOffers, pageOffers, pageSummaries, shopsOfOffers, stockGroups } from './book-stock-summary.js';
-import { cardPicture, copyDetails, countedCopiesOf, cte, editionCovers, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
+import { cardPicture, cardPictureIsCover, copyDetails, countedCopiesOf, cte, editionCovers, inStockCopies, shopIdsWhere, topShops } from './in-stock-copies.js';
 import { CITIES, CONDITIONS, RAYONS, type SearchFilters, type SearchSort, STORE_FACET_LIMIT } from './search-filters.js';
 import {
   encodeCursor,
@@ -163,6 +163,7 @@ type CardRow = {
   title: string;
   author: string;
   photoUrl: string | null;
+  photoIsCover: boolean;
 };
 
 type SuggestRow = {
@@ -264,7 +265,7 @@ function pageItems(sort: SearchSort): Prisma.Sql {
                 'bookId', p."bookId", 'rank', p."rank", 'score', p."score",
                 'minPriceXaf', p."minPriceXaf", 'shopsCount', ps."shopsCount",
                 'newestMs', (extract(epoch FROM p."newestAt") * 1000)::bigint,
-                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', ${cardPicture('ec', 'd')})
+                'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', ${cardPicture('ec', 'd')}, 'photoIsCover', ${cardPictureIsCover('ec')})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             JOIN "Book" b ON b."id" = p."bookId"
@@ -334,12 +335,14 @@ function toCopyItem(row: CopyListRow['items'][number]): SearchItemDto {
   };
 }
 
-export function toCard(row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'shopsCount' | 'minPriceXaf'>): BookCardDto {
+export function toCard(row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'photoIsCover' | 'shopsCount' | 'minPriceXaf'>): BookCardDto {
+  const photoUrl = allowedPhotoUrl(row.photoUrl);
   return {
     slug: row.slug,
     title: row.title,
     author: row.author,
-    photoUrl: allowedPhotoUrl(row.photoUrl),
+    photoUrl,
+    photoIsCover: photoUrl !== null && row.photoIsCover,
     shopsCount: row.shopsCount,
     minPriceXaf: row.minPriceXaf,
   };

@@ -1582,6 +1582,11 @@ export interface components {
              */
             photoUrl: string | null;
             /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
+            /**
              * @description Distinct shops with a copy counted
              * @example 3
              */

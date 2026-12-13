@@ -123,6 +123,12 @@ export class BookCardDto {
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
+  @ApiProperty({
+    description:
+      "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+    example: false,
+  })
+  photoIsCover: boolean;
   @ApiProperty({ minimum: 1, description: 'Distinct shops with a copy counted', example: 3 }) shopsCount: number;
   @ApiProperty({ description: 'The lowest price of the copies counted, whole CFA francs (XAF)', example: 2500 }) minPriceXaf: number;
 }

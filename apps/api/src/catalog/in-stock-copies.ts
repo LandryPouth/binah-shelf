@@ -178,6 +178,12 @@ export function cardPicture(covers: string, details: string): Prisma.Sql {
   return Prisma.raw(`COALESCE(${covers}."url", ${details}."photoUrl")`);
 }
 
+/** Whether `cardPicture` is the edition cover (read under `covers`), not a copy's own picture. */
+export function cardPictureIsCover(covers: string): Prisma.Sql {
+  if (!/^[a-z_]+$/.test(covers)) throw new Error('Not an alias');
+  return Prisma.raw(`(${covers}."url" IS NOT NULL)`);
+}
+
 /**
  * The counted copies of the books of the CTE `books` (`bookId`): in stock (rule P3) in an
  * approved shop, passing `kept` (read from `l`, Listing, and `s`, Store: the search's condition and

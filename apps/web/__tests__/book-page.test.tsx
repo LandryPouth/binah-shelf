@@ -512,7 +512,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     unmount();
     await renderPage({
       ...book,
-      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, shopsCount: 2, minPriceXaf: 6000 }],
+      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 6000 }],
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
     const link = within(rail).getByRole("link");

@@ -41,6 +41,7 @@ function copies(count: number): SearchItem[] {
 const card = (item: SearchItem, index: number): BookCard => ({
   ...item.book,
   photoUrl: item.photoUrl,
+  photoIsCover: false,
   shopsCount: 1 + (index % 2),
   minPriceXaf: item.priceXaf,
 });

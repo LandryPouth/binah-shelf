@@ -6440,6 +6440,11 @@
             "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
           },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+            "example": false
+          },
           "shopsCount": {
             "type": "number",
             "minimum": 1,
@@ -6457,6 +6462,7 @@
           "title",
           "author",
           "photoUrl",
+          "photoIsCover",
           "shopsCount",
           "minPriceXaf"
         ]

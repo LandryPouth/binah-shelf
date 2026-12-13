@@ -388,14 +388,15 @@ describe('edition covers by ISBN (story 15-01)', () => {
     const bare = await make('nue');
     await onSale(me, bare, bare.editionId, 2500, null);
 
+    // Each card's picture, and whether it is the edition's cover (the web then says nothing of a copy's photo).
     const expected = {
-      [covered.slug]: coverUrl(coveredIsbn),
-      [twoEditions.slug]: coverUrl(other.isbn!),
-      [photo.slug]: sellerPhoto('photo'),
-      [bare.slug]: null,
+      [covered.slug]: [coverUrl(coveredIsbn), true],
+      [twoEditions.slug]: [coverUrl(other.isbn!), true],
+      [photo.slug]: [sellerPhoto('photo'), false],
+      [bare.slug]: [null, false],
     };
-    const pictures = (items: Array<{ slug: string; photoUrl: string | null }>) =>
-      Object.fromEntries(items.filter((i) => i.slug in expected).map((i) => [i.slug, i.photoUrl]));
+    const pictures = (items: Array<{ slug: string; photoUrl: string | null; photoIsCover: boolean }>) =>
+      Object.fromEntries(items.filter((i) => i.slug in expected).map((i) => [i.slug, [i.photoUrl, i.photoIsCover]]));
     const search = (query: Record<string, unknown>) => http().get('/v1/search').query(query).expect(200);
     // The search with words.
     expect(pictures((await search({ q: key })).body.items)).toEqual(expected);
@@ -412,8 +413,8 @@ describe('edition covers by ISBN (story 15-01)', () => {
     // Criterion 8: the admin removes the cover: the card falls back on the photo.
     const admin = await account('admin-cartes', 'ADMIN');
     await http().delete(`/v1/admin/editions/${covered.editionId}/cover`).set('Cookie', admin.cookie).expect(204);
-    expect(pictures((await search({ q: key })).body.items)[covered.slug]).toBe(sellerPhoto('couverte'));
-    expect(pictures((await search({ language: lang })).body.items)[covered.slug]).toBe(sellerPhoto('couverte'));
+    expect(pictures((await search({ q: key })).body.items)[covered.slug]).toEqual([sellerPhoto('couverte'), false]);
+    expect(pictures((await search({ language: lang })).body.items)[covered.slug]).toEqual([sellerPhoto('couverte'), false]);
   });
 
   it('criterion 7: the book page shows each offer’s photos then its kept cover, and the cover in its header and Open Graph image, credited to Open Library', async () => {

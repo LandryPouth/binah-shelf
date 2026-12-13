@@ -26,12 +26,13 @@ const results: SearchResults = {
   shops: 3,
   next: null,
   items: [
-    { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono", photoUrl: null, shopsCount: 2, minPriceXaf: 3000 },
+    { slug: "une-vie-de-boy", title: "Une vie de boy", author: "Ferdinand Oyono", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 3000 },
     {
       slug: "chemin-d-europe",
       title: "Chemin d’Europe",
       author: "Ferdinand Oyono",
       photoUrl: "/seed/listings/open-book-apples.webp",
+      photoIsCover: false,
       shopsCount: 1,
       minPriceXaf: 2800,
     },
@@ -112,6 +113,16 @@ describe("/search", () => {
     expect(slot(links[0]!, "photo-chip")).toEqual([]);
     // The card's keyboard focus is the shell's accent ring.
     expect(links[0]!.className).toContain("focus-visible:ring-accent");
+  });
+
+  it("a book showing its edition's cover: the cover, without « Photo de l’exemplaire » nor « Photo » (story 15-01)", async () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782070360024";
+    searchListings.mockResolvedValue({ ...results, items: [{ ...results.items[1]!, photoUrl: cover, photoIsCover: true }] });
+    await renderPage({ q: "Oyono" });
+    const [link] = within(screen.getByRole("list", { name: "Livres trouvés" })).getAllByRole("link");
+    expect(link!.querySelector('[data-cover="photo"] img')).toHaveAttribute("src", cover);
+    expect(link!.querySelectorAll('[data-slot="photo-tag"], [data-slot="photo-chip"]')).toHaveLength(0);
+    expect(link).toHaveAccessibleName(/^Chemin d’Europe/);
   });
 
   it("a link that only changes the page or the query starts the grid again from the new results", async () => {
