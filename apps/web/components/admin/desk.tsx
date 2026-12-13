@@ -177,7 +177,7 @@ function SheetRow({ sheet, wait }: { sheet: FactsReportRow; wait: Wait }) {
       <KindAndWait kind={t("kind")} wait={wait} className="text-accent-strong" />
       <span className="min-w-0">
         <span className="block font-serif text-2xl leading-[1.1] break-words text-ink">{title}</span>
-        <span className="mt-1 block font-mono text-[13px] text-muted">ISBN {sheet.isbn13}</span>
+        <span className="mt-1 block font-mono text-[13px] text-muted">{t("isbn", { isbn: sheet.isbn13 })}</span>
         {sheet.notes.map((note, index) => (
           <span key={index} className="mt-1.5 block text-[13.5px] break-words text-ink-2">
             « {note} »

@@ -100,7 +100,7 @@ export function FactsCorrection({ row, open, onOpenChange, onDone }: { row: Fact
         </div>
       }
     >
-      <p className="font-mono text-[13px] text-muted">ISBN {row.isbn13}</p>
+      <p className="font-mono text-[13px] text-muted">{t("isbn", { isbn: row.isbn13 })}</p>
       <div className="mt-3 grid grid-cols-1 gap-x-3.5 gap-y-4 wide:grid-cols-2">
         <TextField id={`${id}-title`} label={t("fields.title")} value={values.title} maxLength={REFERENCE_RULES.titleMax} onChange={(e) => set({ title: e.target.value })} invalid={tried && problems.title} describedBy={`${id}-title-error`}>
           {error("title")}
