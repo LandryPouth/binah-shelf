@@ -50,6 +50,9 @@ model Store {
   /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
   /// Written by the seller from « Ma vitrine », live at once (story 04-11).
   about             String?
+  /// The language `tagline` and `about` are written in (story 12-06): the writer's `User.locale`,
+  /// else the page's, set whenever either is written. Null: unknown (the provider detects it).
+  textLang          Locale?
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
   hours             String?
   /// Its sellers' photo uploads (story 04-03).
@@ -142,6 +145,9 @@ model Book {
   language       String?
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
   summary        String?
+  /// The language `summary` is written in (story 12-06): its writer's, set with the summary.
+  /// Null: unknown or no summary (CHECK Book_summaryLang_with_summary).
+  summaryLang    Locale?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
   /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
   editionsText   String?            @ignore

@@ -126,7 +126,7 @@ export function OnboardingFlow({
       const { values: now, exists: saved } = latest.current;
       const key = JSON.stringify(now);
       if (key === lastSaved.current || (!saved && !draftCreatable(now))) return null;
-      const outcome = await saveDraft(now, saved, undefined, { keepalive });
+      const outcome = await saveDraft(now, saved, undefined, { keepalive, locale });
       if (outcome.ok) {
         const unsaved = outcome.unsaved ?? {};
         latest.current = { ...latest.current, exists: true };

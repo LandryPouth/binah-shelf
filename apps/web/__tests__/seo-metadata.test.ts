@@ -46,6 +46,7 @@ const BOOK: BookPage = {
   offers: [offer(12000, [PHOTO]), offer(14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
+  maxPriceXaf: 14500,
   sameRayon: [],
 };
 
@@ -79,14 +80,14 @@ describe("book page metadata (story 14-06)", () => {
 
   it("the summary, one plain line of at most 160 characters, when the book has one", async () => {
     const summary = `Banda, jeune homme du Sud,\n\nvient vendre son cacao à Tanga. ${"La ville le broie. ".repeat(12)}`;
-    const meta = await metadata("fr", { ...BOOK, summary });
+    const meta = await metadata("fr", { ...BOOK, summary: { value: summary, original: summary, sourceLang: "fr", lang: "fr", status: "same-language" } });
     expect(meta.description).toMatch(/^Banda, jeune homme du Sud, vient vendre/);
     expect(meta.description).not.toContain("\n");
     expect((meta.description as string).length).toBeLessThanOrEqual(160);
   });
 
   it("no offer left: says so, no picture; an unknown book: nothing", async () => {
-    const meta = await metadata("fr", { ...BOOK, offers: [], shopsCount: 0, minPriceXaf: null });
+    const meta = await metadata("fr", { ...BOOK, offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
     expect(meta.description).toMatch(/plus en stock pour l'instant/);
     expect(meta.openGraph).not.toHaveProperty("images");
     expect(await metadata("fr", null)).toEqual({});

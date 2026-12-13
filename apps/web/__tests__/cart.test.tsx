@@ -93,6 +93,7 @@ const order: Order = {
   // An order of story 07-01: no checkout snapshot.
   handover: null,
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-07T13:17:00.000Z" }],
+  contact: null,
 };
 
 beforeEach(() => {
@@ -200,7 +201,7 @@ describe("/cart then the order page (story 07-01)", () => {
   });
 
   it("the order page: « En attente de paiement », the books, the total, the hold's end in Douala time, the pickup address", () => {
-    renderSegment("cart", <OrderView order={order} />);
+    renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
     // Story 07-05: the status is the row's pill (board Commandes), under the title.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Commande BNH-0712-0001");
     expect(screen.getByText("En attente de paiement")).toBeInTheDocument();

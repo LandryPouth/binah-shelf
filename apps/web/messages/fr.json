@@ -24,7 +24,6 @@
     "lastCopy": "Dernier exemplaire",
     "offers": {
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
-      "from": "dès {price}",
       "title": "Où l'acheter",
       "order": "Du moins cher au plus cher",
       "marked": "Celui que vous avez ouvert",
@@ -2121,6 +2120,17 @@
       "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
     }
   },
+  "orderContact": {
+    "readerButton": "Écrire à {shop} sur WhatsApp",
+    "readerHint": "Convenez du lieu de livraison ou demandez votre chemin.",
+    "readerWait": "Vous pourrez écrire à la boutique sur WhatsApp dès qu’elle aura accepté la commande.",
+    "readerDelivery": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l’heure de la livraison ?",
+    "readerPickup": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. Je passe la retirer : comment trouver la boutique ?",
+    "shopButton": "Écrire à {firstName} sur WhatsApp",
+    "shopWait": "Le numéro de {firstName} s’affiche quand vous acceptez la commande.",
+    "shopDelivery": "Bonjour {firstName}, ici {shop} pour votre commande {ref} sur Binah Shelf. Où et quand vous livrer ?",
+    "shopPickup": "Bonjour {firstName}, ici {shop} pour votre commande {ref} sur Binah Shelf. Votre commande vous attend à la boutique : {pickupAddress}."
+  },
   "checkout": {
     "steps": {
       "label": "Étapes de la commande",
@@ -2465,9 +2475,7 @@
       "landmark": "Repère : {landmark}",
       "address": "Adresse : {address}",
       "pickupAt": "Retrait : {slot}",
-      "call": "Appeler · {number}",
-      "whatsapp": "WhatsApp",
-      "phoneLater": "Son numéro s’affiche quand vous acceptez la commande."
+      "call": "Appeler · {number}"
     },
     "money": {
       "title": "L’argent",

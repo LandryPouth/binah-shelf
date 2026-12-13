@@ -36,6 +36,19 @@ export function formatPrice(locale: string, xaf: number): string {
   return `${priceDigits('en', xaf)}${NO_BREAK_SPACE}FCFA`;
 }
 
+/**
+ * A price range in CFA francs (story 16-01): the two amounts in the language's digits, an en dash
+ * between narrow no-break spaces, the currency mark once at the end: `fr` « 3 800 – 7 500 F »,
+ * `en` « 3,800 – 7,500 FCFA ». Equal bounds are one price, exactly `formatPrice`. No-break spaces
+ * throughout: the range never wraps between its amounts.
+ */
+export function formatPriceRange(locale: string, minXaf: number, maxXaf: number): string {
+  if (minXaf === maxXaf) return formatPrice(locale, minXaf);
+  const single = formatPrice(locale, maxXaf);
+  const dash = `${NARROW_NO_BREAK_SPACE}–${NARROW_NO_BREAK_SPACE}`;
+  return `${priceDigits(locale, minXaf)}${dash}${single}`;
+}
+
 /** The amount alone, grouped as the language writes it: `fr` « 7 500 », `en` « 7,500 ». */
 export function priceDigits(locale: string, xaf: number): string {
   if (appLocale(locale) === 'fr') return xafDigits(xaf);

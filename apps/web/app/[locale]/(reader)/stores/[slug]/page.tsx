@@ -12,8 +12,8 @@ import { localeAlternates, localeUrl, plainDescription, storeJsonLd } from "@/li
 import { cityNames, getStore } from "@/lib/shops";
 import { storeHref } from "@/lib/stores";
 
-/** Once per request: the metadata and the page both ask. */
-const storeOf = cache((slug: string) => getStore(slug));
+/** Once per request: the metadata and the page both ask, in the page's language (story 12-06: the shop's words translated). */
+const storeOf = cache((slug: string, locale: Locale) => getStore(slug, undefined, locale));
 
 type Props = { params: Promise<{ slug: string; locale?: string }> };
 
@@ -21,12 +21,12 @@ const localeOf = (locale: string | undefined): Locale => (isLocale(locale) ? loc
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, locale: segment } = await params;
-  const store = await storeOf(slug);
-  if (!store) return {};
   const locale = localeOf(segment);
+  const store = await storeOf(slug, locale);
+  if (!store) return {};
   const t = await getTranslations("stores.page");
   const cityName = await cityNames();
-  const description = plainDescription(store.tagline ?? t("metaDescription", { name: store.name, place: `${store.district}, ${cityName(store.city)}` }));
+  const description = plainDescription(store.tagline?.value ?? t("metaDescription", { name: store.name, place: `${store.district}, ${cityName(store.city)}` }));
   // Story 14-06: the page in each language; no picture of its own to preview (a shop has no banner yet).
   return {
     title: store.name,
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function StorePage({ params }: Props) {
   const { slug, locale } = await params;
-  const store = await storeOf(slug);
+  const store = await storeOf(slug, localeOf(locale));
   if (!store) notFound();
   // No copies: no search to run. The search down: the page still shows the shop, its shelf says so.
   const shelf =
