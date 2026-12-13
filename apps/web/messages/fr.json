@@ -1033,12 +1033,14 @@
     "brief": {
       "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
-      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints."
+      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
+      "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques."
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
-      "shops": "Boutiques · {count}"
+      "shops": "Boutiques · {count}",
+      "sheets": "Fiches · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
@@ -1048,6 +1050,11 @@
         "label": "Aucune boutique à vérifier",
         "title": "Aucune boutique n’attend sa vérification.",
         "description": "Les rappels demandés restent dans « Tout »."
+      },
+      "sheets": {
+        "label": "Aucune fiche à corriger",
+        "title": "Aucune fiche n'a été signalée.",
+        "description": "Les erreurs signalées par les boutiques apparaîtront ici."
       }
     },
     "wait": {
@@ -1176,6 +1183,46 @@
       "closed": "Ce rappel est déjà traité.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "L’action n’a pas abouti. Réessayez."
+    },
+    "sheets": {
+      "kind": "Fiche à corriger",
+      "untitled": "Sans titre",
+      "shops": "{count, plural, one {Signalé par # boutique} other {Signalé par # boutiques}}",
+      "fields": {
+        "title": "Titre",
+        "author": "Auteur",
+        "publisher": "Éditeur",
+        "publishedYear": "Année",
+        "pages": "Nombre de pages",
+        "language": "Langue"
+      },
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais",
+        "none": "Non précisée"
+      },
+      "correct": "Corriger",
+      "correctNamed": "Corriger la fiche de {title}",
+      "dismiss": "Ignorer",
+      "dismissNamed": "Ignorer les signalements de {title}",
+      "correctedToast": "Fiche corrigée : « {title} » pour toutes les boutiques.",
+      "dismissedToast": "Signalements ignorés pour « {title} ».",
+      "form": {
+        "title": "Corriger la fiche",
+        "description": "La correction vaut pour toutes les boutiques et reste dans le journal.",
+        "editions": "{count, plural, other {Le titre, l'auteur et la langue changent pour les # éditions de ce livre. Son lien ne change pas.}}",
+        "reason": "Raison (obligatoire)",
+        "save": "Enregistrer la correction",
+        "cancel": "Annuler",
+        "close": "Fermer",
+        "errors": {
+          "title": "Indiquez le titre.",
+          "author": "Indiquez l'auteur.",
+          "year": "Une année entre 1450 et 2100.",
+          "pages": "Un nombre de pages entre 1 et 10 000.",
+          "reason": "Indiquez la raison de la correction."
+        }
+      }
     }
   },
   "stores": {
@@ -1511,7 +1558,7 @@
       "suggestionCount": "{count, plural, =0 {Aucun livre connu : continuez à taper.} one {Un livre connu : flèches pour le choisir, Entrée pour le prendre.} other {# livres connus : flèches pour choisir, Entrée pour prendre.}}",
       "filled": "Rempli depuis le catalogue de Binah. Tout reste modifiable.",
       "more": "Plus de détails (facultatif)",
-      "moreHint": "éditeur, année, ISBN, langue, genre, pages",
+      "moreHint": "éditeur, année, langue, genre, pages",
       "publisher": "Éditeur",
       "year": "Année",
       "isbn": "ISBN",
@@ -2723,5 +2770,49 @@
     "cancel": "Annuler",
     "removed": "Titre retiré.",
     "failed": "Le titre n’a pas pu être retiré. Réessayez."
+  },
+  "isbnFirst": {
+    "hint": "Au dos du livre, au-dessus du code-barres.",
+    "noIsbn": "Pas d'ISBN ?",
+    "looking": "Recherche de ce livre…",
+    "none": "Nous ne connaissons pas cet ISBN : remplissez la fiche.",
+    "unknown": "Recherche impossible pour l'instant.",
+    "retry": "Réessayer",
+    "locked": "Rempli d'après l'ISBN",
+    "source": {
+      "catalogue": "D'après le catalogue Binah",
+      "openLibrary": "D'après Open Library",
+      "binah": "D'après Binah"
+    },
+    "change": {
+      "title": "Changer d'ISBN efface la fiche remplie",
+      "description": "Le titre, l'auteur et les détails trouvés pour cet ISBN seront effacés, puis le nouvel ISBN sera recherché.",
+      "confirm": "Changer",
+      "cancel": "Annuler"
+    },
+    "report": {
+      "open": "Signaler une erreur",
+      "title": "Signaler une erreur",
+      "description": "Binah corrige la fiche pour toutes les boutiques. En attendant, vous pouvez publier.",
+      "question": "Qu'est-ce qui est faux ?",
+      "fields": {
+        "title": "Titre",
+        "author": "Auteur",
+        "publisher": "Éditeur",
+        "publishedYear": "Année",
+        "pages": "Nombre de pages",
+        "language": "Langue"
+      },
+      "note": "Précisez (facultatif)",
+      "send": "Envoyer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "sent": "Merci : Binah va vérifier cette fiche.",
+      "errors": {
+        "limit": "Vous avez envoyé beaucoup de signalements aujourd'hui : réessayez demain.",
+        "signedOut": "Votre session a expiré : reconnectez-vous.",
+        "failed": "L'envoi n'a pas abouti : réessayez."
+      }
+    }
   }
 }

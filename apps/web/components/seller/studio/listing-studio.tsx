@@ -33,7 +33,9 @@ import {
 import { deleteListing, withdrawListing } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { type BookRefusal, type CopyValues, copyRefusalTexts, readPrice, readRefusal } from "@/lib/seller-listings";
-import { BookFields } from "../book-fields";
+import { BookFields, type IsbnLookupView } from "../book-fields";
+import { FactsReport } from "../facts-report";
+import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
 import { EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
@@ -192,7 +194,78 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   };
   const clearBook = () => {
     setFilled(false);
-    update({ book: EMPTY_BOOK, fromEditionId: null });
+    update({ book: EMPTY_BOOK, fromEditionId: null, isbnLookup: null });
+  };
+
+  // « L'ISBN d'abord » (story 15-07): a complete valid ISBN is looked up, once; what the lookup said
+  // is kept by the draft (`isbnLookup`), so a draft reopened elsewhere shows the same locks without
+  // asking again. UNKNOWN is never kept: « Réessayer » asks again.
+  const isbn13 = isbn13Of(values.book.isbn);
+  const kept = values.isbnLookup;
+  // A book picked from the catalogue's suggestions is already the catalogue's answer: no lookup.
+  const picked = values.fromEditionId !== null;
+  const [asked, setAsked] = useState<{ isbn: string; status: "LOADING" | "UNKNOWN" } | null>(null);
+  const [lookupRound, setLookupRound] = useState(0);
+  useEffect(() => {
+    if (!isbn13 || kept || picked) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setAsked({ isbn: isbn13, status: "LOADING" });
+      lookUpIsbn(isbn13, controller.signal).then(
+        (answer) => {
+          setAsked(null);
+          if (answer.status === "NOT_APPROVED") setFormError(tAll("errors.SHOP_NOT_APPROVED"));
+          // Not answered (or refused): the seller fills the sheet, « Réessayer » asks again.
+          if (answer.status === "NOT_APPROVED" || answer.status === "INVALID" || answer.status === "UNKNOWN") return setAsked({ isbn: isbn13, status: "UNKNOWN" });
+          const isbnLookup = { status: answer.status, source: answer.source };
+          // A title already typed that is another book's: nothing is overwritten nor locked; the
+          // publish's ISBN_OTHER_BOOK says it, with « C'est ce livre » (the server's lock decides).
+          const typed = valuesRef.current.book.title.trim().toLocaleLowerCase();
+          const found = (answer.edition?.title ?? answer.facts?.title ?? "").trim().toLocaleLowerCase();
+          if (typed && found && typed !== found) return;
+          if (answer.status === "CATALOGUE" && answer.edition) {
+            setFilled(true);
+            update({ book: { ...bookOf(answer.edition), rayon: valuesRef.current.book.rayon ?? answer.edition.rayon }, fromEditionId: answer.edition.id, isbnLookup });
+          } else if (answer.status === "FOUND" && answer.facts) {
+            setFilled(false);
+            update({ book: valuesOfFacts(answer.facts), fromEditionId: null, isbnLookup });
+          } else update({ isbnLookup });
+        },
+        () => undefined, // aborted: the ISBN changed meanwhile
+      );
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isbn13, kept, picked, lookupRound, update, tAll]);
+  const lookupView: IsbnLookupView = !isbn13 || (picked && !kept)
+    ? { status: "IDLE" }
+    : kept
+      ? kept.status === "CATALOGUE" || kept.status === "FOUND"
+        ? { status: kept.status, source: kept.source }
+        : { status: kept.status === "NONE" ? "NONE" : "IDLE" }
+      : asked?.isbn === isbn13 && asked.status === "UNKNOWN"
+        ? { status: "UNKNOWN", retry: () => {
+            setAsked(null);
+            setLookupRound((n) => n + 1);
+          } }
+        : { status: "LOADING" };
+  const locked = lockedFields(kept, values.book);
+  // Changing a locked ISBN erases the facts it filled: asked first. Erasing it unlocks them, values kept.
+  const [pendingIsbn, setPendingIsbn] = useState<string | null>(null);
+  const changeIsbn = (isbn: string) => {
+    const same = isbn13Of(isbn) !== null && isbn13Of(isbn) === isbn13;
+    if (locks(kept) && isbn.trim() !== "" && !same) return setPendingIsbn(isbn);
+    update({ book: { isbn }, ...(!same && kept && { isbnLookup: null }) });
+  };
+  const confirmIsbnChange = () => {
+    const isbn = pendingIsbn ?? "";
+    setPendingIsbn(null);
+    setFilled(false);
+    const cleared: Partial<BookValues> = { isbn };
+    for (const field of Object.values(FACT_FIELDS)) if (locked.has(field)) Object.assign(cleared, { [field]: field === "language" ? null : "" });
+    update({ book: cleared, fromEditionId: null, isbnLookup: null });
   };
   const changeCopy = (patch: Partial<CopyValues>) => update({ copy: patch });
   const photosChanged = useCallback(
@@ -387,6 +460,10 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
                 onChange={changeBook}
                 onPick={pickBook}
                 onNotApproved={() => setFormError(tAll("errors.SHOP_NOT_APPROVED"))}
+                lookup={lookupView}
+                locked={locked}
+                onIsbnChange={changeIsbn}
+                report={isbn13 ? <FactsReport key={isbn13} isbn={isbn13} facts={factsShown(values.book)} /> : null}
                 afterTitle={
                   <OtherTitleField
                     id={`${id}-other-title`}
@@ -534,6 +611,16 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         </aside>
       </div>
 
+      <AlertOverlay
+        open={pendingIsbn !== null}
+        onOpenChange={(open) => !open && setPendingIsbn(null)}
+        title={tAll("isbnFirst.change.title")}
+        description={tAll("isbnFirst.change.description")}
+        cancelLabel={tAll("isbnFirst.change.cancel")}
+        confirmLabel={tAll("isbnFirst.change.confirm")}
+        destructive
+        onConfirm={confirmIsbnChange}
+      />
       <AlertOverlay
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
