@@ -7,8 +7,7 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import { DevWhatsAppMessageSender } from '../src/common/phone-messages/dev-whatsapp-message-sender.js';
 import { type SentMessage, type WhatsAppLanguage, WhatsAppMessageSender, type WhatsAppMessageTemplate } from '../src/common/phone-messages/whatsapp-message-sender.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
-import { NotificationsService } from '../src/notifications/public/index.js';
-import { MAX_ATTEMPTS } from '../src/notifications/notifications.service.js';
+import { MAX_ATTEMPTS, NotificationsService } from '../src/notifications/public/index.js';
 import { VerifiedPhones } from '../src/phone-verification/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { eventually, requestWorld } from './fixtures/request-world.js';

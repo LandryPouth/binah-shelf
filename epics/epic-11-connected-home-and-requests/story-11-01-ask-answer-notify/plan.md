@@ -68,7 +68,7 @@ Validation focus: the shop sees only its city and never the reader; one answer p
 | 5 | sender failure | `apps/api/test/notifications.e2e-spec.ts::sender failure keeps the answer` |
 | 6 | sender selection | `apps/api/src/common/phone-messages/whatsapp-messages.spec.ts::message sender by environment (story 11-01)` |
 | 7 | boundaries | `scripts/lint-deps.test.mjs::lint:deps fails when notifications imports a domain module (story 11-01), naming the rule` |
-| 8 | screens | `apps/web/__tests__/requests.test.tsx::publish and see the answer` |
+| 8 | screens | `apps/web/__tests__/requests.test.tsx::publish and see the answer`; browser check outside verify (cdt, 390 and 1440 px, fr and en, 13/12): see tasks.md Result |
 | 9 | English template | `apps/api/test/notifications.e2e-spec.ts::a reader whose account is in English gets the English template` |
 | 10 | contact guard on the title | `apps/api/test/requests.e2e-spec.ts::a title with only spaces, over 120 characters, or holding contact details is refused, and nothing is written` |
 

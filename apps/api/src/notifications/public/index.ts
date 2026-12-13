@@ -5,6 +5,7 @@
  */
 export { NotificationsModule } from '../notifications.module.js';
 export {
+  MAX_ATTEMPTS,
   NotificationsService,
   type NotificationRef,
   type NotificationRenderer,
