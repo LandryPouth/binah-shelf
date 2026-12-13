@@ -94,7 +94,14 @@ const book: BookPageData = {
   publishedYear: 2020,
   format: "BROCHE",
   pages: 240,
-  summary: "Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.",
+  // Story 12-06: the work's summary as a French reader reads it, written in French.
+  summary: {
+    value: "Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.",
+    original: "Trois femmes du Sahel, trois destins liés par le mariage forcé et la polygamie.",
+    sourceLang: "fr",
+    lang: "fr",
+    status: "same-language",
+  },
   offers: [FEUILLETS, ESSOS, PAGE],
   shopsCount: 3,
   minPriceXaf: 3800,
@@ -415,6 +422,20 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     });
   });
 
+  it("a translated summary shows with its label and lang, one tap from the original (story 12-06)", async () => {
+    const original = book.summary!.original;
+    await renderPage({ ...book, summary: { value: `[en] ${original}`, original, sourceLang: "fr", lang: "en", status: "translated" } });
+    const shown = screen.getAllByText(`[en] ${original}`)[0]!;
+    expect(shown).toHaveAttribute("lang", "en");
+    const block = shown.parentElement!;
+    expect(block).toHaveTextContent("Traduit automatiquement · Voir l’original");
+    await userEvent.click(within(block).getByRole("button", { name: "Voir l’original" }));
+    expect(within(block).getByText(original)).toHaveAttribute("lang", "fr");
+    // The phone's « Résumé » row: its teaser carries the shown language too (review 2).
+    const rows = document.querySelector<HTMLElement>("[data-slot=book-rows]")!;
+    expect(rows.querySelector("[lang]")).toHaveAttribute("lang", "en");
+  });
+
   it("the phone's rows open drawers: « Résumé », « Le livre »", async () => {
     const open = async (row: RegExp, name: string) => {
       const view = await renderPage(book);
@@ -425,7 +446,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       return { drawer, view };
     };
     let { drawer, view } = await open(/Résumé/, "Résumé");
-    expect(within(drawer).getByText(book.summary!)).toBeInTheDocument();
+    expect(within(drawer).getByText(book.summary!.value)).toBeInTheDocument();
     view.unmount();
     ({ drawer, view } = await open(/Le livre/, "Le livre"));
     expect(within(drawer).getByText("Emmanuelle Collas")).toBeInTheDocument();

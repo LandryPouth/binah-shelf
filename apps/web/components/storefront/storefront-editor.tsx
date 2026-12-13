@@ -4,7 +4,7 @@ import type { SellerStore } from "@binah/openapi-client";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { eyebrowClass } from "@/components/home/section-head";
@@ -42,6 +42,7 @@ export function StorefrontEditor({
   today?: ReactNode;
 }) {
   const t = useTranslations("storefront");
+  const locale = useLocale();
   const contactText = useContactText();
   const stores = useTranslations("stores");
   const router = useRouter();
@@ -92,7 +93,7 @@ export function StorefrontEditor({
     setPublishing(true);
     let outcome: Awaited<ReturnType<typeof publishStorefront>>;
     try {
-      outcome = await publishStorefront(changesOf(live, next));
+      outcome = await publishStorefront(changesOf(live, next), undefined, { locale });
     } finally {
       setPublishing(false);
     }
