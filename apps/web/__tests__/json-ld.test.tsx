@@ -14,6 +14,7 @@ const offer = (n: number, priceXaf: number, photos: string[] = []): Offer => ({
   condition: "GOOD",
   quantity: 1,
   photos,
+  coverIncluded: false,
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
@@ -30,6 +31,8 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [offer(1, 12000, ["https://res.cloudinary.com/binah/image/upload/v1/a.jpg"]), offer(2, 14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
@@ -75,6 +78,11 @@ describe("JSON-LD (story 14-06)", () => {
     expect(container.querySelectorAll("script")).toHaveLength(1);
     expect(data.name).toBe(title);
     expect(serializeJsonLd({ a: "<>&" })).toBe('{"a":"\\u003c\\u003e\\u0026"}');
+  });
+
+  it("the page's picture first: the edition's cover (story 15-01)", () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782708701231";
+    expect(bookJsonLd(book({ picture: cover }), URL).image).toBe(cover);
   });
 
   it("a book with no offer left: one Offer OutOfStock, no price (an AggregateOffer needs lowPrice), no image", () => {

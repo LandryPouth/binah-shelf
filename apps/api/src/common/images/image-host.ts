@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ApiError } from '../errors/api-error.js';
-import { AssetStore, type AssetReport } from './cloudinary-client.js';
+import { AssetStore, type AssetReport, type ImageType } from './cloudinary-client.js';
 import { deliveryUrl, responseSignatureValid, signParams } from './cloudinary-signer.js';
 import type { ImagesConfig } from './images.config.js';
 
@@ -87,6 +87,15 @@ export class ImageHost {
   destroy(publicId: string): Promise<void> {
     this.need();
     return this.assets.destroy(publicId);
+  }
+
+  /**
+   * Stores the edition cover `bytes` (story 15-01; already read and checked by the API) at
+   * `<CLOUDINARY_FOLDER>/covers/<isbn13>`, once, within `timeoutMs`, and answers Cloudinary's report of it.
+   */
+  copyCover(bytes: Buffer, type: ImageType, isbn13: string, timeoutMs?: number): Promise<AssetReport> {
+    const config = this.need();
+    return this.assets.uploadImage(bytes, type, `${config.coverFolder}/${isbn13}`, config.coverFolder, timeoutMs);
   }
 
   url(publicId: string, version: number): string {

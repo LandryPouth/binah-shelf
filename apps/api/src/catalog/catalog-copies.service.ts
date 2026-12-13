@@ -4,10 +4,10 @@ import type { BookCondition } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { copiesWithStock, type CopyFacts, copyFacts, type CopyWithStock, cte, ordersPausedUntil, shopInStockIds } from './in-stock-copies.js';
 import type { ListingCopyDto } from './catalog-copies.dto.js';
-import { allowedPhotoUrl } from './search.service.js';
+import { allowedPhotoUrl, copyPicture } from './search.service.js';
 
 /** What a cart and an order read of a copy (story 07-01): `CopyFacts` with its edition as one label. */
-export type CopyFact = Omit<CopyFacts, 'publisher' | 'format' | 'publishedYear' | 'condition'> & {
+export type CopyFact = Omit<CopyFacts, 'publisher' | 'format' | 'publishedYear' | 'condition' | 'photoIsCover'> & {
   condition: BookCondition;
   /** « Présence Africaine · poche · 1971 »: what the edition has, or null when it has nothing. */
   editionLabel: string | null;
@@ -71,7 +71,7 @@ export class CatalogCopiesService {
     return ids.flatMap((id) => {
       const row = byId.get(id);
       if (!row) return [];
-      const { publisher, format, publishedYear, condition, photoUrl, ...rest } = row;
+      const { publisher, format, publishedYear, condition, photoUrl, photoIsCover: _isCover, ...rest } = row;
       return [{ ...rest, condition: condition as BookCondition, photoUrl: allowedPhotoUrl(photoUrl), editionLabel: editionLabel({ publisher, format, publishedYear }) }];
     });
   }
@@ -113,7 +113,7 @@ const toCopy = (row: CopyRow): ListingCopyDto => ({
   // The three are null together: the shop is not approved (copiesWithStock).
   store: row.storeSlug === null ? null : { slug: row.storeSlug, name: row.storeName!, district: row.district! },
   condition: row.condition,
-  photoUrl: allowedPhotoUrl(row.photoUrl),
+  ...copyPicture(row),
   priceXaf: row.priceXaf,
   inStock: row.inStock,
   withdrawn: row.withdrawn,

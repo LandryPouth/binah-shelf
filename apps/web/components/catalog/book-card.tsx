@@ -29,8 +29,8 @@ const LAYOUT = {
  * One shop: « 1 boutique · 2 500 F », without « dès ». The counts and the price are the API's,
  * over the copies that answer the words and the filters.
  *
- * The picture is the photo of the book's cheapest copy when it has one (the price shown is that
- * copy's), else the generated cover.
+ * The picture is the card's (story 15-01): the edition's cover, else the photo of the book's
+ * cheapest copy, else the generated cover. Only a copy's photo is tagged « Photo de l'exemplaire ».
  *
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals, « Du même rayon »).
  */
@@ -41,6 +41,8 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
   // The photo says nothing the title does not (review P3-4): alt="" and the tag out of the name,
   // so the link's accessible name starts with the book's title.
   const photo = book.photoUrl ? { src: book.photoUrl, alt: "" } : undefined;
+  // The edition's cover (story 15-01) is no photo of a copy: neither the tag nor the chip says so.
+  const copyPhoto = photo !== undefined && !book.photoIsCover;
   const several = book.shopsCount > 1;
   const shops = t("shops", { count: book.shopsCount });
   const price = (
@@ -63,7 +65,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
           photo={photo}
           className="transition-transform duration-200 group-hover:-translate-y-0.5"
         />
-        {photo ? (
+        {copyPhoto ? (
           <span data-slot="photo-tag" aria-hidden="true" className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}>
             {t("photoTag")}
           </span>
@@ -83,7 +85,7 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
           <span className="font-mono text-sm whitespace-nowrap text-ink">{price}</span>
         </p>
         <p className={`mt-0.5 text-[13px] text-ink-2 ${l.rowOnly}`}>{shops}</p>
-        {photo ? (
+        {copyPhoto ? (
           <p className={`mt-1.5 ${l.rowOnly}`}>
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">
               {t("photoChip")}
