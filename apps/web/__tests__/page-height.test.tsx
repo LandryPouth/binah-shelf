@@ -20,13 +20,16 @@ vi.mock("@/lib/session", () => ({
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
 const { SellerShell } = await import("@/components/shell/seller-shell");
+// The « Idées » count the admin layout reads on the server (story 10-01).
+vi.mock("@/lib/ideas-server", () => ({ readUnreadIdeaCount: async () => null }));
+
 const { default: AdminLayout } = await import("@/app/[locale]/(admin)/admin/layout");
 const { default: ConnexionLayout } = await import("@/app/[locale]/(connexion)/layout");
 const { default: NotFound } = await import("@/app/[locale]/not-found");
 
 /** Renders a role-gated layout with its async gate resolved first (as in role-gate.test.tsx). */
-async function gated(Layout: (props: { children: ReactNode }) => ReactElement) {
-  const tree = Layout({ children: <p>page</p> }) as ReactElement<{ children: ReactNode }>;
+async function gated(Layout: (props: { children: ReactNode }) => ReactElement | Promise<ReactElement>) {
+  const tree = (await Layout({ children: <p>page</p> })) as ReactElement<{ children: ReactNode }>;
   const gate = tree.type as (props: unknown) => Promise<ReactNode>;
   return <>{await gate(tree.props)}</>;
 }

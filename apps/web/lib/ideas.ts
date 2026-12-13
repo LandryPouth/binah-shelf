@@ -1,0 +1,57 @@
+import { IDEA_RULES, ideaTextFits, tidyIdeaText } from "@binah/shared";
+import type { ApiClient, IdeaList } from "@binah/openapi-client";
+import { fetchWithSession } from "./session-client";
+
+/**
+ * « Une idée ? » of the help page and the desk's « Idées » (story 10-01). The text rule is the
+ * shared one (`@binah/shared` ideas.ts), which the API keeps a copy of and checks again.
+ */
+export { IDEA_RULES, ideaTextFits, tidyIdeaText };
+
+/** Why a sending failed: signed out (the sign-in modal opens), the 5 a day (`IDEA_LIMIT`), a refused text, anything else. */
+export type IdeaSendError = "signedOut" | "IDEA_LIMIT" | "invalid" | "failed";
+export type IdeaSendOutcome = { ok: true } | { ok: false; error: IdeaSendError };
+
+/** Sends an idea from `page` (the path on screen, without the language), browser side. */
+export async function sendIdea(text: string, page: string, send: typeof fetch = fetch): Promise<IdeaSendOutcome> {
+  try {
+    const res = await fetchWithSession(
+      "/api/v1/ideas",
+      { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: tidyIdeaText(text), page }) },
+      send,
+    );
+    if (res.ok) return { ok: true };
+    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (res.status === 429) return { ok: false, error: "IDEA_LIMIT" };
+    if (res.status === 400) return { ok: false, error: "invalid" };
+    return { ok: false, error: "failed" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
+
+export type IdeaListRead = { kind: "signedOut" } | { kind: "forbidden" } | { kind: "ready"; list: IdeaList };
+
+/** The desk's ideas, from `@Roles('ADMIN')` with the visitor's cookies (server side): every unread one, then the latest read. */
+export async function getIdeas(client: ApiClient): Promise<IdeaListRead> {
+  const { data, response } = await client.GET("/v1/admin/ideas", { params: { query: { state: "all" } }, cache: "no-store" });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 403) return { kind: "forbidden" };
+  if (!data) throw new Error(`GET /v1/admin/ideas failed with status ${response.status}`);
+  return { kind: "ready", list: data };
+}
+
+export type MarkReadOutcome = { ok: true } | { ok: false; error: "signedOut" | "IDEA_NOT_FOUND" | "failed" };
+
+/** « Marquer lue », browser side; marking twice is fine (204 again). */
+export async function markIdeaRead(id: string, send: typeof fetch = fetch): Promise<MarkReadOutcome> {
+  try {
+    const res = await fetchWithSession(`/api/v1/admin/ideas/${encodeURIComponent(id)}/read`, { method: "POST", credentials: "same-origin" }, send);
+    if (res.ok) return { ok: true };
+    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (res.status === 404) return { ok: false, error: "IDEA_NOT_FOUND" };
+    return { ok: false, error: "failed" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}

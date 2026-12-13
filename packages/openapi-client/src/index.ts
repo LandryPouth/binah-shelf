@@ -57,6 +57,9 @@ export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
 export type CallbackRequest = components['schemas']['CallbackRequestDto'];
 /** « Traduction » of the admin desk (`/v1/admin/translation`, story 12-05): the switch, the costs, the circuit. */
 export type TranslationOverview = components['schemas']['TranslationOverviewDto'];
+/** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
+export type Idea = components['schemas']['IdeaDto'];
+export type IdeaList = components['schemas']['IdeaListDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
 export type PublicStoreList = components['schemas']['PublicStoreListDto'];
