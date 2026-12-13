@@ -46,3 +46,22 @@
 | 6 | catalogue match after the job | apps/api/test/title-links.e2e-spec.ts::6. the alias links a catalogue book of the same author both ways, never one by another author |
 | 7 | no outbound call in the request | apps/api/test/title-links.e2e-spec.ts::7. a seller's copy with an ISBN-13: no outbound call in the request, the edition queued; one with no ISBN is never queued |
 | 8 | 14-02 guard on found titles | apps/api/test/title-links.e2e-spec.ts::8. a title carrying a phone number or a link is not written (14-02 guard), the edition NONE |
+
+## Review findings
+
+### Round 1 — PASS (full story diff; 0 P1)
+- [ ] P2 title-links.job.ts:16-21 — the job spends the whole 15/min Open Library budget in ~10 s, starving sellers' cover lookups — fix: reserve-aware take (leave N for covers) or a job sub-budget / spacing; unit test: a cover lookup still succeeds after a full job run.
+- [ ] P2 title-links-queue.ts:10-14, title-links.job.ts:84 — one shop can flood the FIFO queue (30 listings/min vs ~3 600 lookups/day), undated rows starve retries — fix: ration per shop per run (round-robin) and/or per-shop daily cap; dated UNKNOWN/NONE get a share of each batch; e2e: 20 editions from one shop + 1 from another → the other is in the first batch.
+- [ ] P2 sure-links.ts:78-135 — the looked-up edition is never matched to the Book (wrong/borrowed ISBN writes full-weight titles of another work, bypassing 15-03's single-seller weight) — fix: write only when the own edition's normalised title (or the work's author) matches the Book; else NONE; e2e.
+- [ ] P2 epic index decision 9 — `translationOfWork` (JSON-LD) silently dropped — fix: implement, or a dated deferral in plan.md Decisions and the epic index.
+- [ ] P3 cron-lock.ts:22 — key 6 collides with 11-01's NOTIFICATION_SWEEP — fix: use 7.
+- [ ] P3 title-links.job.ts:102 — no per-edition catch: one bad edition blocks the queue — fix: catch, UNKNOWN with date, log, continue.
+- [ ] P3 title-links.job.ts:93-98 — catch-all turns bugs into NONE — fix: narrow to invalid ISBN; else UNKNOWN + Sentry.
+- [ ] P3 title-links.job.ts:82,147 — UNKNOWN never backs off — fix: exponential backoff capped at 1 day (or NONE after N).
+- [ ] P3 open-library-title-links.ts:46 — only the first 50 entries read in OL order — fix: page until 50 eligible (in budget) or accept the limit in spec.
+- [ ] P3 open-library-title-links.ts:44 + Wikidata — multi-work editions borrow another work's translations — fix: require exactly one work.
+- [ ] P3 title-links.job.ts:128-146 — no per-language cap on variant titles — fix: cap 2 per language, most frequent first.
+- [ ] P3 title-link-source.ts:30-33 — body read before size check (chars not bytes); 200 non-JSON → NONE — fix: stream/limit bytes; non-JSON → UNKNOWN.
+- [ ] P3 spec.md — 20/min vs 15 in code — fix: align the spec on 15.
+- [ ] P3 open-library-title-links.ts:8 — redirect without `.json` or `/type/redirect` → silent NONE — fix: accept both forms, follow one redirect.
+- [ ] P3 notes — partial backfill on touch not stated; browser check skipped; untracked verify jsons; `OpenLibraryBudget` re-exported by listings/public — fix: state in plan, try a browser check with a seeded alias on a private DB, commit the runs at close, export from a better place or note it.
