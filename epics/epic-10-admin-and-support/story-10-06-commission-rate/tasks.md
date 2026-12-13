@@ -1,6 +1,6 @@
 # Tasks — Story 10-06
 
-## Status: planned
+## Status: parked
 
 ## Pre-Implementation
 

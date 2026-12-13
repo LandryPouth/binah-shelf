@@ -29,6 +29,11 @@ In « Mon compte », the reader sees what Binah Shelf may send them on WhatsApp 
 - `/requests` (11-01's form) gains « Me prévenir sur WhatsApp au 6 77 •• •• 12 », checked when consent exists, otherwise « Confirmer mon numéro » (the code step).
 - `fr.json` `account.soon.notifications` is replaced, and the SMS wording removed (WhatsApp only).
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- « Ce qu'on vous envoie » lives in « Mon compte » at `/fr|/en/account`; each kind's label and explanation exist in fr and en.
+- The list includes « Suivi de commande sur WhatsApp » (stored here, sent by epic 09) and « Contact de la boutique après confirmation » is **not** a preference: 11-08's link is shown, not sent.
+
 ## Acceptance Criteria
 
 - [ ] Given Aïcha with no verified number, when she opens « Ce qu'on vous envoie », then she is offered the code step; after a verified code and consent, all four kinds are on.

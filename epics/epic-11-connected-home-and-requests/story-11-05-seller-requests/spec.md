@@ -34,6 +34,14 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 - The seller navigation shows « Demandes » with the count of new `OPEN` requests in the city since the shop's last visit (stored per shop).
 - A shop can report a request (« Signaler »), which notifies the owner through the existing admin callback pattern. It never hides the request (owner decision 7).
 
+### Update 13/12/2026 (see the epic's Revision)
+
+- The table-of-contents photo is one of the copy's 1 to 6 images (epic 15's rule, a kept online cover counting as one), never a 7th, added in the « Photos » step of 15-06's studio; it is never the main photo unless the seller picks it (15-02).
+- « Mettre en vente » opens 15-06's studio on a new draft prefilled with the book, the price and the condition (epic 15 lands before this story); the request is marked found when that draft is published.
+- Where this spec says « the add-book form (`/seller/books/new`) », read « the studio of 15-06 ».
+- The seller's « Signaler » on a request uses the existing admin callback pattern until epic 10's reports exist (decision 7).
+- The answer route counts in 14-03's `perUserRequestAnswer`; texts in fr and en.
+
 ## Acceptance Criteria
 
 - [ ] Given Page 237 once listed « Le Monde s'effondre » and a Yaoundé request for it, when Page 237 opens « Dans mes rayons », then that request is there with the green dot; given Feuillets (never listed it), then it is not in Feuillets' tab.
@@ -43,6 +51,7 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 - [ ] Given the add-book form, when a seller adds a table-of-contents photo, then the copy publishes with it marked and the book page shows it last; given no such photo, then the copy publishes as before (the cover photo stays required).
 - [ ] Given a shop awaiting approval or a reader, when calling the seller routes, then 403; given another city's request id, then 404.
 - [ ] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile.
+- [ ] Given a copy with 6 photos, when the seller adds a table-of-contents photo, then it is refused with the photo-limit code (no 7th image).
 
 ## Edge Cases
 
