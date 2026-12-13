@@ -30,7 +30,20 @@ const chip = cn(
  * table where the panel is hidden); the eyebrow's totals over the title and the shelf view under
  * the head (05-05: one spine per copy of the filter, each a link to its row). « Scanner » is Phase 2.
  */
-export function MyBooks({ items, filter, summary = null, drafts = [] }: { items: MyListing[]; filter: BookFilter; summary?: StockSummary | null; drafts?: DraftSummary[] }) {
+export function MyBooks({
+  items,
+  filter,
+  summary = null,
+  drafts = [],
+  draftsFailed = false,
+}: {
+  items: MyListing[];
+  filter: BookFilter;
+  summary?: StockSummary | null;
+  drafts?: DraftSummary[];
+  /** The drafts could not be read: said under the head, never shown as « none » (review P3-6). */
+  draftsFailed?: boolean;
+}) {
   const t = useTranslations("myBooks");
   const shown = items.filter((item) => keeps(filter, item));
   // Story 15-06: the drafts of new copies go to « À compléter »; a change's draft marks its copy's row.
@@ -50,11 +63,17 @@ export function MyBooks({ items, filter, summary = null, drafts = [] }: { items:
       </Link>
     </header>
   );
+  const draftsNotice = draftsFailed ? (
+    <p role="status" data-slot="drafts-failed" className="mb-6 text-[13.5px] text-accent-strong">
+      {t("drafts.failed")}
+    </p>
+  ) : null;
   // No copy yet: the head stays (« Mes livres », « Ajouter un livre »), the empty state under it (review P3-8).
   if (items.length === 0)
     return (
       <div data-slot="my-books">
         {head}
+        {draftsNotice}
         {newDrafts.length ? <DraftsPanel drafts={newDrafts} /> : <EmptyState
           linkAs={Link}
           level={2}
@@ -69,6 +88,7 @@ export function MyBooks({ items, filter, summary = null, drafts = [] }: { items:
   return (
     <div data-slot="my-books">
       {head}
+      {draftsNotice}
       <DraftsPanel drafts={newDrafts} />
       <StockShelf items={items} shown={shown} />
       <div className="grid grid-cols-1 items-start gap-7 pb-16 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">

@@ -84,7 +84,6 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   }, [values]);
   const [filled, setFilled] = useState(false);
   const [step, setStep] = useState<StudioStep>("book");
-  const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null });
   const [photosBusy, setPhotosBusy] = useState(false);
   const [photosFailed, setPhotosFailed] = useState(false);
@@ -98,6 +97,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const [attempt, setAttempt] = useState(0);
 
   const [saver] = useState(
+    // oxlint-disable-next-line react/refs -- `valuesRef` is read when a save leaves (a timer, an event), never during render.
     () =>
       new DraftSaver<StudioPatch, ListingDraft>({
         revision: initial.revision,
@@ -135,11 +135,6 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     };
   }, [saver]);
 
-  useEffect(() => {
-    if (!focusTarget) return;
-    focusField(`${id}-${focusTarget}`);
-    setFocusTarget(null);
-  }, [focusTarget, id, step]);
 
   const update = useCallback(
     (patch: StudioPatch) => {
@@ -197,7 +192,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const goTo = (next: StudioStep, field?: string) => {
     setStep(next);
     void saver.flush();
-    if (field) setFocusTarget(field);
+    // The step's fields are on screen on the next frame (a click's render is synchronous).
+    if (field) requestAnimationFrame(() => focusField(`${id}-${field}`));
     else window.scrollTo?.({ top: 0, behavior: "smooth" });
   };
   const stepIndex = STUDIO_STEPS.indexOf(step);

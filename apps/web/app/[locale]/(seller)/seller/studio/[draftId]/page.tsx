@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
@@ -9,9 +10,14 @@ import { studioHref } from "@/lib/navigation";
 import { getDraft } from "@/lib/seller-drafts-server";
 import { getListingShop, getPhotosAvailable } from "@/lib/seller-listings-server";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("studio");
-  return { title: t("titleNew") };
+/** One read per request, shared by the title and the page. */
+const readDraft = cache(async (draftId: string) => getDraft(await visitorApi(), draftId));
+
+/** « Modifier le livre » for a change of a copy, « Ajouter un livre » otherwise (review P3-5). */
+export async function generateMetadata({ params }: { params: Promise<{ draftId: string }> }): Promise<Metadata> {
+  const { draftId } = await params;
+  const [t, read] = await Promise.all([getTranslations("studio"), readDraft(draftId)]);
+  return { title: read.kind === "draft" && read.draft.listingId ? t("titleChange") : t("titleNew") };
 }
 
 /**
@@ -20,10 +26,10 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function StudioPage({ params }: { params: Promise<{ draftId: string }> }) {
   const { draftId } = await params;
-  const api = await visitorApi();
-  const read = await getDraft(api, draftId);
+  const read = await readDraft(draftId);
   if (read.kind === "signedOut") return <SessionRefresh next={studioHref(draftId)} />;
   if (read.kind !== "draft") return <DraftUnavailable kind={read.kind} />;
+  const api = await visitorApi();
   const [shop, photosAvailable] = await Promise.all([getListingShop(api), getPhotosAvailable(api)]);
   return (
     <ClientMessages segment="listingForm">

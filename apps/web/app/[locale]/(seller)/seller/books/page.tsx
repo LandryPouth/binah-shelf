@@ -32,7 +32,7 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBooks} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   if (mine.kind === "forbidden") return null;
-  const unapproved = mine.kind === "notApproved" || (mine.kind === "listings" && mine.items.length === 0 && drafts.length === 0 && (await getListingShop(api)).kind === "notApproved");
+  const unapproved = mine.kind === "notApproved" || (mine.kind === "listings" && mine.items.length === 0 && !drafts?.length && (await getListingShop(api)).kind === "notApproved");
   if (unapproved) {
     const t = await getTranslations("listingForm");
     return (
@@ -53,7 +53,7 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
       {/* « Corriger un stock » (story 05-01): the rows' − / + and the panel share one staged change; its history (05-03) reads again after each. */}
       <StockCorrectionProvider>
         <StockHistoryProvider listings={mine.items}>
-          <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} drafts={drafts} />
+          <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} drafts={drafts ?? []} draftsFailed={drafts === null} />
         </StockHistoryProvider>
       </StockCorrectionProvider>
     </ClientMessages>

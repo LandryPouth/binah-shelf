@@ -12,6 +12,8 @@ export type DraftRead =
   | { kind: "notFound" }
   /** 409 `DRAFT_LIMIT`: 100 open drafts already. */
   | { kind: "limit" }
+  /** 429 (too many drafts opened in a minute) or the API failing: said, with the way back (review P3-1). */
+  | { kind: "unavailable" }
   | { kind: "draft"; draft: ListingDraft };
 
 const codeOf = (error: unknown) => (error as { error?: { code?: string } } | undefined)?.error?.code;
@@ -21,7 +23,10 @@ function readDraft(data: ListingDraft | undefined, error: unknown, response: Res
   if (response.status === 403) return codeOf(error) === "SHOP_NOT_APPROVED" ? { kind: "notApproved" } : { kind: "forbidden" };
   if (response.status === 404) return { kind: "notFound" };
   if (response.status === 409 && codeOf(error) === "DRAFT_LIMIT") return { kind: "limit" };
-  if (!data) throw new Error(`${what} failed with status ${response.status}`);
+  if (!data) {
+    if (response.status === 429 || response.status >= 500) return { kind: "unavailable" };
+    throw new Error(`${what} failed with status ${response.status}`);
+  }
   return { kind: "draft", draft: data };
 }
 
@@ -43,8 +48,11 @@ export async function openListingDraft(client: ApiClient, listingId: string): Pr
   return readDraft(data, error, response, "POST /v1/seller/listings/{id}/draft");
 }
 
-/** « À compléter » and « Modifications non publiées » (« Mes livres »): the shop's open drafts; none when the question failed. */
-export async function getDrafts(client: ApiClient): Promise<DraftSummary[]> {
+/**
+ * « À compléter » and « Modifications non publiées » (« Mes livres »): the shop's open drafts;
+ * `null` when the question failed, so the page says so rather than hiding the drafts (review P3-6).
+ */
+export async function getDrafts(client: ApiClient): Promise<DraftSummary[] | null> {
   const { data } = await client.GET("/v1/seller/drafts", { cache: "no-store" }).catch(() => ({ data: undefined }));
-  return data?.items ?? [];
+  return data?.items ?? null;
 }

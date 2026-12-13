@@ -1658,7 +1658,8 @@
       "resume": "Resume",
       "resumeNamed": "Resume “{title}”",
       "untitled": "Untitled",
-      "pendingChange": "Unpublished changes"
+      "pendingChange": "Unpublished changes",
+      "failed": "Your drafts could not be loaded. Reload the page in a moment."
     }
   },
   "listingForm": {
@@ -1875,6 +1876,12 @@
       "title": "You already have 100 open drafts",
       "description": "Publish or delete some from “My books” before starting another.",
       "action": "See my books"
+    },
+    "unavailable": {
+      "label": "Unavailable",
+      "title": "The studio is not answering right now",
+      "description": "Try again in a moment: nothing you typed is lost.",
+      "action": "Back to my books"
     }
   },
   "sellerSettings": {

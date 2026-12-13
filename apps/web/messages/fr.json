@@ -1710,6 +1710,12 @@
       "title": "Vous avez déjà 100 brouillons ouverts",
       "description": "Publiez-en ou supprimez-en depuis « Mes livres » avant d'en commencer un autre.",
       "action": "Voir mes livres"
+    },
+    "unavailable": {
+      "label": "Indisponible",
+      "title": "Le studio ne répond pas pour l'instant",
+      "description": "Réessayez dans un instant : rien de ce que vous avez saisi n'est perdu.",
+      "action": "Revenir à mes livres"
     }
   },
   "listingPhotos": {
@@ -1851,7 +1857,8 @@
       "resume": "Reprendre",
       "resumeNamed": "Reprendre « {title} »",
       "untitled": "Sans titre",
-      "pendingChange": "Modifications non publiées"
+      "pendingChange": "Modifications non publiées",
+      "failed": "Vos brouillons n'ont pas pu être chargés. Rechargez la page dans un instant."
     }
   },
   "stock": {

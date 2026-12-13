@@ -21,6 +21,8 @@ export async function DraftUnavailable({ kind }: { kind: Exclude<DraftRead["kind
   const say =
     kind === "limit"
       ? { label: tStudio("limit.label"), title: tStudio("limit.title"), description: tStudio("limit.description"), action: tStudio("limit.action") }
-      : { label: tStudio("notFound.label"), title: tStudio("notFound.title"), description: tStudio("notFound.description"), action: tStudio("notFound.action") };
+      : kind === "unavailable"
+        ? { label: tStudio("unavailable.label"), title: tStudio("unavailable.title"), description: tStudio("unavailable.description"), action: tStudio("unavailable.action") }
+        : { label: tStudio("notFound.label"), title: tStudio("notFound.title"), description: tStudio("notFound.description"), action: tStudio("notFound.action") };
   return <EmptyState linkAs={Link} level={1} label={say.label} title={say.title} description={say.description} actions={[{ href: routes.sellerBooks, label: say.action, variant: "ink" }]} />;
 }
