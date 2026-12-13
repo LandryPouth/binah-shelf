@@ -1038,4 +1038,5 @@ model BookTitleAliasClaim {
 
   @@id([aliasId, listingId])
   @@index([listingId])
+  @@index([storeId])
 }

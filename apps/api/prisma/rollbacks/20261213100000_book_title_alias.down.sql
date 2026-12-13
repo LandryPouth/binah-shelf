@@ -5,6 +5,7 @@
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy: every title alias and claim (the books, copies and audit lines stay).
 
+-- Dropping a table drops its indexes (the claims' listingId and storeId, the aliases' trigram and link).
 DROP TABLE "BookTitleAliasClaim";
 DROP TABLE "BookTitleAlias";
 DROP TYPE "BookTitleAliasSource";

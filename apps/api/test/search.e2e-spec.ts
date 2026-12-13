@@ -446,17 +446,29 @@ describe('GET /v1/search', () => {
         createdAt: new Date(Date.UTC(2026, 0, 1) + (i % 5_000) * 60_000),
       })),
     });
-    // Other titles (story 15-03, review P3-6): one book in five has one, in the other language; one
-    // in ten of those from an open source, the rest typed by the shop of its copy (a claim), so the
-    // search's alias match and its vouching subqueries run at this scale too.
-    await prisma.$executeRaw`
-      INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "source", "sourceRef")
-      SELECT gen_random_uuid(), n."id", left(n."author" || ' ' || n."title", 200),
-        CASE WHEN n."language" = 'fr' THEN 'en' ELSE 'fr' END,
-        (CASE WHEN n."rn" % 50 = 0 THEN 'OPEN_LIBRARY' ELSE 'SELLER' END)::"BookTitleAliasSource",
-        CASE WHEN n."rn" % 50 = 0 THEN 'OL' || n."rn" || 'W' END
-      FROM (SELECT b.*, row_number() OVER (ORDER BY b."slug") AS "rn" FROM "Book" b WHERE b."slug" LIKE ${`${PREFIX}perf-%`}) n
-      WHERE n."rn" % 5 = 0`;
+    // Other titles (story 15-03, review P3-6, round 2 P3): one book in five has one, in the other
+    // language, with words of its own (the alias-only branch of the search runs: the book's own
+    // text does not hold them); one in ten of those names another book (a link, so the link's
+    // subqueries run), one in fifty from an open source, the rest typed by the shop of its copy (a
+    // claim, below). Searched with the page's language (`lang`), as the web asks.
+    const fullBooks = await prisma.book.findMany({ where: { slug: { startsWith: `${PREFIX}perf-` } }, select: { id: true, language: true }, orderBy: { slug: 'asc' } });
+    const aliasTitles: string[] = [];
+    await prisma.bookTitleAlias.createMany({
+      data: fullBooks.flatMap((book, i) => {
+        if (i % 5 !== 0) return [];
+        const title = `${pick()} ${pick()}`;
+        aliasTitles.push(title);
+        const open = i % 50 === 0;
+        return [{
+          bookId: book.id,
+          title,
+          language: book.language === 'fr' ? 'en' : 'fr',
+          source: open ? ('OPEN_LIBRARY' as const) : ('SELLER' as const),
+          sourceRef: open ? `OL${i}W` : null,
+          linkedBookId: i % 50 === 25 ? fullBooks[(i + 1) % fullBooks.length]!.id : null,
+        }];
+      }),
+    });
     await prisma.$executeRaw`
       INSERT INTO "BookTitleAliasClaim" ("aliasId", "listingId", "storeId")
       SELECT a."id", l."id", l."storeId" FROM "BookTitleAlias" a
@@ -480,8 +492,8 @@ describe('GET /v1/search', () => {
     type Options = { filters?: Partial<SearchFilters>; sort?: SearchSort };
     const run = (kind: 'search' | 'suggest', q: string | null, options: Options = {}) =>
       kind === 'search'
-        ? service.search(q === null ? null : readSearchQuery(q)!, 1, { filters: { ...NO_FILTERS, ...options.filters }, sort: options.sort })
-        : service.suggest(readSearchQuery(q!)!);
+        ? service.search(q === null ? null : readSearchQuery(q)!, 1, { filters: { ...NO_FILTERS, ...options.filters }, sort: options.sort, lang: 'fr' })
+        : service.suggest(readSearchQuery(q!)!, 'fr');
     const p95 = async (queries: Array<string | null>, kind: 'search' | 'suggest' = 'search', options?: Options): Promise<number> => {
       await run(kind, queries[0]!, options); // warm-up: the first query plans
       const timings: number[] = [];
@@ -514,6 +526,8 @@ describe('GET /v1/search', () => {
         `${vocabulary[20]!.slice(0, 2)}${vocabulary[20]![3]}${vocabulary[20]![2]}${vocabulary[20]!.slice(4)}`,
       ]),
       oneOrTwoLetters: await p95(['de', 'a']),
+      // Words only another title holds (story 15-03): the alias-only branch, exact and with a typo.
+      otherTitles: await p95([aliasTitles[1]!, aliasTitles[7]!.split(' ')[0]!, `${aliasTitles[3]!.slice(0, 2)}z${aliasTitles[3]!.slice(3)}`]),
       sixWords: await p95(sixWords),
       threeOrFourLetters: await p95([vocabulary[3]!.slice(0, 4), vocabulary[40]!.slice(1, 4), vocabulary[50]!.slice(0, 3)]),
       // The live search: the broad 2-letter prefixes a reader types first, and the six words.

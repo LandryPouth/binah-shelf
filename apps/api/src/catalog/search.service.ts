@@ -19,7 +19,7 @@ import {
   type SearchQuery,
 } from './search-query.js';
 import type { BookCardDto, CopyResultsDto, SearchFacetCountDto, SearchFacetsDto, SearchItemDto, SearchResultsDto, SuggestResultsDto } from './search.dto.js';
-import { aliasIsFull, aliasIsLive, aliasLinkedOnSale, aliasShopsOf } from './title-aliases/title-aliases.js';
+import { aliasIsFull, aliasIsLive, aliasLinkHolds, aliasShopsOf } from './title-aliases/title-aliases.js';
 
 /**
  * What a book is searched by: title, author, and its editions' publishers and ISBN digits,
@@ -137,22 +137,24 @@ export function rank(query: SearchQuery | null, normalised: Normalised): Prisma.
  * The book's other titles that match (story 15-03), best first per book, as the CTE `alias_best`:
  * its tier (0 the whole title, 1 the query inside it, 3 every word, a typo allowed), whether it is
  * weak, its title and language. A title one shop typed alone is weak: found only when it holds the
- * query as typed (no typo, no word order of its own); a title from an open source, a link to a book
- * on sale or two shops is full weight and matched like the book's own text (`aliasIsFull`). Only a
+ * query as typed (no typo, no word order of its own); a title from an open source, a link that holds
+ * (`aliasLinkHolds`) or two shops is full weight and matched like the book's own text (`aliasIsFull`). Only a
  * live title matches (`aliasIsLive`: not removed, and vouched for by a published copy, a link or a
- * source). Words only: an ISBN has no title.
+ * source; never in its own book's language). Words only: an ISBN has no title.
  */
 function aliasCtes(normalised: Normalised): Prisma.Sql {
   const inside = `%${escapeLike(normalised.text)}%`;
   const words = normalised.words.filter((word) => word.length > 0);
   const title = Prisma.sql`a."searchTitle"`;
   const allWords = words.length === 0 ? Prisma.sql`FALSE` : Prisma.join(words.map((word) => wordMatches(word, title)), ' AND ');
-  const vouching = { shops: Prisma.sql`COALESCE(v."shops", 0)`, linked: aliasLinkedOnSale('a') };
+  const vouching = { shops: Prisma.sql`COALESCE(v."shops", 0)`, linked: Prisma.sql`a."linked"`, otherLanguage: Prisma.sql`a."otherLanguage"` };
   // The titles that hold the words first (the trigram index), materialised: only those few are
-  // then asked who vouches for them, never every alias of the catalogue.
+  // then asked who vouches for them, never every alias of the catalogue; their book's language and
+  // whether their link holds read once each, here (review round 2: the rules use both twice).
   return Prisma.sql`alias_text AS MATERIALIZED (
-          SELECT a."id", a."bookId", a."title", a."language", a."searchTitle", a."source", a."linkedBookId", a."removedAt"
-          FROM "BookTitleAlias" a
+          SELECT a."id", a."bookId", a."title", a."language", a."searchTitle", a."source", a."linkedBookId", a."removedAt",
+            a."language" IS DISTINCT FROM ob."language" AS "otherLanguage", ${aliasLinkHolds('a')} AS "linked"
+          FROM "BookTitleAlias" a JOIN "Book" ob ON ob."id" = a."bookId"
           WHERE a."removedAt" IS NULL AND (${title} LIKE ${inside} OR ${allWords})
         ),
         alias_shops AS (${aliasShopsOf('alias_text')}),
@@ -939,9 +941,11 @@ export class SearchService {
         matches AS (${inStockCopies(cte('found'), Prisma.sql`f."rank", f."score", f."rayon", f."language"${authorMatch ? Prisma.sql`, f."authorMatch"` : Prisma.empty}`)})`;
       // The limit and the search in one transaction (`SET LOCAL` lasts until its end), sent as
       // a batch: an interactive transaction doubled the p95 under load (measured, Decisions).
+      // No JIT (story 15-03, review round 2): the titles' vouching subqueries lift the estimate over
+      // `jit_above_cost`, and compiling took 96 ms of a 150 ms search (measured on 20 000 books).
       const [, rows] = await this.prisma.$transaction([
         this.prisma
-          .$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('work_mem', '32MB', true)`,
+          .$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('work_mem', '32MB', true), set_config('jit', 'off', true)`,
         statement(found),
       ]);
       return rows[0]!;

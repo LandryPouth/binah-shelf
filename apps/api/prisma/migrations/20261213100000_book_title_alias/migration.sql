@@ -47,3 +47,4 @@ CREATE TABLE "BookTitleAliasClaim" (
 );
 
 CREATE INDEX "BookTitleAliasClaim_listingId_idx" ON "BookTitleAliasClaim"("listingId");
+CREATE INDEX "BookTitleAliasClaim_storeId_idx" ON "BookTitleAliasClaim"("storeId");

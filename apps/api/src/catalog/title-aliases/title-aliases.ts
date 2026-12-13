@@ -48,18 +48,38 @@ export const aliasSameLanguage = () =>
  * Who vouches for an alias, read at query time (review of 15-03), over the alias row `a`:
  * - **shops**: distinct approved shops whose **published** copy claims it (a draft, a withdrawn copy
  *   or a shop no longer approved vouches for nothing);
- * - **linked**: it names a catalogue book on sale (a public copy in stock: `BookStockSummary`).
+ * - **linked**: the catalogue match holds (`aliasLinkHolds`).
  * An alias is **live** (matched, shown) when an open source wrote it, when it is linked, or when one
  * shop vouches for it; it is **full weight** when an open source wrote it, when it is linked, or when
- * two shops vouch for it. A catalogue match whose linked book is gone (or not on sale) is neither:
- * the row stays, dark. Never written into the row: the weight follows the copies.
+ * two shops vouch for it. A title never lives in its own book's language unless an open source wrote
+ * it (review round 2: a book's language can change after its titles were typed). Never written into
+ * the row: the weight follows the copies.
  */
-export type AliasVouching = { shops: Prisma.Sql; linked: Prisma.Sql };
+export type AliasVouching = { shops: Prisma.Sql; linked: Prisma.Sql; otherLanguage?: Prisma.Sql };
 
-/** `linked` of the alias row `a` (one primary-key probe). */
-export function aliasLinkedOnSale(a: string): Prisma.Sql {
+/**
+ * The book `col` stands apart from the shops that typed the link of the alias row `t` (review round 2):
+ * it has a catalogue edition (no shop proposed it), or a published copy (any quantity: a sold-out
+ * book keeps its titles) in an approved shop that claims neither side of the link. One shop alone
+ * can never supply both books of a link.
+ */
+function standsApart(col: Prisma.Sql, t: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(EXISTS (SELECT 1 FROM "BookEdition" se WHERE se."bookId" = ${col} AND se."proposedByStoreId" IS NULL)
+    OR EXISTS (SELECT 1 FROM "Listing" sl JOIN "Store" ss ON ss."id" = sl."storeId" AND ss."status" = 'APPROVED'
+      WHERE sl."bookId" = ${col} AND sl."status" = 'PUBLISHED'
+        AND sl."storeId" NOT IN (SELECT sc."storeId" FROM "BookTitleAliasClaim" sc JOIN "BookTitleAlias" sr ON sr."id" = sc."aliasId"
+          WHERE sr."id" = ${t}."id" OR (sr."bookId" = ${t}."linkedBookId" AND sr."linkedBookId" = ${t}."bookId"))))`;
+}
+
+/**
+ * `linked` of the alias row `a`: it names another book (the link survives a sell-out, not a deleted
+ * book: `ON DELETE SET NULL`), and both books stand apart from the shops that typed the link.
+ */
+export function aliasLinkHolds(a: string): Prisma.Sql {
   const t = Prisma.raw(`"${a}"`);
-  return Prisma.sql`(${t}."linkedBookId" IS NOT NULL AND EXISTS (SELECT 1 FROM "BookStockSummary" ls WHERE ls."bookId" = ${t}."linkedBookId"))`;
+  // CASE: the subqueries run only for a title that names another book (most name none).
+  return Prisma.sql`(CASE WHEN ${t}."linkedBookId" IS NULL THEN FALSE
+    ELSE ${standsApart(Prisma.sql`${t}."bookId"`, t)} AND ${standsApart(Prisma.sql`${t}."linkedBookId"`, t)} END)`;
 }
 
 /** The vouching shops of each alias of the table `from` (a CTE of candidates), for many aliases at once: `"aliasId"`, `"shops"`. */
@@ -81,22 +101,41 @@ function aliasVouching(a: string): AliasVouching {
       JOIN "Listing" vl ON vl."id" = c."listingId" AND vl."status" = 'PUBLISHED'
       JOIN "Store" vs ON vs."id" = c."storeId" AND vs."status" = 'APPROVED'
       WHERE c."aliasId" = ${t}."id")`,
-    linked: aliasLinkedOnSale(a),
+    linked: aliasLinkHolds(a),
   };
 }
 
 const OPEN_SOURCE_SQL = Prisma.sql`('OPEN_LIBRARY', 'WIKIDATA', 'BNF')`;
 
-/** SQL: the alias row `a` is live (not removed, and vouched for). The one rule; `v` given by a caller that counted many at once. */
+/**
+ * SQL: the alias row `a` is live (not removed, in another language than its book unless an open
+ * source wrote it, and vouched for). The one rule; `v` given by a caller that counted many at once
+ * (`otherLanguage`: that caller read the book's language already).
+ */
 export function aliasIsLive(a: string, v: AliasVouching = aliasVouching(a)): Prisma.Sql {
   const t = Prisma.raw(`"${a}"`);
-  return Prisma.sql`(${t}."removedAt" IS NULL AND (${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.linked} OR ${v.shops} >= 1))`;
+  return Prisma.sql`(${t}."removedAt" IS NULL
+    AND (${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.otherLanguage ?? Prisma.sql`NOT EXISTS (SELECT 1 FROM "Book" lb WHERE lb."id" = ${t}."bookId" AND lb."language" = ${t}."language")`})
+    AND (${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.linked} OR ${v.shops} >= 1))`;
 }
 
 /** SQL: the live alias row `a` weighs fully in the search. */
 export function aliasIsFull(a: string, v: AliasVouching = aliasVouching(a)): Prisma.Sql {
   const t = Prisma.raw(`"${a}"`);
   return Prisma.sql`(${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.linked} OR ${v.shops} >= 2)`;
+}
+
+/**
+ * A seller's title close to one the admin removed from `bookId` (review round 2): the same letters
+ * once spaces go (« House boy »), or most of its trigrams (« Houseb0y », similarity ≥ 0.5). An open
+ * source is trusted with its exact titles only (`tombstoned`).
+ */
+async function nearTombstone(tx: Tx, bookId: string, normalised: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<Array<{ near: boolean }>>`
+    SELECT EXISTS (SELECT 1 FROM "BookTitleAlias"
+      WHERE "bookId" = ${bookId}::uuid AND "removedAt" IS NOT NULL
+        AND (replace("searchTitle", ' ', '') = replace(${normalised}, ' ', '') OR public.similarity("searchTitle", ${normalised}) >= 0.5)) AS "near"`;
+  return row!.near;
 }
 
 type BookKeys = { id: string; language: string | null; searchTitle: string; searchAuthor: string };
@@ -143,6 +182,7 @@ export async function createAlias(tx: Tx, bookId: string, input: AliasInput, cla
   if (normalised === book.searchTitle) throw aliasSameAsTitle();
   if (input.source === 'SELLER' && input.language === book.language) throw aliasSameLanguage();
   if (await tombstoned(tx, bookId, input.title)) return { aliasId: null, outcome: 'tombstoned' };
+  if (input.source === 'SELLER' && (await nearTombstone(tx, bookId, normalised))) return { aliasId: null, outcome: 'tombstoned' };
   let alias = await aliasAt(tx, bookId, input.language, input.title);
   let outcome: AliasOutcome['outcome'] = 'kept';
   if (!alias) {
@@ -181,7 +221,7 @@ export async function createAlias(tx: Tx, bookId: string, input: AliasInput, cla
  * title alone. Linked both ways in the caller's transaction: the alias points at it, and that book
  * gets the reverse alias (this book's title in its language, `CATALOGUE_MATCH`), unless either was
  * removed by the admin. The source of the alias is never rewritten: its weight is read at query
- * time, and holds only while the linked book has a public copy (`aliasIsFull`).
+ * time, and holds while both books stand apart from the shops that typed it (`aliasLinkHolds`).
  */
 async function linkByCatalogue(tx: Tx, book: BookKeys, alias: { id: string; language: string; searchTitle: string }): Promise<void> {
   if (book.language === null || book.language === alias.language) return;
@@ -341,8 +381,9 @@ export async function titleSuggestions(tx: Tx, bookId: string, language: string)
 
 /**
  * A book's live titles in other languages than its own, as its page shows them (story 15-03),
- * each with the linked book's slug while that book has a copy on sale. `fullWeightOnly`: only the
- * titles the search trusts fully (an open source, a catalogue match, or two shops), for the JSON-LD.
+ * each with the linked book's slug while that book has a copy on sale (the link itself holds through
+ * a sell-out: `aliasLinkHolds`; only the page link needs stock). `fullWeight`: the titles the search
+ * trusts fully (an open source, a link that holds, or two shops), for the JSON-LD.
  */
 export async function bookTitles(tx: Pick<Tx, '$queryRaw'>, bookId: string): Promise<Array<{ id: string; title: string; language: string; linkedSlug: string | null; fullWeight: boolean }>> {
   return tx.$queryRaw`

@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createAlias } from '../src/catalog/title-aliases/title-aliases.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -344,13 +345,20 @@ describe('a book found by its title in another language (story 15-03)', () => {
     expect(await pageTitles(real.slug)).not.toContain(abuse);
     expect(slugs((await search(`abus mot cle ${TOKEN}`, 'fr')).items)).not.toContain(real.slug);
 
-    // Published, the link holds while the sheet has a public copy, and stops with the withdrawal.
+    // Published (review round 2): one shop supplies both sides of the link (its own sheet, the real
+    // author), so the link lends nothing: no title on the real book, and the sheet's own title stays
+    // one shop's word (weak), ranked after the real book on its own title.
     const published = await http()
       .post('/v1/seller/listings')
       .set('Cookie', shop.cookie)
       .send({ book: { title: `${abuse} bis`, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(shop.store.id), otherTitle: { title: real.title, language: 'fr' } })
       .expect(201);
-    expect(await pageTitles(real.slug)).toContain(`${abuse} bis`);
+    expect(await pageTitles(real.slug)).not.toContain(`${abuse} bis`);
+    expect(slugs((await search(`abus mot cle ${TOKEN} bis`, 'fr')).items)).not.toContain(real.slug);
+    const sheetSlug = published.body.book.slug as string;
+    const onEn = slugs((await search(`une vie reelle ${TOKEN}`, 'en')).items);
+    expect(onEn.indexOf(real.slug)).toBeGreaterThanOrEqual(0);
+    expect(onEn.indexOf(sheetSlug)).toBeGreaterThan(onEn.indexOf(real.slug));
     await http().post(`/v1/seller/listings/${published.body.id}/withdraw`).set('Cookie', shop.cookie).expect(200);
     expect(await pageTitles(real.slug)).not.toContain(`${abuse} bis`);
     expect(slugs((await search(`abus mot cle ${TOKEN} bis`, 'fr')).items)).not.toContain(real.slug);
@@ -390,4 +398,126 @@ describe('a book found by its title in another language (story 15-03)', () => {
     expect([ra.status, rb.status]).toEqual([200, 200]);
     expect(await prisma.bookTitleAliasClaim.count({ where: { alias: { bookId: book.id } } })).toBe(2);
   });
+  it('review round 2 P1-A: a title typed in another language goes dark when its book takes that language', async () => {
+    const shop = await seller('r2-lang');
+    const hidden = `Cache mot ${TOKEN}`;
+    const res = await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', shop.cookie)
+      .send({ book: { title: `Own sheet ${TOKEN}`, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(shop.store.id), otherTitle: { title: hidden, language: 'fr' } })
+      .expect(201);
+    const slug = res.body.book.slug as string;
+    expect(slugs((await search(`cache mot ${TOKEN}`, 'fr')).items)).toContain(slug);
+    // The same book, now French: its French « other title » would match unseen.
+    await http().patch(`/v1/seller/listings/${res.body.id}`).set('Cookie', shop.cookie).send({ book: { title: `Own sheet ${TOKEN}`, author: AUTHOR, language: 'fr' } }).expect(200);
+    expect((await prisma.book.findUniqueOrThrow({ where: { slug }, select: { language: true } })).language).toBe('fr');
+    expect(slugs((await search(`cache mot ${TOKEN}`, 'fr')).items)).not.toContain(slug);
+    expect(await pageTitles(slug)).toEqual([]);
+
+    // A book with no language yet takes one later: the same rule.
+    const blank = await createWork(prisma, { slug: `${PREFIX}r2-blank-${randomUUID().slice(0, 8)}`, title: `Sans langue ${TOKEN}`, author: AUTHOR, language: null });
+    const other = await seller('r2-blank');
+    await list(other, blank, { title: `Blank hidden ${TOKEN}`, language: 'fr' }, 201);
+    expect(slugs((await search(`blank hidden ${TOKEN}`, 'fr')).items)).toContain(blank.slug);
+    await prisma.book.update({ where: { id: blank.id }, data: { language: 'fr' } });
+    expect(slugs((await search(`blank hidden ${TOKEN}`, 'fr')).items)).not.toContain(blank.slug);
+  });
+
+  it('review round 2 P1-B: a sold-out linked book keeps lending its title; a deleted one does not', async () => {
+    const french = await onSale('r2-petit', `Le Petit Prince vendu ${TOKEN}`, 'fr');
+    const english = await onSale('r2-little', `The Little Prince sold ${TOKEN}`, 'en');
+    const me = await seller('r2-sold');
+    await list(me, french, { title: english.title, language: 'en' }, 201);
+    expect(slugs((await search(`le petit prince vendu ${TOKEN}`, 'en')).items)).toContain(english.slug);
+    // Every French copy sold out: still published, quantity 0.
+    await prisma.listing.updateMany({ where: { bookId: french.id }, data: { quantity: 0 } });
+    expect(slugs((await search(`le petit prince vendu ${TOKEN}`, 'en')).items)).toContain(english.slug);
+    expect(await pageTitles(english.slug)).toContain(french.title);
+    // The French book deleted: the link is gone (SET NULL), and so is the title it lent.
+    await prisma.listing.deleteMany({ where: { bookId: french.id } });
+    await prisma.book.delete({ where: { id: french.id } });
+    expect(slugs((await search(`le petit prince vendu ${TOKEN}`, 'en')).items)).not.toContain(english.slug);
+    expect(await pageTitles(english.slug)).toEqual([]);
+  });
+
+  it('review round 2: a shop no longer approved vouches for nothing', async () => {
+    const me = await seller('r2-pending');
+    const book = await onSale('r2-pending', `Le Suspendu ${TOKEN}`, 'fr');
+    await list(me, book, { title: `The Suspended ${TOKEN}`, language: 'en' }, 201);
+    expect(slugs((await search(`the suspended ${TOKEN}`, 'en')).items)).toContain(book.slug);
+    await prisma.store.update({ where: { id: me.store.id }, data: { status: 'CHANGES_REQUESTED' } });
+    expect(slugs((await search(`the suspended ${TOKEN}`, 'en')).items)).not.toContain(book.slug);
+    expect(await pageTitles(book.slug)).toEqual([]);
+  });
+
+  it('review round 2: a linked title stays when its only shop withdraws', async () => {
+    const vie = await onSale('r2-stay-vie', `Une vie qui reste ${TOKEN}`, 'fr');
+    await onSale('r2-stay-house', `Houseboy stays ${TOKEN}`, 'en');
+    const me = await seller('r2-stay');
+    const copy = await list(me, vie, { title: `Houseboy stays ${TOKEN}`, language: 'en' }, 201);
+    await http().post(`/v1/seller/listings/${copy.body.id}/withdraw`).set('Cookie', me.cookie).expect(200);
+    expect(await pageTitles(vie.slug)).toEqual([`Houseboy stays ${TOKEN}`]);
+    expect(slugs((await search(`houseboy stays ${TOKEN}`, 'fr')).items)).toContain(vie.slug);
+  });
+
+  it('review round 2: a removed title stays removed under a near spelling', async () => {
+    const me = await seller('r2-near');
+    const book = await onSale('r2-near', `Une vie proche ${TOKEN}`, 'fr');
+    await list(me, book, { title: `Houseboy ${TOKEN} near`, language: 'en' }, 201);
+    const alias = await prisma.bookTitleAlias.findFirstOrThrow({ where: { bookId: book.id } });
+    const admin = await account('r2-near-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    const other = await seller('r2-near-again');
+    await list(other, book, { title: `House boy ${TOKEN} near`, language: 'en' }, 201);
+    await list(other, book, { title: `Houseb0y ${TOKEN} near`, language: 'en' }, 201);
+    expect(await prisma.bookTitleAlias.count({ where: { bookId: book.id, removedAt: null } })).toBe(0);
+  });
+
+  it('review round 2: a copy moved to another edition of the same book keeps its other title', async () => {
+    const me = await seller('r2-move');
+    const book = await onSale('r2-move', `Le Deplace ${TOKEN}`, 'fr');
+    const isbn = isbn13(`978${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`);
+    await prisma.bookEdition.create({ data: { bookId: book.id, isbn } });
+    const copy = await list(me, book, { title: `The Moved ${TOKEN}`, language: 'en' }, 201);
+    const before = await prisma.listing.findUniqueOrThrow({ where: { id: copy.body.id }, select: { editionId: true } });
+    await http().patch(`/v1/seller/listings/${copy.body.id}`).set('Cookie', me.cookie).send({ book: { title: book.title, author: book.author, isbn } }).expect(200);
+    const after = await prisma.listing.findUniqueOrThrow({ where: { id: copy.body.id }, select: { editionId: true, bookId: true } });
+    expect(after.editionId).not.toBe(before.editionId);
+    expect(after.bookId).toBe(book.id);
+    expect(await prisma.bookTitleAliasClaim.count({ where: { listingId: copy.body.id } })).toBe(1);
+    expect(slugs((await search(`the moved ${TOKEN}`, 'en')).items)).toContain(book.slug);
+  });
+
+  it('review round 2 P3-1: the second of two concurrent writes of one new title waits, then keeps it', async () => {
+    const a = await seller('gate-a');
+    const b = await seller('gate-b');
+    const book = await onSale('gate', `La Barriere ${TOKEN}`, 'fr');
+    const la = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: a.store.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
+    const lb = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: b.store.id, priceXaf: 2000, condition: 'GOOD', quantity: 1 } });
+    const input = { title: `The Gate ${TOKEN}`, language: 'en', source: 'SELLER' as const };
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let inserted!: () => void;
+    const firstInserted = new Promise<void>((resolve) => (inserted = resolve));
+    // The first write inserts the title and holds its transaction open; the second's insert waits on
+    // the unique index, then (ON CONFLICT DO NOTHING) re-reads the row the first committed.
+    const first = prisma.$transaction(async (tx) => {
+      await createAlias(tx, book.id, input, { listingId: la.id, storeId: a.store.id });
+      inserted();
+      await gate;
+    }, { timeout: 20_000 });
+    await firstInserted;
+    const second = prisma.$transaction((tx) => createAlias(tx, book.id, input, { listingId: lb.id, storeId: b.store.id }), { timeout: 20_000 });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await first;
+    await expect(second).resolves.toMatchObject({ outcome: 'kept' });
+    expect(await prisma.bookTitleAliasClaim.count({ where: { alias: { bookId: book.id } } })).toBe(2);
+  });
 });
+
+/** `prefix12` (12 digits) with its ISBN-13 check digit. */
+function isbn13(prefix12: string): string {
+  const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);
+  return `${prefix12}${(10 - (sum % 10)) % 10}`;
+}

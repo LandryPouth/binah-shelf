@@ -174,9 +174,9 @@ export class MyListingsService {
       // A public copy keeps its photo; a draft or a withdrawn one may lose it (publishing again asks for one).
       if (current.status === 'PUBLISHED' && photoCount === 0) throw photoRequired();
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
-      // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind;
-      // `otherTitle` sent replaces it (null drops it).
-      if (left) await releaseClaims(tx, id);
+      // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
+      // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
+      if (left && left.bookId !== data.bookId) await releaseClaims(tx, id);
       if (dto.otherTitle !== undefined)
         await setCopyOtherTitle(tx, (data.bookId as string | undefined) ?? current.bookId, { listingId: id, storeId }, dto.otherTitle);
       if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
