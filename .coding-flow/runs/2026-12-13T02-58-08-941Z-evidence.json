@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-12-13T02:58:05.340Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-01-book-price-range",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-13T02:58:05.340Z",
+    "git": {
+      "commit": "9e0869eb7d95c888f85e83b16c60ef41cdf5f2d3",
+      "shortCommit": "9e0869e",
+      "branch": "story-16-01-book-price-range",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "77def2250ecc0f8e1d4cfd2c93931c8fbfed29e5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-16-feels-fast-and-full/story-16-01-book-price-range",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3474a5a28da33094e81c2c9f86a9f7f794381a60",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      },
+      {
+        "code": "missing_rollback_notes",
+        "message": "the tasks.md ## Result should include rollback notes",
+        "file": "epics/epic-16-feels-fast-and-full/story-16-01-book-price-range/tasks.md"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
