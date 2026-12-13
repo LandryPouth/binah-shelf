@@ -170,7 +170,8 @@
     "todo": "À traiter",
     "shops": "Boutiques",
     "menu": "Guichet, rubriques",
-    "translation": "Traduction"
+    "translation": "Traduction",
+    "mobile": "Guichet, navigation mobile"
   },
   "footer": {
     "label": "Pied de page",

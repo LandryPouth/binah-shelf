@@ -900,7 +900,8 @@
     "todo": "To handle",
     "shops": "Bookshops",
     "menu": "Desk, sections",
-    "translation": "Translation"
+    "translation": "Translation",
+    "mobile": "Desk, mobile navigation"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
