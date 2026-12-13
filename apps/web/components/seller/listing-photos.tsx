@@ -236,7 +236,7 @@ export function ListingPhotos({
                     pressed={item.key === mainKey}
                     onPressedChange={(pressed) => setMainKey(pressed ? item.key : null)}
                     aria-label={t("mainFor", { n: index + 1 })}
-                    className="absolute inset-x-2 bottom-12 h-8 justify-center rounded-field text-[12px] text-ink glass-panel data-[state=on]:bg-accent data-[state=on]:text-paper"
+                    className="absolute inset-x-2 bottom-12 h-8 justify-center rounded-field bg-surface/90 text-[12px] font-semibold text-ink glass-panel hover:bg-surface data-[state=on]:bg-accent data-[state=on]:text-paper"
                   >
                     {t("main")}
                   </Toggle>
