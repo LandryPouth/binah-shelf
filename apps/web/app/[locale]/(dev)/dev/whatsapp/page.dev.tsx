@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ClientMessages } from "@/components/shell/client-messages";
 import { NOINDEX_METADATA } from "@/lib/seo";
 import { DevWhatsAppOutbox } from "./outbox";
 
@@ -12,5 +13,9 @@ export const metadata = NOINDEX_METADATA;
  */
 export default function DevWhatsAppPage() {
   if (process.env.NODE_ENV === "production") notFound();
-  return <DevWhatsAppOutbox />;
+  return (
+    <ClientMessages segment="devWhatsapp">
+      <DevWhatsAppOutbox />
+    </ClientMessages>
+  );
 }
