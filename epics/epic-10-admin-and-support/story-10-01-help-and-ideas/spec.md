@@ -49,17 +49,17 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 
 ## Acceptance Criteria
 
-- [ ] Given a visitor signed out on a phone, when they open `/help` and tap « À quoi sert le code à 4 chiffres ? », then its answer opens in place, and « Écrire sur WhatsApp » links to `https://wa.me/<SUPPORT_WHATSAPP>`.
-- [ ] Given `SUPPORT_WHATSAPP` unset, when `/help` renders, then the contact block reads « Contact bientôt disponible » and has no WhatsApp or call link.
-- [ ] Given a signed-in reader, when they send « Pouvoir réserver un livre pour samedi » from `/help`, then one `Idea` row exists with their id, role `READER` and page `/help`, and the toast reads « Merci, l'équipe la lira. ».
-- [ ] Given a text of 9 or 1 001 characters, or a 6th idea the same day, when it is posted, then the API answers 400 `VALIDATION_FAILED` or 429 `RATE_LIMITED` (naming the limit `perUserIdea`; the web says the `IDEA_LIMIT` message) and no row is written.
-- [ ] Given a signed-out visitor, when they post to `/v1/ideas`, then 401. When they tap « Envoyer », then the sign-in modal opens with `next` back to `/help#idee`.
-- [ ] Given a reader or a seller, when they call `GET /v1/admin/ideas` or mark one read, then 403 and nothing changes.
-- [ ] Given 2 unread ideas and 1 read, when the owner opens « Idées », then he sees the 2 unread first with the tab count 2. When he marks one read twice, then the count reads 1. The « À traiter » sentence does not mention ideas.
-- [ ] Given an author who deletes their account, when the hook runs, then their ideas remain with no author, and the guichet shows « Compte supprimé ».
-- [ ] Given `/help` and `/admin/ideas` at 390 px and 1440 px, when rendered, then they match boards Aide, Aide-mobile and the guichet's row layout, with shadcn components only.
-- [ ] Given `/en/help`, when rendered, then every text is English from `en.json` (no French left), and « Envoyer » / « Send » posts the same idea.
-- [ ] Given the admin nav after this story, when the owner opens « Traduction », then the tab is current and the switch of 12-05 works unchanged.
+- [x] Given a visitor signed out on a phone, when they open `/help` and tap « À quoi sert le code à 4 chiffres ? », then its answer opens in place, and « Écrire sur WhatsApp » links to `https://wa.me/<SUPPORT_WHATSAPP>`.
+- [x] Given `SUPPORT_WHATSAPP` unset, when `/help` renders, then the contact block reads « Contact bientôt disponible » and has no WhatsApp or call link.
+- [x] Given a signed-in reader, when they send « Pouvoir réserver un livre pour samedi » from `/help`, then one `Idea` row exists with their id, role `READER` and page `/help`, and the toast reads « Merci, l'équipe la lira. ».
+- [x] Given a text of 9 or 1 001 characters, or a 6th idea the same day, when it is posted, then the API answers 400 `VALIDATION_FAILED` or 429 `RATE_LIMITED` (naming the limit `perUserIdea`; the web says the `IDEA_LIMIT` message) and no row is written.
+- [x] Given a signed-out visitor, when they post to `/v1/ideas`, then 401. When they tap « Envoyer », then the sign-in modal opens with `next` back to `/help#idee`.
+- [x] Given a reader or a seller, when they call `GET /v1/admin/ideas` or mark one read, then 403 and nothing changes.
+- [x] Given 2 unread ideas and 1 read, when the owner opens « Idées », then he sees the 2 unread first with the tab count 2. When he marks one read twice, then the count reads 1. The « À traiter » sentence does not mention ideas.
+- [x] Given an author who deletes their account, when the hook runs, then their ideas remain with no author, and the guichet shows « Compte supprimé ».
+- [x] Given `/help` and `/admin/ideas` at 390 px and 1440 px, when rendered, then they match boards Aide, Aide-mobile and the guichet's row layout, with shadcn components only.
+- [x] Given `/en/help`, when rendered, then every text is English from `en.json` (no French left), and « Envoyer » / « Send » posts the same idea.
+- [x] Given the admin nav after this story, when the owner opens « Traduction », then the tab is current and the switch of 12-05 works unchanged.
 
 ## Edge Cases
 
