@@ -32,6 +32,17 @@ Validation focus:
 - **Move, then extend.** The first commit moves the files and their tests with no change of behaviour, so the diff that adds dispatch is reviewable on its own.
 - **Owners are asked `owns(wamid)`** rather than sharing a message table: each domain keeps its own ids (epic 03's `PhoneVerification`, the `Notification` outbox).
 - **Owner decision 8** (recommended answer): this is the first story that reads inbound messages, so the extraction lands here (human decision of 02/12).
+- **Assumption (owner absent)**: one moved e2e assertion is narrowed, not weakened. `only our phone number id's statuses…` counted every `WhatsAppEvent` row of a user message's id and expected 0. Inbound messages are now read and get their own replay row (`status = 'inbound'`), so the assertion counts status rows only; the code row's own status is still checked unchanged.
+- **Routing by lookup, dev prefixes as a startup guard.** Each owner answers `owns(tx, wamid)`; no owner yet = `UNKNOWN`, applied by `applyPending` once the send stores its id (epic 03's rule, now also called by the outbox after a `SENT` settle). Dev ids carry one prefix per owner (`wamid.dev-code-`, `wamid.dev-msg-`); two overlapping prefixes throw at startup.
+- **Inbound replay key**: a partial unique index on `WhatsAppEvent(wamid) WHERE status = 'inbound'`, since Meta's retry of the same message may carry another time.
+- **Forward-only outbox statuses**: `SENT → DELIVERED → READ`, `FAILED` from `SENT` only (code in `failedCode`, `skipReason = PROVIDER_ERROR`, `sentAt` kept). The CHECKs compare `::text` because the enum values are added in the same migration.
+- **Opt-out table `WhatsAppOptOut` keyed by number**, written only by `notifications`. The words are matched whole, trimmed, case and accents ignored (`STOP`, `ARRET`, `ARRÊT`, `START`); anything else is recorded `IGNORED` and gets no reply. Codes (epic 03) never read it.
+- **Assumption (owner absent)**: the STOP/START confirmation is a plain text (`sendText`, allowed by Meta within 24 h of the person's own message), in the language of the account that last verified the number, French otherwise. A failed reply is logged by its error type only, never sent to Sentry (spec update 13/12).
+- **Assumption (owner absent)**: the dev page needs no session. It is a dev tool: the API answers 404 to `/v1/dev/whatsapp*` unless `NODE_ENV` is development or test **and** the Cloud API is not configured (so a played reply can never reach Meta), and the web page is a `page.dev.tsx` (no route in a production build). The page never sends a number: a reply names the outbox message, whose number the API holds in memory.
+- **Dev outbox in memory** (`common/phone-messages/dev-outbox.ts`, last 50 sends of this process): no table for a dev tool; a restart empties it, and the page says so with its empty state.
+- **Assumption (owner absent)**: `whatsapp:event inbound` is not added. The dev page plays replies through the same rules, and the script's `user-message` fixture already sends an inbound text; one more entry point would duplicate it.
+- **`phone-messages-via-verification-only` widened on purpose**: `common/phone-messages/meta-constants.ts` (Meta's id shape, which variables mean the Cloud API) is reachable by everyone, since the webhook reads Meta facts too; the moved e2e (`test/meta-webhook/`) and `test/notifications-*.e2e-spec.ts` may import the dev senders, as the tests they come from did.
+- **The dev routes stay out of OpenAPI** (`@ApiExcludeController`, like the webhook): no generated client change, so no conflict with 11-04 on the generated files.
 
 ## Test Plan
 
@@ -45,12 +56,15 @@ Validation focus:
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | epic 03 cases unchanged | `apps/api/test/meta-webhook/whatsapp-webhook.e2e-spec.ts` (moved) |
-| 2 | notification statuses | `apps/api/test/notifications-webhook.e2e-spec.ts::statuses move forward only` |
-| 3 | STOP / START | `apps/api/test/notifications-webhook.e2e-spec.ts::stop skips, start resumes` |
+| 1 | epic 03 cases unchanged on the moved module | `apps/api/test/meta-webhook/whatsapp-webhook.e2e-spec.ts::signed event applied, unsigned refused: wrong, missing or sha1 signature → 401 and nothing changes` |
+| 2 | notification statuses forward only, failed 131026 | `apps/api/test/notifications-webhook.e2e-spec.ts::statuses move forward only` |
+| 3 | STOP skips, START resumes | `apps/api/test/notifications-webhook.e2e-spec.ts::stop skips, start resumes` |
 | 4 | codes not blocked | `apps/api/test/notifications-webhook.e2e-spec.ts::opt-out never blocks a code` |
-| 5 | no personal data logged | `apps/api/test/notifications-webhook.e2e-spec.ts::inbound not logged` |
-| 6 | dev outbox | `apps/web/__tests__/dev-whatsapp.test.tsx::marks read`; `apps/api/test/notifications-webhook.e2e-spec.ts::dev outbox refused in production` |
+| 5 | no number or text in the logs | `apps/api/test/notifications-webhook.e2e-spec.ts::inbound not logged` |
+| 6 | dev page « Lu », 404 in production | `apps/web/__tests__/dev-whatsapp.test.tsx::marks read` |
+| 7 | ARRÊT as STOP | `apps/api/test/notifications-webhook.e2e-spec.ts::ARRÊT works like STOP` |
+
+Also: the API's refusal in production, `apps/api/test/notifications-webhook.e2e-spec.ts::dev outbox refused in production`; the migration and its rollback, `apps/api/test/migrations/shared-meta-webhook.e2e-spec.ts`; the registry's prefix guard, `apps/api/src/meta-webhook/handlers.spec.ts`; the boundaries, `scripts/lint-deps.test.mjs`.
 
 ## Commands
 
