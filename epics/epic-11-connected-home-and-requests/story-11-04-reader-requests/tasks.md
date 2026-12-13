@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green (verify at closure)
+- [x] Commands of `plan.md` green (verify at closure, 13/12, evidence 2026-12-13T20-11-32-609Z)
 - [x] `cdt` at 390 px and 1440 px with existing test accounts (13/12, see Result; the cover field rechecked at closure, see Result)
 
 ## Human to-do
