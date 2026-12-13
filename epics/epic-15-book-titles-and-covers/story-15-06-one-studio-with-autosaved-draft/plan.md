@@ -65,3 +65,11 @@
 - [x] P3 drafts.e2e-spec.ts:300-313 — criterion 8 checks reservedQuantity, not the earlier order line's price — fix: assert the price. — done: the criterion 8 e2e places a PAID order on the copy at 2 500 F and checks its line keeps 2 500 F after the change to 2 800 F.
 - [x] P3 studio/[draftId]/page.tsx:15 — metadata title always titleNew — fix: change title for a change. — done: `generateMetadata` reads the draft (one read per request through `cache`) and says « Modifier le livre » for a change.
 - [x] P3 seller-drafts-server.ts:47 — failed GET /drafts hides « À compléter » silently — fix: an error state. — done: `getDrafts` gives `null` on failure; « Mes livres » says « Vos brouillons n'ont pas pu être chargés… » (`drafts-failed`), never « none ».
+
+### Round 2 — FAIL (full diff, blind then round 1; 1 P1)
+- [ ] P1 apps/web/components/seller/studio/listing-studio.tsx:122-136 — in-app navigation (breadcrumb, shell nav) drops what is pending: cleanup only `dispose()`s; offline/failed changes thrown away without warning — fix: `void saver.flush(true)` before dispose (dispose must not cancel it); leave guard (use-leave-guard pattern) while dirty and offline/failed; test: change then unmount → one keepalive PATCH.
+- [ ] P3 apps/web/lib/draft-autosave.ts:147 + draft-autosave.test.ts:174-186 — own-409 branch is dead code, test title lies; the real case is a lost-response save — fix: track the revision a lost-response save may have produced and test that, or drop the branch and rename the test.
+- [ ] P3 listing-studio.tsx:110,384-388 + listing-photos.tsx:104-113 — a conflict remounts photos from the other device, overwriting the unsent photo change and killing uploads in progress — fix: seed `initial` from applyPatch(other, unsent).photos; no remount while photosBusy.
+- [ ] P3 drafts.service.ts:113-122 — two « Ajouter un livre » tabs share one untouched draft — fix: reuse only within a few seconds, or keep the draft id per tab.
+- [ ] P3 plan.md:36 — round 1 P3-3 set aside: price/year typed with letters lost on reload — fix: keep raw text (priceText/yearText) in the jsonb, flagged by draftFieldErrors.
+- [ ] P3 drafts-panel.tsx:44 — suppressHydrationWarning leaves stale « il y a N s » for a minute — fix: render the relative time after mount.
