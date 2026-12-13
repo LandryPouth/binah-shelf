@@ -24,7 +24,6 @@
     "lastCopy": "Last copy",
     "offers": {
       "shops": "{count, plural, one {# shop} other {# shops}}",
-      "from": "from {price}",
       "title": "Where to buy it",
       "order": "Cheapest first",
       "marked": "The one you opened",

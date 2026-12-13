@@ -24,7 +24,6 @@
     "lastCopy": "Dernier exemplaire",
     "offers": {
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
-      "from": "dès {price}",
       "title": "Où l'acheter",
       "order": "Du moins cher au plus cher",
       "marked": "Celui que vous avez ouvert",
