@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DraftSaver, type SaveOutcome, type SaveState } from "@/lib/draft-autosave";
+
+type Patch = Record<string, string>;
+type Draft = { revision: number; values: Patch };
+
+/** A saver over a fake API: `answers` say what each send gets, in order (a saved draft by default). */
+function saverWith(answers: Array<(patch: Patch, revision: number) => SaveOutcome<Draft>> = []) {
+  const sent: Array<{ patch: Patch; revision: number; keepalive: boolean }> = [];
+  const states: SaveState["kind"][] = [];
+  const conflicts: Array<{ draft: Draft; unsent: Patch }> = [];
+  const saved: Draft[] = [];
+  const saver = new DraftSaver<Patch, Draft>({
+    revision: 1,
+    send: async (patch, revision, keepalive) => {
+      sent.push({ patch, revision, keepalive });
+      const answer = answers.shift();
+      return answer ? answer(patch, revision) : { ok: true, draft: { revision: revision + 1, values: patch }, revision: revision + 1 };
+    },
+    merge: (a, b) => ({ ...a, ...b }),
+    isEmpty: (patch) => Object.keys(patch).length === 0,
+    onState: (state) => states.push(state.kind),
+    onSaved: (draft) => saved.push(draft),
+    onConflict: (draft, unsent) => conflicts.push({ draft, unsent }),
+  });
+  return { saver, sent, states, conflicts, saved };
+}
+
+describe("the studio's autosave (story 15-06)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("criterion 2: one save leaves 800 ms after the last keystroke, not one per keystroke", async () => {
+    const { saver, sent, states } = saverWith();
+    for (const title of ["V", "Vi", "Vil", "Ville"]) {
+      saver.change({ title });
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(sent).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(sent).toEqual([{ patch: { title: "Ville" }, revision: 1, keepalive: false }]);
+    expect(states).toEqual(["saving", "saved"]);
+    // The next save starts from the revision the answer gave.
+    saver.change({ author: "Mongo Beti" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(sent[1]).toMatchObject({ patch: { author: "Mongo Beti" }, revision: 2 });
+  });
+
+  it("a step change sends at once; leaving the page sends with keepalive", async () => {
+    const { saver, sent } = saverWith();
+    saver.change({ title: "Ville cruelle" });
+    await saver.flush();
+    expect(sent).toEqual([{ patch: { title: "Ville cruelle" }, revision: 1, keepalive: false }]);
+    saver.change({ price: "2500" });
+    await saver.flush(true);
+    expect(sent[1]).toEqual({ patch: { price: "2500" }, revision: 2, keepalive: true });
+    // Nothing waiting: nothing sent.
+    await saver.flush();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("criterion 2: a failed save says so and keeps its changes; « Réessayer » sends them with what was typed since", async () => {
+    const { saver, sent, states } = saverWith([() => ({ ok: false, failed: "server" })]);
+    saver.change({ title: "Ville" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(states).toEqual(["saving", "failed"]);
+    saver.change({ author: "Eza Boto" });
+    await saver.retry();
+    expect(sent[1]).toEqual({ patch: { title: "Ville", author: "Eza Boto" }, revision: 1, keepalive: false });
+    expect(states.at(-1)).toBe("saved");
+  });
+
+  it("offline: the changes wait in memory and leave when the connection returns", async () => {
+    const { saver, sent, states } = saverWith([
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ]);
+    saver.change({ title: "Ville" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(states.at(-1)).toBe("offline");
+    expect(saver.dirty).toBe(true);
+    await saver.retry();
+    expect(sent.map((s) => s.patch)).toEqual([{ title: "Ville" }, { title: "Ville" }]);
+    expect(states.at(-1)).toBe("saved");
+    expect(saver.dirty).toBe(false);
+  });
+
+  it("criterion 9: a conflict takes the other device's draft and sends the seller's unsent change on its revision", async () => {
+    const other: Draft = { revision: 7, values: { title: "Ailleurs", author: "Autre" } };
+    const { saver, sent, conflicts } = saverWith([() => ({ ok: false, conflict: other, revision: 7 })]);
+    saver.change({ price: "3000" });
+    await saver.flush();
+    expect(conflicts).toEqual([{ draft: other, unsent: { price: "3000" } }]);
+    expect(sent.map(({ patch, revision }) => ({ patch, revision }))).toEqual([
+      { patch: { price: "3000" }, revision: 1 },
+      { patch: { price: "3000" }, revision: 7 },
+    ]);
+  });
+
+  it("what is typed during a save leaves right after it, never two saves at once", async () => {
+    let release!: () => void;
+    const { saver, sent } = saverWith([
+      (patch, revision) => {
+        void patch;
+        return { ok: true, draft: { revision: revision + 1, values: {} }, revision: revision + 1 };
+      },
+    ]);
+    // Hold the first answer until released.
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const send = (saver as unknown as { options: { send: (...args: unknown[]) => Promise<unknown> } }).options;
+    const original = send.send;
+    send.send = async (...args) => {
+      await slow;
+      return original(...args);
+    };
+    saver.change({ title: "A" });
+    const first = saver.flush();
+    saver.change({ author: "B" });
+    const second = saver.flush();
+    release();
+    await Promise.all([first, second]);
+    expect(sent.map(({ patch, revision }) => ({ patch, revision }))).toEqual([
+      { patch: { title: "A" }, revision: 1 },
+      { patch: { author: "B" }, revision: 2 },
+    ]);
+  });
+
+  it("a signed-out or deleted draft stops the saves", async () => {
+    const { saver, sent } = saverWith([() => ({ ok: false, stop: "gone" })]);
+    saver.change({ title: "A" });
+    await saver.flush();
+    saver.change({ title: "B" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(sent).toHaveLength(1);
+  });
+});
