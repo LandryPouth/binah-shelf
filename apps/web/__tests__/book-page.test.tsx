@@ -188,7 +188,13 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
   it("one offer: « 1 boutique · 7 500 F », no « dès »", async () => {
     await renderPage({ ...book, offers: [PAGE], shopsCount: 1, minPriceXaf: 7500, maxPriceXaf: 7500 });
-    expect(document.querySelector("[data-slot=offers-count]")).toHaveTextContent(`1 boutique·${F("7 500")}`);
+    expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe(`1 boutique·7${RANGE_SPACE}500${RANGE_SPACE}F`);
+  });
+
+  it("an older API without maxPriceXaf: the header falls back to the lowest price", async () => {
+    const { maxPriceXaf: _dropped, ...older } = book;
+    await renderPage(older as BookPageData);
+    expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe(`3 boutiques·3${RANGE_SPACE}800${RANGE_SPACE}F`);
   });
 
   it("lists every offer in the API's order: shop, where, condition, price, stock", async () => {

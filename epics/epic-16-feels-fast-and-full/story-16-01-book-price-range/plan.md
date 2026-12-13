@@ -38,9 +38,9 @@
 ## Review findings
 
 ### Round 1 — PASS (business rules, formatting, contract; 0 P1)
-- [ ] P2 tasks.md:19-36 — the Result write-up is inside an inline code span on the browser-check line; `## Result` is empty — fix: restore "(see `## Result`)" and move the text under `## Result`
-- [ ] P2 tasks.md:18 — the cited verify run `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json` is not committed — fix: commit it (or the closing run's file)
-- [ ] P3 apps/web/__tests__/json-ld.test.tsx:36, seo-metadata.test.ts:49 — fixtures with offers 12000/14500 but `maxPriceXaf: 12000` — fix: 14500
-- [ ] P3 apps/web/app/**/books/[slug]/page.tsx:199,294 — fallback `maxPriceXaf ?? minPriceXaf` untested — fix: one test rendering a payload without maxPriceXaf
-- [ ] P3 apps/api/src/catalog/book-page.spec.ts — no API test for 2 shops at the same price — fix: add {shopsCount: 2, min: 6500, max: 6500}
-- [ ] P3 apps/web/__tests__/book-page.test.tsx:189-191 — weak `toHaveTextContent` with U+00A0 — fix: exact textContent with U+202F like the new tests
+- [x] P2 tasks.md:19-36 — the Result write-up is inside an inline code span on the browser-check line; `## Result` is empty — fix: restore "(see `## Result`)" and move the text under `## Result`
+- [x] P2 tasks.md:18 — the cited verify run `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json` is not committed — fix: commit it (or the closing run's file)
+- [x] P3 apps/web/__tests__/json-ld.test.tsx:36, seo-metadata.test.ts:49 — fixtures with offers 12000/14500 but `maxPriceXaf: 12000` — fix: 14500
+- [x] P3 apps/web/app/**/books/[slug]/page.tsx:199,294 — fallback `maxPriceXaf ?? minPriceXaf` untested — fix: one test rendering a payload without maxPriceXaf
+- [x] P3 apps/api/src/catalog/book-page.spec.ts — no API test for 2 shops at the same price — fix: add {shopsCount: 2, min: 6500, max: 6500}
+- [x] P3 apps/web/__tests__/book-page.test.tsx:189-191 — weak `toHaveTextContent` with U+00A0 — fix: exact textContent with U+202F like the new tests

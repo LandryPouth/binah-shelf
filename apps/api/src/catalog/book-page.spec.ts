@@ -16,6 +16,10 @@ describe('offerSummary (« N boutiques · min – max »)', () => {
     expect(offerSummary([offer('a', 6500)])).toEqual({ shopsCount: 1, minPriceXaf: 6500, maxPriceXaf: 6500 });
   });
 
+  it('two shops at the same price: two shops, the range is that one price', () => {
+    expect(offerSummary([offer('a', 6500), offer('b', 6500)])).toEqual({ shopsCount: 2, minPriceXaf: 6500, maxPriceXaf: 6500 });
+  });
+
   it('two copies of one shop at different prices: one shop, the range spans both', () => {
     expect(offerSummary([offer('a', 4000), offer('a', 6000)])).toEqual({ shopsCount: 1, minPriceXaf: 4000, maxPriceXaf: 6000 });
   });

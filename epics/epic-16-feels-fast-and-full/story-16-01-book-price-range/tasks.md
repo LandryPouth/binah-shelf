@@ -16,7 +16,11 @@
 ## Validation
 
 - [x] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story` — `.coding-flow/runs/2026-12-13T02-33-32-928Z-verify.json`
-- [x] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt` (see `## Result
+- [x] Browser at 390 px and 1440 px via `binah-heavy binah-serve` and `cdt` (see `## Result`)
+
+## Human to-do
+
+## Result
 
 - API: `offerSummary` returns `maxPriceXaf` beside `minPriceXaf` (both null with no offer); `BookPageDto.maxPriceXaf` nullable, OpenAPI and the client schema regenerated.
 - Shared: `formatPriceRange(locale, min, max)` in `packages/shared/src/format.ts`: fr « 3 800 – 7 500 F », en « 3,800 – 7,500 FCFA », equal bounds = `formatPrice`; exported from `@binah/shared`, bound in the web's `useFormat().priceRange`.
@@ -29,8 +33,4 @@
   - At 1440 px the glass bar is hidden (as before) and the header shows the same text; no horizontal overflow, no console error, at either width.
   - Screenshots only in the scratchpad, not committed.
 - Not seen in a browser: two shops at the same price (no such book on the dev database); covered by the web test.
-- Remaining risk: none known.`)
-
-## Human to-do
-
-## Result
+- Remaining risk: none known.

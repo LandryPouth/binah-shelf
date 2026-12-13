@@ -46,7 +46,7 @@ const BOOK: BookPage = {
   offers: [offer(12000, [PHOTO]), offer(14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
-  maxPriceXaf: 12000,
+  maxPriceXaf: 14500,
   sameRayon: [],
 };
 
