@@ -28,7 +28,7 @@ export function RequestComposer({ signedIn }: { signedIn: boolean }) {
           {t("open")}
         </Button>
         <Overlay open={open} onOpenChange={setOpen} title={t("label")} closeLabel={tShell("close")}>
-          <div className="px-6 pb-6 desktop:px-10">
+          <div className="pb-2">
             <RequestForm signedIn={signedIn} onDone={() => setOpen(false)} />
           </div>
         </Overlay>

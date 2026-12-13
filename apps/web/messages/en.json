@@ -2550,7 +2550,7 @@
     "metaTitle": "Wanted: ask for a book",
     "eyebrow": "Readers’ requests",
     "title": "Wanted…",
-    "intro": "Can’t find a book on Binah Shelf? Ask for it. Every shop in the city sees your request; as soon as one puts it on sale, the request turns « Found ».",
+    "intro": "Can’t find a book on Binah Shelf? Ask for it. Every shop in the city sees your request; as soon as one puts it on sale, the request turns “Found”.",
     "form": {
       "label": "Ask for a book",
       "title": "Book title",
@@ -2583,7 +2583,7 @@
       "onSaleSee": "see",
       "onSaleShops": "{shops, plural, one {# shop} other {# shops}} · from {price}",
       "askAnyway": "Ask for it anyway",
-      "linked": "Linked to « {title} »: the request turns « Found » as soon as a shop in the city has it, in your condition and budget.",
+      "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in your condition and budget.",
       "unlink": "Remove the link",
       "tooLongField": "{max} characters at most."
     },
@@ -2620,13 +2620,13 @@
       "seeOffer": "See the offer →",
       "meToo": "me too",
       "youToo": "you too",
-      "meTooLabel": "Me too, I’m looking for « {title} » ({count})",
+      "meTooLabel": "Me too, I’m looking for “{title}” ({count})",
       "yours": "your request",
       "more": "See more",
       "loading": "Loading the requests…",
       "failed": "The requests could not be loaded.",
       "retry": "Try again",
-      "footnote": "A request stays open for {days} days. The more « me too » it gets, the higher it rises for booksellers.",
+      "footnote": "A request stays open for {days} days. The more “me too” it gets, the higher it rises for booksellers.",
       "empty": {
         "popular": {
           "label": "Wanted…",
