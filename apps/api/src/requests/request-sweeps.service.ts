@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { inStockOffersOf, type InStockOffer } from '../catalog/public/index.js';
-import { CRON_LOCK, type CronLockKey, type CronRun, reportCronError, withCronLock } from '../common/cron-lock.js';
+import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../common/cron-lock.js';
 import { formatPrice } from '../common/format.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,10 +10,10 @@ import { type AcceptedCondition, offerFits, REQUEST_REF } from './request-rules.
 export const REQUEST_EXPIRY_JOB = 'request-expiry';
 export const REQUEST_FOUND_JOB = 'request-found';
 
-/** The most requests one « found » run checks (oldest first); the next run takes the rest. */
-const FOUND_BATCH = 500;
+/** The requests one « found » query reads; a run pages on (oldest first) until it has checked them all. */
+export const FOUND_BATCH = 500;
 
-type Candidate = { id: string; userId: string; city: string; acceptedCondition: AcceptedCondition; budgetXaf: number | null; bookId: string };
+type Candidate = { id: string; userId: string; createdAt: Date; city: string; acceptedCondition: AcceptedCondition; budgetXaf: number | null; bookId: string };
 
 /** What a found request snapshots of the offers that fit, for « Trouvé chez … ». */
 function foundFacts(fitting: InStockOffer[]) {
@@ -53,43 +53,60 @@ export class RequestSweeps {
     return withCronLock(this.prisma, CRON_LOCK.REQUEST_EXPIRY_SWEEP, () => this.closeExpired(), hold);
   }
 
-  /** OPEN past its 60 days → CLOSED (the lists already leave it out from that moment). */
+  /**
+   * OPEN past its 60 days → CLOSED (the lists already leave it out from that moment). Its cover
+   * goes with it: let go here, destroyed by the daily photo cleanup (`listings`).
+   */
   async closeExpired(now = new Date()): Promise<number> {
-    const { count } = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: { status: 'CLOSED' } });
+    const { count } = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: { status: 'CLOSED', photoUploadId: null, photoUrl: null } });
     if (count > 0) this.logger.log(`Requests closed after 60 days: ${count}`);
     return count;
   }
 
-  /** The open requests linked to a book that a shop of their city now sells as they asked → FOUND. */
+  /**
+   * The open requests linked to a book that a shop of their city now sells as they asked → FOUND.
+   * Every such request is checked each run: the run pages through them by `(createdAt, id)`, so
+   * many requests no shop answers yet never keep a later one from being found.
+   */
   async markFound(now = new Date()): Promise<number> {
-    const candidates = (await this.prisma.bookRequest.findMany({
-      where: { status: 'OPEN', hiddenAt: null, expiresAt: { gt: now }, bookId: { not: null } },
-      orderBy: { createdAt: 'asc' },
-      take: FOUND_BATCH,
-      select: { id: true, userId: true, city: true, acceptedCondition: true, budgetXaf: true, bookId: true },
-    })) as Candidate[];
     const offersOf = new Map<string, InStockOffer[]>();
     let found = 0;
-    for (const request of candidates) {
-      if (!offersOf.has(request.bookId)) offersOf.set(request.bookId, await inStockOffersOf(this.prisma, request.bookId));
-      const fitting = offersOf.get(request.bookId)!.filter((offer) => offerFits(request, offer));
-      if (fitting.length === 0) continue;
-      const queued = await this.prisma.$transaction(async (tx) => {
-        // Only from OPEN: a request found, closed or hidden meanwhile is left alone, and no one is told twice.
-        const { count } = await tx.bookRequest.updateMany({ where: { id: request.id, status: 'OPEN', hiddenAt: null }, data: { status: 'FOUND', foundAt: now, ...foundFacts(fitting) } });
-        if (count === 0) return [];
-        const supporters = await tx.requestSupport.findMany({ where: { requestId: request.id }, select: { userId: true } });
-        const people = [request.userId, ...supporters.map((support) => support.userId)];
-        const sent: QueuedNotification[] = [];
-        for (const userId of new Set(people)) sent.push(await this.notifications.notify(tx, { userId, kind: 'REQUEST_FOUND', ref: { type: REQUEST_REF, id: request.id } }));
-        return sent;
-      });
-      if (queued.length > 0) found++;
-      // After the commit, without waiting: the sweep never waits on WhatsApp (the outbox sweep retries).
-      for (const notification of queued) void notification.deliver();
+    let after: { createdAt: Date; id: string } | null = null;
+    for (;;) {
+      const keyset = after ? { OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }] } : {};
+      const candidates = (await this.prisma.bookRequest.findMany({
+        where: { status: 'OPEN', hiddenAt: null, expiresAt: { gt: now }, bookId: { not: null }, ...keyset },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: FOUND_BATCH,
+        select: { id: true, userId: true, createdAt: true, city: true, acceptedCondition: true, budgetXaf: true, bookId: true },
+      })) as Candidate[];
+      for (const request of candidates) if (await this.foundOne(request, offersOf, now)) found++;
+      const last = candidates.at(-1);
+      if (candidates.length < FOUND_BATCH || !last) break;
+      after = { createdAt: last.createdAt, id: last.id };
     }
     if (found > 0) this.logger.log(`Requests found: ${found}`);
     return found;
+  }
+
+  /** One request: FOUND (and its people told) when an offer of the book fits it; true if it turned. */
+  private async foundOne(request: Candidate, offersOf: Map<string, InStockOffer[]>, now: Date): Promise<boolean> {
+    if (!offersOf.has(request.bookId)) offersOf.set(request.bookId, await inStockOffersOf(this.prisma, request.bookId));
+    const fitting = offersOf.get(request.bookId)!.filter((offer) => offerFits(request, offer));
+    if (fitting.length === 0) return false;
+    const queued = await this.prisma.$transaction(async (tx) => {
+      // Only from OPEN: a request found, closed or hidden meanwhile is left alone, and no one is told twice.
+      const { count } = await tx.bookRequest.updateMany({ where: { id: request.id, status: 'OPEN', hiddenAt: null }, data: { status: 'FOUND', foundAt: now, ...foundFacts(fitting) } });
+      if (count === 0) return [];
+      const supporters = await tx.requestSupport.findMany({ where: { requestId: request.id }, select: { userId: true } });
+      const people = [request.userId, ...supporters.map((support) => support.userId)];
+      const sent: QueuedNotification[] = [];
+      for (const userId of new Set(people)) sent.push(await this.notifications.notify(tx, { userId, kind: 'REQUEST_FOUND', ref: { type: REQUEST_REF, id: request.id } }));
+      return sent;
+    });
+    // After the commit, without waiting: the sweep never waits on WhatsApp (the outbox sweep retries).
+    for (const notification of queued) void notification.deliver();
+    return queued.length > 0;
   }
 
   /**
@@ -102,15 +119,19 @@ export class RequestSweeps {
       select: { title: true, status: true, hiddenAt: true, foundShops: true, foundPriceXaf: true, foundShopName: true },
     });
     if (!request || request.status !== 'FOUND' || request.hiddenAt || request.foundShops === null || request.foundPriceXaf === null) return null;
-    const where = request.foundShopName ?? (language === 'en' ? `${request.foundShops} bookshops` : `${request.foundShops} boutiques`);
-    return [request.title, where, formatPrice(language, request.foundPriceXaf)];
+    const price = formatPrice(language, request.foundPriceXaf);
+    // One shop: its price; several: the lowest, said as such (« dès 3 000 F », as the list says it).
+    if (request.foundShopName) return [request.title, request.foundShopName, price];
+    return language === 'en'
+      ? [request.title, `${request.foundShops} bookshops`, `from ${price}`]
+      : [request.title, `${request.foundShops} boutiques`, `dès ${price}`];
   }
 
   private async guarded(key: CronLockKey, run: () => Promise<CronRun<number>>): Promise<CronRun<number> | { status: 'failed' }> {
     try {
       return await run();
     } catch (error) {
-      reportCronError(error, key);
+      // `withCronLock` has already reported it (once, with the run's id): only logged here.
       this.logger.error(`Request sweep ${key} failed: ${error instanceof Error ? error.message : String(error)}`);
       return { status: 'failed' };
     }

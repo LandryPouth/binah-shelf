@@ -31,6 +31,7 @@ const REQUEST: MyRequest = {
   school: false,
   supportCount: 0,
   found: null,
+  photoUrl: null,
   createdAt: "2026-12-13T09:00:00.000Z",
   expiresAt: "2027-02-11T09:00:00.000Z",
   answers: [],

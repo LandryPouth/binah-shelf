@@ -2585,7 +2585,24 @@
       "askAnyway": "Ask for it anyway",
       "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in your condition and budget.",
       "unlink": "Remove the link",
-      "tooLongField": "{max} characters at most."
+      "tooLongField": "{max} characters at most.",
+      "cover": {
+        "label": "A photo of the cover?",
+        "hint": "(optional)",
+        "add": "Add a photo",
+        "sending": "Sending… {percent}%",
+        "remove": "Remove the photo",
+        "preview": "Cover photo",
+        "wait": "Wait for the photo to finish sending.",
+        "errors": {
+          "type": "Format refused: JPEG, PNG, WebP or HEIC.",
+          "large": "Photo too heavy: 10 MB at most.",
+          "unavailable": "Photos are unavailable for now.",
+          "tooMany": "Too many photos sent for now: try again later.",
+          "failed": "The upload did not go through.",
+          "notApproved": "The upload did not go through."
+        }
+      }
     },
     "mine": {
       "title": "My requests",
@@ -2643,7 +2660,10 @@
           "title": "No request found yet.",
           "description": "As soon as a shop puts a wanted book on sale, the request shows here with its price."
         }
-      }
+      },
+      "supported": "Requests you support",
+      "moreFailed": "The next requests could not be loaded.",
+      "cover": "Cover of “{title}”"
     }
   },
   "sellerRequests": {

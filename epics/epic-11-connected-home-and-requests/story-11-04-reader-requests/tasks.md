@@ -15,13 +15,12 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
-- [ ] `cdt` at 390 px and 1440 px with existing test accounts
+- [ ] Commands of `plan.md` green (verify at closure)
+- [x] `cdt` at 390 px and 1440 px with existing test accounts (13/12, see Result; the cover field after review round 1 is covered by Vitest, browser recheck at closure)
 
 ## Human to-do
 
 - [ ] (later) Drop the private databases of this run once the story is merged: `binah13_test`, `binah13_shadow`, `binah13_browser` (local Postgres :5433).
-- [ ] (later) The request cover photo (« Une photo de la couverture ? ») is deferred to its own story (epic 11 `## Follow-ups`).
 - [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver le modèle `request_found` (« Votre livre « {title} » est en vente chez {shop} : {price} »), puis renseigner `WHATSAPP_TEMPLATE_REQUEST_FOUND` sur Render.
 
 ## Result

@@ -5523,6 +5523,200 @@
         ]
       }
     },
+    "/v1/request-photos": {
+      "post": {
+        "operationId": "RequestPhotoUploadsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A pending upload and the parameters the API signed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadTicketDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_UPLOADS: per reader, 10 an hour, 20 a day, or 3 on no request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/request-photos/{id}/confirm": {
+      "post": {
+        "operationId": "RequestPhotoUploadsController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPhotoUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ready: verified, then checked with Cloudinary’s own report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; UPLOAD_NOT_VERIFIED; PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND: unknown, removed or refused, or another reader’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API; IMAGES_UNAVAILABLE: Cloudinary did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/request-photos/{id}": {
+      "delete": {
+        "operationId": "RequestPhotoUploadsController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed from the form: the asset destroyed (or left for the daily cleanup)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHOTO_ATTACHED: on a request already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/v1/admin/ping": {
       "get": {
         "operationId": "AdminPingController_ping",
@@ -8101,6 +8295,11 @@
                 "$ref": "#/components/schemas/RequestFoundDto"
               }
             ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover photo the reader sent, if any; never who sent it"
           }
         },
         "required": [
@@ -8115,7 +8314,8 @@
           "budgetXaf",
           "school",
           "supportCount",
-          "found"
+          "found",
+          "photoUrl"
         ]
       },
       "RequestCountsDto": {
@@ -8209,6 +8409,11 @@
             "maxLength": 100,
             "example": "le-monde-s-effondre",
             "description": "The book picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it): the request turns FOUND by itself when a shop of its city has it in stock"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Une photo de la couverture ? »: the reader’s confirmed upload (`/v1/request-photos`), one per request"
           }
         },
         "required": [
@@ -8302,6 +8507,11 @@
               }
             ]
           },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover photo the reader sent, if any; never who sent it"
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time"
@@ -8326,6 +8536,7 @@
           "school",
           "supportCount",
           "found",
+          "photoUrl",
           "expiresAt",
           "answers"
         ]
@@ -8340,6 +8551,20 @@
               "$ref": "#/components/schemas/MyRequestDto"
             }
           },
+          "ownOpenIds": {
+            "description": "The reader’s own open requests (never « moi aussi » on them)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "supported": {
+            "description": "The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRequestDto"
+            }
+          },
           "supportedIds": {
             "description": "The requests still open the reader said « moi aussi » to (« vous aussi »)",
             "type": "array",
@@ -8350,6 +8575,8 @@
         },
         "required": [
           "items",
+          "ownOpenIds",
+          "supported",
           "supportedIds"
         ]
       },

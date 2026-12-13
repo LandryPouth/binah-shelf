@@ -9,7 +9,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@b
 import { Label } from "@binah/ui/components/label";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
 import { chipClass } from "@/components/seller/copy-fields";
@@ -20,6 +20,7 @@ import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { type RequestDraft, postRequest } from "@/lib/requests";
 import { bookHref, suggestListings } from "@/lib/search";
+import { type CoverState, RequestCover } from "./request-cover";
 
 const CONDITIONS: RequestCondition[] = ["NEW_ONLY", "USED", "ANY"];
 const browserApi = createApiClient("/api");
@@ -88,6 +89,10 @@ export function RequestForm({ signedIn, send = postRequest, onDone }: { signedIn
   const [linked, setLinked] = useState<BookCard | null>(null);
   const [error, setError] = useState<{ field: Field; text: string } | null>(null);
   const [sending, setSending] = useState(false);
+  const [cover, setCover] = useState<CoverState>({ id: null, busy: false });
+  // A new cover field after each send (the photo went with the request).
+  const [coverKey, setCoverKey] = useState(0);
+  const onCover = useCallback((state: CoverState) => setCover(state), []);
   const suggestions = useBookSuggestions(title, linked !== null);
 
   function check(): { field: Field; text: string } | null {
@@ -112,6 +117,7 @@ export function RequestForm({ signedIn, send = postRequest, onDone }: { signedIn
       ...(details.trim() ? { details: details.trim() } : {}),
       ...(budget ? { budgetXaf: Number(budget) } : {}),
       ...(linked ? { bookSlug: linked.slug } : {}),
+      ...(cover.id ? { photoId: cover.id } : {}),
     };
   }
 
@@ -122,12 +128,17 @@ export function RequestForm({ signedIn, send = postRequest, onDone }: { signedIn
     setBudget("");
     setSchool(false);
     setLinked(null);
+    setCoverKey((key) => key + 1);
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!signedIn) {
       openModal("login", { next: routes.requests });
+      return;
+    }
+    if (cover.busy) {
+      toast.error(t("cover.wait"));
       return;
     }
     const problem = check();
@@ -287,6 +298,7 @@ export function RequestForm({ signedIn, send = postRequest, onDone }: { signedIn
           </Label>
         </div>
       </div>
+      {signedIn ? <RequestCover key={coverKey} onChange={onCover} /> : null}
       <div>
         <Button type="submit" variant="ink" disabled={sending} className="h-12 w-full px-[22px] text-[14.5px]">
           {sending ? t("sending") : t("submit")}

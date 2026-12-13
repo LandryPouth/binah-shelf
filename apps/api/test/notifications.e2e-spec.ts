@@ -268,6 +268,18 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     expect(sender.lines).toEqual([]);
   });
 
+  it('a request the owner hid between the answer and the send is not spoken of: SKIPPED · REF_GONE (11-04)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('hidden', (id) => world.verifiedNumber(id, PHONE));
+    const answer = await prisma.requestAnswer.findUniqueOrThrow({ where: { id: rows[0]!.refId }, select: { requestId: true } });
+    await prisma.bookRequest.update({ where: { id: answer.requestId }, data: { hiddenAt: new Date() } });
+    const row = await queued(reader.id, rows[0]!.refId);
+    sender.lines = [];
+    await notifications.deliver(row.id);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'REF_GONE' });
+    expect(sender.lines).toEqual([]);
+  });
+
   it('a send whose settle fails once is still recorded SENT, and never sent again (review 11-01 round 2)', async () => {
     const notifications = app.get(NotificationsService);
     const { reader, rows } = await answered('settle-fails', (id) => world.verifiedNumber(id, PHONE));

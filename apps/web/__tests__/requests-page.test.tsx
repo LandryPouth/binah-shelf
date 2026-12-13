@@ -21,6 +21,7 @@ vi.mock("@/lib/search", async () => {
 const { RequestsBoard } = await import("@/components/requests/requests-board");
 const { RequestForm } = await import("@/components/requests/request-form");
 const { RequestComposer } = await import("@/components/requests/request-composer");
+const { RequestCover } = await import("@/components/requests/request-cover");
 
 const NOW = "2026-12-13T12:00:00.000Z";
 const row = (over: Partial<PublicRequest>): PublicRequest => ({
@@ -36,6 +37,7 @@ const row = (over: Partial<PublicRequest>): PublicRequest => ({
   school: false,
   supportCount: 27,
   found: null,
+  photoUrl: null,
   ...over,
 });
 const POPULAR: PublicRequests = {
@@ -65,7 +67,7 @@ beforeEach(() => {
 describe("« On cherche… » (story 11-04, board Demande)", () => {
   it("tabs and rows", async () => {
     const fetchPage = vi.fn(async () => FOUND);
-    renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [MINE], supportedIds: [] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />);
+    renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [MINE], ownOpenIds: [MINE.id], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />);
     for (const name of ["Les plus demandés", "Récentes", "Trouvés · 38", "Mes demandes · 1"]) expect(screen.getByRole("tab", { name })).toBeInTheDocument();
 
     // A row: its status, city and age, title, author, condition, budget, « Programme scolaire », its count.
@@ -99,7 +101,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
 
   it("« moi aussi » turns « vous aussi », counted once; signed out it opens the sign-in", async () => {
     const toggle = vi.fn(async (_id: string, on: boolean) => ok({ supportCount: on ? 28 : 27, supportedByMe: on }));
-    const { unmount } = renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [], supportedIds: [] }} signInHref="/requests" now={NOW} toggle={toggle} />);
+    const { unmount } = renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} toggle={toggle} />);
     const button = screen.getByRole("button", { name: /« Le Pauvre Christ de Bomba » \(27\)/ });
     fireEvent.click(button);
     await waitFor(() => expect(toggle).toHaveBeenCalledWith(POPULAR.items[1]!.id, true));
@@ -113,7 +115,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
 
     // A refusal is said in words.
     const refused = vi.fn(async () => ({ ok: false, error: "refused", failure: { code: "OWN_REQUEST", status: 409 } }) as const);
-    const second = renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [], supportedIds: [] }} signInHref="/requests" now={NOW} toggle={refused} />);
+    const second = renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} toggle={refused} />);
     fireEvent.click(screen.getByRole("button", { name: /« Le Pauvre Christ de Bomba »/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("C’est votre propre demande : elle compte déjà pour vous."));
     second.unmount();
@@ -141,6 +143,29 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Récentes" }));
     expect(await screen.findByText("Les demandes n’ont pas pu être chargées.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+
+  it("a failed « Voir la suite » keeps the rows read, the error under them", async () => {
+    const down = vi.fn(async () => null);
+    renderWithIntl(<RequestsBoard popular={POPULAR} mine={null} signInHref="/requests" now={NOW} fetchPage={down} />);
+    fireEvent.click(screen.getByRole("button", { name: "Voir la suite" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("La suite n’a pas pu être chargée.");
+    expect(screen.getByRole("heading", { name: "Trois prétendants… un mari" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+
+  it("« Mes demandes » lists the requests the reader supports, found ones too; an own open row never offers « moi aussi »", async () => {
+    const found = FOUND.items[0]!;
+    const own = POPULAR.items[1]!;
+    renderWithIntl(
+      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [own.id], supported: [found], supportedIds: [] }} signInHref="/requests" now={NOW} />,
+    );
+    // Her open request, though not among the listed « Mes demandes »: « votre demande », no button.
+    expect(screen.queryByRole("button", { name: /« Le Pauvre Christ de Bomba »/ })).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));
+    const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
+    expect(within(supported).getByRole("heading", { name: "L'Aventure ambiguë" })).toBeInTheDocument();
+    expect(within(supported).getByText(/^Trouvé chez Kiosque Mokolo/)).toBeInTheDocument();
   });
 
   it("the full form sends what the reader typed; a book on sale is offered, or linked", async () => {
@@ -185,5 +210,25 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Demander un livre" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Publier ma demande" })).toBeInTheDocument();
+  });
+  it("« Une photo de la couverture ? »: one photo through the readers' route, removed on « Retirer »; the row shows it", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:cover");
+    URL.revokeObjectURL = vi.fn();
+    const upload = vi.fn(async () => ({ ok: true, photo: { id: "upload-1", url: "https://res.cloudinary.com/x/cover.jpg", width: 600, height: 800 } }) as const);
+    const discard = vi.fn(async () => undefined);
+    const onChange = vi.fn();
+    const { container, unmount } = renderWithIntl(<RequestCover onChange={onChange} upload={upload} discard={discard} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(["x"], "cover.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ id: "upload-1", busy: false }));
+    expect(upload).toHaveBeenCalledWith(expect.any(File), expect.any(Function), expect.any(Function), undefined, "/api/v1/request-photos");
+    expect(screen.getByRole("img", { name: "Photo de la couverture" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer la photo" }));
+    expect(discard).toHaveBeenCalledWith("upload-1", expect.any(Function), "/api/v1/request-photos");
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ id: null, busy: false }));
+    unmount();
+
+    renderWithIntl(<RequestsBoard popular={{ ...POPULAR, items: [row({ photoUrl: "https://res.cloudinary.com/x/cover.jpg" })] }} mine={null} signInHref="/requests" now={NOW} />);
+    expect(screen.getByRole("img", { name: "Couverture de « Le Pauvre Christ de Bomba »" })).toBeInTheDocument();
   });
 });

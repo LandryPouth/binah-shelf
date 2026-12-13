@@ -73,8 +73,8 @@ model Store {
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?       @db.Date
-  ordersPausedUntil DateTime?       @db.Date
+  ordersPausedFrom  DateTime?      @db.Date
+  ordersPausedUntil DateTime?      @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
@@ -244,8 +244,13 @@ enum PhotoUploadStatus {
 /// attached for 24 h: destroyed by the daily cleanup (photo-cleanup.service.ts).
 model PhotoUpload {
   id              String            @id @default(uuid()) @db.Uuid
-  storeId         String            @db.Uuid
-  store           Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The shop that sent it (a copy's photo); none for a reader's request cover (story 11-04).
+  storeId         String?           @db.Uuid
+  store           Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The reader who sent it, for their request's cover (story 11-04); never with a shop
+  /// (CHECK PhotoUpload_one_owner). Their account's deletion leaves it ownerless: the cleanup destroys it.
+  userId          String?           @db.Uuid
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// The full public id at Cloudinary (`<CLOUDINARY_FOLDER>/listings/<uuid>`).
   publicId        String            @unique
   status          PhotoUploadStatus @default(PENDING)
@@ -264,8 +269,11 @@ model PhotoUpload {
   cleanupFailedAt DateTime?
   /// The listing it shows, once attached (one listing at most).
   listingPhoto    ListingPhoto?
+  /// The request it shows, once attached (story 11-04; one request at most).
+  bookRequest     BookRequest?
 
   @@index([storeId, createdAt])
+  @@index([userId, createdAt])
   @@index([status, createdAt])
 }
 
@@ -385,6 +393,8 @@ model User {
   shelfItems           ShelfItem[]
   bookRequests         BookRequest[]
   requestSupports      RequestSupport[]
+  /// Their request covers (story 11-04).
+  photoUploads         PhotoUpload[]
   notifications        Notification[]
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
   cart                 Cart?
@@ -712,16 +722,16 @@ enum DeliveryDelay {
 /// DeliveryZone_districts_or_rest); fee 0–50 000 F (CHECK DeliveryZone_fee_range). At most 12
 /// per shop and a district in one zone only: checked by the service in the write's transaction.
 model DeliveryZone {
-  id         String        @id @default(uuid()) @db.Uuid
-  storeId    String        @db.Uuid
-  store      Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  position   Int
-  districts  String[]      @default([])
-  restOfCity Boolean       @default(false)
-  city       City
-  delay      DeliveryDelay
-  feeXaf     Int
-  createdAt  DateTime      @default(now())
+  id          String          @id @default(uuid()) @db.Uuid
+  storeId     String          @db.Uuid
+  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  position    Int
+  districts   String[]        @default([])
+  restOfCity  Boolean         @default(false)
+  city        City
+  delay       DeliveryDelay
+  feeXaf      Int
+  createdAt   DateTime        @default(now())
 
   @@unique([storeId, position])
 }
@@ -1030,6 +1040,12 @@ model BookRequest {
   foundCondition    BookCondition?
   /// Hidden by the owner after the fact (audited): out of every list, its answers stay.
   hiddenAt          DateTime?
+  /// « Une photo de la couverture ? » (story 11-04): the reader's upload, one per request, and its
+  /// URL; both or neither (CHECK BookRequest_photo_both). Let go when the request closes or is
+  /// hidden, then destroyed by the daily photo cleanup.
+  photoUploadId     String?           @unique @db.Uuid
+  photoUpload       PhotoUpload?      @relation(fields: [photoUploadId], references: [id], onDelete: Restrict)
+  photoUrl          String?
 
   @@index([city, status, createdAt])
   @@index([userId, createdAt])

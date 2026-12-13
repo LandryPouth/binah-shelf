@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { SLUG_MAX } from '../common/slug.js';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
@@ -83,6 +83,11 @@ export class CreateRequestDto {
   @MaxLength(SLUG_MAX)
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: '$property must be a book slug' })
   bookSlug?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: '« Une photo de la couverture ? »: the reader’s confirmed upload (`/v1/request-photos`), one per request' })
+  @IsOptional()
+  @IsUUID()
+  photoId?: string;
 }
 
 /** `?tab=&city=&cursor=&limit=` of the public list (story 11-04). */
@@ -147,6 +152,7 @@ export class PublicRequestDto {
   @ApiProperty() school: boolean;
   @ApiProperty({ description: '« moi aussi » count' }) supportCount: number;
   @ApiProperty({ type: RequestFoundDto, nullable: true }) found: RequestFoundDto | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The cover photo the reader sent, if any; never who sent it' }) photoUrl: string | null;
 }
 
 export class RequestCountsDto {
@@ -188,6 +194,9 @@ export class MyRequestDto extends PublicRequestDto {
 
 export class MyRequestsDto {
   @ApiProperty({ type: [MyRequestDto], description: 'Newest first; hidden ones left out' }) items: MyRequestDto[];
+  @ApiProperty({ type: [String], description: 'The reader’s own open requests (never « moi aussi » on them)' }) ownOpenIds: string[];
+  @ApiProperty({ type: [PublicRequestDto], description: 'The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most' })
+  supported: PublicRequestDto[];
   @ApiProperty({ type: [String], description: 'The requests still open the reader said « moi aussi » to (« vous aussi »)' }) supportedIds: string[];
 }
 

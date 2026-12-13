@@ -259,7 +259,6 @@ Re-read against what landed since 11/12: epic 12 (bilingual), epic 14 (contact g
 
 ## Follow-ups
 
-- (story 11-04) The request's cover photo (« Une photo de la couverture ? ») is not built: it needs a reader upload seam in `listings/public`, its moderation and its clean-up with the request. Owner absent 13/12: deferred to its own story.
 
 ## Readiness
 

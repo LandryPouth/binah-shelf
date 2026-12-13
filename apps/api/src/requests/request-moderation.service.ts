@@ -20,7 +20,8 @@ export class RequestModeration {
     await this.prisma.$transaction(async (tx) => {
       const request = await tx.bookRequest.findUnique({ where: { id: requestId }, select: { title: true, hiddenAt: true } });
       if (!request) throw new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FOUND', 'Cette demande est introuvable.');
-      const { count } = await tx.bookRequest.updateMany({ where: { id: requestId, hiddenAt: null }, data: { hiddenAt: new Date() } });
+      // Its cover goes too: let go here, destroyed by the daily photo cleanup (story 11-04).
+      const { count } = await tx.bookRequest.updateMany({ where: { id: requestId, hiddenAt: null }, data: { hiddenAt: new Date(), photoUploadId: null, photoUrl: null } });
       if (count === 1) await journal(tx, { title: request.title });
     });
   }

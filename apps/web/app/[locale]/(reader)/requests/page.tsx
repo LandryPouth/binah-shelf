@@ -40,7 +40,7 @@ export default async function RequestsPage() {
           <RequestComposer signedIn={!mine.signedOut} />
           <RequestsBoard
             popular={popular}
-            mine={mine.signedOut ? null : { items: mine.items, supportedIds: mine.supportedIds }}
+            mine={mine.signedOut ? null : { items: mine.items, ownOpenIds: mine.ownOpenIds, supported: mine.supported, supportedIds: mine.supportedIds }}
             signInHref={`${routes.requests}?modal=login&next=${encodeURIComponent(routes.requests)}`}
             now={new Date().toISOString()}
           />

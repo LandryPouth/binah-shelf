@@ -50,6 +50,8 @@ export type RequestDraft = {
   school?: boolean;
   /** The suggested book the reader linked it to, by its slug. */
   bookSlug?: string;
+  /** « Une photo de la couverture ? »: the reader's confirmed upload (story 11-04). */
+  photoId?: string;
 };
 
 /** « Publier ma demande »: `POST /api/v1/requests`. */

@@ -11,6 +11,7 @@ import { IMAGES_CONFIG } from '../src/common/images/image-host.js';
 import type { Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PHOTO_CLEANUP_JOB, PhotoCleanup } from '../src/listings/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RequestSweeps } from '../src/requests/public/index.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -114,6 +115,9 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
+    // A reader's request covers (story 11-04): their requests first (they hold the uploads), then the uploads.
+    await prisma.bookRequest.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.photoUpload.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
@@ -666,5 +670,49 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
     } finally {
       await bare.close();
     }
+  });
+  it('a reader’s request cover (story 11-04): same pipeline, the reader’s own limits, let go when the request closes', async () => {
+    const aicha = await account('cover-aicha');
+    const paul = await account('cover-paul');
+    const ticketOf = async (me: { cookie: string }) => {
+      const ticket = (await http().post('/v1/request-photos').set('Cookie', me.cookie).expect(201)).body;
+      const publicId = `${ticket.assetFolder}/${ticket.publicId}`;
+      return { id: ticket.id as string, publicId, answer: cloudinary.put(publicId) };
+    };
+    // Signed out: 401. Sent, then confirmed as a copy's photo is.
+    await http().post('/v1/request-photos').expect(401);
+    const cover = await ticketOf(aicha);
+    const confirmed = await http().post(`/v1/request-photos/${cover.id}/confirm`).set('Cookie', aicha.cookie).send(cover.answer).expect(200);
+    expect(confirmed.body.url).toBe(urlOf(cover.publicId));
+    // Another reader's upload is « introuvable », and cannot go on their request.
+    await http().post(`/v1/request-photos/${cover.id}/confirm`).set('Cookie', paul.cookie).send(cover.answer).expect(404);
+    const post = (me: { cookie: string }, photoId: string) => http().post('/v1/requests').set('Cookie', me.cookie).send({ title: 'Ville cruelle', city: 'YAOUNDE', photoId });
+    expect((await post(paul, cover.id).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+
+    // On her request: anyone sees the cover, never who sent it.
+    const { body: created } = await post(aicha, cover.id).expect(201);
+    expect(created.photoUrl).toBe(urlOf(cover.publicId));
+    const row = ((await http().get('/v1/requests?tab=recent&city=YAOUNDE').expect(200)).body.items as Array<{ id: string; photoUrl: string | null }>).find((item) => item.id === created.id);
+    expect(row?.photoUrl).toBe(urlOf(cover.publicId));
+    // One request per photo; attached, it cannot be removed.
+    expect((await post(aicha, cover.id).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+    expect((await http().delete(`/v1/request-photos/${cover.id}`).set('Cookie', aicha.cookie).expect(409)).body.error.code).toBe('PHOTO_ATTACHED');
+
+    // Three on no request at most for a reader; one removed still counts until the cleanup.
+    const loose = [await ticketOf(paul), await ticketOf(paul), await ticketOf(paul)];
+    expect((await http().post('/v1/request-photos').set('Cookie', paul.cookie).expect(429)).body.error.code).toBe('TOO_MANY_UPLOADS');
+    await http().delete(`/v1/request-photos/${loose[0]!.id}`).set('Cookie', paul.cookie).expect(204);
+    expect(cloudinary.destroyed).toContain(loose[0]!.publicId);
+    await http().post('/v1/request-photos').set('Cookie', paul.cookie).expect(429);
+
+    // Past its 60 days the request closes and lets its cover go; the daily cleanup destroys it.
+    const at = new Date(Date.now() - 61 * 24 * 3600_000);
+    await prisma.bookRequest.update({ where: { id: created.id }, data: { createdAt: at, expiresAt: new Date(at.getTime() + 60 * 24 * 3600_000) } });
+    await prisma.photoUpload.update({ where: { id: cover.id }, data: { createdAt: at } });
+    await app.get(RequestSweeps).closeExpired();
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id: created.id }, select: { status: true, photoUploadId: true, photoUrl: true } })).toEqual({ status: 'CLOSED', photoUploadId: null, photoUrl: null });
+    await app.get(PhotoCleanup).purge();
+    expect(cloudinary.destroyed).toContain(cover.publicId);
+    expect(await prisma.photoUpload.count({ where: { id: cover.id } })).toBe(0);
   });
 });

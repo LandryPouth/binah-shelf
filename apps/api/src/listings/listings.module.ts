@@ -5,6 +5,7 @@ import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
+import { RequestPhotoUploadsController } from './request-photo-uploads.controller.js';
 import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
@@ -13,11 +14,13 @@ import { SellerListingsService } from './seller-listings.service.js';
  * A seller's copies (epic 04): the only module that writes `Listing` and its photos (story 04-03:
  * signed direct upload to Cloudinary through `common/images`, the daily cleanup of orphans). It
  * reads the caller's approved shop from `shops/public` and the catalogue's editions from
- * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
+ * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts). A
+ * reader's request cover (story 11-04) goes through the same pipeline (`/v1/request-photos`), and
+ * `requests` takes it through `RequestPhotos` (listings/public).
  */
 @Module({
   imports: [CatalogModule, ImagesModule],
-  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController],
+  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController, RequestPhotoUploadsController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

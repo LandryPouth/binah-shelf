@@ -1,17 +1,19 @@
-import type { ApiClient, MyRequest, PublicRequests, SellerRequest } from "@binah/openapi-client";
+import type { ApiClient, MyRequest, PublicRequest, PublicRequests, SellerRequest } from "@binah/openapi-client";
 
 /**
  * « Mes demandes » (story 11-01): the signed-in reader's requests, newest first, with the shops'
- * answers; and the open requests they said « moi aussi » to (story 11-04).
+ * answers; their open ones' ids; the requests they said « moi aussi » to, and the open ones' ids
+ * (story 11-04).
  */
-export type MyRequestsRead = { signedOut: false; items: MyRequest[]; supportedIds: string[] } | { signedOut: true };
+export type MyRequestsBoard = { items: MyRequest[]; ownOpenIds: string[]; supported: PublicRequest[]; supportedIds: string[] };
+export type MyRequestsRead = ({ signedOut: false } & MyRequestsBoard) | { signedOut: true };
 
 /** `GET /v1/requests/mine` with the visitor's cookies. Throws when the API fails. */
 export async function readMyRequests(client: ApiClient): Promise<MyRequestsRead> {
   const { data, response } = await client.GET("/v1/requests/mine", { cache: "no-store" });
   if (response.status === 401) return { signedOut: true };
   if (!data) throw new Error(`GET /v1/requests/mine failed with status ${response.status}`);
-  return { signedOut: false, items: data.items, supportedIds: data.supportedIds };
+  return { signedOut: false, items: data.items, ownOpenIds: data.ownOpenIds, supported: data.supported, supportedIds: data.supportedIds };
 }
 
 /** « Les plus demandés », first page, every city (story 11-04): anonymous. Throws when the API fails. */

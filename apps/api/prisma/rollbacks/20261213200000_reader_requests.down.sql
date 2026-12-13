@@ -4,13 +4,23 @@
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy, and said so: every « moi aussi », the requests' details, budgets, links and found facts
--- are dropped; a FOUND request goes back to OPEN; the REQUEST_FOUND outbox rows are deleted
--- (Postgres cannot drop an enum value: the type is rebuilt without it).
+-- are dropped; a FOUND request goes back to OPEN; the REQUEST_FOUND outbox rows are deleted.
+-- The `REQUEST_FOUND` label stays in "NotificationKind": Postgres cannot drop an enum value, and
+-- rebuilding the type from a fixed list would drop the kinds later stories add. Nothing uses the
+-- label once the rows are gone; the migration adds it `IF NOT EXISTS`, so it applies again.
 
 DROP TABLE "RequestSupport";
+-- Request covers: the requests let them go, then the readers' uploads are deleted. Their assets
+-- stay at Cloudinary (`<folder>/listings/…`): run the daily photo cleanup before the rollback
+-- (after closing the requests) to destroy them, or remove them by hand after.
+ALTER TABLE "BookRequest" DROP CONSTRAINT "BookRequest_photo_both", DROP COLUMN "photoUploadId", DROP COLUMN "photoUrl";
+DELETE FROM "PhotoUpload" WHERE "storeId" IS NULL;
+ALTER TABLE "PhotoUpload" DROP CONSTRAINT "PhotoUpload_one_owner", DROP COLUMN "userId";
+ALTER TABLE "PhotoUpload" ALTER COLUMN "storeId" SET NOT NULL;
+-- The found facts' CHECK first: a FOUND row going back to OPEN still carries its facts.
+ALTER TABLE "BookRequest" DROP CONSTRAINT "BookRequest_found_facts";
 UPDATE "BookRequest" SET "status" = 'OPEN' WHERE "status" = 'FOUND';
 ALTER TABLE "BookRequest"
-  DROP CONSTRAINT "BookRequest_found_facts",
   DROP COLUMN "author",
   DROP COLUMN "details",
   DROP COLUMN "acceptedCondition",
@@ -27,10 +37,6 @@ ALTER TABLE "BookRequest"
 DROP TYPE "RequestCondition";
 
 DELETE FROM "Notification" WHERE "kind" = 'REQUEST_FOUND';
-ALTER TYPE "NotificationKind" RENAME TO "NotificationKind_old";
-CREATE TYPE "NotificationKind" AS ENUM ('REQUEST_ANSWERED');
-ALTER TABLE "Notification" ALTER COLUMN "kind" TYPE "NotificationKind" USING ("kind"::text::"NotificationKind");
-DROP TYPE "NotificationKind_old";
 
 -- Last: forget the migration, in the same transaction as the reverse above.
 DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261213200000_reader_requests';

@@ -3,6 +3,7 @@
 import type { PublicRequest } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
+import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
@@ -64,9 +65,16 @@ export function RequestRow({ request, now, meToo, answered = false, children }: 
           </span>
           <span className="text-[12.5px] text-muted">{t("meta", { city: tCity(`cities.${request.city}`), when: relative.relativeTime(new Date(request.createdAt), now) })}</span>
         </div>
-        <h3 className="mt-2.5 font-serif text-[26px] leading-[1.05] font-normal text-balance text-ink desktop:text-[28px]">{request.title}</h3>
-        {request.author ? <p className="mt-0.5 text-[14px] text-ink-2">{request.author}</p> : null}
-        {request.details ? <p className="mt-1 text-[13.5px] text-muted">{request.details}</p> : null}
+        <div className="mt-2.5 flex items-start gap-3.5">
+          {request.photoUrl ? (
+            <Image src={request.photoUrl} alt={t("cover", { title: request.title })} width={54} height={72} className="h-[72px] w-[54px] flex-none rounded-tile bg-mist object-cover" />
+          ) : null}
+          <div className="min-w-0">
+            <h3 className="font-serif text-[26px] leading-[1.05] font-normal text-balance text-ink desktop:text-[28px]">{request.title}</h3>
+            {request.author ? <p className="mt-0.5 text-[14px] text-ink-2">{request.author}</p> : null}
+            {request.details ? <p className="mt-1 text-[13.5px] text-muted">{request.details}</p> : null}
+          </div>
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <span className={tagClass}>{tForm(`conditions.${request.acceptedCondition}`)}</span>
           {request.budgetXaf !== null ? <span className={tagClass}>{t("budget", { price: format.price(request.budgetXaf) })}</span> : null}

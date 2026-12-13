@@ -30,7 +30,7 @@ Validation focus:
 - **« Found » by sweep, not by an event from `listings`**: the boundary stays one-way (`requests` reads `catalog/public`). Ten minutes of delay is fine for a book someone waited weeks for.
 - **The request photo:** if `listings/public` does not export an upload for other modules, this story exports a narrow `PhotoUploads.forRequest` there rather than giving `requests` the Cloudinary secret (rule `images-via-listings-only`). Recorded in `## Decisions` when done.
 - Owner decision 7 (recommended answer): published at once, 10 open per reader, 60 days, hidden by the owner after the fact.
-- **Assumption (owner absent 13/12): the request cover photo is deferred.** No criterion asks for it, and the photo pipeline (`listings/photo-uploads.service.ts`) is bound to the caller's approved shop: a reader upload needs a new `listings/public` seam, its moderation and its clean-up, a story of its own. The form shows no photo field; the follow-up is in the epic's `## Follow-ups`. The migration adds no `photoId`.
+- **The request cover photo (review round 1, replaces the deferral):** the listings' pipeline serves readers too. `PhotoUpload` gains `userId` (a shop's or a reader's, CHECK `PhotoUpload_one_owner`; `storeId` nullable; the reader's account deletion leaves it ownerless, then the cleanup destroys it). Readers sign, confirm and remove at `/v1/request-photos` (`listings`, `JwtAuthGuard`), limits 10 an hour, 20 a day, 3 on no request. `requests` takes the upload in its post's transaction through `RequestPhotos` (`listings/public`, locked `FOR UPDATE`, 400 `PHOTO_NOT_AVAILABLE`), and stores `photoUploadId` (unique, RESTRICT) and `photoUrl` (CHECK both or neither). Closing (60 days) and hiding let the cover go; the daily photo cleanup (on no listing and no request) destroys it. Moderation as listing photos: types, size and sides checked on Cloudinary's report; the owner's hide removes it.
 - **Assumption (owner absent 13/12): « Occasion » (`USED`) means second-hand only** — any condition but `NEW`; « Neuf seulement » (`NEW_ONLY`) is `NEW`; « Peu importe » (`ANY`) all. One rule, `conditionFits` in `request-rules.ts`, unit-tested.
 - **Assumption (owner absent 13/12): the found line is a snapshot** taken when the request turns `FOUND` (`foundShops`, `foundPriceXaf`, and for one shop its name and copy's condition), kept by a CHECK. « Voir l'offre → » opens the book page (`/books/{slug}`), where every offer shows (rule P5); a request whose book is gone shows the line without the link.
 - **Assumption (owner absent 13/12): linking to a book is by slug.** The shared suggestion route (`/v1/search/suggest`) answers book cards by slug, so `POST /v1/requests` takes `bookSlug` (validated, `BOOK_NOT_FOUND` when unknown) and stores the book's id. The suggestions only list books in stock, so a suggestion always reads « Il est déjà en vente : voir »; « Le demander quand même » links the request anyway (the stock may be in another city, condition or above the budget), and the sweep finds it when an offer fits.
@@ -73,23 +73,25 @@ pnpm run test
 
 ## Rollback
 
-Revert the merge, then run the rollback file in one transaction. It drops `RequestSupport` and the added columns, and deletes the migration's `_prisma_migrations` row. Request photos left in Cloudinary are removed by the daily photo cleanup once unreferenced.
+Revert the merge, then run the rollback file in one transaction. It drops `RequestSupport` and the added columns, and deletes the migration's `_prisma_migrations` row. It also deletes the readers' cover uploads and makes `PhotoUpload.storeId` required again: run the daily photo cleanup first (after closing the requests) so their assets at Cloudinary are destroyed, or remove them by hand after.
 
 ## Review findings
 
 ### Round 1 — FAIL (full story diff; 2 P1)
-- [ ] P1 apps/api/prisma/rollbacks/20261213200000_reader_requests.down.sql:11-14 — the UPDATE FOUND→OPEN runs before dropping `BookRequest_found_facts`: rollback aborts on any DB with a FOUND request — fix: drop the constraint first; add a FOUND row to the rollback test.
-- [ ] P1 apps/api/src/requests/reader-requests.service.ts:65-72 — the 10-open cap is bypassed by concurrent posts (`lockActiveAccount` is FOR SHARE) — fix: per-reader advisory xact lock (or FOR UPDATE on User) before the count; test: 9 open, 3 parallel posts → one 201, two 409, 10 rows.
-- [ ] P2 rollback:31-35 — rebuilds NotificationKind with a hard-coded list (breaks once 11-06 / epic 09 add kinds) — fix: `ADD VALUE IF NOT EXISTS` in the migration; rollback only deletes REQUEST_FOUND rows and leaves the label (commented); test checks rows, not the label list.
-- [ ] P2 request-sweeps.service.ts:13-14,65-70 — found sweep re-reads the same 500 oldest, request 501+ never checked — fix: select only requests with a fitting in-stock offer in SQL (or a rotating cursor); test 501 non-fitting + 1 fitting.
-- [ ] P2 spec Requirements — the request cover photo was dropped — fix: build it as plan.md prescribes (`PhotoUploads.forRequest` in listings/public), one photo per request, no real Cloudinary in tests.
-- [ ] P3 request-sweeps.service.ts:109-116 — double error report — fix: report once.
-- [ ] P3 request-sweeps.service.ts:105-106 — « chez 2 boutiques : 3 000 F » without « dès » — fix: « dès » form.
-- [ ] P3 reader-requests.service.ts:146-153 — unsupport refused after found/closed; `/mine` lacks supported requests — fix: document, and return supported requests per spec.
-- [ ] P3 11-01 answerMessage — a queued REQUEST_ANSWERED still goes out after a hide — fix: null when hidden.
-- [ ] P3 requests/public/index.ts — RequestSweeps exported only for tests — fix: get it from the app in the test.
-- [ ] P3 « Les plus demandés » keyset on a changing supportCount — fix: comment it.
-- [ ] P3 requests-board.tsx:55 — ownIds capped at 100 / stale state after refresh — fix.
-- [ ] P3 requests-board.tsx:121 — a failed « Voir la suite » hides loaded rows — fix: keep the list, error under it.
-- [ ] P3 schema.prisma — unrelated reflow — fix: revert the alignment churn.
-- [ ] P3 tasks.md — Validation boxes out of step — fix.
+- [x] P1 apps/api/prisma/rollbacks/20261213200000_reader_requests.down.sql:11-14 — the UPDATE FOUND→OPEN runs before dropping `BookRequest_found_facts`: rollback aborts on any DB with a FOUND request — fix: drop the constraint first; add a FOUND row to the rollback test.
+- [x] P1 apps/api/src/requests/reader-requests.service.ts:65-72 — the 10-open cap is bypassed by concurrent posts (`lockActiveAccount` is FOR SHARE) — fix: per-reader advisory xact lock (or FOR UPDATE on User) before the count; test: 9 open, 3 parallel posts → one 201, two 409, 10 rows.
+- [x] P2 rollback:31-35 — rebuilds NotificationKind with a hard-coded list (breaks once 11-06 / epic 09 add kinds) — fix: `ADD VALUE IF NOT EXISTS` in the migration; rollback only deletes REQUEST_FOUND rows and leaves the label (commented); test checks rows, not the label list.
+- [x] P2 request-sweeps.service.ts:13-14,65-70 — found sweep re-reads the same 500 oldest, request 501+ never checked — fix: select only requests with a fitting in-stock offer in SQL (or a rotating cursor); test 501 non-fitting + 1 fitting.
+- [x] P2 spec Requirements — the request cover photo was dropped — fix: build it as plan.md prescribes (`PhotoUploads.forRequest` in listings/public), one photo per request, no real Cloudinary in tests.
+- [x] P3 request-sweeps.service.ts:109-116 — double error report — fix: report once.
+- [x] P3 request-sweeps.service.ts:105-106 — « chez 2 boutiques : 3 000 F » without « dès » — fix: « dès » form.
+- [x] P3 reader-requests.service.ts:146-153 — unsupport refused after found/closed; `/mine` lacks supported requests — fix: document, and return supported requests per spec.
+- [x] P3 11-01 answerMessage — a queued REQUEST_ANSWERED still goes out after a hide — fix: null when hidden.
+- [x] P3 requests/public/index.ts — RequestSweeps exported only for tests — fix: get it from the app in the test.
+- [x] P3 « Les plus demandés » keyset on a changing supportCount — fix: comment it.
+- [x] P3 requests-board.tsx:55 — ownIds capped at 100 / stale state after refresh — fix.
+- [x] P3 requests-board.tsx:121 — a failed « Voir la suite » hides loaded rows — fix: keep the list, error under it.
+- [x] P3 schema.prisma — unrelated reflow — fix: revert the alignment churn.
+- [x] P3 tasks.md — Validation boxes out of step — fix.
+
+Round 1 fixes (fixer, 13/12): rollback drops the found CHECK before reopening FOUND rows and keeps the `REQUEST_FOUND` label (migration `ADD VALUE IF NOT EXISTS`; test with a FOUND row); posts serialised per reader by an advisory xact lock (test: 9 open, 3 at once → 201, 409, 409, ten rows); the found sweep pages through every candidate by `(createdAt, id)` (test: 501 non-fitting + 1); request cover built (below); cron errors reported once by `withCronLock`; « dès » / « from » for several shops in `request_found`; `/mine` answers `supported` (any status) and `ownOpenIds`, a support of a found or closed request stays (`unsupport` 404, documented); `answerMessage` null once hidden (notifications e2e); `RequestSweeps` and `FOUND_BATCH` stay in `requests/public` as `PhotoCleanup` is in `listings/public` (tests may import only a module's public seam, `lint:deps`), documented there; the moving-count keyset commented; the board keeps loaded rows on a failed « Voir la suite », re-syncs its ids after a refresh and reads own ids from `ownOpenIds`; the schema's alignment churn reverted.

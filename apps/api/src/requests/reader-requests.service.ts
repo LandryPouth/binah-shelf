@@ -3,6 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { bookIdOfSlug } from '../catalog/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
+import { RequestPhotos } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
 import { expiryOf, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
@@ -10,8 +11,8 @@ import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDt
 
 /** The most requests « Mes demandes » lists (newest first). */
 const MINE_MAX = 100;
-/** The most « vous aussi » ids `mine` answers (the open requests the reader supports). */
-const SUPPORTED_MAX = 500;
+/** The most supported requests `mine` answers (newest « moi aussi » first). */
+const SUPPORTED_MAX = 100;
 
 /** What anyone may read of a request (story 11-04): never its reader. */
 const PUBLIC_SELECT = {
@@ -32,6 +33,7 @@ const PUBLIC_SELECT = {
   foundShopName: true,
   foundCondition: true,
   book: { select: { slug: true } },
+  photoUrl: true,
 } satisfies Prisma.BookRequestSelect;
 
 const MINE_SELECT = {
@@ -59,19 +61,26 @@ const live = (now: Date) => ({ status: 'OPEN', expiresAt: { gt: now }, hiddenAt:
  */
 @Injectable()
 export class ReaderRequestsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly photos: RequestPhotos,
+  ) {}
 
   /**
-   * Published at once, OPEN for 60 days. At most `OPEN_MAX` open per reader (owner decision 7): the
-   * reader's account row is locked first, so two posts at once never make an eleventh.
+   * Published at once, OPEN for 60 days. At most `OPEN_MAX` open per reader (owner decision 7):
+   * the account is checked (`FOR SHARE`, as a deletion locks it), then a per-reader advisory lock
+   * serialises the reader's posts, so posts at once are counted one after the other and never make
+   * an eleventh (the share lock alone lets them count together).
    */
   async create(userId: string, dto: CreateRequestDto, now = new Date()): Promise<MyRequestDto> {
     const row = await this.prisma.$transaction(async (tx) => {
       if (!(await lockActiveAccount(tx, userId))) throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Connectez-vous pour continuer.');
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('book-requests:' || ${userId}))`);
       const open = await tx.bookRequest.count({ where: { userId, ...live(now) } });
       if (open >= OPEN_MAX) throw new ApiError(HttpStatus.CONFLICT, 'TOO_MANY_OPEN_REQUESTS', `Vous avez déjà ${OPEN_MAX} demandes ouvertes.`);
       const bookId = dto.bookSlug ? await bookIdOfSlug(tx, dto.bookSlug) : null;
       if (dto.bookSlug && !bookId) throw new ApiError(HttpStatus.BAD_REQUEST, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
+      const photo = dto.photoId ? await this.photos.take(tx, userId, dto.photoId, now) : null;
       return tx.bookRequest.create({
         data: {
           userId,
@@ -83,6 +92,8 @@ export class ReaderRequestsService {
           budgetXaf: dto.budgetXaf ?? null,
           school: dto.school ?? false,
           bookId,
+          photoUploadId: photo?.uploadId ?? null,
+          photoUrl: photo?.url ?? null,
           createdAt: now,
           expiresAt: expiryOf(now),
         },
@@ -92,13 +103,31 @@ export class ReaderRequestsService {
     return mineView(row);
   }
 
-  /** « Mes demandes » (hidden ones left out) and the open requests the reader supports (« vous aussi »). */
-  async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; supportedIds: string[] }> {
-    const [rows, supports] = await Promise.all([
+  /**
+   * « Mes demandes » (hidden ones left out), the reader's open requests (≤ `OPEN_MAX`, so a list
+   * row of theirs never offers « moi aussi », however many older ones they have), and the requests
+   * they support, open, found or closed (newest « moi aussi » first), with the open ones' ids
+   * (« vous aussi »). A support stays once its request is found or closed: it can no longer be
+   * withdrawn (`unsupport` answers 404), as the count is then the request's history.
+   */
+  async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; ownOpenIds: string[]; supported: PublicRequestDto[]; supportedIds: string[] }> {
+    const [rows, open, supports] = await Promise.all([
       this.prisma.bookRequest.findMany({ where: { userId, hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: MINE_MAX, select: MINE_SELECT }),
-      this.prisma.requestSupport.findMany({ where: { userId, request: live(now) }, orderBy: { createdAt: 'desc' }, take: SUPPORTED_MAX, select: { requestId: true } }),
+      this.prisma.bookRequest.findMany({ where: { userId, ...live(now) }, take: OPEN_MAX, select: { id: true } }),
+      this.prisma.requestSupport.findMany({
+        where: { userId, request: { hiddenAt: null } },
+        orderBy: { createdAt: 'desc' },
+        take: SUPPORTED_MAX,
+        select: { request: { select: { ...PUBLIC_SELECT, expiresAt: true } } },
+      }),
     ]);
-    return { items: rows.map(mineView), supportedIds: supports.map((support) => support.requestId) };
+    const isLive = (request: { status: string; expiresAt: Date }) => request.status === 'OPEN' && request.expiresAt > now;
+    return {
+      items: rows.map(mineView),
+      ownOpenIds: open.map((request) => request.id),
+      supported: supports.map((support) => publicView(support.request)),
+      supportedIds: supports.filter((support) => isLive(support.request)).map((support) => support.request.id),
+    };
   }
 
   /**
@@ -114,6 +143,9 @@ export class ReaderRequestsService {
     const ranked = tab === 'popular';
     const keyset: Prisma.BookRequestWhereInput[] = [];
     if (after) {
+      // « Les plus demandés » pages on a count that moves: a request supported between two pages
+      // may show twice or be skipped once. Accepted: the list is a board to browse, not an index,
+      // and each page is right as of its read; the id stays the last tie-break, so no loop.
       const older: Prisma.BookRequestWhereInput = { OR: [{ [at]: { lt: after.at } }, { [at]: after.at, id: { lt: after.id } }] };
       keyset.push(ranked ? { OR: [{ supportCount: { lt: after.rank } }, { supportCount: after.rank, ...older }] } : older);
     }
@@ -194,6 +226,7 @@ function publicView(row: PublicRow): PublicRequestDto {
       row.status === 'FOUND' && row.foundShops !== null && row.foundPriceXaf !== null
         ? { shops: row.foundShops, priceXaf: row.foundPriceXaf, shopName: row.foundShopName, condition: row.foundCondition, bookSlug: row.book?.slug ?? null }
         : null,
+    photoUrl: row.photoUrl,
   };
 }
 

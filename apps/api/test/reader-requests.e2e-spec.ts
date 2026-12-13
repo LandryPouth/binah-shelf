@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { RequestSweeps } from '../src/requests/public/index.js';
+import { FOUND_BATCH, RequestSweeps } from '../src/requests/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
@@ -92,6 +92,7 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
       school: true,
       supportCount: 0,
       found: null,
+      photoUrl: null,
     });
     const raw = JSON.stringify(page);
     expect(raw).not.toContain(aicha.id);
@@ -105,6 +106,13 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     // A closed one no longer counts.
     await prisma.bookRequest.updateMany({ where: { userId: aicha.id, title: 'Demande numéro 2' }, data: { status: 'CLOSED' } });
     await post(aicha.cookie, { title: 'Une de plus', city: 'DOUALA' }).expect(201);
+
+    // Nine open and three posts at once: one goes through, two are refused, ten rows.
+    const racer = await world.reader('racer');
+    for (let i = 1; i <= 9; i++) await post(racer.cookie, { title: `Course numéro ${i}`, city: 'DOUALA' }).expect(201);
+    const raced = await Promise.all([1, 2, 3].map((i) => post(racer.cookie, { title: `Au même instant ${i}`, city: 'DOUALA' })));
+    expect(raced.map((response) => response.status).sort((a, b) => a - b)).toEqual([201, 409, 409]);
+    expect(await prisma.bookRequest.count({ where: { userId: racer.id } })).toBe(10);
 
     // Bounds: budget 500–200 000, author ≤ 80, details ≤ 160, an unknown condition.
     const other = await world.reader('bounds');
@@ -121,8 +129,11 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
 
     expect((await support(paul.cookie, created.id).expect(200)).body).toEqual({ supportCount: 1, supportedByMe: true });
     expect((await support(paul.cookie, created.id).expect(200)).body).toEqual({ supportCount: 1, supportedByMe: true });
-    const mine = (await http().get('/v1/requests/mine').set('Cookie', paul.cookie).expect(200)).body as { supportedIds: string[] };
+    const mine = (await http().get('/v1/requests/mine').set('Cookie', paul.cookie).expect(200)).body as { supportedIds: string[]; supported: PublicRow[] };
     expect(mine.supportedIds).toContain(created.id);
+    expect(mine.supported.map((item) => item.id)).toContain(created.id);
+    const hers = (await http().get('/v1/requests/mine').set('Cookie', aicha.cookie).expect(200)).body as { ownOpenIds: string[] };
+    expect(hers.ownOpenIds).toEqual([created.id]);
     expect((await list('tab=popular&city=YAOUNDE')).items.find((item) => item.id === created.id)?.supportCount).toBe(1);
 
     // Her own request: 409, nothing written.
@@ -177,6 +188,15 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     await sweeps.markFound();
     const rows = await prisma.notification.findMany({ where: { kind: 'REQUEST_FOUND', refId: request.id }, select: { userId: true } });
     expect(rows.map((row) => row.userId).sort()).toEqual([aicha.id, paul.id].sort());
+
+    // Paul still sees the request he supported, found; it is no longer « vous aussi » and his
+    // support stays (the count is the request's history now).
+    const paulMine = (await http().get('/v1/requests/mine').set('Cookie', paul.cookie).expect(200)).body as { supported: PublicRow[]; supportedIds: string[] };
+    expect(paulMine.supported.find((item) => item.id === request.id)).toMatchObject({ status: 'FOUND', supportCount: 1 });
+    expect(paulMine.supportedIds).not.toContain(request.id);
+    expect((await unsupport(paul.cookie, request.id).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
+    // The message names the one shop and its price.
+    expect(await sweeps.foundMessage(request.id, 'fr')).toEqual(['Le Monde s’effondre', 'Page 237', expect.stringMatching(/^5\s?500\sF$/u)]);
   });
 
   it('two shops fit: « 2 boutiques · dès » the lowest price', async () => {
@@ -190,6 +210,27 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     await sweeps.markFound();
     const row = (await list('tab=found&city=YAOUNDE')).items.find((item) => item.id === request.id);
     expect(row?.found).toEqual({ shops: 2, priceXaf: 3000, shopName: null, condition: null, bookSlug: work.slug });
+    // The message says the lowest price as such: « chez 2 boutiques : dès 3 000 F ».
+    expect(await sweeps.foundMessage(request.id, 'fr')).toEqual(['Les Soleils des indépendances', '2 boutiques', expect.stringMatching(/^dès 3\s?000\sF$/u)]);
+    expect(await sweeps.foundMessage(request.id, 'en')).toEqual(['Les Soleils des indépendances', '2 bookshops', expect.stringMatching(/^from /u)]);
+  });
+
+  it('every open linked request is checked each run, past the first page of candidates', async () => {
+    const many = await world.reader('many-found');
+    const filler = await world.reader('many-filler');
+    const work = await book('Une vie de boy', 'Ferdinand Oyono');
+    const other = await book('Le Vieux Nègre et la médaille', 'Ferdinand Oyono');
+    // A page's worth and one more, older, linked to a book no shop sells: they never fit.
+    const at = Date.now() - DAY_MS;
+    await prisma.bookRequest.createMany({
+      data: Array.from({ length: FOUND_BATCH + 1 }, (_, i) => ({ userId: filler.id, title: `Sans offre ${i}`, city: 'DOUALA' as const, bookId: other.id, createdAt: new Date(at + i), expiresAt: new Date(at + i + 60 * DAY_MS) })),
+    });
+    const { body: request } = await post(many.cookie, { title: 'Une vie de boy', city: 'DOUALA', bookSlug: work.slug }).expect(201);
+    const shop = await world.sellerShop('many', 'Librairie du Nord', 'DOUALA');
+    await prisma.listing.create({ data: { bookId: work.id, editionId: work.editionId, storeId: shop.shop.id, priceXaf: 2500, condition: 'GOOD', quantity: 1 } });
+    await sweeps.markFound();
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: request.id } })).status).toBe('FOUND');
+    await prisma.bookRequest.deleteMany({ where: { userId: { in: [many.id, filler.id] } } });
   });
 
   it('closed after 60 days', async () => {

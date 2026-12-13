@@ -2585,7 +2585,24 @@
       "askAnyway": "Le demander quand même",
       "linked": "Lié à « {title} » : la demande passe en « Trouvé » dès qu’une boutique de la ville l’a, dans votre état et votre budget.",
       "unlink": "Retirer le lien",
-      "tooLongField": "{max} caractères au plus."
+      "tooLongField": "{max} caractères au plus.",
+      "cover": {
+        "label": "Une photo de la couverture ?",
+        "hint": "(facultatif)",
+        "add": "Ajouter une photo",
+        "sending": "Envoi… {percent} %",
+        "remove": "Retirer la photo",
+        "preview": "Photo de la couverture",
+        "wait": "Attendez la fin de l’envoi de la photo.",
+        "errors": {
+          "type": "Format refusé : JPEG, PNG, WebP ou HEIC.",
+          "large": "Photo trop lourde : 10 Mo au plus.",
+          "unavailable": "Les photos sont indisponibles pour le moment.",
+          "tooMany": "Trop de photos envoyées pour le moment : réessayez plus tard.",
+          "failed": "L'envoi n'a pas abouti.",
+          "notApproved": "L'envoi n'a pas abouti."
+        }
+      }
     },
     "mine": {
       "title": "Mes demandes",
@@ -2643,7 +2660,10 @@
           "title": "Aucune demande trouvée pour l’instant.",
           "description": "Dès qu’une boutique publie un livre demandé, la demande s’affiche ici avec son prix."
         }
-      }
+      },
+      "supported": "Les demandes que vous soutenez",
+      "moreFailed": "La suite n’a pas pu être chargée.",
+      "cover": "Couverture de « {title} »"
     }
   },
   "sellerRequests": {

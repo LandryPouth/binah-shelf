@@ -1264,6 +1264,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/request-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestPhotoUploadsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/request-photos/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RequestPhotoUploadsController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/request-photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RequestPhotoUploadsController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -2072,6 +2120,8 @@ export interface components {
             /** @description « moi aussi » count */
             supportCount: number;
             found: components["schemas"]["RequestFoundDto"] | null;
+            /** @description The cover photo the reader sent, if any; never who sent it */
+            photoUrl: string | null;
         };
         RequestCountsDto: {
             /** @description « Trouvés · N » of the city (or of every city) */
@@ -2120,6 +2170,11 @@ export interface components {
              * @example le-monde-s-effondre
              */
             bookSlug?: string;
+            /**
+             * Format: uuid
+             * @description « Une photo de la couverture ? »: the reader’s confirmed upload (`/v1/request-photos`), one per request
+             */
+            photoId?: string;
         };
         RequestAnswerDto: {
             /** @example Page 237 */
@@ -2146,6 +2201,8 @@ export interface components {
             /** @description « moi aussi » count */
             supportCount: number;
             found: components["schemas"]["RequestFoundDto"] | null;
+            /** @description The cover photo the reader sent, if any; never who sent it */
+            photoUrl: string | null;
             /** Format: date-time */
             expiresAt: string;
             answers: components["schemas"]["RequestAnswerDto"][];
@@ -2153,6 +2210,10 @@ export interface components {
         MyRequestsDto: {
             /** @description Newest first; hidden ones left out */
             items: components["schemas"]["MyRequestDto"][];
+            /** @description The reader’s own open requests (never « moi aussi » on them) */
+            ownOpenIds: string[];
+            /** @description The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most */
+            supported: components["schemas"]["PublicRequestDto"][];
             /** @description The requests still open the reader said « moi aussi » to (« vous aussi ») */
             supportedIds: string[];
         };
@@ -8339,6 +8400,171 @@ export interface operations {
                 };
             };
             /** @description PHOTO_ATTACHED: on a listing already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RequestPhotoUploadsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A pending upload and the parameters the API signed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUploadTicketDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TOO_MANY_UPLOADS: per reader, 10 an hour, 20 a day, or 3 on no request */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RequestPhotoUploadsController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPhotoUploadDto"];
+            };
+        };
+        responses: {
+            /** @description Ready: verified, then checked with Cloudinary’s own report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoUploadDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; UPLOAD_NOT_VERIFIED; PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UPLOAD_NOT_FOUND: unknown, removed or refused, or another reader’s */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API; IMAGES_UNAVAILABLE: Cloudinary did not answer */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RequestPhotoUploadsController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed from the form: the asset destroyed (or left for the daily cleanup) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UPLOAD_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHOTO_ATTACHED: on a request already */
             409: {
                 headers: {
                     [name: string]: unknown;

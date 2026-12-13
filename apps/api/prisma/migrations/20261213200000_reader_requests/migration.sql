@@ -5,8 +5,8 @@
 -- CreateEnum
 CREATE TYPE "RequestCondition" AS ENUM ('NEW_ONLY', 'USED', 'ANY');
 
--- AlterEnum
-ALTER TYPE "NotificationKind" ADD VALUE 'REQUEST_FOUND';
+-- AlterEnum (IF NOT EXISTS: the rollback leaves the label, so the migration applies again)
+ALTER TYPE "NotificationKind" ADD VALUE IF NOT EXISTS 'REQUEST_FOUND';
 
 -- AlterTable
 ALTER TABLE "BookRequest"
@@ -65,3 +65,16 @@ ALTER TABLE "BookRequest" ADD CONSTRAINT "BookRequest_found_facts" CHECK (
      AND ("foundShops" = 1) = ("foundShopName" IS NOT NULL AND "foundCondition" IS NOT NULL))
   OR ("status" <> 'FOUND' AND "foundAt" IS NULL AND "foundShops" IS NULL AND "foundPriceXaf" IS NULL AND "foundShopName" IS NULL AND "foundCondition" IS NULL)
 );
+
+-- « Une photo de la couverture ? »: a reader's upload, through the listings' photo pipeline.
+ALTER TABLE "PhotoUpload" ALTER COLUMN "storeId" DROP NOT NULL,
+  ADD COLUMN "userId" UUID;
+CREATE INDEX "PhotoUpload_userId_createdAt_idx" ON "PhotoUpload"("userId", "createdAt");
+ALTER TABLE "PhotoUpload" ADD CONSTRAINT "PhotoUpload_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- A shop's or a reader's, never both (ownerless once the reader's account is gone).
+ALTER TABLE "PhotoUpload" ADD CONSTRAINT "PhotoUpload_one_owner" CHECK ("storeId" IS NULL OR "userId" IS NULL);
+
+ALTER TABLE "BookRequest" ADD COLUMN "photoUploadId" UUID, ADD COLUMN "photoUrl" TEXT;
+CREATE UNIQUE INDEX "BookRequest_photoUploadId_key" ON "BookRequest"("photoUploadId");
+ALTER TABLE "BookRequest" ADD CONSTRAINT "BookRequest_photoUploadId_fkey" FOREIGN KEY ("photoUploadId") REFERENCES "PhotoUpload"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "BookRequest" ADD CONSTRAINT "BookRequest_photo_both" CHECK (("photoUploadId" IS NULL) = ("photoUrl" IS NULL));

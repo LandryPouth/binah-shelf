@@ -118,6 +118,10 @@ describe(`migration ${MIGRATION}`, () => {
 
   it('the rollback, in one transaction, drops what the migration added and forgets it; the migration applies again', async () => {
     await db.query(`INSERT INTO "RequestSupport" ("requestId", "userId") VALUES ('${REQUEST}', '${OTHER}')`);
+    const FOUND = '00000000-0000-4000-8000-000000001144';
+    await db.query(
+      `INSERT INTO "BookRequest" ("id", "userId", "title", "city", "expiresAt", "status", "foundAt", "foundShops", "foundPriceXaf", "foundShopName", "foundCondition") VALUES ('${FOUND}', '${USER}', 'Ville cruelle', 'YAOUNDE', now() + interval '1 day', 'FOUND', now(), 1, 3000, 'Page 237', 'GOOD')`,
+    );
     await db.query(`INSERT INTO "Notification" ("id", "userId", "kind", "refType", "refId") VALUES (gen_random_uuid(), '${USER}', 'REQUEST_FOUND', 'BookRequest', '${REQUEST}'), (gen_random_uuid(), '${USER}', 'REQUEST_ANSWERED', 'RequestAnswer', '${REQUEST}')`);
     const rollback = readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8');
     await db.query('BEGIN');
@@ -126,8 +130,8 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await columns()).toEqual([]);
     expect((await db.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'RequestSupport'`)).rowCount).toBe(0);
     expect((await db.query(`SELECT typname FROM pg_type WHERE typname = 'RequestCondition'`)).rows).toEqual([]);
-    const kinds = await db.query(`SELECT unnest(enum_range(NULL::"NotificationKind"))::text AS kind`);
-    expect(kinds.rows.map((row) => row.kind)).toEqual(['REQUEST_ANSWERED']);
+    // A FOUND request goes back to OPEN (its found facts went with their columns).
+    expect((await db.query(`SELECT "status"::text FROM "BookRequest" WHERE "id" = $1`, [FOUND])).rows).toEqual([{ status: 'OPEN' }]);
     expect((await db.query(`SELECT "kind"::text FROM "Notification"`)).rows).toEqual([{ kind: 'REQUEST_ANSWERED' }]);
     expect((await db.query(`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = $1`, [MIGRATION])).rowCount).toBe(0);
     // The rest of the database is untouched.
