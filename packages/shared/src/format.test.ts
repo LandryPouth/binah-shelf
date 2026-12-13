@@ -13,6 +13,7 @@ import {
   formatMonth,
   formatMonthYear,
   formatPrice,
+  formatPriceRange,
   formatTime,
   formatWeekdayDate,
   formatWeekdayInSentence,
@@ -26,6 +27,25 @@ const NNBSP = ' ';
 const NBSP = ' ';
 // 23:30 UTC on 11/12/2026: already 00:30 on 12/12 in Douala (UTC+1 all year).
 const LATE = '2026-12-11T23:30:00.000Z';
+
+describe('formatPriceRange (story 16-01)', () => {
+  it('fr: « 3 800 – 7 500 F », one currency mark, en dash between narrow no-break spaces', () => {
+    expect(formatPriceRange('fr', 3800, 7500)).toBe(`3${NNBSP}800${NNBSP}–${NNBSP}7${NNBSP}500${NNBSP}F`);
+  });
+
+  it('en: « 3,800 – 7,500 FCFA »', () => {
+    expect(formatPriceRange('en', 3800, 7500)).toBe(`3,800${NNBSP}–${NNBSP}7,500${NBSP}FCFA`);
+  });
+
+  it('equal bounds: exactly formatPrice, in both languages', () => {
+    expect(formatPriceRange('fr', 6500, 6500)).toBe(formatPrice('fr', 6500));
+    expect(formatPriceRange('en', 6500, 6500)).toBe(formatPrice('en', 6500));
+  });
+
+  it('an unknown locale reads as French', () => {
+    expect(formatPriceRange('de', 3800, 7500)).toBe(formatPriceRange('fr', 3800, 7500));
+  });
+});
 
 describe('formatPrice fr and en', () => {
   it('fr is formatXaf unchanged: « 7 500 F »', () => {
