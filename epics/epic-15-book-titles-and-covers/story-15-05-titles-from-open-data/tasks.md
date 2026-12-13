@@ -1,6 +1,6 @@
 # Tasks — Story 15-05
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -36,4 +36,4 @@
 - Risks: Wikidata's 28 hyphenations per query is unproven against the live service (fixtures only); Open Library's `editions.json` order decides which 50 editions are read for a large work.
 - Review round 1 (PASS, 0 P1; 4 P2 and 10 P3, all closed, see plan.md): the job takes half the Open Library budget at most and 2 editions a run; a fair queue (one slot for the oldest dated edition, the rest turn by turn across the proposing shops); links only when the looked-up edition is this book (`isThisBook`, Wikidata's P1476 read); `translationOfWork` deferred and dated in the epic index; faults `UNKNOWN` and reported, one bad edition set aside; backoff with the new `titleLinksAttempts` column (this story's migration; on `binah10_test` added by hand and the checksum updated); one work only; 2 titles a language; answers read up to 2 MiB in bytes, non-JSON `UNKNOWN`; redirects without `.json` and one merged record followed; lock key 7.
 - Regression tests: 6 new e2e (`review round 1` block of `test/title-links.e2e-spec.ts`), all red on the code before the fixes and green after; unit tests added in `sure-links.spec.ts`, `title-link-adapters.spec.ts`, `open-library-budget.spec.ts`; the migration test checks the attempts CHECK. Fixtures changed with the rule: the fake edition found by ISBN now carries the book's title (as a right ISBN does).
-
+- Closing verify after round 1: first run red on `no-reference-moderation` (its column list lacked `titleLinksAttempts`), fixed in 2d3fa7e; second run green (`2026-12-13T17-50-55-068Z-verify.json`). Its warnings come from the 15-01 merge in this branch (web tests, policy files), not from 15-05.

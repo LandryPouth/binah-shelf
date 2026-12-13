@@ -45,14 +45,14 @@ Split from 15-03 by the owner on 13/12: 15-03 ships the seller's field and the c
 
 ## Acceptance Criteria
 
-- [ ] 1. Given « Une vie de boy » (fr) whose edition's ISBN, in the fake Open Library, is `translation_of`-linked to an edition « Houseboy » (en) with its own key and ISBN, when the job runs, then the alias « Houseboy » (en, `OPEN_LIBRARY`, `sourceRef` the key) is published with no validation, and « houseboy » on `/fr` finds the book with « Paru en anglais sous le titre *Houseboy* ».
-- [ ] 2. Given the fake Wikidata gives the edition's work with an English edition item that has P407 `en` and P1476 « The Little Prince », when the job runs for « Le Petit Prince », then the alias is written with source `WIKIDATA` and the item's QID.
-- [ ] 3. Given the fake answers only a work label in English, or an English edition with no language or no title, or an edition in the book's own language, then nothing is written and the edition is `NONE`.
-- [ ] 4. Given `OPEN_LIBRARY_CONTACT` unset, then no request leaves; given the budget spent, then the edition is `UNKNOWN` and is looked up at the next run; given `NONE` 29 days ago, then it is not looked up again, and 31 days ago it is.
-- [ ] 5. Given the admin removed « Houseboy » from that book (15-03), when the job runs again for another edition of the same book, then « Houseboy » is not written again.
-- [ ] 6. Given a catalogue book « Houseboy » (en) by Ferdinand Oyono, when the job writes the alias for « Une vie de boy », then the two books are linked both ways; given another author, then they are not.
-- [ ] 7. Given a seller creates a copy with a valid ISBN-13, then the request makes no outbound call (the fake adapter records none during the request) and the edition is queued.
-- [ ] 8. Given a title found in Open Library carries a phone number or a link, then it is not written (14-02 guard) and the edition is `NONE`.
+- [x] 1. Given « Une vie de boy » (fr) whose edition's ISBN, in the fake Open Library, is `translation_of`-linked to an edition « Houseboy » (en) with its own key and ISBN, when the job runs, then the alias « Houseboy » (en, `OPEN_LIBRARY`, `sourceRef` the key) is published with no validation, and « houseboy » on `/fr` finds the book with « Paru en anglais sous le titre *Houseboy* ».
+- [x] 2. Given the fake Wikidata gives the edition's work with an English edition item that has P407 `en` and P1476 « The Little Prince », when the job runs for « Le Petit Prince », then the alias is written with source `WIKIDATA` and the item's QID.
+- [x] 3. Given the fake answers only a work label in English, or an English edition with no language or no title, or an edition in the book's own language, then nothing is written and the edition is `NONE`.
+- [x] 4. Given `OPEN_LIBRARY_CONTACT` unset, then no request leaves; given the budget spent, then the edition is `UNKNOWN` and is looked up at the next run; given `NONE` 29 days ago, then it is not looked up again, and 31 days ago it is.
+- [x] 5. Given the admin removed « Houseboy » from that book (15-03), when the job runs again for another edition of the same book, then « Houseboy » is not written again.
+- [x] 6. Given a catalogue book « Houseboy » (en) by Ferdinand Oyono, when the job writes the alias for « Une vie de boy », then the two books are linked both ways; given another author, then they are not.
+- [x] 7. Given a seller creates a copy with a valid ISBN-13, then the request makes no outbound call (the fake adapter records none during the request) and the edition is queued.
+- [x] 8. Given a title found in Open Library carries a phone number or a link, then it is not written (14-02 guard) and the edition is `NONE`.
 
 ## Edge Cases
 
