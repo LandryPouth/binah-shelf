@@ -36,6 +36,7 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     deletable: state === "DRAFT",
     book: { slug: `livre-${n}`, title: `Livre ${state}`, author: "Mongo Beti", language: "fr", rayon: "ROMANS" },
     edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Clé", format: "POCHE", publishedYear: 1971, isbn: null, pages: 180 },
+    useEditionCover: false,
     photos: [{ id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }],
     ...extra,
   };
@@ -191,7 +192,7 @@ describe("« Mes livres » (story 04-06)", () => {
       {
         url: `/api/v1/seller/listings/${copy.id}`,
         method: "PATCH",
-        body: { condition: "GOOD", priceXaf: 3000, description: null, sellerRef: null, photoUploadIds: ["p1"] },
+        body: { condition: "GOOD", priceXaf: 3000, description: null, sellerRef: null, photoUploadIds: ["p1"], useEditionCover: false },
       },
     ]);
     // A price under the floor, or an author emptied, is said before sending.
@@ -287,7 +288,7 @@ describe("« Mes livres » (story 04-06)", () => {
     const user = userEvent.setup();
     renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
     await user.click(screen.getByRole("button", { name: "Remettre en ligne" }));
-    expect(await screen.findByText("Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.")).toBeInTheDocument();
+    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
     expect(sent.filter((s) => s.method !== "GET").map((s) => s.method)).toEqual(["PATCH", "POST"]);
     expect(push).not.toHaveBeenCalled();
   });

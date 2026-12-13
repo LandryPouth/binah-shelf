@@ -61,6 +61,7 @@ describe('GET /v1/books/:slug', () => {
           condition: 'NEW',
           quantity: 3,
           photos: [],
+          coverIncluded: false,
           description: null,
         },
       ],
@@ -163,6 +164,7 @@ describe('GET /v1/books/:slug', () => {
         condition: 'GOOD',
         quantity: 1,
         photos: [],
+        coverIncluded: false,
         // A French page shows the shop's own words (story 12-04: the description is a localised field).
         description: expect.objectContaining({ value: 'Coin corné.\nToutes les pages.', original: 'Coin corné.\nToutes les pages.', lang: 'fr' }),
         // A shop with no delivery zone (story 07-03): pickup only, orders open.

@@ -48,6 +48,7 @@ const copy = (n: number, inStock = true): ShelfCopy => ({
   store: { slug: "page-237", name: `Boutique ${n}`, district: "Bastos" },
   condition: "GOOD",
   photoUrl: null,
+  photoIsCover: false,
   priceXaf: 1000 * n,
   inStock,
   withdrawn: false,

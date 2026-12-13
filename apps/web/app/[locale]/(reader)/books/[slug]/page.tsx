@@ -17,6 +17,7 @@ import { EditionLabel } from "@/components/catalog/edition-label";
 import { ShopWords } from "@/components/catalog/shop-words";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
+import { CoverCredit } from "@/components/catalog/cover-credit";
 import { BookCard } from "@/components/catalog/book-card";
 import { SectionHead } from "@/components/home/section-head";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -59,7 +60,8 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   const description = plainDescription(
     book.summary?.value.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
   );
-  const image = book.offers[0]?.photos[0];
+  // The header picture (story 15-01: the edition cover first, else the cheapest offer's main photo).
+  const image = book.picture ?? book.offers[0]?.photos[0];
   return {
     title: t("bookTitle", { title: book.title, author: book.author }),
     description,
@@ -83,7 +85,9 @@ export default async function BookPage({ params, searchParams }: Props) {
   const book = await bookOf(slug, localeOf(locale));
   if (!book) notFound();
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
-  const user = book.offers.length ? await getSessionUser() : null;
+  // An admin also sees « Retirer cette couverture » under an edition cover (story 15-01).
+  const user = book.offers.length || book.coverCredit ? await getSessionUser() : null;
+  const admin = user?.role === "ADMIN" && user.emailVerified;
   const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
   const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
@@ -91,7 +95,7 @@ export default async function BookPage({ params, searchParams }: Props) {
     <>
       {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
       <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)))} />
-      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} />
+      <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={admin} />
     </>
   );
 }
@@ -99,21 +103,21 @@ export default async function BookPage({ params, searchParams }: Props) {
 /** What the offers' hearts start from: the reader signed in (`null` signed out), and the copies they keep. */
 type Hearts = { userId: string | null; kept: Set<string>; inCart: Set<string> };
 
-function BookView({ book, marked, hearts }: { book: BookPageData; marked: string | null; hearts: Hearts }) {
+function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked: string | null; hearts: Hearts; admin: boolean }) {
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const languageName = useLanguageName();
   const detailsTeaser = useDetailsTeaser(book);
   const rayonHref = searchAddressHref({ ...NO_SEARCH_FILTERS, q: null, rayon: book.rayon });
   const cheapest = book.offers[0];
-  const cover = cheapest?.photos[0];
+  const cover = book.picture ?? cheapest?.photos[0];
   const details = hasDetails(book);
   return (
     <article data-slot="book-page" className={cn(book.offers.length && "pb-24 desktop:pb-0")}>
       <Breadcrumb book={book} rayonHref={rayonHref} />
       <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[340px_minmax(0,1fr)] desktop:items-start desktop:gap-16">
         <div className="desktop:sticky desktop:top-24">
-          {/* The cheapest offer's main photo, as the search card (story 04-10); none: the generated cover. */}
+          {/* The card's picture (story 15-01): the edition cover first, else the cheapest offer's main photo; none: the generated cover. */}
           <div
             data-slot="book-stand"
             className="mx-auto flex aspect-[3/4] w-[58%] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:w-full desktop:rounded-sheet"
@@ -121,10 +125,11 @@ function BookView({ book, marked, hearts }: { book: BookPageData; marked: string
             <BookCover
               title={book.title}
               author={book.author}
-              photo={cover ? { src: cover, alt: t("photoAlt", { shop: cheapest!.store.name }) } : undefined}
+              photo={cover ? { src: cover, alt: book.coverCredit ? t("cover.alt", { title: book.title }) : t("photoAlt", { shop: cheapest!.store.name }) } : undefined}
               className="w-[70%]"
             />
           </div>
+          {book.coverCredit ? <CoverCredit credit={book.coverCredit} admin={admin} /> : null}
           {details ? (
             <div className="mt-6.5 hidden desktop:block">
               <BookDetailsList book={book} layout="rows" />

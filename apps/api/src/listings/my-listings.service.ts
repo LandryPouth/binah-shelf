@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { editionCoverFound } from './covers/edition-covers.service.js';
 import { editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
@@ -10,7 +11,7 @@ import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
-import { attachablePhotos, destroyDiscarded, photoRequired } from './listing-photos.js';
+import { attachablePhotos, checkPictures, destroyDiscarded } from './listing-photos.js';
 import { deletable, shownStatus } from './listing-status.js';
 import { lostARace } from './seller-listings.service.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
@@ -44,6 +45,7 @@ const MY_LISTING = {
   book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
   edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true } },
   photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
+  useEditionCover: true,
 } satisfies Prisma.ListingSelect;
 
 type MyListingRow = Prisma.ListingGetPayload<{ select: typeof MY_LISTING }>;
@@ -57,6 +59,7 @@ type LockedCopy = {
   publishedAt: Date | null;
   editionId: string;
   bookId: string;
+  useEditionCover: boolean;
   photos: Array<{ uploadId: string; url: string }>;
 };
 
@@ -87,6 +90,7 @@ function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
       pages: row.edition.pages,
     },
     photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url })),
+    useEditionCover: row.useEditionCover,
   };
 }
 
@@ -168,8 +172,13 @@ export class MyListingsService {
         photoCount = dto.photoUploadIds.length;
         data.photoUrl = result.mainUrl;
       }
-      // A public copy keeps its photo; a draft or a withdrawn one may lose it (publishing again asks for one).
-      if (current.status === 'PUBLISHED' && photoCount === 0) throw photoRequired();
+      if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
+      // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
+      // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
+      const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
+      const editionId = (data.editionId as string | undefined) ?? current.editionId;
+      const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
+      checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
       if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
       return discarded;
@@ -190,14 +199,16 @@ export class MyListingsService {
 
   /**
    * « Publier » a draft or « Remettre en ligne » a withdrawn copy, under the rules of a
-   * publication: a photo, whatever the condition (400 `PHOTO_REQUIRED`, story 04-07; a copy
+   * publication: a photo, or its edition's FOUND cover kept (story 15-01), whatever the condition (400 `PHOTO_REQUIRED`, story 04-07; a copy
    * published before without one stays online until withdrawn). Public at once: no book sheet is
    * reviewed (story 04-08). `publishedAt` keeps its first publication.
    */
   async publish(user: SessionUser, id: string): Promise<MyListingDto> {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
-      if (current.photos.length === 0) throw photoRequired();
+      // Publishing adds no picture: the cap is checked where pictures are added, never here (review P3).
+      const coverKept = current.useEditionCover && (await editionCoverFound(tx, current.editionId));
+      checkPictures(true, current.photos.length, coverKept, current.photos.length + (coverKept ? 1 : 0));
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     });
@@ -306,6 +317,7 @@ export class MyListingsService {
         publishedAt: true,
         editionId: true,
         bookId: true,
+        useEditionCover: true,
         photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true } },
       },
     });

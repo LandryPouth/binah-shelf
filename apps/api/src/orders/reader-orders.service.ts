@@ -11,6 +11,7 @@ import { ORDER_TABS, type OrderTab } from './order-tabs.js';
 import { transition } from './order-transitions.js';
 import type { BackToCartDto, OrderDto, OrderListDto, OrderSummaryDto } from './orders.dto.js';
 import { OrdersService } from './orders.service.js';
+import { removedCovers } from '../listings/public/index.js';
 
 /** 20 orders a page (spec). */
 export const ORDER_PAGE_SIZE = 20;
@@ -74,6 +75,7 @@ export class ReaderOrdersService {
       this.prisma.order.findFirst({ where: { buyerId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { createdAt: true } }),
       shopSlugs(this.prisma, [...new Set(page.map((row) => row.storeId))]),
     ]);
+    const removed = await removedCovers(this.prisma, page.flatMap((row) => row.items.slice(0, COVERS_MAX).map((item) => item.photoUrl)));
     const countOf = (name: OrderTab) => {
       const within = new Set<string>(ORDER_TABS[name]);
       return grouped.reduce((sum, row) => sum + (within.has(row.status) ? row._count._all : 0), 0);
@@ -88,7 +90,7 @@ export class ReaderOrdersService {
           mode: row.mode,
           store: { slug: slugs.get(row.storeId) ?? '', name: shop?.storeName ?? '', district: shop?.storeDistrict ?? '', address: null },
           titles: row.items.map((item) => item.title),
-          covers: row.items.slice(0, COVERS_MAX).map(({ title, author, photoUrl }) => ({ title, author, photoUrl })),
+          covers: row.items.slice(0, COVERS_MAX).map(({ title, author, photoUrl }) => ({ title, author, photoUrl: photoUrl && removed.has(photoUrl) ? null : photoUrl })),
           count: row.items.reduce((sum, item) => sum + item.quantity, 0),
           totalXaf: row.totalXaf,
           createdAt: row.createdAt,

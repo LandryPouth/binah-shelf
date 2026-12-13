@@ -77,7 +77,8 @@ const SCHEMA = "https://schema.org";
  */
 export function bookJsonLd(book: BookPage, url: string) {
   const prices = book.offers.map((offer) => offer.priceXaf);
-  const image = book.offers.find((offer) => offer.photos.length)?.photos[0];
+  // The page's header picture (story 15-01: the edition cover first), else an offer's photo.
+  const image = book.picture ?? book.offers.find((offer) => offer.photos.length)?.photos[0];
   return {
     "@context": SCHEMA,
     "@type": "Book",

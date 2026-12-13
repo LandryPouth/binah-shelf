@@ -234,11 +234,11 @@ module.exports = {
     },
     {
       name: 'images-via-listings-only',
-      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux.',
+      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux.',
       severity: 'error',
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/(src/(listings|common/images)/|test/listing-photos\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers)\\.e2e-spec\\.ts$)',
       },
       to: { path: '^apps/api/src/common/images/' },
     },

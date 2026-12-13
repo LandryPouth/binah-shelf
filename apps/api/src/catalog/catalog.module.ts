@@ -24,7 +24,14 @@ import { ContentTranslationModule } from '../translation/public/index.js';
   // A copy's description in the reader's language on the book page (story 12-04).
   imports: [ShopStockModule, ContentTranslationModule],
   controllers: [BooksController, SearchController, HomeController, SitemapBooksController],
-  providers: [BooksService, SearchService, HomeService, CatalogCopiesService, SellerEditionsService, SitemapBooksService],
+  providers: [
+    BooksService,
+    SearchService,
+    HomeService,
+    CatalogCopiesService,
+    SellerEditionsService,
+    SitemapBooksService,
+  ],
   // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public.
   exports: [CatalogCopiesService, SellerEditionsService],
 })
