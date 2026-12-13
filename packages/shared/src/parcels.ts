@@ -1,3 +1,5 @@
+import { formatWeekdayInSentence } from './format.ts';
+
 /**
  * « Vos colis » (story 07-06): how long a shop has left to accept a paid order, and today's date
  * in Douala for the page's eyebrow. The API copies `acceptBy` at payment; nothing happens past it
@@ -22,9 +24,10 @@ export function acceptCountdown(acceptBy: Date | string, now: Date = new Date())
 }
 
 /**
- * « vendredi 27 novembre »: the day in Douala, in the page's language, written inside a sentence.
- * Not `doualaDay` (`format.ts`, the `YYYY-MM-DD` key): renamed when 12-03 met 07-05.
+ * « vendredi 27 novembre »: the day in Douala, in the page's language (`fr`, `en`), written inside a
+ * sentence. Not `doualaDay` (`format.ts`, the `YYYY-MM-DD` key): renamed when 12-03 met 07-05; the
+ * locale tag is the format module's, never the caller's (story 12-07).
  */
 export function doualaWeekday(now: Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { timeZone: DOUALA_TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  return formatWeekdayInSentence(locale, now);
 }

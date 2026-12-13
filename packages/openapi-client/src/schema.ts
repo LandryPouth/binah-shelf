@@ -1409,6 +1409,29 @@ export interface components {
         Rayon: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS";
         /** @enum {string} */
         BookFormat: "BROCHE" | "POCHE" | "RELIE";
+        /**
+         * @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label
+         * @enum {string}
+         */
+        TranslationStatus: "original" | "translated" | "cached" | "same-language" | "not-configured" | "disabled" | "failed" | "skipped";
+        LocalizedDto: {
+            /** @description What to show: the translation when `status` is translated or cached, else the original */
+            value: string;
+            /** @description The shop's own words, unchanged */
+            original: string;
+            /**
+             * @description The language `original` is in (declared or detected); null: unknown
+             * @example fr
+             */
+            sourceLang: string | null;
+            /**
+             * @description The language of `value` (its lang attribute); null: unknown
+             * @example en
+             */
+            lang: string | null;
+            /** @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label */
+            status: components["schemas"]["TranslationStatus"];
+        };
         CoverCreditDto: {
             /**
              * Format: uuid
@@ -1434,29 +1457,6 @@ export interface components {
         };
         /** @enum {string} */
         BookCondition: "NEW" | "LIKE_NEW" | "VERY_GOOD" | "GOOD" | "ACCEPTABLE";
-        /**
-         * @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label
-         * @enum {string}
-         */
-        TranslationStatus: "original" | "translated" | "cached" | "same-language" | "not-configured" | "disabled" | "failed" | "skipped";
-        LocalizedDto: {
-            /** @description What to show: the translation when `status` is translated or cached, else the original */
-            value: string;
-            /** @description The shop's own words, unchanged */
-            original: string;
-            /**
-             * @description The language `original` is in (declared or detected); null: unknown
-             * @example fr
-             */
-            sourceLang: string | null;
-            /**
-             * @description The language of `value` (its lang attribute); null: unknown
-             * @example en
-             */
-            lang: string | null;
-            /** @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label */
-            status: components["schemas"]["TranslationStatus"];
-        };
         /** @enum {string} */
         DeliveryDelay: "SAME_DAY" | "NEXT_DAY" | "WITHIN_48H" | "THREE_TO_FOUR_DAYS";
         HandoverZoneDto: {
@@ -1625,7 +1625,8 @@ export interface components {
             format: components["schemas"]["BookFormat"] | null;
             /** @example 240 */
             pages: number | null;
-            summary: string | null;
+            /** @description The work's summary, in the reader's language when translated (story 12-06); null when it has none */
+            summary: components["schemas"]["LocalizedDto"] | null;
             /** @description The header picture and Open Graph image (story 15-01, the card rule): the edition cover of the cheapest offer whose edition has one, else the cheapest offer's main photo, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             picture: string | null;
             /** @description `picture` is an edition cover: its credit, shown under it; null otherwise */
@@ -1642,6 +1643,11 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number | null;
+            /**
+             * @description The dearest offer's price (story 16-01: the header's range); null with none
+             * @example 7500
+             */
+            maxPriceXaf: number | null;
             /** @description Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8 */
             sameRayon: components["schemas"]["BookCardDto"][];
         };
@@ -2390,6 +2396,13 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        OrderContactDto: {
+            /**
+             * @description The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`
+             * @example 237699123456
+             */
+            whatsapp: string;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -2414,6 +2427,8 @@ export interface components {
             handover: components["schemas"]["OrderHandoverDto"] | null;
             /** @description Its statuses, oldest first (story 07-05) */
             history: components["schemas"]["OrderHistoryDto"][];
+            /** @description The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise */
+            contact: components["schemas"]["OrderContactDto"] | null;
         };
         RestoredLineDto: {
             /** Format: uuid */
@@ -2589,6 +2604,11 @@ export interface components {
             /** @description PAID, ACCEPTED or READY_FOR_HANDOVER */
             status: components["schemas"]["OrderStatus"];
             mode: components["schemas"]["HandoverMode"];
+            /**
+             * @description The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)
+             * @example Page 237
+             */
+            shopName: string;
             /**
              * @description Copies in the order (sum of the quantities)
              * @example 3
@@ -2955,11 +2975,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
-            /**
-             * @description One sentence, at most 120 characters
-             * @example Librairie de quartier à Bastos.
-             */
-            tagline: string | null;
+            /** @description One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none */
+            tagline: components["schemas"]["LocalizedDto"] | null;
             specialities: components["schemas"]["StoreSpeciality"][];
             /**
              * @description Copies in stock (the sum of their quantities)
@@ -2988,11 +3005,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** @example Bastos */
             district: string;
-            /**
-             * @description One sentence, at most 120 characters
-             * @example Librairie de quartier à Bastos.
-             */
-            tagline: string | null;
+            /** @description One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none */
+            tagline: components["schemas"]["LocalizedDto"] | null;
             specialities: components["schemas"]["StoreSpeciality"][];
             /**
              * @description Copies in stock (the sum of their quantities)
@@ -3001,8 +3015,8 @@ export interface components {
             inStock: number;
             /** @description Address and landmark, as the seller writes them */
             address: string | null;
-            /** @description « À propos »: plain text, paragraphs kept (story 03-07) */
-            about: string | null;
+            /** @description « À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none */
+            about: components["schemas"]["LocalizedDto"] | null;
             /**
              * @description « Horaires »: one line (story 03-07)
              * @example Lun – sam · 9 h – 19 h · dimanche fermé
@@ -6387,7 +6401,10 @@ export interface operations {
     ShopApplicationController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's, when the account has none (story 12-06) */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6438,7 +6455,10 @@ export interface operations {
     ShopApplicationController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's, when the account has none (story 12-06) */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6619,7 +6639,10 @@ export interface operations {
                 /** @description Only the shops with such a copy in stock */
                 condition?: components["schemas"]["StockCondition"];
             };
-            header?: never;
+            header?: {
+                /** @description The page's language, fr or en (anything else reads as fr): each tagline comes in it when the translation memory holds it */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6647,7 +6670,10 @@ export interface operations {
     PublicStoresController_findOne: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language, fr or en (anything else reads as fr): the tagline and « À propos » come in it when translated */
+                "accept-language"?: string;
+            };
             path: {
                 slug: string;
             };
@@ -6792,7 +6818,10 @@ export interface operations {
     SellerStoreController_update: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06) */
+                "accept-language"?: string;
+            };
             path?: never;
             cookie?: never;
         };

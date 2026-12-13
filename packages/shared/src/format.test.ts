@@ -10,10 +10,13 @@ import {
   formatDate,
   formatDateTime,
   formatDayMonth,
+  formatMonth,
   formatMonthYear,
   formatPrice,
+  formatPriceRange,
   formatTime,
   formatWeekdayDate,
+  formatWeekdayInSentence,
   languageName,
   priceDigits,
 } from './format.ts';
@@ -24,6 +27,25 @@ const NNBSP = ' ';
 const NBSP = ' ';
 // 23:30 UTC on 11/12/2026: already 00:30 on 12/12 in Douala (UTC+1 all year).
 const LATE = '2026-12-11T23:30:00.000Z';
+
+describe('formatPriceRange (story 16-01)', () => {
+  it('fr: « 3 800 – 7 500 F », one currency mark, en dash between narrow no-break spaces', () => {
+    expect(formatPriceRange('fr', 3800, 7500)).toBe(`3${NNBSP}800${NNBSP}–${NNBSP}7${NNBSP}500${NNBSP}F`);
+  });
+
+  it('en: « 3,800 – 7,500 FCFA »', () => {
+    expect(formatPriceRange('en', 3800, 7500)).toBe(`3,800${NNBSP}–${NNBSP}7,500${NBSP}FCFA`);
+  });
+
+  it('equal bounds: exactly formatPrice, in both languages', () => {
+    expect(formatPriceRange('fr', 6500, 6500)).toBe(formatPrice('fr', 6500));
+    expect(formatPriceRange('en', 6500, 6500)).toBe(formatPrice('en', 6500));
+  });
+
+  it('an unknown locale reads as French', () => {
+    expect(formatPriceRange('de', 3800, 7500)).toBe(formatPriceRange('fr', 3800, 7500));
+  });
+});
 
 describe('formatPrice fr and en', () => {
   it('fr is formatXaf unchanged: « 7 500 F »', () => {
@@ -75,6 +97,12 @@ describe('formatDateTime pins Africa/Douala', () => {
     expect(formatCalendarDay('en', '2026-12-26', { year: true })).toBe('26 Dec 2026');
     expect(formatMonthYear('fr', '2026-11-01')).toBe('novembre 2026');
     expect(formatMonthYear('en', '2026-11-01')).toBe('November 2026');
+    // formatMonth: the year only when it is not Douala's current year (23:30 UTC on 31 Dec is January in Douala).
+    const march = new Date('2026-03-01T12:00:00.000Z');
+    expect(formatMonth('fr', '2025-12-31T23:30:00.000Z', march)).toBe('janvier');
+    expect(formatMonth('en', '2025-12-31T23:30:00.000Z', march)).toBe('January');
+    expect(formatMonth('fr', '2025-12-31T22:30:00.000Z', march)).toBe('décembre 2025');
+    expect(formatMonth('en', '2025-12-31T22:30:00.000Z', march)).toBe('December 2025');
   });
 });
 
@@ -85,6 +113,8 @@ describe('a board eyebrow: weekday date and the time in Douala', () => {
   it('weekday date, capitalised, in each language', () => {
     expect(formatWeekdayDate('fr', NOW)).toBe('Mercredi 2 décembre');
     expect(formatWeekdayDate('en', NOW)).toBe('Wednesday 2 December');
+    expect(formatWeekdayInSentence('fr', NOW)).toBe('mercredi 2 décembre');
+    expect(formatWeekdayInSentence('en', NOW)).toBe('Wednesday 2 December');
   });
 
   it('minutes after midnight in Douala, across midnight', () => {

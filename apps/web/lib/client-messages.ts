@@ -33,8 +33,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart", "shelf", "states.rateLimited", "errors"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03). */
-  orders: ["orders", "book", "states.rateLimited"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
+  orders: ["orders", "orderContact", "book", "states.rateLimited"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
   checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
   /**
@@ -78,7 +78,7 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
 } as const;
 
 /**

@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { ApiErrorCode } from './error-codes.js';
 
 /** The one error shape of the API: `{ error: { code, message, details?, requestId } }`. */
 export interface ApiErrorBody {
@@ -44,7 +45,8 @@ export class ApiErrorDto {
 export class ApiError extends HttpException {
   constructor(
     status: HttpStatus,
-    readonly code: string,
+    /** A listed code only: one passed through a variable or a helper is still checked by tsc. */
+    readonly code: ApiErrorCode,
     message: string,
     readonly details?: unknown,
   ) {

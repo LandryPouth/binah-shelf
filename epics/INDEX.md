@@ -79,7 +79,16 @@ the proof-derived state comes from `ai-flow status`.
 - 07-05 · Mes commandes · done
 - 07-06 · Vos colis · done
 - 07-07 · Préparer un colis · done
-- 07-08 · Deux modes de remise et prix de livraison par quartier · planned
+- 07-08 · Deux modes de remise et prix de livraison par quartier · done
+
+### Epic 09 — Remise & litiges (`epics/epic-09-handover-and-disputes/`)
+
+- 09-01 · Le code de remise · planned
+- 09-02 · Suivre sa commande · planned
+- 09-03 · Code perdu, refusé ou bloqué · planned
+- 09-04 · Ouvrir un litige · planned
+- 09-05 · Les litiges pour le propriétaire · planned
+- 09-06 · Reversement et remboursement (après l'epic 08) · parked
 
 ### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
 
@@ -88,7 +97,7 @@ the proof-derived state comes from `ai-flow status`.
 - 10-03 · Suspendre une boutique · planned
 - 10-04 · Retirer un exemplaire · planned
 - 10-05 · Signaler un exemplaire · planned
-- 10-06 · Le taux de commission · planned
+- 10-06 · Le taux de commission · parked
 
 ### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
 
@@ -107,9 +116,19 @@ the proof-derived state comes from `ai-flow status`.
 - 12-02 · Server errors and emails in the reader's language · done
 - 12-03 · Every screen in English, with local formats · done
 - 12-04 · A copy's description, translated on the book page · done
-- 12-05 · Translation guardrails and the owner's switch · planned
+- 12-05 · Translation guardrails and the owner's switch · done
 - 12-06 · Shop texts and book summaries, translated · planned
-- 12-07 · The CI goes red on missing or hard-coded text · planned
+- 12-07 · The CI goes red on missing or hard-coded text · done
+- 12-08 · An order's handover and the deletion word read in the reader's language · done
+
+### Epic 13 — Mise en ligne (`epics/epic-13-go-live/`)
+
+- 13-01 · L'application se déploie · planned
+- 13-02 · La plateforme se protège · planned
+- 13-03 · Pages légales et conditions acceptées à l'inscription · planned
+- 13-04 · Sauvegardes chiffrées et restauration prouvée · planned
+- 13-05 · On voit les pannes en production · planned
+- 13-06 · Preview de bout en bout et checklist de lancement · planned
 
 ### Epic 14 — Socle MVP (`epics/epic-14-mvp-foundation/`)
 
@@ -130,9 +149,17 @@ the proof-derived state comes from `ai-flow status`.
 - 15-05 · Les titres trouvés dans les sources ouvertes · planned
 - 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · planned
 
+### Epic 16 — Une app qui paraît rapide et jamais vide (`epics/epic-16-feels-fast-and-full/`)
+
+- 16-01 · « N boutiques · min – max » sur la page livre · planned
+- 16-02 · La barre de chargement en haut de l'app · planned
+- 16-03 · « Livres » jamais vide : des rayons et des badges · planned
+
 <!-- coding-flow:index:end -->
 
 ## Ordre de passage
+
+Fin des epics 12 et 14 → 11-08 → epic 15 (15-01, 15-02, 15-03, 15-05, 15-06) → epic 11 (11-01 à 11-07) → epic 10 (sans 10-06) → epic 09 (sans 09-06) → epic 13 → 15-04 en tout dernier. L'epic 08 (paiement) se planifie le lundi 15/12/2026 avec le moyen de paiement ; 10-06 et 09-06, parquées, la rejoignent (hypothèses du 13/12/2026, propriétaire absent, à relire).
 
 - Epic 15 : 15-01, 15-02, 15-03, 15-05, 15-06, après l'epic 12 et avant l'epic 11 (décisions du propriétaire du 13/12/2026 : 15-05 sort de 15-03 ; 15-06, un seul studio de création et de modification avec brouillon enregistré au fil de la saisie).
 - 15-04 passe **en tout dernier, après toutes les autres epics** (décision du propriétaire du 13/12/2026) : on ne connaît pas encore les livres que les vendeurs vont publier.

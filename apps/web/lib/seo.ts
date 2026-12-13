@@ -106,7 +106,7 @@ export function storeJsonLd(store: PublicStore, url: string, cityName: string) {
     "@context": SCHEMA,
     "@type": "BookStore",
     name: store.name,
-    ...(store.tagline ? { description: store.tagline } : {}),
+    ...(store.tagline ? { description: store.tagline.value } : {}),
     url,
     address: {
       "@type": "PostalAddress",

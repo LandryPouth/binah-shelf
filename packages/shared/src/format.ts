@@ -36,6 +36,19 @@ export function formatPrice(locale: string, xaf: number): string {
   return `${priceDigits('en', xaf)}${NO_BREAK_SPACE}FCFA`;
 }
 
+/**
+ * A price range in CFA francs (story 16-01): the two amounts in the language's digits, an en dash
+ * between narrow no-break spaces, the currency mark once at the end: `fr` « 3 800 – 7 500 F »,
+ * `en` « 3,800 – 7,500 FCFA ». Equal bounds are one price, exactly `formatPrice`. No-break spaces
+ * throughout: the range never wraps between its amounts.
+ */
+export function formatPriceRange(locale: string, minXaf: number, maxXaf: number): string {
+  if (minXaf === maxXaf) return formatPrice(locale, minXaf);
+  const single = formatPrice(locale, maxXaf);
+  const dash = `${NARROW_NO_BREAK_SPACE}–${NARROW_NO_BREAK_SPACE}`;
+  return `${priceDigits(locale, minXaf)}${dash}${single}`;
+}
+
 /** The amount alone, grouped as the language writes it: `fr` « 7 500 », `en` « 7,500 ». */
 export function priceDigits(locale: string, xaf: number): string {
   if (appLocale(locale) === 'fr') return xafDigits(xaf);
@@ -93,6 +106,21 @@ export function formatCalendarDay(locale: string, day: string, options: { year?:
 /** `fr` « novembre 2026 », `en` « November 2026 »: the month of a calendar day `YYYY-MM-DD`. */
 export function formatMonthYear(locale: string, day: string): string {
   return dateFormat(locale, { month: 'long', year: 'numeric' }, 'UTC').format(new Date(`${day}T00:00:00Z`));
+}
+
+/**
+ * `fr` « mars », `en` « March »: the month of `value` in Douala; the year added (« mars 2025 ») when
+ * it is not the year of `now` in Douala.
+ */
+export function formatMonth(locale: string, value: string | number | Date, now: Date = new Date()): string {
+  const year = (instant: Date) => doualaDay(instant).slice(0, 4);
+  const date = at(value);
+  return dateFormat(locale, year(date) === year(now) ? { month: 'long' } : { month: 'long', year: 'numeric' }).format(date);
+}
+
+/** `fr` « vendredi 27 novembre », `en` « Friday 27 November »: the day in Douala, written inside a sentence. */
+export function formatWeekdayInSentence(locale: string, value: string | number | Date): string {
+  return dateFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(at(value));
 }
 
 /** The calendar day in Douala, `YYYY-MM-DD` (the key that tells today from yesterday). */

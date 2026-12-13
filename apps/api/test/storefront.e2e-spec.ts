@@ -129,7 +129,8 @@ describe('« Ma vitrine »: changes go online at once (story 04-11)', () => {
     const about = 'Bienvenue   chez nous.\r\n\r\n\r\nVoir le rayon jeunesse.';
     await publish(who.cookie, { changes: { hours: '', about } }).expect(200);
     const kept = 'Bienvenue chez nous.\n\nVoir le rayon jeunesse.';
-    expect(await publicStore(shop.slug)).toMatchObject({ name: newName, hours: null, about: kept });
+    // Story 12-06: « À propos » as a French reader reads it, in the language it was written in.
+    expect(await publicStore(shop.slug)).toMatchObject({ name: newName, hours: null, about: { value: kept, original: kept, status: 'same-language' } });
     const second = (await journal(shop.id))[1];
     expect(second).toMatchObject({ actorId: who.id, before: { about: null, hours: HOURS }, after: { about: kept, hours: null } });
   });
@@ -217,7 +218,7 @@ describe('« Ma vitrine »: changes go online at once (story 04-11)', () => {
     const { who, shop } = await seller('tabs');
     const [x, y] = await Promise.all([publish(who.cookie, { changes: { hours: HOURS } }), publish(who.cookie, { changes: { tagline: 'Une phrase toute neuve.' } })]);
     expect([x.status, y.status]).toEqual([200, 200]);
-    expect(await publicStore(shop.slug)).toMatchObject({ hours: HOURS, tagline: 'Une phrase toute neuve.' });
+    expect(await publicStore(shop.slug)).toMatchObject({ hours: HOURS, tagline: { value: 'Une phrase toute neuve.', original: 'Une phrase toute neuve.' } });
     expect(await journal(shop.id)).toHaveLength(2);
   });
 

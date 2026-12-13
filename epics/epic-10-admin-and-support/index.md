@@ -172,8 +172,26 @@ All eight recommendations were accepted by the owner, Landry Pouth, on 11/12/202
 7. Suspending a shop that has paid orders in progress? Reco: allowed. The shop disappears at once. Its owner can no longer act, so its paid orders wait (epic 07-06 edge case), and the guichet shows them in a warning once `orders/public` has a count (follow-up for epic 09's refunds). Alt: refused while the shop has `PAID` or `ACCEPTED` orders.
 8. The commission rate? Reco: one rate for every shop, 0–30 %, in steps of 0.5 %. It is changed with a mandatory reason and applies to orders paid after the change (rule A2). The env value is only the default before the first change. Alt: a rate per shop (pilot shops at 5 %, `docs/product/presentation-partenaires.md`); or a change that takes effect at a chosen future date.
 
+## Revision 13/12/2026
+
+Re-read against what landed since 11/12 (epics 07, 12 and 14, story 07-08) and the owner's reminder of 13/12: « l'admin de la plateforme ne doit pas vraiment faire beaucoup de travail ». Nothing in this epic adds a step that waits for the owner: every screen is read on an incident, and the only queue row (« Signalement », 10-05) is the after-the-fact removal of abuse he asked for. What changes:
+
+- **Paths and language.** Every page is locale-prefixed (`/fr/help`, `/en/help`, `/fr/admin/…`; story 12-01). Every text, label, toast, FAQ answer and journal label is a next-intl key in `fr.json` **and** `en.json`; the API returns codes only, never a French sentence (12-02); the CI's 12-07 checks must stay green. The journal's « French label » of 10-02 becomes a message key per action code.
+- **Admin nav.** It already lists « À traiter · Boutiques · Traduction » (story 12-05 added the translation switch). 10-01 turns it into the generic tab list *including* « Traduction »; later stories each add one tab.
+- **Limits.** Ideas (10-01) and reports (10-05) count through 14-03's per-account limits (`PER_USER_LIMITS` in `apps/api/src/common/throttler/per-user-limits.ts`, new names `perUserIdea`, `perUserReport`), not a home-made counter. The daily caps of decisions 1 and 5 stay.
+- **Free texts.** An idea, a report's note and a moderation reason are read by the owner only; they are not run through 14-02's contact guard. They are shown as plain text (unchanged edge cases).
+- **Book sheets, titles and covers.** Epic 15 (runs before this epic) gives the owner « Retirer ce titre » and « Retirer cette couverture » on the book page. They are not part of « Catalogue » (10-04), which stays about one shop's copy. 10-02's journal shows their lines under « Modération » once 15 has landed (`AUDIT_KINDS`).
+- **Shop pause.** `SHOP_PAUSED` / `SHOP_REOPENED` exist (the seller's own pause). 10-03's suspension is distinct: the seller cannot lift it, and a paused shop can still be suspended.
+- **10-06 commission rate — depends on payment.** It changes what `markPaid` copies on an order. Until epic 08 (payment, planned on Monday 15/12 with the payment provider) no money moves, and `markPaid` is a dev script. Assumption (owner absent 13/12): it moves into epic 08's plan on Monday; it is **parked** here, and the rest of the epic does not wait for it.
+- **Order.** Epic 10 runs after epic 15 (15-01, 15-02, 15-03, 15-05, 15-06) and epic 11, before epic 09. 10-05 no longer waits for 07-02/07-03 (landed).
+
+## Decisions (13/12/2026, owner away)
+
+- Assumption (owner absent 13/12): 10-06 (commission rate) moves into epic 08's plan on Monday; it stays parked here — the rate changes nothing until an order is paid for real (plan question 1).
+- Assumption (owner absent 13/12): no automatic withdrawal after N reports; decision 5 of 11/12 kept — a competitor could get another shop's copies removed (plan question 2).
+
 ## Readiness
 
-ready — owner decisions 1–8 confirmed and Boundaries approved on 11/12/2026.
+ready — owner decisions 1–8 confirmed and Boundaries approved on 11/12/2026; revised 13/12/2026 (see Revision). 10-06 parked: moves to epic 08 (assumption of 13/12, owner away).
 
 Order: the owner wants epic 11 to run before epic 10. Story 10-01 starts once epic 11 is under way or done; s1–s4 do not wait for epic 07, 10-05 waits for 07-02 and 07-03, 10-06 waits for 07-06.

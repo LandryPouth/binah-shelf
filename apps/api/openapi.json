@@ -3343,7 +3343,17 @@
       },
       "post": {
         "operationId": "ShopApplicationController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3402,7 +3412,17 @@
       },
       "patch": {
         "operationId": "ShopApplicationController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3630,6 +3650,15 @@
             "schema": {
               "$ref": "#/components/schemas/StockCondition"
             }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): each tagline comes in it when the translation memory holds it",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3667,6 +3696,15 @@
             "name": "slug",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): the tagline and « À propos » come in it when translated",
             "schema": {
               "type": "string"
             }
@@ -3835,7 +3873,17 @@
       },
       "patch": {
         "operationId": "SellerStoreController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -6000,6 +6048,60 @@
           "RELIE"
         ]
       },
+      "TranslationStatus": {
+        "type": "string",
+        "enum": [
+          "original",
+          "translated",
+          "cached",
+          "same-language",
+          "not-configured",
+          "disabled",
+          "failed",
+          "skipped"
+        ],
+        "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label"
+      },
+      "LocalizedDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "What to show: the translation when `status` is translated or cached, else the original"
+          },
+          "original": {
+            "type": "string",
+            "description": "The shop's own words, unchanged"
+          },
+          "sourceLang": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "The language `original` is in (declared or detected); null: unknown"
+          },
+          "lang": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The language of `value` (its lang attribute); null: unknown"
+          },
+          "status": {
+            "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TranslationStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "original",
+          "sourceLang",
+          "lang",
+          "status"
+        ]
+      },
       "CoverCreditDto": {
         "type": "object",
         "properties": {
@@ -6069,60 +6171,6 @@
           "VERY_GOOD",
           "GOOD",
           "ACCEPTABLE"
-        ]
-      },
-      "TranslationStatus": {
-        "type": "string",
-        "enum": [
-          "original",
-          "translated",
-          "cached",
-          "same-language",
-          "not-configured",
-          "disabled",
-          "failed",
-          "skipped"
-        ],
-        "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label"
-      },
-      "LocalizedDto": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "description": "What to show: the translation when `status` is translated or cached, else the original"
-          },
-          "original": {
-            "type": "string",
-            "description": "The shop's own words, unchanged"
-          },
-          "sourceLang": {
-            "type": "string",
-            "nullable": true,
-            "example": "fr",
-            "description": "The language `original` is in (declared or detected); null: unknown"
-          },
-          "lang": {
-            "type": "string",
-            "nullable": true,
-            "example": "en",
-            "description": "The language of `value` (its lang attribute); null: unknown"
-          },
-          "status": {
-            "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TranslationStatus"
-              }
-            ]
-          }
-        },
-        "required": [
-          "value",
-          "original",
-          "sourceLang",
-          "lang",
-          "status"
         ]
       },
       "DeliveryDelay": {
@@ -6542,8 +6590,14 @@
             "example": 240
           },
           "summary": {
-            "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The work's summary, in the reader's language when translated (story 12-06); null when it has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "picture": {
             "type": "string",
@@ -6578,6 +6632,12 @@
             "example": 2500,
             "description": "The cheapest offer's price; null with none"
           },
+          "maxPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 7500,
+            "description": "The dearest offer's price (story 16-01: the header's range); null with none"
+          },
           "sameRayon": {
             "maxItems": 8,
             "description": "Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8",
@@ -6604,6 +6664,7 @@
           "offers",
           "shopsCount",
           "minPriceXaf",
+          "maxPriceXaf",
           "sameRayon"
         ]
       },
@@ -8673,6 +8734,20 @@
           "at"
         ]
       },
+      "OrderContactDto": {
+        "type": "object",
+        "properties": {
+          "whatsapp": {
+            "type": "string",
+            "example": "237699123456",
+            "pattern": "^\\d{8,15}$",
+            "description": "The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`"
+          }
+        },
+        "required": [
+          "whatsapp"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -8741,6 +8816,16 @@
             "items": {
               "$ref": "#/components/schemas/OrderHistoryDto"
             }
+          },
+          "contact": {
+            "nullable": true,
+            "description": "The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8755,7 +8840,8 @@
           "holdExpiresAt",
           "createdAt",
           "handover",
-          "history"
+          "history",
+          "contact"
         ]
       },
       "RestoredLineDto": {
@@ -9136,6 +9222,11 @@
               }
             ]
           },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)"
+          },
           "itemCount": {
             "type": "integer",
             "minimum": 1,
@@ -9192,6 +9283,7 @@
           "ref",
           "status",
           "mode",
+          "shopName",
           "itemCount",
           "handoverLabel",
           "pickupAddress",
@@ -10059,10 +10151,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10160,10 +10256,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10182,9 +10282,14 @@
             "description": "Address and landmark, as the seller writes them"
           },
           "about": {
-            "type": "string",
             "nullable": true,
-            "description": "« À propos »: plain text, paragraphs kept (story 03-07)"
+            "description": "« À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "hours": {
             "type": "string",

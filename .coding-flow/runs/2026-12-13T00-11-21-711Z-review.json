@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T00:11:21.711Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-08-whatsapp-after-confirmation",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 2
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T00:11:14.349Z",
+    "git": {
+      "commit": "4743f382aa886d99e294c1cea32596c84f5a73f2",
+      "shortCommit": "4743f38",
+      "branch": "story-11-08-whatsapp-after-confirmation",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8077712d6d904c71179097ca539789e6a775a881"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

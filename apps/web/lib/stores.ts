@@ -1,6 +1,7 @@
 import type { ApiClient, City, PublicStoreList, StockCondition, StoreSpeciality } from "@binah/openapi-client";
 import { SEARCH_FILTERS } from "@binah/shared";
 import { api } from "./api";
+import { DEFAULT_LOCALE, type Locale } from "./locale";
 import { routes } from "./navigation";
 
 /**
@@ -50,10 +51,14 @@ export function storeHref(slug: string): string {
   return `${routes.stores}/${encodeURIComponent(slug)}`;
 }
 
-/** The approved shops `filters` keep, and the city counts for the chips. Throws when the API fails. */
-export async function getStores(filters: StoresFilters, client: ApiClient = api): Promise<PublicStoreList> {
+/**
+ * The approved shops `filters` keep, and the city counts for the chips. Throws when the API fails.
+ * In the page's language (story 12-06): a tagline comes translated once the shop's page was read in it.
+ */
+export async function getStores(filters: StoresFilters, client: ApiClient = api, locale: Locale = DEFAULT_LOCALE): Promise<PublicStoreList> {
   const { data, response } = await client.GET("/v1/stores", {
     params: {
+      header: { "accept-language": locale },
       query: {
         ...(filters.city && { city: filters.city }),
         ...(filters.condition && { condition: filters.condition }),

@@ -25,7 +25,6 @@
     "lastCopy": "Last copy",
     "offers": {
       "shops": "{count, plural, one {# shop} other {# shops}}",
-      "from": "from {price}",
       "title": "Where to buy it",
       "order": "Cheapest first",
       "marked": "The one you opened",
@@ -897,6 +896,17 @@
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
   },
+  "orderContact": {
+    "readerButton": "Message {shop} on WhatsApp",
+    "readerHint": "Agree on where to deliver, or ask the way.",
+    "readerWait": "You can message the shop on WhatsApp as soon as it accepts the order.",
+    "readerDelivery": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. Shall we agree on a place and time for the delivery?",
+    "readerPickup": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. I’m coming to collect it: how do I find the shop?",
+    "shopButton": "Message {firstName} on WhatsApp",
+    "shopWait": "{firstName}’s number shows once you accept the order.",
+    "shopDelivery": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Where and when should we deliver?",
+    "shopPickup": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Your order is waiting for you at the shop: {pickupAddress}."
+  },
   "contactGuard": {
     "phone": "Remove the phone number: readers order on Binah.",
     "link": "Remove the link: readers order on Binah.",
@@ -913,7 +923,8 @@
     "todo": "To handle",
     "shops": "Bookshops",
     "menu": "Desk, sections",
-    "translation": "Translation"
+    "translation": "Translation",
+    "mobile": "Desk, mobile navigation"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2346,9 +2357,7 @@
       "landmark": "Landmark: {landmark}",
       "address": "Address: {address}",
       "pickupAt": "Pickup: {slot}",
-      "call": "Call · {number}",
-      "whatsapp": "WhatsApp",
-      "phoneLater": "Their number shows once you accept the order."
+      "call": "Call · {number}"
     },
     "money": {
       "title": "The money",
@@ -2478,7 +2487,8 @@
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
-    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready."
+    "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
+    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment."
   },
   "validation": {
     "isNotEmpty": "Required.",
