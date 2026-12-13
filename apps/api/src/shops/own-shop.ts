@@ -1,9 +1,10 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { City } from '../generated/prisma/enums.js';
 
-/** What another module may know of the caller's own approved shop. */
-export type OwnApprovedShop = { id: string; slug: string; name: string };
+/** What another module may know of the caller's own approved shop: its city, for the requests it sees (story 11-01). */
+export type OwnApprovedShop = { id: string; slug: string; name: string; city: City };
 
 /** The caller's own shop, whatever its status: `approved` says whether it is approved now. */
 export type OwnShop = OwnApprovedShop & { approved: boolean };
@@ -37,11 +38,11 @@ export async function ownApprovedShop(
   { lock = 'share', refusal = shopNotApproved }: OwnApprovedShopOptions = {},
 ): Promise<OwnApprovedShop> {
   const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(Prisma.sql`
-    SELECT s."id", s."slug", s."name", s."status"::text AS "status"
+    SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status"
     FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
     ${lock === 'update' ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}`);
   if (!shop || shop.status !== 'APPROVED') throw refusal();
-  return { id: shop.id, slug: shop.slug, name: shop.name };
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city };
 }
 
 /**
@@ -52,7 +53,7 @@ export async function ownApprovedShop(
  */
 export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnShop> {
   const [shop] = await db.$queryRaw<OwnShop[]>(
-    Prisma.sql`SELECT s."id", s."slug", s."name", s."status" = 'APPROVED' AS "approved" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
+    Prisma.sql`SELECT s."id", s."slug", s."name", s."city", s."status" = 'APPROVED' AS "approved" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
   );
   if (!shop) throw shopNotApproved();
   return shop;

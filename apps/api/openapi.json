@@ -1591,6 +1591,239 @@
         ]
       }
     },
+    "/v1/requests": {
+      "post": {
+        "operationId": "ReaderRequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published at once, OPEN for 60 days, seen by the approved shops of its city",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 requests a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/requests/mine": {
+      "get": {
+        "operationId": "ReaderRequestsController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRequestsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/seller/requests": {
+      "get": {
+        "operationId": "SellerRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The open requests of the shop’s city: title, city and date, never the reader",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRequestsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/{id}/answer": {
+      "post": {
+        "operationId": "SellerRequestsController_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "« Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAnswerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_ANSWERED: the shop answered it already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/ideas": {
       "post": {
         "operationId": "IdeasController_send",
@@ -8152,6 +8385,193 @@
       "NoFieldsDto": {
         "type": "object",
         "properties": {}
+      },
+      "CreateRequestDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Le Monde s’effondre",
+            "description": "Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "city"
+        ]
+      },
+      "BookRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "FOUND",
+          "CLOSED"
+        ]
+      },
+      "RequestAnswerDto": {
+        "type": "object",
+        "properties": {
+          "shopName": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 5500
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "shopName",
+          "priceXaf",
+          "answeredAt"
+        ]
+      },
+      "MyRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookRequestStatus"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "answers"
+        ]
+      },
+      "MyRequestsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRequestDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SellerRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answeredByMe": {
+            "type": "boolean",
+            "description": "Whether the caller’s shop answered it already"
+          },
+          "myPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "The price of the caller’s answer, in XAF; null before it answered"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "createdAt",
+          "answeredByMe",
+          "myPriceXaf"
+        ]
+      },
+      "SellerRequestsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The open requests of the shop’s city, newest first, at most 100",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerRequestDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AnswerRequestDto": {
+        "type": "object",
+        "properties": {
+          "priceXaf": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 500000,
+            "example": 5500,
+            "description": "Whole francs CFA"
+          }
+        },
+        "required": [
+          "priceXaf"
+        ]
       },
       "PostIdeaDto": {
         "type": "object",

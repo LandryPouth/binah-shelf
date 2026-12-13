@@ -134,3 +134,6 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+export type MyRequest = components['schemas']['MyRequestDto'];
+export type RequestAnswer = components['schemas']['RequestAnswerDto'];
+export type SellerRequest = components['schemas']['SellerRequestDto'];
