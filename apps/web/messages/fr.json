@@ -38,7 +38,7 @@
       "shopWords": "Le mot de la boutique",
       "edition": "Édition",
       "seeShop": "Voir la boutique",
-      "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez.",
+      "photosNote": "Chaque boutique publie ses propres photos : pour un livre d'occasion, elles montrent l'exemplaire que vous recevrez. La couverture de l'édition, quand une boutique l'ajoute, montre le livre, pas l'exemplaire.",
       "seeOffers": "Voir les offres",
       "seeOffer": "Voir l’offre",
       "keep": "Garder l’exemplaire de {shop}, {condition}, {price}",
@@ -111,6 +111,18 @@
         "WITHIN_48H": "Sous 48 h",
         "THREE_TO_FOUR_DAYS": "3 à 4 jours"
       }
+    },
+    "coverAlt": "Couverture de « {title} »",
+    "cover": {
+      "alt": "Couverture de « {title} »",
+      "credit": "Couverture : Open Library",
+      "remove": "Retirer cette couverture",
+      "removeTitle": "Retirer cette couverture ?",
+      "removeDescription": "Elle ne sera plus affichée ni recherchée de nouveau. Les exemplaires qui n'avaient qu'elle montrent la couverture dessinée.",
+      "removeCancel": "Garder",
+      "removeConfirm": "Retirer",
+      "removed": "Couverture retirée.",
+      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
     }
   },
   "nav": {
@@ -172,7 +184,9 @@
     "shops": "Boutiques",
     "menu": "Guichet, rubriques",
     "translation": "Traduction",
-    "mobile": "Guichet, navigation mobile"
+    "mobile": "Guichet, navigation mobile",
+    "ideas": "Idées",
+    "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}"
   },
   "footer": {
     "label": "Pied de page",
@@ -233,11 +247,6 @@
       "label": "À venir",
       "title": "Les libraires",
       "description": "Ici : les librairies partenaires, leur quartier et leurs livres."
-    },
-    "help": {
-      "label": "À venir",
-      "title": "L’aide arrive bientôt.",
-      "description": "Ici : les réponses sur les commandes, la remise par code et les litiges."
     },
     "sellerOrders": {
       "label": "À venir",
@@ -339,7 +348,8 @@
       "soldOut": "Plus en stock",
       "unavailable": "Plus disponible",
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
-      "from": "dès"
+      "from": "dès",
+      "coverAlt": "Couverture de « {title} »"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -1561,7 +1571,8 @@
       "noPrice": "Prix à fixer",
       "receive": "Vous recevrez",
       "commission": "Commission · {rate} %",
-      "note": "Prélevée seulement quand le lecteur a donné son code."
+      "note": "Prélevée seulement quand le lecteur a donné son code.",
+      "cover": "Couverture de l'édition"
     },
     "errors": {
       "conditionMissing": "Choisissez l'état de l'exemplaire.",
@@ -1573,11 +1584,12 @@
       "priceHigh": "500 000 F au plus.",
       "refLong": "40 caractères au plus.",
       "refHidden": "Cette référence contient un caractère invisible : retapez-la.",
-      "photoMissing": "Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.",
+      "photoMissing": "Ajoutez au moins une photo de votre exemplaire.",
       "photoGone": "Une photo n'est plus disponible : retirez-la et ajoutez-la de nouveau.",
       "photosBusy": "Attendez la fin de l'envoi des photos.",
       "photosFailed": "Une photo n'a pas été envoyée : réessayez-la ou retirez-la.",
-      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard."
+      "photosUnavailable": "Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard.",
+      "picturesWithCover": "6 photos au plus, couverture comprise."
     },
     "formErrors": {
       "notApproved": "Votre boutique n'est pas validée pour l'instant : vous ne pouvez pas mettre de livre en vente.",
@@ -1624,6 +1636,18 @@
       "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
       "notApproved": "Votre boutique n'est pas validée pour l'instant."
+    },
+    "cover": {
+      "title": "Couverture de l'édition",
+      "use": "Utiliser cette couverture",
+      "alt": "Couverture de l'édition trouvée pour cet ISBN",
+      "looking": "Recherche de la couverture de l'édition…",
+      "unknown": "La couverture de l'édition n'a pas pu être cherchée pour l'instant.",
+      "retry": "Réessayer",
+      "counts": "Elle compte pour une des 6 photos.",
+      "addOwn": "Ajoutez des photos de votre exemplaire",
+      "add": "Ajouter une photo",
+      "full": "{max} photos au plus, couverture comprise."
     }
   },
   "myBooks": {
@@ -2388,7 +2412,8 @@
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
-    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant."
+    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
+    "IDEA_NOT_FOUND": "Cette idée est introuvable."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -2420,7 +2445,8 @@
     "closesAfterOpens": "L’heure de fermeture vient après l’ouverture, avant minuit.",
     "pauseDates": "Vérifiez les dates de la pause : elle commence aujourd’hui ou plus tard, finit après son début et dure 60 jours au plus.",
     "districtOnce": "Un quartier ne peut avoir qu’un tarif.",
-    "invalid": "Valeur invalide."
+    "invalid": "Valeur invalide.",
+    "picturesWithCover": "{max, number} photos au plus, couverture comprise."
   },
   "translation": {
     "label": "Traduit automatiquement",
@@ -2621,6 +2647,159 @@
       "title": "Votre boutique n’est pas encore validée.",
       "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
       "action": "Voir ma demande d’ouverture"
+    }
+  },
+  "help": {
+    "eyebrow": "Aide & questions",
+    "title": "On vous répond,<br></br>sans détour.",
+    "topicsLabel": "Thèmes de l’aide",
+    "topics": {
+      "order": {
+        "title": "Commander",
+        "hint": "Panier, une boutique, frais"
+      },
+      "pay": {
+        "title": "Payer",
+        "hint": "Paiement mobile, bientôt"
+      },
+      "receive": {
+        "title": "Recevoir",
+        "hint": "Livraison, retrait, code"
+      },
+      "problem": {
+        "title": "Un souci ?",
+        "hint": "Litige, remboursement"
+      }
+    },
+    "faq": {
+      "title": "Les questions qu’on nous pose le plus",
+      "items": {
+        "oneShop": {
+          "q": "Pourquoi je ne peux commander que dans une seule boutique à la fois ?",
+          "a": "Chaque libraire prépare et remet son propre colis. Un panier par boutique, c’est un seul colis et des frais clairs. Pour un livre d’une autre boutique, terminez la première commande ou gardez le livre sur votre étagère."
+        },
+        "reserved": {
+          "q": "Mes livres sont-ils réservés pendant que je commande ?",
+          "a": "Oui : quand vous passez la commande, ses livres sont réservés pour vous 15 minutes. Passé ce délai sans paiement, ils redeviennent disponibles pour les autres lecteurs."
+        },
+        "conditions": {
+          "q": "Que veulent dire « Comme neuf », « Très bon état », « Bon état » ?",
+          "a": "La boutique choisit l’état de chaque exemplaire et décrit ses défauts. Neuf : jamais lu. Comme neuf : à peine lu. Très bon état : lu avec soin. Bon état : traces d’usage. Acceptable : lisible, défauts visibles."
+        },
+        "pay": {
+          "q": "Comment payer ma commande ?",
+          "a": "Bientôt : le paiement par Orange Money et MTN MoMo arrive dans l’application. Un paiement n’est confirmé que par l’opérateur, jamais par l’application seule."
+        },
+        "delivery": {
+          "q": "Combien coûte la livraison ?",
+          "a": "Chaque boutique livre elle-même et fixe à l’avance ses frais pour chaque quartier. Vous pouvez aussi retirer vos livres à la boutique. Binah Shelf ne prend aucune commission sur la livraison."
+        },
+        "code": {
+          "q": "À quoi sert le code à 4 chiffres ?",
+          "a": "Bientôt : à la remise, vous donnerez un code à 4 chiffres au livreur ou au libraire, seulement après avoir vérifié vos livres. Il prouve que vous les avez reçus ; la boutique ne le voit jamais avant."
+        },
+        "problem": {
+          "q": "Le livre reçu ne correspond pas. Que faire ?",
+          "a": "Bientôt : vous pourrez signaler un problème depuis le suivi de votre commande. En attendant, écrivez-nous sur WhatsApp : l’équipe regarde avec vous et avec la boutique."
+        },
+        "notFound": {
+          "q": "Je ne trouve pas un livre. Que faire ?",
+          "a": "Cherchez par titre, auteur ou ISBN, en français ou en anglais. Gardez sur votre étagère les exemplaires qui vous plaisent : vous les retrouvez d’un coup d’œil."
+        }
+      }
+    },
+    "reach": {
+      "title": "Toujours bloqué ?",
+      "whatsapp": {
+        "title": "WhatsApp",
+        "action": "Écrire sur WhatsApp",
+        "actionNamed": "Écrire à l’équipe sur WhatsApp, {phone}"
+      },
+      "call": {
+        "title": "Appel",
+        "hint": "Pour une remise en cours, le livreur devant vous",
+        "action": "Appeler",
+        "actionNamed": "Appeler l’équipe, {phone}"
+      },
+      "hours": "{from} h – {to} h, 7 j / 7",
+      "missing": "Contact bientôt disponible",
+      "sellers": {
+        "title": "Libraires",
+        "hint": "Commission, stock, validation",
+        "action": "Aide vendeur"
+      }
+    },
+    "sellers": {
+      "title": "Libraires",
+      "lead": "Commission, stock et validation de votre boutique.",
+      "items": {
+        "commission": {
+          "q": "Quelle commission prend Binah Shelf ?",
+          "a": "10 % du prix des livres, jamais sur la livraison. Le taux est copié sur la commande au moment du paiement et ne change plus ensuite."
+        },
+        "stock": {
+          "q": "Qui gère mon stock ?",
+          "a": "Vous. Chaque exemplaire a sa quantité, qui ne descend jamais sous zéro ; une commande en cours réserve ses livres pendant 15 minutes."
+        },
+        "review": {
+          "q": "Comment ma boutique est-elle validée ?",
+          "a": "L’équipe vérifie votre demande au guichet : présentation complète et numéro WhatsApp vérifié. Une fois la boutique validée, vos livres sont en ligne dès que vous les publiez."
+        }
+      }
+    }
+  },
+  "ideas": {
+    "title": "Une idée ?",
+    "lead": "Deux lignes suffisent. L’équipe lit chaque idée.",
+    "label": "Votre idée",
+    "placeholder": "Ce qui vous manque, ce qu’on pourrait mieux faire…",
+    "left": "{count, plural, one {# caractère restant} other {# caractères restants}}",
+    "min": "Au moins {count} caractères.",
+    "send": "Envoyer",
+    "sent": "Merci, l’équipe la lira.",
+    "errors": {
+      "IDEA_LIMIT": "Vous avez déjà envoyé 5 idées aujourd’hui. Revenez demain.",
+      "invalid": "Votre idée doit faire entre 10 et 1 000 caractères.",
+      "failed": "L’envoi n’a pas abouti. Réessayez dans un instant."
+    }
+  },
+  "adminIdeas": {
+    "eyebrow": "Guichet",
+    "title": "Idées",
+    "lead": "Ce que lecteurs et libraires proposent. Rien à répondre : marquez-les lues.",
+    "unread": "{count, plural, =0 {Tout est lu.} one {# idée à lire} other {# idées à lire}}",
+    "list": "Idées reçues",
+    "kind": "Idée",
+    "read": "Lue",
+    "byline": "{name} · {role} · {ago}",
+    "deleted": "Compte supprimé",
+    "roles": {
+      "READER": "lecteur",
+      "SELLER": "libraire",
+      "ADMIN": "équipe"
+    },
+    "languages": {
+      "fr": "en français",
+      "en": "en anglais"
+    },
+    "page": "Envoyée depuis {page}",
+    "ago": {
+      "now": "à l’instant",
+      "minutes": "il y a {count} min",
+      "hours": "il y a {count} h",
+      "days": "il y a {count} j"
+    },
+    "markRead": "Marquer lue",
+    "markReadNamed": "Marquer lue l’idée « {text} »",
+    "readToast": "Idée marquée lue.",
+    "errors": {
+      "failed": "Le guichet ne répond pas. Réessayez dans un instant.",
+      "IDEA_NOT_FOUND": "Cette idée est introuvable."
+    },
+    "empty": {
+      "label": "Idées",
+      "title": "Pas encore d’idée.",
+      "description": "Les idées envoyées depuis la page Aide arrivent ici."
     }
   }
 }

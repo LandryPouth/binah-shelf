@@ -78,3 +78,4 @@ export {
 } from './format.ts';
 export { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";
+export { IDEA_RULES, ideaTextFits, tidyIdeaText } from './ideas.ts';

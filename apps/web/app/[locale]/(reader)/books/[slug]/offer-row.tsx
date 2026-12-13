@@ -78,7 +78,10 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
   const shop = offer.store.name;
   const condition = t(`conditions.${offer.condition}`);
   const alt = t("photoAlt", { shop });
+  // The last picture is the edition's cover its seller kept (story 15-01, review P2-4): named as the book's cover, never as the copy's photo.
+  const coverAlt = offer.coverIncluded ? t("coverAlt", { title }) : undefined;
   const main = offer.photos[0];
+  const mainAlt = coverAlt && offer.photos.length === 1 ? coverAlt : alt;
   const last = lastCopy;
   const priced = { condition, price: format.price(offer.priceXaf) };
 
@@ -108,7 +111,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
         className={cn("block self-start rounded-tile desktop:cursor-zoom-in", focusRing)}
       >
         <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
-          <BookCover title={title} author={author} photo={main ? { src: main, alt } : undefined} className={main ? "w-full" : "w-[70%]"} />
+          <BookCover title={title} author={author} photo={main ? { src: main, alt: mainAlt } : undefined} className={main ? "w-full" : "w-[70%]"} />
         </span>
       </Button>
 
@@ -232,11 +235,11 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
       >
         <div data-slot="offer-copy">
           <div className="hidden desktop:block">
-            {open ? <CopyStand key={open.photo} title={title} author={author} photos={offer.photos} alt={alt} initial={open.photo} /> : null}
+            {open ? <CopyStand key={open.photo} title={title} author={author} photos={offer.photos} alt={alt} coverAlt={coverAlt} initial={open.photo} /> : null}
           </div>
           <div className="desktop:hidden">
             {offer.photos.length ? (
-              <CopyPhotoList photos={offer.photos} alt={alt} />
+              <CopyPhotoList photos={offer.photos} alt={alt} coverAlt={coverAlt} />
             ) : (
               <div className="mb-4 flex w-[96px] justify-center">
                 <BookCover title={title} author={author} className="w-full" />
