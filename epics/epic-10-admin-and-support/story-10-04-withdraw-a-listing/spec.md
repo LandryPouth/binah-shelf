@@ -33,6 +33,12 @@ When a copy misleads buyers (another copy's photos, « comme neuf » for a damag
 
 Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decision 6 confirmed: a withdrawn copy can be neither republished nor edited by its seller; only the owner restores it.
 
+### Update 13/12/2026
+
+- Seller writes on a `REMOVED` copy include the single studio of 15-06 (create/edit, draft autosave, publish): opening it on a removed copy shows « Retiré par Binah Shelf » with the reason and saves nothing (409 `LISTING_REMOVED`).
+- A draft of 15-06 (`ListingDraft`) on a copy that gets removed is kept but cannot be published.
+- Withdrawing a whole book's title or cover is epic 15's « Retirer ce titre / cette couverture », not this screen.
+
 ## Acceptance Criteria
 
 - [ ] Given Feuillets' published copy of « Ville cruelle », when the owner removes it with « photos d'un autre exemplaire », then its status is `REMOVED`, one `LISTING_REMOVED` line holds the reason and the previous status, and search, the book page and Feuillets' storefront no longer show it. Feuillets' other copies still show.
@@ -41,6 +47,7 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 - [ ] Given a copy with an active 15-min hold, when it is removed, then the hold stays active and its quantity and held count are unchanged.
 - [ ] Given remove sent twice, then one change and one line. Given a reader or a seller, when they call the admin listing routes, then 403.
 - [ ] Given « Catalogue » at 390 px and 1440 px, when the owner searches « ville » and removes a copy, then rows, the reason drawer (phone) or dialog (desktop) and the toast match the guichet.
+- [ ] Given a removed copy with an open draft in the studio (15-06), when its seller saves or publishes the draft, then 409 `LISTING_REMOVED` and the copy stays removed.
 
 ## Edge Cases
 

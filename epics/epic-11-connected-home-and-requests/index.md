@@ -195,7 +195,7 @@ Answered by the owner, Landry Pouth, on 11/12/2026 (Claude Code, questions epic 
 - **2 Where messages go**: recommendation (a number verified with the code, consent per kind). Owner's addition: the verification code goes out on **WhatsApp first**, through the simulated adapter until the Meta account exists. This is already how epic 03's `PhoneCodeSender` works (`WhatsAppCloudCodeSender`, or `DevPhoneCodeSender` in development), so `phone-verification` keeps its code; 11-03 reuses that step and adds no SMS channel. SMS alongside WhatsApp comes after the proof of concept (no-go kept).
 - **3 Production without the account**: recommendation. Notifications are recorded « WhatsApp non configuré » with a warning in the log. Note: epic 03's code sender already refuses to start in production without its three variables, and it keeps that rule; the skip applies to a missing notification template or sender configuration.
 - **4 « Vos goûts »**: recommendation (7 rayons, « En anglais », « Livres d'occasion »). Owner's additions:
-  - the app is bilingual: every new text of this epic exists in French and English (`apps/web/messages/fr.json` and `en.json`; 11-01 creates `en.json` with this epic's keys if it does not exist yet);
+  - the app is bilingual: every new text of this epic exists in French and English (`apps/web/messages/fr.json` and `en.json`, both present since epic 12);
   - the connected home (11-07) follows the **bento style of the mockup** (boards Accueil-connecte*), as an explicit acceptance criterion.
 - **5 What feeds the suggestions**: **both**. Tastes, shelf and orders, **plus** a record of the books a signed-in reader opens (`ProductView`, 11-07; kept 90 days then purged; never shown to shops; deleted with the account). Owner's addition: a copy's photos include a photo of its **table of contents**, asked for but optional (« si possible »: comics, picture books and books without one go through without it), in the add-book form (11-05).
 - **6 « Près de vous »**: recommendation, « Dans votre ville ».
@@ -241,8 +241,23 @@ Defaults taken without a question (recorded in the stories' `## Decisions`):
 
 - **No in-app chat** (owner, Trello GkguzaAw): once the shop has accepted an order, a WhatsApp button opens a chat between reader and shop with a message carrying the order's ref; before, contact details stay blocked (14-02's guard for texts, a status rule for numbers). WhatsApp stays the main channel. Story 11-08.
 
+## Revision 13/12/2026
+
+Re-read against what landed since 11/12: epic 12 (bilingual), epic 14 (contact guard, per-account limits, cron lock, Sentry), story 07-08 (two handover modes) and 12-08 (order facts as data), and story 11-08 (WhatsApp unlocked at confirmation, closing now). The epic's intent, decisions 1–8 and Boundaries are unchanged. Binding on every story still planned (11-01 to 11-07):
+
+- **Bilingual.** `en.json` exists (epic 12): no story creates it. Every page is locale-prefixed (`/fr/requests`, `/en/requests`, `/fr/seller/requests`, `/fr/dev/whatsapp`). Every text is a key in `fr.json` and `en.json`; the API returns codes only (12-02); the 12-07 checks stay green.
+- **WhatsApp in the recipient's language.** Each message kind has one Meta template **per language**; `notify()` picks the recipient's `User.locale` (12-01), French when unset. The dev sender's terminal line shows the language. The human to-do for Meta templates now reads « one template per kind, in French and English ».
+- **Contact guard (14-02) on public reader text.** A request's title, author and details are public (the list is anonymous) and go through the 14-02 guard (`common/text-guard`, the `@PlainText` decorator): links, emails and phone numbers are refused with the guard's codes, years and tome numbers allowed. A shop's answer has no free text (price, condition, availability), so nothing to guard there.
+- **Per-account limits (14-03).** The caps of decision 7 (10 open requests per reader) stay a business rule checked in the transaction; on top, the write routes count through `PER_USER_LIMITS` (new names `perUserRequest`, `perUserRequestAnswer`, `perUserSupport`, each with its variable), never a home-made counter.
+- **Cron lock (14-04).** Every scheduled job of the epic (11-04's 60-day expiry and found sweep, 11-06's price-drop/back-in-stock sweep, 11-07's `ProductView` purge) runs under `common/cron-lock` and is listed in `cron-lock-coverage.spec.ts`.
+- **Errors (14-01).** A failed WhatsApp send is a `FAILED · PROVIDER_ERROR` outbox row and a Sentry breadcrumb, never an exception that reaches the user; no phone number or message parameter is ever sent to Sentry.
+- **Two handover modes (07-08) and order facts as data (12-08).** 11-07's « En route » tile shows « Livraison » or « Retrait à la boutique » only, with the delay read from the order's handover facts in the reader's language (12-08), never `carrier`, a carrier name or `SELLER_PARTNER_DELIVERY`.
+- **Photos (epic 15).** Epic 15 sets the rule « 1 to 6 images per copy, a kept online cover counting as one ». 11-05's optional table-of-contents photo is one of those 6, never a 7th. 11-05 prefills today's sell form; 15-06 (single studio, runs after this epic) must keep that prefill (recorded in 15-06's spec when epic 15's plan lands).
+- Assumption (owner absent 13/12): a reader's request details are shown as typed, never machine-translated — they are mostly a title, an ISBN or an edition, and titles are never translated (plan question 3).
+- **Admin minimal.** Unchanged and confirmed: requests go live at once, the owner only hides one after the fact; a shop's « Signaler » on a request lands in 10-05's queue once epic 10 exists, before that in the existing callback pattern (decision 7).
+
 ## Readiness
 
-ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026; story 11-08 added and ready on 12/12/2026 (owner's decision, no open question).
+ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026; story 11-08 added and ready on 12/12/2026 (owner's decision, no open question); revised 13/12/2026 (see Revision).
 
 Order: the owner wants epic 11 before epic 10. Story 11-01 runs first; it needs nothing from epic 07, so it runs in parallel with it.
