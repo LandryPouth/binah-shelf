@@ -74,3 +74,22 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction. It drops `RequestSupport` and the added columns, and deletes the migration's `_prisma_migrations` row. Request photos left in Cloudinary are removed by the daily photo cleanup once unreferenced.
+
+## Review findings
+
+### Round 1 — FAIL (full story diff; 2 P1)
+- [ ] P1 apps/api/prisma/rollbacks/20261213200000_reader_requests.down.sql:11-14 — the UPDATE FOUND→OPEN runs before dropping `BookRequest_found_facts`: rollback aborts on any DB with a FOUND request — fix: drop the constraint first; add a FOUND row to the rollback test.
+- [ ] P1 apps/api/src/requests/reader-requests.service.ts:65-72 — the 10-open cap is bypassed by concurrent posts (`lockActiveAccount` is FOR SHARE) — fix: per-reader advisory xact lock (or FOR UPDATE on User) before the count; test: 9 open, 3 parallel posts → one 201, two 409, 10 rows.
+- [ ] P2 rollback:31-35 — rebuilds NotificationKind with a hard-coded list (breaks once 11-06 / epic 09 add kinds) — fix: `ADD VALUE IF NOT EXISTS` in the migration; rollback only deletes REQUEST_FOUND rows and leaves the label (commented); test checks rows, not the label list.
+- [ ] P2 request-sweeps.service.ts:13-14,65-70 — found sweep re-reads the same 500 oldest, request 501+ never checked — fix: select only requests with a fitting in-stock offer in SQL (or a rotating cursor); test 501 non-fitting + 1 fitting.
+- [ ] P2 spec Requirements — the request cover photo was dropped — fix: build it as plan.md prescribes (`PhotoUploads.forRequest` in listings/public), one photo per request, no real Cloudinary in tests.
+- [ ] P3 request-sweeps.service.ts:109-116 — double error report — fix: report once.
+- [ ] P3 request-sweeps.service.ts:105-106 — « chez 2 boutiques : 3 000 F » without « dès » — fix: « dès » form.
+- [ ] P3 reader-requests.service.ts:146-153 — unsupport refused after found/closed; `/mine` lacks supported requests — fix: document, and return supported requests per spec.
+- [ ] P3 11-01 answerMessage — a queued REQUEST_ANSWERED still goes out after a hide — fix: null when hidden.
+- [ ] P3 requests/public/index.ts — RequestSweeps exported only for tests — fix: get it from the app in the test.
+- [ ] P3 « Les plus demandés » keyset on a changing supportCount — fix: comment it.
+- [ ] P3 requests-board.tsx:55 — ownIds capped at 100 / stale state after refresh — fix.
+- [ ] P3 requests-board.tsx:121 — a failed « Voir la suite » hides loaded rows — fix: keep the list, error under it.
+- [ ] P3 schema.prisma — unrelated reflow — fix: revert the alignment churn.
+- [ ] P3 tasks.md — Validation boxes out of step — fix.
