@@ -23,7 +23,7 @@ test("the admin approves a pending shop and its page goes public", async ({ page
   expect(before.status()).toBe(404);
 
   await page.goto(`/${locale}/admin`);
-  await page.getByText(name).first().click();
+  await page.getByRole("button", { name: message(locale, "adminDesk.row.verifyNamed", { name }) }).click();
   await page.getByRole("button", { name: message(locale, "adminDesk.decide.approve") }).filter({ visible: true }).first().click();
   // The confirmation (« Valider … ? »), a drawer on the phone and a dialog on the desktop.
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: message(locale, "adminDesk.decide.approve") }).click();

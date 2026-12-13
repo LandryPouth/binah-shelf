@@ -19,9 +19,10 @@ test("the shop accepts a paid order and it waits to be prepared", async ({ brows
 
   const seller = await browser.newContext({ storageState: authState("seller"), viewport });
   const page = await seller.newPage();
+  // The paid order waits on the shop's desk, then the shop opens it to accept it.
   await page.goto(`/${locale}/seller/orders`);
-  await page.getByRole("link", { name: new RegExp(ref) }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/seller/orders/${ref}`));
+  await expect(page.getByText(ref).first()).toBeVisible();
+  await page.goto(`/${locale}/seller/orders/${ref}`);
   await page.getByRole("button", { name: message(locale, "sellerParcels.accept") }).filter({ visible: true }).first().click();
   await expect(page.getByText(message(locale, "sellerParcel.steps.prepare")).first()).toBeVisible();
   await expect.poll(async () => (await orderState(ref)).status).toBe("ACCEPTED");

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { withE2eDb } from "./db-sql";
 import { API_DIR, assertE2eDatabase } from "./e2e-env";
-import { BOOK } from "./test-data";
+import { BOOK, urls } from "./test-data";
 
 export type Locale = "fr" | "en";
 
@@ -43,6 +43,11 @@ export function messagePattern(locale: Locale, key: string): RegExp {
 export async function placePickupOrder(page: Page, locale: Locale): Promise<string> {
   const m = (key: string, values?: Record<string, string>) => message(locale, key, values);
 
+  // A cart holds one shop's books and the reader's cart lives on the server: start from an empty one,
+  // so an earlier journey's book does not change what « Ajouter au panier » does.
+  const emptied = await page.request.delete("/api/v1/cart", { headers: { Origin: urls.web } });
+  expect(emptied.ok()).toBe(true);
+
   await page.goto(`/${locale}/search?q=${encodeURIComponent(BOOK.title)}`);
   await page.getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/books/${BOOK.slug}`));
@@ -50,9 +55,14 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
   await page.getByRole("button", { name: new RegExp(`^${escape(m("cart.add"))}`) }).first().click();
   await expect(page.getByText(m("cart.added"))).toBeVisible();
 
-  await page.goto(`/${locale}/cart`);
+  // The add refreshes the page's data; a navigation started meanwhile can be aborted (ERR_ABORTED).
+  await expect(async () => {
+    await page.goto(`/${locale}/cart`);
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByText(BOOK.title).first()).toBeVisible();
-  await page.getByRole("link", { name: m("cart.barOrder") }).or(page.getByRole("button", { name: m("cart.barOrder") })).first().click();
+  // « Passer la commande » in the summary; the phone's bottom bar says « Commander ».
+  const order = new RegExp(`^(${escape(m("cart.order"))}|${escape(m("cart.barOrder"))})$`);
+  await page.getByRole("link", { name: order }).or(page.getByRole("button", { name: order })).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/checkout`));
 
   const pickup = m("checkout.modes.CUSTOMER_PICKUP");
@@ -76,7 +86,7 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
 }
 
 async function fillPickup(page: Page, locale: Locale): Promise<void> {
-  await page.getByRole("group", { name: message(locale, "checkout.fields.slots") }).getByRole("radio").first().click();
+  await page.getByRole("radiogroup", { name: message(locale, "checkout.fields.slots") }).getByRole("radio").first().click();
   await page.getByRole("textbox", { name: message(locale, "checkout.fields.name") }).fill("Lectrice E2E");
   await page.getByRole("textbox", { name: message(locale, "checkout.fields.pickupPhone") }).fill("+237 6 90 00 00 01");
 }

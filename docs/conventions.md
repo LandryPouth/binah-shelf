@@ -124,6 +124,8 @@ pnpm run test                                   # includes the e2e fixtures' uni
 heavy pnpm --filter @binah/e2e-tests test:e2e
 # Free ports when the defaults (API 8187, web 3187) are taken:
 E2E_API_PORT=8287 E2E_WEB_PORT=3287 heavy pnpm --filter @binah/e2e-tests test:e2e
+# local only, when Playwright's own Chromium build is not installed: use one already on the machine
+E2E_CHROMIUM=/path/to/chrome-headless-shell heavy pnpm --filter @binah/e2e-tests test:e2e
 ```
 
 In CI the journeys run every night at 03:00 UTC and on demand (`.github/workflows/e2e.yml`,

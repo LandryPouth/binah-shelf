@@ -28,6 +28,8 @@ export default defineConfig({
   globalSetup: "./fixtures/global-setup.ts",
   use: {
     baseURL: urls.web,
+    // Optional, local only: a Chromium already on the machine instead of Playwright's own build.
+    ...(process.env.E2E_CHROMIUM ? { launchOptions: { executablePath: process.env.E2E_CHROMIUM } } : {}),
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
