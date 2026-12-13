@@ -257,6 +257,10 @@ Re-read against what landed since 11/12: epic 12 (bilingual), epic 14 (contact g
 - **Order (owner, 12–13/12).** 11-08 first (closing now), then epic 15, then 11-01 to 11-07, then epic 10. 11-07 no longer waits for epic 07 (landed).
 - **Admin minimal.** Unchanged and confirmed: requests go live at once, the owner only hides one after the fact; a shop's « Signaler » on a request lands in 10-05's queue once epic 10 exists, before that in the existing callback pattern (decision 7).
 
+## Follow-ups
+
+- (story 11-04) The request's cover photo (« Une photo de la couverture ? ») is not built: it needs a reader upload seam in `listings/public`, its moderation and its clean-up with the request. Owner absent 13/12: deferred to its own story.
+
 ## Readiness
 
 ready — owner decisions 1–8 answered and Boundaries approved on 11/12/2026; story 11-08 added and ready on 12/12/2026 (owner's decision, no open question); revised 13/12/2026 (see Revision).
