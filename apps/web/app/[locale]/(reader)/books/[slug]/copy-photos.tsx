@@ -14,13 +14,15 @@ import { type ReactNode, useState } from "react";
  * computer, story 04-09): one shown large, with « 1/3 » and, on a computer, the row of its
  * photos in order (« Photos de l'exemplaire ») to show another: plain buttons in a labelled
  * fieldset, the shown one `aria-pressed` (a tablist would promise arrow keys and a tab panel).
- * Without photo, the generated cover. `children`: what sits on the stand.
+ * Without photo, the generated cover. `children`: what sits on the stand. `coverAlt`: the last
+ * picture is the edition's cover its seller kept (story 15-01), named so rather than as a photo.
  */
 export function CopyStand({
   title,
   author,
   photos,
   alt,
+  coverAlt,
   initial = 0,
   children,
 }: {
@@ -28,13 +30,16 @@ export function CopyStand({
   author: string;
   photos: string[];
   alt: string;
+  coverAlt?: string;
   /** The photo shown first (a thumbnail tapped on an offer's row). */
   initial?: number;
   children?: ReactNode;
 }) {
   const t = useTranslations("book.copyPhotos");
   const [shown, setShown] = useState(initial);
-  const current = photos[Math.min(shown, photos.length - 1)];
+  const shownIndex = Math.min(shown, photos.length - 1);
+  const current = photos[shownIndex];
+  const currentAlt = coverAlt && shownIndex === photos.length - 1 ? coverAlt : alt;
   return (
     <>
       <div
@@ -42,7 +47,7 @@ export function CopyStand({
         className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-tile bg-mist desktop:aspect-[3/4] desktop:rounded-sheet"
       >
         {children}
-        <BookCover title={title} author={author} photo={current ? { src: current, alt } : undefined} className="w-[40%] desktop:w-[58%]" />
+        <BookCover title={title} author={author} photo={current ? { src: current, alt: currentAlt } : undefined} className="w-[40%] desktop:w-[58%]" />
         {photos.length > 1 ? (
           <span data-slot="photo-count" className="absolute right-4 bottom-4 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark">
             {t("count", { n: shown + 1, total: photos.length })}
@@ -73,7 +78,7 @@ export function CopyStand({
 }
 
 /** « L'exemplaire » on a phone (its drawer): the copy's photos in order, the main one first. */
-export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }) {
+export function CopyPhotoList({ photos, alt, coverAlt }: { photos: string[]; alt: string; coverAlt?: string }) {
   const t = useTranslations("book.copyPhotos");
   if (photos.length === 0) return null;
   return (
@@ -85,7 +90,7 @@ export function CopyPhotoList({ photos, alt }: { photos: string[]; alt: string }
             {/* oxlint-disable-next-line nextjs/no-img-element */}
             <img
               src={photo}
-              alt={`${alt} (${t("count", { n: index + 1, total: photos.length })})`}
+              alt={`${coverAlt && index === photos.length - 1 ? coverAlt : alt} (${t("count", { n: index + 1, total: photos.length })})`}
               loading="lazy"
               referrerPolicy="no-referrer"
               className="aspect-[3/4] w-full rounded-tile bg-mist object-cover"

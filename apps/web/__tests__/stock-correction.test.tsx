@@ -38,6 +38,7 @@ function listing(title: string, quantity: number, extra: Partial<MyListing> = {}
     deletable: false,
     book: { slug: `livre-${n}`, title, author: "Gaël Faye", language: "fr", rayon: "ROMANS" },
     edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Grasset", format: "BROCHE", publishedYear: 2016, isbn: null, pages: 220 },
+    useEditionCover: false,
     photos: [],
     ...extra,
   };

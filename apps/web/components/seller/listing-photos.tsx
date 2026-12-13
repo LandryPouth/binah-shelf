@@ -6,7 +6,7 @@ import { Input } from "@binah/ui/components/input";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { discardPhoto, PHOTO_ACCEPT, type PhotoError, uploadPhoto } from "@/lib/photo-upload";
 
 /**
@@ -51,6 +51,8 @@ const roundButton = cn(
  * « on l'a éclaircie automatiquement » are not said: nothing does it (decided by the human on 02/12/2026).
  * In the edit view (story 04-06) it starts from the copy's photos (`initial`); one removed there
  * is discarded by the save, not at once.
+ * Story 15-01: the edition's cover (`cover.box`) comes first when one was found; kept
+ * (`cover.kept`), it is one of the 6 pictures, so 5 photos at most, and « Ajouter une photo » stops there.
  */
 export function ListingPhotos({
   id,
@@ -59,6 +61,7 @@ export function ListingPhotos({
   error,
   attempt,
   initial = [],
+  cover,
 }: {
   id: string;
   available: boolean;
@@ -67,12 +70,16 @@ export function ListingPhotos({
   attempt: number;
   /** The copy's photos in order (`MyListing.photos`). */
   initial?: Array<{ id: string; url: string }>;
+  /** The edition's cover box (story 15-01): `shown` when a cover was found, `kept` when the seller keeps it. */
+  cover?: { box: ReactNode; shown: boolean; kept: boolean };
 }) {
   const t = useTranslations("listingPhotos");
   const [items, setItems] = useState<Item[]>(() =>
     initial.map((photo) => ({ key: photo.id, preview: photo.url, attached: true, status: "ready", progress: 1, uploadId: photo.id })),
   );
   const [full, setFull] = useState(false);
+  // The kept cover is one of the pictures (story 15-01): one photo fewer.
+  const max = PHOTO_RULES.max - (cover?.kept ? 1 : 0);
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
   const live = useRef<Item[]>([]);
@@ -116,7 +123,7 @@ export function ListingPhotos({
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    const room = PHOTO_RULES.max - items.length;
+    const room = max - items.length;
     setFull(files.length > room);
     const added = files.slice(0, Math.max(room, 0)).map<Item>((file) => ({
       key: crypto.randomUUID(),
@@ -150,14 +157,17 @@ export function ListingPhotos({
   };
 
   const slotName = (index: number) => (index < GUIDES ? t(`guides.${index as 0 | 1 | 2 | 3}`) : t("extra", { n: index + 1 }));
-  const empties = Math.min(PHOTO_RULES.max, Math.max(GUIDES, items.length + 1)) - items.length;
+  const empties = Math.max(Math.min(max, Math.max(GUIDES, items.length + 1)) - items.length, 0);
+  const atCoverLimit = Boolean(cover?.kept) && items.length >= max;
   const errorId = `${id}-photos-error`;
 
   return (
     <div className="mt-2.5">
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
+      {cover?.box}
       {available ? (
         <>
+          {cover?.shown ? <p className="mt-5 font-sans text-[15px] font-semibold text-ink">{t("cover.addOwn")}</p> : null}
           <Input
             ref={input}
             id={`${id}-input`}
@@ -252,9 +262,30 @@ export function ListingPhotos({
                 </li>
               );
             })}
+            {/* At the limit with the cover kept (story 15-01): « Ajouter une photo » stays, disabled, and the line below says why. */}
+            {atCoverLimit ? (
+              <li className="aspect-[3/4]">
+                <Button
+                  variant="bare"
+                  type="button"
+                  disabled
+                  aria-describedby={`${id}-cover-full`}
+                  className="flex size-full flex-col items-center justify-center gap-1.5 rounded-tile bg-mist text-[13.5px] text-muted opacity-60 ring-[1.5px] ring-line ring-inset"
+                >
+                  <span aria-hidden="true" className="text-[30px] leading-none">
+                    +
+                  </span>
+                  {t("cover.add")}
+                </Button>
+              </li>
+            ) : null}
           </ol>
-          {full ? (
-            <output className="mt-3 block text-[13px] text-ink-2">{t("full", { max: PHOTO_RULES.max })}</output>
+          {atCoverLimit ? (
+            <output id={`${id}-cover-full`} className="mt-3 block text-[13px] text-ink-2">
+              {t("cover.full", { max: PHOTO_RULES.max })}
+            </output>
+          ) : full ? (
+            <output className="mt-3 block text-[13px] text-ink-2">{t("full", { max })}</output>
           ) : null}
           <p className="mt-4 text-[13px] text-muted">{t("rule", { max: PHOTO_RULES.max })}</p>
           <p className="mt-1 text-[13px] text-ok">{t("tip")}</p>

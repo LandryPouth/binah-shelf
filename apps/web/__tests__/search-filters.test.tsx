@@ -63,6 +63,7 @@ const item = (n: number) => ({
   title: `Livre ${n}`,
   author: "Ferdinand Oyono",
   photoUrl: null,
+  photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,
