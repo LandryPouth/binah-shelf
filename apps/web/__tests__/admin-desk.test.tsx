@@ -313,6 +313,24 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(history).toHaveTextContent("Mireille");
   });
 
+  it("?shop=<id> from « Journal » opens that shop's detail; closing it drops ?shop= and keeps the chip (story 10-02)", async () => {
+    queue([BAOBAB]);
+    browser();
+    url.params = new URLSearchParams("kind=shops&shop=s-1");
+    await desk();
+    const dialog = await screen.findByRole("dialog", { name: "Librairie Le Baobab" });
+    await within(dialog).findByText("aicha@example.com");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false }));
+  });
+
+  it("?shop= naming a shop no longer waiting opens nothing (story 10-02)", async () => {
+    queue([BAOBAB]);
+    url.params = new URLSearchParams("shop=gone");
+    await desk();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("a tick is sent and shown with who ticked it", async () => {
     queue([BAOBAB]);
     const fetchMock = browser(() =>

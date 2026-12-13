@@ -921,7 +921,8 @@
     "translation": "Translation",
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
-    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}"
+    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
+    "journal": "Journal"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2730,6 +2731,118 @@
       "label": "Ideas",
       "title": "No idea yet.",
       "description": "Ideas sent from the Help page arrive here."
+    }
+  },
+  "journal": {
+    "eyebrow": "Desk · journal",
+    "title": "Who did what",
+    "lead": "Every decision and change recorded, newest first: who, when, why, before and after.",
+    "list": "Journal lines",
+    "filters": {
+      "label": "Filter the journal",
+      "all": "All",
+      "shops": "Shops",
+      "callbacks": "Callbacks",
+      "moderation": "Moderation",
+      "settings": "Settings"
+    },
+    "kinds": {
+      "shops": "Shop",
+      "callbacks": "Callback",
+      "moderation": "Moderation",
+      "settings": "Setting",
+      "other": "Other"
+    },
+    "actions": {
+      "SHOP_APPROVED": "Shop approved",
+      "SHOP_REFUSED": "Shop refused",
+      "SHOP_CHANGES_REQUESTED": "Changes requested",
+      "SHOP_REOPENED": "Application reopened",
+      "SHOP_CHECK_SEEN": "Check ticked",
+      "SHOP_CHECK_CLEARED": "Check unticked",
+      "SHOP_PROFILE_CHANGED": "Shop page edited",
+      "PHONE_CALLBACK_REQUESTED": "Callback requested",
+      "PHONE_CALLBACK_DONE": "Callback done",
+      "SHOP_SUSPENDED": "Shop suspended",
+      "SHOP_REINSTATED": "Shop reinstated",
+      "LISTING_REMOVED": "Copy withdrawn",
+      "LISTING_RESTORED": "Copy back online",
+      "REPORT_DISMISSED": "Report dismissed",
+      "EDITION_COVER_REMOVED": "Cover removed",
+      "TRANSLATION_SWITCHED": "Automatic translation switched",
+      "COMMISSION_RATE_CHANGED": "Commission rate changed"
+    },
+    "actors": {
+      "you": "You",
+      "system": "System",
+      "deleted": "Deleted account"
+    },
+    "subjects": {
+      "deleted": "Deleted account",
+      "setting": "Platform setting",
+      "edition": "Edition {isbn}",
+      "unknown": "Deleted item"
+    },
+    "byline": "By {actor} · {date}",
+    "reason": "Reason: {reason}",
+    "openShop": "Open the application of {name}",
+    "showChanges": "See what changed: {action}",
+    "overlay": {
+      "title": "What changed",
+      "close": "Close",
+      "none": "No before / after recorded for this line.",
+      "empty": "empty",
+      "change": "{field}: {before} → {after}"
+    },
+    "fields": {
+      "status": "Status",
+      "enabled": "On",
+      "phone": "Number",
+      "check": "Check",
+      "name": "Name",
+      "tagline": "Tagline",
+      "about": "About",
+      "city": "City",
+      "district": "District",
+      "address": "Address",
+      "hours": "Hours",
+      "specialities": "Specialities",
+      "activityType": "Kind of business",
+      "isbn": "ISBN",
+      "value": "Value"
+    },
+    "values": {
+      "status": {
+        "DRAFT": "Draft",
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused",
+        "CHANGES_REQUESTED": "Changes requested",
+        "SUSPENDED": "Suspended",
+        "REMOVED": "Withdrawn"
+      },
+      "enabled": {
+        "true": "Yes",
+        "false": "No"
+      },
+      "check": {
+        "IDENTITY": "ID document",
+        "RCCM": "RCCM",
+        "STAND_PHOTO": "Stand photo"
+      }
+    },
+    "older": "Older",
+    "loading": "Loading…",
+    "olderFailed": "Couldn’t load more. Try again.",
+    "empty": {
+      "label": "Journal",
+      "title": "Nothing recorded yet",
+      "description": "The desk’s decisions and the shops’ changes will show here."
+    },
+    "emptyKind": {
+      "label": "Journal",
+      "title": "Nothing under this filter",
+      "description": "No line of this kind yet."
     }
   }
 }

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { markCallbackDone } from "@/lib/admin-shops";
 import { ApplicationDetail } from "./application-detail";
-import { actionClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
+import { actionClass, chipClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
 
 export type DeskFilter = "all" | "shops";
 
@@ -21,9 +21,6 @@ export function deskFilter(kind: string | null): DeskFilter {
   return kind === "shops" ? kind : "all";
 }
 
-/** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen. */
-const chipClass =
-  "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
 /**
  * The guichet's queue (story 03-04, boards Admin-guichet and Admin-guichet-mobile): the chips
  * « Tout · N » and « Boutiques · N », then one row per shop waiting (oldest first) and per
@@ -47,8 +44,11 @@ export function Desk({
   const t = useTranslations("adminDesk");
   const router = useRouter();
   const pathname = usePathname();
-  const filter = deskFilter(useSearchParams().get("kind"));
-  const [openId, setOpenId] = useState<string | null>(null);
+  const search = useSearchParams();
+  const filter = deskFilter(search.get("kind"));
+  // `?shop=<id>`: a shop named in « Journal » (story 10-02) opens its detail when it still waits here.
+  const linked = search.get("shop");
+  const [openId, setOpenId] = useState<string | null>(() => (linked && shops.some((shop) => shop.id === linked) ? linked : null));
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
@@ -73,6 +73,13 @@ export function Desk({
   function closeDetail() {
     focusNext.current = opener.current?.isConnected ? opener.current : document.getElementById("desk-title");
     setOpenId(null);
+    forgetLinked();
+  }
+
+  /** The detail a journal link opened is closed: the address no longer names it (back and reload stay on the queue). */
+  function forgetLinked() {
+    if (!linked) return;
+    router.replace(filter === "all" ? pathname : `${pathname}?kind=${filter}`, { scroll: false });
   }
 
   /** Decided (or decided elsewhere): the row leaves; focus goes to the next row's button, else the heading. */
@@ -80,6 +87,7 @@ export function Desk({
     const next = opener.current?.closest("li")?.nextElementSibling?.querySelector<HTMLElement>("a, button");
     focusNext.current = next ?? document.getElementById("desk-title");
     setOpenId(null);
+    forgetLinked();
     router.refresh();
   }
 

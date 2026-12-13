@@ -42,6 +42,8 @@ export const routes = {
   adminIdeas: "/admin/ideas",
   /** The desk's « Traduction » (story 12-05). */
   adminTranslation: "/admin/translation",
+  /** The desk's « Journal » (story 10-02). */
+  adminJournal: "/admin/journal",
 } as const;
 
 /**

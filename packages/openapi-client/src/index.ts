@@ -126,3 +126,7 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** The owner's « Journal » (story 10-02). */
+export type JournalLine = components['schemas']['JournalLineDto'];
+export type JournalPage = components['schemas']['JournalPageDto'];
+export type JournalKind = components['schemas']['JournalKind'];

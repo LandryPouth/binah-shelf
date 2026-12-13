@@ -184,7 +184,8 @@
     "translation": "Traduction",
     "mobile": "Guichet, navigation mobile",
     "ideas": "Idées",
-    "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}"
+    "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}",
+    "journal": "Journal"
   },
   "footer": {
     "label": "Pied de page",
@@ -2730,6 +2731,118 @@
       "label": "Idées",
       "title": "Pas encore d’idée.",
       "description": "Les idées envoyées depuis la page Aide arrivent ici."
+    }
+  },
+  "journal": {
+    "eyebrow": "Guichet · journal",
+    "title": "Qui a fait quoi",
+    "lead": "Chaque décision et chaque changement enregistrés, du plus récent au plus ancien : qui, quand, pourquoi, avant et après.",
+    "list": "Lignes du journal",
+    "filters": {
+      "label": "Filtrer le journal",
+      "all": "Tout",
+      "shops": "Boutiques",
+      "callbacks": "Rappels",
+      "moderation": "Modération",
+      "settings": "Réglages"
+    },
+    "kinds": {
+      "shops": "Boutique",
+      "callbacks": "Rappel",
+      "moderation": "Modération",
+      "settings": "Réglage",
+      "other": "Autre"
+    },
+    "actions": {
+      "SHOP_APPROVED": "Boutique validée",
+      "SHOP_REFUSED": "Boutique refusée",
+      "SHOP_CHANGES_REQUESTED": "Modifications demandées",
+      "SHOP_REOPENED": "Demande reprise",
+      "SHOP_CHECK_SEEN": "Vérification cochée",
+      "SHOP_CHECK_CLEARED": "Vérification décochée",
+      "SHOP_PROFILE_CHANGED": "Page de la boutique modifiée",
+      "PHONE_CALLBACK_REQUESTED": "Rappel demandé",
+      "PHONE_CALLBACK_DONE": "Rappel fait",
+      "SHOP_SUSPENDED": "Boutique suspendue",
+      "SHOP_REINSTATED": "Boutique rétablie",
+      "LISTING_REMOVED": "Exemplaire retiré",
+      "LISTING_RESTORED": "Exemplaire remis en ligne",
+      "REPORT_DISMISSED": "Signalement classé",
+      "EDITION_COVER_REMOVED": "Couverture retirée",
+      "TRANSLATION_SWITCHED": "Traduction automatique changée",
+      "COMMISSION_RATE_CHANGED": "Taux de commission changé"
+    },
+    "actors": {
+      "you": "Vous",
+      "system": "Système",
+      "deleted": "Compte supprimé"
+    },
+    "subjects": {
+      "deleted": "Compte supprimé",
+      "setting": "Réglage de la plateforme",
+      "edition": "Édition {isbn}",
+      "unknown": "Élément supprimé"
+    },
+    "byline": "Par {actor} · {date}",
+    "reason": "Raison : {reason}",
+    "openShop": "Ouvrir la demande de {name}",
+    "showChanges": "Voir ce qui a changé : {action}",
+    "overlay": {
+      "title": "Ce qui a changé",
+      "close": "Fermer",
+      "none": "Aucun avant / après enregistré pour cette ligne.",
+      "empty": "vide",
+      "change": "{field} : {before} → {after}"
+    },
+    "fields": {
+      "status": "Statut",
+      "enabled": "Activée",
+      "phone": "Numéro",
+      "check": "Vérification",
+      "name": "Nom",
+      "tagline": "Accroche",
+      "about": "À propos",
+      "city": "Ville",
+      "district": "Quartier",
+      "address": "Adresse",
+      "hours": "Horaires",
+      "specialities": "Spécialités",
+      "activityType": "Type d’activité",
+      "isbn": "ISBN",
+      "value": "Valeur"
+    },
+    "values": {
+      "status": {
+        "DRAFT": "Brouillon",
+        "PENDING": "En attente",
+        "APPROVED": "Validée",
+        "REFUSED": "Refusée",
+        "CHANGES_REQUESTED": "Modifications demandées",
+        "SUSPENDED": "Suspendue",
+        "REMOVED": "Retirée"
+      },
+      "enabled": {
+        "true": "Oui",
+        "false": "Non"
+      },
+      "check": {
+        "IDENTITY": "Pièce d’identité",
+        "RCCM": "RCCM",
+        "STAND_PHOTO": "Photo du stand"
+      }
+    },
+    "older": "Plus ancien",
+    "loading": "Chargement…",
+    "olderFailed": "Impossible de charger la suite. Réessayez.",
+    "empty": {
+      "label": "Journal",
+      "title": "Rien d’enregistré pour l’instant",
+      "description": "Les décisions du guichet et les changements des boutiques apparaîtront ici."
+    },
+    "emptyKind": {
+      "label": "Journal",
+      "title": "Rien sous ce filtre",
+      "description": "Aucune ligne de ce type pour l’instant."
     }
   }
 }
