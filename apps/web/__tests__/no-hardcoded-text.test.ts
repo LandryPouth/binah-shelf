@@ -89,6 +89,9 @@ describe("no hard-coded French in a component (story 12-07)", () => {
       'n.toLocaleString("fr-CM");',
       "const { NumberFormat } = Intl;",
       "let options: Intl.DateTimeFormatOptions;",
+      'n.toLocaleString("fr-fr");',
+      'n.toLocaleString("en-US");',
+      "n.toLocaleString(`fr-CM`);",
     ].join("\n");
     expect(scanSource("lib/price.ts", source).map(show)).toEqual([
       'lib/price.ts:1 — "fr-FR"',
@@ -99,8 +102,44 @@ describe("no hard-coded French in a component (story 12-07)", () => {
       'lib/price.ts:7 — toLocaleString("fr")',
       'lib/price.ts:8 — toLocaleString("fr-CM")',
       "lib/price.ts:9 — Intl",
+      'lib/price.ts:11 — toLocaleString("fr-fr")',
+      'lib/price.ts:12 — toLocaleString("en-US")',
+      'lib/price.ts:13 — toLocaleString("fr-CM")',
     ]);
     expect(scanSource("lib/format.ts", "new Intl.NumberFormat(locale);", { intlAllowed: true })).toEqual([]);
+  });
+
+  it("reads what a prop holds: a toast in onClick, JSX in fallback or render, a locale", () => {
+    const source = [
+      '<Button onClick={() => toast.error("Paiement refusé")} />;',
+      "<Suspense fallback={<p>Chargement en cours</p>} />;",
+      "<List render={(x) => <li>Aucun livre</li>} />;",
+      "<Total value={n.toLocaleString()} />;",
+      '<DatePicker locale="fr-FR" />;',
+      "<Price format={new Intl.NumberFormat(l)} />;",
+    ].join("\n");
+    expect(scanSource("x.tsx", source).map(show)).toEqual([
+      "x.tsx:1 — Paiement refusé",
+      "x.tsx:2 — Chargement en cours",
+      "x.tsx:3 — Aucun livre",
+      "x.tsx:4 — toLocaleString() without a locale",
+      'x.tsx:5 — "fr-FR"',
+      "x.tsx:6 — Intl.NumberFormat",
+    ]);
+  });
+
+  it("reads what generateMetadata returns, not what other functions return", () => {
+    const source = [
+      "export async function generateMetadata() {",
+      '  const helper = () => { return { title: "Ignorée ici" }; };',
+      '  return { title: "Mes commandes", description: t("x") };',
+      "}",
+      'export const generateMetadata2 = () => ({ title: "Votre panier" });',
+      'function other() { return { title: "Les livres" }; }',
+    ].join("\n");
+    expect(scanSource("x.tsx", source).map(show)).toEqual(["x.tsx:3 — Mes commandes"]);
+    const arrow = 'export const generateMetadata = async () => ({ title: "Votre panier" });';
+    expect(scanSource("x.tsx", arrow).map(show)).toEqual(["x.tsx:1 — Votre panier"]);
   });
 
   it("every exception and format module has its reason", () => {

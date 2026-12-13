@@ -53,6 +53,35 @@ describe("ICU arguments (story 12-07)", () => {
     expect(icuGaps({ a: { b: "{n, plural, one {#}}" } }, { a: { b: "{n, plural, one {#} other {#}}" } })).toEqual(["a.b — fr {n, plural} has no other branch"]);
   });
 
+  it("an English plural of a count French shows must show it in its other branch; only a count may become a plural", () => {
+    const french = {
+      cart: {
+        books: "{count} livres",
+        kept: "{count} livres",
+        named: "{count} livres",
+        order: "{name} a commandé",
+        rank: "{n, selectordinal, one {#er} other {#e}}",
+        total: "{total, number} livres",
+      },
+    };
+    const english = {
+      cart: {
+        books: "{count, plural, one {a book} other {books}}",
+        kept: "{count, plural, one {a book} other {# books}}",
+        named: "{count, plural, one {a book} other {{count} books}}",
+        order: "{name, plural, one {# ordered} other {# ordered}}",
+        rank: "{n, selectordinal, one {first} other {later}}",
+        total: "{total, plural, one {one book} other {books}}",
+      },
+    };
+    expect(icuGaps(french, english)).toEqual([
+      "cart.books — fr shows {count}, en's other branch never does",
+      "cart.order — fr {name:text} ≠ en {name:plural}",
+      "cart.rank — fr shows the number of {n} (#), en never does",
+      "cart.total — fr shows {total}, en's other branch never does",
+    ]);
+  });
+
   it("a message ICU cannot read is named too", () => {
     expect(icuGaps({ a: { b: "{count, plural, one {x}" } }, { a: { b: "x" } })[0]).toMatch(/^a\.b — unclosed/);
   });

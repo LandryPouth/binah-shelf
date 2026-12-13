@@ -47,15 +47,23 @@ export function icuArguments(message: string): Map<string, string> {
 }
 
 /**
- * What an ICU message says, read once: its arguments (see `icuArguments`), the plurals whose
- * branches show their number with `#`, and the plural, select or selectordinal arguments that have
- * no `other` branch (formatjs throws on those at run time).
+ * What an ICU message says, read once: its arguments (see `icuArguments`), the plurals and
+ * selectordinals whose branches show their number with `#`, those whose `other` branch shows it
+ * (`#`, or the argument itself: `other {{count} books}`), and the plural, select or selectordinal
+ * arguments that have no `other` branch (formatjs throws on those at run time).
  */
-export function icuDetails(message: string): { args: Map<string, string>; hashed: Set<string>; withoutOther: string[] } {
+export function icuDetails(message: string): {
+  args: Map<string, string>;
+  hashed: Set<string>;
+  shownInOther: Set<string>;
+  withoutOther: string[];
+} {
   const found = new Map<string, string>();
   const hashed = new Set<string>();
+  const shownInOther = new Set<string>();
   const withoutOther: string[] = [];
-  const plurals: string[] = [];
+  /** The counted arguments whose branch is being read, innermost last, with whether it is `other`. */
+  const plurals: { name: string; other: boolean }[] = [];
   let i = 0;
 
   const add = (name: string, type: string) => {
@@ -87,7 +95,9 @@ export function icuDetails(message: string): { args: Map<string, string>; hashed
         continue;
       }
       if (c === "#" && plurals.length > 0) {
-        hashed.add(plurals[plurals.length - 1]!);
+        const inner = plurals[plurals.length - 1]!;
+        hashed.add(inner.name);
+        if (inner.other) shownInOther.add(inner.name);
         i += 1;
         continue;
       }
@@ -116,6 +126,7 @@ export function icuDetails(message: string): { args: Map<string, string>; hashed
     const type = head[2] ?? "text";
     i += head[0].length;
     add(name, type);
+    if (plurals.some((counted) => counted.name === name && counted.other)) shownInOther.add(name);
     if (message[i] === "}") {
       i += 1;
       return;
@@ -140,7 +151,7 @@ export function icuDetails(message: string): { args: Map<string, string>; hashed
         if (selector[1] === "other") other = true;
         if (message[i] !== "{") throw new Error(`branch of ${name} without {…} in « ${message} »`);
         i += 1;
-        if (counted) plurals.push(name);
+        if (counted) plurals.push({ name, other: selector[1] === "other" });
         text(true);
         if (counted) plurals.pop();
         i += 1; // the branch's closing }
@@ -154,17 +165,23 @@ export function icuDetails(message: string): { args: Map<string, string>; hashed
   };
 
   text(false);
-  return { args: found, hashed, withoutOther };
+  return { args: found, hashed, shownInOther, withoutOther };
 }
+
+/** An argument named like a count (`count`, `n`, `total`, `bookCount`…): a plain one may be pluralised. */
+const COUNT_NAME = /^(n|count|total|quantity|amount|number|minutes|hours|days)$|(Count|Total|Quantity)$/;
+const COUNTED = new Set(["plural", "selectordinal"]);
 
 /**
  * Whether English may say a French argument this way. A `plural`, `select` or `selectordinal`
- * must stay one (turning it into text loses the grammar); a plain or numeric argument may
- * become a `plural` in English, which pluralises where French writes « {count} min ».
+ * must stay one (turning it into text loses the grammar); a number, or a plain argument named
+ * like a count, may become a `plural` in English, which pluralises where French writes
+ * « {count} min ». A plain `{name}` never becomes a plural: formatjs would need a number.
  */
-function compatible(frenchType: string, englishType: string): boolean {
+function compatible(name: string, frenchType: string, englishType: string): boolean {
   if (frenchType === englishType) return true;
-  return (frenchType === "text" || frenchType === "number") && (englishType === "plural" || englishType === "selectordinal");
+  if (!COUNTED.has(englishType)) return false;
+  return frenchType === "number" || (frenchType === "text" && COUNT_NAME.test(name));
 }
 
 /** Keys whose English message does not carry the French one's arguments, with the difference. */
@@ -188,12 +205,18 @@ export function icuGaps(fr: MessageTree, en: MessageTree): string[] {
     const describe = (args: Map<string, string>) =>
       [...args].map(([name, type]) => `${name}:${type}`).sort().join(", ");
     const same =
-      frArgs.size === enArgs.size && [...frArgs].every(([name, type]) => enArgs.has(name) && compatible(type, enArgs.get(name)!));
+      frArgs.size === enArgs.size && [...frArgs].every(([name, type]) => enArgs.has(name) && compatible(name, type, enArgs.get(name)!));
     if (!same) {
       gaps.push(`${key} — fr {${describe(frArgs)}} ≠ en {${describe(enArgs)}}`);
     }
     for (const name of frDetails.hashed) {
-      if (enArgs.get(name) === "plural" && !enDetails.hashed.has(name)) gaps.push(`${key} — fr shows the number of {${name}} (#), en never does`);
+      if (COUNTED.has(enArgs.get(name) ?? "") && !enDetails.hashed.has(name)) gaps.push(`${key} — fr shows the number of {${name}} (#), en never does`);
+    }
+    // French « {count} livres » shows the number; an English plural must still show it where it is read most.
+    for (const [name, type] of frArgs) {
+      if ((type === "text" || type === "number") && COUNTED.has(enArgs.get(name) ?? "") && !enDetails.shownInOther.has(name)) {
+        gaps.push(`${key} — fr shows {${name}}, en's other branch never does`);
+      }
     }
     for (const argument of frDetails.withoutOther) gaps.push(`${key} — fr ${argument} has no other branch`);
     for (const argument of enDetails.withoutOther) gaps.push(`${key} — en ${argument} has no other branch`);
@@ -239,7 +262,7 @@ const CODE_PROPS = new Set([
   "aria-controls", "aria-labelledby", "aria-describedby", "aria-haspopup", "aria-current", "aria-live", "fill", "stroke", "viewBox",
 ]);
 const LOCALE_METHODS = new Set(["toLocaleString", "toLocaleDateString", "toLocaleTimeString"]);
-const FRENCH_LOCALE = /^fr(-[A-Z]{2})?$/;
+const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ObjectMethod", "ClassMethod"]);
 const META = new Set(["loc", "start", "end", "extra", "leadingComments", "trailingComments", "innerComments", "comments", "tokens"]);
 
 export function looksFrench(text: string): boolean {
@@ -364,8 +387,27 @@ export function scanSource(file: string, source: string, options: { intlAllowed?
       if (!LOCALE_METHODS.has(method)) return;
       const first = args[0];
       if (!first || (first.type === "Identifier" && first.name === "undefined")) locale(node, `${method}() without a locale`);
-      else if (first.type === "StringLiteral" && FRENCH_LOCALE.test(String(first.value)) && first.value !== "fr-FR") locale(node, `${method}("${String(first.value)}")`);
+      // Any locale written by hand skips the app's (« "fr-FR" » is already named as a literal).
+      else if (first.type === "StringLiteral" && first.value !== "fr-FR") locale(node, `${method}("${String(first.value)}")`);
+      else if (first.type === "TemplateLiteral" && ((first.expressions as Node[]) ?? []).length === 0) {
+        const written = ((first.quasis as Node[]) ?? []).map(literalText).join("");
+        if (written !== "fr-FR") locale(node, `${method}("${written}")`);
+      }
     }
+  };
+
+  /** What `generateMetadata` returns: its `return` statements, or an arrow's body, never a nested function's. */
+  const metadataReturns = (fn: Node) => {
+    const body = fn.body as Node;
+    if (body.type !== "BlockStatement") {
+      for (const literal of literals(body)) french(literal, literalText(literal));
+      return;
+    }
+    const walk = (node: Node) => {
+      if (node.type === "ReturnStatement") for (const literal of literals(node.argument as Node)) french(literal, literalText(literal));
+      for (const child of children(node)) if (!FUNCTIONS.has(child.type)) walk(child);
+    };
+    walk(body);
   };
 
   const visit = (node: Node, parent?: Node) => {
@@ -379,9 +421,13 @@ export function scanSource(file: string, source: string, options: { intlAllowed?
       case "JSXAttribute": {
         const name = propName(node);
         if (!CODE_PROPS.has(name) && !name.startsWith("data-")) for (const literal of literals(node.value as Node)) french(literal, literalText(literal));
-        // The prop's own value is read here; its literals are not read again as JSX children.
-        return;
+        // The prop's literal value is read here (a braced one is not a JSX child, so `words` skips it);
+        // what the prop holds is still visited: a toast in `onClick`, JSX in `fallback`, a locale.
+        break;
       }
+      case "FunctionDeclaration":
+        if ((node.id as Node | null)?.name === "generateMetadata") metadataReturns(node);
+        break;
       case "CallExpression":
       case "OptionalCallExpression":
         call(node);
@@ -390,6 +436,7 @@ export function scanSource(file: string, source: string, options: { intlAllowed?
         if ((node.id as Node).type === "Identifier" && (node.id as Node).name === "metadata") {
           for (const literal of literals(node.init as Node)) french(literal, literalText(literal));
         }
+        if ((node.id as Node).type === "Identifier" && (node.id as Node).name === "generateMetadata" && node.init) metadataReturns(node.init as Node);
         break;
       case "StringLiteral":
         if (node.value === "fr-FR") locale(node, '"fr-FR"');
