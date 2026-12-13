@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { WAMID } from '../../common/phone-messages/meta-constants.js';
-import { DEV_PHONE_NUMBER_ID } from '../whatsapp-webhook/config.js';
-import { signMetaBody } from '../whatsapp-webhook/signature.js';
-import type { WebhookTally } from '../whatsapp-webhook/whatsapp-webhook.service.js';
+import { DEV_PHONE_NUMBER_ID } from '../config.js';
+import { signMetaBody } from '../signature.js';
+import type { WebhookTally } from '../meta-webhook.service.js';
 
 /** The fixtures Meta's statuses are copied from (`test/fixtures/whatsapp/<name>.json`). */
 export const FIXTURES_DIR = new URL('../../../test/fixtures/whatsapp/', import.meta.url);

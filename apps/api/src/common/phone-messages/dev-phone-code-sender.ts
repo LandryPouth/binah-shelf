@@ -34,7 +34,7 @@ export class DevPhoneCodeSender extends PhoneCodeSender {
   sendCode(phoneE164: string, code: string, _locale?: 'fr'): Promise<SentCode> {
     if (phoneE164.endsWith('0000')) return Promise.reject(new PhoneDeliveryError('NOT_ON_WHATSAPP'));
     if (phoneE164.endsWith('9999')) return Promise.reject(new PhoneDeliveryError('PROVIDER_UNAVAILABLE'));
-    const providerMessageId = `wamid.dev-${randomUUID()}`;
+    const providerMessageId = `wamid.dev-code-${randomUUID()}`;
     this.sink(`[code] ${maskPhone(phoneE164)} → ${code}\n`);
     // The fake message id, for the webhook's dev script (story 03-06).
     this.sink(`[wamid] ${providerMessageId} · pnpm --filter api run whatsapp:event -- delivered --wamid ${providerMessageId}\n`);

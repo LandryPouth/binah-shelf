@@ -1,4 +1,4 @@
-import { DEV_PHONE_NUMBER_ID } from '../whatsapp-webhook/config.js';
+import { DEV_PHONE_NUMBER_ID } from '../config.js';
 import { fixtureBody, outcomeOf, parseArgs } from './whatsapp-event.js';
 
 const WAMID = 'wamid.dev-0f2b7c1e-1111-4222-8333-944455556666';

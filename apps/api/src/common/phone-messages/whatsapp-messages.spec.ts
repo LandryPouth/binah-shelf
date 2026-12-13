@@ -71,7 +71,7 @@ describe('DevWhatsAppMessageSender', () => {
     );
     expect(lines).toEqual(['[whatsapp] +237 6•• •• •• 12 · request_answered · en · Page 237 · 5,500 FCFA\n']);
     expect(lines.join('')).not.toContain('677123412');
-    expect(sent.providerMessageId).toMatch(/^wamid\.dev-[0-9a-f-]{36}$/);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-msg-[0-9a-f-]{36}$/);
   });
 
   it('refuses production, and an unset NODE_ENV', () => {

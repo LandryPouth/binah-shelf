@@ -8,9 +8,9 @@ import { AppLogger } from '../../src/common/logging/app-logger.js';
 import { type MailMessage, MailSender } from '../../src/common/mail/mail-sender.js';
 import { DevPhoneCodeSender } from '../../src/common/phone-messages/dev-phone-code-sender.js';
 import { PhoneCodeSender, type SentCode } from '../../src/common/phone-messages/phone-code-sender.js';
-import { fixtureBody } from '../../src/phone-verification/scripts/whatsapp-event.js';
-import { DEV_PHONE_NUMBER_ID } from '../../src/phone-verification/whatsapp-webhook/config.js';
-import { signMetaBody } from '../../src/phone-verification/whatsapp-webhook/signature.js';
+import { fixtureBody } from '../../src/meta-webhook/scripts/whatsapp-event.js';
+import { DEV_PHONE_NUMBER_ID } from '../../src/meta-webhook/config.js';
+import { signMetaBody } from '../../src/meta-webhook/signature.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 const PREFIX = 'e2e-wa-hook-';
@@ -256,7 +256,8 @@ describe('WhatsApp webhook (story 03-06)', () => {
     await post(event('foreign-phone-number', wamid)).expect(200);
     await post(event('user-message', wamid)).expect(200);
     expect((await row(wamid)).deliveryStatus).toBe('SENT');
-    expect(await prisma.whatsAppEvent.count({ where: { wamid } })).toBe(0);
+    // Since story 11-02 an inbound message is read (its own replay row, status `inbound`): no status was recorded.
+    expect(await prisma.whatsAppEvent.count({ where: { wamid, status: { not: 'inbound' } } })).toBe(0);
   });
 
   it('a batch: each status on its own, one malformed entry drops only itself', async () => {

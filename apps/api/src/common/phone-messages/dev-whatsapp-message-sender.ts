@@ -26,7 +26,7 @@ export class DevWhatsAppMessageSender extends WhatsAppMessageSender {
   }
 
   send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
-    const providerMessageId = `wamid.dev-${randomUUID()}`;
+    const providerMessageId = `wamid.dev-msg-${randomUUID()}`;
     this.sink(`[whatsapp] ${[maskPhone(phoneE164), template, language, ...params].join(' · ')}\n`);
     return Promise.resolve({ providerMessageId });
   }

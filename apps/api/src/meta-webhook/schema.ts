@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WAMID } from '../../common/phone-messages/meta-constants.js';
+import { WAMID } from '../common/phone-messages/meta-constants.js';
 
 /**
  * Meta's webhook body, read 02/12/2026 on
@@ -22,10 +22,11 @@ export const ENVELOPE = z.object({
     .max(100),
 });
 
-/** A `messages` change: the phone number it is for, and its statuses (unparsed one by one). */
+/** A `messages` change: the phone number it is for, its statuses and its inbound messages (unparsed one by one). */
 export const MESSAGES_VALUE = z.object({
   metadata: z.object({ phone_number_id: z.string().max(64) }),
   statuses: z.array(z.unknown()).max(1000).optional(),
+  messages: z.array(z.unknown()).max(1000).optional(),
 });
 
 /** One status: the message id, Meta's word, its Unix time in seconds, and its first error code. */
@@ -40,3 +41,15 @@ export const STATUS = z.object({
 });
 
 export type MetaStatus = z.infer<typeof STATUS>;
+
+/**
+ * One inbound message (story 11-02): who sent it (digits, no `+`), its id, its time, its type, and
+ * the body of a text. Other types (image, button, reaction…) are recorded and ignored.
+ */
+export const INBOUND = z.object({
+  from: z.string().regex(/^[0-9]{6,15}$/),
+  id: z.string().regex(WAMID),
+  timestamp: z.string().regex(/^[0-9]{1,12}$/),
+  type: z.string().regex(/^[a-z_]{1,32}$/),
+  text: z.object({ body: z.string().max(4096) }).optional(),
+});
