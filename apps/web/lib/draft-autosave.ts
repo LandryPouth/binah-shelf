@@ -48,6 +48,8 @@ export class DraftSaver<P, D> {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<void> | null = null;
   private stopped = false;
+  /** The page is going away: the next send, whoever starts it, goes with `keepalive`. */
+  private leaving = false;
   private state: SaveState = { kind: "saved", at: null };
 
   constructor(private readonly options: DraftSaverOptions<P, D>) {
@@ -78,7 +80,13 @@ export class DraftSaver<P, D> {
       this.timer = null;
     }
     if (keepalive) {
+      this.leaving = true;
+      // A save on its way: what was typed meanwhile leaves right after it, from the revision it
+      // gives (a stale revision would only earn a 409). A page that is really closing may not run
+      // this second send: the last change is then lost, as the spec accepts for `pagehide`.
+      while (this.inFlight && !this.stopped) await this.inFlight;
       if (this.pending !== null && !this.stopped) await this.sendNow(true);
+      this.leaving = false;
       return;
     }
     for (let round = 0; round < MAX_ROUNDS && !this.stopped; round++) {
@@ -115,6 +123,10 @@ export class DraftSaver<P, D> {
       return Promise.resolve();
     }
     this.pending = null;
+    if (this.leaving) {
+      keepalive = true;
+      this.leaving = false;
+    }
     this.setState({ kind: "saving" });
     const run = (async () => {
       let outcome: SaveOutcome<D>;
@@ -131,10 +143,15 @@ export class DraftSaver<P, D> {
         return;
       }
       if ("conflict" in outcome) {
+        // A revision this saver already holds was written by its own save: no other device.
+        const own = outcome.revision === this.revision;
         this.revision = outcome.revision;
-        // The seller's changes go again, on top of the other device's draft.
+        // The seller's changes go again, on top of the current draft.
         this.pending = this.pending === null ? patch : this.options.merge(patch, this.pending);
-        this.options.onConflict(outcome.conflict, this.pending);
+        if (!own) this.options.onConflict(outcome.conflict, this.pending);
+        // Never left behind « Enregistré »: the indicator says it is on its way, and it leaves.
+        this.setState({ kind: "saving" });
+        if (!this.timer) this.timer = setTimeout(() => void this.flush(), this.options.delay ?? SAVE_DELAY_MS);
         return;
       }
       if ("stop" in outcome) {

@@ -133,4 +133,55 @@ describe("the studio's autosave (story 15-06)", () => {
     await vi.advanceTimersByTimeAsync(800);
     expect(sent).toHaveLength(1);
   });
+
+  it("review round 1 P1: a change typed during a slow save, then the page hidden, leaves after it on the new revision", async () => {
+    const sent: Array<{ patch: Patch; revision: number; keepalive: boolean }> = [];
+    const states: SaveState["kind"][] = [];
+    const conflicts: Patch[] = [];
+    let release: (() => void) | null = null;
+    let serverRevision = 1;
+    const saver = new DraftSaver<Patch, Draft>({
+      revision: 1,
+      send: async (patch, revision, keepalive) => {
+        sent.push({ patch, revision, keepalive });
+        if (sent.length === 1) await new Promise<void>((resolve) => (release = resolve));
+        // The server's own rule: a stale revision is refused.
+        if (revision !== serverRevision) return { ok: false, conflict: { revision: serverRevision, values: {} }, revision: serverRevision };
+        serverRevision += 1;
+        return { ok: true, draft: { revision: serverRevision, values: patch }, revision: serverRevision };
+      },
+      merge: (a, b) => ({ ...a, ...b }),
+      isEmpty: (patch) => Object.keys(patch).length === 0,
+      onState: (state) => states.push(state.kind),
+      onSaved: () => {},
+      onConflict: (_draft, unsent) => conflicts.push(unsent),
+    });
+    saver.change({ title: "Ville cruelle" });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(sent).toHaveLength(1);
+    // Typed while the title is on its way, then the seller switches apps.
+    saver.change({ author: "Mongo Beti" });
+    const hidden = saver.flush(true);
+    (release as unknown as () => void)();
+    await hidden;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(conflicts).toEqual([]);
+    expect(sent[1]).toEqual({ patch: { author: "Mongo Beti" }, revision: 2, keepalive: true });
+    expect(saver.dirty).toBe(false);
+    expect(states.at(-1)).toBe("saved");
+  });
+
+  it("review round 1 P1: a 409 on a revision this saver produced is no conflict, and nothing stays behind « Enregistré »", async () => {
+    const { saver, sent, states, conflicts } = saverWith([
+      () => ({ ok: false, conflict: { revision: 5, values: { title: "other" } }, revision: 5 }),
+    ]);
+    saver.change({ title: "Ville cruelle" });
+    await vi.advanceTimersByTimeAsync(800);
+    // A real conflict (revision 5, not ours): told, and the change goes again by itself.
+    expect(conflicts).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent[1]).toMatchObject({ patch: { title: "Ville cruelle" }, revision: 5 });
+    expect(saver.dirty).toBe(false);
+    expect(states.at(-1)).toBe("saved");
+  });
 });
