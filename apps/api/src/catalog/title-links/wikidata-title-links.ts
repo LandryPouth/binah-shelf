@@ -1,7 +1,7 @@
 import { type OpenDataIdentity, userAgentOf } from '../../common/open-library/open-library-identity.js';
 import { isbn13Of } from '../isbn.js';
-import { isbnHyphenations, type SureLink, wikidataSureLinks, type WikidataRow } from './sure-links.js';
-import { jsonOf, TitleLinkSource } from './title-link-source.js';
+import { type BookKeys, isbnHyphenations, type SureLink, wikidataSureLinks, type WikidataRow } from './sure-links.js';
+import { InvalidIsbn, jsonOf, TitleLinkSource } from './title-link-source.js';
 
 const ENDPOINT = 'https://query.wikidata.org/sparql';
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -11,16 +11,18 @@ export const WIKIDATA_MIN_INTERVAL_MS = 1_000;
 const ROWS_MAX = 500;
 
 /**
- * The query: the edition item(s) of the ISBN (P212, in each of its hyphenations), its work (P629),
+ * The query: the edition item(s) of the ISBN (P212, in each of its hyphenations), its title (P1476,
+ * to check it is the book), its work (P629),
  * the work's other editions (P747), each one's language as an ISO 639-1 code (P407 → P218) and its
  * title (P1476). The ISBN's forms are digits and hyphens only: nothing typed by a user reaches it.
  */
 export function titleLinksQuery(isbn13: string): string {
   const values = isbnHyphenations(isbn13).map((form) => `"${form}"`).join(' ');
-  return `SELECT ?ed ?edLang ?other ?lang ?title WHERE {
+  return `SELECT ?ed ?work ?edLang ?edTitle ?other ?lang ?title WHERE {
   VALUES ?isbn { ${values} }
   ?ed wdt:P212 ?isbn ; wdt:P629 ?work .
   OPTIONAL { ?ed wdt:P407/wdt:P218 ?edLang }
+  OPTIONAL { ?ed wdt:P1476 ?edTitle }
   OPTIONAL {
     ?work wdt:P747 ?other . FILTER(?other != ?ed)
     OPTIONAL { ?other wdt:P407/wdt:P218 ?lang }
@@ -49,8 +51,8 @@ export class WikidataTitleLinks extends TitleLinkSource {
     this.configured = identity.contact !== null;
   }
 
-  async linksFor(isbn13: string, bookLanguage: string | null, deadline?: AbortSignal): Promise<SureLink[] | 'UNKNOWN'> {
-    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
+  async linksFor(isbn13: string, book: BookKeys, deadline?: AbortSignal): Promise<SureLink[] | 'UNKNOWN'> {
+    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new InvalidIsbn();
     if (!this.configured) return [];
     const wait = this.lastAt + this.minIntervalMs - Date.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -75,6 +77,6 @@ export class WikidataTitleLinks extends TitleLinkSource {
       return 'UNKNOWN';
     }
     const rows = body?.results && Array.isArray(body.results.bindings) ? (body.results.bindings as WikidataRow[]) : null;
-    return rows ? wikidataSureLinks(rows, bookLanguage) : 'UNKNOWN';
+    return rows ? wikidataSureLinks(rows, book) : 'UNKNOWN';
   }
 }

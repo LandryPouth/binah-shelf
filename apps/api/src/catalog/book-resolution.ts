@@ -151,7 +151,7 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
     return held;
   if (leaving && held.id === leaving.editionId && (await ownedAlone(tx, held.id, leaving.listingId))) {
     // Its lookup state goes with the ISBN (CHECK BookEdition_titleLinks_isbn): a new one is looked up afresh (story 15-05).
-    await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null, titleLinksStatus: null, titleLinksCheckedAt: null } });
+    await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null, titleLinksStatus: null, titleLinksCheckedAt: null, titleLinksAttempts: 0 } });
     return null;
   }
   throw isbnOtherBook(held);

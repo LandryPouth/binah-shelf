@@ -8,8 +8,10 @@
 
 DROP INDEX "BookEdition_titleLinks_due_idx";
 ALTER TABLE "BookEdition"
+  DROP CONSTRAINT "BookEdition_titleLinks_attempts",
   DROP CONSTRAINT "BookEdition_titleLinks_dated",
   DROP CONSTRAINT "BookEdition_titleLinks_isbn",
+  DROP COLUMN "titleLinksAttempts",
   DROP COLUMN "titleLinksCheckedAt",
   DROP COLUMN "titleLinksStatus";
 DROP TYPE "TitleLinksStatus";

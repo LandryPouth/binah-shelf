@@ -9,6 +9,6 @@ type Tx = Prisma.TransactionClient;
  */
 export async function queueTitleLinks(tx: Tx, editionId: string): Promise<void> {
   await tx.$executeRaw`
-    UPDATE "BookEdition" SET "titleLinksStatus" = 'UNKNOWN', "titleLinksCheckedAt" = NULL
+    UPDATE "BookEdition" SET "titleLinksStatus" = 'UNKNOWN', "titleLinksCheckedAt" = NULL, "titleLinksAttempts" = 0
     WHERE "id" = ${editionId}::uuid AND "isbn" IS NOT NULL AND "titleLinksStatus" IS NULL`;
 }

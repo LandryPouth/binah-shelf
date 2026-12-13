@@ -57,7 +57,7 @@ describe(`migration ${MIGRATION}`, () => {
   }
 
   const editions = async () =>
-    (await db.query(`SELECT "id", "isbn", "titleLinksStatus"::text AS status, "titleLinksCheckedAt" AS "checkedAt" FROM "BookEdition" ORDER BY "id"`)).rows;
+    (await db.query(`SELECT "id", "isbn", "titleLinksStatus"::text AS status, "titleLinksCheckedAt" AS "checkedAt", "titleLinksAttempts" AS attempts FROM "BookEdition" ORDER BY "id"`)).rows;
 
   beforeAll(async () => {
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
@@ -79,14 +79,15 @@ describe(`migration ${MIGRATION}`, () => {
   it('leaves existing editions unqueued; its CHECKs hold; the rollback drops it and the migration applies again', async () => {
     await db.query(migrationSql(MIGRATION));
     expect(await editions()).toEqual([
-      { id: WITH_ISBN, isbn: '9782266261548', status: null, checkedAt: null },
-      { id: NO_ISBN, isbn: null, status: null, checkedAt: null },
+      { id: WITH_ISBN, isbn: '9782266261548', status: null, checkedAt: null, attempts: 0 },
+      { id: NO_ISBN, isbn: null, status: null, checkedAt: null, attempts: 0 },
     ]);
 
     await db.query('BEGIN');
     await refused(`UPDATE "BookEdition" SET "titleLinksStatus" = 'UNKNOWN' WHERE "id" = '${NO_ISBN}'`, 'BookEdition_titleLinks_isbn');
     await refused(`UPDATE "BookEdition" SET "titleLinksStatus" = 'NONE' WHERE "id" = '${WITH_ISBN}'`, 'BookEdition_titleLinks_dated');
     await refused(`UPDATE "BookEdition" SET "titleLinksStatus" = 'FOUND' WHERE "id" = '${WITH_ISBN}'`, 'BookEdition_titleLinks_dated');
+    await refused(`UPDATE "BookEdition" SET "titleLinksAttempts" = -1 WHERE "id" = '${WITH_ISBN}'`, 'BookEdition_titleLinks_attempts');
     // Queued (no date yet), then found.
     await db.query(`UPDATE "BookEdition" SET "titleLinksStatus" = 'UNKNOWN' WHERE "id" = '${WITH_ISBN}'`);
     await db.query(`UPDATE "BookEdition" SET "titleLinksStatus" = 'FOUND', "titleLinksCheckedAt" = now() WHERE "id" = '${WITH_ISBN}'`);

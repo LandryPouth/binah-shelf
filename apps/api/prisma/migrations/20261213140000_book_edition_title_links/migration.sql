@@ -6,12 +6,16 @@
 --   lookup that could not end (budget spent, timeout, server error; dated).
 -- NONE: looked up, no sure link written; looked up again 30 days after its date.
 -- FOUND: looked up, a sure link written; never looked up again.
+-- titleLinksAttempts: lookups in a row that could not end; past the second, an UNKNOWN edition
+--   waits 2^(attempts - 1) minutes, at most a day (back to 0 once FOUND, NONE or queued again).
 
 CREATE TYPE "TitleLinksStatus" AS ENUM ('FOUND', 'NONE', 'UNKNOWN');
 
 ALTER TABLE "BookEdition"
   ADD COLUMN "titleLinksStatus" "TitleLinksStatus",
   ADD COLUMN "titleLinksCheckedAt" TIMESTAMP(3),
+  ADD COLUMN "titleLinksAttempts" INTEGER NOT NULL DEFAULT 0,
+  ADD CONSTRAINT "BookEdition_titleLinks_attempts" CHECK ("titleLinksAttempts" >= 0),
   -- Only an edition with an ISBN is looked up (an ISBN given up goes back to NULL with it).
   ADD CONSTRAINT "BookEdition_titleLinks_isbn" CHECK ("titleLinksStatus" IS NULL OR "isbn" IS NOT NULL),
   -- A finished lookup has its date; a queued one may not have one yet.

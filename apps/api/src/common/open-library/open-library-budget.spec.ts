@@ -19,4 +19,12 @@ describe('OpenLibraryBudget', () => {
     expect([budget.take(0), budget.take(1), budget.take(2), budget.take(3)]).toEqual([true, true, false, false]);
     expect(budget.take(60_000)).toBe(true);
   });
+
+  it('a background job takes half the minute at most: the covers always find the rest (15-05 review P2-1)', () => {
+    const budget = new OpenLibraryBudget();
+    for (let i = 0; i < 7; i++) expect(budget.take(i, 'half')).toBe(true);
+    expect(budget.take(10, 'half')).toBe(false);
+    for (let i = 0; i < 8; i++) expect(budget.take(20 + i)).toBe(true);
+    expect(budget.take(30)).toBe(false);
+  });
 });

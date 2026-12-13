@@ -14,10 +14,15 @@ export class OpenLibraryBudget {
 
   constructor(private readonly perMinute = OPEN_LIBRARY_LOOKUPS_PER_MINUTE) {}
 
-  /** Takes one lookup at `now` (ms) when the last minute has room, and says whether it did. */
-  take(now = Date.now()): boolean {
+  /**
+   * Takes one lookup at `now` (ms) when the last minute has room, and says whether it did. A
+   * background job asks for `'half'`: it is refused once half the minute is gone (rounded down), so
+   * a seller's cover lookup always finds the other half (story 15-05, review round 1, P2-1).
+   */
+  take(now = Date.now(), share: 'all' | 'half' = 'all'): boolean {
     while (this.taken.length > 0 && this.taken[0]! <= now - WINDOW_MS) this.taken.shift();
-    if (this.taken.length >= this.perMinute) return false;
+    const limit = share === 'half' ? Math.floor(this.perMinute / 2) : this.perMinute;
+    if (this.taken.length >= limit) return false;
     this.taken.push(now);
     return true;
   }

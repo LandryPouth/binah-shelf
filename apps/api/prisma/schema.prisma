@@ -192,6 +192,8 @@ model BookEdition {
   titleLinksStatus  TitleLinksStatus?
   /// The last lookup's end (none while only queued).
   titleLinksCheckedAt DateTime?
+  /// Lookups in a row that could not end (backoff past the second: 2^(attempts - 1) minutes, at most a day; CHECK BookEdition_titleLinks_attempts).
+  titleLinksAttempts Int         @default(0)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 

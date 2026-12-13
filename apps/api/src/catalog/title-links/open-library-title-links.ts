@@ -1,14 +1,26 @@
 import type { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 import { type OpenDataIdentity, userAgentOf } from '../../common/open-library/open-library-identity.js';
 import { isbn13Of } from '../isbn.js';
-import { openLibrarySureLinks, WORK_EDITIONS_MAX, type OpenLibraryEdition, type SureLink } from './sure-links.js';
-import { jsonOf, TitleLinkSource } from './title-link-source.js';
+import { type BookKeys, openLibrarySureLinks, WORK_EDITIONS_MAX, type OpenLibraryEdition, type SureLink } from './sure-links.js';
+import { InvalidIsbn, jsonOf, TitleLinkSource } from './title-link-source.js';
 
 const HOST = 'openlibrary.org';
-/** Where `/isbn/{isbn}.json` redirects: the edition's own record, on the same host. */
-const EDITION_PATH = /^\/books\/OL\d{1,12}M\.json$/;
+/** Where `/isbn/{isbn}.json` redirects: the edition's own record, on the same host, with or without `.json`. */
+const EDITION_PATH = /^(\/books\/OL\d{1,12}M)(?:\.json)?$/;
 const WORK_KEY = /^\/works\/OL\d{1,12}W$/;
 const DEFAULT_TIMEOUT_MS = 8_000;
+
+/** The edition path a redirect points to on Open Library's host (`/books/OL…M`), or null. */
+function editionPath(location: string | null): string | null {
+  let next: URL;
+  try {
+    next = new URL(location ?? '', `https://${HOST}/`);
+  } catch {
+    return null;
+  }
+  if (next.protocol !== 'https:' || next.hostname !== HOST) return null;
+  return EDITION_PATH.exec(next.pathname)?.[1] ?? null;
+}
 
 /** Open Library could not answer: « unknown, try later », never « no link ». */
 class Unavailable extends Error {}
@@ -34,37 +46,47 @@ export class OpenLibraryTitleLinks extends TitleLinkSource {
     this.configured = identity.contact !== null;
   }
 
-  async linksFor(isbn13: string, bookLanguage: string | null, deadline?: AbortSignal): Promise<SureLink[] | 'UNKNOWN'> {
-    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
+  async linksFor(isbn13: string, book: BookKeys, deadline?: AbortSignal): Promise<SureLink[] | 'UNKNOWN'> {
+    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new InvalidIsbn();
     if (!this.configured) return [];
     try {
       const own = (await this.edition(isbn13, deadline)) as OpenLibraryEdition | null;
       if (!own || typeof own !== 'object') return [];
       const works = Array.isArray(own.works) ? own.works : [];
+      // An omnibus (several works) would borrow another work's translations (review round 1, P3-6).
+      if (works.length !== 1) return [];
       const work = (works[0] as { key?: unknown } | undefined)?.key;
       if (typeof work !== 'string' || !WORK_KEY.test(work)) return [];
       const list = (await this.get(`https://${HOST}${work}/editions.json?limit=${WORK_EDITIONS_MAX}`, deadline)) as { entries?: unknown } | null;
       const entries = list && Array.isArray(list.entries) ? (list.entries as OpenLibraryEdition[]) : [];
-      return openLibrarySureLinks(own, entries, bookLanguage);
+      return openLibrarySureLinks(own, entries, book);
     } catch (error) {
       if (error instanceof Unavailable) return 'UNKNOWN';
       throw error;
     }
   }
 
-  /** The edition record of `isbn13`, following its one redirect on the same host; null when Open Library has none. */
+  /**
+   * The edition record of `isbn13`: following its one HTTP redirect on the same host, then one
+   * merged record (`/type/redirect`) to the edition it was merged into; null when Open Library has
+   * none or points elsewhere.
+   */
   private async edition(isbn13: string, deadline?: AbortSignal): Promise<unknown> {
     const first = await this.call(`https://${HOST}/isbn/${isbn13}.json`, deadline);
-    if (first.status < 300 || first.status >= 400) return this.read(first);
-    const location = first.headers.get('location');
-    let next: URL;
-    try {
-      next = new URL(location ?? '', `https://${HOST}/`);
-    } catch {
-      return null;
+    let record: unknown;
+    if (first.status < 300 || first.status >= 400) record = await this.read(first);
+    else {
+      const path = editionPath(first.headers.get('location'));
+      if (!path) return null;
+      record = await this.get(`https://${HOST}${path}.json`, deadline);
     }
-    if (next.protocol !== 'https:' || next.hostname !== HOST || !EDITION_PATH.test(next.pathname)) return null;
-    return this.get(`https://${HOST}${next.pathname}`, deadline);
+    const merged = record as { type?: { key?: unknown }; location?: unknown } | null;
+    if (merged?.type?.key !== '/type/redirect') return record;
+    const path = editionPath(typeof merged.location === 'string' ? merged.location : null);
+    if (!path) return null;
+    const target = (await this.get(`https://${HOST}${path}.json`, deadline)) as { type?: { key?: unknown } } | null;
+    // Only one merge is followed.
+    return target?.type?.key === '/type/redirect' ? null : target;
   }
 
   private async get(url: string, deadline?: AbortSignal): Promise<unknown> {
@@ -83,7 +105,8 @@ export class OpenLibraryTitleLinks extends TitleLinkSource {
   }
 
   private async call(url: string, deadline?: AbortSignal): Promise<Response> {
-    if (!this.budget.take()) throw new Unavailable('budget');
+    // The title links take at most half the process's budget: the sellers' cover lookups keep the rest (review round 1, P2-1).
+    if (!this.budget.take(Date.now(), 'half')) throw new Unavailable('budget');
     const own = AbortSignal.timeout(this.timeoutMs);
     const signal = deadline ? AbortSignal.any([own, deadline]) : own;
     try {

@@ -57,6 +57,8 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
  */
 class OpenData {
   calls: string[] = [];
+  /** The book each ISBN is sold as (`onSale`): the edition found by ISBN carries its title, as a right ISBN would. */
+  readonly titles = new Map<string, string>();
   private readonly openLibrary = new Map<string, { own: OpenLibraryEdition; editions: OpenLibraryEdition[] } | 'down'>();
   private readonly wikidata = new Map<string, WikidataRow[] | 'down'>();
   private readonly byKey = new Map<string, OpenLibraryEdition>();
@@ -66,7 +68,7 @@ class OpenData {
   openLibraryHas(isbn: string, language: string, others: OpenLibraryEdition[], own: Partial<OpenLibraryEdition> = {}) {
     const work = `/works/OL${++keyCount}W`;
     const key = `/books/${olKey()}`;
-    const edition: OpenLibraryEdition = { key, title: 'own', languages: [{ key: `/languages/${language}` }], isbn_13: [isbn], works: [{ key: work }], ...own };
+    const edition: OpenLibraryEdition = { key, languages: [{ key: `/languages/${language}` }], isbn_13: [isbn], works: [{ key: work }], ...own };
     this.byKey.set(key, edition);
     this.byWork.set(work, [edition, ...others]);
     this.openLibrary.set(isbn, { own: edition, editions: others });
@@ -85,6 +87,13 @@ class OpenData {
     return this.calls.filter((url) => url.includes(isbn) || decodeURIComponent(url).replace(/-/g, '').includes(isbn)).length;
   }
 
+  /** The edition found by ISBN, titled as the book it is sold as unless the test gave it a title. */
+  private withTitle(edition: OpenLibraryEdition): OpenLibraryEdition {
+    if ('title' in edition) return edition;
+    const isbn = Array.isArray(edition.isbn_13) ? (edition.isbn_13[0] as string) : undefined;
+    return { ...edition, title: (isbn && this.titles.get(isbn)) || 'own' };
+  }
+
   readonly send = (async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     this.calls.push(url.toString());
@@ -97,7 +106,7 @@ class OpenData {
         return new Response(null, { status: 302, headers: { location: `${found.own.key as string}.json` } });
       }
       const edition = /^(\/books\/OL\d+M)\.json$/.exec(url.pathname);
-      if (edition && this.byKey.has(edition[1]!)) return json(this.byKey.get(edition[1]!));
+      if (edition && this.byKey.has(edition[1]!)) return json(this.withTitle(this.byKey.get(edition[1]!)!));
       const work = /^(\/works\/OL\d+W)\/editions\.json$/.exec(url.pathname);
       if (work && this.byWork.has(work[1]!)) return json({ entries: this.byWork.get(work[1]!) });
       return new Response(null, { status: 404 });
@@ -106,7 +115,8 @@ class OpenData {
       const isbn = /"(97[89][-\d]+)"/.exec(url.searchParams.get('query') ?? '')?.[1]?.replace(/-/g, '');
       const rows = isbn ? this.wikidata.get(isbn) : undefined;
       if (rows === 'down') return new Response('busy', { status: 429 });
-      return json({ head: { vars: [] }, results: { bindings: rows ?? [] } });
+      const title = isbn ? this.titles.get(isbn) : undefined;
+      return json({ head: { vars: [] }, results: { bindings: (rows ?? []).map((row) => ('edTitle' in row || !title ? row : { ...row, edTitle: { value: title } })) } });
     }
     throw new Error(`No request to ${url.hostname} expected`);
   }) as typeof fetch;
@@ -206,8 +216,9 @@ describe('titles from open data (story 15-05)', () => {
   }
 
   /** A book in `language` on sale in a shop of its own, whose edition has `isbn`, queued as a seller's copy would queue it. */
-  async function onSale(label: string, title: string, language: string, isbn: string | null, author = AUTHOR) {
-    const book = await createWork(prisma, { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, title, author, language }, { isbn, ...(isbn && { titleLinksStatus: 'UNKNOWN' }) });
+  async function onSale(label: string, title: string, language: string, isbn: string | null, author = AUTHOR, proposedByStoreId?: string) {
+    if (isbn) data.titles.set(isbn, title);
+    const book = await createWork(prisma, { slug: `${PREFIX}${label}-${randomUUID().slice(0, 8)}`, title, author, language }, { isbn, ...(isbn && { titleLinksStatus: 'UNKNOWN' }), ...(proposedByStoreId && { proposedByStoreId }) });
     const shop = await prisma.store.create({ data: { slug: `${PREFIX}shop-${label}-${randomUUID().slice(0, 8)}`, name: `Shop ${label}`, district: 'Bastos' } });
     await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf: 3000, condition: 'GOOD', quantity: 1 } });
     return book;
@@ -332,6 +343,7 @@ describe('titles from open data (story 15-05)', () => {
 
     const second = newIsbn();
     const other = await prisma.bookEdition.create({ data: { bookId: book.id, isbn: second, titleLinksStatus: 'UNKNOWN' }, select: { id: true } });
+    data.titles.set(second, book.title);
     data.openLibraryHas(second, 'fre', [olEdition(`Houseboy ${TOKEN} retiré`, 'eng')]);
     await run();
     expect(data.askedAbout(second)).toBeGreaterThan(0);
@@ -416,5 +428,118 @@ describe('titles from open data (story 15-05)', () => {
       [`The Stranger ${TOKEN}`, 'TRANSLATION', 'OPEN_LIBRARY'],
       [`The Outsider ${TOKEN}`, 'VARIANT', 'WIKIDATA'],
     ]);
+  });
+
+  describe('review round 1', () => {
+    /** Every edition due now is taken once (and twice, past a first failure), so a test starts from an empty queue. */
+    const settle = async () => {
+      await run();
+      await run();
+    };
+
+    it('P2-3: an edition whose own title is another book\'s (a wrong or borrowed ISBN) lends it nothing', async () => {
+      const isbn = newIsbn();
+      const book = await onSale('borrowed', `Mon roman ${TOKEN}`, 'fr', isbn);
+      data.openLibraryHas(isbn, 'fre', [olEdition(`The Stranger ${TOKEN} emprunté`, 'eng')], { title: `L'Étranger ${TOKEN}` });
+      data.wikidataHas(isbn, [{ ed: { value: entity(qid()) }, edTitle: { value: `L'Étranger ${TOKEN}` }, other: { value: entity(qid()) }, lang: { value: 'en' }, title: { value: `The Outsider ${TOKEN} emprunté` } }]);
+      await run();
+      expect(await aliasesOf(book.id)).toEqual([]);
+      expect((await stateOf(book.editionId)).titleLinksStatus).toBe('NONE');
+    });
+
+    it('P2-2: one shop\'s flood never starves another shop\'s edition: turn by turn across the shops', async () => {
+      await settle();
+      const flooder = await prisma.store.create({ data: { slug: `${PREFIX}flood-${randomUUID().slice(0, 8)}`, name: 'Flood', district: 'Bastos' } });
+      const honest = await prisma.store.create({ data: { slug: `${PREFIX}honest-${randomUUID().slice(0, 8)}`, name: 'Honest', district: 'Bastos' } });
+      for (let i = 0; i < 20; i++) await onSale(`flood-${i}`, `Flood ${TOKEN} ${i}`, 'fr', newIsbn(), AUTHOR, flooder.id);
+      const mine = await onSale('honest', `Ville cruelle ${TOKEN}`, 'fr', newIsbn(), AUTHOR, honest.id);
+      await job.runOnce(new Date(), 3);
+      expect((await stateOf(mine.editionId)).titleLinksStatus).toBe('NONE');
+      await settle();
+    });
+
+    it('P2-2: a retry that is due gets a slot of the run, even behind a queue of new editions', async () => {
+      await settle();
+      const flooder = await prisma.store.create({ data: { slug: `${PREFIX}flood2-${randomUUID().slice(0, 8)}`, name: 'Flood 2', district: 'Bastos' } });
+      for (let i = 0; i < 5; i++) await onSale(`flood2-${i}`, `Flood two ${TOKEN} ${i}`, 'fr', newIsbn(), AUTHOR, flooder.id);
+      const old = await onSale('retry', `Le Roi miraculé ${TOKEN}`, 'fr', newIsbn());
+      await prisma.bookEdition.update({ where: { id: old.editionId }, data: { titleLinksStatus: 'NONE', titleLinksCheckedAt: new Date(Date.now() - 40 * DAY) } });
+      await job.runOnce(new Date(), 1);
+      expect((await stateOf(old.editionId)).titleLinksCheckedAt!.getTime()).toBeGreaterThan(Date.now() - DAY);
+      await settle();
+    });
+
+    it('P3-2 and P3-3: an edition that cannot be written is set aside and the run goes on; a fault is UNKNOWN, never NONE', async () => {
+      await settle();
+      const badIsbn = newIsbn();
+      const faultIsbn = newIsbn();
+      const goodIsbn = newIsbn();
+      const bad = await onSale('bad', `Bad ${TOKEN}`, 'fr', badIsbn);
+      const fault = await onSale('fault', `Fault ${TOKEN}`, 'fr', faultIsbn);
+      const good = await onSale('good', `Good ${TOKEN}`, 'fr', goodIsbn);
+      const odd = {
+        name: 'OPEN_LIBRARY' as const,
+        configured: true,
+        linksFor: async (isbn: string) => {
+          // A language the alias table refuses (its CHECK): the write throws.
+          if (isbn === badIsbn) return [{ title: `Bad ${TOKEN} in English`, language: 'EN1', source: 'OPEN_LIBRARY' as const, sourceRef: 'OL1M' }];
+          if (isbn === faultIsbn) throw new TypeError("Cannot read properties of null (reading 'key')");
+          if (isbn === goodIsbn) return [{ title: `Good ${TOKEN} in English`, language: 'en', source: 'OPEN_LIBRARY' as const, sourceRef: 'OL2M' }];
+          return [];
+        },
+      };
+      const oddJob = new TitleLinksJob(prisma, [odd]);
+      const result = await oddJob.runOnce(new Date(), 10_000);
+      expect(result.found).toBeGreaterThanOrEqual(1);
+      expect(await stateOf(bad.editionId)).toMatchObject({ titleLinksStatus: 'UNKNOWN', titleLinksCheckedAt: expect.any(Date) });
+      expect(await stateOf(fault.editionId)).toMatchObject({ titleLinksStatus: 'UNKNOWN', titleLinksCheckedAt: expect.any(Date) });
+      expect((await stateOf(good.editionId)).titleLinksStatus).toBe('FOUND');
+      expect(await aliasesOf(bad.id)).toEqual([]);
+    });
+
+    it('P3-4: past a second failure, an edition that could not be looked up waits 2^(attempts - 1) minutes, at most a day', async () => {
+      await settle();
+      const isbn = newIsbn();
+      const book = await onSale('backoff', `Trois prétendants ${TOKEN}`, 'fr', isbn);
+      const at = (minutesAgo: number, attempts: number) =>
+        prisma.bookEdition.update({ where: { id: book.editionId }, data: { titleLinksStatus: 'UNKNOWN', titleLinksCheckedAt: new Date(Date.now() - minutesAgo * 60_000), titleLinksAttempts: attempts } });
+      const asked = () => data.askedAbout(isbn);
+      // One failure: tried again at the next run (criterion 4).
+      await at(0.1, 1);
+      let before = asked();
+      await run();
+      expect(asked()).toBeGreaterThan(before);
+      // Three failures: 4 minutes.
+      await at(3, 3);
+      before = asked();
+      await run();
+      expect(asked()).toBe(before);
+      await at(5, 3);
+      await run();
+      expect(asked()).toBeGreaterThan(before);
+      // Twenty failures: a day at most.
+      await at(23 * 60, 20);
+      before = asked();
+      await run();
+      expect(asked()).toBe(before);
+      await at(25 * 60, 20);
+      await run();
+      expect(asked()).toBeGreaterThan(before);
+      // Looked up (Open Library has nothing): NONE, the count back to 0.
+      expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: book.editionId }, select: { titleLinksStatus: true, titleLinksAttempts: true } })).toEqual({ titleLinksStatus: 'NONE', titleLinksAttempts: 0 });
+    });
+
+    it('P3-7: at most 2 titles of one language for an edition, the most frequent first', async () => {
+      const isbn = newIsbn();
+      const book = await onSale('cap', `Le monde s'effondre ${TOKEN}`, 'fr', isbn);
+      data.openLibraryHas(isbn, 'fre', [
+        olEdition(`Things Fall Apart ${TOKEN}`, 'eng'),
+        olEdition(`Things Fall Apart (AWS) ${TOKEN}`, 'eng'),
+        olEdition(`THINGS FALL APART ${TOKEN}`, 'eng'),
+        olEdition(`Things Fall Apart, a novel ${TOKEN}`, 'eng'),
+      ]);
+      await run();
+      expect((await aliasesOf(book.id)).map((a) => a.title)).toEqual([`Things Fall Apart ${TOKEN}`, `Things Fall Apart (AWS) ${TOKEN}`]);
+    });
   });
 });
