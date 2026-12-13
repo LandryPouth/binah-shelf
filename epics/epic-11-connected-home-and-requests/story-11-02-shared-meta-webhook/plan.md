@@ -78,3 +78,20 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction. It drops `WhatsAppOptOut`, the added `Notification` values and column, and the inbound key, and deletes the migration's `_prisma_migrations` row. The webhook returns to `phone-verification` with the revert. Opt-outs are lost: write them down from the table first if any are real.
+
+## Review findings
+
+### Round 1 — FAIL (security and bypass; 1 P1)
+- [ ] P1 apps/api/src/meta-webhook/meta-webhook.service.ts:99-110,186-188 + meta-webhook.controller.ts:79-90 — a « STOP » is lost for good: a transient error in the inbound transaction still answers 200 (no Meta retry); a retry older than 24 h is recorded STALE and then blocks as duplicate — fix: 5xx when an inbound handler throws (replay row rolled back, retry safe); no STALE for opt-out words (keep FUTURE + ordering guard); e2e: handler throws once, the retry applies the STOP.
+- [ ] P2 apps/api/src/notifications/notification-webhook.ts:47-51 — STOP/START applied in arrival order — fix: one row per number `{word, at}`, START kept as tombstone, apply only when `message.at >=` stored `at`; e2e STOP(t2) before START(t1).
+- [ ] P2 apps/api/src/meta-webhook/dev-player.ts:43-45 — dev guard relies on code-sender variables, not the injected message sender — fix: guard on the sender itself (instanceof Dev… or `simulated` flag); e2e: Cloud variables in development → 404.
+- [ ] P2 test/notifications-webhook.e2e-spec.ts — production refusal tested for `production` only — fix: loop over undefined, staging, production + one Cloud-configured case.
+- [ ] P3 meta-webhook/public/index.ts:18 — whole MetaWebhookService exported (unsigned `receive` callable) — fix: export a narrow interface/token (`applyPending`), dev player for the dev controller only.
+- [ ] P3 test/meta-webhook/whatsapp-webhook.e2e-spec.ts:259-260 — new inbound behaviour unasserted — fix: assert one inbound row, OptOut and Notification unchanged.
+- [ ] P3 notification-webhook.ts:45 — ignored text keeps no length (spec) — fix: record its length.
+- [ ] P3 spec requirement `whatsapp:event inbound` dropped — fix: add it (~10 lines with devEventBody).
+- [ ] P3 notifications/dev-whatsapp.controller.ts:45-63 — dev GET returns codes in clear — fix: mask params for `code`.
+- [ ] P3 phone-verification-cleanup.service.ts:10,47 — WhatsAppEvent cleanup left in phone-verification — fix: move to meta-webhook (or note).
+- [ ] P3 rollback drops opt-outs — fix: `COPY "WhatsAppOptOut" TO …` in the down file / runbook.
+- [ ] P3 WhatsAppOptOut kept indefinitely, survives deletion — fix: state it in the privacy note / RULES.
+- [ ] P3 .dependency-cruiser.cjs — `test/notifications[a-z-]*` wildcard — fix: list the two files.
