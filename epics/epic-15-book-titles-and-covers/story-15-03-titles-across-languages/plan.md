@@ -72,3 +72,18 @@
 | 8 | live search | `apps/api/test/title-aliases.e2e-spec.ts::8. the live search shows the title it matched` |
 | 9 | book page line, JSON-LD | `apps/web/__tests__/book-page.test.tsx::lists each title in the reader's words, a link to the linked book on sale, nothing to remove for a reader` |
 | 10 | browser check | browser check of 13/12 on `binah6_test` (cdt, 390 and 1440 px), noted in `tasks.md` `## Result` |
+
+## Review findings
+
+### Round 1 — FAIL (abuse, authorization, spec; 2 P1)
+- [ ] P1 title-aliases.ts createAlias / title-alias.dto.ts:20 — a seller can add a title in the book's own language: invisible on the page and the card, impossible to remove from the UI, but matched by search (hidden keyword stuffing) — fix: refuse `language === book.language` (400 ALIAS_SAME_LANGUAGE) at least for SELLER + e2e; backstop: search ignores same-language aliases (or the admin sees them)
+- [ ] P1 title-aliases.ts link()/releaseClaims + book-resolution.ts:312-321 removeIfOrphan — a single shop creates sheet B, links it to real book A, deletes its draft: A keeps a full-weight reverse title (CATALOGUE_MATCH), with no copy, no claim and no linked book — fix: never rewrite `source`; compute weight at read time (source <> SELLER, or linkedBookId still present, or ≥2 distinct stores) in aliasCtes and bookTitles; a CATALOGUE_MATCH alias whose linkedBookId becomes null is deleted or drops back to weak; ideally no match on a book whose only editions come from the claiming shop; e2e of the scenario
+- [ ] P2 seller-listings.service.ts:~94, my-listings.service.ts:~178 — a title on a draft or withdrawn copy is live and never cleaned up (PATCH on WITHDRAWN re-creates the claim) — fix: only count claims whose listing is PUBLISHED (weight and liveness), or write/release the claim with the publication
+- [ ] P2 tombstone (bookId, language, searchTitle) + any 2-letter code accepted — the admin's removal is bypassed by changing the language (de, zz) — fix: tombstone checked on (bookId, searchTitle) whatever the language; API languages restricted to the catalogue's list
+- [ ] P3 concurrent duplicate → P2002 → 500 on PATCH (onceMoreIfCrossed retries only 40001/40P01) — fix: INSERT … ON CONFLICT DO NOTHING then re-read
+- [ ] P3 releaseClaims NOT EXISTS on its snapshot can delete an alias another shop just claimed — fix: lock the alias FOR UPDATE before the check
+- [ ] P3 store deleted / approval withdrawn: SELLER aliases with no claim stay live, and claims from non-approved shops count — fix: liveness and weight only count claims from approved stores; cleanup on deletion
+- [ ] P3 apps/api/src/admin/admin.module.ts:9,13 — leftover AuditModule import — fix: remove it
+- [ ] P3 AC1 — the test checks the codes, not the 14-02 sentence in the seller's language — fix: assert the message and its language
+- [ ] P3 p95 search performance not measured with aliases — fix: add aliases to the 20 000-book perf test (or justify)
+- [ ] P3 « Mes livres » edit form: empty field with no hint after republishing (doubt 5) — fix: a short hint, or prefill from the released alias if it still exists
