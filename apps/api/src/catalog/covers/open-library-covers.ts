@@ -1,0 +1,99 @@
+import { isbn13Of } from '../isbn.js';
+import { imageFacts } from './image-facts.js';
+import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
+
+/** The fixed host asked, and the hosts its redirect may lead to (the Internet Archive keeps the files). */
+const COVERS_HOST = 'covers.openlibrary.org';
+const IMAGE_HOSTS = /^(?:covers\.openlibrary\.org|archive\.org|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.archive\.org)$/;
+/** The cover id at the end of the archive path: `…/2137711-L.jpg`. */
+const COVER_ID = /\/(\d{1,12})-L\.jpg$/;
+/** More than any cover: the read stops there. */
+const MAX_BYTES = 5 * 1024 * 1024;
+const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const DEFAULT_TIMEOUT_MS = 8_000;
+
+export type OpenLibraryConfig = { contact: string | null; version: string };
+
+/**
+ * Open Library's covers by ISBN (story 15-01): `https://covers.openlibrary.org/b/isbn/<isbn13>-L.jpg?default=false`.
+ * Only an ISBN-13 that passes its check digit is ever sent, and the host is fixed: no URL comes
+ * from a user. Open Library answers a redirect to the file at the Internet Archive, whose path
+ * ends with the cover id; the file is read (at most 5 MB) to check it is a JPEG, PNG or WebP of
+ * at least 250 × 400 and 1 KB, by its own bytes. The whole lookup has 8 s.
+ * Identified, as Open Library asks: `BinahShelf/<version> (+<OPEN_LIBRARY_CONTACT>)`.
+ */
+export class OpenLibraryCovers extends CoverSource {
+  readonly configured: boolean;
+
+  constructor(
+    private readonly config: OpenLibraryConfig,
+    private readonly send: typeof fetch = fetch,
+    private readonly timeoutMs = DEFAULT_TIMEOUT_MS,
+  ) {
+    super();
+    this.configured = config.contact !== null;
+  }
+
+  async find(isbn13: string): Promise<FoundCover | null> {
+    if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
+    if (!this.configured) return null;
+    const signal = AbortSignal.timeout(this.timeoutMs);
+    const headers = { 'user-agent': `BinahShelf/${this.config.version} (+${this.config.contact})` };
+
+    const first = await this.call(`https://${COVERS_HOST}/b/isbn/${isbn13}-L.jpg?default=false`, { headers, signal, redirect: 'manual' });
+    if (first.status === 404 || first.status === 403) return null;
+    if (first.status < 300 || first.status >= 400) throw new CoverSourceUnavailable(`HTTP ${first.status}`);
+    const imageUrl = imageLocation(first.headers.get('location'));
+    if (!imageUrl) return null;
+    const sourceId = COVER_ID.exec(new URL(imageUrl).pathname)![1]!;
+
+    const image = await this.call(imageUrl, { headers, signal, redirect: 'follow' });
+    if (image.status === 404 || image.status === 403) return null;
+    if (!image.ok) throw new CoverSourceUnavailable(`HTTP ${image.status}`);
+    // The archive moves the file to one of its own servers; nowhere else.
+    if (image.url && !imageLocation(image.url, false)) return null;
+    if (!TYPES.has((image.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase())) return null;
+    const bytes = await this.body(image);
+    if (bytes === null || bytes.length < COVER_MIN_BYTES) return null;
+    const facts = imageFacts(bytes);
+    if (!facts || facts.width < COVER_MIN_WIDTH || facts.height < COVER_MIN_HEIGHT) return null;
+    return { imageUrl, sourceId, width: facts.width, height: facts.height };
+  }
+
+  private async call(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await this.send(url, init);
+    } catch (error) {
+      throw new CoverSourceUnavailable(error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network');
+    }
+  }
+
+  /** The body, or null past MAX_BYTES; a read cut by the timeout is unavailable. */
+  private async body(res: Response): Promise<Buffer | null> {
+    const length = Number(res.headers.get('content-length'));
+    if (Number.isFinite(length) && length > MAX_BYTES) return null;
+    try {
+      const bytes = Buffer.from(await res.arrayBuffer());
+      return bytes.length > MAX_BYTES ? null : bytes;
+    } catch {
+      throw new CoverSourceUnavailable('timeout');
+    }
+  }
+}
+
+/**
+ * The redirect's target when it is an HTTPS URL of Open Library or the Internet Archive (and,
+ * with `withId`, its path ends with a cover id), else null.
+ */
+function imageLocation(location: string | null, withId = true): string | null {
+  if (!location) return null;
+  let url: URL;
+  try {
+    url = new URL(location);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !IMAGE_HOSTS.test(url.hostname)) return null;
+  if (withId && !COVER_ID.test(url.pathname)) return null;
+  return url.toString();
+}

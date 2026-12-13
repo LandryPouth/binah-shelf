@@ -8,6 +8,8 @@
  * .dependency-cruiser.cjs). The reader's cart and order (story 07-01) read copies through it,
  * here: what a list shows (`copies`, `ListingCopyDto`) and what an order copies (`facts`); story
  * 07-02 adds the shop's « Aussi chez » (`shopSuggestions`) and its city (`CopyStoreDto`).
+ * Story 15-01: the editions' covers (`EditionCovers`: the seller's lookup, the admin's takedown) and
+ * whether a copy's edition has a FOUND cover (`editionCoverFound`, the publish rule).
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
@@ -21,3 +23,4 @@ export { hasStock } from '../in-stock-copies.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
+export { type CoverAnswer, EditionCovers, editionCoverFound, isbn13OnlyOf } from '../covers/edition-covers.service.js';

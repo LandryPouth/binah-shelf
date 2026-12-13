@@ -29,6 +29,14 @@ export abstract class AssetStore {
   abstract read(publicId: string): Promise<AssetReport | null>;
   /** Resolves once the asset is gone (or never existed); rejects with `ImageHostUnavailable` otherwise. */
   abstract destroy(publicId: string): Promise<void>;
+  /**
+   * Copies the image at `url` to `publicId` in `assetFolder` (story 15-01: an edition cover;
+   * Cloudinary fetches it itself) and answers its report; rejects with `ImageHostUnavailable`
+   * when Cloudinary cannot (down, or the image unreachable). Only Cloudinary itself does it.
+   */
+  uploadRemote(_url: string, _publicId: string, _assetFolder: string): Promise<AssetReport> {
+    return Promise.reject(new ImageHostUnavailable());
+  }
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -71,6 +79,21 @@ export class CloudinaryAssetStore extends AssetStore {
     if (!res.ok) throw new ImageHostUnavailable(res.status);
     const result = ((await res.json().catch(() => null)) as { result?: unknown } | null)?.result;
     if (result !== 'ok' && result !== 'not found') throw new ImageHostUnavailable();
+  }
+
+  override async uploadRemote(url: string, publicId: string, assetFolder: string): Promise<AssetReport> {
+    const params = { public_id: publicId, asset_folder: assetFolder, overwrite: 'true', timestamp: Math.floor(Date.now() / 1000) };
+    const body = new URLSearchParams({
+      ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+      file: url,
+      api_key: this.config.apiKey,
+      signature: signParams(params, this.config.apiSecret),
+    });
+    const res = await this.call(`${API}/${this.config.cloudName}/image/upload`, { method: 'POST', body });
+    if (!res.ok) throw new ImageHostUnavailable(res.status);
+    // The upload's answer may leave the folder out: it is the one asked.
+    const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    return report({ asset_folder: assetFolder, ...answer });
   }
 
   private async call(url: string, init: RequestInit): Promise<Response> {

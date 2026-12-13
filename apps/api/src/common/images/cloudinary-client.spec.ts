@@ -8,6 +8,7 @@ const CONFIG: ImagesConfig = {
   apiSecret: 'test-only-cloudinary-secret',
   preset: 'binah_shelf_listings',
   assetFolder: 'binah-shelf/listings',
+  coverFolder: 'binah-shelf/covers',
 };
 const PUBLIC_ID = 'binah-shelf/listings/0b7c1e9a-3f7e-4d2a-9d55-6a3c2a1d9e10';
 
@@ -67,5 +68,23 @@ describe('CloudinaryAssetStore', () => {
   it('an error message never holds the secret or the key', async () => {
     const error = (await new CloudinaryAssetStore(CONFIG, fakeFetch(() => json({}, 401)).send).read(PUBLIC_ID).catch((e: Error) => e)) as Error;
     expect(`${error.name}: ${error.message}`).not.toMatch(/test-only-cloudinary-secret|123456789012345/);
+  });
+  it('copies a remote image (story 15-01): a signed upload by URL to the cover folder, answering its report', async () => {
+    const COVER = 'binah-shelf/covers/9782266261548';
+    const REMOTE = 'https://archive.org/download/olcovers213/olcovers213-L.zip/2137711-L.jpg';
+    const { send, calls } = fakeFetch(() => json({ public_id: COVER, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900 }));
+    const report = await new CloudinaryAssetStore(CONFIG, send).uploadRemote(REMOTE, COVER, CONFIG.coverFolder);
+    expect(report).toEqual({ publicId: COVER, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900, assetFolder: CONFIG.coverFolder });
+    expect(calls[0]!.url).toBe('https://api.cloudinary.com/v1_1/binah-test/image/upload');
+    const body = calls[0]!.init.body as URLSearchParams;
+    expect(body.get('file')).toBe(REMOTE);
+    expect(body.get('public_id')).toBe(COVER);
+    expect(body.get('signature')).toBe(
+      signParams({ public_id: COVER, asset_folder: CONFIG.coverFolder, overwrite: 'true', timestamp: Number(body.get('timestamp')) }, CONFIG.apiSecret),
+    );
+    expect(body.toString()).not.toContain(CONFIG.apiSecret);
+    await expect(new CloudinaryAssetStore(CONFIG, fakeFetch(() => json({ error: { message: 'Resource not found' } }, 400)).send).uploadRemote(REMOTE, COVER, CONFIG.coverFolder)).rejects.toBeInstanceOf(
+      ImageHostUnavailable,
+    );
   });
 });

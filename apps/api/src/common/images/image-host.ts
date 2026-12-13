@@ -89,6 +89,15 @@ export class ImageHost {
     return this.assets.destroy(publicId);
   }
 
+  /**
+   * Copies the edition cover at `url` (story 15-01; Cloudinary fetches it itself) to
+   * `<CLOUDINARY_FOLDER>/covers/<isbn13>`, once, and answers Cloudinary's report of it.
+   */
+  copyCover(url: string, isbn13: string): Promise<AssetReport> {
+    const config = this.need();
+    return this.assets.uploadRemote(url, `${config.coverFolder}/${isbn13}`, config.coverFolder);
+  }
+
   url(publicId: string, version: number): string {
     return deliveryUrl(this.need().cloudName, publicId, version);
   }
