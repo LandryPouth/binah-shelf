@@ -48,3 +48,18 @@ CREATE TABLE "BookTitleAliasClaim" (
 
 CREATE INDEX "BookTitleAliasClaim_listingId_idx" ON "BookTitleAliasClaim"("listingId");
 CREATE INDEX "BookTitleAliasClaim_storeId_idx" ON "BookTitleAliasClaim"("storeId");
+
+-- Every shop that ever vouched for an alias (review round 3): written with each claim, never
+-- deleted when the claim goes. A shop that took part in a link never makes it hold on its own
+-- (`standsApart` excludes these shops for good, after a dropped claim, a withdrawal, a republish).
+CREATE TABLE "BookTitleAliasVoucher" (
+  "aliasId" UUID NOT NULL,
+  "storeId" UUID NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  CONSTRAINT "BookTitleAliasVoucher_pkey" PRIMARY KEY ("aliasId", "storeId"),
+  CONSTRAINT "BookTitleAliasVoucher_aliasId_fkey" FOREIGN KEY ("aliasId") REFERENCES "BookTitleAlias"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT "BookTitleAliasVoucher_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX "BookTitleAliasVoucher_storeId_idx" ON "BookTitleAliasVoucher"("storeId");

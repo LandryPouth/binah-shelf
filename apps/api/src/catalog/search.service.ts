@@ -176,13 +176,17 @@ function aliasCtes(normalised: Normalised): Prisma.Sql {
 /**
  * The book's place in the relevance order (story 15-03), one integer from 0 to 15, smaller first:
  * the tier of its best match (own title or author, else another title) × 4, then 2 when that best
- * match is a weak title (at an equal tier, a title one shop typed comes after a book's own title),
+ * match is a weak title (at an equal tier, a title one shop typed comes after a book's own title;
+ * a weak title counts as tier 2 at best, so after the books matched by their author),
  * then 1 when the reader's page is in another language than the book (`lang`; none, no difference).
  * Reads `ranked`'s "ownTier" (4: its own text does not match) and `alias_best`.
  */
 function compositeRank(lang: string | null): Prisma.Sql {
-  const tier = Prisma.sql`LEAST(r."ownTier", COALESCE(r."aliasTier", 4))`;
-  const weak = Prisma.sql`CASE WHEN r."aliasTier" < r."ownTier" AND r."aliasWeak" THEN 2 ELSE 0 END`;
+  // A weak title never ranks better than tier 2 (review round 3): a title one shop typed alone
+  // (an author's name stuffed in, say) comes after the books that author really wrote.
+  const aliasTier = Prisma.sql`CASE WHEN r."aliasWeak" THEN GREATEST(r."aliasTier", 2) ELSE r."aliasTier" END`;
+  const tier = Prisma.sql`LEAST(r."ownTier", COALESCE(${aliasTier}, 4))`;
+  const weak = Prisma.sql`CASE WHEN ${aliasTier} < r."ownTier" AND r."aliasWeak" THEN 2 ELSE 0 END`;
   const elsewhere = lang === null ? Prisma.sql`0` : Prisma.sql`CASE WHEN r."language" IS NOT NULL AND r."language" <> ${lang} THEN 1 ELSE 0 END`;
   return Prisma.sql`(${tier} * 4 + ${weak} + ${elsewhere})`;
 }

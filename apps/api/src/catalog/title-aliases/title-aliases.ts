@@ -58,17 +58,22 @@ export const aliasSameLanguage = () =>
 export type AliasVouching = { shops: Prisma.Sql; linked: Prisma.Sql; otherLanguage?: Prisma.Sql };
 
 /**
- * The book `col` stands apart from the shops that typed the link of the alias row `t` (review round 2):
- * it has a catalogue edition (no shop proposed it), or a published copy (any quantity: a sold-out
- * book keeps its titles) in an approved shop that claims neither side of the link. One shop alone
- * can never supply both books of a link.
+ * The book `col` stands apart from the shops that took part in the link of the alias row `t`
+ * (reviews rounds 2 and 3): it has a catalogue edition (no shop proposed it), or a published copy
+ * (any quantity: a sold-out book keeps its titles) in an approved shop that never took part. Taking
+ * part is for good: a shop that ever vouched for either side of the link (`BookTitleAliasVoucher`,
+ * kept when its claim goes: a dropped claim, a withdrawal or a republish change nothing), or that
+ * proposed an edition of either book (its own sheet). One shop alone can never make a link hold.
  */
 function standsApart(col: Prisma.Sql, t: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`(EXISTS (SELECT 1 FROM "BookEdition" se WHERE se."bookId" = ${col} AND se."proposedByStoreId" IS NULL)
     OR EXISTS (SELECT 1 FROM "Listing" sl JOIN "Store" ss ON ss."id" = sl."storeId" AND ss."status" = 'APPROVED'
       WHERE sl."bookId" = ${col} AND sl."status" = 'PUBLISHED'
-        AND sl."storeId" NOT IN (SELECT sc."storeId" FROM "BookTitleAliasClaim" sc JOIN "BookTitleAlias" sr ON sr."id" = sc."aliasId"
-          WHERE sr."id" = ${t}."id" OR (sr."bookId" = ${t}."linkedBookId" AND sr."linkedBookId" = ${t}."bookId"))))`;
+        AND NOT EXISTS (SELECT 1 FROM "BookTitleAliasVoucher" sv JOIN "BookTitleAlias" sr ON sr."id" = sv."aliasId"
+          WHERE sv."storeId" = sl."storeId"
+            AND (sr."id" = ${t}."id" OR (sr."bookId" = ${t}."linkedBookId" AND sr."linkedBookId" = ${t}."bookId")))
+        AND NOT EXISTS (SELECT 1 FROM "BookEdition" pe
+          WHERE pe."proposedByStoreId" = sl."storeId" AND pe."bookId" IN (${t}."bookId", ${t}."linkedBookId"))))`;
 }
 
 /**
@@ -126,15 +131,25 @@ export function aliasIsFull(a: string, v: AliasVouching = aliasVouching(a)): Pri
 }
 
 /**
- * A seller's title close to one the admin removed from `bookId` (review round 2): the same letters
- * once spaces go (« House boy »), or most of its trigrams (« Houseb0y », similarity ≥ 0.5). An open
- * source is trusted with its exact titles only (`tombstoned`).
+ * The « same letters » of a normalised title (reviews rounds 2 and 3): spaces and punctuation
+ * dropped, look-alike digits read as letters (0→o, 1→l, 3→e, 5→s). « House boy », « Houseb0y » and
+ * « House-boy » share the letters of « Houseboy »; « The Little Prince » does not share those of
+ * « The Little Prince best price ».
+ */
+function sameLetters(normalised: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`translate(regexp_replace(${normalised}, '[^[:alnum:]]', '', 'g'), '0135', 'oles')`;
+}
+
+/**
+ * A seller's title the admin removed from `bookId` under another spelling (review rounds 2 and 3):
+ * the same letters (`sameLetters`). Never by likeness: a removed decorated title (« … best price »)
+ * must not block the real one. An open source is trusted with its exact titles only (`tombstoned`).
  */
 async function nearTombstone(tx: Tx, bookId: string, normalised: string): Promise<boolean> {
   const [row] = await tx.$queryRaw<Array<{ near: boolean }>>`
     SELECT EXISTS (SELECT 1 FROM "BookTitleAlias"
       WHERE "bookId" = ${bookId}::uuid AND "removedAt" IS NOT NULL
-        AND (replace("searchTitle", ' ', '') = replace(${normalised}, ' ', '') OR public.similarity("searchTitle", ${normalised}) >= 0.5)) AS "near"`;
+        AND ${sameLetters(Prisma.sql`"searchTitle"`)} = ${sameLetters(Prisma.sql`${normalised}`)}) AS "near"`;
   return row!.near;
 }
 
@@ -205,12 +220,17 @@ export async function createAlias(tx: Tx, bookId: string, input: AliasInput, cla
   if (outcome === 'kept' && alias.source === 'SELLER' && OPEN_SOURCES.includes(input.source)) {
     await tx.bookTitleAlias.update({ where: { id: alias.id }, data: { source: input.source, sourceRef: input.sourceRef ?? null } });
   }
-  if (claim)
+  if (claim) {
     await tx.bookTitleAliasClaim.upsert({
       where: { aliasId_listingId: { aliasId: alias.id, listingId: claim.listingId } },
       create: { aliasId: alias.id, listingId: claim.listingId, storeId: claim.storeId },
       update: {},
     });
+    // For good: the shop took part in this title, whatever becomes of its claim (`standsApart`).
+    await tx.$executeRaw`
+      INSERT INTO "BookTitleAliasVoucher" ("aliasId", "storeId") VALUES (${alias.id}::uuid, ${claim.storeId}::uuid)
+      ON CONFLICT DO NOTHING`;
+  }
   if (alias.linkedBookId === null) await linkByCatalogue(tx, book, { id: alias.id, language: input.language, searchTitle: normalised });
   return { aliasId: alias.id, outcome };
 }

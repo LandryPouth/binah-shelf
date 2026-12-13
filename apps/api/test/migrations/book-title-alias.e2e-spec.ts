@@ -5,9 +5,9 @@ import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
  * Migration 20261213100000_book_title_alias (story 15-03): a book's titles in other languages and
- * the claims of the shops that typed them. Its CHECKs hold (ISO language, 1–200 characters, an
+ * the claims of the shops that typed them, and every shop that ever vouched. Its CHECKs hold (ISO language, 1–200 characters, an
  * open source names its record, a removal names who, never linked to itself), one alias per book,
- * language and normalised title; the rollback drops both tables and enums, leaves the app's tables
+ * language and normalised title; the rollback drops the three tables (aliases, claims, vouchers) and both enums, leaves the app's tables
  * as they were, and the migration applies again. On a scratch database of its own.
  */
 const MIGRATION = '20261213100000_book_title_alias';
@@ -113,6 +113,6 @@ describe(`migration ${MIGRATION}`, () => {
     expect((await db.query(`SELECT "migration_name" FROM "_prisma_migrations"`)).rows).toEqual([{ migration_name: before[before.length - 1] }]);
 
     await db.query(migrationSql(MIGRATION));
-    expect((await tables()).filter((t: string) => !tablesBefore.includes(t))).toEqual(['BookTitleAlias', 'BookTitleAliasClaim']);
+    expect((await tables()).filter((t: string) => !tablesBefore.includes(t))).toEqual(['BookTitleAlias', 'BookTitleAliasClaim', 'BookTitleAliasVoucher']);
   });
 });

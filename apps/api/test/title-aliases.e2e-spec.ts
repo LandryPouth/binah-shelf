@@ -473,6 +473,82 @@ describe('a book found by its title in another language (story 15-03)', () => {
     expect(await prisma.bookTitleAlias.count({ where: { bookId: book.id, removedAt: null } })).toBe(0);
   });
 
+  /** A shop's own published sheet in English, naming `real` as its French title (a link). */
+  async function ownSheetNaming(shop: Awaited<ReturnType<typeof seller>>, title: string, real: { title: string }) {
+    return http()
+      .post('/v1/seller/listings')
+      .set('Cookie', shop.cookie)
+      .send({ book: { title, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(shop.store.id), otherTitle: { title: real.title, language: 'fr' } })
+      .expect(201);
+  }
+
+  it('review round 3 P1: a shop that took part in a link never makes it hold, after dropping its title', async () => {
+    const real = await onSale('r3-drop-real', `Une vie gardee ${TOKEN}`, 'fr');
+    const shop = await seller('r3-drop');
+    const stuffed = `Mot cle gratuit ${TOKEN}`;
+    const sheet = await ownSheetNaming(shop, stuffed, real);
+    // The reviewer's scenario: the copy stays published, its other title dropped.
+    await http().patch(`/v1/seller/listings/${sheet.body.id}`).set('Cookie', shop.cookie).send({ otherTitle: null }).expect(200);
+    expect(await pageTitles(real.slug)).not.toContain(stuffed);
+    expect(slugs((await search(`mot cle gratuit ${TOKEN}`, 'fr')).items)).not.toContain(real.slug);
+  });
+
+  it('review round 3 P1: nor after a withdrawal and a republish', async () => {
+    const real = await onSale('r3-again-real', `Une vie revenue ${TOKEN}`, 'fr');
+    const shop = await seller('r3-again');
+    const stuffed = `Promo cle revenue ${TOKEN}`;
+    const sheet = await ownSheetNaming(shop, stuffed, real);
+    await http().post(`/v1/seller/listings/${sheet.body.id}/withdraw`).set('Cookie', shop.cookie).expect(200);
+    await http().post(`/v1/seller/listings/${sheet.body.id}/publish`).set('Cookie', shop.cookie).expect(200);
+    expect(await pageTitles(real.slug)).not.toContain(stuffed);
+    expect(slugs((await search(`promo cle revenue ${TOKEN}`, 'fr')).items)).not.toContain(real.slug);
+    // A second shop of the same owner cannot exist (Store.ownerId is unique), so no variant for it.
+  });
+
+  it('review round 3 P1: a shop that vouched on another shop\'s sheet stays apart from it for good', async () => {
+    const real = await onSale('r3-other-real', `Une vie partagee ${TOKEN}`, 'fr');
+    const maker = await seller('r3-maker');
+    const sheetTitle = `Sheet of another ${TOKEN}`;
+    const made = await http()
+      .post('/v1/seller/listings')
+      .set('Cookie', maker.cookie)
+      .send({ book: { title: sheetTitle, author: AUTHOR, language: 'en' }, condition: 'GOOD', priceXaf: 2500, publish: true, photoUploadIds: await photo(maker.store.id) })
+      .expect(201);
+    const sheetBook = { title: sheetTitle, author: AUTHOR };
+    const voucher = await seller('r3-voucher');
+    const copy = await list(voucher, sheetBook, { title: real.title, language: 'fr' }, 201);
+    expect(copy.body.book.slug).toBe(made.body.book.slug);
+    await http().patch(`/v1/seller/listings/${copy.body.id}`).set('Cookie', voucher.cookie).send({ otherTitle: null }).expect(200);
+    expect(await pageTitles(real.slug)).not.toContain(sheetTitle);
+    expect(slugs((await search(`sheet of another ${TOKEN}`, 'fr')).items)).not.toContain(real.slug);
+  });
+
+  it('review round 3 P2: a removed decorated title does not block the real one; look-alike spellings stay removed', async () => {
+    const me = await seller('r3-tomb');
+    const book = await onSale('r3-tomb', `Le Petit Roi ${TOKEN}`, 'fr');
+    await list(me, book, { title: `The Little King ${TOKEN} best price`, language: 'en' }, 201);
+    const alias = await prisma.bookTitleAlias.findFirstOrThrow({ where: { bookId: book.id } });
+    const admin = await account('r3-tomb-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    const other = await seller('r3-tomb-again');
+    await list(other, book, { title: `The Litt1e-King ${TOKEN} b3st pric3`, language: 'en' }, 201);
+    expect(await prisma.bookTitleAlias.count({ where: { bookId: book.id, removedAt: null } })).toBe(0);
+    await list(other, book, { title: `The Little King ${TOKEN}`, language: 'en' }, 201);
+    expect((await prisma.bookTitleAlias.findMany({ where: { bookId: book.id, removedAt: null }, select: { title: true } })).map((a) => a.title)).toEqual([`The Little King ${TOKEN}`]);
+  });
+
+  it('review round 3 P3: an author\'s name typed as another title ranks after that author\'s real books', async () => {
+    const name = `Mongo Beti ${TOKEN}`;
+    const real = await onSale('r3-rank-real', `Ville cruelle ${TOKEN}`, 'fr', name);
+    const stuffedBook = await onSale('r3-rank-stuffed', `Un autre livre ${TOKEN}`, 'fr', `Autre auteur ${TOKEN}`);
+    const me = await seller('r3-rank');
+    await list(me, stuffedBook, { title: name, language: 'en' }, 201);
+    const found = slugs((await search(name.toLowerCase(), 'en')).items);
+    expect(found).toContain(stuffedBook.slug);
+    expect(found.indexOf(real.slug)).toBeGreaterThanOrEqual(0);
+    expect(found.indexOf(stuffedBook.slug)).toBeGreaterThan(found.indexOf(real.slug));
+  });
+
   it('review round 2: a copy moved to another edition of the same book keeps its other title', async () => {
     const me = await seller('r2-move');
     const book = await onSale('r2-move', `Le Deplace ${TOKEN}`, 'fr');
