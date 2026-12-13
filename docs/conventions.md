@@ -106,20 +106,29 @@ where it is shown or sent, never stored.
 
 - Unit test framework:
 - Integration test framework:
-- E2E framework:
+- E2E framework: Playwright, in `packages/e2e-tests` (story 14-07). Chromium only, at 390×844 and
+  1440×900, in `fr` (journeys 1–3) and `en` (journey 1). Its own database `binah_e2e` on the local
+  server, never `binah` nor `binah_test`: the guard (`fixtures/e2e-env.ts`) refuses any other
+  database, and any host that is not local, before a write. The database is created if missing,
+  migrated and seeded, never dropped; each run brings its own order and shop application.
 - Test file naming:
 - Fixture strategy:
 - Commands:
 
-Example commands:
-
 ```bash
-npm run lint
-npm run typecheck
-npm test
+pnpm run typecheck
+pnpm run lint
+pnpm run test                                   # includes the e2e fixtures' unit specs, never the journeys
+# The journeys: Playwright starts the API and the web on their own ports and stops them after.
+# Take the heavy slot first; the servers start inside that same command.
+heavy pnpm --filter @binah/e2e-tests test:e2e
+# Free ports when the defaults (API 8187, web 3187) are taken:
+E2E_API_PORT=8287 E2E_WEB_PORT=3287 heavy pnpm --filter @binah/e2e-tests test:e2e
 ```
 
-Replace these with real project commands.
+In CI the journeys run every night at 03:00 UTC and on demand (`.github/workflows/e2e.yml`,
+« Run workflow » on `develop`), never on a pull request. The HTML report is uploaded as the
+`playwright-report` artifact; reports and traces are never committed.
 
 ## Git Conventions
 
