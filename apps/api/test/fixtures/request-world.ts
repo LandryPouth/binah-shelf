@@ -52,7 +52,23 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     await db.user.deleteMany({ where: { id: { in: userIds } } });
   }
 
-  return { http, reader, sellerShop, verifiedNumber, cleanUp };
+  /**
+   * Waits until another connection of this database waits on a row lock (a transaction the test
+   * holds open blocks it), or `timeoutMs` passes: the code under test may also never wait.
+   */
+  async function lockWaitOrTimeout(timeoutMs: number): Promise<boolean> {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      const [row] = await prisma().$queryRaw<Array<{ waiting: number }>>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
+      if ((row?.waiting ?? 0) > 0) return true;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return false;
+  }
+
+  return { http, reader, sellerShop, verifiedNumber, lockWaitOrTimeout, cleanUp };
 }
 
 /** Polls `read` until `done` holds (a notification is delivered after the answer's response). */

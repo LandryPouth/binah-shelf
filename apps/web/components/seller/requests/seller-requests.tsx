@@ -40,6 +40,7 @@ function RequestRow({ request, send }: { request: SellerRequest; send: typeof an
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [answered, setAnswered] = useState<number | null>(null);
+  const [answeredElsewhere, setAnsweredElsewhere] = useState(false);
   const priceField = useRef<HTMLInputElement>(null);
   // « Je l'ai » opens the price field: the focus goes to it, as the tap asked for it.
   useEffect(() => {
@@ -65,10 +66,19 @@ function RequestRow({ request, send }: { request: SellerRequest; send: typeof an
     }
     if (outcome.error === "signedOut") return router.refresh();
     if (outcome.error === "rateLimited") return void toast.error(tAll("states.rateLimited"));
+    // Answered already (another tab, a double tap): the row turns answered, with the price on record.
     setError(errorText(tAll, outcome.failure));
+    // Answered already (another tab, a double tap): said, and the row turns answered with the price on record.
+    if (outcome.failure.code === "ALREADY_ANSWERED") {
+      setAnsweredElsewhere(true);
+      setOpen(false);
+      router.refresh();
+    }
   }
 
-  const done = request.answeredByMe || answered !== null;
+  const done = request.answeredByMe || answered !== null || answeredElsewhere;
+  // The price answered: this row's own right after « Envoyer », the API's after a reload.
+  const answeredPrice = answered ?? request.myPriceXaf ?? null;
   return (
     <li data-slot="seller-request" className="border-b border-line px-1 py-5">
       <div className="grid gap-3 desktop:grid-cols-[minmax(0,1fr)_auto] desktop:items-center desktop:gap-6">
@@ -77,7 +87,7 @@ function RequestRow({ request, send }: { request: SellerRequest; send: typeof an
           <span className="mt-1 block text-[13px] text-muted">{t("asked", { date: format.date(request.createdAt) })}</span>
         </span>
         {done ? (
-          <span className="text-[14px] font-medium text-muted">{answered !== null ? t("answeredAt", { price: format.price(answered) }) : t("answered")}</span>
+          <span className="text-[14px] font-medium text-muted">{answeredPrice !== null ? t("answeredAt", { price: format.price(answeredPrice) }) : t("answered")}</span>
         ) : open ? null : (
           <Button type="button" variant="ink" className="h-11 justify-self-start px-5 text-[14px]" onClick={() => setOpen(true)}>
             {t("have")}
@@ -117,6 +127,11 @@ function RequestRow({ request, send }: { request: SellerRequest; send: typeof an
             </p>
           ) : null}
         </form>
+      ) : null}
+      {done && error ? (
+        <p role="alert" className="mt-3 text-[13px] text-muted">
+          {error}
+        </p>
       ) : null}
     </li>
   );

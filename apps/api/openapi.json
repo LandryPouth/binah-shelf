@@ -7838,6 +7838,11 @@
           "answeredByMe": {
             "type": "boolean",
             "description": "Whether the caller’s shop answered it already"
+          },
+          "myPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "The price of the caller’s answer, in XAF; null before it answered"
           }
         },
         "required": [
@@ -7845,7 +7850,8 @@
           "title",
           "city",
           "createdAt",
-          "answeredByMe"
+          "answeredByMe",
+          "myPriceXaf"
         ]
       },
       "SellerRequestsDto": {

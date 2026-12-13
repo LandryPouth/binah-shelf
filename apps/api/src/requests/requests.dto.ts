@@ -60,6 +60,7 @@ export class SellerRequestDto {
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ format: 'date-time' }) createdAt: string;
   @ApiProperty({ description: 'Whether the caller’s shop answered it already' }) answeredByMe: boolean;
+  @ApiProperty({ type: Number, nullable: true, description: 'The price of the caller’s answer, in XAF; null before it answered' }) myPriceXaf: number | null;
 }
 
 export class SellerRequestsDto {

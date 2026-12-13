@@ -27,7 +27,7 @@ const REQUEST: MyRequest = {
   expiresAt: "2027-02-11T09:00:00.000Z",
   answers: [],
 };
-const ASKED: SellerRequest = { id: REQUEST.id, title: REQUEST.title, city: "YAOUNDE", createdAt: REQUEST.createdAt, answeredByMe: false };
+const ASKED: SellerRequest = { id: REQUEST.id, title: REQUEST.title, city: "YAOUNDE", createdAt: REQUEST.createdAt, answeredByMe: false, myPriceXaf: null };
 
 const answer = (status: number, body: unknown = {}) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 
@@ -107,7 +107,7 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     await waitFor(() => expect(send).toHaveBeenCalledWith(ASKED.id, 5500));
     expect(await screen.findByText(/^Vous avez répondu · 5\s500\sF$/)).toBeInTheDocument();
-    expect(toast.success).toHaveBeenCalledWith("Réponse envoyée : le lecteur est prévenu.");
+    expect(toast.success).toHaveBeenCalledWith("Réponse envoyée : le lecteur la voit dans « Mes demandes ».");
   });
 
   it("ALREADY_ANSWERED from the API is said in words", async () => {
@@ -117,6 +117,16 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     fireEvent.change(screen.getByLabelText("Votre prix"), { target: { value: "5500" } });
     fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Votre boutique a déjà répondu à cette demande.");
+    // The row turns answered (review 11-01 round 2): no price form left open, the page reloaded for the price on record.
+    expect(screen.getByText("Vous avez répondu")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Je l’ai" })).toBeNull();
+    expect(screen.queryByLabelText("Votre prix")).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("after a reload, an answered row still shows its price (myPriceXaf)", () => {
+    renderWithIntl(<SellerRequests items={[{ ...ASKED, answeredByMe: true, myPriceXaf: 4200 }]} send={vi.fn()} />);
+    expect(screen.getByText(/^Vous avez répondu · 4\s200\sF$/)).toBeInTheDocument();
   });
 
   it("the browser calls go through the site's origin and read 401, 429 and refusals", async () => {

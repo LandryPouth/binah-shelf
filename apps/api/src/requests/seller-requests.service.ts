@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { lockActiveAccount } from '../identity/public/index.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
@@ -35,20 +36,25 @@ export class SellerRequestsService {
       where: { city: shop.city, status: 'OPEN', expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
       take: LIST_MAX,
-      select: { id: true, title: true, city: true, createdAt: true, answers: { where: { storeId: shop.id }, select: { id: true } } },
+      select: { id: true, title: true, city: true, createdAt: true, answers: { where: { storeId: shop.id }, select: { priceXaf: true } } },
     });
-    return rows.map((row) => ({ id: row.id, title: row.title, city: row.city, createdAt: row.createdAt.toISOString(), answeredByMe: row.answers.length > 0 }));
+    return rows.map((row) => ({ id: row.id, title: row.title, city: row.city, createdAt: row.createdAt.toISOString(), answeredByMe: row.answers.length > 0, myPriceXaf: row.answers[0]?.priceXaf ?? null }));
   }
 
-  async answer(ownerId: string, requestId: string, priceXaf: number): Promise<RequestAnswerDto> {
+  async answer(ownerId: string, requestId: string, priceXaf: number, now = new Date()): Promise<RequestAnswerDto> {
     let answered: { dto: RequestAnswerDto; queued: QueuedNotification };
     try {
       answered = await this.prisma.$transaction(async (tx) => {
         const shop = await ownApprovedShop(tx, ownerId);
-        // Held while answering: the reader's deletion (which removes the request) waits for it.
+        // The reader's account first, as their deletion locks it before its hooks (review 11-01
+        // round 2): a deletion under way makes the answer wait, then 404; one that starts later
+        // waits for the answer, and its hooks remove the answer and its notification.
+        const owner = await tx.bookRequest.findUnique({ where: { id: requestId }, select: { userId: true } });
+        if (!owner || !(await lockActiveAccount(tx, owner.userId))) throw requestNotFound();
         const [request] = await tx.$queryRaw<Array<{ userId: string }>>(Prisma.sql`
           SELECT r."userId" FROM "BookRequest" r
-          WHERE r."id" = ${requestId}::uuid AND r."city" = ${shop.city}::"City" AND r."status" = 'OPEN' AND r."expiresAt" > now()
+          WHERE r."id" = ${requestId}::uuid AND r."city" = ${shop.city}::"City" AND r."status" = 'OPEN'
+            AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC')
           FOR SHARE`);
         if (!request) throw requestNotFound();
         const answer = await tx.requestAnswer.create({ data: { requestId, storeId: shop.id, priceXaf }, select: { id: true, createdAt: true } });

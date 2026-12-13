@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -265,6 +265,73 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     sender.lines = [];
     await notifications.deliver(row.id);
     expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'REF_GONE' });
+    expect(sender.lines).toEqual([]);
+  });
+
+  it('a send whose settle fails once is still recorded SENT, and never sent again (review 11-01 round 2)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('settle-fails', (id) => world.verifiedNumber(id, PHONE));
+    const row = await queued(reader.id, rows[0]!.refId);
+    sender.lines = [];
+    const spy = vi.spyOn(prisma.notification, 'updateMany').mockRejectedValueOnce(new Error('connection lost'));
+    try {
+      await notifications.deliver(row.id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(sender.lines).toHaveLength(1);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SENT' });
+    await notifications.sweep(new Date(Date.now() + 11 * 60_000));
+    expect(sender.lines).toHaveLength(1);
+  });
+
+  it('a stale claim already at the last attempt is not taken again: FAILED · TOO_MANY_ATTEMPTS, nothing sent', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('stale-last', (id) => world.verifiedNumber(id, PHONE));
+    const claimedAt = new Date(Date.now() - 2 * 60_000);
+    const stuck = await prisma.notification.create({
+      data: { userId: reader.id, kind: 'REQUEST_ANSWERED', refType: 'RequestAnswer', refId: rows[0]!.refId, status: 'SENDING', claimedAt, attempts: MAX_ATTEMPTS, createdAt: claimedAt },
+    });
+    sender.lines = [];
+    await notifications.sweep(new Date(Date.now() + 10 * 60_000));
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: stuck.id } })).toMatchObject({ status: 'FAILED', skipReason: 'TOO_MANY_ATTEMPTS', attempts: MAX_ATTEMPTS });
+    expect(sender.lines).toEqual([]);
+  });
+
+  it('a provider error is logged without the message parameters', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    try {
+      sender.failing = true;
+      await answered('log-quiet', (id) => world.verifiedNumber(id, PHONE));
+      const logged = warn.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(logged).toContain('request_answered');
+      expect(logged).not.toContain('Page 237');
+      expect(logged).not.toContain('Le Monde');
+      expect(logged).not.toContain('677123412');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('a delivery starting while the reader’s account is being deleted waits for it, then sends nothing (review 11-01 round 2)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('deleting', (id) => world.verifiedNumber(id, PHONE));
+    const row = await queued(reader.id, rows[0]!.refId);
+    sender.lines = [];
+    let delivering!: Promise<void>;
+    await prisma.$transaction(
+      async (tx) => {
+        // The deletion's first step: the account row, locked until the deletion commits.
+        await tx.user.update({ where: { id: reader.id }, data: { deletedAt: new Date(), name: 'Compte supprimé' } });
+        delivering = notifications.deliver(row.id);
+        await world.lockWaitOrTimeout(1_500);
+        // Its hooks, later in the same transaction.
+        await tx.phoneVerification.deleteMany({ where: { userId: reader.id } });
+        await tx.notification.deleteMany({ where: { userId: reader.id } });
+      },
+      { timeout: 10_000 },
+    );
+    await delivering;
     expect(sender.lines).toEqual([]);
   });
 });

@@ -23,6 +23,15 @@ export const SENDING_GRACE_MS = 10 * 60_000;
 export const SWEEP_BATCH = 50;
 /** The most claims of one row: a row whose sending keeps throwing ends FAILED · TOO_MANY_ATTEMPTS. */
 export const MAX_ATTEMPTS = 5;
+/**
+ * The pauses between the tries at recording an outcome (the last entry is not waited). A database
+ * away for longer than their sum leaves a sent row claimed: the sweep takes it again ten minutes
+ * on, the one case where a message may go twice (recorded in plan.md Decisions).
+ */
+const SETTLE_PAUSES_MS = [200, 1_000, 5_000, 0];
+
+/** `at` as the UTC wall-clock time a `TIMESTAMP(3)` column holds (Prisma writes them in UTC). */
+const utc = (at: Date) => Prisma.sql`(${at.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
 
 /** What a notification is about, as the domain that asks for it names it. */
 export type NotificationRef = { type: string; id: string };
@@ -82,14 +91,31 @@ export class NotificationsService {
   /** Sends a QUEUED row once and records what became of it. Never throws. */
   async deliver(id: string, now = new Date()): Promise<void> {
     let claimed: Claimed | undefined;
+    let outcome: Outcome;
     try {
       claimed = await this.claim(id, now);
       if (!claimed) return;
-      const outcome = await this.attempt(claimed);
-      await this.settle(id, claimed.claimedAt, outcome.status === 'SENT' ? { status: 'SENT', sentAt: new Date(), providerMessageId: outcome.providerMessageId } : outcome);
+      outcome = await this.attempt(claimed);
     } catch (error) {
       this.logger.error(`Notification ${id} not delivered: ${error instanceof Error ? error.name : 'unknown error'}`);
       if (claimed) await this.release(id, claimed).catch(() => undefined);
+      return;
+    }
+    // Once the provider had its say, the row is never handed back for another send (review 11-01
+    // round 2): the outcome is written again a few times, and left claimed if the database stays away.
+    const data: Prisma.NotificationUpdateManyMutationInput =
+      outcome.status === 'SENT' ? { status: 'SENT', sentAt: new Date(), providerMessageId: outcome.providerMessageId } : outcome;
+    for (const [index, pauseMs] of SETTLE_PAUSES_MS.entries()) {
+      try {
+        await this.settle(id, claimed.claimedAt, data);
+        return;
+      } catch (error) {
+        if (index === SETTLE_PAUSES_MS.length - 1) {
+          this.logger.error(`Notification ${id} ${outcome.status} but not recorded: ${error instanceof Error ? error.name : 'unknown error'}`);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      }
     }
   }
 
@@ -110,13 +136,24 @@ export class NotificationsService {
     return rows.length;
   }
 
-  /** QUEUED (or a stale SENDING) → SENDING, by one conditional update: whoever loses gets nothing. */
+  /**
+   * QUEUED (or a stale SENDING under the last attempt) → SENDING, by one conditional update:
+   * whoever loses gets nothing. The reader's account row is read `FOR SHARE`: a deletion under way
+   * (it locks that row first) makes the claim wait, then find nothing (review 11-01 round 2). A
+   * stale claim at the last attempt ends FAILED · TOO_MANY_ATTEMPTS instead. One clock, the app's
+   * (`now`), written and compared as UTC (`utc`), whatever the server's time zone.
+   */
   private async claim(id: string, now: Date): Promise<Claimed | undefined> {
-    const stale = new Date(now.getTime() - SENDING_GRACE_MS);
+    const stale = utc(new Date(now.getTime() - SENDING_GRACE_MS));
+    await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "Notification" SET "status" = 'FAILED', "skipReason" = 'TOO_MANY_ATTEMPTS', "claimedAt" = NULL
+      WHERE "id" = ${id}::uuid AND "status" = 'SENDING' AND "claimedAt" < ${stale} AND "attempts" >= ${MAX_ATTEMPTS}`);
     const [row] = await this.prisma.$queryRaw<Claimed[]>(Prisma.sql`
-      UPDATE "Notification" SET "status" = 'SENDING', "claimedAt" = clock_timestamp(), "attempts" = "attempts" + 1
-      WHERE "id" = ${id}::uuid AND ("status" = 'QUEUED' OR ("status" = 'SENDING' AND "claimedAt" < ${stale}))
-      RETURNING "userId", "kind", "refId", "attempts", "claimedAt"`);
+      UPDATE "Notification" n SET "status" = 'SENDING', "claimedAt" = ${utc(now)}, "attempts" = n."attempts" + 1
+      WHERE n."id" = ${id}::uuid
+        AND (n."status" = 'QUEUED' OR (n."status" = 'SENDING' AND n."claimedAt" < ${stale} AND n."attempts" < ${MAX_ATTEMPTS}))
+        AND EXISTS (SELECT 1 FROM "User" u WHERE u."id" = n."userId" AND u."deletedAt" IS NULL FOR SHARE)
+      RETURNING n."userId", n."kind", n."refId", n."attempts", n."claimedAt"`);
     return row;
   }
 
@@ -153,7 +190,8 @@ export class NotificationsService {
     } catch (error) {
       // Reduced to its type and code by the reporter: never the number or the parameters.
       this.reporter.capture(error, { source: 'notification', errorCode: 'PROVIDER_ERROR' });
-      this.logger.warn(`WhatsApp ${TEMPLATE_OF[kind]} not sent: ${error instanceof Error ? error.message.replace(/\+?\d[\d\s]{6,}/g, '•••') : 'unknown error'}`);
+      // The error's type only: its message may carry the number or the parameters (review 11-01 round 2).
+      this.logger.warn(`WhatsApp ${TEMPLATE_OF[kind]} not sent: ${error instanceof Error ? error.name : 'unknown error'}`);
       return { status: 'FAILED', skipReason: 'PROVIDER_ERROR' };
     }
   }

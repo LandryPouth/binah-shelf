@@ -2050,6 +2050,8 @@ export interface components {
             createdAt: string;
             /** @description Whether the caller’s shop answered it already */
             answeredByMe: boolean;
+            /** @description The price of the caller’s answer, in XAF; null before it answered */
+            myPriceXaf: number | null;
         };
         SellerRequestsDto: {
             /** @description The open requests of the shop’s city, newest first, at most 100 */

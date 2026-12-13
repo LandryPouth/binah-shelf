@@ -69,7 +69,7 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
 
     const seen = (await shopList(page.owner.cookie).expect(200)).body.items as Array<Record<string, unknown>>;
     const row = seen.find((item) => item.id === body.id);
-    expect(row).toEqual({ id: body.id, title: 'Les Soleils des indépendances', city: 'YAOUNDE', createdAt: expect.any(String), answeredByMe: false });
+    expect(row).toEqual({ id: body.id, title: 'Les Soleils des indépendances', city: 'YAOUNDE', createdAt: expect.any(String), answeredByMe: false, myPriceXaf: null });
     // Never the reader: no id, no name, anywhere in the answer.
     const raw = JSON.stringify(seen);
     expect(raw).not.toContain(aicha.id);
@@ -163,5 +163,37 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
     expect(await prisma.bookRequest.count({ where: { userId: aicha.id } })).toBe(0);
     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(0);
     expect(await prisma.notification.count({ where: { userId: aicha.id } })).toBe(0);
+  });
+
+  it('a shop answering while the reader’s account is being deleted gets 404, and no notification is left (review 11-01 round 2)', async () => {
+    const aicha = await world.reader('aicha-deleting');
+    const { body } = await post(aicha.cookie, { title: 'Ville cruelle', city: 'YAOUNDE' }).expect(201);
+    const page = await world.sellerShop('page-d', 'Page 237 d', 'YAOUNDE');
+    let answering!: Promise<{ status: number }>;
+    await prisma.$transaction(
+      async (tx) => {
+        // The deletion's first step, the account row; its hooks follow in the same transaction.
+        await tx.user.update({ where: { id: aicha.id }, data: { deletedAt: new Date(), name: 'Compte supprimé' } });
+        answering = answer(page.owner.cookie, body.id, 2500).then((res) => res);
+        await world.lockWaitOrTimeout(1_500);
+        await tx.notification.deleteMany({ where: { userId: aicha.id } });
+        await tx.bookRequest.deleteMany({ where: { userId: aicha.id } });
+      },
+      { timeout: 10_000 },
+    );
+    expect((await answering).status).toBe(404);
+    expect(await prisma.notification.count({ where: { userId: aicha.id } })).toBe(0);
+    expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(0);
+  });
+
+  it('after a reload, the shop’s row still shows its price (myPriceXaf)', async () => {
+    const aicha = await world.reader('aicha-price');
+    const { body } = await post(aicha.cookie, { title: 'Mission terminée', city: 'YAOUNDE' }).expect(201);
+    const page = await world.sellerShop('page-p', 'Page 237 p', 'YAOUNDE');
+    const before = (await shopList(page.owner.cookie).expect(200)).body.items as Array<{ id: string; answeredByMe: boolean; myPriceXaf: number | null }>;
+    expect(before.find((item) => item.id === body.id)).toMatchObject({ answeredByMe: false, myPriceXaf: null });
+    await answer(page.owner.cookie, body.id, 4200).expect(201);
+    const after = (await shopList(page.owner.cookie).expect(200)).body.items as Array<{ id: string; answeredByMe: boolean; myPriceXaf: number | null }>;
+    expect(after.find((item) => item.id === body.id)).toMatchObject({ answeredByMe: true, myPriceXaf: 4200 });
   });
 });

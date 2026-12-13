@@ -43,3 +43,5 @@
   - Seen, not fixed (small): after publishing, the title stays in the field; after a reload the seller's row says « Vous avez répondu » without the price it showed right after answering.
 
 ### Rollback Notes
+
+See plan.md `## Rollback`: revert the merge, then run `apps/api/prisma/rollbacks/20261213170000_book_requests_and_notifications.down.sql` in one transaction (`psql -1`); requests, answers and notifications are lost, nothing else references them.

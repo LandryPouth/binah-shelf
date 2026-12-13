@@ -2548,7 +2548,7 @@
     "metaTitle": "On cherche : demander un livre",
     "eyebrow": "Demandes des lecteurs",
     "title": "On cherche…",
-    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Les boutiques de la ville voient la demande ; dès que l’une d’elles l’a, vous êtes prévenu sur WhatsApp.",
+    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Les boutiques de la ville voient la demande ; dès que l’une d’elles l’a, sa réponse s’affiche ici, et sur WhatsApp si votre numéro est vérifié.",
     "form": {
       "label": "Demander un livre",
       "title": "Titre du livre",
@@ -2585,7 +2585,7 @@
     "eyebrow": "On cherche · {city}",
     "eyebrowNoCity": "On cherche",
     "title": "Ce que les lecteurs n’ont pas trouvé.",
-    "intro": "Répondez « Je l’ai » avec un prix : le lecteur est prévenu sur WhatsApp.",
+    "intro": "Répondez « Je l’ai » avec un prix : le lecteur voit votre réponse dans « Mes demandes ».",
     "listLabel": "Demandes ouvertes",
     "asked": "Demandé le {date}",
     "have": "Je l’ai",
@@ -2596,7 +2596,7 @@
     "cancel": "Annuler",
     "answered": "Vous avez répondu",
     "answeredAt": "Vous avez répondu · {price}",
-    "sent": "Réponse envoyée : le lecteur est prévenu.",
+    "sent": "Réponse envoyée : le lecteur la voit dans « Mes demandes ».",
     "priceInvalid": "Un prix entre {min} et {max}.",
     "empty": {
       "label": "Demandes",

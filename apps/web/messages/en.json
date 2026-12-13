@@ -2548,7 +2548,7 @@
     "metaTitle": "Wanted: ask for a book",
     "eyebrow": "Readers’ requests",
     "title": "Wanted…",
-    "intro": "Can’t find a book on Binah Shelf? Ask for it. The city’s shops see your request; as soon as one has it, you’re told on WhatsApp.",
+    "intro": "Can’t find a book on Binah Shelf? Ask for it. The city’s shops see your request; as soon as one has it, its answer shows here, and on WhatsApp if your number is verified.",
     "form": {
       "label": "Ask for a book",
       "title": "Book title",
@@ -2585,7 +2585,7 @@
     "eyebrow": "Wanted · {city}",
     "eyebrowNoCity": "Wanted",
     "title": "What readers couldn’t find.",
-    "intro": "Answer « I have it » with a price: the reader is told on WhatsApp.",
+    "intro": "Answer « I have it » with a price: the reader sees your answer in « My requests ».",
     "listLabel": "Open requests",
     "asked": "Asked on {date}",
     "have": "I have it",
@@ -2596,7 +2596,7 @@
     "cancel": "Cancel",
     "answered": "You answered",
     "answeredAt": "You answered · {price}",
-    "sent": "Answer sent: the reader is told.",
+    "sent": "Answer sent: the reader sees it in « My requests ».",
     "priceInvalid": "A price between {min} and {max}.",
     "empty": {
       "label": "Requests",
