@@ -6,6 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
@@ -108,6 +109,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const t = useTranslations("listingForm");
   const router = useRouter();
   const id = useId();
+  const trackLoading = useTrackLoading();
   const book = useBookState(EMPTY_BOOK, null);
   const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
   const [errors, setErrors] = useState<CopyErrors>({});
@@ -157,7 +159,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids);
+    const outcome = await trackLoading(createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids));
     setPending(null);
     if (outcome.ok) {
       const { listing } = outcome;

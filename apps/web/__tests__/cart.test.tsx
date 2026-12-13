@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
+import { loader, wrapped } from "./top-loader-mock";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -138,6 +139,8 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
   });
 
   it("signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart", async () => {
+    loader.start.mockClear();
+    loader.done.mockClear();
     fetchMock.mockResolvedValue(json(200, cart));
     renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
@@ -145,6 +148,8 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
     const [input, init] = fetchMock.mock.calls[0]!;
     expect(urlOf(input)).toBe(`/api/v1/cart/items/${LISTING}`);
     expect(init).toMatchObject({ method: "PUT", body: JSON.stringify({ quantity: 1 }) });
+    // The top bar runs while the request is on its way (story 16-02).
+    expect(wrapped(fetchMock)).toBe(true);
     const [text, options] = toast.success.mock.calls[0]! as [string, { action: { label: string; onClick: () => void } }];
     expect(text).toBe("Livre ajouté à votre panier.");
     expect(options.action.label).toBe("Voir");

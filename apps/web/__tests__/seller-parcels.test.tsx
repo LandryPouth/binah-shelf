@@ -2,6 +2,7 @@ import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
+import { loader, wrapped } from "./top-loader-mock";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -90,12 +91,16 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
   });
 
   it("« Accepter » posts, says so and reads the page again", async () => {
+    loader.start.mockClear();
+    loader.done.mockClear();
     const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(row({ status: "ACCEPTED" })), { status: 200 }));
     renderWithIntl(<Parcels orders={ORDERS} today="" now={NOW} />);
     fireEvent.click(screen.getByRole("button", { name: "Accepter" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(send).toHaveBeenCalledWith("/api/v1/seller/orders/BNH-2711-0501/accept", expect.objectContaining({ method: "POST" }));
     expect(toast.success).toHaveBeenCalledWith("Commande BNH-2711-0501 acceptée : elle passe « À préparer ».");
+    // The top bar runs while the request is on its way (story 16-02).
+    expect(wrapped(send)).toBe(true);
     send.mockRestore();
   });
 

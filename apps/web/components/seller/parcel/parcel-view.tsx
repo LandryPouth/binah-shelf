@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
 
@@ -27,6 +28,7 @@ const DOUALA = "Africa/Douala";
 export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
   const router = useRouter();
+  const trackLoading = useTrackLoading();
   const [parcel, setParcel] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
@@ -53,7 +55,7 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
 
   async function ready() {
     setBusy("ready");
-    if (settle(await markReady(parcel.ref))) {
+    if (settle(await trackLoading(markReady(parcel.ref)))) {
       toast.success(t("ready.done", { ref: parcel.ref }));
       router.refresh();
     }
