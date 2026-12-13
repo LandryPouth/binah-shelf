@@ -44,7 +44,7 @@ const PARCEL_SELECT = {
   readyAt: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
+    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -124,10 +124,13 @@ export class SellerParcelService {
       db.order.count({ where: { buyerId: row.buyerId, storeId: row.storeId, paidAt: { not: null }, createdAt: { lte: row.createdAt } } }),
     ]);
     const pickup = row.mode === 'CUSTOMER_PICKUP';
+    const open = contactOpen(row.status);
     return {
       ref: row.ref,
       status: row.status,
       mode: row.mode,
+      // The shop's name as the order froze it: « ici <shop> » in the WhatsApp message (story 11-08).
+      shopName: row.items[0]?.storeName ?? '',
       itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
       handoverLabel: pickup ? row.pickupSlot : row.delayLabel,
       pickupAddress: pickup ? row.pickupAddress : null,
@@ -150,9 +153,10 @@ export class SellerParcelService {
       buyer: {
         name: row.recipientName ?? row.buyer.name,
         district: pickup ? null : row.district,
-        addressLine: pickup ? null : row.addressLine,
-        landmark: pickup ? null : row.landmark,
-        phone: contactOpen(row.status) ? row.recipientPhone : null,
+        // Story 11-08: the street and the landmark, like the phone, only once the shop has accepted.
+        addressLine: pickup || !open ? null : row.addressLine,
+        landmark: pickup || !open ? null : row.landmark,
+        phone: open ? row.recipientPhone : null,
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },

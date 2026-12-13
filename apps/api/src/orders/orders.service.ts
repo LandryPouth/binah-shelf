@@ -9,7 +9,8 @@ import { lockActiveAccount } from '../identity/public/index.js';
 import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
-import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup } from '../shops/public/index.js';
+import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup, shopWhatsApp } from '../shops/public/index.js';
+import { contactOpen } from './contact.js';
 import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
@@ -332,6 +333,8 @@ export class OrdersService {
 
   private async toDto(row: OrderRow): Promise<OrderDto> {
     const pickup = await shopPickup(this.prisma, row.storeId);
+    // Story 11-08: the shop's number only from « Accepter » on (`contactOpen`, the one rule).
+    const whatsapp = contactOpen(row.status) ? await shopWhatsApp(this.prisma, row.storeId) : null;
     const first = row.items[0];
     return {
       ref: row.ref,
@@ -362,6 +365,7 @@ export class OrdersService {
           }
         : null,
       history: row.history,
+      contact: whatsapp ? { whatsapp } : null,
     };
   }
 }
