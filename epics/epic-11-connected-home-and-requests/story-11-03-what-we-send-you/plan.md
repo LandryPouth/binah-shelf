@@ -66,3 +66,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction. It drops both tables, maps `NO_CONSENT`/`KIND_OFF` rows to `NO_VERIFIED_NUMBER`, rebuilds the reason enum and deletes the migration's `_prisma_migrations` row (proved by `test/migrations/notification-preferences.e2e-spec.ts`). Beware the reverted window: the code of 11-02 sends to any verified number, consent or not; pause the sweep or keep the window short.
+
+## Review findings
+
+### Round 1 — FAIL (security / consent)
+- [ ] P1 apps/api/src/phone-verification/verified-phones.ts:47-57 + phone-verification-cleanup.service.ts:33 — `holdingSince` decides CHANGED/TAKEN only from verification rows newer than the consent; the 30-day purge deletes them and the old consent comes back (A: reader moved to B, B purged → sends to A again; B: another account took A, purged → sends to the stranger). Regression from 11-01; AC4 holds only 30 days — fix: durable invalidation at verification time via a « number verified » hook exposed by phone-verification/public and registered by notifications (like AccountDeletionHooks): on verify(userId, phone) delete userId's consent if phoneE164 differs and every other user's consent on that phone (or a `supersededAt`); e2e: consent A, verify B, delete B's verification row → `SKIPPED · NO_CONSENT`; same for the other-account case (→ no send); correct plan.md:30 risk note.
+- [ ] P2 apps/api/test/notification-preferences.e2e-spec.ts — no test purges/backdates verification rows; « new number needs new consent » only proves the 30-day window — fix: the purge tests above in the AC4 traceability line.
+- [ ] P3 apps/api/src/notifications/preferences.service.ts:55-68 — consent goes to the server's current number, not the one shown (another tab may have verified another number) — fix: send the displayed number reference (verifiedAt or masked number) and 409 on mismatch.
+- [ ] P3 apps/web/components/account/notifications/notification-settings.tsx — row reads « Confirmer mon numéro » beside an active consent once the reader's own verification is purged — fix: « Changer » when the consent holds.
+- [ ] P3 « Ne plus rien recevoir » sits right under the switches in the 390 px drawer, easy mis-tap — fix: separate it visually (spacing/destructive styling) or a light confirm.
+- [ ] P3 reader consent prompt offers a number verified only for a shop application without saying so — fix: say where the number was confirmed (or a neutral line that it is the last confirmed number).
+- [ ] P3 drawer rows may sit under the fixed bottom bar at 390 px — fix: bottom padding + safe-area in the drawer, checked in the browser.
