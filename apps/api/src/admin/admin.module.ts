@@ -5,13 +5,12 @@ import { ContentTranslationModule } from '../translation/public/index.js';
 import { CallbackRequestsController } from './callback-requests.controller.js';
 import { AdminPingController } from './ping.controller.js';
 import { ShopApplicationsController } from './shop-applications.controller.js';
-import { TitleAliasesController } from './title-aliases.controller.js';
 import { TranslationController } from './translation.controller.js';
 import { AuditModule } from '../audit/public/index.js';
 
 /** The admin desk (epic 10). Every controller here carries `@Roles('ADMIN')`. */
 @Module({
   imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, AuditModule],
-  controllers: [AdminPingController, ShopApplicationsController, CallbackRequestsController, TranslationController, TitleAliasesController],
+  controllers: [AdminPingController, ShopApplicationsController, CallbackRequestsController, TranslationController],
 })
 export class AdminModule {}

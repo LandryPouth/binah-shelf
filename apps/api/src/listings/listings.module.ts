@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
 import { MyListingsService } from './my-listings.service.js';
@@ -9,6 +10,7 @@ import { SellerEditionTitlesController } from './seller-edition-titles.controlle
 import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
+import { TitleAliasesController } from './title-alias-removal.controller.js';
 
 /**
  * A seller's copies (epic 04): the only module that writes `Listing` and its photos (story 04-03:
@@ -17,8 +19,9 @@ import { SellerListingsService } from './seller-listings.service.js';
  * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
  */
 @Module({
-  imports: [CatalogModule, ImagesModule],
-  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController],
+  // The admin's « Retirer ce titre » journals its removal (story 15-03).
+  imports: [CatalogModule, ImagesModule, AuditModule],
+  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}
