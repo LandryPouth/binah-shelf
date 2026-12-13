@@ -19,6 +19,7 @@ export const CRON_LOCK = {
   PHOTO_CLEANUP: 3,
   PHONE_VERIFICATION_CLEANUP: 4,
   ORDER_EXPIRY_SWEEP: 5,
+  TITLE_LINKS: 6,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];
