@@ -3,6 +3,8 @@ import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
 import { CoversModule } from './covers/covers.module.js';
+import { DraftsController } from './drafts/drafts.controller.js';
+import { DraftsService } from './drafts/drafts.service.js';
 import { EditionCoversController } from './edition-covers.controller.js';
 import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
@@ -25,7 +27,8 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
   // (story 15-01): Open Library, copied once to Cloudinary, the takedown journaled.
   imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
-  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController, EditionCoversController],
-  providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
+  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController, EditionCoversController, DraftsController],
+  // DraftsController/Service: the studio's drafts (story 15-06), published through the two services above.
+  providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup, DraftsService],
 })
 export class ListingsModule {}

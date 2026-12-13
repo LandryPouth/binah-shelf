@@ -1,0 +1,386 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { claimedTitles, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
+import { ApiError } from '../../common/errors/api-error.js';
+import { invalidFields } from '../../common/errors/validation.js';
+import { ImageHost } from '../../common/images/image-host.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import type { SessionUser } from '../../identity/public/index.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { ownApprovedShop, ownShop } from '../../shops/public/index.js';
+import { editionCoverFound } from '../covers/edition-covers.service.js';
+import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice } from '../listing-photos.js';
+import { listingNotFound, MyListingsService } from '../my-listings.service.js';
+import { CreateListingDto, type MyListingDto, UpdateListingDto } from '../seller-listings.dto.js';
+import { lostARace, retriedOnRace, SellerListingsService } from '../seller-listings.service.js';
+import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode } from './draft-rules.js';
+import type { DraftDto, DraftSummaryDto, SaveDraftDto } from './drafts.dto.js';
+
+type Tx = Prisma.TransactionClient;
+
+/** Open drafts a shop may hold at once, new copies and changes alike (story 15-06). */
+export const DRAFTS_MAX = 100;
+
+export const draftNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'DRAFT_NOT_FOUND', 'Ce brouillon est introuvable dans votre boutique.');
+const draftLimit = () =>
+  new ApiError(HttpStatus.CONFLICT, 'DRAFT_LIMIT', `Vous avez déjà ${DRAFTS_MAX} brouillons ouverts : publiez-en ou supprimez-en avant d’en commencer un autre.`);
+const draftChanged = (draft: DraftDto) =>
+  new ApiError(HttpStatus.CONFLICT, 'DRAFT_CHANGED', 'Ce brouillon a été modifié ailleurs : la dernière version est affichée.', { draft });
+const draftIncomplete = (missing: MissingCode[]) =>
+  new ApiError(HttpStatus.CONFLICT, 'DRAFT_INCOMPLETE', 'Ce brouillon n’est pas complet.', { missing });
+const photosUnavailable = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
+
+const DRAFT_ROW = { listing: { select: { status: true } } } satisfies Prisma.ListingDraftInclude;
+type DraftRow = Prisma.ListingDraftGetPayload<{ include: typeof DRAFT_ROW }>;
+
+const BOOK_KEYS = ['title', 'author', 'publisher', 'publishedYear', 'isbn', 'language', 'rayon', 'pages'] as const;
+
+function contentOf(row: DraftRow): DraftContent {
+  return {
+    book: (row.book ?? {}) as DraftBook,
+    fromEditionId: row.fromEditionId,
+    copy: (row.copy ?? {}) as DraftContent['copy'],
+    photoUploadIds: row.photoUploadIds,
+    mainUploadId: row.mainUploadId,
+    useEditionCover: row.useEditionCover,
+    otherTitle: (row.otherTitle ?? null) as DraftContent['otherTitle'],
+  };
+}
+
+/** `patch` over `base`: each key sent replaces (null clears), the others stay. */
+function merged<T extends object>(base: T, patch: T | undefined): T {
+  if (!patch) return base;
+  const sent = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
+  return { ...base, ...sent };
+}
+
+/** A value of the book as typed, compared as stored: trimmed text, an ISBN as its 13 digits, none as null. */
+function comparable(key: (typeof BOOK_KEYS)[number], value: unknown): unknown {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return value;
+  const text = value.trim();
+  if (!text) return null;
+  return key === 'isbn' ? (isbn13Of(text) ?? text) : text;
+}
+
+/** `body` as `cls`, checked with every rule of the route (whitelist included); else 400 `VALIDATION_FAILED`. */
+function checked<T extends object>(cls: new () => T, body: object): T {
+  const dto = plainToInstance(cls, body);
+  const errors = validateSync(dto, { whitelist: true, forbidNonWhitelisted: true, validationError: { target: true, value: false } });
+  if (errors.length) throw new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Certaines informations envoyées sont invalides.', invalidFields(errors));
+  return dto;
+}
+
+/**
+ * The studio's drafts (story 15-06): a copy written as it is typed, private to its shop, until
+ * « Publier » applies it with today's create or update rules and deletes it, in one transaction.
+ * Saves need the caller's shop, whatever its status (a shop suspended meanwhile keeps its typing);
+ * opening a draft and publishing it need it approved. Another shop's draft answers 404 as an unknown
+ * one. A draft's row is locked (`FOR UPDATE`) by each write, so saves are served one after the other
+ * and a save from an older revision is 409 `DRAFT_CHANGED`.
+ */
+@Injectable()
+export class DraftsService {
+  private readonly logger = new Logger(DraftsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImageHost,
+    private readonly listings: SellerListingsService,
+    private readonly mine: MyListingsService,
+  ) {}
+
+  /** « Ajouter un livre »: an empty draft of a new copy. */
+  create(user: SessionUser): Promise<DraftDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      await this.roomFor(tx, shop.id);
+      const row = await tx.listingDraft.create({ data: { storeId: shop.id, createdBy: user.id }, include: DRAFT_ROW });
+      return this.toDto(tx, row);
+    });
+  }
+
+  /** « Modifier » the copy `listingId`: its open draft, else a new one filled with the copy as it is. */
+  openForListing(user: SessionUser, listingId: string): Promise<DraftDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownApprovedShop(tx, user.id);
+      await this.lockShopDrafts(tx, shop.id);
+      const open = await tx.listingDraft.findFirst({ where: { listingId, storeId: shop.id }, include: DRAFT_ROW });
+      if (open) return this.toDto(tx, open);
+      const copy = await tx.listing.findFirst({
+        where: { id: listingId, storeId: shop.id },
+        select: {
+          id: true,
+          editionId: true,
+          condition: true,
+          priceXaf: true,
+          description: true,
+          sellerRef: true,
+          useEditionCover: true,
+          book: { select: { title: true, author: true, language: true, rayon: true } },
+          edition: { select: { publisher: true, publishedYear: true, isbn: true, pages: true } },
+          photos: { orderBy: { position: 'asc' }, select: { uploadId: true, isMain: true } },
+        },
+      });
+      if (!copy) throw listingNotFound();
+      await this.roomFor(tx, shop.id);
+      const otherTitle = (await claimedTitles(tx, [copy.id])).get(copy.id) ?? null;
+      const row = await tx.listingDraft.create({
+        data: {
+          storeId: shop.id,
+          createdBy: user.id,
+          listingId: copy.id,
+          book: { ...copy.book, ...copy.edition },
+          fromEditionId: copy.editionId,
+          copy: { condition: copy.condition, priceXaf: copy.priceXaf, description: copy.description, sellerRef: copy.sellerRef },
+          photoUploadIds: copy.photos.map((photo) => photo.uploadId),
+          mainUploadId: copy.photos.find((photo) => photo.isMain)?.uploadId ?? null,
+          useEditionCover: copy.useEditionCover,
+          otherTitle: otherTitle ?? Prisma.DbNull,
+        },
+        include: DRAFT_ROW,
+      });
+      return this.toDto(tx, row);
+    });
+  }
+
+  /** One draft of the caller's shop. */
+  one(user: SessionUser, id: string): Promise<DraftDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownShop(tx, user.id);
+      const row = await tx.listingDraft.findFirst({ where: { id, storeId: shop.id }, include: DRAFT_ROW });
+      if (!row) throw draftNotFound();
+      return this.toDto(tx, row);
+    });
+  }
+
+  /** « À compléter »: the shop's open drafts, last saved first. */
+  list(user: SessionUser): Promise<DraftSummaryDto[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownShop(tx, user.id);
+      const rows = await tx.listingDraft.findMany({ where: { storeId: shop.id }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], include: DRAFT_ROW });
+      const photos = await this.photosOf(tx, rows.flatMap((row) => row.photoUploadIds));
+      const items: DraftSummaryDto[] = [];
+      for (const row of rows) {
+        const content = contentOf(row);
+        const main = content.mainUploadId ?? content.photoUploadIds.find((uploadId) => photos.has(uploadId));
+        items.push({
+          id: row.id,
+          listingId: row.listingId,
+          title: content.book.title?.trim() || null,
+          photoUrl: (main && photos.get(main)) ?? null,
+          missing: missingFor(content, draftFieldErrors(content), await this.coverFound(tx, content)),
+          updatedAt: row.updatedAt.toISOString(),
+        });
+      }
+      return items;
+    });
+  }
+
+  /** A save as typed: the fields sent, from the revision `dto.revision`; answers the draft with its next revision. */
+  save(user: SessionUser, id: string, dto: SaveDraftDto): Promise<DraftDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const shop = await ownShop(tx, user.id);
+      const row = await this.lock(tx, shop.id, id);
+      if (row.revision !== dto.revision) throw draftChanged(await this.toDto(tx, row));
+      const content = contentOf(row);
+      const photoUploadIds = dto.photoUploadIds ?? content.photoUploadIds;
+      if (dto.photoUploadIds !== undefined) await this.checkNewPhotos(tx, shop.id, row, dto.photoUploadIds);
+      // The main photo stays while its photo does; a new choice must be one of them (15-02).
+      const mainUploadId = mainChoice(photoUploadIds, dto.mainUploadId, content.mainUploadId);
+      const otherTitle = dto.otherTitle === undefined ? content.otherTitle : dto.otherTitle === null ? null : merged({}, { ...dto.otherTitle });
+      const saved = await tx.listingDraft.update({
+        where: { id },
+        data: {
+          book: merged(content.book, dto.book && { ...dto.book }),
+          copy: merged(content.copy, dto.copy && { ...dto.copy }),
+          ...(dto.fromEditionId !== undefined && { fromEditionId: dto.fromEditionId }),
+          photoUploadIds,
+          mainUploadId,
+          ...(dto.useEditionCover !== undefined && { useEditionCover: dto.useEditionCover }),
+          otherTitle: otherTitle ?? Prisma.DbNull,
+          revision: { increment: 1 },
+        },
+        include: DRAFT_ROW,
+      });
+      return this.toDto(tx, saved);
+    });
+  }
+
+  /**
+   * « Publier »: the draft applied in one transaction, then deleted. A new copy is created published
+   * with the create's rules; a change is applied with the update's rules, and a draft or withdrawn
+   * copy is published with it. A draft still missing anything is 409 `DRAFT_INCOMPLETE`, nothing
+   * written. Races lost on every run (another shop writing the same book) are 409 `REFERENCE_DECIDED`.
+   */
+  async publish(user: SessionUser, id: string, acceptLanguage?: string): Promise<MyListingDto> {
+    let discarded: string[] = [];
+    let listingId: string;
+    try {
+      listingId = await retriedOnRace(this.prisma, async (tx) => {
+        discarded = [];
+        const shop = await ownApprovedShop(tx, user.id);
+        const row = await this.lock(tx, shop.id, id);
+        const content = contentOf(row);
+        const missing = missingFor(content, draftFieldErrors(content), await this.coverFound(tx, content));
+        if (missing.length) throw draftIncomplete(missing);
+        // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
+        const hint = content.fromEditionId && (await tx.bookEdition.findUnique({ where: { id: content.fromEditionId }, select: { id: true } })) ? content.fromEditionId : null;
+        const held = content.photoUploadIds;
+        let published: string;
+        if (row.listingId === null) {
+          const dto = checked(CreateListingDto, createBodyOf({ ...content, fromEditionId: hint }));
+          published = (await this.listings.createCopy(tx, user, dto, acceptLanguage, held)).id;
+        } else {
+          const dto = checked(UpdateListingDto, await this.changeOf(tx, row.listingId, { ...content, fromEditionId: hint }));
+          discarded = await this.mine.applyDraft(tx, user, shop.id, row.listingId, dto, acceptLanguage, held);
+          published = row.listingId;
+        }
+        await tx.listingDraft.delete({ where: { id } });
+        return published;
+      });
+    } catch (error) {
+      if (lostARace(error)) throw referenceDecided();
+      throw error;
+    }
+    await this.destroy(discarded);
+    return this.mine.one(user, listingId);
+  }
+
+  /**
+   * « Abandonner les modifications » (a change: the copy is untouched) or « Supprimer le brouillon »
+   * (a new copy): the draft goes, and the uploads it alone held are destroyed.
+   */
+  async remove(user: SessionUser, id: string): Promise<void> {
+    const freed = await this.prisma.$transaction(async (tx) => {
+      const shop = await ownShop(tx, user.id);
+      const row = await this.lock(tx, shop.id, id);
+      await tx.listingDraft.delete({ where: { id } });
+      if (row.photoUploadIds.length === 0) return [];
+      const uploads = await tx.$queryRaw<Array<{ id: string; publicId: string }>>(Prisma.sql`
+        SELECT u."id", u."publicId" FROM "PhotoUpload" u
+        WHERE u."id" IN (${Prisma.join(row.photoUploadIds.map((uploadId) => Prisma.sql`${uploadId}::uuid`))})
+          AND u."storeId" = ${shop.id}::uuid
+          AND NOT EXISTS (SELECT 1 FROM "ListingPhoto" p WHERE p."uploadId" = u."id")
+          AND NOT EXISTS (SELECT 1 FROM "ListingDraft" d WHERE d."photoUploadIds" @> ARRAY[u."id"])
+        FOR UPDATE`);
+      if (uploads.length === 0) return [];
+      await tx.photoUpload.updateMany({ where: { id: { in: uploads.map((upload) => upload.id) } }, data: { status: 'DISCARDED', discardedAt: new Date() } });
+      return uploads.map((upload) => upload.publicId);
+    });
+    await this.destroy(freed);
+  }
+
+  /** The update body that turns the copy `listingId` into `content`: the book only when it changed, the other title only when it changed. */
+  private async changeOf(tx: Tx, listingId: string, content: DraftContent): Promise<Record<string, unknown>> {
+    const copy = await tx.listing.findUniqueOrThrow({
+      where: { id: listingId },
+      select: {
+        book: { select: { title: true, author: true, language: true, rayon: true } },
+        edition: { select: { publisher: true, publishedYear: true, isbn: true, pages: true } },
+      },
+    });
+    const current: Record<string, unknown> = { ...copy.book, ...copy.edition };
+    const body = createBodyOf(content);
+    const bookChanged = BOOK_KEYS.some((key) => comparable(key, content.book[key]) !== comparable(key, current[key]));
+    const claimed = (await claimedTitles(tx, [listingId])).get(listingId) ?? null;
+    const wanted = (body.otherTitle as { title: string; language: string } | undefined) ?? null;
+    const titleChanged = wanted?.title.trim() !== claimed?.title || (wanted?.language ?? null) !== (claimed?.language ?? null);
+    const text = (value: string | null | undefined) => (value?.trim() ? value : null);
+    return {
+      ...(bookChanged && { book: body.book, ...(content.fromEditionId && { fromEditionId: content.fromEditionId }) }),
+      ...((bookChanged || titleChanged) && { otherTitle: wanted }),
+      condition: content.copy.condition,
+      priceXaf: content.copy.priceXaf,
+      description: text(content.copy.description),
+      sellerRef: text(content.copy.sellerRef),
+      photoUploadIds: content.photoUploadIds,
+      mainUploadId: content.mainUploadId,
+      useEditionCover: content.useEditionCover,
+    };
+  }
+
+  /** The draft `id` of the shop `storeId`, locked `FOR UPDATE`; else 404. */
+  private async lock(tx: Tx, storeId: string, id: string): Promise<DraftRow> {
+    const [row] = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id" FROM "ListingDraft" WHERE "id" = ${id}::uuid AND "storeId" = ${storeId}::uuid FOR UPDATE`);
+    if (!row) throw draftNotFound();
+    return tx.listingDraft.findUniqueOrThrow({ where: { id }, include: DRAFT_ROW });
+  }
+
+  /** The shop's drafts are opened one at a time, so the count below holds and a copy gets one open change. */
+  private async lockShopDrafts(tx: Tx, storeId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`listing-draft:${storeId}`}))`;
+  }
+
+  /** 409 `DRAFT_LIMIT` once the shop holds `DRAFTS_MAX` open drafts. */
+  private async roomFor(tx: Tx, storeId: string): Promise<void> {
+    await this.lockShopDrafts(tx, storeId);
+    if ((await tx.listingDraft.count({ where: { storeId } })) >= DRAFTS_MAX) throw draftLimit();
+  }
+
+  /**
+   * The photos a save adds (not held by this draft yet, not the changed copy's own): ready uploads of
+   * the shop, recent (the cleanup's margin, as a create), on no listing and in no other draft; else
+   * 400 `PHOTO_NOT_AVAILABLE`. Locked for the transaction, as a create locks them.
+   */
+  private async checkNewPhotos(tx: Tx, storeId: string, row: DraftRow, uploadIds: string[]): Promise<void> {
+    const own = row.listingId ? (await tx.listingPhoto.findMany({ where: { listingId: row.listingId }, select: { uploadId: true } })).map((photo) => photo.uploadId) : [];
+    const added = uploadIds.filter((uploadId) => !row.photoUploadIds.includes(uploadId) && !own.includes(uploadId));
+    if (added.length === 0) return;
+    const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT u."id" FROM "PhotoUpload" u
+      WHERE u."id" IN (${Prisma.join(added.map((uploadId) => Prisma.sql`${uploadId}::uuid`))})
+        AND u."storeId" = ${storeId}::uuid
+        AND u."status" = 'READY'
+        AND u."createdAt" > ${new Date(Date.now() - ATTACH_WITHIN_MS)}
+        AND NOT EXISTS (SELECT 1 FROM "ListingPhoto" p WHERE p."uploadId" = u."id")
+        AND NOT EXISTS (SELECT 1 FROM "ListingDraft" d WHERE d."id" <> ${row.id}::uuid AND d."photoUploadIds" @> ARRAY[u."id"])
+      FOR UPDATE`);
+    if (rows.length !== added.length) throw photosUnavailable();
+  }
+
+  /** The URLs of the ready uploads among `uploadIds`. */
+  private async photosOf(tx: Tx, uploadIds: string[]): Promise<Map<string, string>> {
+    if (uploadIds.length === 0) return new Map();
+    const rows = await tx.photoUpload.findMany({ where: { id: { in: uploadIds }, status: 'READY' }, select: { id: true, publicId: true, version: true } });
+    return new Map(rows.map((row) => [row.id, this.images.url(row.publicId, Number(row.version))]));
+  }
+
+  /** Whether the edition's cover counts (15-01): the ISBN typed, else the suggestion tapped, has a FOUND cover. */
+  private async coverFound(tx: Tx, content: DraftContent): Promise<boolean> {
+    if (!content.useEditionCover) return false;
+    const isbn = content.book.isbn ? isbn13Of(content.book.isbn) : null;
+    if (isbn) return (await tx.editionCover.findUnique({ where: { isbn }, select: { status: true } }))?.status === 'FOUND';
+    return content.fromEditionId ? editionCoverFound(tx, content.fromEditionId) : false;
+  }
+
+  private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
+    const content = contentOf(row);
+    const errors = draftFieldErrors(content);
+    const urls = await this.photosOf(tx, content.photoUploadIds);
+    return {
+      id: row.id,
+      listingId: row.listingId,
+      listingStatus: row.listing?.status ?? null,
+      revision: row.revision,
+      book: content.book,
+      fromEditionId: content.fromEditionId,
+      copy: content.copy,
+      photos: content.photoUploadIds.filter((uploadId) => urls.has(uploadId)).map((uploadId) => ({ id: uploadId, url: urls.get(uploadId)! })),
+      mainUploadId: content.mainUploadId,
+      useEditionCover: content.useEditionCover,
+      otherTitle: content.otherTitle,
+      missing: missingFor(content, errors, await this.coverFound(tx, content)),
+      errors,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private async destroy(publicIds: string[]): Promise<void> {
+    for (const publicId of publicIds) await destroyDiscarded(this.images, publicId, this.logger);
+  }
+}
