@@ -390,6 +390,8 @@ model User {
   orderStatusChanges   OrderStatusHistory[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements       StockMovement[]
+  /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
+  ideas                Idea[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -973,4 +975,26 @@ model TranslationSwitch {
   changedAt   DateTime?
   /// The admin who last changed it (no foreign key: the journal keeps who, even after an account is gone).
   changedById String?   @db.Uuid
+}
+
+/// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two
+/// lines, the owner reads them under « Idées » on the guichet and marks them read. No reply.
+/// The author is nulled when the account is deleted (an `AccountDeletionHooks` hook); the text stays.
+model Idea {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String?   @db.Uuid
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// The author's role when it was sent.
+  role      Role
+  /// The author's language when it was sent (12-01): the owner sees which language it is in; never translated.
+  locale    Locale?
+  /// 10 to 1 000 characters, trimmed (CHECK `Idea_text_length`).
+  text      String
+  /// The path it was sent from, at most 200 characters (CHECK `Idea_page_length`).
+  page      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([readAt, createdAt])
+  @@index([authorId, createdAt])
 }
