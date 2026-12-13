@@ -59,7 +59,8 @@ describe("/account « Ce qu’on vous envoie » (story 11-03)", () => {
     setViewport(1440);
   });
 
-  it("section and switches: the four kinds of board Compte, the Phase 2 lines off and disabled; a switch saves the caller's own kind", async () => {
+  // The four kinds of board Compte, the Phase 2 lines off and disabled; a switch saves the caller's own kind.
+  it("section and switches", async () => {
     show(CONSENTED);
     expect(section().getByRole("heading", { level: 2, name: "Ce qu’on vous envoie" })).toBeInTheDocument();
     // No longer « à venir ».

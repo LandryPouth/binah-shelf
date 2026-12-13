@@ -124,7 +124,8 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     expect(await prisma.notificationConsent.count({ where: { userId: reader.id } })).toBe(0);
   });
 
-  it('kind off skips: KIND_OFF, and turned back on, the next is SENT', async () => {
+  // A kind off: KIND_OFF; turned back on, the next is SENT.
+  it('kind off skips', async () => {
     const reader = await readerWithNumber('kind-off');
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
     const off = (await http().put('/v1/me/notifications').set('Cookie', reader.cookie).send({ kind: 'REQUEST_ANSWERED', enabled: false }).expect(200)).body;
@@ -137,14 +138,15 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     expect(sender.sentTo).toEqual([reader.phone]);
   });
 
-  it('verified for a shop is not consent: NO_CONSENT', async () => {
+  it('verified for a shop is not consent', async () => {
     // Epic 03's code, as a shop application asks it: the number is verified, nothing was said yes to.
     const reader = await readerWithNumber('shop-only');
     expect(await answeredFor(reader, 'shop-only')).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_CONSENT' });
     expect(sender.sentTo).toEqual([]);
   });
 
-  it('new number needs new consent: yes for A, then B verified, nothing sent until a yes for B', async () => {
+  // Yes for A, then B verified: nothing sent until a yes for B.
+  it('new number needs new consent', async () => {
     const reader = await readerWithNumber('new-number');
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -163,7 +165,8 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     expect(sender.sentTo).toEqual([numberB]);
   });
 
-  it('own preferences only: PUT changes the caller’s switches, a user id sent is refused, signed out is 401', async () => {
+  // PUT changes the caller's switches only; a user id sent is refused; signed out is 401.
+  it('own preferences only', async () => {
     const one = await readerWithNumber('own-1');
     const two = await readerWithNumber('own-2');
     await http().post('/v1/me/notifications/consent').set('Cookie', one.cookie).send({}).expect(200);
