@@ -88,3 +88,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file in one transaction (`psql -1`): it drops `Idea` and deletes the migration's `_prisma_migrations` row. Ideas sent are lost.
+
+## Review findings
+
+### Round 1 — PASS (security, spec, tests)
+- [ ] P2 apps/web/components/help/help-page.tsx:80-118 — criterion 2 not held: phone set + WhatsApp unset shows « Appeler » instead of « Contact bientôt disponible »; test narrowed to "nor a phone" — fix: no SUPPORT_WHATSAPP → « Contact bientôt disponible » and no link (per criterion), test with phone set and WhatsApp unset
+- [ ] P2 apps/web/components/help/help-page.tsx:85-103 — hours missing next to « Appeler » — fix: show hours in the call column (or section header), test it
+- [ ] P3 apps/api/src/common/throttler/per-user-limits.ts:26-30 — cap counts attempts (400s, folded duplicates), rolling 24 h, in memory — fix: record in Decisions; make a folded duplicate not cost a token if simple
+- [ ] P3 apps/web/lib/ideas.ts:25 — any 429 (global per-IP throttler too) shows « 5 idées » — fix: show it only for the per-user limit, generic message otherwise, test
+- [ ] P3 apps/web/lib/ideas-server.ts:10 + apps/api/src/support/ideas.service.ts:52-53 — tab count fetches the whole unread list on every admin page — fix: count-only query (or take-limited list + count()), test
+- [ ] P3 apps/web/lib/support-contact.ts:14-18,33-34 — local-format numbers give wrong-country wa.me / tel: links — fix: require leading + (or 237 prefix), test
+- [ ] P3 spec.md criterion wording — `VALIDATION`/`IDEA_LIMIT` stale vs the 13/12 update — fix: reword criterion text to VALIDATION_FAILED / RATE_LIMITED (message key IDEA_LIMIT)
