@@ -41,7 +41,7 @@ Status history: the dates come from columns the order already has or gains here 
 3. ORDER_READY SENT in the reader's language without the code; preference off SKIPPED — `apps/api/test/order-tracking.e2e-spec.ts::tracking on and a verified number: each step is SENT once, in the reader’s language, never with the code`; `apps/api/test/order-tracking.e2e-spec.ts::tracking off: the step still moves, its row is SKIPPED with KIND_OFF and nothing is sent`; `apps/api/src/notifications/preference-kind.spec.ts::every order step follows « Suivi de commande sur WhatsApp » (story 09-02)`
 4. Send failure — `apps/api/test/order-tracking.e2e-spec.ts::a provider failure: the transition still succeeds, the row is FAILED · PROVIDER_ERROR`
 5. Cancelled / expired — `apps/api/test/order-tracking.e2e-spec.ts::a %s order shows its end and no step`; `apps/api/src/orders/order-timeline.spec.ts::a %s order shows its end and no step after it`; `apps/web/__tests__/order-timeline.test.tsx::a %s order shows its end and no step`
-6. 390/1440, fr/en, board Suivi / Suivi-mobile, shadcn only — proof outside verify: BROWSER_CHECK_PENDING
+6. 390/1440, fr/en, board Suivi / Suivi-mobile, shadcn only — proof outside verify: browser check via `binah-heavy binah-serve` on a `binah_s0902_browser` copy, cdt, existing test account — reader order BNH-1212-0008 (fr 1440/390, en 1440) shows the vertical timeline Payée → Acceptée → Prête au retrait (current) → Remise with Douala times; parcel page (fr 1440, en 390) shows the same steps as the 4-column bar; no console error; ended orders proven by `order-timeline.test.tsx` and `order-tracking.e2e-spec.ts` only
 
 ## Commands
 
@@ -56,6 +56,10 @@ pnpm run test
 - [ ] (before: deploy) Meta templates `order_accepted`, `order_ready`, `order_handed_over` in French and English, approved by Meta (with epic 11's templates).
 
 ## Result
+
+The buyer's order page and the seller's parcel page now share one timeline (`orderTimeline` in the API, `OrderTimeline` in the web). Accept, ready and handover each queue one WhatsApp notification (`ORDER_ACCEPTED`, `ORDER_READY`, `ORDER_HANDED_OVER`) under the reader's « Suivi de commande » preference, delivered after the commit; never the handover code. Migration `20261214220000_order_tracking_notifications` adds the three enum values (idempotent, rollback file in `prisma/rollbacks/`).
+
+Risks for the reviewer: the order page's history list is replaced by the timeline; the link parameter may need a URL button when the Meta templates are written; delivery is not awaited by the transition (by design, as in 11-01).
 
 ### Rollback Notes
 
