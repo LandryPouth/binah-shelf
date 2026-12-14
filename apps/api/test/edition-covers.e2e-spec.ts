@@ -181,6 +181,10 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
   afterEach(async () => {
     for (const open of source.gates.splice(0)) open();
     await settled();
+    // Each test starts with an empty queue: a row left QUEUED by an earlier test (a retry due
+    // 2 minutes later, due by the time a slow CI run reaches a later test) would be fetched first by
+    // the next unscoped fetchDue or sweep, take its held gate, and never let that test's ISBN be asked.
+    await prisma.coverCandidate.deleteMany({ where: { isbn: { in: usedIsbns } } });
   });
 
   beforeEach(() => {
