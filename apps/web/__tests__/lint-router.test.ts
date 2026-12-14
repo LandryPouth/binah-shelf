@@ -8,10 +8,11 @@ const web = path.resolve(__dirname, "..");
 const oxlint = path.join(web, "node_modules/.bin/oxlint");
 const config = path.join(web, ".oxlintrc.json");
 
-/** oxlint's exit code and output on `files`, with the app's own config. */
+/** oxlint's exit code and output on `files`, with the app's own config. The format is pinned: on GitHub
+ * Actions oxlint switches to its `github` format, which drops the rule's message. */
 function lint(files: string[], cwd = web): { code: number; output: string } {
   try {
-    return { code: 0, output: execFileSync(oxlint, ["-c", config, ...files], { cwd, encoding: "utf8" }) };
+    return { code: 0, output: execFileSync(oxlint, ["-c", config, "--format", "default", ...files], { cwd, encoding: "utf8" }) };
   } catch (error) {
     const failed = error as { status: number; stdout: string };
     return { code: failed.status, output: failed.stdout };
