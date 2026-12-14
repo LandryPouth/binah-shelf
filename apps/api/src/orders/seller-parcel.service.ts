@@ -5,7 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ownApprovedShop } from '../shops/public/index.js';
+import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
 import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { handoverCodeMatches } from './handover-code.js';
@@ -71,8 +71,10 @@ type Locked = { id: string; status: OrderStatus; handoverCodeGeneration: number 
  * payment on, read in full for the shop (the buyer's phone only once accepted, owner's decision of
  * 12/12/2026), its books ticked one by one while ACCEPTED, then « Colis prêt »
  * (ACCEPTED → READY_FOR_HANDOVER) once every book is in hand. Every query is keyed on the shop the
- * session owns (`ownApprovedShop`): another shop's order, or one before payment, is « introuvable ».
- * Writes lock the order row (as « Accepter » does), so a tick never races « Colis prêt ».
+ * session owns: another shop's order, or one before payment, is « introuvable ». A suspended shop
+ * still reads its parcels (`ownApprovedOrSuspendedShop`, story 10-03 review 2) but writes need an
+ * approved one (`ownApprovedShop`). Writes lock the order row (as « Accepter » does), so a tick
+ * never races « Colis prêt ».
  */
 @Injectable()
 export class SellerParcelService {
@@ -86,7 +88,7 @@ export class SellerParcelService {
 
   async parcel(ownerId: string, ref: string): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
-    const shop = await ownApprovedShop(this.prisma, ownerId);
+    const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
     const row = await this.prisma.order.findFirst({ where: { ref, storeId: shop.id, status: { in: [...SHOP_VISIBLE] } }, select: PARCEL_SELECT });
     if (!row) throw orderNotFound();
     return this.dto(this.prisma, row);

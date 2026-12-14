@@ -282,11 +282,12 @@ export class ShopApplicationService {
    * refused by the platform (reason « Compte supprimé », a journal line naming no admin, no email
    * since the address is gone) and its number and address are cleared; it leaves the queue.
    * An approved shop stays as it is: what it becomes is not story 03-04's (décidé par l'humain le
-   * 02/12). The owner's other fields are their shop's public words, kept for the history.
+   * 02/12). The owner's other fields are their shop's public words, kept for the history. A
+   * suspended shop stays suspended, as it is (story 10-03): the owner may still reinstate it.
    */
   async forgetOwner(tx: Prisma.TransactionClient, userId: string): Promise<void> {
     const shop = await tx.store.findUnique({ where: { ownerId: userId }, select: { id: true, status: true } });
-    if (!shop || shop.status === 'APPROVED') return;
+    if (!shop || shop.status === 'APPROVED' || shop.status === 'SUSPENDED') return;
     const refusing = shop.status !== 'REFUSED';
     await tx.store.update({
       where: { id: shop.id },
@@ -325,7 +326,8 @@ export class ShopApplicationService {
         'Vérifiez d’abord ce numéro avec le code reçu sur WhatsApp.',
       );
     const taken = await this.prisma.store.findFirst({
-      where: { phone, status: 'APPROVED', NOT: { ownerId: user.id } },
+      // A suspended shop keeps its number (story 10-03): Store_phone_approved_key holds it too.
+      where: { phone, status: { in: ['APPROVED', 'SUSPENDED'] }, NOT: { ownerId: user.id } },
       select: { id: true },
     });
     if (taken)

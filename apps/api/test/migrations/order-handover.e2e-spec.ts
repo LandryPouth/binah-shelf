@@ -4,13 +4,13 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261214120000_order_handover (story 09-01): OrderStatus gains HANDED_OVER, the order
+ * Migration 20261214190000_order_handover (story 09-01): OrderStatus gains HANDED_OVER, the order
  * its handover columns (generation 1 on existing rows) and the attempts table. Then its rollback,
  * in one transaction: a handed-over order goes back to READY_FOR_HANDOVER, its HANDED_OVER history
  * row goes, the rest is intact, the enum loses the value, the pending index still works, and the
  * migration applies again. On a scratch database of its own, built by replaying every migration before it.
  */
-const MIGRATION = '20261214120000_order_handover';
+const MIGRATION = '20261214190000_order_handover';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })

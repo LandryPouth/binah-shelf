@@ -100,6 +100,21 @@ describe('markPaid (story 07-06): the order side of a payment, all or nothing, i
     expect(await prisma.orderStatusHistory.count({ where: { orderId, to: 'PAID' } })).toBe(0);
   });
 
+  it('a shop suspended after the order was placed: not paid, nothing sold (story 10-03)', async () => {
+    const suspended = await world.shop('Feuillets suspendus');
+    const a = await world.copy(suspended.id, 2, 5500, 'Trois prétendants, un mari');
+    const orderId = await pendingOrder('suspended', [[a.id, 1]]);
+    await prisma.store.update({ where: { id: suspended.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    const before = await copyState(a.id);
+
+    expect(await payments.markPaid(orderId)).toEqual({ ok: false, reason: 'SHOP_SUSPENDED' });
+
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, paidAt: true } })).toEqual({ status: 'PENDING_PAYMENT', paidAt: null });
+    expect(await copyState(a.id)).toEqual(before);
+    expect(await prisma.stockMovement.count({ where: { listingId: a.id, type: 'SALE' } })).toBe(0);
+    expect(await prisma.orderStatusHistory.count({ where: { orderId, to: 'PAID' } })).toBe(0);
+  });
+
   it('an ended order, an unknown id or a malformed one is not paid', async () => {
     const a = await world.copy(shop.id, 1, 4000, 'Ville cruelle');
     const orderId = await pendingOrder('ended', [[a.id, 1]]);

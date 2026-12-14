@@ -44,6 +44,10 @@ Avoid: `cart`, `inventory`, any money code; 11-08's contact rule.
   - `mark-paid` treats `HANDED_OVER` as already paid (a late duplicate callback answers ok, no second PAID row).
   - Per-account limit `perUserHandover` 20/min (`HANDOVER_ACCOUNT_LIMIT`).
   - `CodeBoxes` (01-06) gained a `length` prop (default 6) instead of a second OTP component.
+- **Integration of develop (14/12, after 10-03, 15-06, 16-03):**
+  - Develop replaced the local `PAID_ON` of `mark-paid` with the shared `SOLD_STATUSES` (16-03), whose comment asks a status past `READY_FOR_HANDOVER` to be added there: `HANDED_OVER` is, so a late duplicate callback still answers « already paid » and « Les plus demandés » keeps counting a handed-over order's buyer.
+  - A suspended shop (10-03) reads « Vos colis » and its parcels but acts on none: the new lanes « À remettre » / « Remis » carry `readOnly` (no row action), the parcel page shows no « Saisir le code » (test in `seller-suspended.test.tsx`), and the API's handover keeps `ownApprovedShop` (refused). Reads (`list`, `count`) take develop's `ownApprovedOrSuspendedShop`.
+  - Migration renamed `20261214120000_order_handover` → `20261214190000_order_handover` (sorts after develop's and the queued 11-05 migration), made idempotent (`IF NOT EXISTS`, guarded constraints) for a database that ran the old name; its rollback forgets either name.
 
 ## Security Questions (for the STRICT review)
 

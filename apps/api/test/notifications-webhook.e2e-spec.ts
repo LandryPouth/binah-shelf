@@ -84,12 +84,12 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     return { wamid, response: post(inboundBody(fromE164, text, wamid)) };
   };
 
-  /** A reader with a verified number of their own. */
+  /** A reader with a verified number of their own, which they said yes for (story 11-03). */
   async function readerWithNumber(label: string, locale?: 'en') {
     const reader = await world.reader(label);
     const phone = newPhone();
     phones.push(phone);
-    await world.verifiedNumber(reader.id, phone);
+    await world.consentedNumber(reader.id, phone);
     if (locale) await prisma.user.update({ where: { id: reader.id }, data: { locale } });
     return { ...reader, phone };
   }

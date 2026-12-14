@@ -46,6 +46,12 @@ export const PER_USER_LIMITS = {
    * against guessing one code, this one against walking many orders.
    */
   perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
+  /**
+   * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
+   * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
+   * stays near 75; a script writing in a loop does not.
+   */
+  perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -64,6 +70,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
+  'DRAFT_SAVE_ACCOUNT_LIMIT',
 ] as const;
 
 /**

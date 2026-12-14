@@ -25,6 +25,8 @@ const stockHistoryKept = () =>
   new ApiError(HttpStatus.CONFLICT, 'STOCK_HISTORY_KEPT', 'Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.');
 const notWithdrawable = () => new ApiError(HttpStatus.CONFLICT, 'NOT_PUBLISHED', 'Ce livre n’est pas en ligne.');
 const alreadyPublished = () => new ApiError(HttpStatus.CONFLICT, 'ALREADY_PUBLISHED', 'Ce livre est déjà en ligne.');
+const listingReserved = () =>
+  new ApiError(HttpStatus.CONFLICT, 'LISTING_RESERVED', 'Ce livre est réservé : vous pourrez changer d’édition après la réservation.');
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
 
 /** What a row of « Mes livres » reads. */
@@ -60,6 +62,7 @@ type LockedCopy = {
   editionId: string;
   bookId: string;
   useEditionCover: boolean;
+  reservedQuantity: number;
   photos: Array<{ uploadId: string; url: string; isMain: boolean }>;
 };
 
@@ -144,66 +147,112 @@ export class MyListingsService {
    * made them and no copy is left on them (`removeIfOrphan`).
    */
   async update(user: SessionUser, id: string, dto: UpdateListingDto, acceptLanguage?: string): Promise<MyListingDto> {
-    const { listing, discarded } = await this.write(user, id, async (tx, storeId, current) => {
-      const data: Prisma.ListingUncheckedUpdateInput = {};
-      let left: { editionId: string; bookId: string } | null = null;
-      if (dto.book !== undefined) {
-        const edition = await resolveBook(tx, storeId, dto.book, dto.fromEditionId, { listingId: id, editionId: current.editionId, bookId: current.bookId });
-        if (edition.editionId !== current.editionId) {
-          data.editionId = edition.editionId;
-          data.bookId = edition.bookId;
-          left = { editionId: current.editionId, bookId: current.bookId };
-        }
-      }
-      if (dto.condition !== undefined) data.condition = dto.condition;
-      if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
-      if (dto.description !== undefined) {
-        // The language this description is written in (story 12-04): a new text, a new language;
-        // none once cleared. The same text sent again (a form saves every field) keeps its language.
-        if (dto.description !== current.description) {
-          data.description = dto.description;
-          data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
-        }
-      }
-      if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
-
-      let discarded: string[] = [];
-      let photoCount = current.photos.length;
-      // The main photo (story 15-02), checked before any photo is written: a wrong one changes nothing.
-      const kept = current.photos.find((photo) => photo.isMain)?.uploadId ?? null;
-      if (dto.photoUploadIds !== undefined) {
-        const main = mainChoice(dto.photoUploadIds, dto.mainUploadId, kept);
-        const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds, main);
-        discarded = result.discarded;
-        photoCount = dto.photoUploadIds.length;
-        data.photoUrl = result.mainUrl;
-      } else if (dto.mainUploadId !== undefined) {
-        const main = mainChoice(current.photos.map((photo) => photo.uploadId), dto.mainUploadId);
-        if (main !== kept) {
-          // Cleared first: the partial unique index allows one main photo per copy at any moment.
-          await tx.listingPhoto.updateMany({ where: { listingId: id, isMain: true }, data: { isMain: false } });
-          if (main !== null) await tx.listingPhoto.update({ where: { uploadId: main }, data: { isMain: true } });
-        }
-        data.photoUrl = mainPhotoUrl(current.photos, main);
-      }
-      if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
-      // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
-      // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
-      const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
-      const editionId = (data.editionId as string | undefined) ?? current.editionId;
-      const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
-      checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
-      if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
-      // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
-      // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
-      if (left && left.bookId !== data.bookId) await releaseClaims(tx, id);
-      if (dto.otherTitle !== undefined)
-        await setCopyOtherTitle(tx, (data.bookId as string | undefined) ?? current.bookId, { listingId: id, storeId }, dto.otherTitle);
-      if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
-      return discarded;
-    }, dto.book === undefined ? undefined : (tx, _storeId, editionId) => lockLeftEdition(tx, editionId));
+    const { listing, discarded } = await this.write(
+      user,
+      id,
+      (tx, storeId, current) => this.applyChange(tx, user, storeId, current, dto, acceptLanguage),
+      dto.book === undefined ? undefined : (tx, _storeId, editionId) => lockLeftEdition(tx, editionId),
+    );
     await this.destroy(discarded);
     return listing;
+  }
+
+  /**
+   * « Publier » a studio draft that changes the copy `id` (story 15-06), inside `tx` (the caller's
+   * transaction, which deletes the draft): the change with `update`'s rules, the locks in its order
+   * (the edition, then the copy), then a draft or withdrawn copy published with `publish`'s rules; a
+   * published one stays published. `held`: the uploads the draft holds, taken whatever their age.
+   * Answers the public ids of the photos it discarded, to destroy once committed.
+   */
+  async applyDraft(tx: Tx, user: SessionUser, storeId: string, id: string, dto: UpdateListingDto, acceptLanguage: string | undefined, held: readonly string[]): Promise<string[]> {
+    let editionId: string | null = null;
+    if (dto.book !== undefined) {
+      const seen = await tx.listing.findFirst({ where: { id, storeId }, select: { editionId: true } });
+      if (!seen) throw listingNotFound();
+      await lockLeftEdition(tx, seen.editionId);
+      editionId = seen.editionId;
+    }
+    const current = await this.lock(tx, storeId, id);
+    if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
+    const discarded = await this.applyChange(tx, user, storeId, current, dto, acceptLanguage, held);
+    if (current.status !== 'PUBLISHED') {
+      const changed = await this.lock(tx, storeId, id);
+      const coverKept = changed.useEditionCover && (await editionCoverFound(tx, changed.editionId));
+      checkPictures(true, changed.photos.length, coverKept, changed.photos.length + (coverKept ? 1 : 0));
+      await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: changed.publishedAt ?? new Date() } });
+    }
+    return discarded;
+  }
+
+  /** `update`'s change of the copy `current`, locked; answers the public ids of the photos it discarded. */
+  private async applyChange(
+    tx: Tx,
+    user: SessionUser,
+    storeId: string,
+    current: LockedCopy,
+    dto: UpdateListingDto,
+    acceptLanguage: string | undefined,
+    held: readonly string[] = [],
+  ): Promise<string[]> {
+    const id = current.id;
+    const data: Prisma.ListingUncheckedUpdateInput = {};
+    let left: { editionId: string; bookId: string } | null = null;
+    if (dto.book !== undefined) {
+      const edition = await resolveBook(tx, storeId, dto.book, dto.fromEditionId, { listingId: id, editionId: current.editionId, bookId: current.bookId });
+      if (edition.editionId !== current.editionId) {
+        // Story 15-06: a copy held in a checkout keeps its edition until the hold ends (its order keeps its snapshot either way).
+        if (current.reservedQuantity > 0) throw listingReserved();
+        data.editionId = edition.editionId;
+        data.bookId = edition.bookId;
+        left = { editionId: current.editionId, bookId: current.bookId };
+      }
+    }
+    if (dto.condition !== undefined) data.condition = dto.condition;
+    if (dto.priceXaf !== undefined) data.priceXaf = dto.priceXaf;
+    if (dto.description !== undefined) {
+      // The language this description is written in (story 12-04): a new text, a new language;
+      // none once cleared. The same text sent again (a form saves every field) keeps its language.
+      if (dto.description !== current.description) {
+        data.description = dto.description;
+        data.descriptionLang = dto.description ? descriptionLanguage(user, acceptLanguage) : null;
+      }
+    }
+    if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
+
+    let discarded: string[] = [];
+    let photoCount = current.photos.length;
+    // The main photo (story 15-02), checked before any photo is written: a wrong one changes nothing.
+    const kept = current.photos.find((photo) => photo.isMain)?.uploadId ?? null;
+    if (dto.photoUploadIds !== undefined) {
+      const main = mainChoice(dto.photoUploadIds, dto.mainUploadId, kept);
+      const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds, main, held);
+      discarded = result.discarded;
+      photoCount = dto.photoUploadIds.length;
+      data.photoUrl = result.mainUrl;
+    } else if (dto.mainUploadId !== undefined) {
+      const main = mainChoice(current.photos.map((photo) => photo.uploadId), dto.mainUploadId);
+      if (main !== kept) {
+        // Cleared first: the partial unique index allows one main photo per copy at any moment.
+        await tx.listingPhoto.updateMany({ where: { listingId: id, isMain: true }, data: { isMain: false } });
+        if (main !== null) await tx.listingPhoto.update({ where: { uploadId: main }, data: { isMain: true } });
+      }
+      data.photoUrl = mainPhotoUrl(current.photos, main);
+    }
+    if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
+    // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
+    // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
+    const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
+    const editionId = (data.editionId as string | undefined) ?? current.editionId;
+    const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
+    checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
+    if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
+    // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
+    // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
+    if (left && left.bookId !== data.bookId) await releaseClaims(tx, id);
+    if (dto.otherTitle !== undefined)
+      await setCopyOtherTitle(tx, (data.bookId as string | undefined) ?? current.bookId, { listingId: id, storeId }, dto.otherTitle);
+    if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
+    return discarded;
   }
 
   /** « Retirer »: a published copy leaves every reader answer (WITHDRAWN); readers who kept it see it « Plus disponible ». */
@@ -341,6 +390,7 @@ export class MyListingsService {
         editionId: true,
         bookId: true,
         useEditionCover: true,
+        reservedQuantity: true,
         photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
       },
     });
@@ -365,9 +415,10 @@ export class MyListingsService {
     current: { id: string; photos: Array<{ uploadId: string; url: string }> },
     uploadIds: string[],
     main: string | null,
+    held: readonly string[] = [],
   ): Promise<{ mainUrl: string | null; discarded: string[] }> {
     const own = new Map(current.photos.map((photo) => [photo.uploadId, photo.url]));
-    const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)));
+    const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)), new Date(), held);
     const urls = new Map([...own, ...added.map((photo) => [photo.uploadId, photo.url] as const)]);
     const removed = current.photos.map((photo) => photo.uploadId).filter((uploadId) => !uploadIds.includes(uploadId));
     await tx.listingPhoto.deleteMany({ where: { listingId: current.id } });

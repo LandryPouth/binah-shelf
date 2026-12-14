@@ -13,6 +13,13 @@ export type OwnShop = OwnApprovedShop & { approved: boolean };
 export const shopNotApproved = () =>
   new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour mettre des livres en vente.');
 
+/**
+ * 403 `SHOP_NOT_APPROVED` for a suspended shop (story 10-03, review P3): the same code, which every
+ * client already handles, with words that say the shop is suspended, not waiting for its approval.
+ */
+export const shopSuspended = () =>
+  new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique est suspendue par Binah Shelf : elle ne peut rien modifier pendant la suspension.');
+
 /** How `ownApprovedShop` holds the row, and the 403 it answers with. */
 export type OwnApprovedShopOptions = {
   /**
@@ -41,6 +48,8 @@ export async function ownApprovedShop(
     SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status"
     FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
     ${lock === 'update' ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}`);
+  // A suspended shop hears why, unless the caller named its own refusal (story 10-03, review P3).
+  if (shop?.status === 'SUSPENDED' && refusal === shopNotApproved) throw shopSuspended();
   if (!shop || shop.status !== 'APPROVED') throw refusal();
   return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city };
 }
@@ -57,4 +66,36 @@ export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, o
   );
   if (!shop) throw shopNotApproved();
   return shop;
+}
+
+/**
+ * The shop the account `ownerId` owns, whatever its status but suspended: for the writes a shop
+ * whose approval was taken away (a change asked) still makes on its own unpublished work, its
+ * studio drafts (story 15-06). A suspended shop writes nothing during its suspension (story
+ * 10-03): 403 `SHOP_NOT_APPROVED` with the suspension's words, as `ownApprovedShop` answers; no
+ * shop is 403 too. Locked `FOR SHARE` in the same transaction, so a suspension waits for the write
+ * it gates and the write never lands after it.
+ */
+export async function ownUnsuspendedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnShop> {
+  const [shop] = await db.$queryRaw<Array<OwnShop & { status: string }>>(Prisma.sql`
+    SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status", s."status" = 'APPROVED' AS "approved"
+    FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
+    FOR SHARE`);
+  if (!shop) throw shopNotApproved();
+  if (shop.status === 'SUSPENDED') throw shopSuspended();
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city, approved: shop.approved };
+}
+
+/**
+ * The approved or suspended shop the account `ownerId` owns, or 403 `SHOP_NOT_APPROVED`: for
+ * reading what the shop already holds (its paid orders, story 10-03 review P2), which a suspension
+ * leaves readable while it refuses every write (`ownApprovedShop`). A shop never approved
+ * (pending, refused) has nothing to read here and keeps the way to its application. Not locked.
+ */
+export async function ownApprovedOrSuspendedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
+  const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(
+    Prisma.sql`SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
+  );
+  if (!shop || (shop.status !== 'APPROVED' && shop.status !== 'SUSPENDED')) throw shopNotApproved();
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city };
 }

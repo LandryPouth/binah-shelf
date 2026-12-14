@@ -13,8 +13,9 @@ import { AcceptButton, ParcelLink } from "./parcel-actions";
  * « À préparer », one row per order, the most urgent first. Story 09-01: « À remettre » (ready,
  * both modes: the board's « En route » is one of them) with « Saisir le code », and « Remis cette
  * semaine » once a parcel is. `now`: the moment the countdowns are read at (the server's render).
+ * `readOnly` (a suspended shop, story 10-03): the rows without « Accepter » nor their action link.
  */
-export function Parcels({ orders, today, now }: { orders: SellerOrders; today: string; now: Date }) {
+export function Parcels({ orders, today, now, readOnly = false }: { orders: SellerOrders; today: string; now: Date; readOnly?: boolean }) {
   const t = useTranslations("sellerParcels");
   const { toAccept, toPrepare, toHandOver, handedOver } = orders.counts;
   return (
@@ -24,15 +25,15 @@ export function Parcels({ orders, today, now }: { orders: SellerOrders; today: s
         <h1 className={cn("mt-2 text-ink", sectionTitleClass)}>{t("title")}</h1>
         <p className="mt-3 text-[16px] text-ink-2">{t("summary", { toAccept, toPrepare })}</p>
       </header>
-      <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: orders.acceptHours })} rows={orders.toAccept} now={now} />
-      <Lane id="a-preparer" title={t("lanes.toPrepare")} hint={String(toPrepare)} rows={orders.toPrepare} now={now} />
-      <Lane id="a-remettre" title={t("lanes.toHandOver")} hint={String(toHandOver)} rows={orders.toHandOver} now={now} />
-      {handedOver > 0 ? <Lane id="remis" title={t("lanes.handedOver")} hint={String(handedOver)} rows={orders.handedOver} now={now} /> : null}
+      <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: orders.acceptHours })} rows={orders.toAccept} now={now} readOnly={readOnly} />
+      <Lane id="a-preparer" title={t("lanes.toPrepare")} hint={String(toPrepare)} rows={orders.toPrepare} now={now} readOnly={readOnly} />
+      <Lane id="a-remettre" title={t("lanes.toHandOver")} hint={String(toHandOver)} rows={orders.toHandOver} now={now} readOnly={readOnly} />
+      {handedOver > 0 ? <Lane id="remis" title={t("lanes.handedOver")} hint={String(handedOver)} rows={orders.handedOver} now={now} readOnly={readOnly} /> : null}
     </div>
   );
 }
 
-function Lane({ id, title, hint, rows, now }: { id: string; title: string; hint: string; rows: SellerOrderRow[]; now: Date }) {
+function Lane({ id, title, hint, rows, now, readOnly }: { id: string; title: string; hint: string; rows: SellerOrderRow[]; now: Date; readOnly: boolean }) {
   const t = useTranslations("sellerParcels");
   return (
     <section aria-labelledby={id} className="mt-11">
@@ -42,7 +43,7 @@ function Lane({ id, title, hint, rows, now }: { id: string; title: string; hint:
       {rows.length ? (
         <ul aria-label={title}>
           {rows.map((row) => (
-            <ParcelRow key={row.ref} row={row} now={now} />
+            <ParcelRow key={row.ref} row={row} now={now} readOnly={readOnly} />
           ))}
         </ul>
       ) : (
@@ -53,7 +54,7 @@ function Lane({ id, title, hint, rows, now }: { id: string; title: string; hint:
 }
 
 /** One order (`.parcel`): the box with its count, the titles, who, ref and total, the mode and when, the action. */
-export function ParcelRow({ row, now }: { row: SellerOrderRow; now: Date }) {
+export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow; now: Date; readOnly?: boolean }) {
   const t = useTranslations("sellerParcels");
   const format = useFormatter();
   const due = row.status === "PAID" ? dueOf(row.acceptBy, now) : null;
@@ -90,7 +91,7 @@ export function ParcelRow({ row, now }: { row: SellerOrderRow; now: Date }) {
         {due ? <span className={cn("font-mono text-[13px] font-medium", due.urgent ? "text-accent-strong" : "text-muted")}>{t(`due.${due.key}`, due.values)}</span> : null}
       </span>
       <span className="col-span-full text-right desktop:col-span-1">
-        {row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <ParcelLink orderRef={row.ref} action={ACTIONS[row.status] ?? "prepare"} />}
+        {readOnly ? null : row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <ParcelLink orderRef={row.ref} action={ACTIONS[row.status] ?? "prepare"} />}
       </span>
     </li>
   );

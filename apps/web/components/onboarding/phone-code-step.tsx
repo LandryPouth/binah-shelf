@@ -69,15 +69,19 @@ function WhatsAppIcon() {
  * yet, so no code can leave (the API says 403). Story 03-06: after a send, the step asks
  * WhatsApp's delivery status every 3 s for 60 s: delivered shows a quiet line under the boxes,
  * a failure the « pas de WhatsApp » or « pas pu remettre » state. Story 03-03 mounts it in its stepper.
+ * `purpose`: « reader » when a reader confirms the number Binah Shelf writes to (story 11-03,
+ * « Ce qu'on vous envoie »), which only changes the number's eyebrow and lead.
  */
 export function PhoneCodeStep({
   onVerified,
   initialVerified = null,
   disabled = false,
+  purpose = "shop",
 }: {
   onVerified: (phoneE164: string | null) => void;
   initialVerified?: { phone: string; phoneMasked: string } | null;
   disabled?: boolean;
+  purpose?: "shop" | "reader";
 }) {
   const t = useTranslations("phoneCode");
   const router = useRouter();
@@ -271,11 +275,11 @@ export function PhoneCodeStep({
     return (
       <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <p className={eyebrow}>{t("number.eyebrow")}</p>
+          <p className={eyebrow}>{purpose === "reader" ? t("number.readerEyebrow") : t("number.eyebrow")}</p>
           <h2 id={`${id}-title`} className="text-[17px] font-medium text-ink">
             {t("number.title")}
           </h2>
-          <p className="text-[14px] text-ink-2">{t("number.lead")}</p>
+          <p className="text-[14px] text-ink-2">{purpose === "reader" ? t("number.readerLead") : t("number.lead")}</p>
           {disabled && <p className="text-[14px] text-ink">{t("number.emailFirst")}</p>}
         </div>
         <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end">

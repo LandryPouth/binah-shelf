@@ -1,4 +1,4 @@
-import type { BookCard as Card, BookPage, MyListing, SuggestResults } from "@binah/openapi-client";
+import type { BookCard as Card, BookPage, SuggestResults } from "@binah/openapi-client";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -25,8 +25,8 @@ const { useLiveSearchSource } = await import("@/components/search/use-live-searc
 const { OtherTitleField } = await import("@/components/seller/other-title-field");
 const { bookJsonLd } = await import("@/lib/seo");
 const { checkOtherTitle, otherTitleBody, sameOtherTitle, EMPTY_OTHER_TITLE } = await import("@/lib/other-title");
-const { createListing, readRefusal } = await import("@/lib/seller-listings");
-const { saveListing } = await import("@/lib/my-books");
+const { readRefusal } = await import("@/lib/seller-listings");
+const { saveBodyOf } = await import("@/lib/listing-drafts");
 
 function withIntl(ui: ReactNode, locale: "fr" | "en" = "fr") {
   return (
@@ -155,27 +155,13 @@ describe("the form's other title (criteria 1, 2)", () => {
     expect(screen.getByText(/Le retrait a ôté l’autre titre de ce livre/)).toBeInTheDocument();
   });
 
-  it("sent with the copy; « Mes livres » sends null to take it away", async () => {
-    const send = vi.fn<typeof fetch>(async () => json({ id: "l1", status: "PUBLISHED", book: { slug: "s", title: "t" } }, 201));
-    await createListing(
-      { values: { title: "Le Petit Prince", author: "Saint-Exupéry", publisher: "", year: "", isbn: "", language: "fr", rayon: null, pages: "" }, fromEditionId: null },
-      { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" },
-      false,
-      send,
-      [],
-      null,
-      false,
-      { title: "The Little Prince", language: "en" },
-    );
-    expect(JSON.parse(String(send.mock.calls[0]![1]!.body))).toMatchObject({ otherTitle: { title: "The Little Prince", language: "en" } });
-
-    const edit = vi.fn<typeof fetch>(async () => json({}, 200));
-    const copy = { id: "l1", edition: { id: "e1" }, description: null } as unknown as Pick<MyListing, "id" | "edition">;
-    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], edit, null, false, null);
-    expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty("otherTitle", null);
-    const keep = vi.fn<typeof fetch>(async () => json({}, 200));
-    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], keep);
-    expect(JSON.parse(String(keep.mock.calls[0]![1]!.body))).not.toHaveProperty("otherTitle");
+  it("saved with the studio's draft (story 15-06) when it changes; emptied, null takes it away", () => {
+    expect(saveBodyOf({ other: { title: "The Little Prince", language: "en" } }, "fr")).toEqual({ otherTitle: { title: "The Little Prince", language: "en" } });
+    // No language chosen: the other of fr and en.
+    expect(saveBodyOf({ other: { title: "The Little Prince", language: null } }, "fr")).toEqual({ otherTitle: { title: "The Little Prince", language: "en" } });
+    expect(saveBodyOf({ other: { title: "  ", language: "en" } }, "fr")).toEqual({ otherTitle: null });
+    // Another field changed: the other title is not sent.
+    expect(saveBodyOf({ copy: { price: "2500" } }, "fr")).not.toHaveProperty("otherTitle");
   });
 
   function Field({ bookLanguage, editionId }: { bookLanguage: string | null; editionId: string | null }) {

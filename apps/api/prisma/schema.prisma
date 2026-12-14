@@ -37,6 +37,9 @@ model Store {
   reviewedBy   User?       @relation("StoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   /// The admin's reason for a refusal or a change request (story 03-04).
   reviewNote   String?
+  /// Since when the shop is suspended (story 10-03); set exactly when `status` is SUSPENDED
+  /// (CHECK Store_suspended_dated). The reason is in the journal only.
+  suspendedAt  DateTime?
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
@@ -57,6 +60,8 @@ model Store {
   hours             String?
   /// Its sellers' photo uploads (story 04-03).
   photoUploads      PhotoUpload[]
+  /// Its open drafts in the studio (story 15-06), 100 at most (`DRAFT_LIMIT`); deleted with it.
+  listingDrafts     ListingDraft[]
   /// The references this shop proposed (story 04-04).
   proposedEditions  BookEdition[]      @relation("EditionProposer")
   /// Its stock movements (epic 05), written by `inventory` only.
@@ -76,17 +81,18 @@ model Store {
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?       @db.Date
-  ordersPausedUntil DateTime?       @db.Date
+  ordersPausedFrom  DateTime?               @db.Date
+  ordersPausedUntil DateTime?               @db.Date
   ordersPausedNote  String?
-
-  /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
-  @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
-  @@index([status, submittedAt])
   /// The other-language titles its copies vouched for (story 15-03).
   titleAliasClaims  BookTitleAliasClaim[]
   /// Every title it ever vouched for (review round 3 of 15-03), kept when its claims go.
   aliasVouchers     BookTitleAliasVoucher[]
+
+  /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
+  /// A suspended shop keeps its number (story 10-03), so reinstating it never clashes.
+  @@unique([phone], map: "Store_phone_approved_key", where: raw("status = ANY (ARRAY['APPROVED'::\"StoreStatus\", 'SUSPENDED'::\"StoreStatus\"])"))
+  @@index([status, submittedAt])
 }
 
 /// Where a shop stands in its review (story 03-01; refusal and changes in 03-04).
@@ -96,6 +102,9 @@ enum StoreStatus {
   APPROVED
   REFUSED
   CHANGES_REQUESTED
+  /// Suspended by the owner (story 10-03): hidden from every public read and closed to every
+  /// seller write, as any status but APPROVED; reinstated to APPROVED. Why: the journal's SHOP_SUSPENDED line.
+  SUSPENDED
 }
 
 /// « Ce que vous vendez surtout » (board Vendeur-inscription step 2), several per shop.
@@ -182,27 +191,44 @@ model Book {
 /// constraints (BookEdition_isbn_13, _publisher_length, _publishedYear_range, _pages_range).
 /// No cover: pictures belong to a copy (rule P4).
 model BookEdition {
-  id                String      @id @default(uuid()) @db.Uuid
-  bookId            String      @db.Uuid
-  book              Book        @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  id                  String            @id @default(uuid()) @db.Uuid
+  bookId              String            @db.Uuid
+  book                Book              @relation(fields: [bookId], references: [id], onDelete: Cascade)
   /// The 13 digits of an ISBN-13, no separator; one edition per ISBN.
-  isbn              String?     @unique
-  publisher         String?
-  publishedYear     Int?
-  format            BookFormat?
-  pages             Int?
-  listings          Listing[]
+  isbn                String?           @unique
+  publisher           String?
+  publishedYear       Int?
+  format              BookFormat?
+  pages               Int?
+  listings            Listing[]
   /// The shop whose seller created it (story 04-07: provenance); none for the catalogue's own.
   /// No review (story 04-08): every reference is public and visible to every seller at once.
-  proposedByStoreId String?     @db.Uuid
-  proposedByStore   Store?      @relation("EditionProposer", fields: [proposedByStoreId], references: [id], onDelete: Restrict)
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  proposedByStoreId   String?           @db.Uuid
+  proposedByStore     Store?            @relation("EditionProposer", fields: [proposedByStoreId], references: [id], onDelete: Restrict)
+  /// Its titles in other languages looked up by ISBN (story 15-05): null never queued, UNKNOWN to look up.
+  /// CHECKs BookEdition_titleLinks_isbn, BookEdition_titleLinks_dated; partial index BookEdition_titleLinks_due_idx.
+  titleLinksStatus    TitleLinksStatus?
+  /// The last lookup's end (none while only queued).
+  titleLinksCheckedAt DateTime?
+  /// Lookups in a row that could not end (backoff past the second: 2^(attempts - 1) minutes, at most a day; CHECK BookEdition_titleLinks_attempts).
+  titleLinksAttempts  Int               @default(0)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   /// What a copy's composite key names: an edition AND its work.
   @@unique([id, bookId])
   @@index([bookId])
   @@index([proposedByStoreId])
+}
+
+/// Where an edition's title lookup stands (story 15-05).
+enum TitleLinksStatus {
+  /// A sure link written: never looked up again.
+  FOUND
+  /// No sure link: looked up again after 30 days.
+  NONE
+  /// To look up at the next run (queued, or the last lookup could not end).
+  UNKNOWN
 }
 
 /// The rayons of board Recherche (decision of 01/12/2026). « En anglais » is the language filter, not a rayon.
@@ -321,39 +347,39 @@ enum BookCondition {
 
 /// L'annonce d'une boutique pour un livre : son prix, son état, son stock.
 model Listing {
-  id                String             @id @default(uuid()) @db.Uuid
-  bookId            String             @db.Uuid
+  id                String                @id @default(uuid()) @db.Uuid
+  bookId            String                @db.Uuid
   /// The edition this copy is; always an edition of `bookId` (composite key Listing_editionId_bookId_fkey).
-  editionId         String             @db.Uuid
-  storeId           String             @db.Uuid
-  book              Book               @relation(fields: [bookId], references: [id])
-  edition           BookEdition        @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
-  store             Store              @relation(fields: [storeId], references: [id])
+  editionId         String                @db.Uuid
+  storeId           String                @db.Uuid
+  book              Book                  @relation(fields: [bookId], references: [id])
+  edition           BookEdition           @relation(fields: [editionId, bookId], references: [id, bookId], onDelete: Restrict, map: "Listing_editionId_bookId_fkey")
+  store             Store                 @relation(fields: [storeId], references: [id])
   priceXaf          Int
   condition         BookCondition
   /// On hand, 0–999 (CHECKs Listing_quantity_non_negative, Listing_quantity_max). Written by `inventory` only (epic 05),
   /// each change with its `StockMovement` in the same transaction.
-  quantity          Int                @default(0)
+  quantity          Int                   @default(0)
   /// Held for a checkout (story 05-02): the sum of its ACTIVE `StockReservation`s, 0 ≤ held ≤ on hand
   /// (CHECK Listing_reserved_within_stock). Available = `quantity − reservedQuantity`, read by the
   /// catalogue seam (`IN_STOCK`). Written by `inventory` only, in the transaction of each hold.
-  reservedQuantity  Int                @default(0)
+  reservedQuantity  Int                   @default(0)
   /// « Alerte stock bas à » (story 05-04): « Stock bas » once available stock (`quantity − reservedQuantity`)
   /// is at or below it, 0 = never; 0–99 (CHECK Listing_lowStockThreshold_range). Written by `inventory` only;
   /// a change of it moves no stock and writes no movement.
-  lowStockThreshold Int                @default(1)
+  lowStockThreshold Int                   @default(1)
   /// The copy's main photo (story 15-02: the one chosen `isMain`, else the first by position), written by
   /// `listings` only, with each change of photos or of the choice; none: its edition's cover when
   /// `useEditionCover` (story 15-01), else a cover is generated.
   photoUrl          String?
   /// « Utiliser cette couverture » (story 15-01): with no photo of its own, the copy shows its edition's
   /// FOUND cover (`EditionCover`), and may be published with that cover alone.
-  useEditionCover   Boolean            @default(false)
+  useEditionCover   Boolean               @default(false)
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
   /// The default serves copies written without it (the seed, tests); the listings module always sets it.
-  status            ListingStatus      @default(PUBLISHED)
+  status            ListingStatus         @default(PUBLISHED)
   /// When it was published (CHECK Listing_published_dated); null for a draft never published.
-  publishedAt       DateTime?          @default(now())
+  publishedAt       DateTime?             @default(now())
   /// « Défauts à signaler »: 1–500 characters (CHECK Listing_description_length); required by the API for ACCEPTABLE.
   description       String?
   /// The language `description` is written in (story 12-04): the seller's `User.locale` (else the page's) at
@@ -362,8 +388,8 @@ model Listing {
   descriptionLang   Locale?
   /// « Votre référence »: the seller's own, 1–40 characters (CHECK Listing_sellerRef_length). Never shown to a reader.
   sellerRef         String?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
   keptBy            ShelfItem[]
   /// Its photos in order (story 04-03); the main one (15-02) is `photoUrl`. Deleted with it.
@@ -378,6 +404,8 @@ model Listing {
   orderItems        OrderItem[]
   /// The other-language titles its seller vouched for (story 15-03); deleted with it.
   titleAliasClaims  BookTitleAliasClaim[]
+  /// Its open change in the studio (story 15-06), at most one; deleted with it.
+  draft             ListingDraft?
 
   @@index([bookId])
   @@index([editionId])
@@ -394,49 +422,55 @@ enum Role {
 /// Un compte. L'email est stocké en minuscules ; `passwordHash` est vide pour un compte
 /// ouvert par Google ou Facebook (epic 02, story 05).
 model User {
-  id                   String               @id @default(uuid()) @db.Uuid
-  name                 String
+  id                      String                   @id @default(uuid()) @db.Uuid
+  name                    String
   /// Toujours en minuscules (contrainte `User_email_lower_check` de la migration).
-  email                String               @unique
-  passwordHash         String?
-  emailVerifiedAt      DateTime?
-  role                 Role                 @default(READER)
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
-  deletedAt            DateTime?
+  email                   String                   @unique
+  passwordHash            String?
+  emailVerifiedAt         DateTime?
+  role                    Role                     @default(READER)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  deletedAt               DateTime?
   /// Posé à chaque changement de mot de passe par lien (story 02-04) : un jeton d'accès
   /// émis avant n'est plus accepté, en plus des sessions révoquées.
-  credentialsChangedAt DateTime?
+  credentialsChangedAt    DateTime?
   /// The reader's language (story 12-01): null until chosen or first signed in; then it follows the account across devices.
-  locale               Locale?
-  oneTimeTokens        OneTimeToken[]
-  socialAccounts       SocialAccount[]
-  store                Store?               @relation("StoreOwner")
-  reviewedStores       Store[]              @relation("StoreReviewer")
-  phoneVerifications   PhoneVerification[]
+  locale                  Locale?
+  oneTimeTokens           OneTimeToken[]
+  socialAccounts          SocialAccount[]
+  store                   Store?                   @relation("StoreOwner")
+  reviewedStores          Store[]                  @relation("StoreReviewer")
+  phoneVerifications      PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
-  shelfItems           ShelfItem[]
-  bookRequests         BookRequest[]
-  requestSupports      RequestSupport[]
+  shelfItems              ShelfItem[]
+  bookRequests            BookRequest[]
+  requestSupports         RequestSupport[]
   /// Their request covers (story 11-04).
-  photoUploads         PhotoUpload[]
-  notifications        Notification[]
+  photoUploads            PhotoUpload[]
+  notifications           Notification[]
+  /// What the reader lets Binah send them, kind by kind (story 11-03).
+  notificationPreferences NotificationPreference[]
+  /// The number the reader said yes for (story 11-03); none: nothing is sent.
+  notificationConsent     NotificationConsent?
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
-  cart                 Cart?
+  cart                    Cart?
   /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
-  orders               Order[]
+  orders                  Order[]
   /// Saved by `orders` with an order (story 07-04); deleted by its account-deletion hook.
-  deliveryAddresses    DeliveryAddress[]
+  deliveryAddresses       DeliveryAddress[]
   /// The status changes this account made (story 07-01: a cancel, an acceptance).
-  orderStatusChanges   OrderStatusHistory[]
+  orderStatusChanges      OrderStatusHistory[]
   /// The orders this account handed over, as a shop's owner (story 09-01).
-  ordersHandedOver     Order[]              @relation("OrderHandedOverBy")
+  ordersHandedOver        Order[]                  @relation("OrderHandedOverBy")
   /// The handover codes this account typed (story 09-01), right or wrong.
-  handoverCodeAttempts HandoverCodeAttempt[]
+  handoverCodeAttempts    HandoverCodeAttempt[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
-  stockMovements       StockMovement[]
+  stockMovements          StockMovement[]
   /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
-  ideas                Idea[]
+  ideas                   Idea[]
+  /// The studio drafts this account opened (story 15-06); deleted with it.
+  listingDrafts           ListingDraft[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -925,6 +959,8 @@ model Order {
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
   @@index([storeId, status])
+  /// « Les plus demandés » (story 16-03): the orders paid over the last 30 days.
+  @@index([status, paidAt])
   /// The expiry sweep's read (story 07-05): unpaid orders past their 15 minutes, oldest first.
   @@index([holdExpiresAt], map: "Order_pending_holdExpiresAt_idx", where: raw("\"status\" = 'PENDING_PAYMENT'"))
 }
@@ -1084,24 +1120,24 @@ enum BookTitleAliasSource {
 /// A book's title as published in another language (story 15-03), never machine-translated.
 /// Live while `removedAt` is null; a removed one is a tombstone, never matched or created again.
 model BookTitleAlias {
-  id           String                @id @default(uuid()) @db.Uuid
-  bookId       String                @db.Uuid
-  book         Book                  @relation("AliasOfBook", fields: [bookId], references: [id], onDelete: Cascade)
+  id           String                  @id @default(uuid()) @db.Uuid
+  bookId       String                  @db.Uuid
+  book         Book                    @relation("AliasOfBook", fields: [bookId], references: [id], onDelete: Cascade)
   title        String
   /// ISO 639-1 (CHECK BookTitleAlias_language_iso).
   language     String
-  kind         BookTitleAliasKind    @default(TRANSLATION)
+  kind         BookTitleAliasKind      @default(TRANSLATION)
   source       BookTitleAliasSource
   /// The open source's record; required for OPEN_LIBRARY, WIKIDATA, BNF (CHECK).
   sourceRef    String?
   /// `binah_normalise(title)`, generated by the database (GIN trigram index).
-  searchTitle  String?               @default(dbgenerated("binah_normalise(title)")) @ignore
+  searchTitle  String?                 @default(dbgenerated("binah_normalise(title)")) @ignore
   /// The catalogue book this title names, linked both ways (null when it is deleted).
-  linkedBookId String?               @db.Uuid
-  linkedBook   Book?                 @relation("AliasLinkedBook", fields: [linkedBookId], references: [id], onDelete: SetNull)
+  linkedBookId String?                 @db.Uuid
+  linkedBook   Book?                   @relation("AliasLinkedBook", fields: [linkedBookId], references: [id], onDelete: SetNull)
   removedAt    DateTime?
-  removedBy    String?               @db.Uuid
-  createdAt    DateTime              @default(now())
+  removedBy    String?                 @db.Uuid
+  createdAt    DateTime                @default(now())
   claims       BookTitleAliasClaim[]
   vouchers     BookTitleAliasVoucher[]
 
@@ -1270,6 +1306,10 @@ enum NotificationSkipReason {
   TOO_MANY_ATTEMPTS
   /// The reader's number answered « STOP » (story 11-02): nothing is sent to it until « START ».
   OPTED_OUT
+  /// The reader never said yes for the number messages would go to (story 11-03), or no longer does.
+  NO_CONSENT
+  /// The reader turned this kind of message off (story 11-03).
+  KIND_OFF
 }
 
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
@@ -1301,6 +1341,46 @@ model Notification {
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/**
+ * What a reader may turn on or off in « Ce qu'on vous envoie » (story 11-03). A message kind obeys
+ * one of these (`PREFERENCE_KIND_OF` in `notifications`): ORDER_TRACKING is stored for epic 09.
+ */
+enum NotificationPreferenceKind {
+  ORDER_TRACKING
+  SHELF_PRICE_DROP
+  SHELF_BACK_IN_STOCK
+  REQUEST_ANSWERED
+}
+
+/**
+ * One switch of « Ce qu'on vous envoie » (story 11-03). No row: off. Written by `notifications` only.
+ */
+model NotificationPreference {
+  userId    String                     @db.Uuid
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      NotificationPreferenceKind
+  enabled   Boolean
+  updatedAt DateTime                   @updatedAt
+
+  @@id([userId, kind])
+}
+
+/**
+ * When, and for which number, the reader said yes to WhatsApp messages (story 11-03): consent
+ * belongs to the number's holder at that time, so a new number needs a new yes. Written by
+ * `notifications` only.
+ */
+model NotificationConsent {
+  userId      String   @id @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// E.164, Cameroon (CHECK NotificationConsent_phone_e164).
+  phoneE164   String
+  consentedAt DateTime
+
+  /// Each verification ends the other accounts' yes for its number (`supersede`, review 11-03 round 2).
+  @@index([phoneE164])
 }
 
 /// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two
@@ -1359,4 +1439,39 @@ model EditionCover {
   /// The last lookup (or the removal).
   checkedAt DateTime
   updatedAt DateTime     @default(now()) @updatedAt
+}
+
+/// A copy being written in the studio (story 15-06): a new copy (`listingId` null) or the open change of
+/// an existing one (one at most, partial unique index ListingDraft_one_per_listing). Saved as typed, half
+/// filled allowed: `book` and `copy` hold the create body's shapes with every field optional. Private to
+/// its shop; nothing of it reaches a reader until « Publier » applies it and deletes the row.
+model ListingDraft {
+  id              String   @id @default(uuid()) @db.Uuid
+  storeId         String   @db.Uuid
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy       String   @db.Uuid
+  creator         User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  listingId       String?  @db.Uuid
+  listing         Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  /// « Le livre » as typed: title, author, publisher, publishedYear, isbn, language, rayon, pages.
+  book            Json     @default("{}")
+  /// The suggestion tapped (a hint, as `fromEditionId` of a create); no foreign key: an edition deleted meanwhile drops the hint at publish.
+  fromEditionId   String?  @db.Uuid
+  /// The copy as typed: condition, priceXaf, description, sellerRef, quantity.
+  copy            Json     @default("{}")
+  /// Its photos in order: ready uploads of the shop, kept from the daily cleanup while the draft holds them.
+  photoUploadIds  String[] @default([]) @db.Uuid
+  mainUploadId    String?  @db.Uuid
+  useEditionCover Boolean  @default(false)
+  /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
+  otherTitle      Json?
+  /// +1 on each save; a save from another revision is 409 DRAFT_CHANGED.
+  revision        Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([listingId])
+  @@index([storeId, updatedAt])
+  /// The daily photo cleanup asks whether a draft still holds an upload.
+  @@index([photoUploadIds], type: Gin)
 }

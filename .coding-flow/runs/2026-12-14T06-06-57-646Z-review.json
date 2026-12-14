@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T06:06:57.646Z",
+  "story": "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "deep",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T06:06:46.619Z",
+    "git": {
+      "commit": "fc75b158279f415e0345e8b52a92fe135595c253",
+      "shortCommit": "fc75b15",
+      "branch": "story-16-02-top-loading-bar",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "6fa2a66a780f3b73fe8552cc8b3ee68a81126a88"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

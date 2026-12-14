@@ -127,6 +127,23 @@ module.exports = {
       to: { path: '^apps/api/src/support/', pathNot: '^apps/api/src/support/public/' },
     },
     {
+      name: 'moderation-boundaries',
+      comment: 'Epic 10 (story 10-03) : moderation n\'utilise que shops/public, identity/public et common ; du client Prisma généré, seulement client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/moderation/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(moderation/|shops/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'moderation-public-only',
+      comment: 'Epic 10 : les autres modules n\'utilisent que moderation/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/moderation/' },
+      to: { path: '^apps/api/src/moderation/', pathNot: '^apps/api/src/moderation/public/' },
+    },
+    {
       name: 'catalog-no-shelf-no-identity',
       comment: 'Epics 06, 04 et 05 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings, ni de inventory (il lit les colonnes de Listing, rien de plus).',
       severity: 'error',
@@ -236,10 +253,11 @@ module.exports = {
       comment: 'Epic 03 : un code n\'est envoyé que par le parcours de vérification ; common/phone-messages ne dépend d\'aucun domaine. Epic 11 (story 11-01) : notifications l\'importe aussi, pour le port WhatsAppMessageSender.',
       severity: 'error',
       // Its own e2e (test/phone-verification/) swaps the sender for the dev one with a captured terminal;
-      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
+      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp;
+      // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.
@@ -253,11 +271,11 @@ module.exports = {
     },
     {
       name: 'images-via-listings-only',
-      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux.',
+      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux. Story 15-06 : l\'e2e des brouillons remplace le client réseau de même (photos détruites avec le brouillon).',
       severity: 'error',
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers)\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers|drafts)\\.e2e-spec\\.ts$)',
       },
       to: { path: '^apps/api/src/common/images/' },
     },

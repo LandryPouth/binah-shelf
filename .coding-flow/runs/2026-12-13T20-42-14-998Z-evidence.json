@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-13T20:42:04.630Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-06-one-studio-with-autosaved-draft",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-13T20:42:04.630Z",
+    "git": {
+      "commit": "2488a3d44cc23407b33c784b4cf273a2d89f72c6",
+      "shortCommit": "2488a3d",
+      "branch": "story-15-06-one-studio-with-autosaved-draft",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "36f014098bfbb9f6f7080f210c93a123fe153634"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-06-one-studio-with-autosaved-draft",
+  "diffBase": {
+    "ref": "story-15-03-titles-across-languages",
+    "mergeBase": "a40b65cc0a9972001f5ae6b9f749ee0b53e7d4f3",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "password",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261213100000_listing_photo_main/migration.sql",
+      "apps/api/prisma/migrations/20261213120000_edition_cover/migration.sql",
+      "apps/api/prisma/migrations/20261213140000_listing_draft/migration.sql",
+      "apps/api/prisma/rollbacks/20261213100000_listing_photo_main.down.sql",
+      "apps/api/prisma/rollbacks/20261213120000_edition_cover.down.sql",
+      "apps/api/prisma/rollbacks/20261213140000_listing_draft.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/edition-cover.e2e-spec.ts",
+      "apps/api/test/migrations/listing-draft.e2e-spec.ts",
+      "apps/api/test/migrations/listing-photo-main.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261213100000_listing_photo_main/migration.sql, apps/api/prisma/migrations/20261213120000_edition_cover/migration.sql, apps/api/prisma/migrations/20261213140000_listing_draft/migration.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
