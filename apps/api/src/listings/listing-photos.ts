@@ -76,7 +76,8 @@ export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: s
  * no listing yet; otherwise 400 `PHOTO_NOT_AVAILABLE` (an unknown upload, another shop's, a
  * pending one, an attached one: one answer, nothing revealed). Rows are locked (`FOR UPDATE`) for
  * the transaction: two listings asking the same upload at once are served one after the other,
- * and the second is refused.
+ * and the second is refused. `held` (story 15-06): uploads the draft being published holds, taken
+ * whatever their age (the daily cleanup leaves an upload a draft holds).
  */
 export async function attachablePhotos(
   tx: Prisma.TransactionClient,
@@ -84,15 +85,18 @@ export async function attachablePhotos(
   storeId: string,
   uploadIds: readonly string[],
   now = new Date(),
+  held: readonly string[] = [],
 ): Promise<AttachablePhoto[]> {
   if (uploadIds.length === 0) return [];
+  const recent = Prisma.sql`u."createdAt" > ${new Date(now.getTime() - ATTACH_WITHIN_MS)}`;
+  const fresh = held.length ? Prisma.sql`(${recent} OR u."id" IN (${Prisma.join(held.map((id) => Prisma.sql`${id}::uuid`))}))` : recent;
   const rows = await tx.$queryRaw<Array<{ id: string; publicId: string; version: bigint | null }>>(Prisma.sql`
     SELECT u."id", u."publicId", u."version"
     FROM "PhotoUpload" u
     WHERE u."id" IN (${Prisma.join(uploadIds.map((id) => Prisma.sql`${id}::uuid`))})
       AND u."storeId" = ${storeId}::uuid
       AND u."status" = 'READY'
-      AND u."createdAt" > ${new Date(now.getTime() - ATTACH_WITHIN_MS)}
+      AND ${fresh}
     ORDER BY u."id"
     FOR UPDATE`);
   if (rows.length !== uploadIds.length) throw photosUnavailable();

@@ -1,4 +1,4 @@
-import type { MyRequest, SellerRequest } from "@binah/openapi-client";
+import type { ListingDraft, MyRequest, SellerRequest } from "@binah/openapi-client";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,13 +23,32 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/search", () => ({ suggestListings: vi.fn(async () => ({ items: [] })) }));
 
 const { SellerRequests, SellerRequestTabs } = await import("@/components/seller/requests/seller-requests");
-const { ListingForm } = await import("@/components/seller/listing-form");
+const { TableOfContentsPhoto } = await import("@/components/seller/table-of-contents-photo");
+const { prefillDraft } = await import("@/lib/seller-drafts-server");
+const { saveBodyOf, valuesOfDraft } = await import("@/lib/listing-drafts");
 const { MyRequests } = await import("@/components/requests/my-requests");
 const { SellerTabBar, SellerTopNav } = await import("@/components/shell/seller-navigation");
-const { createListing, EMPTY_COPY } = await import("@/lib/seller-listings");
-const { EMPTY_BOOK } = await import("@/lib/book-fields");
 const { putOnSaleHref, putOnSalePrefill } = await import("@/lib/requests");
 const { CLIENT_NAMESPACES } = await import("@/lib/client-messages");
+
+const EMPTY_DRAFT: ListingDraft = {
+  id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  listingId: null,
+  listingStatus: null,
+  revision: 1,
+  book: {},
+  fromEditionId: null,
+  copy: {},
+  photos: [],
+  mainUploadId: null,
+  tableOfContents: null,
+  useEditionCover: true,
+  otherTitle: null,
+  missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES"],
+  errors: [],
+  createdAt: "2026-12-13T10:00:00.000Z",
+  updatedAt: "2026-12-13T10:00:00.000Z",
+};
 
 const WANTED: SellerRequest = {
   id: "8f1d2c3b-0000-4000-8000-000000000011",
@@ -82,7 +101,7 @@ describe("seller requests (story 11-05)", () => {
     expect(await screen.findByText(/^Vous avez répondu · 4\s500\sF$/)).toBeInTheDocument();
   });
 
-  it("put on sale prefills the form", async () => {
+  it("put on sale prefills the studio's new draft", async () => {
     // After the answer, « Mettre en vente » opens « Ajouter un livre » with the book, the price and the condition.
     renderWithIntl(
       <SellerRequests items={[{ ...WANTED, answeredByMe: true, myPriceXaf: 4500, myAnswer: { priceXaf: 4500, condition: "GOOD", availability: "IN_SHOP", answeredAt: WANTED.createdAt } }]} send={vi.fn()} report={vi.fn()} />,
@@ -96,14 +115,24 @@ describe("seller requests (story 11-05)", () => {
       "/seller/books/new?title=Ville+cruelle&price=4500&author=Eza+Boto",
     );
 
-    renderWithIntl(<ListingForm shopName="Page 237" prefill={{ book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { price: "4500", condition: "GOOD" } }} />);
-    expect(screen.getByRole("combobox", { name: "Titre" })).toHaveValue("Ville cruelle");
-    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
-    expect(screen.getByRole("radio", { name: "Bon état" })).toBeChecked();
-    expect(screen.getByLabelText(/^Prix/)).toHaveValue("4500");
-    // The photo is still required to publish (rule P4).
-    fireEvent.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
+    // « Mettre en vente » opens the studio (15-06) on a new draft saved with the book, the price and the condition.
+    const patch = vi.fn(async (_path: string, init: { params: { path: { id: string } }; body: Record<string, unknown> }) => ({
+      data: { ...EMPTY_DRAFT, id: init.params.path.id, revision: 2, book: init.body.book as object, copy: init.body.copy as object },
+    }));
+    const client = { PATCH: patch } as unknown as Parameters<typeof prefillDraft>[0];
+    const filled = await prefillDraft(client, EMPTY_DRAFT, { book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { price: "4500", condition: "GOOD" } });
+    expect(patch).toHaveBeenCalledWith("/v1/seller/drafts/{id}", expect.objectContaining({
+      params: { path: { id: EMPTY_DRAFT.id } },
+      body: { revision: 1, book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 4500 } },
+    }));
+    expect(filled.revision).toBe(2);
+    // The photo is still required to publish (rule P4): the photos are left to the seller.
+    expect(patch.mock.calls[0]![1].body).not.toHaveProperty("photoUploadIds");
+    // A draft already typed in (the seller's own) is never overwritten.
+    patch.mockClear();
+    const typed = { ...EMPTY_DRAFT, revision: 3 };
+    expect(await prefillDraft(client, typed, { book: { title: "Ville cruelle", author: "" }, copy: {} })).toBe(typed);
+    expect(patch).not.toHaveBeenCalled();
 
     // The page reads each value only when the form takes it.
     expect(putOnSalePrefill({ title: " Ville cruelle ", author: "Eza Boto", price: "4500", condition: "GOOD" })).toEqual({
@@ -115,28 +144,21 @@ describe("seller requests (story 11-05)", () => {
     expect(putOnSalePrefill({ title: "x".repeat(300) })?.book.title).toHaveLength(200);
   });
 
-  it("add-book form offers table of contents photo", async () => {
-    renderWithIntl(<ListingForm shopName="Page 237" />);
+  it("add-book studio offers table of contents photo", async () => {
+    // The studio's photo step (15-06), a new copy's draft: the slot is there.
+    renderWithIntl(<TableOfContentsPhoto id="toc" room={5} onChange={vi.fn()} />);
     expect(screen.getByText("Table des matières (si possible)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ajouter la table des matières" })).toBeEnabled();
 
-    // The table of contents goes with the copy, apart from its photos.
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "l" }), { status: 201, headers: { "Content-Type": "application/json" } }));
+    // The table of contents goes with the draft, apart from its photos, and comes back when the studio opens again.
     const toc = "44444444-4444-4444-8444-444444444444";
-    await createListing(
-      { values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null },
-      { ...EMPTY_COPY, condition: "GOOD", price: "4500" },
-      true,
-      fetcher,
-      ["33333333-3333-4333-8333-333333333333"],
-      null,
-      false,
-      null,
-      toc,
-    );
-    const body = JSON.parse((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
-    expect(body.tableOfContentsUploadId).toBe(toc);
-    expect(body.photoUploadIds).toEqual(["33333333-3333-4333-8333-333333333333"]);
+    expect(saveBodyOf({ photos: { ids: ["33333333-3333-4333-8333-333333333333"], mainUploadId: null }, tableOfContents: toc }, "fr")).toMatchObject({
+      photoUploadIds: ["33333333-3333-4333-8333-333333333333"],
+      tableOfContentsUploadId: toc,
+    });
+    expect(saveBodyOf({ tableOfContents: null }, "fr")).toEqual({ tableOfContentsUploadId: null });
+    const saved = { ...EMPTY_DRAFT, tableOfContents: { id: toc, url: `https://res.cloudinary.com/x/image/upload/v1/${toc}.jpg` } };
+    expect(valuesOfDraft(saved).tableOfContents).toBe(toc);
   });
 
   it("« Signaler » reports once; the request stays", async () => {

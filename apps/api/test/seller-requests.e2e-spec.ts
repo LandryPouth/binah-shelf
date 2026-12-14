@@ -35,6 +35,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
   afterAll(async () => {
     const stores = (await prisma.store.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } })).map((s) => s.id);
     const books = (await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } })).map((b) => b.id);
+    await prisma.listingDraft.deleteMany({ where: { storeId: { in: stores } } });
     await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: stores } }, { bookId: { in: books } }] } });
     await prisma.photoUpload.deleteMany({ where: { storeId: { in: stores } } });
     await world.cleanUp();
@@ -273,6 +274,48 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       const refused = await create(page.owner.cookie, { photoUploadIds: six.map((u) => u.id), tableOfContentsUploadId: toc.id }).expect(400);
       expect(refused.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'photoUploadIds', rules: ['picturesWithCover'] }] });
       await create(page.owner.cookie, { photoUploadIds: six.slice(0, 5).map((u) => u.id), tableOfContentsUploadId: toc.id }).expect(201);
+    });
+
+    // 15-06's studio replaced the form: its draft holds the table of contents, published marked.
+    it('studio draft keeps table of contents', async () => {
+      const page = await world.sellerShop('page-draft-toc', 'Page 237', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const photo = await readyUpload(page.shop.id);
+      const toc = await readyUpload(page.shop.id);
+      const draft = (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string; revision: number };
+      const save = (revision: number, body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', cookie).send({ revision, ...body });
+
+      // Never one of the photos, never the photo a public copy needs.
+      const among = await save(1, { photoUploadIds: [toc.id], tableOfContentsUploadId: toc.id }).expect(400);
+      expect(among.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'tableOfContentsUploadId', rules: ['notAmongPhotos'] }] });
+      const alone = (await save(1, { book: typed, copy: { condition: 'GOOD', priceXaf: 2500 }, tableOfContentsUploadId: toc.id }).expect(200)).body;
+      expect(alone.tableOfContents).toMatchObject({ id: toc.id });
+      expect(alone.photos).toEqual([]);
+      expect(alone.missing).toEqual(['PICTURES']);
+      // Held among the draft's uploads, the last: the photo cleanup keeps it.
+      const saved = (await save(2, { photoUploadIds: [photo.id] }).expect(200)).body;
+      expect(saved.missing).toEqual([]);
+      expect(saved.photos.map((p: { id: string }) => p.id)).toEqual([photo.id]);
+      expect((await prisma.listingDraft.findUniqueOrThrow({ where: { id: draft.id } })).photoUploadIds).toEqual([photo.id, toc.id]);
+
+      const published = (await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', cookie).expect(200)).body as { id: string };
+      const photos = await prisma.listingPhoto.findMany({ where: { listingId: published.id }, orderBy: { position: 'asc' } });
+      expect(photos.map((p) => [p.uploadId, p.kind])).toEqual([
+        [photo.id, 'PHOTO'],
+        [toc.id, 'TABLE_OF_CONTENTS'],
+      ]);
+      expect((await prisma.listing.findUniqueOrThrow({ where: { id: published.id } })).photoUrl).toBe(photos[0]!.url);
+
+      // « Modifier » opens a draft with the copy's own; it can be kept or dropped, never replaced by a new one.
+      const change = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', cookie).expect(200)).body as { id: string; revision: number; tableOfContents: { id: string } | null };
+      expect(change.tableOfContents?.id).toBe(toc.id);
+      const other = await readyUpload(page.shop.id);
+      const edit = (body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${change.id}`).set('Cookie', cookie).send({ revision: change.revision, ...body });
+      const added = await edit({ tableOfContentsUploadId: other.id }).expect(400);
+      expect(added.body.error).toMatchObject({ details: [{ field: 'tableOfContentsUploadId', rules: ['newCopyOnly'] }] });
+      expect((await edit({ tableOfContentsUploadId: null }).expect(200)).body.tableOfContents).toBeNull();
+      await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', cookie).expect(200);
+      expect((await prisma.listingPhoto.findMany({ where: { listingId: published.id } })).map((p) => p.uploadId)).toEqual([photo.id]);
     });
   });
 });

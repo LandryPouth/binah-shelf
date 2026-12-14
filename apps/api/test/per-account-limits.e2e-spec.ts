@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -107,6 +107,23 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
       expect(res.status).toBe(400);
     }
     const refused = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), '192.0.2.31');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it("a copy's draft (« Modifier ») counts with the listing creations (story 15-06 review round 3): the 31st in a minute is 429", async () => {
+    const who = await world.reader('draft-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}draft-shop`, name: 'Les Brouillons', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    // The limiter runs before the handler: an unknown copy (404) counts too.
+    for (let i = 0; i < 30; i++) {
+      const res = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), `192.0.2.${i + 151}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), '192.0.2.200');
     expect(refused.status).toBe(429);
     expect(refused.body.error.code).toBe('RATE_LIMITED');
   });

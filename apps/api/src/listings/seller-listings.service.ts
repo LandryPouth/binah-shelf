@@ -88,10 +88,15 @@ export class SellerListingsService {
     }
   }
 
-  private async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto, acceptLanguage?: string): Promise<SellerListingDto> {
+  /**
+   * The creation itself, inside `tx` (the caller's transaction): `create`'s, and « Publier » of a
+   * studio draft (story 15-06), which deletes the draft in the same transaction. `held`: the uploads
+   * that draft holds, taken whatever their age.
+   */
+  async createCopy(tx: Prisma.TransactionClient, user: SessionUser, dto: CreateListingDto, acceptLanguage?: string, held: readonly string[] = []): Promise<SellerListingDto> {
     const shop = await ownApprovedShop(tx, user.id);
     const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
-    const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id, descriptionLanguage(user, acceptLanguage));
+    const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id, descriptionLanguage(user, acceptLanguage), held);
     // « Ce livre existe aussi en … sous le titre… » (story 15-03): published at once, vouched for by this copy.
     if (dto.otherTitle) await setCopyOtherTitle(tx, edition.bookId, { listingId: listing.id, storeId: shop.id }, dto.otherTitle);
     return {
@@ -118,13 +123,13 @@ export class SellerListingsService {
    * its `OPENING_BALANCE` movement by `actorId`, in the same transaction; `listings` never writes
    * `Listing.quantity` itself.
    */
-  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale) {
+  private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale, held: readonly string[]) {
     // The main photo (story 15-02) is checked first: a wrong one changes nothing.
     // Story 11-05: the table of contents, when given, is the copy's last photo.
     const toc = copy.tableOfContentsUploadId ?? null;
     const uploadIds = [...(copy.photoUploadIds ?? []), ...(toc ? [toc] : [])];
     const main = mainChoice(uploadIds, copy.mainUploadId);
-    const photos = await attachablePhotos(tx, this.images, storeId, uploadIds);
+    const photos = await attachablePhotos(tx, this.images, storeId, uploadIds, new Date(), held);
     // Story 15-01: between 1 and 6 pictures to publish, the edition's FOUND cover counting as one when kept.
     const useEditionCover = copy.useEditionCover ?? false;
     checkPictures(copy.publish, photos.length - (toc ? 1 : 0), useEditionCover && (await editionCoverFound(tx, edition.editionId)), 0, toc ? 1 : 0);

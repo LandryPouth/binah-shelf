@@ -64,7 +64,7 @@ describe("messages sent to the browser", () => {
 
   it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »; story 05-04, « Stock bas » and « Alerte stock bas à »)", () => {
     const myBooks = pickMessages(messages, CLIENT_NAMESPACES.myBooks);
-    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront"]);
+    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "studio", "storefront"]);
     // Story 10-03: the suspension's band only, never the rest of « Ma boutique ».
     expect(myBooks.storefront).toEqual({ suspended: messages.storefront.suspended });
   });
@@ -152,6 +152,7 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/seller/studio/listing-studio.tsx": "listingForm",
     "components/requests/request-form.tsx": "requests",
     "components/requests/requests-board.tsx": "requests",
     "components/seller/requests/seller-requests.tsx": "sellerRequests",
@@ -181,8 +182,8 @@ describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1
   const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
-    "components/seller/listing-form.tsx": "listingForm",
-    "components/seller/listing-editor.tsx": "listingForm",
+    // Story 15-06: « Ajouter un livre » and « Modifier » are one studio.
+    "components/seller/studio/listing-studio.tsx": "listingForm",
   };
 
   it("each segment whose component calls validationText carries the validation group", () => {

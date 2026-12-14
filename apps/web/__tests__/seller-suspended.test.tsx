@@ -24,12 +24,12 @@ vi.mock("@/lib/session", () => ({ getSessionUser: async () => ({ name: "Brice Mb
 
 const REASON = "Vend des copies piratées — vu le 23 déc.";
 const answers: Record<string, { status: number; data?: unknown; error?: unknown }> = {};
-const client = {
-  GET: async (path: string) => {
-    const answer = answers[path] ?? { status: 404 };
-    return { data: answer.data, error: answer.error, response: new Response(null, { status: answer.status }) };
-  },
+const answerOf = async (path: string) => {
+  const answer = answers[path] ?? { status: 404 };
+  return { data: answer.data, error: answer.error, response: new Response(null, { status: answer.status }) };
 };
+// « Ajouter un livre » opens a draft (story 15-06): `POST /v1/seller/drafts`, answered from `answers` too.
+const client = { GET: answerOf, POST: answerOf };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: SellerPage } = await import("@/app/[locale]/(seller)/seller/page");
@@ -37,6 +37,7 @@ const { default: MyBooksPage } = await import("@/app/[locale]/(seller)/seller/bo
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
 const { default: NewBookPage } = await import("@/app/[locale]/(seller)/seller/books/new/page");
 const { default: SellerParcelPage } = await import("@/app/[locale]/(seller)/seller/orders/[ref]/page");
+const { DraftUnavailable } = await import("@/components/seller/studio/draft-unavailable");
 
 beforeEach(() => {
   pageLocale.value = "fr";
@@ -178,9 +179,12 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
   });
 
   it("« Ajouter un livre »: the suspension, never an offer to apply for a shop", async () => {
-    answers["/v1/seller/listings/shop"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
+    // The studio's entry (story 15-06): the draft is refused like any write of a suspended shop.
+    answers["/v1/seller/drafts"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
-    renderWithIntl(await NewBookPage({ searchParams: Promise.resolve({}) }));
+    const page = await NewBookPage({ params: Promise.resolve({ locale: "fr" }), searchParams: Promise.resolve({}) });
+    expect(page.type).toBe(DraftUnavailable);
+    renderWithIntl(await DraftUnavailable(page.props));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre boutique est suspendue depuis le 24 déc.");
     expect(screen.queryByRole("link", { name: messages.listingForm.notApproved.action })).toBeNull();
   });

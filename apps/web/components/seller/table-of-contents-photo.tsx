@@ -11,7 +11,11 @@ import { discardPhoto, PHOTO_ACCEPT, type PhotoError, uploadPhoto } from "@/lib/
 /** What the form needs of the table of contents: its ready upload, or whether it is on its way or failed (both stop the send). */
 export type TableOfContentsState = { uploadId: string | null; busy: boolean; failed: boolean };
 
-type Shot = { file: File; preview: string; status: "uploading" | "ready" | "failed"; progress: number; uploadId?: string; error?: PhotoError };
+/** `attached`: the draft's own (story 15-06's studio), never destroyed from here; `file`: one picked now. */
+type Shot = { file?: File; preview: string; status: "uploading" | "ready" | "failed"; progress: number; uploadId?: string; error?: PhotoError; attached?: boolean };
+
+/** A `blob:` preview of a picked file is freed; a saved photo's URL is not one. */
+const free = (preview: string) => preview.startsWith("blob:") && URL.revokeObjectURL(preview);
 
 /**
  * « Table des matières (si possible) » (story 11-05, owner decision 5): one optional photo of the
@@ -19,10 +23,23 @@ type Shot = { file: File; preview: string; status: "uploading" | "ready" | "fail
  * API stores it as the copy's last photo, marked, and the book page shows it last. It is one of
  * the 6 pictures: with no room left (`room` 0), it says so and adds nothing. Never required.
  */
-export function TableOfContentsPhoto({ id, room, onChange }: { id: string; room: number; onChange: (state: TableOfContentsState) => void }) {
+export function TableOfContentsPhoto({
+  id,
+  room,
+  onChange,
+  initial = null,
+}: {
+  id: string;
+  room: number;
+  onChange: (state: TableOfContentsState) => void;
+  /** The draft's table of contents as saved, shown again when the studio opens. */
+  initial?: { id: string; url: string } | null;
+}) {
   const t = useTranslations("listingPhotos.tableOfContents");
   const tPhotos = useTranslations("listingPhotos");
-  const [shot, setShot] = useState<Shot | null>(null);
+  const [shot, setShot] = useState<Shot | null>(() =>
+    initial ? { preview: initial.url, status: "ready", progress: 1, uploadId: initial.id, attached: true } : null,
+  );
   const input = useRef<HTMLInputElement>(null);
   const current = useRef<Shot | null>(null);
 
@@ -33,7 +50,7 @@ export function TableOfContentsPhoto({ id, room, onChange }: { id: string; room:
   // The preview is freed with the section (the form starts again after a send).
   useEffect(
     () => () => {
-      if (current.current) URL.revokeObjectURL(current.current.preview);
+      if (current.current) free(current.current.preview);
     },
     [],
   );
@@ -59,8 +76,8 @@ export function TableOfContentsPhoto({ id, room, onChange }: { id: string; room:
 
   const remove = () => {
     if (!shot) return;
-    if (shot.uploadId) void discardPhoto(shot.uploadId);
-    URL.revokeObjectURL(shot.preview);
+    if (shot.uploadId && !shot.attached) void discardPhoto(shot.uploadId);
+    free(shot.preview);
     current.current = null;
     setShot(null);
   };
@@ -74,11 +91,11 @@ export function TableOfContentsPhoto({ id, room, onChange }: { id: string; room:
       <p id={`${id}-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">
         {t("hint")}
       </p>
-      <Input ref={input} id={`${id}-input`} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1} aria-label={t("add")} onChange={pick} />
+      <Input ref={input} id={`${id}-input`} type="file" accept={PHOTO_ACCEPT} className="sr-only h-px w-px" tabIndex={-1} aria-label={t("add")} onChange={pick} />
       <div className="mt-3 flex items-start gap-4">
         {shot ? (
           <div className="relative aspect-[3/4] w-[132px] overflow-hidden rounded-tile bg-mist" data-status={shot.status}>
-            {/* A local preview the seller just picked: a blob: URL, nothing for next/image to optimise. */}
+            {/* A local preview the seller just picked (a blob: URL), or the draft's saved one: nothing for next/image to optimise. */}
             {/* oxlint-disable-next-line nextjs/no-img-element */}
             <img src={shot.preview} alt={t("label")} className="size-full object-cover" />
             <div className="absolute inset-x-2 bottom-2 rounded-field px-2 py-1 text-center text-[12px] font-semibold text-ink glass-panel" aria-live="polite">

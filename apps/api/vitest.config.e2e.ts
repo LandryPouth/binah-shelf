@@ -29,6 +29,7 @@ export default defineConfig({
       REQUEST_REPORT_ACCOUNT_LIMIT: '1000',
       REQUEST_SUPPORT_ACCOUNT_LIMIT: '1000',
       COVER_ACCOUNT_LIMIT: '1000',
+      DRAFT_SAVE_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',

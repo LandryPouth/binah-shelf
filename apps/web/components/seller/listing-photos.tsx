@@ -194,7 +194,8 @@ export function ListingPhotos({
             type="file"
             accept={PHOTO_ACCEPT}
             multiple
-            className="sr-only"
+            // The Input's own w-full stays past sr-only: hidden but 100 % wide, it widened the page at 390 px.
+            className="sr-only h-px w-px"
             tabIndex={-1}
             aria-label={t("add", { slot: slotName(items.length) })}
             onChange={pick}

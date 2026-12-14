@@ -1,4 +1,4 @@
-import type { MyListing, StockSummary } from "@binah/openapi-client";
+import type { DraftSummary, MyListing, StockSummary } from "@binah/openapi-client";
 import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -8,6 +8,7 @@ import { sectionTitleClass } from "@/components/home/section-head";
 import { type BookFilter, chipsOf, filterHref, keeps } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { BookRow, BookRowsHead } from "./book-row";
+import { DraftsPanel } from "./drafts-panel";
 import { StockCorrectionAside, StockCorrectionOverlay } from "./stock-correction";
 import { LatestMovements, LatestMovementsLink } from "./stock-history";
 import { StockShelf, StockTotals } from "./stock-shelf";
@@ -35,15 +36,23 @@ export function MyBooks({
   items,
   filter,
   summary = null,
+  drafts = [],
+  draftsFailed = false,
   readOnly = false,
 }: {
   items: MyListing[];
   filter: BookFilter;
   summary?: StockSummary | null;
+  drafts?: DraftSummary[];
+  /** The drafts could not be read: said under the head, never shown as « none » (review P3-6). */
+  draftsFailed?: boolean;
   readOnly?: boolean;
 }) {
   const t = useTranslations("myBooks");
   const shown = items.filter((item) => keeps(filter, item));
+  // Story 15-06: the drafts of new copies go to « À compléter »; a change's draft marks its copy's row.
+  const newDrafts = drafts.filter((draft) => draft.listingId === null);
+  const changes = new Map(drafts.flatMap((draft) => (draft.listingId ? [[draft.listingId, draft.id] as const] : [])));
   const head = (
     <header className="flex flex-wrap items-end justify-between gap-5 pt-2 pb-7 desktop:pt-6">
       <div>
@@ -60,12 +69,18 @@ export function MyBooks({
       )}
     </header>
   );
+  const draftsNotice = draftsFailed ? (
+    <p role="status" data-slot="drafts-failed" className="mb-6 text-[13.5px] text-accent-strong">
+      {t("drafts.failed")}
+    </p>
+  ) : null;
   // No copy yet: the head stays (« Mes livres », « Ajouter un livre »), the empty state under it (review P3-8).
   if (items.length === 0)
     return (
       <div data-slot="my-books">
         {head}
-        <EmptyState
+        {draftsNotice}
+        {newDrafts.length ? <DraftsPanel drafts={newDrafts} /> : <EmptyState
           linkAs={Link}
           level={2}
           art="empty"
@@ -73,17 +88,19 @@ export function MyBooks({
           title={t("empty.title")}
           description={t("empty.description")}
           actions={readOnly ? [] : [{ href: routes.sellerBookNew, label: t("empty.action"), variant: "ink" }]}
-        />
+        />}
       </div>
     );
   return (
     <div data-slot="my-books">
       {head}
+      {draftsNotice}
+      <DraftsPanel drafts={newDrafts} />
       <StockShelf items={items} shown={shown} />
       <div className={cn("grid grid-cols-1 items-start gap-7 pb-16", !readOnly && "wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12")}>
         <section aria-label={t("tableLabel")} className="min-w-0">
           <nav aria-label={t("filtersLabel")} className="mb-4.5 flex flex-wrap gap-2">
-            {chipsOf(items, filter, summary).map(({ filter: key, count }) => (
+            {chipsOf(items, filter, summary, newDrafts.length).map(({ filter: key, count }) => (
               <Link key={key} href={filterHref(routes.sellerBooks, key)} aria-current={key === filter ? "page" : undefined} className={chip}>
                 {t(`filters.${key}`, { count })}
               </Link>
@@ -94,10 +111,10 @@ export function MyBooks({
           {shown.length ? (
             <ul aria-label={t("tableLabel")}>
               {shown.map((listing) => (
-                <BookRow key={listing.id} listing={listing} />
+                <BookRow key={listing.id} listing={listing} pendingDraftId={changes.get(listing.id) ?? null} />
               ))}
             </ul>
-          ) : (
+          ) : filter === "brouillons" && newDrafts.length ? null : (
             <p className="py-8 text-[14.5px] text-ink-2">
               {t("emptyFilter")}{" "}
               <Link href={routes.sellerBooks} className={cn("rounded-sm text-accent underline-offset-4 hover:underline", focusRing)}>

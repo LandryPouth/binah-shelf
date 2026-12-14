@@ -58,19 +58,19 @@ export const CLIENT_NAMESPACES = {
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
   /**
-   * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
+   * /seller/studio/<draft> (story 15-06, the one studio of /seller/books/new and /seller/books/<id>): its steps, save indicator, missing list and actions (`studio`), a publish refusal's sentence (`errors`); the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
    * contact-details warnings under the description (story 14-02).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "titleAlias.languages"],
+  listingForm: ["listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
-   * the row note « Stock bas » and « Alerte stock bas à » with its toasts (story 05-04).
+   * the row note « Stock bas » and « Alerte stock bas à » with its toasts (story 05-04); « À compléter » with its missing codes (story 15-06).
    */
-  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront.suspended"],
+  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "studio.missingShort", "storefront.suspended"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**

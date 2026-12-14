@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T20:41:50.900Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-06-one-studio-with-autosaved-draft",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "deep",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T20:41:46.992Z",
+    "git": {
+      "commit": "2664f508f3c9ea8b7f1bb0ebe579b3d4cbb6e738",
+      "shortCommit": "2664f50",
+      "branch": "story-15-06-one-studio-with-autosaved-draft",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "36f014098bfbb9f6f7080f210c93a123fe153634"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
