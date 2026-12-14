@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
+- [x] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
 - [x] `cdt` at 390 px and 1440 px with existing test accounts
 
 ## Human to-do
