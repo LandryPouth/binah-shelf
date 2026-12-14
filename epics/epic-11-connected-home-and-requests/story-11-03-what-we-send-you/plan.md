@@ -26,6 +26,7 @@ Validation focus: nothing is sent without consent for the current number; per-us
 - **Consent is per number**, not per account: the person who says yes is the holder of that number at that time.
 - **The four kinds default to on at consent**, as on board Compte. Before consent, nothing is sent at all.
 - **Opt-out by « STOP » wins over the switches.** Only the reader, from their phone, can undo it (Meta's opt-out rules).
+- `REQUEST_FOUND` (story 11-04) has no preference of its own: it obeys `REQUEST_ANSWERED`'s « Réponses à mes demandes ». Key the preference check on `PREFERENCE_KIND_OF[kind]` (`notifications/public`), never on the kind (11-04 review round 2).
 
 ## Test Plan
 

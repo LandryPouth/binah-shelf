@@ -95,6 +95,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
   - `apps/api/src/home` (new, story 11-07: the connected home and the reader's tastes) → `identity/public`, `catalog/public`, `shelf` (through a `shelf/public` created by 11-06), `requests/public`, `orders/public`, `shops/public`, `prisma`, `common`, the generated client's `client` and `enums`.
   - `apps/api/src/shelf` (story 11-06) may also use `notifications/public` and `catalog/public`.
   - `phone-verification` → `meta-webhook/public`: it registers its delivery-status handler.
+  - Preferences (story 11-03) are keyed on `PREFERENCE_KIND_OF` (`notifications/public`), never on the kind itself: `REQUEST_FOUND` (story 11-04) obeys `REQUEST_ANSWERED`'s « Réponses à mes demandes »; a later kind adds its line there.
   - `admin` → `requests/public` (hide a request, story 11-04, audited through `audit/public`); `listings/public` gains « has this shop ever listed this book » for `requests` (11-05).
 - **writes**:
   - `BookRequest`, `RequestSupport`, `RequestAnswer`: only from `requests`;
@@ -256,6 +257,9 @@ Re-read against what landed since 11/12: epic 12 (bilingual), epic 14 (contact g
 - Assumption (owner absent 13/12): a reader's request details are shown as typed, never machine-translated — they are mostly a title, an ISBN or an edition, and titles are never translated (plan question 3).
 - **Order (owner, 12–13/12).** 11-08 first (closing now), then epic 15, then 11-01 to 11-07, then epic 10. 11-07 no longer waits for epic 07 (landed).
 - **Admin minimal.** Unchanged and confirmed: requests go live at once, the owner only hides one after the fact; a shop's « Signaler » on a request lands in 10-05's queue once epic 10 exists, before that in the existing callback pattern (decision 7).
+
+## Follow-ups
+
 
 ## Readiness
 

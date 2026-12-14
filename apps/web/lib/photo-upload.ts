@@ -80,26 +80,31 @@ export function sendToCloudinary(
   });
 }
 
+/** Where a copy's photos go (a shop's), and a request's cover (a reader's, story 11-04). */
+export const SHOP_PHOTOS = "/api/v1/seller/photo-uploads";
+export const REQUEST_COVERS = "/api/v1/request-photos";
+
 /**
  * One photo, end to end: a signed ticket from the API, the file to Cloudinary, then the API's
- * confirmation. The answer is a ready photo (its id goes with the listing) or why not.
+ * confirmation. The answer is a ready photo (its id goes with the listing, or the request) or why not.
  */
 export async function uploadPhoto(
   file: File,
   onProgress: (fraction: number) => void,
   send: typeof fetch = fetch,
   toCloudinary: typeof sendToCloudinary = sendToCloudinary,
+  base: string = SHOP_PHOTOS,
 ): Promise<UploadOutcome> {
   const early = checkPhotoFile(file);
   if (early) return { ok: false, error: early };
   try {
-    const asked = await fetchWithSession("/api/v1/seller/photo-uploads", { method: "POST", credentials: "same-origin" }, send);
+    const asked = await fetchWithSession(base, { method: "POST", credentials: "same-origin" }, send);
     if (!asked.ok) return refusal(asked.status, await errorCode(asked));
     const ticket = (await asked.json()) as PhotoUploadTicket;
     const answer = await toCloudinary(ticket, file, onProgress);
     if (!answer) return { ok: false, error: "failed" };
     const confirmed = await fetchWithSession(
-      `/api/v1/seller/photo-uploads/${encodeURIComponent(ticket.id)}/confirm`,
+      `${base}/${encodeURIComponent(ticket.id)}/confirm`,
       { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(answer) },
       send,
     );
@@ -111,6 +116,6 @@ export async function uploadPhoto(
 }
 
 /** « Retirer »: the API destroys the photo (best effort: the daily cleanup takes what is left). */
-export async function discardPhoto(id: string, send: typeof fetch = fetch): Promise<void> {
-  await fetchWithSession(`/api/v1/seller/photo-uploads/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "same-origin" }, send).catch(() => undefined);
+export async function discardPhoto(id: string, send: typeof fetch = fetch, base: string = SHOP_PHOTOS): Promise<void> {
+  await fetchWithSession(`${base}/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "same-origin" }, send).catch(() => undefined);
 }

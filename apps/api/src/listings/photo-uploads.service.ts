@@ -4,7 +4,7 @@ import { ImageHostUnavailable, type AssetReport } from '../common/images/cloudin
 import { ImageHost, imagesNotConfigured } from '../common/images/image-host.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { SessionUser } from '../identity/public/index.js';
+import { lockActiveAccount, type SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
 import { destroyDiscarded } from './listing-photos.js';
@@ -20,6 +20,15 @@ export const UPLOADS_PER_HOUR = 60;
 export const UPLOADS_PER_DAY = 150;
 /** Uploads on no listing yet (pending, ready or removed, until the daily cleanup): five listings' worth. */
 export const UNATTACHED_UPLOADS_MAX = 30;
+
+/** What one reader may ask for their requests' covers (story 11-04): one photo a request, ten open requests. */
+export const READER_LIMITS = { perHour: 10, perDay: 20, unattached: 3 } as const;
+const SHOP_LIMITS = { perHour: UPLOADS_PER_HOUR, perDay: UPLOADS_PER_DAY, unattached: UNATTACHED_UPLOADS_MAX } as const;
+
+/** Whose uploads an action works on: a shop's (a copy's photos) or a reader's (a request's cover). */
+type Owner = { storeId: string } | { userId: string };
+const ownerKey = (owner: Owner) => ('storeId' in owner ? owner.storeId : `user:${owner.userId}`);
+const readerNotFound = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Connectez-vous pour continuer.');
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -66,24 +75,40 @@ export class PhotoUploadsService {
    */
   create(user: SessionUser, now = new Date()): Promise<PhotoUploadTicketDto> {
     if (!this.host.available) throw imagesNotConfigured();
+    return this.prisma.$transaction(async (tx) => this.issue(tx, { storeId: (await ownApprovedShop(tx, user.id)).id }, SHOP_LIMITS, now));
+  }
+
+  /**
+   * A reader's request cover (story 11-04): the same signed upload, under the reader's own limits
+   * (`READER_LIMITS`), for any signed-in reader whose account is active.
+   */
+  createForReader(user: SessionUser, now = new Date()): Promise<PhotoUploadTicketDto> {
+    if (!this.host.available) throw imagesNotConfigured();
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
-      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('photo-uploads:' || ${shop.id}))`);
-      const since = (ms: number) => ({ storeId: shop.id, createdAt: { gt: new Date(now.getTime() - ms) } });
-      if ((await tx.photoUpload.count({ where: since(HOUR_MS) })) >= UPLOADS_PER_HOUR)
-        throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées en une heure : réessayez plus tard.');
-      if ((await tx.photoUpload.count({ where: since(DAY_MS) })) >= UPLOADS_PER_DAY)
-        throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées aujourd’hui : réessayez demain.');
-      if ((await tx.photoUpload.count({ where: { storeId: shop.id, listingPhoto: null } })) >= UNATTACHED_UPLOADS_MAX)
-        throw new ApiError(
-          HttpStatus.TOO_MANY_REQUESTS,
-          'TOO_MANY_UPLOADS',
-          'Trop de photos envoyées sans être publiées : publiez vos livres en cours, ou réessayez demain.',
-        );
-      const name = randomUUID();
-      const upload = await tx.photoUpload.create({ data: { storeId: shop.id, publicId: this.host.publicIdFor(name), createdAt: now } });
-      return { id: upload.id, ...this.host.signUpload(name, now.getTime()) };
+      if (!(await lockActiveAccount(tx, user.id))) throw readerNotFound();
+      return this.issue(tx, { userId: user.id }, READER_LIMITS, now);
     });
+  }
+
+  /** A pending upload of `owner` within `limits`, counted under a per-owner lock. */
+  private async issue(tx: Prisma.TransactionClient, owner: Owner, limits: { perHour: number; perDay: number; unattached: number }, now: Date): Promise<PhotoUploadTicketDto> {
+    await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('photo-uploads:' || ${ownerKey(owner)}))`);
+    const since = (ms: number) => ({ ...owner, createdAt: { gt: new Date(now.getTime() - ms) } });
+    if ((await tx.photoUpload.count({ where: since(HOUR_MS) })) >= limits.perHour)
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées en une heure : réessayez plus tard.');
+    if ((await tx.photoUpload.count({ where: since(DAY_MS) })) >= limits.perDay)
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées aujourd’hui : réessayez demain.');
+    if ((await tx.photoUpload.count({ where: { ...owner, listingPhoto: null, bookRequest: null } })) >= limits.unattached)
+      throw new ApiError(
+        HttpStatus.TOO_MANY_REQUESTS,
+        'TOO_MANY_UPLOADS',
+        'storeId' in owner
+          ? 'Trop de photos envoyées sans être publiées : publiez vos livres en cours, ou réessayez demain.'
+          : 'Trop de photos envoyées sans demande publiée : publiez votre demande, ou réessayez demain.',
+      );
+    const name = randomUUID();
+    const upload = await tx.photoUpload.create({ data: { ...owner, publicId: this.host.publicIdFor(name), createdAt: now } });
+    return { id: upload.id, ...this.host.signUpload(name, now.getTime()) };
   }
 
   /**
@@ -95,7 +120,18 @@ export class PhotoUploadsService {
    */
   async confirm(user: SessionUser, id: string, dto: ConfirmPhotoUploadDto): Promise<PhotoUploadDto> {
     if (!this.host.available) throw imagesNotConfigured();
-    const upload = await this.own(user, id);
+    return this.confirmOwned(await this.own(user, id), dto);
+  }
+
+  /** The reader's request cover, confirmed as a copy's photo is (story 11-04). */
+  async confirmForReader(user: SessionUser, id: string, dto: ConfirmPhotoUploadDto): Promise<PhotoUploadDto> {
+    if (!this.host.available) throw imagesNotConfigured();
+    const upload = await this.prisma.photoUpload.findFirst({ where: { id, userId: user.id } });
+    if (!upload) throw uploadNotFound();
+    return this.confirmOwned(upload, dto);
+  }
+
+  private async confirmOwned(upload: { id: string; publicId: string; status: string; version: bigint | null; width: number | null; height: number | null }, dto: ConfirmPhotoUploadDto): Promise<PhotoUploadDto> {
     if (upload.status === 'DISCARDED') throw uploadNotFound();
     if (!this.host.verify(upload.publicId, dto.version, dto.signature)) throw notVerified();
     if (upload.status === 'READY') return this.readyAs(upload, dto.version);
@@ -147,12 +183,23 @@ export class PhotoUploadsService {
    */
   async discard(user: SessionUser, id: string): Promise<void> {
     if (!this.host.available) throw imagesNotConfigured();
+    await this.discardOwned(id, async (tx) => ({ storeId: (await ownApprovedShop(tx, user.id)).id }));
+  }
+
+  /** « Retirer » the reader's request cover before the request is posted (story 11-04). */
+  async discardForReader(user: SessionUser, id: string): Promise<void> {
+    if (!this.host.available) throw imagesNotConfigured();
+    await this.discardOwned(id, async () => ({ userId: user.id }));
+  }
+
+  private async discardOwned(id: string, ownerOf: (tx: Prisma.TransactionClient) => Promise<Owner>): Promise<void> {
     const publicId = await this.prisma.$transaction(async (tx) => {
-      const shop = await ownApprovedShop(tx, user.id);
+      const owner = await ownerOf(tx);
+      const ownedBy = 'storeId' in owner ? Prisma.sql`"storeId" = ${owner.storeId}::uuid` : Prisma.sql`"userId" = ${owner.userId}::uuid`;
       const [row] = await tx.$queryRaw<Array<{ publicId: string }>>(Prisma.sql`
-        SELECT "publicId" FROM "PhotoUpload" WHERE "id" = ${id}::uuid AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
+        SELECT "publicId" FROM "PhotoUpload" WHERE "id" = ${id}::uuid AND ${ownedBy} FOR UPDATE`);
       if (!row) throw uploadNotFound();
-      if ((await tx.listingPhoto.count({ where: { uploadId: id } })) > 0)
+      if ((await tx.listingPhoto.count({ where: { uploadId: id } })) > 0 || (await tx.bookRequest.count({ where: { photoUploadId: id } })) > 0)
         throw new ApiError(HttpStatus.CONFLICT, 'PHOTO_ATTACHED', 'Cette photo est déjà sur un livre.');
       await tx.photoUpload.updateMany({ where: { id, status: { not: 'DISCARDED' } }, data: { status: 'DISCARDED', discardedAt: new Date() } });
       return row.publicId;
