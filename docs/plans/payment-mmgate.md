@@ -1,0 +1,200 @@
+# MMGate : le prestataire Mobile Money de Binah Shelf
+
+Étude du 14/12/2026, avant l'epic 08 (paiement). MMGate est la seule option au
+lancement (propriétaire, 14/12/2026). Sources :
+- la documentation partenaire `https://www.mmgate.org/app/api-docs`, guide complet compris ;
+- le tableau de bord partenaire, lu sans rien modifier ;
+- les pages publiques et les conditions générales ;
+- des appels d'essai sans mouvement d'argent.
+
+Décision du propriétaire : **la v2 de l'API partout où elle existe.**
+
+## 1. Ce qu'est MMGate
+
+- **Éditeur :** DSS SAS. MMGate se présente comme « opérateur d'infrastructure » Mobile Money, MTN MoMo et Orange Money au Cameroun.
+- **Comment l'argent circule :** il passe par des **modems** (puces) MMGate de chaque opérateur. Un dépôt est payé par un seul modem de l'opérateur du bénéficiaire, ce qui explique le refus 311 (§4.2).
+- **Opérateurs :** le tableau de bord filtre aussi Moov et Airtel, avec une colonne « Pays ». La page publique annonce « Envoyer vers l'étranger (8 pays) ». Notre compte et la doc ne parlent que de MTN et d'Orange au Cameroun.
+- **Notre compte partenaire :**
+  - code `DND886`, utilisateur `landry`, rôle ADMIN ;
+  - **solde 0 FCFA, plafond utilisateur 0** au 14/12/2026 ;
+  - aucune transaction.
+
+  Un plafond à 0 refusera vraisemblablement tout dépôt (code 305 « Plafond utilisateur insuffisant »). C'est à faire relever par MMGate.
+- **Tarifs :** aucun tarif partenaire publié, ni dans la doc ni dans le tableau de bord. Le tableau de bord affiche une colonne « Commission » par transaction et un total « Comm. » par période. Le seul chiffre public concerne le transfert grand public : 64 FCFA TTC pour 1 000 FCFA (6,4 %).
+- **Conditions générales** (`/terms_uses.html`) : un texte générique sur l'usage du site, les cookies et les liens. **Rien sur les fonds, les remboursements, les litiges, la responsabilité financière, les délais ou l'agrément.**
+
+## 2. Séquestre : MMGate n'en offre pas (observé)
+
+J'ai cherché, dans la doc, le guide complet, le tableau de bord (toutes les pages), les pages publiques et les CGU :
+- un séquestre, des fonds bloqués ou un règlement différé ;
+- des sous-comptes ou un portefeuille par marchand ;
+- un split de paiement ;
+- un remboursement natif.
+
+**Aucune de ces fonctions n'existe.** Il y a un seul solde par partenaire (`GET /v2/balance` → `SOLDE`) et quatre routes v2. Une route inventée comme `/v2/refunds` répond « Route v2 inconnue » (§4.2).
+
+Conséquence : l'argent d'une commande payée arrive sur **notre** solde partenaire, et c'est nous qui le reversons à la boutique par un dépôt. Le séquestre, s'il existe, est donc **le nôtre** (épic 08, « Combler les lacunes »).
+
+Le dossier technique (§9.1, §16.3) demande justement d'éviter de détenir les fonds des vendeurs sans analyse juridique : **avis juridique obligatoire avant l'argent réel.**
+
+## 3. Authentification
+
+| Famille | Authentification |
+|---|---|
+| v2 (`/v2/collections`, `/v2/disbursements`, `/v2/transactions/{IDOPER}`, `/v2/balance`) | En-tête `X-Partner-Token: <token>` **ou** `Authorization: Bearer <token>` (même valeur ; les deux vérifiés le 14/12). Le code partenaire est déduit du token. |
+| v1 (`INSERIDENTITE`, `SMS`, anciennes `PAIEMENTP`/`DEPOTP`/`ETATO`/`SOLDE`) | Code partenaire, utilisateur et **mot de passe dans l'URL** (`/{CDPRT}/{USR}/{PWD}`) |
+| `VERIFIDENTITE`, `RECUPSMS` | Rien, hors l'identifiant d'opération ou le code partenaire dans l'URL |
+
+- **Token :** 48 caractères, affiché masqué dans le tableau de bord (bouton « Afficher le token »). Il est rangé dans `apps/api/.env` sous `MMGATE_API_TOKEN` (non versionné), jamais dans le code ni dans le front.
+- **Pas d'environnement de test :** le guide dit de « tester sur montants faibles agréés ».
+
+## 4. Les routes
+
+Base : `https://www.mmgate.org/mmgweb`. Forme équivalente : `index.php?path=v2/balance` (vérifiée le 14/12). Toutes les réponses sont en JSON UTF-8.
+
+### 4.1 v2 — celles que Binah utilisera
+
+**`POST /v2/collections` — encaisser le lecteur**
+- Corps : `{ msisdn, amount, partner_ref?, metadata? }` (`msisdn` sans indicatif, ex. `671731432`). L'ancien nom `expo` est aussi accepté.
+- Succès : `ETAT 200` avec `{ IDOPER, CDPRT, EXPO, MONT, ETAT, partner_ref, api: "v2" }`. 200 veut dire « opération insérée », **pas** « payée » : il faut ensuite suivre l'opération.
+- Codes : 201 échec d'envoi, 202–205 identification, 500/501 partenaire, 900 montant nul, 600 doublon probable.
+- **Orange en mode passif** (`CLIENT_INITIE`) : la réponse 200 ajoute `MODE_ORANGE`, `USSD_CLIENT`, `TEL_URI`, `MONTANT_A_COMPOSER` et `CLIENT_VALIDATION_SEC: 180`.
+  - C'est le payeur qui compose le code USSD, dans les 3 min.
+  - Avant l'appel, la doc demande une case « J'ai lu et j'accepte » et l'avertissement des 3 min.
+  - Après la réponse, on ouvre `TEL_URI`, qui pré-remplit le clavier.
+  - Le suivi reste à 402 pendant l'attente, puis passe à 400 à la confirmation SMS.
+  - Sur le tableau de bord, « Versement » (Orange) est grisé sur ordinateur : il est « réservé au téléphone ou à la tablette ».
+
+**`POST /v2/disbursements` — payer une boutique, rembourser un lecteur**
+- Corps : `{ msisdn, amount, partner_ref?, metadata? }`. L'ancien nom `beno` est aussi accepté.
+- Succès : `ETAT 300` avec `{ IDOPER, CDPRT, BENO, MONT, ETAT, partner_ref, api }`.
+- Codes :
+  - 301 échec d'envoi ;
+  - 302–304, 306 identification ;
+  - **305 plafond utilisateur insuffisant** ;
+  - **307 solde partenaire insuffisant** ;
+  - **310 numéro invalide ou opérateur inconnu** ;
+  - **311 solde modem insuffisant** : pas d'IDOPER, rien n'est débité, la réponse donne `capaciteMaxUneOperation` ; il faut scinder ou réessayer plus tard, jamais en boucle ;
+  - 600 doublon probable ;
+  - 500/501 partenaire, 900 montant nul.
+- Dans le tableau de bord, un retrait du portefeuille demande en plus le mot de passe et un **minimum de 500 FCFA**. L'API ne documente aucun minimum.
+
+**`GET /v2/transactions/{IDOPER}` — suivre une opération**
+- Réponse `{ IDOPER, ETATO }`. Le code de suivi est dans `ETATO` :
+  - 400 réussie ;
+  - 401 en cours de paiement ;
+  - 402 en attente de validation ;
+  - 403 annulée ;
+  - 404 inexistante.
+- On interroge jusqu'à 400 ou 403. La doc conseille le backoff et d'enregistrer l'IDOPER **avant** le premier appel de suivi.
+
+**`GET /v2/balance` — notre solde**
+- Réponse `{ ETAT: 200, CDPRT, SOLDE, api }`. `SOLDE` peut avoir des décimales (exemple de la doc : 125000.50).
+
+**Doublon (`ETAT 600`, encaissement comme dépôt)**
+- Il est déclenché par le même opérateur, le même numéro, le même montant et le même partenaire en moins d'environ 10 min.
+- Aucune opération n'est créée. La réponse porte `codeInterpretation: DOUBLON_OPERATION_PROBABLE` et `requiresConfirmDuplicate: true`.
+- Pour passer outre, on renvoie le même appel avec `X-MMGate-Confirm-Duplicate: 1`.
+- `partner_ref` ne sert **pas** de clé d'idempotence : MMGate ne s'en sert pas pour dédoublonner.
+
+### 4.2 Appels d'essai du 14/12/2026 (sans mouvement d'argent)
+
+| Appel | HTTP | Latence | Réponse |
+|---|---|---|---|
+| `GET /v2/balance`, X-Partner-Token | 200 | 8,8 s (premier appel), puis ~0,3 s | `{"ETAT":200,"CDPRT":"DND886","SOLDE":0,"api":"v2"}` |
+| idem, `Authorization: Bearer` | 200 | 0,9 s | identique |
+| `index.php?path=v2/balance` | 200 | 0,3 s | identique |
+| sans token | 200 | 0,3 s | `ETAT 308` `V2_TOKEN_REQUIRED` |
+| mauvais token | 200 | 0,3 s | `ETAT 309` `V2_TOKEN_INVALID` |
+| `GET /v2/transactions/<id inexistant>` | 200 | 0,3 s | `{"ETAT":404,"message":"Transaction inexistante"}` (dans `ETAT`, pas `ETATO`) |
+| id avec quotes | 200 | 4,1 s | `ETAT 404` (pas d'erreur SQL visible) |
+| `GET /v2/transactions` sans id | 200 | 0,3 s | `ETAT 400` `V2_IDOPER_REQUIRED` |
+| `POST /v2/collections` montant 0 | 200 | 0,3 s | `ETAT 400` `V2_BODY_INVALID` « Champs requis : msisdn (ou expo) et amount » (pas le 900 documenté) |
+| `POST /v2/disbursements` montant 0 | 200 | 0,3 s | `ETAT 400` `V2_BODY_INVALID` |
+| `GET /v2/collections` | 200 | 1,0 s | `ETAT 404` `V2_ROUTE_UNKNOWN`, avec la liste des 4 routes |
+| `GET /v2/refunds` | 200 | 0,3 s | `ETAT 404` `V2_ROUTE_UNKNOWN` |
+
+Ce qu'on en retient :
+- **Le statut HTTP vaut toujours 200** : seul le JSON dit le résultat.
+- **Les codes se chevauchent d'une route à l'autre :**
+  - `ETAT 400` veut dire « corps invalide » à l'encaissement, alors que `ETATO 400` veut dire « transaction réussie » au suivi ;
+  - `ETAT 404` au suivi, mais `ETATO` dans la réponse normale ;
+  - `ETAT 309` veut dire « token invalide » en v2, et « solde insuffisant » pour un SMS.
+
+  On lit donc toujours **la route, le champ (`ETAT` ou `ETATO`) et le `codeInterpretation`**, jamais un nombre seul.
+- `ETAT` est arrivé en nombre partout. La doc prévient qu'il peut arriver en chaîne : on le normalise.
+- Le premier appel de la journée a pris 8,8 s. Il faut des timeouts larges (30 s) sur l'encaissement.
+
+### 4.3 v1 et routes annexes — décision route par route
+
+| Route | Version | Binah | Pourquoi |
+|---|---|---|---|
+| `POST /v2/collections` | v2 | **Oui** | Encaissement du lecteur |
+| `POST /v2/disbursements` | v2 | **Oui** | Reversement aux boutiques, remboursement aux lecteurs |
+| `GET /v2/transactions/{IDOPER}` | v2 | **Oui** | Seul moyen de connaître le résultat (pas de webhook) |
+| `GET /v2/balance` | v2 | **Oui** | Rapprochement quotidien, garde avant reversement |
+| `PAIEMENTP`, `DEPOTP`, `ETATO`, `SOLDE` | v1 | Non | Remplacées par la v2 ; mot de passe dans l'URL |
+| `INSERIDENTITE` + `VERIFIDENTITE` | v1 seulement | **Plus tard, à décider** | Lit le nom du titulaire d'un numéro Mobile Money : précieux avant le premier reversement à une boutique. Mais le mot de passe passe dans l'URL : à prendre seulement avec un utilisateur MMGate dédié aux appels serveur, sans droit de retrait, et des journaux qui masquent l'URL. Sinon, attendre une v2. |
+| `SMS` | v1 seulement | Non | 5 FCFA par SMS, mot de passe dans l'URL, ASCII conseillé ; Binah écrit déjà sur WhatsApp (epic 11) |
+| `RECUPSMS` | interne | Non | Réservée au serveur d'envoi de MMGate |
+| `RETRAIT`, `PAIEMENT`, `IDENTITE` (annexes) | — | Non | Grilles et consultations « sur activation », chemins non garantis |
+
+## 5. Tableau de bord partenaire (lu le 14/12/2026)
+
+- **Tableau de bord :**
+  - solde partenaire ;
+  - transactions de la période, avec montant et commission ;
+  - filtres par opérateur (MTN, Orange, Moov, Airtel) et par période ;
+  - graphiques de volume et de répartition par opérateur ;
+  - liste « Dernières transactions » : date et heure, opération, processus, opérateur, code partenaire, pays, téléphone, montant, commission, état.
+  - On peut rapprocher à la main, mais **il n'y a aucun export** visible.
+- **Boutons :**
+  - « Retrait » : retrait du portefeuille vers un numéro, minimum 500 FCFA, confirmé par mot de passe ;
+  - « Versement » : PAIEMENTP Orange, seulement sur mobile.
+- **Utilisateurs :** création d'utilisateurs avec rôle, **plafond** et état. On pourra créer un utilisateur « serveur » à plafond borné.
+- **Parrainage :** codes ambassadeur et chefs de zone. Sans intérêt pour Binah.
+- **Rien sur :** remboursement, annulation, séquestre, règlement, KYC, contrat, frais partenaire.
+
+## 6. Risques
+
+1. **Juridique :** Binah détiendrait l'argent des boutiques sur son solde partenaire (règlement CEMAC 04/18, dossier §9.1 et §16.3), et MMGate ne publie ni agrément ni statut. Il faut un avis juridique avant l'argent réel.
+2. **Fiabilité des reversements :** ils dépendent de la liquidité des modems (311), du plafond utilisateur (305) et du solde (307).
+3. **Pas de webhook :** tout repose sur notre suivi par interrogation. Un encaissement réussi peut nous arriver tard, après l'expiration de la réservation de stock de 15 min.
+4. **Pas de remboursement natif :** un remboursement est un dépôt vers le payeur, il coûte vraisemblablement une commission, et il peut échouer (311).
+5. **Doublon 600 :** deux commandes légitimes au même montant depuis le même numéro, en moins de 10 min, sont refusées sans confirmation explicite.
+6. **Pas de bac à sable :** les premiers essais se font en argent réel.
+7. **Token unique, tout-puissant :** sa fuite permet des dépôts depuis notre solde. Il faut le garder côté serveur, prévoir une rotation, et borner le plafond de l'utilisateur serveur.
+8. **Conditions générales vides sur l'argent :** aucun engagement de MMGate sur les délais, les erreurs ou les litiges.
+
+## 7. Questions à poser à MMGate
+
+1. Frais d'encaissement et de dépôt par opérateur, et frais d'un « remboursement ».
+2. Plafonds : par opération, par jour, par utilisateur (le nôtre est à 0).
+3. Délai de disponibilité d'un encaissement sur le solde, et retrait vers une banque.
+4. Webhook ou callback prévu ? Sinon, la cadence de suivi conseillée, et la durée maximale avant 403.
+5. Une v2 de l'identité (`INSERIDENTITE`) avec le token, sans mot de passe dans l'URL ?
+6. Un compte ou des montants de test.
+7. Statut réglementaire (COBAC, agrément), contrat écrit, et responsabilité sur un dépôt envoyé au mauvais numéro.
+8. Pourquoi `partner_ref` ne déduplique pas, et peut-on désactiver le contrôle 600 pour nos commandes ?
+9. Orange en mode passif : est-ce le mode par défaut de notre compte (`MMGATE_ORANGE_RET_MODE`) ?
+10. Moov et Airtel : couverts au Cameroun pour nous ?
+
+## 8. Essais en argent réel (avec le propriétaire, petits montants)
+
+Préalables :
+- solde rechargé ;
+- plafond de l'utilisateur relevé ;
+- deux numéros à nous, un MTN et un Orange.
+
+| # | Essai | Attendu |
+|---|---|---|
+| 1 | Encaissement 100 F MTN | 200 + IDOPER, puis 401/402, puis 400 ; noter les durées |
+| 2 | Encaissement 100 F Orange (mode passif) | 200 + `TEL_URI`, composer l'USSD dans les 3 min, puis 400 |
+| 3 | Encaissement Orange laissé sans validation | 402, puis 403 ? Noter au bout de combien de temps |
+| 4 | Même encaissement relancé dans les 10 min | 600 ; puis avec `X-MMGate-Confirm-Duplicate: 1` |
+| 5 | Refus sur le téléphone (MTN) | 403 |
+| 6 | Dépôt 100 F vers MTN, puis vers Orange | 300, puis 400 ; noter la commission dans le tableau de bord |
+| 7 | Dépôt plus grand que le solde | 307, rien de créé |
+| 8 | Dépôt vers un numéro invalide | 310 |
+| 9 | Solde avant et après | Les écarts expliquent montants et commissions |
+| 10 | Frais réels | Lire la colonne « Commission » de chaque ligne |
