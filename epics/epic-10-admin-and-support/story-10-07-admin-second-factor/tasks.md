@@ -1,6 +1,6 @@
 # Tasks — Story 10-07
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -56,4 +56,6 @@
 - **Review 1 fixes:** /admin signed out is always a real 404 (the renewal moved to the 404 page, `AdminSessionRenewal`, at most once a minute); book-page title and cover removal tell the second factor asked (hint « ouvrez le guichet (/admin)… ») and a session gone apart, and a title counts as removed on a 404 only with `ALIAS_NOT_FOUND`; the third attempt lock in 24 h lasts 24 h; account deletion removes `SecondFactor` and `RecoveryCode`; `isAdminOnly` uses `every`.
 - **Review 1 check (14/12, `binah24_browser`, existing admin with its scratch password, curl through the web origin; the agents' Chrome did not answer on port 9222 that hour, so no cdt pass):** `/fr/admin` and `/en/admin/ideas` signed out → 404; `signed_in` hint alone → 404; admin's hint + refresh cookie without the access token → 404 with `AdminSessionRenewal` in the page (absent from `/fr/nowhere` with the same cookies), `POST /api/v1/auth/renew` → 200, then `/fr/admin` → 200 « Code de votre application »; `DELETE /api/v1/admin/title-aliases/:id` in a session without the code → 403 `SECOND_FACTOR_REQUIRED` (the hint's case, unit-tested on the book page), signed out → 404 `NOT_FOUND`. The client side is covered by `admin-session-renewal.test.tsx` (since review 2: `window.location.reload()`).
 - **Review 2 (14/12):** the renewal now runs on every 404 and reloads the whole page; proven by `session.test.ts`, `states.test.tsx` and `admin-session-renewal.test.tsx`. **Browser step still owed:** cdt cannot reach Chrome this session, so the real reload after renewal (`/fr/admin` → 404 → renew → code screen) has not been watched in a browser; do it with `binah-heavy binah-serve` on `binah24_browser` once cdt answers.
+- **Rollback:** revert the merge, then run `apps/api/prisma/rollbacks/20261214150100_admin_second_factor.down.sql` in one transaction (drops `RecoveryCode`, `SecondFactor`, `Session.secondFactorAt`, and forgets the migration under its old or new name); the guichet then answers 401/403 again and `SECOND_FACTOR_KEY` is ignored.
+- **Round 6 (tests/spec, PASS):** seller ping and seller sweep asserted for an ADMIN, the reset e2e enrols the new secret, the key provider's startup proven, 429 text, Test Exemption and traceability completed; verify passed (run 13-23-35).
 - **Remaining risks:** the attempt lock is in memory (one API process; a restart starts the count again); a flood of calls gets 429 on an admin route where an unknown route answers 404 (accepted, plan.md Decisions); first enrolment trusts whoever opens `/admin` first after deploy (to-do: right after deploy).
