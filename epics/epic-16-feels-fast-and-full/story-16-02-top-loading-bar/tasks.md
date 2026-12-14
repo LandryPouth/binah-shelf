@@ -17,7 +17,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `binah-heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story`
 - [x] Browser at 390 px (Slow 3G) and 1440 px via `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do
@@ -33,4 +33,4 @@
 - **Browser** (cdt, one tab, closed; servers via `binah-heavy binah-serve`; signed in on a private copy `binah19_browser` with a scratch password on an existing reader, copy only):
   - 390 px, Slow 3G, fr: link « Mongo Beti » → bar at once, `rgb(37, 99, 166)` (the accent), 3 px, z 1600, `aria-hidden="true"`, `pointer-events: none`; done 3.2 s later when the page arrived. Book card link → bar, done on `/fr/books/mission-terminee`. Language switch « English » → bar, done on `/en/books/mission-terminee`. Signed in: heart → copy toggled, **no bar**. « Ajouter au panier » → bar, done 0.86 s later with the API's answer. External link (`https://openlibrary.org/`) → **no bar**.
   - 1440 px, Slow 3G, en, `prefers-reduced-motion: reduce`: filter « Good » → bar, done on `?condition=GOOD`; `box-shadow: none`, the bar held at its start (`translate3d(-92%…)`) with no crawl until done.
-- **Verify**: see below.
+- **Verify** (14/12, `heavy ai-flow verify --story`, on `c5596aed`): passed — typecheck, test, lint, lint:deps ok; scan clean. Warnings: criteria not ticked (left for review), 3 criteria reworded at implementation (plan Decisions), no coverage report.
