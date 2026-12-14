@@ -185,6 +185,7 @@
     "home": "Binah Shelf, accueil",
     "todo": "À traiter",
     "shops": "Boutiques",
+    "catalogue": "Catalogue",
     "menu": "Guichet, rubriques",
     "translation": "Traduction",
     "mobile": "Guichet, navigation mobile",
@@ -1314,6 +1315,66 @@
       }
     }
   },
+  "adminCatalogue": {
+    "metaTitle": "Catalogue · Guichet",
+    "eyebrow": "Modération",
+    "title": "Catalogue",
+    "lead": "Retirez un exemplaire qui trompe les lecteurs : il quitte la fiche du livre aussitôt, sa boutique reste en ligne et le libraire voit pourquoi.",
+    "search": "Chercher un exemplaire",
+    "searchPlaceholder": "Titre, auteur ou boutique",
+    "filters": "Exemplaires",
+    "online": "En ligne",
+    "removedChip": "Retirés",
+    "loading": "Chargement des exemplaires…",
+    "more": "Afficher plus",
+    "failed": {
+      "label": "Catalogue indisponible",
+      "title": "Les exemplaires n’ont pas pu être lus.",
+      "description": "Vérifiez la connexion puis réessayez.",
+      "retry": "Réessayer"
+    },
+    "empty": {
+      "label": "Aucun exemplaire",
+      "title": "Aucun exemplaire ne correspond.",
+      "description": "Essayez un autre titre, un auteur ou le nom d’une boutique."
+    },
+    "none": {
+      "label": "Aucun exemplaire",
+      "title": "Aucun exemplaire ici pour le moment.",
+      "description": "Les exemplaires en ligne et ceux que vous retirez apparaîtront ici."
+    },
+    "row": {
+      "byline": "{title} · {author}",
+      "facts": "{shop} · {condition} · {price}",
+      "removedOn": "Retiré le {date} : {reason}",
+      "see": "Voir sur la fiche",
+      "seeNamed": "Voir « {title} » chez {shop} sur la fiche du livre (nouvel onglet)",
+      "remove": "Retirer",
+      "restore": "Remettre",
+      "removeNamed": "Retirer « {title} » de {shop}",
+      "restoreNamed": "Remettre « {title} » de {shop}",
+      "noPhoto": "Pas de photo"
+    },
+    "removeAsk": {
+      "title": "Retirer « {title} » ?",
+      "description": "L’exemplaire de {shop} quitte la recherche, la fiche et la vitrine. Son stock et les paiements en cours restent ; le libraire lit la raison ci-dessous dans « Mes livres »."
+    },
+    "restoreAsk": {
+      "title": "Remettre « {title} » ?",
+      "description": "L’exemplaire de {shop} retrouve l’état qu’il avait avant son retrait."
+    },
+    "reason": "Raison",
+    "reasonHint": "De {min} à {max} caractères. Le libraire la lit telle quelle.",
+    "reasonShort": "Écrivez au moins {min} caractères.",
+    "cancel": "Annuler",
+    "removedToast": "« {title} » est retiré de la vente.",
+    "restoredToast": "« {title} » est remis.",
+    "errors": {
+      "notFound": "Cet exemplaire n’existe plus : la liste est rechargée.",
+      "signedOut": "Votre session a expiré. Reconnectez-vous.",
+      "failed": "Le changement n’a pas abouti. Réessayez."
+    }
+  },
   "stores": {
     "label": "Librairie",
     "place": "{district}, {city}",
@@ -1869,6 +1930,12 @@
       "description": "La connexion manque ou l'enregistrement a échoué : si vous quittez le studio maintenant, ce que vous venez de taper sera perdu.",
       "cancel": "Rester",
       "confirm": "Quitter quand même"
+    },
+    "removed": {
+      "label": "Retiré par Binah Shelf",
+      "title": "Binah Shelf a retiré ce livre de la vente",
+      "description": "Il ne peut plus être modifié. Pour en savoir plus ou le faire remettre en ligne, contactez-nous.",
+      "action": "Revenir à mes livres"
     }
   },
   "listingPhotos": {
@@ -1949,7 +2016,8 @@
       "DRAFT": "Brouillon",
       "ONLINE": "En ligne",
       "SOLD_OUT": "Épuisé",
-      "WITHDRAWN": "Retiré"
+      "WITHDRAWN": "Retiré",
+      "REMOVED": "Retiré par Binah Shelf"
     },
     "stockNamed": "{count, plural, =0 {aucun exemplaire} one {# exemplaire} other {# exemplaires}} en stock",
     "conditionNamed": "État : {condition}",
@@ -2008,6 +2076,16 @@
         "description": "Il a peut-être été supprimé.",
         "action": "Revenir à mes livres"
       }
+    },
+    "removed": {
+      "label": "Retiré par Binah Shelf",
+      "title": "Binah Shelf a retiré « {title} » de la vente.",
+      "reason": "Raison : {reason}",
+      "since": "Retiré le {date}",
+      "after": "Il n’apparaît plus sur Binah Shelf et ne peut plus être modifié. Les commandes déjà payées restent à préparer. Pour en savoir plus ou le faire remettre en ligne, contactez-nous.",
+      "action": "Nous contacter",
+      "back": "Retour à mes livres",
+      "openNamed": "« {title} », retiré par Binah Shelf : voir pourquoi"
     },
     "drafts": {
       "title": "À compléter",
@@ -2685,6 +2763,7 @@
     "LAST_COPY_TAKEN": "Ce livre vient d’être réservé.",
     "LISTING_NOT_DELETABLE": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
     "LISTING_NOT_FOUND": "Cet exemplaire est introuvable.",
+    "LISTING_REMOVED": "Binah Shelf a retiré ce livre de la vente : il ne peut plus être modifié. Contactez-nous pour en savoir plus.",
     "MAIN_PHOTO_NOT_IN_PHOTOS": "La photo principale doit être l’une des photos du livre.",
     "METHOD_NOT_ALLOWED": "Cette méthode n’est pas autorisée.",
     "NOT_FOUND": "Ressource introuvable.",
@@ -3494,7 +3573,7 @@
       "SHOP_SUSPENDED": "Boutique suspendue",
       "SHOP_REINSTATED": "Boutique rétablie",
       "LISTING_REMOVED": "Exemplaire retiré",
-      "LISTING_RESTORED": "Exemplaire remis en ligne",
+      "LISTING_RESTORED": "Exemplaire rétabli",
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",

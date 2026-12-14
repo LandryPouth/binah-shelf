@@ -162,6 +162,24 @@ describe("the studio's autosave (story 15-06)", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("story 10-04 review round 3 P2: a save of a removed copy's change (409 LISTING_REMOVED) stops the saves; another 409 stays a failure", async () => {
+    const json = (code: string) => new Response(JSON.stringify({ error: { code } }), { status: 409, headers: { "content-type": "application/json" } });
+    const removed = vi.fn(async () => json("LISTING_REMOVED"));
+    expect(await saveDraft("d1", { copy: { priceXaf: 2600 } }, 3, false, removed as unknown as typeof fetch)).toEqual({ ok: false, stop: "removed" });
+    const other = vi.fn(async () => json("LISTING_RESERVED"));
+    expect(await saveDraft("d1", { copy: { priceXaf: 2600 } }, 3, false, other as unknown as typeof fetch)).toEqual({ ok: false, failed: "LISTING_RESERVED" });
+
+    const { saver, sent, states } = saverWith([() => ({ ok: false, stop: "removed" })]);
+    saver.change({ title: "A" });
+    await saver.flush();
+    // Review round 4: never left on « Enregistrement… » (it would hold the leave guard while the refresh fails).
+    expect(states.at(-1)).toBe("saved");
+    saver.change({ title: "B" });
+    await vi.advanceTimersByTimeAsync(800);
+    await saver.retry();
+    expect(sent).toHaveLength(1);
+  });
+
   it("review round 1 P1: a change typed during a slow save, then the page hidden, leaves after it on the new revision", async () => {
     const sent: Array<{ patch: Patch; revision: number; keepalive: boolean }> = [];
     const states: SaveState["kind"][] = [];

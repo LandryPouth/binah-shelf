@@ -308,6 +308,12 @@ export class MyListingPhotoDto {
   tableOfContents: boolean;
 }
 
+/** Why the owner removed a copy (story 10-04), as he typed it: shown to its seller only. */
+export class ListingRemovalDto {
+  @ApiProperty({ example: 'Photos d’un autre exemplaire.' }) reason: string;
+  @ApiProperty({ type: String, format: 'date-time' }) removedAt: string;
+}
+
 /** One of the caller's copies in « Mes livres » (story 04-06): what the row and the edit view show. */
 export class MyListingDto {
   @ApiProperty({ format: 'uuid' }) id: string;
@@ -316,7 +322,7 @@ export class MyListingDto {
     enum: SHOWN_STATUSES,
     enumName: 'MyListingState',
     description:
-      'DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »',
+      'DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)',
   })
   state: ShownStatus;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition' }) condition: BookCondition;
@@ -344,6 +350,8 @@ export class MyListingDto {
   @ApiProperty({ type: OtherTitleDto, nullable: true, description: 'The other-language title this copy vouches for (story 15-03), while it is live' })
   otherTitle: OtherTitleDto | null;
   @ApiProperty({ description: '« Utiliser cette couverture » (story 15-01): the seller keeps the edition\'s cover' }) useEditionCover: boolean;
+  @ApiProperty({ type: ListingRemovalDto, nullable: true, description: 'Why the owner removed it (story 10-04); null unless REMOVED' })
+  removal: ListingRemovalDto | null;
 }
 
 export class MyListingsDto {

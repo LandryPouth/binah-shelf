@@ -135,12 +135,12 @@ module.exports = {
     },
     {
       name: 'moderation-boundaries',
-      comment: 'Epic 10 (story 10-03) : moderation n\'utilise que shops/public, identity/public et common ; du client Prisma généré, seulement client et enums.',
+      comment: 'Epic 10 (stories 10-03, 10-04) : moderation n\'utilise que shops/public, listings/public (retirer un exemplaire), identity/public et common ; du client Prisma généré, seulement client et enums.',
       severity: 'error',
       from: { path: '^apps/api/src/moderation/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(moderation/|shops/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(moderation/|shops/public/|listings/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

@@ -20,13 +20,14 @@ export type SaveOutcome<D> =
   /** Refused or failed (429, 5xx, a field the draft cannot store…): kept for « Réessayer ». */
   | { ok: false; failed: string }
   /**
-   * The session ended, the draft is gone, or the shop may not write it (403: suspended, story 10-03):
-   * nothing more to send, since no retry can succeed.
+   * The session ended, the draft is gone, the shop may not write it (403: suspended, story 10-03), or
+   * the owner removed the copy it changes (409 `LISTING_REMOVED`, story 10-04): nothing more to send,
+   * since no retry can succeed.
    */
   | { ok: false; stop: StopReason };
 
 /** Why the saves stopped for good. */
-export type StopReason = "signedOut" | "gone" | "refused";
+export type StopReason = "signedOut" | "gone" | "refused" | "removed";
 
 export type DraftSaverOptions<P, D> = {
   revision: number;
@@ -215,6 +216,8 @@ export class DraftSaver<P, D> {
       }
       if ("stop" in outcome) {
         this.stopped = true;
+        // Nothing more will be sent: never left on « Enregistrement… », which would hold the leave guard (review 10-04 round 4).
+        this.setState({ kind: "saved", at: null });
         this.options.onStop?.(outcome.stop);
         return;
       }

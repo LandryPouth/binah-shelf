@@ -988,6 +988,7 @@
     "home": "Binah Shelf, home",
     "todo": "To handle",
     "shops": "Bookshops",
+    "catalogue": "Catalogue",
     "menu": "Desk, sections",
     "translation": "Translation",
     "mobile": "Desk, mobile navigation",
@@ -1687,7 +1688,8 @@
       "DRAFT": "Draft",
       "ONLINE": "Online",
       "SOLD_OUT": "Sold out",
-      "WITHDRAWN": "Withdrawn"
+      "WITHDRAWN": "Withdrawn",
+      "REMOVED": "Removed by Binah Shelf"
     },
     "stockNamed": "{count, plural, =0 {no copy} one {# copy} other {# copies}} in stock",
     "conditionNamed": "Condition: {condition}",
@@ -1746,6 +1748,16 @@
         "description": "It may have been deleted.",
         "action": "Back to my books"
       }
+    },
+    "removed": {
+      "label": "Removed by Binah Shelf",
+      "title": "Binah Shelf took “{title}” off sale.",
+      "reason": "Reason: {reason}",
+      "since": "Removed on {date}",
+      "after": "It no longer shows on Binah Shelf and can no longer be changed. Orders already paid are still to be prepared. To find out more or to have it put back on sale, contact us.",
+      "action": "Contact us",
+      "back": "Back to my books",
+      "openNamed": "“{title}”, removed by Binah Shelf: see why"
     },
     "drafts": {
       "title": "To finish",
@@ -1986,6 +1998,12 @@
       "description": "The connection is gone or the save failed: if you leave the studio now, what you just typed will be lost.",
       "cancel": "Stay",
       "confirm": "Leave anyway"
+    },
+    "removed": {
+      "label": "Removed by Binah Shelf",
+      "title": "Binah Shelf took this book off sale",
+      "description": "It can no longer be changed. To find out more or to have it put back on sale, contact us.",
+      "action": "Back to my books"
     }
   },
   "sellerSettings": {
@@ -2495,6 +2513,66 @@
       }
     }
   },
+  "adminCatalogue": {
+    "metaTitle": "Catalogue · Desk",
+    "eyebrow": "Moderation",
+    "title": "Catalogue",
+    "lead": "Remove a copy that misleads readers: it leaves the book page at once, its shop stays online and the bookseller sees why.",
+    "search": "Search a copy",
+    "searchPlaceholder": "Title, author or shop",
+    "filters": "Copies",
+    "online": "Online",
+    "removedChip": "Removed",
+    "loading": "Loading the copies…",
+    "more": "Show more",
+    "failed": {
+      "label": "Catalogue unavailable",
+      "title": "The copies could not be read.",
+      "description": "Check the connection, then try again.",
+      "retry": "Try again"
+    },
+    "empty": {
+      "label": "No copy",
+      "title": "No copy matches.",
+      "description": "Try another title, an author or a shop’s name."
+    },
+    "none": {
+      "label": "No copy",
+      "title": "No copy here yet.",
+      "description": "Copies online and those you remove will show here."
+    },
+    "row": {
+      "byline": "{title} · {author}",
+      "facts": "{shop} · {condition} · {price}",
+      "removedOn": "Removed on {date}: {reason}",
+      "see": "See on the book page",
+      "seeNamed": "See “{title}” at {shop} on the book page (new tab)",
+      "remove": "Remove",
+      "restore": "Restore",
+      "removeNamed": "Remove “{title}” from {shop}",
+      "restoreNamed": "Restore “{title}” from {shop}",
+      "noPhoto": "No photo"
+    },
+    "removeAsk": {
+      "title": "Remove “{title}”?",
+      "description": "The copy from {shop} leaves the search, the book page and the storefront. Its stock and payments in progress stay; the bookseller reads the reason below in “My books”."
+    },
+    "restoreAsk": {
+      "title": "Restore “{title}”?",
+      "description": "The copy from {shop} goes back to the state it had before its removal."
+    },
+    "reason": "Reason",
+    "reasonHint": "{min} to {max} characters. The bookseller reads it as written.",
+    "reasonShort": "Write at least {min} characters.",
+    "cancel": "Cancel",
+    "removedToast": "“{title}” is off sale.",
+    "restoredToast": "“{title}” is restored.",
+    "errors": {
+      "notFound": "This copy no longer exists: the list is reloaded.",
+      "signedOut": "Your session has expired. Sign in again.",
+      "failed": "The change did not go through. Try again."
+    }
+  },
   "onboarding": {
     "title": "Open my bookshop",
     "entry": "Open my bookshop on Binah Shelf",
@@ -2768,6 +2846,7 @@
     "LAST_COPY_TAKEN": "This book was just reserved.",
     "LISTING_NOT_DELETABLE": "This book has been online already: take it off sale rather than delete it.",
     "LISTING_NOT_FOUND": "This copy cannot be found.",
+    "LISTING_REMOVED": "Binah Shelf took this book off sale: it can no longer be changed. Contact us to find out more.",
     "MAIN_PHOTO_NOT_IN_PHOTOS": "The main photo must be one of the book’s photos.",
     "METHOD_NOT_ALLOWED": "This method is not allowed.",
     "NOT_FOUND": "Not found.",
@@ -3494,7 +3573,7 @@
       "SHOP_SUSPENDED": "Shop suspended",
       "SHOP_REINSTATED": "Shop reinstated",
       "LISTING_REMOVED": "Copy withdrawn",
-      "LISTING_RESTORED": "Copy back online",
+      "LISTING_RESTORED": "Copy restored",
       "REPORT_DISMISSED": "Report dismissed",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",

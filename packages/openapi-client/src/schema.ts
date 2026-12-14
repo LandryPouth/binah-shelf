@@ -752,6 +752,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminListingsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/listings/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminListingsController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/listings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminListingsController_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cart": {
         parameters: {
             query?: never;
@@ -3031,6 +3079,60 @@ export interface components {
             /** Format: date-time */
             suspendedAt: string | null;
         };
+        /** @enum {string} */
+        ModeratedListingStatus: "PUBLISHED" | "REMOVED";
+        AdminListingRemovalDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
+        };
+        AdminListingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ModeratedListingStatus"];
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Mongo Beti */
+            author: string | null;
+            /**
+             * @description The book page’s slug (« Voir sur la fiche »)
+             * @example ville-cruelle
+             */
+            bookSlug: string;
+            /** @example Feuillets */
+            shopName: string;
+            /** @example feuillets */
+            shopSlug: string;
+            condition: components["schemas"]["BookCondition"];
+            /** @example 4300 */
+            priceXaf: number;
+            /** @description Its main photo */
+            photoUrl: string | null;
+            /** @description Null unless removed */
+            removal: components["schemas"]["AdminListingRemovalDto"] | null;
+        };
+        AdminListingListDto: {
+            /** @description Newest first */
+            items: components["schemas"]["AdminListingDto"][];
+            /** @description Pass it as `cursor` for the next page; null on the last */
+            nextCursor: string | null;
+        };
+        ListingModerationReasonDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+        };
+        /**
+         * @description REMOVED, or the status it went back to
+         * @enum {string}
+         */
+        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN" | "REMOVED";
+        ModeratedListingDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description REMOVED, or the status it went back to */
+            status: components["schemas"]["ListingStatus"];
+        };
         ListingCopyDto: {
             /**
              * Format: uuid
@@ -4384,8 +4486,6 @@ export interface components {
             /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
             otherTitle?: components["schemas"]["OtherTitleDto"] | null;
         };
-        /** @enum {string} */
-        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
         SellerListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -4422,10 +4522,10 @@ export interface components {
             name: string;
         };
         /**
-         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »
+         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)
          * @enum {string}
          */
-        MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
+        MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN" | "REMOVED";
         MyListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -4461,11 +4561,17 @@ export interface components {
             /** @description « Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last */
             tableOfContents: boolean;
         };
+        ListingRemovalDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
+        };
         MyListingDto: {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
-            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré » */
+            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED) */
             state: components["schemas"]["MyListingState"];
             condition: components["schemas"]["BookCondition"];
             /** @example 2500 */
@@ -4506,6 +4612,8 @@ export interface components {
             otherTitle: components["schemas"]["OtherTitleDto"] | null;
             /** @description « Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover */
             useEditionCover: boolean;
+            /** @description Why the owner removed it (story 10-04); null unless REMOVED */
+            removal: components["schemas"]["ListingRemovalDto"] | null;
         };
         MyListingsDto: {
             /** @description Every copy of the caller's shop, newest first, unpaged */
@@ -7463,6 +7571,185 @@ export interface operations {
             };
             /** @description SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_list: {
+        parameters: {
+            query?: {
+                /** @description A part of the title, the author or the shop’s name, without case or accents; empty: the newest */
+                q?: string;
+                /** @description One shop’s copies only */
+                shop?: string;
+                /** @description online: published copies; removed: copies the owner removed */
+                status?: "online" | "removed";
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminListingListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_CURSOR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description REMOVED (or already): out of every public read, its seller’s writes refused, its stock and holds untouched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Back to the status it had when removed (or unchanged when not removed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11165,7 +11452,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts */
+            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts. LISTING_REMOVED: the owner removed the copy (story 10-04) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11340,7 +11627,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto) */
+            /** @description DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto). LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11419,7 +11706,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update */
+            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept */
             409: {
                 headers: {
                     [name: string]: unknown;

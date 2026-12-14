@@ -71,6 +71,7 @@ Two new API modules (proposed, to approve):
 - allowed:
   - `apps/api/src/support` (new: ideas) → `apps/api/src/identity/public` (guard, `@CurrentUser`, `@Roles`, `AccountDeletionHooks`), `prisma`, `common`, the generated Prisma client's `client` and `enums`, `packages/shared`.
   - `apps/api/src/moderation` (new: shop suspension, copy withdrawal, readers' reports, the guichet's « Boutiques » and « Catalogue » search) → `identity/public`, `shops/public` (new `suspendShop` / `reinstateShop` and the shop list), `listings/public` (new `removeListing` / `restoreListing` and the copy lookup), `catalog/public` (a book's title and slug for a row), `audit/public`, `prisma`, `common`, the generated client's `client` and `enums`, `packages/shared`.
+  - Deviation recorded by story 10-04 (review round 1): the « Catalogue » search reads each copy's book title, author and slug and its shop's name with SQL joins on `Book` and `Store` inside `listings` (`ListingModerationService.list`), not through `catalog/public`: `catalog/public` has no per-copy read, `listings` already reads and writes `Book` through `resolveBook`, and one query keeps the search and its cursor in one place. Reads only; the writes below are unchanged. The copy's picture comes from `catalog/public` (`COPY_PICTURE_URL`).
   - `apps/api/src/admin` → `audit/public` (the journal's read, a new `AuditService.page`) and, from story 10-06, `orders/public` (the rate setting). This adds to its existing `shops/public` and `phone-verification/public`.
 - writes:
   - `Idea` only from `support`;

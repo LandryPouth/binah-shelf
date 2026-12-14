@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T16:02:29.154Z",
+  "story": "epics/epic-10-admin-and-support/story-10-04-withdraw-a-listing",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-14T16:02:27.421Z",
+    "git": {
+      "commit": "a3ebd6ae1591c4015fb0aff44edba03ff251170c",
+      "shortCommit": "a3ebd6a",
+      "branch": "story-10-04-withdraw-a-listing",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "d77a94a1021e0a4c8f03504fafd3159409a087ad"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

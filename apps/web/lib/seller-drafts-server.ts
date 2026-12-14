@@ -12,6 +12,8 @@ export type DraftRead =
   | { kind: "notFound" }
   /** 409 `DRAFT_LIMIT`: 100 open drafts already. */
   | { kind: "limit" }
+  /** 409 `LISTING_REMOVED`: the owner removed the copy (story 10-04); the page shows why. */
+  | { kind: "removed" }
   /** 429 (too many drafts opened in a minute) or the API failing: said, with the way back (review P3-1). */
   | { kind: "unavailable" }
   | { kind: "draft"; draft: ListingDraft };
@@ -23,6 +25,7 @@ function readDraft(data: ListingDraft | undefined, error: unknown, response: Res
   if (response.status === 403) return codeOf(error) === "SHOP_NOT_APPROVED" ? { kind: "notApproved" } : { kind: "forbidden" };
   if (response.status === 404) return { kind: "notFound" };
   if (response.status === 409 && codeOf(error) === "DRAFT_LIMIT") return { kind: "limit" };
+  if (response.status === 409 && codeOf(error) === "LISTING_REMOVED") return { kind: "removed" };
   if (!data) {
     if (response.status === 429 || response.status >= 500) return { kind: "unavailable" };
     throw new Error(`${what} failed with status ${response.status}`);
