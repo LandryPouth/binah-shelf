@@ -96,3 +96,9 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): it drop
 - [x] Observation: `reportableCopy` accepts a PUBLISHED copy out of stock — decision (owner absent, recommendation taken): keep it, a buyer may report a misleading condition after receiving the book; recorded here.
 
 Round 1 fixes: `remove()`'s `alongside` is told the status it found; on a copy already REMOVED, `ReportsService.remove` writes one `REPORT_CLOSED_REMOVED` line (moderation kind, reason kept, `after: { reports }`) — e2e `listing-reports.e2e-spec.ts` « review round 1 (P3) ». Criterion 6 amended in spec.md (dated update). The four moderation admin files are back to their base text, and `listing-moderation.service.ts` is the base plus the `alongside` change only.
+
+### Round 2 — PASS (tests / spec), 0 P1 — STRICT: two consecutive PASSes reached
+- [ ] P3 apps/api/src/common/throttler/per-user-limits.ts — ~90 lines of formatting-only re-wrap hide the new `perUserReport` entry — fix: restore the base text, add only `perUserReport` and `REPORT_ACCOUNT_LIMIT`
+- [ ] P3 apps/web/app/[locale]/(reader)/books/[slug]/page.tsx:279 / offer-row.tsx:186 — no test proves « Signaler » is wired into the book page — fix: book-page test asserts each offer row has the « Signaler l'exemplaire de … » button
+- [ ] P3 apps/api/src/moderation/reports.service.ts ~186 — `count()` is dead; the sentence and chip use `reports.length` capped at 200 — fix: expose the count and use it for sentence and chip (like facts/callbacks), or delete it
+- [ ] P3 tasks.md:29 — traceability line 2 omits the 429 test — fix: cite `criterion 2: the 11th report of a day is 429 RATE_LIMITED (perUserReport)`
