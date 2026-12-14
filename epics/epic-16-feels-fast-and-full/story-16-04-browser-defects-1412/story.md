@@ -1,6 +1,6 @@
 # Story 16-04 — Défauts vus au navigateur le 14/12
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (web display fixes; one additive API field pair for the seller's handover, no migration).
 
@@ -16,16 +16,16 @@ Avoid: any change of behaviour beyond the defect named; a new dependency; native
 
 ## Acceptance Criteria
 
-- [ ] 1. Given the shared `Input` with `className="sr-only"` (a hidden file input), When rendered, Then it has none of its own box classes (`w-full`, `h-8`, padding, border), so it stays 1 px and no page scrolls sideways (`/seller/books/new` at 390 and 1440, the request cover).
-- [ ] 2. Given a seller's order (list and parcel page) in English, When shown, Then the pickup half-day and the delivery delay are written in English from `pickupWindow` / `delay` (the French label only when they are null), and every amount reads as the page's locale writes it (« 8,500 FCFA »).
-- [ ] 3. Given a reader's order in pickup, When its contact help line shows, Then it speaks of the pickup (where and when), never of a delivery place; a delivery order keeps its own line.
-- [ ] 4. Given the seller's parcel page in French, When it names the buyer, Then the words do not assume a gender (« le client »/« la cliente » replaced by a neutral wording).
-- [ ] 5. Given « Mes commandes » at 390 px in French, When a status is long (« Payée · en attente de la boutique »), Then it is shown whole (wraps), never cut by an ellipsis.
-- [ ] 6. Given the English messages, When read, Then no text uses French guillemets « »; English quotes instead.
-- [ ] 7. Given a signed-in seller whose shop is approved (or suspended), When `/account` shows, Then it links to their shop space instead of « Ouvrir ma boutique » → `/sell/onboarding`.
-- [ ] 8. Given `/requests` signed out, When the bottom tab bar shows, Then « Moi » (which opens the sign-in) is not marked current; and the sort tabs show one line under them, not a grey rule stacked on the black one.
-- [ ] 9. Given a book page at 390 px, When the fixed buy bar shows, Then it is in `.glass`, carries no stray line, and the page leaves room under the last offer so the bar never covers it.
-- [ ] 10. Given any page at 1440 px, When it scrolls, Then the document's scrollbar follows the project's rule (no native bar) unless hiding it breaks keyboard or screen-reader scrolling, in which case the choice and its reason are in Decisions.
+- [x] 1. Given the shared `Input` with `className="sr-only"` (a hidden file input), When rendered, Then it has none of its own box classes (`w-full`, `h-8`, padding, border), so it stays 1 px and no page scrolls sideways (`/seller/books/new` at 390 and 1440, the request cover).
+- [x] 2. Given a seller's order (list and parcel page) in English, When shown, Then the pickup half-day and the delivery delay are written in English from `pickupWindow` / `delay` (the French label only when they are null), and every amount reads as the page's locale writes it (« 8,500 FCFA »).
+- [x] 3. Given a reader's order in pickup, When its contact help line shows, Then it speaks of the pickup (where and when), never of a delivery place; a delivery order keeps its own line.
+- [x] 4. Given the seller's parcel page in French, When it names the buyer, Then the words do not assume a gender (« le client »/« la cliente » replaced by a neutral wording).
+- [x] 5. Given « Mes commandes » at 390 px in French, When a status is long (« Payée · en attente de la boutique »), Then it is shown whole (wraps), never cut by an ellipsis.
+- [x] 6. Given the English messages, When read, Then no text uses French guillemets « »; English quotes instead.
+- [x] 7. Given a signed-in seller whose shop is approved (or suspended), When `/account` shows, Then it links to their shop space instead of « Ouvrir ma boutique » → `/sell/onboarding`.
+- [x] 8. Given `/requests` signed out, When the bottom tab bar shows, Then « Moi » (which opens the sign-in) is not marked current; and the sort tabs show one line under them, not a grey rule stacked on the black one.
+- [x] 9. Given a book page at 390 px, When the fixed buy bar shows, Then it is in `.glass`, carries no stray line, and the page leaves room under the last offer so the bar never covers it.
+- [x] 10. Given any page at 1440 px, When it scrolls, Then the document's scrollbar follows the project's rule (no native bar) unless hiding it breaks keyboard or screen-reader scrolling, in which case the choice and its reason are in Decisions.
 
 ## Commands
 
@@ -95,6 +95,8 @@ pnpm run test
   - Any page at 1440: the scrollbar width is 0. PageDown still scrolls the window (0 → 726 px).
   - `/fr/seller/settings` (the third line-tab bar, through the shared variant) at 390 and 1440: unchanged look, the active line just under its tab.
   - Not seen in the browser: the copy holds no delivery order (the delay on the parcel page) and no reader pickup order that is paid or accepted (criterion 3's help line). Both are covered by the unit tests named in the traceability table.
+
+- Closing verify (review round 1, commit `be837163`, `heavy` with `TEST_DATABASE_URL` → the private `binah31_test`): typecheck, test, lint and lint:deps pass. Review round 1: PASS (0 P0, 0 P1, 1 P2, 4 P3, all fixed), plus three defects found by the browser pass, fixed with tests.
 
 ### Rollback Notes
 
