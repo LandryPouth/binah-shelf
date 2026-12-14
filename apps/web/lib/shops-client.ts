@@ -290,3 +290,15 @@ export async function reopenApplication(send: typeof fetch = fetch): Promise<{ o
   if (res?.status === 409) return { ok: false, form: "locked" };
   return { ok: false, form: "failed" };
 }
+
+/** The caller's suspension, as « Ma boutique » reads it (story 10-03): since when and why, or null (not suspended, or unreadable). */
+export async function readMySuspension(send: typeof fetch = fetch): Promise<{ since: string; reason: string } | null> {
+  try {
+    const res = await fetchWithSession("/api/v1/seller/store/suspension", { credentials: "same-origin", cache: "no-store" }, send);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { since?: unknown; reason?: unknown };
+    return typeof body.since === "string" && typeof body.reason === "string" ? { since: body.since, reason: body.reason } : null;
+  } catch {
+    return null;
+  }
+}

@@ -505,6 +505,39 @@ describe("the one studio (story 15-06)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("integration with 10-03: a suspended shop's studio says it is suspended since when and why, never « doit être validée »", () => {
+    server = draftOf();
+    api();
+    renderWithIntl(<ListingStudio draft={draftOf()} shopName="Page 237" suspension={{ since: "2026-12-10T09:00:00.000Z", reason: "Livres piratés" }} />);
+    expect(screen.getByText(/Boutique suspendue depuis le .* : lecture seule/)).toBeInTheDocument();
+    expect(screen.getByText("Raison donnée par Binah Shelf : Livres piratés")).toBeInTheDocument();
+    expect(screen.queryByText(/doit être validée/)).toBeNull();
+  });
+
+  it("integration with 10-03: suspended while typing, the refused save stops and the studio reads the suspension, on /en too", async () => {
+    server = draftOf();
+    api();
+    answer = (url, method) =>
+      method === "PATCH"
+        ? Response.json({ error: { code: "SHOP_NOT_APPROVED", message: "Votre boutique est suspendue" } }, { status: 403 })
+        : url === "/api/v1/seller/store/suspension"
+          ? Response.json({ since: "2026-12-10T09:00:00.000Z", reason: "Pirated books" })
+          : null;
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <ListingStudio draft={server} shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    await user.type(screen.getByLabelText("Author"), "E");
+    expect(await screen.findByText(/Shop suspended since .*: read only/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText("Reason given by Binah Shelf: Pirated books")).toBeInTheDocument();
+    expect(screen.queryByText(/must be approved/)).toBeNull();
+    await user.type(screen.getByLabelText("Author"), "za");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(saves()).toHaveLength(1);
+  });
+
   it("on /en, the studio and its indicator speak English", () => {
     server = draftOf();
     api();

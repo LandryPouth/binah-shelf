@@ -64,7 +64,7 @@ export const CLIENT_NAMESPACES = {
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
    * contact-details warnings under the description (story 14-02).
    */
-  listingForm: ["listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages"],
+  listingForm: ["listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);

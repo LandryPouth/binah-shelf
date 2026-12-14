@@ -33,6 +33,8 @@ import {
 import { deleteListing, withdrawListing } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { type BookRefusal, type CopyValues, copyRefusalTexts, readPrice, readRefusal } from "@/lib/seller-listings";
+import type { MySuspension } from "@/lib/shops";
+import { readMySuspension } from "@/lib/shops-client";
 import { BookFields } from "../book-fields";
 import { CopyFields } from "../copy-fields";
 import { EditionCover, useEditionCover } from "../edition-cover";
@@ -41,6 +43,7 @@ import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
 import { SaveIndicator } from "./save-indicator";
 import { useLeaveGuard } from "../../storefront/use-leave-guard";
+import { SuspendedNotice } from "../suspended-state";
 import { ClearBook, previewOf, Section } from "./studio-parts";
 
 type Busy = "publish" | "discard" | "remove" | "withdraw";
@@ -81,7 +84,18 @@ function subscribeOnline(onChange: () => void) {
   };
 }
 
-export function ListingStudio({ draft: initial, shopName, photosAvailable = true }: { draft: ListingDraft; shopName: string; photosAvailable?: boolean }) {
+export function ListingStudio({
+  draft: initial,
+  shopName,
+  photosAvailable = true,
+  suspension: suspendedAtOpening = null,
+}: {
+  draft: ListingDraft;
+  shopName: string;
+  photosAvailable?: boolean;
+  /** The shop's suspension when the page was read (story 10-03): the studio says so, as « Mes livres » does. */
+  suspension?: MySuspension;
+}) {
   const t = useTranslations("studio");
   const tForm = useTranslations("listingForm");
   const tBooks = useTranslations("myBooks.editor");
@@ -108,6 +122,16 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [suspension, setSuspension] = useState<MySuspension>(suspendedAtOpening);
+  // A write refused with SHOP_NOT_APPROVED: a shop suspended meanwhile reads its suspension (10-03's band), any other the sentence.
+  function refused() {
+    void readMySuspension().then((found) => {
+      if (found) {
+        setSuspension(found);
+        setFormError(null);
+      } else setFormError(tAll("errors.SHOP_NOT_APPROVED"));
+    });
+  }
   const [refusal, setRefusal] = useState<BookRefusal | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -141,7 +165,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
           if (reason === "signedOut") router.refresh();
-          else if (reason === "refused") setFormError(tAll("errors.SHOP_NOT_APPROVED"));
+          else if (reason === "refused") refused();
           else setFormError(t("errors.gone"));
         },
       }),
@@ -256,6 +280,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     setAttempt((n) => n + 1);
     if (outcome.ok) return leave(isChange ? t("toasts.changed", { title: outcome.listing.book.title }) : t("toasts.published", { title: outcome.listing.book.title }));
     if (outcome.signedOut) return router.refresh();
+    if (outcome.code === "SHOP_NOT_APPROVED") return refused();
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;
@@ -332,6 +357,11 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
 
   return (
     <div data-slot="listing-studio" data-step={step}>
+      {suspension ? (
+        <div className="mb-6">
+          <SuspendedNotice since={suspension.since} reason={suspension.reason} />
+        </div>
+      ) : null}
       <header className="mb-6 desktop:mb-10">
         <p className="text-[13px] text-muted">
           <Link href={routes.sellerBooks} className={cn("rounded-sm text-muted underline-offset-4 hover:underline", focusRing)}>
@@ -387,7 +417,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
                 isbnOther={refusal?.isbnOther ?? null}
                 onChange={changeBook}
                 onPick={pickBook}
-                onNotApproved={() => setFormError(tAll("errors.SHOP_NOT_APPROVED"))}
+                onNotApproved={() => refused()}
                 afterTitle={
                   <OtherTitleField
                     id={`${id}-other-title`}
