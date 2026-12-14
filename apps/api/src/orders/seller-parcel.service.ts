@@ -138,10 +138,12 @@ export class SellerParcelService {
    * same code answers the parcel, another 409 `ORDER_ALREADY_HANDED_OVER`, neither counted. PAID or
    * ACCEPTED: 409 `ORDER_NOT_READY`. The code itself is never stored nor written in any answer.
    */
-  async handover(ownerId: string, ref: string, code: string, now: Date = new Date()): Promise<SellerParcelDto> {
+  async handover(ownerId: string, ref: string, code: string, at?: Date): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
     const outcome = await this.prisma.$transaction(async (tx): Promise<{ refused: ApiError } | { parcel: SellerParcelDto }> => {
       const order = await this.lock(tx, ownerId, ref);
+      // Read the clock once the lock is held (review 1, P3): an attempt's time follows its commit order.
+      const now = at ?? new Date();
       const matches = () => handoverCodeMatches(this.codeKey, order.id, order.handoverCodeGeneration, code);
       if (order.status === 'HANDED_OVER') return matches() ? { parcel: await this.read(tx, order.id) } : { refused: alreadyHandedOver() };
       if (order.status !== 'READY_FOR_HANDOVER') return { refused: notReady() };

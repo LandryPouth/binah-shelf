@@ -2935,6 +2935,7 @@
       "all": "Tout",
       "shops": "Boutiques",
       "callbacks": "Rappels",
+      "orders": "Commandes",
       "moderation": "Modération",
       "settings": "Réglages"
     },
@@ -2942,6 +2943,7 @@
       "shops": "Boutique",
       "callbacks": "Rappel",
       "moderation": "Modération",
+      "orders": "Commande",
       "settings": "Réglage",
       "other": "Autre"
     },
@@ -2962,6 +2964,7 @@
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
+      "ORDER_HANDED_OVER": "Colis remis",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
       "COMMISSION_RATE_CHANGED": "Taux de commission changé",
       "REFERENCE_APPROVED": "Référence validée",
@@ -3019,7 +3022,8 @@
       "format": "Format",
       "rayon": "Rayon",
       "workStatus": "Statut de l’œuvre",
-      "refusedIsbn": "ISBN refusé"
+      "refusedIsbn": "ISBN refusé",
+      "handedOverAt": "Remis le"
     },
     "values": {
       "status": {
@@ -3032,6 +3036,8 @@
         "REMOVED": "Retirée",
         "PENDING_REVIEW": "À valider",
         "FOUND": "Trouvée",
+        "READY_FOR_HANDOVER": "Prêt à remettre",
+        "HANDED_OVER": "Remis",
         "NONE": "Aucune"
       },
       "enabled": {

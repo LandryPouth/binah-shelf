@@ -23,6 +23,7 @@
 ## Human to-do
 
 - [ ] (before: deploy) Set `HANDOVER_CODE_SECRET` (random, 32+ bytes) in each environment's API variables; never rotate it while orders are ready (live codes change).
+- [ ] (before: deploy) Story 09-03 (lock escalation: blocked after 3 locks) has landed. 09-01 alone only slides a 15-minute window, so a shop could keep guessing while an order stays ready (review 1, P2).
 - [ ] (later) Drop the throwaway databases `binah25_browser` and `binah25_test` (private copies for this story; the run does not `DROP DATABASE`).
 
 ## Result
@@ -31,6 +32,6 @@
 - Web: « Votre code de remise » (reader, both modes), « Remettre le colis » with 4 InputOTP boxes (`CodeBoxes length={4}`), « Remise · 16 déc. 15 h 04 » on both pages, lanes « À remettre » / « Remis cette semaine », FAQ answer no longer « bientôt ».
 - Tests: targeted API unit + e2e (order-handover, per-account-limits, seller-orders, seller-parcel, orders, order-contact, checkout, reader-orders, mark-paid, new-order-email, migration) and web (seller-parcel, seller-parcels, seller-orders-page, handover-code, help-page, orders, order-contact, code-boxes, phone-code) green.
 - Browser check (14/12, `cdt`, agents' Chrome, hosts `e0901r.localhost` / `e0901s.localhost`): servers via `binah-heavy binah-serve`, stopped after; API on `binah25_browser` (private copy of the dev DB, migrated with this branch; dev DB and `binah_test` untouched). Existing accounts `test.reader.0701@binah.local` and `test.seller.0703@binah.local` (L’Escale) with a scratch password in that copy only; two ready orders BNH-1412-0901 (pickup) / -0902 (delivery) inserted in the copy. Seen: reader block hidden then « 5 5 9 1 » at 390/1440 fr; shop page shows no code, wrong code « Encore 4 essais » with red boxes, right code « Remise · 14 déc. 3 h 48 »; list lanes in English at 1440; reader « Handed over on 14 Dec at 03:48 · pickup at the shop ». Found and fixed: after a wrong code the boxes lost the focus (now refocused, and focused on open).
-- Remaining: 10-02's `AUDIT_KINDS` needs `ORDER_HANDED_OVER`; English pages still show French frozen handover labels (« demain », pre-existing 12-08 data).
+- Review 1: `ORDER_HANDED_OVER` joins 10-02's journal under a new « Commandes » chip (`orders` kind, fr/en labels, the overlay's handover fields and statuses); lock escalation stays in 09-03, a precondition of deploy. Remaining: English pages still show French frozen handover labels (« demain », pre-existing 12-08 data).
 
 ### Rollback Notes

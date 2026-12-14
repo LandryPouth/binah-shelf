@@ -13658,6 +13658,7 @@
           "shops",
           "callbacks",
           "moderation",
+          "orders",
           "settings"
         ]
       },

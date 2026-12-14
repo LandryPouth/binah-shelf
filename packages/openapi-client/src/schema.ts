@@ -4130,7 +4130,7 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        JournalKind: "shops" | "callbacks" | "moderation" | "settings";
+        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "settings";
         JournalActorDto: {
             /**
              * @description « Vous », « Système », a name, or « Compte supprimé »

@@ -2935,6 +2935,7 @@
       "all": "All",
       "shops": "Shops",
       "callbacks": "Callbacks",
+      "orders": "Orders",
       "moderation": "Moderation",
       "settings": "Settings"
     },
@@ -2942,6 +2943,7 @@
       "shops": "Shop",
       "callbacks": "Callback",
       "moderation": "Moderation",
+      "orders": "Order",
       "settings": "Setting",
       "other": "Other"
     },
@@ -2962,6 +2964,7 @@
       "REPORT_DISMISSED": "Report dismissed",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
+      "ORDER_HANDED_OVER": "Parcel handed over",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
       "COMMISSION_RATE_CHANGED": "Commission rate changed",
       "REFERENCE_APPROVED": "Reference approved",
@@ -3019,7 +3022,8 @@
       "format": "Format",
       "rayon": "Shelf",
       "workStatus": "Work status",
-      "refusedIsbn": "Refused ISBN"
+      "refusedIsbn": "Refused ISBN",
+      "handedOverAt": "Handed over on"
     },
     "values": {
       "status": {
@@ -3032,6 +3036,8 @@
         "REMOVED": "Withdrawn",
         "PENDING_REVIEW": "Awaiting review",
         "FOUND": "Found",
+        "READY_FOR_HANDOVER": "Ready to hand over",
+        "HANDED_OVER": "Handed over",
         "NONE": "None"
       },
       "enabled": {
