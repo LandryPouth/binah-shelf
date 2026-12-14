@@ -3250,7 +3250,7 @@
       "school": "Scolaire · {count}",
       "answered": "Mes réponses · {count}"
     },
-    "demanded": "Demandé <n>{count}</n> fois",
+    "demanded": "Demandé <n>{count}</n> {count, plural, one {fois} other {fois}}",
     "hadIt": "Vous l’avez déjà eu en rayon",
     "school": "Scolaire",
     "putOnSale": "Mettre en vente",

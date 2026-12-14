@@ -1,6 +1,6 @@
 # Story 11-09 — Une demande sans budget, exaucée par un exemplaire en vente
 
-## Status: planned
+## Status: in-progress
 
 Mode: `STANDARD` (one migration dropping a column, no new trust boundary).
 **Must land first:** 11-04, 11-05 (both on develop).
@@ -51,6 +51,38 @@ Owner's request (14/12/2026): « pour les livres proposés, retire le budget. On
 7. No screen shows a budget. `git grep -i budget apps/web/components/requests apps/web/components/seller/requests` is empty.
 8. Browser check: reader and shop, fr and en, at 390 px and 1440 px, with the console read.
 
+## Decisions
+
+- **Hook, not an import.** `CopyPublishedHooks` lives in listings (public); `requests` registers `answerWithCopy` at module init. Listings never imports requests; the answer is written in the publish transaction.
+- **`ListingDraft.requestId` is a hint, no FK.** The publish checks again that the request is open, in the shop's city, and that the copy's condition is accepted. A wrong condition is 422 `CONDITION_NOT_ACCEPTED` and rolls the publish back (the studio says it through `errorText`). A closed, expired, other-city or missing request: the copy publishes alone.
+- **A FOUND request only adds the answer.** The first copy marks it found and sends REQUEST_FOUND once; a second shop's copy adds its line, no second message. Shops keep seeing a FOUND request for `FOUND_SHOWN_DAYS`, so a second shop can still answer.
+- **Answers by copy have `availability: null`.** That needed a second migration (`20261215010100`, CHECK `availability_needs_condition` replaces `offer_both`), because `20261215010000` was already applied to the private test DB and is never edited.
+- **The answer endpoint and its per-account limit are removed.** Outbox tests use a `legacyAnswer` fixture (REQUEST_ANSWERED rows of before stay deliverable); the real flow is covered by `request-answered-by-a-copy.e2e-spec.ts`.
+- **REQUEST_FOUND gets the book link as a 4th variable** (`/fr|en/books/<slug>`).
+- **Old answers** show « <boutique> · Prix proposé · 3 800 F »; their shop can still « Mettre en vente » for the request.
+
 ## Human to-do
 
-- [ ] (before: deploy) none: the dropped column holds dev data only.
+- [ ] (before: deploy) Meta template `request_found`: add the 4th variable (the book link) in both languages before production WhatsApp is turned on.
+- [ ] (before: next-story) Browser check of AC8 owed: reader and shop, fr/en, 390/1440, on a private copy of the dev DB migrated with this branch (the dev DB is not migrated).
+
+## Acceptance Traceability
+
+1. `apps/api/test/request-answered-by-a-copy.e2e-spec.ts::criterion 1: a budget is refused as an unknown field, and never stored` ; `apps/web/__tests__/requests-page.test.tsx::tabs and rows`
+2. `apps/api/test/migrations/request-answered-by-a-copy.e2e-spec.ts::drops the budget and its CHECK, keeps every request and the answer of before; an answer names a copy, without availability; a draft its request` ; `…::the rollback, in one transaction, brings the budget back empty, drops the links and forgets the migration; the migration applies again`
+3. `apps/api/test/request-answered-by-a-copy.e2e-spec.ts::criterion 3: the draft keeps the request it was opened for; a change of a copy never takes one` ; `apps/web/__tests__/seller-requests.test.tsx::put on sale prefills the studio's new draft with the request`
+4. `apps/api/test/request-answered-by-a-copy.e2e-spec.ts::criteria 3–4: publishing answers with the copy, finds the request, and tells each waiting reader once; a second shop adds itself, no second message` ; `apps/api/test/requests.e2e-spec.ts::copies published at once for one request: one answer per shop, one REQUEST_FOUND (11-09)`
+5. `apps/api/test/request-answered-by-a-copy.e2e-spec.ts::criterion 5: a copy withdrawn or sold out reads « Plus disponible », and the request stays found` ; `apps/web/__tests__/seller-requests.test.tsx::the reader sees the book the shops put on sale: each shop's condition, price and « Voir le livre »; gone or of before, said (11-09)`
+6. `apps/api/test/request-answered-by-a-copy.e2e-spec.ts::criterion 6: each row says how many readers wait for it, and « Les plus demandés » is ordered by it` ; `apps/web/__tests__/seller-requests.test.tsx::tabs, « Demandé N fois » and « Je l'ai » opening the studio for the request (11-09)`
+7. `apps/web/__tests__/requests-page.test.tsx::tabs and rows` (no budget shown) ; `git grep -i budget apps/web/components/requests apps/web/components/seller/requests` empty
+8. Owed: see Human to-do.
+
+## Result
+
+- API: budget removed (column, CHECK, DTOs, rules, OpenAPI, client); `RequestAnswer.copyId` (FK SET NULL, index); `ListingDraft.requestId`; publish hook answers the request; answer endpoint and `REQUEST_ANSWER_ACCOUNT_LIMIT` removed; « Mes demandes » returns each answer's copy (`ListingCopyDto`).
+- Web: no budget field/tag; « Je l'ai » is a link to the studio with `request`, title, author, suggested price, « Neuf » for new-only; « Demandé N fois »; « Mes demandes » book row with per-shop line, « Voir le livre », « Plus disponible chez … », « Prix proposé » for old answers.
+- Migrations `20261215010000_request_answered_by_a_copy` and `20261215010100_request_answer_by_copy_check`, each with a lossy rollback note.
+- Tests removed or replaced with the behaviour: API « answer once; other city 404 », the answer race test, the pending-shop answer line, the sweep-based « links an unlinked request »; web « tabs and inline answer », « the shop answers « Je l'ai » with a price, once », « ALREADY_ANSWERED from the API is said in words », « the reader sees … over the budget », the budget range check of the request form. Each replaced by its by-copy counterpart above.
+- Validation: targeted API unit (16 files) and e2e (9 files, 103 tests), web tests of the touched files, tsc, oxlint, depcruise, check-messages/tokens/native-elements, api:check. Verify: see below.
+- No account created. Browser check not done (owed).
+
