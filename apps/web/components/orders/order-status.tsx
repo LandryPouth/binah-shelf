@@ -12,6 +12,7 @@ const TONES: Record<Order["status"], string> = {
   PAID: "bg-accent-soft text-accent-strong",
   ACCEPTED: "bg-accent-soft text-accent-strong",
   READY_FOR_HANDOVER: "bg-ok-soft text-ok",
+  HANDED_OVER: "bg-ok-soft text-ok",
   PAYMENT_EXPIRED: "bg-mist text-ink-2",
   CANCELLED: "bg-mist text-ink-2",
 };

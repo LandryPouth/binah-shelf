@@ -9189,7 +9189,8 @@
           "CANCELLED",
           "PAID",
           "ACCEPTED",
-          "READY_FOR_HANDOVER"
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
         ]
       },
       "HandoverMode": {

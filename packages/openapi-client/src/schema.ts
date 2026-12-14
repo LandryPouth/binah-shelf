@@ -2462,7 +2462,7 @@ export interface components {
             addresses: components["schemas"]["SavedAddressDto"][];
         };
         /** @enum {string} */
-        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
+        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
         /** @enum {string} */
         HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY";
         OrderShopDto: {

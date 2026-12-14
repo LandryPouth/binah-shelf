@@ -2098,7 +2098,8 @@
       "PAID": "Payée · en attente de la boutique",
       "ACCEPTED": "En préparation",
       "READY_FOR_HANDOVER_DELIVERY": "Prête · livraison",
-      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer"
+      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer",
+      "HANDED_OVER": "Remise"
     },
     "history": {
       "title": "Suivi",
@@ -2108,7 +2109,8 @@
       "CANCELLED": "Commande annulée",
       "PAID": "Paiement reçu",
       "ACCEPTED": "Acceptée par la boutique",
-      "READY_FOR_HANDOVER": "Prête"
+      "READY_FOR_HANDOVER": "Prête",
+      "HANDED_OVER": "Remise · code vérifié"
     },
     "cancel": {
       "action": "Annuler la commande",

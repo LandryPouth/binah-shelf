@@ -827,7 +827,8 @@
       "PAID": "Paid · waiting for the shop",
       "ACCEPTED": "Being prepared",
       "READY_FOR_HANDOVER_DELIVERY": "Ready · delivery",
-      "READY_FOR_HANDOVER_PICKUP": "Ready · to collect"
+      "READY_FOR_HANDOVER_PICKUP": "Ready · to collect",
+      "HANDED_OVER": "Handed over"
     },
     "history": {
       "title": "Tracking",
@@ -837,7 +838,8 @@
       "CANCELLED": "Order cancelled",
       "PAID": "Payment received",
       "ACCEPTED": "Accepted by the shop",
-      "READY_FOR_HANDOVER": "Ready"
+      "READY_FOR_HANDOVER": "Ready",
+      "HANDED_OVER": "Handed over · code checked"
     },
     "cancel": {
       "action": "Cancel the order",

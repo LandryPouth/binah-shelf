@@ -3,8 +3,8 @@ import type { OrderStatus } from '../generated/prisma/enums.js';
 
 /**
  * The whole status machine of epic 07 (dossier §10.1), written once (story 07-01). Stories 07-05
- * (expiry, cancel), 07-06 (paid, accepted) and 07-07 (ready) only call `transition`; epic 09 adds
- * the later steps here.
+ * (expiry, cancel), 07-06 (paid, accepted) and 07-07 (ready) and 09-01 (handed over) only call
+ * `transition`; the disputes of epic 09 add their steps here.
  */
 export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   PENDING_PAYMENT: ['PAYMENT_EXPIRED', 'CANCELLED', 'PAID'],
@@ -12,7 +12,8 @@ export const ORDER_TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatu
   CANCELLED: [],
   PAID: ['ACCEPTED'],
   ACCEPTED: ['READY_FOR_HANDOVER'],
-  READY_FOR_HANDOVER: [],
+  READY_FOR_HANDOVER: ['HANDED_OVER'],
+  HANDED_OVER: [],
 };
 
 /** Whether the machine moves an order from `from` to `to`. */
