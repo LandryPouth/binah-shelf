@@ -22,6 +22,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   LISTING_RESTORED: 'moderation',
   REPORT_DISMISSED: 'moderation',
   EDITION_COVER_REMOVED: 'moderation',
+  // A wrong title link the owner takes down (story 15-03).
+  TITLE_ALIAS_REMOVED: 'moderation',
   TRANSLATION_SWITCHED: 'settings',
   COMMISSION_RATE_CHANGED: 'settings',
 };
