@@ -84,6 +84,23 @@ describe('/v1/seller/orders/{ref}/handover (story 09-01): the handover code', ()
   const statusOf = async (id: string) => (await prisma.order.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
   const attempts = (orderId: string) => prisma.handoverCodeAttempt.findMany({ where: { orderId }, select: { ok: true, actorId: true }, orderBy: { createdAt: 'asc' } });
   const journal = (orderId: string) => prisma.auditEntry.findMany({ where: { subjectType: 'Order', subjectId: orderId, action: 'ORDER_HANDED_OVER' }, select: { actorId: true, before: true, after: true } });
+  /**
+   * True when `body` carries the code: a `handoverCode` key with a value, or a text holding the code as
+   * its own digits. An order's ref (`BNH-…`) and ISO times are left out: their digits are not the code,
+   * and matching them made the check fail about once in a thousand runs (review round 2). Numbers
+   * (prices, counts) are left out for the same reason; the code is only ever a 4-character text.
+   */
+  function holdsCode(body: unknown, code: string): boolean {
+    const own = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
+    const walk = (value: unknown, key?: string): boolean => {
+      if (key === 'handoverCode' && value !== null && value !== undefined) return true;
+      if (typeof value === 'string') return !/^BNH-/.test(value) && !/^\d{4}-\d{2}-\d{2}T/.test(value) && own.test(value);
+      if (Array.isArray(value)) return value.some((item) => walk(item));
+      if (value && typeof value === 'object') return Object.entries(value).some(([k, v]) => walk(v, k));
+      return false;
+    };
+    return walk(body);
+  }
 
   it('only the order’s reader sees the code, and only while it is ready: never before, never after, never on a seller route', async () => {
     const { owner, shop } = await sellerShop('sees', 'Page 237');
@@ -110,7 +127,7 @@ describe('/v1/seller/orders/{ref}/handover (story 09-01): the handover code', ()
       await http().get('/v1/seller/orders/count').set('Cookie', owner.cookie).expect(200),
     ]) {
       expect(JSON.stringify(res.body)).not.toContain('handoverCode');
-      expect(JSON.stringify(res.body)).not.toMatch(new RegExp(`(^|[^0-9])${code}([^0-9]|$)`));
+      expect(holdsCode(res.body, code)).toBe(false);
     }
     // Another reader: « introuvable », no code.
     const stranger = await world.reader('sees-stranger');
@@ -135,9 +152,9 @@ describe('/v1/seller/orders/{ref}/handover (story 09-01): the handover code', ()
     expect(row.handedOverAt?.toISOString()).toBe(res.body.handedOverAt);
     expect(await attempts(order.id)).toEqual([{ ok: true, actorId: owner.id }]);
     const lines = await journal(order.id);
-    expect(lines).toEqual([{ actorId: owner.id, before: { status: 'READY_FOR_HANDOVER' }, after: { status: 'HANDED_OVER', handedOverAt: res.body.handedOverAt } }]);
+    expect(lines).toEqual([{ actorId: owner.id, before: { status: 'READY_FOR_HANDOVER' }, after: { status: 'HANDED_OVER', handedOverAt: res.body.handedOverAt, orderRef: order.ref } }]);
     // The journal never holds the code.
-    expect(JSON.stringify(lines)).not.toMatch(new RegExp(`(^|[^0-9])${code}([^0-9]|$)`));
+    expect(holdsCode(lines, code)).toBe(false);
     expect(await prisma.orderStatusHistory.findMany({ where: { orderId: order.id, to: 'HANDED_OVER' }, select: { from: true, actorId: true } })).toEqual([{ from: 'READY_FOR_HANDOVER', actorId: owner.id }]);
 
     // The reader's page and the shop's parcel read « Remise » with the same time; « Remis » lists it.
@@ -161,7 +178,7 @@ describe('/v1/seller/orders/{ref}/handover (story 09-01): the handover code', ()
     for (const left of [4, 3, 2, 1]) {
       const res = await handOver(owner.cookie, order.ref, wrongOf(code, 5 - left)).expect(422);
       expect(res.body.error).toMatchObject({ code: 'HANDOVER_CODE_WRONG', details: { triesLeft: left } });
-      expect(JSON.stringify(res.body)).not.toMatch(new RegExp(`(^|[^0-9])${code}([^0-9]|$)`));
+      expect(holdsCode(res.body, code)).toBe(false);
     }
     expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
     const fifth = await handOver(owner.cookie, order.ref, wrongOf(code, 5)).expect(429);
@@ -176,14 +193,35 @@ describe('/v1/seller/orders/{ref}/handover (story 09-01): the handover code', ()
     expect((await attempts(order.id)).map((a) => a.ok)).toEqual([false, false, false, false, false]);
     expect(await journal(order.id)).toEqual([]);
 
-    // 15 minutes after the oldest wrong code: one try again (four still inside the window).
+    // 15 minutes after the OLDEST wrong code (the four others still inside the window): one try is free
+    // again, so the right code hands over. A lock held until the newest wrong code is 15 min old would
+    // still answer 429 here (review round 2).
     await prisma.handoverCodeAttempt.updateMany({ where: { orderId: order.id, createdAt: first.createdAt }, data: { createdAt: new Date(Date.now() - 15 * 60_000 - 1000) } });
-    const again = await handOver(owner.cookie, order.ref, wrongOf(code, 6)).expect(429);
-    expect(again.body.error.code).toBe('HANDOVER_CODE_LOCKED');
-    // All past the window: free again, and the right code hands over.
-    await prisma.handoverCodeAttempt.updateMany({ where: { orderId: order.id }, data: { createdAt: new Date(Date.now() - 16 * 60_000) } });
     await handOver(owner.cookie, order.ref, code).expect(200);
     expect(await statusOf(order.id)).toBe('HANDED_OVER');
+    expect((await attempts(order.id)).map((a) => a.ok)).toEqual([false, false, false, false, false, true]);
+  });
+
+  it('a wrong code after the oldest left the window: locked again until the next oldest is 15 min old', async () => {
+    const { owner, order, code } = await readyOrder('window');
+    for (let step = 1; step <= 5; step += 1) await handOver(owner.cookie, order.ref, wrongOf(code, step));
+    const rows = await prisma.handoverCodeAttempt.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'asc' }, select: { id: true, createdAt: true } });
+    expect(rows).toHaveLength(5);
+    await prisma.handoverCodeAttempt.update({ where: { id: rows[0]!.id }, data: { createdAt: new Date(Date.now() - 15 * 60_000 - 1000) } });
+    // One free try, spent on a wrong code: locked again, until the second-oldest is 15 min old.
+    const again = await handOver(owner.cookie, order.ref, wrongOf(code, 6)).expect(429);
+    expect(again.body.error).toMatchObject({ code: 'HANDOVER_CODE_LOCKED', details: { until: new Date(rows[1]!.createdAt.getTime() + 15 * 60_000).toISOString() } });
+    expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
+  });
+
+  it('wrong codes sent all at once never get past five tries: the rest are 429 and not counted', async () => {
+    const { owner, order, code } = await readyOrder('burst');
+    const answers = await Promise.all(Array.from({ length: 8 }, (_, i) => handOver(owner.cookie, order.ref, wrongOf(code, i + 1))));
+    const statuses = answers.map((res) => res.status).sort();
+    expect(statuses.filter((status) => status === 422)).toHaveLength(4);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(4);
+    expect(await attempts(order.id)).toHaveLength(5);
+    expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
   });
 
   it('another shop, a reader, signed out, an order not ready, a malformed code, a shop no longer approved: refused, nothing changes', async () => {

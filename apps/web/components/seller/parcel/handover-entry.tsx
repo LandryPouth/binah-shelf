@@ -33,6 +33,26 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
   useEffect(() => {
     if (!busy && refusal?.kind === "wrong") boxes.current?.focus();
   }, [busy, refusal]);
+  // The lock ends at `until`: the boxes open again then, emptied, without reloading the page (review round 2).
+  const lockedUntil = refusal?.kind === "locked" ? refusal.until : null;
+  useEffect(() => {
+    if (!lockedUntil) return;
+    const unlock = () => {
+      setCode("");
+      setRefusal(null);
+    };
+    const wait = new Date(lockedUntil).getTime() - Date.now();
+    if (!(wait > 0)) {
+      unlock();
+      return;
+    }
+    const timer = setTimeout(unlock, Math.min(wait, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [lockedUntil]);
+  // Unlocked again: the focus goes back to the boxes.
+  useEffect(() => {
+    if (open && !busy && refusal === null) boxes.current?.focus();
+  }, [open, busy, refusal]);
   // « Remettre le colis » opens the boxes ready to type.
   useEffect(() => {
     if (open) boxes.current?.focus();

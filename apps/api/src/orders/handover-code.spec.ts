@@ -12,6 +12,15 @@ describe('the handover code (story 09-01): HMAC of the order and its generation,
     expect(handoverCode(KEY, ORDER, 1)).toBe(code);
   });
 
+  it('known answer: the first 4 bytes of HMAC-SHA256(secret, "orderId:generation"), big-endian, mod 10 000 (review round 2)', () => {
+    // HMAC-SHA256("binah-handover-known-answer-key-0001", "6f1c…6e7f:0") starts be628340: 3194127168 mod 10 000 = 7168.
+    // A published test vector, never a key in use: anyone may recompute it.
+    const vectorKey = 'binah-handover-known-answer-key-0001';
+    const order = '6f1c2d4e-0b7a-4c3e-9f10-2a3b4c5d6e7f';
+    expect(handoverCode(vectorKey, order, 0)).toBe('7168');
+    expect(handoverCode(vectorKey, order, 1)).toBe('1419');
+  });
+
   it('changes with the order, the generation and the secret', () => {
     // Over many orders the codes spread: a fixed or narrow code would let a seller guess it.
     const codes = new Set(Array.from({ length: 200 }, (_, i) => handoverCode(KEY, `${ORDER}-${i}`, 1)));

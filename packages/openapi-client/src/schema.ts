@@ -4145,7 +4145,7 @@ export interface components {
         };
         JournalSubjectDto: {
             /** @enum {string} */
-            type: "shop" | "account" | "edition" | "setting" | "other";
+            type: "shop" | "account" | "edition" | "order" | "setting" | "other";
             /** Format: uuid */
             id: string;
             /**

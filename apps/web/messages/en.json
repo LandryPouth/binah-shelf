@@ -2982,6 +2982,7 @@
       "deleted": "Deleted account",
       "setting": "Platform setting",
       "edition": "Edition {isbn}",
+      "order": "Order {ref}",
       "unknown": "Deleted item"
     },
     "byline": "By {actor} · {date}",

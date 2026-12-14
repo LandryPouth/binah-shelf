@@ -1,5 +1,5 @@
 import type { SellerParcel } from "@binah/openapi-client";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
@@ -225,6 +225,9 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
   });
 
   it("locked: the lock’s end in Douala, the boxes off; English too", async () => {
+    // The clock before the lock's end: the boxes stay off while it holds.
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date("2026-12-16T14:10:00.000Z"));
     vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "HANDOVER_CODE_LOCKED", details: { until: "2026-12-16T14:19:00.000Z" } } }, 429)));
     render(
       <NextIntlClientProvider locale="en" messages={en}>
@@ -235,6 +238,33 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
     fireEvent.change(screen.getByLabelText("4-digit handover code"), { target: { value: "9999" } });
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Too many wrong codes. Try again at 15:19."));
     expect(screen.getByRole("button", { name: "Confirm handover" }).hasAttribute("disabled")).toBe(true);
+    expect((screen.getByLabelText("4-digit handover code") as HTMLInputElement).disabled).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("locked, then the lock's end passes: the boxes open again, emptied, without reloading (review round 2)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date("2026-12-16T14:18:00.000Z"));
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "HANDOVER_CODE_LOCKED", details: { until: "2026-12-16T14:19:00.000Z" } } }, 429)));
+      renderWithIntl(<ParcelView parcel={ready()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Remettre le colis" }));
+      const boxes = screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement;
+      fireEvent.change(boxes, { target: { value: "9999" } });
+      await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+      expect((screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement).disabled).toBe(true);
+      // 59 s on: still locked.
+      await act(async () => vi.advanceTimersByTime(59_000));
+      expect((screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement).disabled).toBe(true);
+      // The minute passes: open again, empty, no refusal shown.
+      await act(async () => vi.advanceTimersByTime(1_500));
+      const open = screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement;
+      expect(open.disabled).toBe(false);
+      expect(open.value).toBe("");
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("handed over: no entry, « Remise » with its date", () => {

@@ -29,8 +29,8 @@ export class JournalActorDto {
 }
 
 export class JournalSubjectDto {
-  @ApiProperty({ enum: ['shop', 'account', 'edition', 'setting', 'other'] })
-  type: 'shop' | 'account' | 'edition' | 'setting' | 'other';
+  @ApiProperty({ enum: ['shop', 'account', 'edition', 'order', 'setting', 'other'] })
+  type: 'shop' | 'account' | 'edition' | 'order' | 'setting' | 'other';
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({
     nullable: true,

@@ -170,7 +170,7 @@ export class SellerParcelService {
         subjectType: 'Order',
         subjectId: order.id,
         before: { status: 'READY_FOR_HANDOVER' },
-        after: { status: 'HANDED_OVER', handedOverAt: now.toISOString() },
+        after: { status: 'HANDED_OVER', handedOverAt: now.toISOString(), orderRef: ref },
       });
       return { parcel: await this.read(tx, order.id) };
     });

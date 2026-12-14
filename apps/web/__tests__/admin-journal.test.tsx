@@ -171,6 +171,22 @@ describe("/admin/journal (story 10-02)", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("Champs : vide → Nom, Horaires");
   });
 
+  it("a handed-over order: named by its ref, the time shown as a date and an hour, never raw (09-01, review round 2)", async () => {
+    await show([
+      line("h", {
+        action: "ORDER_HANDED_OVER",
+        kind: "orders",
+        subject: { type: "order", id: "o1", name: "BNH-1412-0007", openable: false },
+        changes: [{ field: "status", before: "READY_FOR_HANDOVER", after: "HANDED_OVER" }, { field: "handedOverAt", before: null, after: "2026-12-14T09:05:00.000Z" }],
+      }),
+    ]);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Colis remis · Commande BNH-1412-0007");
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Colis remis" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent("2026-12-14T09:05");
+    expect(dialog).toHaveTextContent(/Remis le : vide → .*10:05/);
+  });
+
   it("a line with no before / after says so", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Rappel fait" }));

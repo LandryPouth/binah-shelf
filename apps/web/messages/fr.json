@@ -2982,6 +2982,7 @@
       "deleted": "Compte supprimé",
       "setting": "Réglage de la plateforme",
       "edition": "Édition {isbn}",
+      "order": "Commande {ref}",
       "unknown": "Élément supprimé"
     },
     "byline": "Par {actor} · {date}",

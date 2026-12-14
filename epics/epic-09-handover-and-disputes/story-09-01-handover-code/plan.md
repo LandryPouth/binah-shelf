@@ -95,10 +95,10 @@ Revert the commits; the migration adds an enum value and nullable columns (a `.d
 
 ### Round 2 — PASS (tests against spec) — 0 P1
 
-- [ ] P3 apps/api/test/order-handover.e2e-spec.ts:175 — lock-expiry step cannot tell « oldest + 15 min » from « newest + 15 min » — fix: send the right code there and expect 200 (or a wrong one with `until` = second-oldest + 15 min)
-- [ ] P3 order-handover.e2e — no parallel wrong-guess test — fix: `Promise.all` of 8 different wrong codes → exactly 5 attempt rows, extras 429
-- [ ] P3 order-handover.e2e:104 — « no code in seller bodies » regex matches other 4-digit numbers (year, ref, price) — fix: assert no `handoverCode` key and no code outside known fields, after removing those fields
-- [ ] P3 handover.config.spec.ts — AC6 tested on the function, not on boot — fix: a Nest testing module with NODE_ENV=production and no variable fails naming it
-- [ ] P3 apps/api/src/admin/journal.presenter.ts — no `'Order'` subject (the owner can't tell which order) and `handedOverAt` shown as raw ISO — fix: an Order case naming the ref; format date-like values
-- [ ] P3 spec.md — two recorded deviations (random dev key per process; the 5th wrong code answers 429) and the idempotent POST replay returning `handoverCode` to the same buyer — fix: update spec.md's requirements to match the Decisions
-- [ ] P3 tasks.md Result — AC8 browser grid thinner than claimed — fix: list exactly what was seen; client lock state never expires (re-enable the boxes at `until`); add a known-answer vector to the derivation test
+- [x] P3 apps/api/test/order-handover.e2e-spec.ts:175 — lock-expiry step cannot tell « oldest + 15 min » from « newest + 15 min » — fix: send the right code there and expect 200 (or a wrong one with `until` = second-oldest + 15 min)
+- [x] P3 order-handover.e2e — no parallel wrong-guess test — fix: `Promise.all` of 8 different wrong codes → exactly 5 attempt rows, extras 429
+- [x] P3 order-handover.e2e:104 — « no code in seller bodies » regex matches other 4-digit numbers (year, ref, price) — fix: assert no `handoverCode` key and no code outside known fields, after removing those fields
+- [x] P3 handover.config.spec.ts — AC6 tested on the function, not on boot — fix: a Nest testing module with NODE_ENV=production and no variable fails naming it
+- [x] P3 apps/api/src/admin/journal.presenter.ts — no `'Order'` subject (the owner can't tell which order) and `handedOverAt` shown as raw ISO — fix: an Order case naming the ref; format date-like values
+- [x] P3 spec.md — two recorded deviations (random dev key per process; the 5th wrong code answers 429) and the idempotent POST replay returning `handoverCode` to the same buyer — fix: update spec.md's requirements to match the Decisions
+- [x] P3 tasks.md Result — AC8 browser grid thinner than claimed — fix: list exactly what was seen; client lock state never expires (re-enable the boxes at `until`); add a known-answer vector to the derivation test
