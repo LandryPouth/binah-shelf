@@ -51,14 +51,14 @@ Signed-out visitors keep the public home.
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` order from Page 237 « Demain », when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Demain », and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
-- [ ] Given the same reader the next day, when `/` reloads, then the picks are the same; given she changes her tastes and taps « Mettre à jour », then the picks change at once.
-- [ ] Given no order in progress, no found request and no city, when `/` renders, then those tiles are absent, never empty.
-- [ ] Given reader B, when calling `GET /v1/me/home` or `PUT /v1/me/tastes`, then only B's data is read or written; given no session, then 401; and the answer is never cached publicly.
-- [ ] Given Aïcha opens « Americanah » twice today and a signed-out visitor opens it, when views are read, then one row for Aïcha and none for the visitor; given a 91-day-old view, then the daily purge removes it; given reader B, then B's picks never use Aïcha's views.
-- [ ] Given `pnpm run lint:deps`, when `home` imports another module's internals, or a module imports `home`, then it fails.
-- [ ] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it follows the mockup's bento layout (boards Accueil-connecte and Accueil-connecte-mobile: tiles of different sizes on one grid, without « Le fil »), « Vos goûts » matches Accueil-connecte-gouts-mobile, and every text exists in French and English.
-- [ ] Given an accepted delivery order, when the connected home renders in `/en`, then « En route » reads « Delivery » with the delay in English, and no carrier name shows.
+- [x] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` next-day delivery order from Page 237, when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Livraison » with « Livraison le lendemain » (never a frozen « Demain », see plan Decisions), and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
+- [x] Given the same reader the next day, when `/` reloads, then the picks are the same; given she changes her tastes and taps « Mettre à jour », then the picks change at once.
+- [x] Given no order in progress, no found request and no city, when `/` renders, then those tiles are absent, never empty.
+- [x] Given reader B, when calling `GET /v1/me/home` or `PUT /v1/me/tastes`, then only B's data is read or written; given no session, then 401; and the answer is never cached publicly.
+- [x] Given Aïcha opens « Americanah » twice today and a signed-out visitor opens it, when views are read, then one row for Aïcha and none for the visitor; given a 91-day-old view, then the daily purge removes it; given reader B, then B's picks never use Aïcha's views.
+- [x] Given `pnpm run lint:deps`, when `home` imports another module's internals, or a module imports `home`, then it fails.
+- [x] Given `/` signed in at 390 px and 1440 px, when rendered with the seed, then it follows the mockup's bento layout (boards Accueil-connecte and Accueil-connecte-mobile: tiles of different sizes on one grid, without « Le fil »), « Vos goûts » matches Accueil-connecte-gouts-mobile, and every text exists in French and English.
+- [x] Given an accepted delivery order, when the connected home renders in `/en`, then « En route » reads « Delivery » with the delay in English, and no carrier name shows.
 
 ## Edge Cases
 

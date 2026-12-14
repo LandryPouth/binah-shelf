@@ -67,6 +67,18 @@ export const PER_USER_LIMITS = {
    */
   perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
   /**
+   * « Vos goûts » (`PUT /v1/me/tastes`, story 11-07): 30 a minute. A reader trying chips and
+   * pressing « Mettre à jour » stays far below; each save also recomputes their picks.
+   */
+  perUserTastes: { ttl: 60_000, limit: () => limitFrom('TASTES_ACCOUNT_LIMIT', 30) },
+  /**
+   * Book pages opened (`POST /v1/me/views`, story 11-07): 300 a day (24 h), above a reader
+   * flicking through books all day. One row per book and day is written, so one account writes at
+   * most 300 rows a day, never ~170k by walking slugs (review 11-07 round 4). The web sends it as
+   * a beacon: a refused view is simply not counted.
+   */
+  perUserView: { ttl: 86_400_000, limit: () => limitFrom('VIEW_ACCOUNT_LIMIT', 300) },
+  /**
    * Lookups by ISBN (`GET /v1/seller/editions/by-isbn`, story 15-07): 10 a minute, as the cover's.
    * One account cannot drain the process's Open Library budget for every other seller.
    */
@@ -95,6 +107,8 @@ export const PER_USER_LIMIT_VARIABLES = [
   'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
+  'TASTES_ACCOUNT_LIMIT',
+  'VIEW_ACCOUNT_LIMIT',
   'ISBN_LOOKUP_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
 ] as const;

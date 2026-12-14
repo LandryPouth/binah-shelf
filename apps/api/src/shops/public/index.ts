@@ -57,3 +57,5 @@ export {
   type Suspension,
 } from '../shop-suspension.service.js';
 export { SellerSuspensionDto } from '../shop-suspension.dto.js';
+// The connected home's « Dans votre ville » (story 11-07).
+export { cityShops, type CityShops } from '../home-read.js';

@@ -39,11 +39,12 @@ export class CatalogCopiesService {
    * shop (rule P5), sold out or not; a copy of a shop not approved is listed with no shop and not
    * in stock (story 03-01). One statement; every id
    * is a bound parameter. Ids are matched without regard to case (Postgres answers in lower case).
+   * Read through `db`, the caller's transaction when it has one (the connected home's bounded block).
    */
-  async copies(listingIds: readonly string[]): Promise<ListingCopyDto[]> {
+  async copies(listingIds: readonly string[], db: Prisma.TransactionClient = this.prisma): Promise<ListingCopyDto[]> {
     if (listingIds.length === 0) return [];
     listingIds = listingIds.map((id) => id.toLowerCase());
-    const rows = await this.prisma.$queryRaw<CopyRow[]>(Prisma.sql`
+    const rows = await db.$queryRaw<CopyRow[]>(Prisma.sql`
       WITH wanted AS (SELECT unnest(${[...listingIds]}::uuid[]) AS "listingId"),
            copies AS (${copiesWithStock(cte('wanted'))})
       SELECT c.*, b."slug" AS "bookSlug", b."title", b."author"

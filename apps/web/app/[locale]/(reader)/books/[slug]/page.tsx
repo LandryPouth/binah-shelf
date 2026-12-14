@@ -29,6 +29,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/locale";
 import { bookJsonLd, localeAlternates, localeUrl, plainDescription } from "@/lib/seo";
 import { bookHref, NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
 import { getSessionUser } from "@/lib/session";
+import { BookViewed } from "@/components/connected-home/book-viewed";
 import { storeHref } from "@/lib/stores";
 import { readKeptIds } from "@/lib/shelf";
 import { readCartListingIds } from "@/lib/cart";
@@ -88,7 +89,9 @@ export default async function BookPage({ params, searchParams }: Props) {
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   // An admin sees « Retirer ce titre » under the book's other titles (story 15-03) and « Retirer cette
   // couverture » under an edition cover (story 15-01).
-  const user = book.offers.length || book.otherTitles.length || book.coverCredit ? await getSessionUser() : null;
+  // Always asked (it is cached for the request, the layouts read it anyway): a signed-in reader
+  // opening a book with no copy in stock records the view too (story 11-07, review round 1).
+  const user = await getSessionUser();
   const admin = user?.role === "ADMIN" && user.emailVerified;
   const kept = user && book.offers.length ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
@@ -97,6 +100,8 @@ export default async function BookPage({ params, searchParams }: Props) {
     <>
       {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
       <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)), (other) => localeUrl(bookHref(other), localeOf(locale)))} />
+      {/* A signed-in reader opened it: one more signal for their picks (story 11-07); signed out, nothing. */}
+      {user ? <BookViewed slug={book.slug} /> : null}
       <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={admin} />
     </>
   );
