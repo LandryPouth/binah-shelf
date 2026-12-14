@@ -694,6 +694,29 @@
       "storesLimited": "The {shown} best-stocked bookshops, out of {total}",
       "currencyShort": "FCFA",
       "countStatus": "{count, plural, =0 {No book} one {# book} other {# books}} with these filters"
+    },
+    "discover": {
+      "forQuery": "For “{query}”",
+      "popular": "Most asked for",
+      "seeAll": "See all",
+      "seeAllOf": "See all: {shelf}",
+      "shelf": "Books: {shelf}",
+      "loading": "Loading the shelves…",
+      "badges": {
+        "MUCH_ASKED": "Much asked for",
+        "NEW": "New",
+        "MANY_SHOPS": "In {count} shops"
+      },
+      "empty": {
+        "label": "The shelves",
+        "title": "No books for sale yet",
+        "description": "Bookshops add their books here as soon as they are in stock.",
+        "action": "Sell a book"
+      },
+      "sellTile": {
+        "title": "Your book here?",
+        "action": "Sell a book"
+      }
     }
   },
   "sellerParcels": {
@@ -2498,6 +2521,7 @@
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
     "COPY_UNAVAILABLE": "This copy is no longer available in this quantity.",
+    "DISCOVER_TOO_SLOW": "The shelves took too long to load. Try again in a moment.",
     "DISTRICT_TWICE": "This district is already in another zone: a district can have only one rate.",
     "EDITION_NOT_FOUND": "This book cannot be found in the catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",

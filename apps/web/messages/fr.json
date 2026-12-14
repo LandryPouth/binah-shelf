@@ -448,6 +448,29 @@
       "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
       "currencyShort": "F",
       "countStatus": "{count, plural, =0 {Aucun livre} one {# livre} other {# livres}} avec ces filtres"
+    },
+    "discover": {
+      "forQuery": "Pour « {query} »",
+      "popular": "Les plus demandés",
+      "seeAll": "Tout voir",
+      "seeAllOf": "Tout voir : {shelf}",
+      "shelf": "Livres : {shelf}",
+      "loading": "Chargement des rayons…",
+      "badges": {
+        "MUCH_ASKED": "Très demandé",
+        "NEW": "Nouveau",
+        "MANY_SHOPS": "Dans {count} boutiques"
+      },
+      "empty": {
+        "label": "Les rayons",
+        "title": "Aucun livre en vente pour l’instant",
+        "description": "Les librairies ajoutent leurs livres ici dès qu’ils sont en stock.",
+        "action": "Vendre un livre"
+      },
+      "sellTile": {
+        "title": "Votre livre ici ?",
+        "action": "Vendre un livre"
+      }
     }
   },
   "home": {
@@ -2421,6 +2444,7 @@
     "CONFLICT": "Cette action entre en conflit avec l’état actuel.",
     "COPIES_UNAVAILABLE": "Un livre de votre panier n’est plus disponible en cette quantité.",
     "COPY_UNAVAILABLE": "Cet exemplaire n’est plus disponible en cette quantité.",
+    "DISCOVER_TOO_SLOW": "Les rayons ont pris trop de temps à charger. Réessayez dans un instant.",
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",

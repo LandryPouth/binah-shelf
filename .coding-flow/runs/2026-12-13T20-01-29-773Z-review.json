@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T20:01:29.773Z",
+  "story": "epics/epic-16-feels-fast-and-full/story-16-03-books-page-never-blank",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T20:01:25.611Z",
+    "git": {
+      "commit": "514c62c557e41dc5dd5033b45e162c4e48709a5f",
+      "shortCommit": "514c62c",
+      "branch": "story-16-03-books-page-never-blank",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a38c29c66452779c4db8c0ad52a2ffa9edba6a3d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
