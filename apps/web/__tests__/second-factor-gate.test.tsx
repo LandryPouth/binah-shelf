@@ -102,6 +102,8 @@ describe("the guichet's second factor (story 10-07)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Protégez le guichet" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "QR code à scanner avec votre application d’authentification" })).toBeInTheDocument();
     expect(screen.getByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP")).toBeInTheDocument();
+    // Every setup replaces the earlier pending secret (review 4, P1): the page says so.
+    expect(screen.getByText(/remplace le précédent/)).toBeInTheDocument();
     type("000000");
     expect(await screen.findByRole("alert")).toHaveTextContent("Code incorrect");
     expect(screen.queryByText("Vos 10 codes de secours")).not.toBeInTheDocument();

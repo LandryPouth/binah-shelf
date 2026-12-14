@@ -1,4 +1,6 @@
 import { pathToFileURL } from 'node:url';
+// The platform itself: the operator on the server is no account.
+import { SYSTEM_ACTOR_ID } from '../../audit/public/index.js';
 
 /** The slice of the database client the script needs, so its paths are unit-testable. */
 export interface SecondFactorTables {
@@ -32,8 +34,6 @@ export type ResetResult =
   | { ok: true; account: ResetAccount; hadFactor: boolean; sessionsEnded: number; recoveryCodesRemoved: number }
   | { ok: false; reason: 'unknown-email' };
 
-/** The platform itself (`SYSTEM_ACTOR_ID` of `audit`): the operator on the server is no account. */
-const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * Removes the authenticator app and the recovery codes of the account of `email`, and ends the

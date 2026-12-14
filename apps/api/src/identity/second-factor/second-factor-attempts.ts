@@ -77,10 +77,6 @@ export class SecondFactorAttempts {
     return account ? Math.max(0, account.lockedUntil - now) : 0;
   }
 
-  clear(key: string): void {
-    this.accounts.delete(key);
-  }
-
   private current(key: string, now: number) {
     let account = this.accounts.get(key);
     if (!account) {

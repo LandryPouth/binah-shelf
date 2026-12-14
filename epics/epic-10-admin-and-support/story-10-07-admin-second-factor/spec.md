@@ -30,7 +30,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 - **First time (no factor set):** the same screen shows the setup: a QR code (`otpauth://totp/Binah%20Shelf:<email>?secret=…&issuer=Binah%20Shelf`, SHA-1, 6 digits, 30 s), the secret in text to copy, and a code field to confirm. On a correct code: the factor is saved, the session gets its second factor, and **10 recovery codes** are shown once (« Notez-les : chacun sert une fois »), with « Copier » and « J'ai noté mes codes ».
 - Routes (`identity`, ADMIN with a confirmed address; the only admin routes reachable without the second factor):
   - `GET /v1/me/second-factor`: `{ enrolled: boolean, validUntil: string | null }`.
-  - `POST /v1/me/second-factor/setup`: the pending secret and its `otpauth` URI, the same one until the first code confirms it (another tab or a reload keeps the QR already scanned; review 3), 409 when already enrolled.
+  - `POST /v1/me/second-factor/setup`: a new pending secret and its `otpauth` URI, replacing any earlier unconfirmed one (review 4: a pending secret is never handed back, since it is tied to no session); 409 when already enrolled. A password change, a password reset and « Déconnecter les autres » drop an unconfirmed secret.
   - `POST /v1/me/second-factor/confirm` `{ code }`: enrols, returns the recovery codes once.
   - `POST /v1/me/second-factor/verify` `{ code }` or `{ recoveryCode }`: marks the session.
 - **Codes:** a TOTP code is accepted at ±1 step (30 s) and **never twice** (the last used step is stored). A recovery code is 10 characters from an unambiguous alphabet, stored hashed (SHA-256 with a pepper, as refresh tokens), used once; « Il vous reste N codes de secours » after use, a warning under 3.
@@ -41,13 +41,13 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 
 ### Messages and screens
 
-- fr and en; shadcn components only (`InputOTP`, `Button`, `Alert`), the guichet's frame; 390 and 1440 px.
+- fr and en; shadcn components only (`InputOTP`, `Button`; errors as a `role="alert"` line under the field, `packages/ui` has no `Alert`), the guichet's frame; 390 and 1440 px.
 
 ## Acceptance Criteria
 
 1. Signed out, a reader, a seller, and an ADMIN with an unconfirmed address get the site's 404 (status 404) on `/admin` and `/admin/<any>`.
 2. Every admin-only API route answers 404 `NOT_FOUND` to them (signed out included); a route open to several roles is unchanged (test listing every admin-only route, as `roles-coverage.spec.ts`).
-3. A confirmed ADMIN without a second factor gets 403 `SECOND_FACTOR_REQUIRED` on every admin-only route, and the code screen on `/admin`, with nothing of the guichet fetched.
+3. A confirmed ADMIN without a second factor gets 403 `SECOND_FACTOR_REQUIRED` on every admin-only route, and the code screen on `/admin`, with nothing of the guichet rendered (its reads go out and are refused).
 4. First time: QR code and secret; a correct code enrols and shows 10 recovery codes once; a wrong one does not enrol.
 5. A correct TOTP code (±30 s) opens the guichet for 12 hours on that session only; another session still asks; the same code is refused the second time.
 6. A recovery code opens the guichet once, then is refused; the count left is shown.

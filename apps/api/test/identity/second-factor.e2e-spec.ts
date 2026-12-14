@@ -5,6 +5,8 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { type MailMessage, MailSender } from '../../src/common/mail/mail-sender.js';
+import { OneTimeTokens } from '../../src/identity/one-time-tokens.js';
+import { resetSecondFactor, type SecondFactorTables } from '../../src/identity/scripts/reset-second-factor.js';
 import { SecondFactorAttempts } from '../../src/identity/second-factor/second-factor-attempts.js';
 import { openSecret, readSecondFactorKey } from '../../src/identity/second-factor/second-factor-secrets.js';
 import { base32Decode, stepAt, TOTP_STEP_SECONDS, totpAt } from '../../src/identity/second-factor/totp.js';
@@ -73,7 +75,7 @@ describe('the admin second factor (story 10-07)', () => {
 
   async function codeAt(who: Admin, step: number): Promise<string> {
     const row = await prisma.secondFactor.findUniqueOrThrow({ where: { userId: who.id } });
-    const secret = openSecret(key, { ciphertext: Buffer.from(row.secretCiphertext), iv: Buffer.from(row.secretIv) });
+    const secret = openSecret(key, { ciphertext: Buffer.from(row.secretCiphertext), iv: Buffer.from(row.secretIv) }, who.id);
     return totpAt(secret, step);
   }
 
@@ -135,10 +137,6 @@ describe('the admin second factor (story 10-07)', () => {
     expect(row.confirmedAt).toBeNull();
     expect(Buffer.from(row.secretCiphertext).includes(base32Decode(setup.secret))).toBe(false);
     expect(Buffer.from(row.secretCiphertext).toString('latin1')).not.toContain(setup.secret);
-    // A second setup before the first code (another tab, a reload after scanning) gives the same pending
-    // secret: the QR already scanned keeps working (review 3).
-    expect((await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body).toEqual(setup);
-
     const right = totpAt(base32Decode(setup.secret), stepAt(Date.now()));
     const wrong = right === '000000' ? '000001' : '000000';
     expect((await as(who.device).post('/v1/me/second-factor/confirm', { code: wrong }).expect(400)).body.error.code).toBe('SECOND_FACTOR_INVALID');
@@ -171,6 +169,10 @@ describe('the admin second factor (story 10-07)', () => {
     const next = await codeAt(who, spent + 1);
     const verified = (await as(other).post('/v1/me/second-factor/verify', { code: next }).expect(200)).body;
     expect(verified.recoveryCodesLeft).toBe(10);
+    // Journaled, without the code (review 4, P2).
+    const line = (await journal(who.id)).at(-1)!;
+    expect(line).toMatchObject({ action: 'SECOND_FACTOR_VERIFIED', actorId: who.id, after: {} });
+    expect(JSON.stringify(line)).not.toContain(next);
     await desk(other).expect(200);
     expect((await as(other).post('/v1/me/second-factor/verify', { code: next }).expect(400)).body.error.code).toBe('SECOND_FACTOR_INVALID');
 
@@ -301,6 +303,66 @@ describe('the admin second factor (story 10-07)', () => {
     await http().get('/v1/admin/ping').set('Cookie', access).expect(404);
     const sessions = await prisma.session.findMany({ where: { userId: who.id, secondFactorAt: { not: null }, revokedAt: null } });
     expect(sessions).toEqual([]);
+  });
+
+  it('every setup gives a new secret: one fetched by another session before enrolment is dead, and a code from it never confirms (review 4, P1)', async () => {
+    const who = await admin('setup-race');
+    const intruder = await signIn(who);
+    const stolen = (await as(intruder).post('/v1/me/second-factor/setup').expect(200)).body;
+    const own = (await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body;
+    expect(own.secret).not.toBe(stolen.secret);
+    // Even the same session's second setup replaces the first.
+    const again = (await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body;
+    expect(again.secret).not.toBe(own.secret);
+    await freshStep();
+    const fromStolen = totpAt(base32Decode(stolen.secret), stepAt(Date.now()));
+    const fromAgain = totpAt(base32Decode(again.secret), stepAt(Date.now()));
+    if (fromStolen !== fromAgain) {
+      expect((await as(intruder).post('/v1/me/second-factor/confirm', { code: fromStolen }).expect(400)).body.error.code).toBe('SECOND_FACTOR_INVALID');
+      expect((await as(who.device).post('/v1/me/second-factor/confirm', { code: fromStolen }).expect(400)).body.error.code).toBe('SECOND_FACTOR_INVALID');
+    }
+    await as(who.device).post('/v1/me/second-factor/confirm', { code: fromAgain }).expect(200);
+    // The enrolled secret is the newest one, never the one the other session fetched.
+    expect(await codeAt(who, stepAt(Date.now()))).toBe(fromAgain);
+  });
+
+  it('a password change, a password reset and « Déconnecter les autres » drop a secret set up but not confirmed (review 4, P1)', async () => {
+    const pending = async (userId: string) => prisma.secondFactor.count({ where: { userId, confirmedAt: null } });
+
+    const changed = await admin('pending-change');
+    await as(changed.device).post('/v1/me/second-factor/setup').expect(200);
+    expect(await pending(changed.id)).toBe(1);
+    await as(changed.device).post('/v1/auth/password/change', { current: PASS, new: `${PASS}-2` }).expect(200);
+    expect(await pending(changed.id)).toBe(0);
+
+    const reset = await admin('pending-reset');
+    await as(reset.device).post('/v1/me/second-factor/setup').expect(200);
+    const token = await app.get(OneTimeTokens).issue(reset.id, 'PASSWORD_RESET');
+    await http().post('/v1/auth/password/reset').send({ token, password: `${PASS}-3` }).expect(204);
+    expect(await pending(reset.id)).toBe(0);
+
+    const others = await admin('pending-others');
+    await as(others.device).post('/v1/me/second-factor/setup').expect(200);
+    await as(others.device).post('/v1/me/sessions/revoke-others').expect(204);
+    expect(await pending(others.id)).toBe(0);
+
+    // A confirmed app is never dropped by them.
+    const kept = await enrolled('kept-app');
+    await as(kept.device).post('/v1/me/sessions/revoke-others').expect(204);
+    expect(await prisma.secondFactor.count({ where: { userId: kept.id, confirmedAt: { not: null } } })).toBe(1);
+  });
+
+  it('the reset script, on the real database: the session is asked again, the next setup starts a new secret (review 4, P3)', async () => {
+    const who = await enrolled('script');
+    await desk(who.device).expect(200);
+    const before = await codeAt(who, stepAt(Date.now()));
+    const result = await resetSecondFactor(prisma as unknown as SecondFactorTables, who.email);
+    expect(result).toMatchObject({ ok: true, hadFactor: true, recoveryCodesRemoved: 10 });
+    expect((await desk(who.device).expect(403)).body.error.code).toBe('SECOND_FACTOR_REQUIRED');
+    expect((await as(who.device).get('/v1/me/second-factor').expect(200)).body).toEqual({ enrolled: false, validUntil: null });
+    const setup = (await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body;
+    expect(totpAt(base32Decode(setup.secret), stepAt(Date.now()))).not.toBe(before);
+    expect((await journal(who.id)).at(-1)).toMatchObject({ action: 'SECOND_FACTOR_RESET', actorId: '00000000-0000-0000-0000-000000000000' });
   });
 
   it('deleting the account removes its second factor and recovery codes (review 1)', async () => {

@@ -98,6 +98,8 @@ export class AccountEmails implements OnApplicationShutdown {
         where: { userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      // A secret set up but never confirmed may have been fetched with the old password (story 10-07, review 4 P1): gone.
+      await tx.secondFactor.deleteMany({ where: { userId, confirmedAt: null } });
       await tx.oneTimeToken.deleteMany({ where: { userId, purpose: 'PASSWORD_RESET' } });
       return true;
     });

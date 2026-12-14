@@ -27,16 +27,18 @@ describe('second-factor secrets (story 10-07)', () => {
 
   it('seals the secret with AES-256-GCM: a fresh IV each time, opened back with the key, refused with another or when altered', () => {
     const secret = Buffer.from('12345678901234567890');
-    const one = sealSecret(KEY, secret);
-    const two = sealSecret(KEY, secret);
+    const one = sealSecret(KEY, secret, 'u1');
+    const two = sealSecret(KEY, secret, 'u1');
     expect(one.iv).toHaveLength(12);
     expect(one.iv.equals(two.iv)).toBe(false);
     expect(one.ciphertext.includes(secret)).toBe(false);
-    expect(openSecret(KEY, one).equals(secret)).toBe(true);
-    expect(() => openSecret(Buffer.alloc(32, 8), one)).toThrow();
+    expect(openSecret(KEY, one, 'u1').equals(secret)).toBe(true);
+    expect(() => openSecret(Buffer.alloc(32, 8), one, 'u1')).toThrow();
+    // Copied onto another account's row, it never opens (review 4).
+    expect(() => openSecret(KEY, one, 'u2')).toThrow();
     const altered = Buffer.from(one.ciphertext);
     altered[0] = altered[0]! ^ 1;
-    expect(() => openSecret(KEY, { ...one, ciphertext: altered })).toThrow();
+    expect(() => openSecret(KEY, { ...one, ciphertext: altered }, 'u1')).toThrow();
   });
 
   it('makes 10 recovery codes of 10 characters from an unambiguous alphabet, all different', () => {

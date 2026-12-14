@@ -40,12 +40,17 @@ export const ROLES_KEY = 'binah:roles';
  */
 export function Roles(...roles: [UserRole, ...UserRole[]]) {
   if (isAdminOnly(roles))
-    return applyDecorators(
-      SetMetadata(ROLES_KEY, roles),
-      UseGuards(...ADMIN_GUARDS),
-      ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)' }),
-      ApiForbiddenResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_REQUIRED' }),
-    );
+    return (target: object, key?: string | symbol, descriptor?: PropertyDescriptor) => {
+      // The routes that prove the factor never answer its 403 (review 4, P3): their OpenAPI says so.
+      // `@SecondFactorExempt()` sits under `@Roles('ADMIN')`, so it is already set when this runs.
+      const exempt = Reflect.getMetadata(SECOND_FACTOR_EXEMPT_KEY, descriptor?.value ?? target) === true;
+      applyDecorators(
+        SetMetadata(ROLES_KEY, roles),
+        UseGuards(...ADMIN_GUARDS),
+        ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)' }),
+        ...(exempt ? [] : [ApiForbiddenResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_REQUIRED' })]),
+      )(target as never, key as never, descriptor as never);
+    };
   return applyDecorators(
     SetMetadata(ROLES_KEY, roles),
     UseGuards(...ROLE_GUARDS),

@@ -16,6 +16,7 @@ function table(
   }[],
 ) {
   const updates: { id: string; role: string }[] = [];
+  const factorsEnded: string[] = [];
   const db: UserTable = {
     user: {
       findFirst: async ({ where }) => {
@@ -34,8 +35,14 @@ function table(
         return {};
       },
     },
+    session: {
+      updateMany: async ({ where }) => {
+        factorsEnded.push(where.userId);
+        return { count: 1 };
+      },
+    },
   };
-  return { db, updates };
+  return { db, updates, factorsEnded };
 }
 
 describe('grant-role (admin:grant / seller:grant)', () => {
@@ -51,6 +58,14 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       },
     });
     expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
+  });
+
+  it('a role that changes ends the second factor of every session; granting the same role again does not (story 10-07, review 4)', async () => {
+    const { db, factorsEnded } = table([{ id: 'u1', email: 'aicha@example.com', role: 'ADMIN' }]);
+    await grantRole(db, 'aicha@example.com', 'ADMIN');
+    expect(factorsEnded).toEqual([]);
+    await grantRole(db, 'aicha@example.com', 'READER', { allowDowngrade: true });
+    expect(factorsEnded).toEqual(['u1']);
   });
 
   it('an unknown email exits non-zero and changes nothing', async () => {

@@ -117,6 +117,8 @@ export class AccountService {
       });
       // The device kept signed in proves the admin's second factor again (story 10-07).
       if (keep) await tx.session.updateMany({ where: { id: keep, userId: user.id }, data: { secondFactorAt: null } });
+      // A secret set up but never confirmed may have been fetched with the old password (review 4, P1): gone.
+      await tx.secondFactor.deleteMany({ where: { userId: user.id, confirmedAt: null } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id, purpose: 'PASSWORD_RESET' } });
       return true;
     });
@@ -223,10 +225,14 @@ export class AccountService {
 
   /** « Déconnecter les autres »: every session but this one. */
   async signOutOthers(userId: string, sid: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null, id: { not: sid } },
-      data: { revokedAt: new Date() },
-    });
+    await this.prisma.$transaction([
+      this.prisma.session.updateMany({
+        where: { userId, revokedAt: null, id: { not: sid } },
+        data: { revokedAt: new Date() },
+      }),
+      // A secret set up but never confirmed may have been fetched by a device just signed out (review 4, P1): gone.
+      this.prisma.secondFactor.deleteMany({ where: { userId, confirmedAt: null } }),
+    ]);
   }
 
   /**

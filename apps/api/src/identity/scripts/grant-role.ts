@@ -14,6 +14,9 @@ export interface UserTable {
       data: { role: UserRole };
     }): Promise<unknown>;
   };
+  session: {
+    updateMany(args: { where: { userId: string; secondFactorAt: { not: null } }; data: { secondFactorAt: null } }): Promise<unknown>;
+  };
 }
 
 /** What the operator sees about the account, so a look-alike sign-up stands out. Never the email. */
@@ -60,6 +63,10 @@ export async function grantRole(
   if (RANK[role] < RANK[account.role] && !allowDowngrade)
     return { ok: false, reason: 'downgrade', account };
   await db.user.update({ where: { id: account.id }, data: { role } });
+  // A role that changes ends the admin's second factor on every session (story 10-07, review 4):
+  // a demotion then a promotion within 12 hours asks the code again.
+  if (role !== account.role)
+    await db.session.updateMany({ where: { userId: account.id, secondFactorAt: { not: null } }, data: { secondFactorAt: null } });
   return { ok: true, account };
 }
 

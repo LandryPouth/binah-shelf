@@ -31,17 +31,25 @@ export function readSecondFactorKey(env: NodeJS.ProcessEnv = process.env): Buffe
   return key;
 }
 
+/**
+ * Bound to its account (review 4, P3): the account id is the GCM additional data, so a sealed
+ * secret copied onto another account's row never opens.
+ */
+const boundTo = (userId: string) => Buffer.from(`binah-second-factor:${userId}`);
+
 /** Ciphertext with its 16-byte GCM tag appended, and the fresh IV. */
-export function sealSecret(key: Buffer, secret: Buffer): SealedSecret {
+export function sealSecret(key: Buffer, secret: Buffer, userId: string): SealedSecret {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(boundTo(userId));
   const ciphertext = Buffer.concat([cipher.update(secret), cipher.final(), cipher.getAuthTag()]);
   return { ciphertext, iv };
 }
 
-/** Throws when the key is wrong or the stored bytes were altered. */
-export function openSecret(key: Buffer, { ciphertext, iv }: SealedSecret): Buffer {
+/** Throws when the key is wrong, the stored bytes were altered, or they belong to another account. */
+export function openSecret(key: Buffer, { ciphertext, iv }: SealedSecret, userId: string): Buffer {
   const decipher = createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAAD(boundTo(userId));
   decipher.setAuthTag(ciphertext.subarray(ciphertext.length - 16));
   return Buffer.concat([decipher.update(ciphertext.subarray(0, ciphertext.length - 16)), decipher.final()]);
 }

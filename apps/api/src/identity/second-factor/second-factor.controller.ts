@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../public/index.js';
 import { SecondFactorExempt } from '../public/roles.js';
@@ -45,6 +45,7 @@ export class SecondFactorController {
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_INVALID or VALIDATION_FAILED' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_NOT_ENROLLED (no setup) or SECOND_FACTOR_ENROLLED' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: 5 wrong codes in 15 minutes per account, then 15 minutes' })
+  @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED: an access token naming no session; renew it first' })
   confirm(@CurrentUser() user: SessionUser, @Body() dto: SecondFactorCodeDto): Promise<SecondFactorEnrolledDto> {
     return this.secondFactor.confirm(user, sessionFactsOf(user), dto.code);
   }
@@ -55,6 +56,7 @@ export class SecondFactorController {
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_INVALID, or VALIDATION_FAILED (neither or both of code and recoveryCode)' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_NOT_ENROLLED' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: 5 wrong codes in 15 minutes per account, then 15 minutes' })
+  @ApiUnauthorizedResponse({ type: ApiErrorDto, description: 'UNAUTHENTICATED: an access token naming no session; renew it first' })
   verify(@CurrentUser() user: SessionUser, @Body() dto: SecondFactorVerifyDto): Promise<SecondFactorVerifiedDto> {
     if ((dto.code === undefined) === (dto.recoveryCode === undefined))
       throw new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Envoyez un code ou un code de secours.');

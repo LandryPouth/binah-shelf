@@ -11,13 +11,12 @@ import { SECOND_FACTOR_KEY } from './second-factor.tokens.js';
 import { base32Encode, matchingStep, newTotpSecret, otpauthUri } from './totp.js';
 
 /** The journal's codes (story 10-07). A line never holds a code, typed or issued. */
-export const SECOND_FACTOR_AUDIT = {
-  enrolled: 'SECOND_FACTOR_ENROLLED',
-  verified: 'SECOND_FACTOR_VERIFIED',
-  failed: 'SECOND_FACTOR_FAILED',
-  recoveryUsed: 'SECOND_FACTOR_RECOVERY_USED',
-  reset: 'SECOND_FACTOR_RESET',
-} as const;
+// The journal's codes (`AUDIT_KINDS` « security »), one constant each so the journal's scan reads them.
+export const SECOND_FACTOR_ENROLLED = 'SECOND_FACTOR_ENROLLED';
+export const SECOND_FACTOR_VERIFIED = 'SECOND_FACTOR_VERIFIED';
+export const SECOND_FACTOR_FAILED = 'SECOND_FACTOR_FAILED';
+export const SECOND_FACTOR_RECOVERY_USED = 'SECOND_FACTOR_RECOVERY_USED';
+type SecondFactorLine = { action: string; after: Prisma.InputJsonObject };
 export const SECOND_FACTOR_SUBJECT = 'User';
 
 type Proof = { code: string } | { recoveryCode: string };
@@ -47,18 +46,20 @@ export class SecondFactorService {
   }
 
   /**
-   * The pending secret: the one already set if the app is not confirmed yet (another tab, a reload
-   * after scanning: the QR already scanned keeps working, review 3), else a new one; 409 once an app
-   * is confirmed.
+   * A new pending secret each time, replacing any earlier unconfirmed one; 409 once an app is
+   * confirmed. Never the earlier pending secret (review 4, P1): it is tied to no session and no
+   * time, so handing it back would let anyone holding the password fetch it before the owner
+   * enrols and keep valid codes after the owner scans it. A second tab or a reload after scanning
+   * then needs the newest QR (follow-up story: a pending secret bound to its session, short TTL).
    */
   async setup(user: SessionUser): Promise<{ secret: string; otpauthUri: string }> {
     const secret = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockFactor(tx, user.id);
       if (current?.confirmedAt) throw new ApiError(HttpStatus.CONFLICT, 'SECOND_FACTOR_ENROLLED', 'Une application d’authentification est déjà enregistrée sur ce compte.');
-      if (current) return this.open(current);
       const fresh = newTotpSecret();
-      const sealed = sealSecret(this.key, fresh);
-      await tx.secondFactor.create({ data: { userId: user.id, secretCiphertext: Uint8Array.from(sealed.ciphertext), secretIv: Uint8Array.from(sealed.iv), confirmedAt: null, lastUsedStep: null } });
+      const sealed = sealSecret(this.key, fresh, user.id);
+      const data = { secretCiphertext: Uint8Array.from(sealed.ciphertext), secretIv: Uint8Array.from(sealed.iv), confirmedAt: null, lastUsedStep: null };
+      await tx.secondFactor.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
       return fresh;
     });
     const text = base32Encode(secret);
@@ -80,7 +81,7 @@ export class SecondFactorService {
       await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
       await tx.recoveryCode.createMany({ data: recoveryCodes.map((recovery) => ({ userId: user.id, codeHash: hashRecoveryCode(this.key, recovery) })) });
       const validUntil = await this.markSession(tx, user.id, sessionId, now);
-      await this.record(tx, user.id, SECOND_FACTOR_AUDIT.enrolled, { recoveryCodes: recoveryCodes.length });
+      await this.record(tx, user.id, { action: SECOND_FACTOR_ENROLLED, after: { recoveryCodes: recoveryCodes.length } });
       return { recoveryCodes, validUntil: validUntil.toISOString() };
     });
   }
@@ -109,12 +110,10 @@ export class SecondFactorService {
       }
       const recoveryCodesLeft = await tx.recoveryCode.count({ where: { userId: user.id, usedAt: null } });
       const validUntil = await this.markSession(tx, user.id, sessionId, now);
-      await this.record(
-        tx,
-        user.id,
-        method === 'totp' ? SECOND_FACTOR_AUDIT.verified : SECOND_FACTOR_AUDIT.recoveryUsed,
-        method === 'totp' ? {} : { recoveryCodesLeft },
-      );
+      await this.record(tx, user.id, {
+        action: method === 'totp' ? SECOND_FACTOR_VERIFIED : SECOND_FACTOR_RECOVERY_USED,
+        after: method === 'totp' ? {} : { recoveryCodesLeft },
+      });
       return { validUntil: validUntil.toISOString(), recoveryCodesLeft };
     });
   }
@@ -140,7 +139,7 @@ export class SecondFactorService {
       throw error;
     }
     if (result === null) {
-      await this.prisma.$transaction((tx) => this.record(tx, user.id, SECOND_FACTOR_AUDIT.failed, { method }));
+      await this.prisma.$transaction((tx) => this.record(tx, user.id, { action: SECOND_FACTOR_FAILED, after: { method } }));
       throw wrongCode();
     }
     this.attempts.succeed(attempt);
@@ -153,8 +152,8 @@ export class SecondFactorService {
     return tx.secondFactor.findUnique({ where: { userId } });
   }
 
-  private open(factor: { secretCiphertext: Uint8Array; secretIv: Uint8Array }): Buffer {
-    return openSecret(this.key, { ciphertext: Buffer.from(factor.secretCiphertext), iv: Buffer.from(factor.secretIv) });
+  private open(factor: { userId: string; secretCiphertext: Uint8Array; secretIv: Uint8Array }): Buffer {
+    return openSecret(this.key, { ciphertext: Buffer.from(factor.secretCiphertext), iv: Buffer.from(factor.secretIv) }, factor.userId);
   }
 
   /** This session only, if it is still the caller's and live: another session keeps asking. */
@@ -169,7 +168,7 @@ export class SecondFactorService {
     return validUntil;
   }
 
-  private record(tx: Prisma.TransactionClient, userId: string, action: string, after: Prisma.InputJsonObject): Promise<void> {
-    return this.audit.record(tx, { actorId: userId, action, subjectType: SECOND_FACTOR_SUBJECT, subjectId: userId, after });
+  private record(tx: Prisma.TransactionClient, userId: string, line: SecondFactorLine): Promise<void> {
+    return this.audit.record(tx, { actorId: userId, subjectType: SECOND_FACTOR_SUBJECT, subjectId: userId, ...line });
   }
 }

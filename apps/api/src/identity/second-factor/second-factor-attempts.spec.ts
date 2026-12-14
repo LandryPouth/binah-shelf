@@ -36,13 +36,6 @@ describe('SecondFactorAttempts: 5 wrong codes in 15 minutes per account, then 15
     expect(attempts.begin('u2', 1)).not.toBeNull();
   });
 
-  it('clear(account) lifts the lock (the reset script)', () => {
-    const attempts = new SecondFactorAttempts();
-    for (let i = 0; i < 5; i++) attempts.begin('u1', 0);
-    attempts.clear('u1');
-    expect(attempts.begin('u1', 1)).not.toBeNull();
-  });
-
   /** Five wrong codes from `at`: a lock, which lasts until `at + 15 min` (or 24 h for the third). */
   const lockAt = (attempts: SecondFactorAttempts, at: number) => {
     for (let i = 0; i < 5; i++) expect(attempts.begin('u1', at)).not.toBeNull();
