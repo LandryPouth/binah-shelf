@@ -86,3 +86,11 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file in one transaction (`psql -1`): it drops `ListingReport` and its enums and deletes the migration's `_prisma_migrations` row. Open reports are lost. Copies already removed stay removed (10-04).
+
+## Review findings
+
+### Round 1 — PASS (security / bypass), 0 P1
+- [ ] P3 apps/api/src/listings/listing-moderation.service.ts `remove()` — « Retirer » on a copy already REMOVED closes its reports with 200 but writes no journal line and drops the typed reason — fix: write one journal line for that closure (outcome REMOVED) with the reason, and test it
+- [ ] P3 spec.md criterion 6 — still says 403 while code and e2e give 404 (10-07 contract) — fix: amend the criterion with a dated update line
+- [ ] P3 admin-shops.controller/dto, admin-listings.controller/dto, listing-moderation.service.ts — ~500 lines of formatting-only churn hide the real `alongside` change — fix: revert the formatting-only hunks in a new commit, keep only the functional change
+- [x] Observation: `reportableCopy` accepts a PUBLISHED copy out of stock — decision (owner absent, recommendation taken): keep it, a buyer may report a misleading condition after receiving the book; recorded here.
