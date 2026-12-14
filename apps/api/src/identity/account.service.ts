@@ -232,7 +232,7 @@ export class AccountService {
   /**
    * Deletes the account by anonymising it, once the reader proved who they are (as for a
    * password change). Name and email replaced (the email is free for a new sign-up),
-   * password, social links and emailed links removed, `deletedAt` set and every session
+   * password, social links, emailed links and the second factor (story 10-07) removed, `deletedAt` set and every session
    * deleted (its refresh tokens with it; the guard and refresh refuse a missing session).
    * The row stays, so the orders and ledger rows of later epics keep pointing at it with
    * their own snapshots. The rows other modules keep per reader go through their
@@ -264,6 +264,9 @@ export class AccountService {
       await tx.socialAccount.deleteMany({ where: { userId: user.id } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id } });
       await tx.session.deleteMany({ where: { userId: user.id } });
+      // The admin's second factor (story 10-07, review 1): its sealed secret and recovery codes go too.
+      await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
+      await tx.secondFactor.deleteMany({ where: { userId: user.id } });
       // What other modules keep per reader (the shelf, …): removed in this same transaction.
       await this.deletionHooks.run(tx, user.id);
     });

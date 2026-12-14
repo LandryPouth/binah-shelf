@@ -122,7 +122,8 @@
       "removeCancel": "Garder",
       "removeConfirm": "Retirer",
       "removed": "Couverture retirée.",
-      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
+      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez.",
+      "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
     }
   },
   "nav": {
@@ -2615,7 +2616,8 @@
     "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
     "cancel": "Annuler",
     "removed": "Titre retiré.",
-    "failed": "Le titre n’a pas pu être retiré. Réessayez."
+    "failed": "Le titre n’a pas pu être retiré. Réessayez.",
+    "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
   },
   "requests": {
     "metaTitle": "On cherche : demander un livre",

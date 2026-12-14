@@ -38,7 +38,7 @@
 ## Human to-do
 
 - [ ] (before: deploy) Generate `SECOND_FACTOR_KEY` (`openssl rand -base64 32`), set it in the production API's environment, keep a copy in the password manager: the API refuses to start in production without it.
-- [ ] (after: deploy) Open `/admin` once, enrol the authenticator app, store the 10 recovery codes offline.
+- [ ] (after: deploy) Immediately after deploy, before announcing the site, open `/admin` once, enrol the authenticator app, store the 10 recovery codes offline (the first enrolment trusts whoever opens it first).
 
 ## Result
 
@@ -52,4 +52,5 @@
   - New session, 1440 px en, deep link `/en/admin/ideas`: « Code from your app », the code → « Ideas » page.
   - New session, 390 px fr: a recovery code → « Il vous reste 9 codes de secours » → « Continuer » → guichet; the same recovery code in another new session → « Code incorrect ». No console error.
   - Found and fixed: the English eyebrow and setup title said « Guichet » while the bar says « Desk ».
-- **Remaining risks:** a leftover `signed_in` hint whose renewal is refused shows the 404 client-side (status 200 in that one case); the attempt lock is in memory (one API process); anonymising an account keeps its `SecondFactor`/`RecoveryCode` rows (cascade only on a hard delete).
+- **Review 1 fixes:** /admin signed out is always a real 404 (the renewal moved to the 404 page, `AdminSessionRenewal`, at most once a minute); book-page title and cover removal tell the second factor asked (hint « ouvrez le guichet (/admin)… ») and a session gone apart, and a title counts as removed on a 404 only with `ALIAS_NOT_FOUND`; the third attempt lock in 24 h lasts 24 h; account deletion removes `SecondFactor` and `RecoveryCode`; `isAdminOnly` uses `every`.
+- **Remaining risks:** the attempt lock is in memory (one API process; a restart starts the count again); a flood of calls gets 429 on an admin route where an unknown route answers 404 (accepted, plan.md Decisions); first enrolment trusts whoever opens `/admin` first after deploy (to-do: right after deploy).

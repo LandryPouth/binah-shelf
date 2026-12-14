@@ -278,6 +278,14 @@ describe('the admin second factor (story 10-07)', () => {
     expect(sessions).toEqual([]);
   });
 
+  it('deleting the account removes its second factor and recovery codes (review 1)', async () => {
+    const who = await enrolled('deleted');
+    expect(await prisma.recoveryCode.count({ where: { userId: who.id } })).toBe(10);
+    await http().delete('/v1/me').set('Cookie', who.device.cookie).send({ confirmation: 'SUPPRIMER', current: PASS }).expect(204);
+    expect(await prisma.secondFactor.findUnique({ where: { userId: who.id } })).toBeNull();
+    expect(await prisma.recoveryCode.count({ where: { userId: who.id } })).toBe(0);
+  });
+
   it('an ADMIN who is also on /seller is never asked the second factor there', async () => {
     const who = await admin('seller-space');
     const res = await as(who.device).get('/v1/seller/ping');

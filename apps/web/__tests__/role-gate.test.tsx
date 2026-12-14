@@ -131,12 +131,11 @@ describe("the guichet hides behind the site's 404 and asks the second factor (st
     expect(SessionRefresh).not.toHaveBeenCalled();
   });
 
-  it("signed out with a session to renew: one quiet refresh whose refusal is the 404 (hidden), nothing of the guichet shown", async () => {
-    requireAdmin.mockResolvedValue({ kind: "refresh", next: "/admin/ideas" });
-    await renderAdmin();
-    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/admin/ideas", hidden: true }, undefined);
-    expect(screen.queryByText("page du guichet")).not.toBeInTheDocument();
-    expect(screen.queryByText("Guichet")).not.toBeInTheDocument();
+  it("signed out with a session to renew is hidden too: the 404 with its status, no quiet refresh in the layout (review 1)", async () => {
+    // requireAdmin answers `hidden` then (session.test.ts); the renewal lives in the site's 404 page.
+    requireAdmin.mockResolvedValue({ kind: "hidden" });
+    await expect(AdminLayout({ children: <p>page du guichet</p> })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(SessionRefresh).not.toHaveBeenCalled();
     expect(readUnreadIdeaCount).not.toHaveBeenCalled();
   });
 

@@ -56,6 +56,17 @@ export async function refusedByAdminGate(res: Response): Promise<boolean> {
 }
 
 /**
+ * What the guichet's gate refused, for an admin action outside the guichet (a book page, story 10-07
+ * review 1): `secondFactor` when the 12 hours are over (403 `SECOND_FACTOR_REQUIRED`: the admin opens the
+ * guichet to give a code), `signedOut` for the unknown route's 404 or a 401, null when the gate let it
+ * through and the route itself answered.
+ */
+export async function adminGateRefusal(res: Response): Promise<"secondFactor" | "signedOut" | null> {
+  if (res.status === 403) return (await errorCodeOf(res)) === "SECOND_FACTOR_REQUIRED" ? "secondFactor" : null;
+  return (await refusedByAdminGate(res)) ? "signedOut" : null;
+}
+
+/**
  * `fetch` for API calls that need the session: on a 401, one refresh, then the call once
  * more. The guichet's API says 404 `NOT_FOUND` where others say 401: the same refresh then.
  * A refused refresh returns the first answer: the caller sends the reader to sign in.

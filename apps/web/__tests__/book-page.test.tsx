@@ -890,6 +890,18 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/title-aliases/${id(901)}`, expect.objectContaining({ method: "DELETE" }));
     });
 
+    it("an admin past the second factor's 12 hours is told to open the guichet, never « Titre retiré » (story 10-07, review 1)", async () => {
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: "SECOND_FACTOR_REQUIRED", message: "…" } }), { status: 403, headers: { "content-type": "application/json" } }),
+      );
+      await renderPage({ ...book, otherTitles: titles.slice(0, 1) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
+      await userEvent.setup().click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Retirer ce titre" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
     it("no other title: no list", async () => {
       await renderPage(book);
       expect(screen.queryByRole("list", { name: "Autres titres du livre" })).toBeNull();

@@ -18,6 +18,8 @@ vi.mock("@/lib/session", () => ({
   requireRole: async () => ({ kind: "ok", user: admin }),
   // The second factor given (story 10-07): the desk itself.
   requireAdmin: async () => ({ kind: "allowed", user: admin }),
+  // The site's 404 asks whether to renew a guichet session (story 10-07, review 1).
+  adminSessionRenewable: async () => false,
 }));
 
 const { ReaderShell } = await import("@/components/shell/reader-shell");
@@ -38,7 +40,7 @@ const { default: NotFound } = await import("@/app/[locale]/not-found");
 describe("every page fills at least one screen", () => {
   it.each([
     ["reader", async () => <ReaderShell><p>page</p></ReaderShell>],
-    ["404", async () => <NotFound />],
+    ["404", async () => await NotFound()],
     ["seller", async () => <SellerShell><p>page</p></SellerShell>],
     ["admin", async () => AdminLayout({ children: <p>page</p> })],
     ["connexion", async () => ConnexionLayout({ children: <p>page</p> })],

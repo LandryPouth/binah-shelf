@@ -122,7 +122,8 @@
       "removeCancel": "Keep",
       "removeConfirm": "Remove",
       "removed": "Cover removed.",
-      "removeFailed": "The cover could not be removed. Try again."
+      "removeFailed": "The cover could not be removed. Try again.",
+      "secondFactor": "Open the desk (/admin) to enter your code, then try again."
     }
   },
   "nav": {
@@ -2615,7 +2616,8 @@
     "removeDescription": "This title will no longer be searched or shown, and nobody can create it again.",
     "cancel": "Cancel",
     "removed": "Title removed.",
-    "failed": "The title could not be removed. Try again."
+    "failed": "The title could not be removed. Try again.",
+    "secondFactor": "Open the desk (/admin) to enter your code, then try again."
   },
   "requests": {
     "metaTitle": "Wanted: ask for a book",

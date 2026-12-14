@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchWithSession, refreshSession, refusedByAdminGate, signOut } from "@/lib/session-client";
+import { removeCover } from "@/lib/edition-covers";
+import { adminGateRefusal, fetchWithSession, refreshSession, refusedByAdminGate, signOut } from "@/lib/session-client";
+import { removeTitleAlias } from "@/lib/title-aliases";
 
 const reply = (status: number) => new Response(status === 204 ? null : "{}", { status });
 const refusal = (status: number, code: string) => new Response(JSON.stringify({ error: { code, message: "…" } }), { status });
@@ -68,6 +70,36 @@ describe("browser session helpers", () => {
     const res = refusal(404, "NOT_FOUND");
     await refusedByAdminGate(res);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("NOT_FOUND");
+  });
+
+  it("an admin action outside the guichet tells the second factor asked from a session gone (story 10-07, review 1)", async () => {
+    expect(await adminGateRefusal(refusal(403, "SECOND_FACTOR_REQUIRED"))).toBe("secondFactor");
+    expect(await adminGateRefusal(refusal(404, "NOT_FOUND"))).toBe("signedOut");
+    expect(await adminGateRefusal(reply(401))).toBe("signedOut");
+    expect(await adminGateRefusal(refusal(404, "ALIAS_NOT_FOUND"))).toBeNull();
+    expect(await adminGateRefusal(refusal(403, "FORBIDDEN"))).toBeNull();
+    expect(await adminGateRefusal(reply(500))).toBeNull();
+  });
+
+  describe("« Retirer ce titre » and « Retirer cette couverture » under the guichet's gate (story 10-07, review 1)", () => {
+    /** The API's answer to the DELETE; the renewal finds nothing to renew (204), so the first answer comes back. */
+    const api = (answer: () => Response) =>
+      vi.fn<typeof fetch>(async (input) => (String(input).endsWith("/auth/renew") ? reply(204) : answer()));
+
+    it("a title already gone (404 ALIAS_NOT_FOUND) is removed; the gate's 404 never is", async () => {
+      expect(await removeTitleAlias("a1", api(() => reply(204)))).toEqual({ ok: true });
+      expect(await removeTitleAlias("a1", api(() => refusal(404, "ALIAS_NOT_FOUND")))).toEqual({ ok: true });
+      expect(await removeTitleAlias("a1", api(() => refusal(404, "NOT_FOUND")))).toEqual({ ok: false, error: "signedOut" });
+      expect(await removeTitleAlias("a1", api(() => refusal(403, "SECOND_FACTOR_REQUIRED")))).toEqual({ ok: false, error: "secondFactor" });
+      expect(await removeTitleAlias("a1", api(() => reply(500)))).toEqual({ ok: false, error: "failed" });
+    });
+
+    it("the cover's removal says the same", async () => {
+      expect(await removeCover("e1", api(() => reply(204)))).toEqual({ ok: true });
+      expect(await removeCover("e1", api(() => refusal(404, "NOT_FOUND")))).toEqual({ ok: false, error: "signedOut" });
+      expect(await removeCover("e1", api(() => refusal(403, "SECOND_FACTOR_REQUIRED")))).toEqual({ ok: false, error: "secondFactor" });
+      expect(await removeCover("e1", api(() => refusal(404, "EDITION_NOT_FOUND")))).toEqual({ ok: false, error: "failed" });
+    });
   });
 
   it("calls of one tab share one refresh", async () => {

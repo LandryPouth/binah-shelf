@@ -19,7 +19,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 ### `/admin` is a 404 for everyone else
 
 - Web: under `/admin` (every page), a visitor signed out, a signed-in non-ADMIN, and an ADMIN with an unconfirmed address get Next's `notFound()`: the site's 404 page with its 404 status. No refresh, no `/login?next=/admin`, no « réservé » state for the admin space. (`/seller` keeps today's behaviour.)
-- Signed out is a 404 too: the owner signs in from the ordinary modal first, then types or follows `/admin`. The account menu shows « Guichet » only to an ADMIN.
+- Signed out is a 404 too: the owner signs in from the ordinary modal first, then types or follows `/admin`. [~] The account menu shows « Guichet » only to an ADMIN: not built, out of scope (no account menu lists the spaces today, so no one can see one; the owner types `/admin`; plan.md, Decisions).
 - API: every `@Roles('ADMIN')`-only route answers **404 `NOT_FOUND`** (the generic body of an unknown route) to anyone who is not an ADMIN with a confirmed address, signed out included. Routes open to other roles too keep 401/403. OpenAPI documents 404 instead of 401/403 on admin-only routes.
 
 ### The second factor (TOTP)
@@ -68,7 +68,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 ## Human to-do
 
 - [ ] (before: deploy) Generate `SECOND_FACTOR_KEY` (`openssl rand -base64 32`) and set it in the production API's environment; keep a copy in the password manager.
-- [ ] (before: deploy) After deploy, open `/admin` once, enrol the authenticator app and store the recovery codes offline.
+- [ ] (after: deploy) Immediately after deploy, before announcing the site, open `/admin` once, enrol the authenticator app and store the recovery codes offline (the first enrolment trusts whoever opens it first).
 
 ## Out of Scope (in the Trello « 💡 Idées » list)
 

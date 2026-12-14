@@ -100,8 +100,11 @@ export class RolesGuard implements CanActivate {
  */
 export const ROLE_GUARDS = [AuthenticationGuard, RolesGuard] as const;
 
-/** `@Roles('ADMIN')` and nothing else: the guichet's routes (story 10-07). */
-export const isAdminOnly = (roles: readonly UserRole[]): boolean => roles.length === 1 && roles[0] === 'ADMIN';
+/**
+ * `@Roles('ADMIN')` and nothing else: the guichet's routes (story 10-07). `@Roles('ADMIN', 'ADMIN')`
+ * is the same route, so it is hidden and asks the second factor too (review 1).
+ */
+export const isAdminOnly = (roles: readonly UserRole[]): boolean => roles.length > 0 && roles.every((role) => role === 'ADMIN');
 
 /**
  * Sign-in for the guichet (story 10-07): signed out, a bad or expired token, or a signed-out

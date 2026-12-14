@@ -12,7 +12,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminNavLinks } from "@/components/admin/admin-nav-links";
 import { SecondFactorGate } from "@/components/admin/second-factor-gate";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { pageFrame, screenColumn } from "@/components/shell/reader-shell";
 import { ShellNotices } from "@/components/shell/shell-notices";
@@ -35,8 +34,8 @@ export const metadata: Metadata = NOINDEX_METADATA;
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const access = await requireAdmin(routes.admin);
+  // Signed out, session hint or not: the 404 with its status, whose page renews an admin once (review 1).
   if (access.kind === "hidden") notFound();
-  if (access.kind === "refresh") return <SessionRefresh next={access.next} hidden />;
   const { user } = access;
   if (access.kind === "secondFactor")
     return (

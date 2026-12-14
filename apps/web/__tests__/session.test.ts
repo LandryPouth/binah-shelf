@@ -13,7 +13,7 @@ const redirect = vi.fn((to: string) => {
 });
 vi.mock("next/navigation", () => ({ redirect }));
 
-const { getSessionUser, requireSession, requireRole, requireAdmin, canRefreshSession } = await import("@/lib/session");
+const { getSessionUser, requireSession, requireRole, requireAdmin, canRefreshSession, adminSessionRenewable } = await import("@/lib/session");
 
 describe("getSessionUser", () => {
   beforeEach(() => {
@@ -166,11 +166,31 @@ describe("the guichet (requireAdmin, story 10-07)", () => {
     expect(GET).not.toHaveBeenCalled();
   });
 
-  it("signed out with the session hint: one refresh back to the page asked", async () => {
+  it("signed out with the session hint is hidden too: the 404 keeps its status, the site's 404 page renews (review 1)", async () => {
     jar.set("signed_in", "1");
     requestHeaders.set("x-binah-path", "/en/admin/ideas");
-    expect(await requireAdmin("/admin")).toEqual({ kind: "refresh", next: "/en/admin/ideas" });
+    expect(await requireAdmin("/admin")).toEqual({ kind: "hidden" });
     expect(redirect).not.toHaveBeenCalled();
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("the 404 page renews only on the guichet, signed out, with the hint (adminSessionRenewable)", async () => {
+    requestHeaders.set("x-binah-path", "/en/admin/ideas");
+    expect(await adminSessionRenewable()).toBe(false);
+    jar.set("signed_in", "1");
+    expect(await adminSessionRenewable()).toBe(true);
+    requestHeaders.set("x-binah-path", "/admin");
+    expect(await adminSessionRenewable()).toBe(true);
+    for (const elsewhere of ["/unknown", "/administration", "/fr/seller/admin", "/fr/admins"]) {
+      requestHeaders.set("x-binah-path", elsewhere);
+      expect(await adminSessionRenewable()).toBe(false);
+    }
+    expect(GET).not.toHaveBeenCalled();
+    // Signed in (a reader on /admin): the 404 is final, nothing to renew.
+    requestHeaders.set("x-binah-path", "/admin");
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce(me("READER"));
+    expect(await adminSessionRenewable()).toBe(false);
   });
 
   it("a reader, a seller and an admin whose address is not confirmed are hidden; the second factor is not asked", async () => {

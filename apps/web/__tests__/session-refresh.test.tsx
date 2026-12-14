@@ -1,13 +1,10 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { Component, use, useState, useTransition } from "react";
+import { use, useState, useTransition } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
 const router = { refresh: vi.fn(), replace: vi.fn() };
-const notFound = vi.fn(() => {
-  throw new Error("NEXT_NOT_FOUND");
-});
-vi.mock("next/navigation", () => ({ useRouter: () => router, notFound: () => notFound() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const refreshSession = vi.fn<() => Promise<boolean>>();
 vi.mock("@/lib/session-client", () => ({ refreshSession: () => refreshSession() }));
 
@@ -119,50 +116,5 @@ describe("SessionRefresh (an expired access token on a page load)", () => {
     expect(container).toBeEmptyDOMElement();
     await waitFor(() => expect(refreshSession).toHaveBeenCalled());
     expect(router.replace).not.toHaveBeenCalled();
-  });
-});
-
-describe("SessionRefresh on the guichet (hidden, story 10-07)", () => {
-  beforeEach(() => {
-    router.refresh.mockReset();
-    router.replace.mockReset();
-    refreshSession.mockReset();
-    notFound.mockClear();
-  });
-
-  it("renewed: the guichet's layout asks again; nothing shown meanwhile, never a word about a session", async () => {
-    refreshSession.mockResolvedValue(true);
-    function AdminLayout() {
-      const [signedIn, setSignedIn] = useState(false);
-      router.refresh.mockImplementation(() => setSignedIn(true));
-      return signedIn ? <p>Guichet</p> : <SessionRefresh next="/admin" hidden />;
-    }
-    const { container } = renderWithIntl(<AdminLayout />);
-    expect(container).toBeEmptyDOMElement();
-    await waitFor(() => expect(screen.getByText("Guichet")).toBeInTheDocument());
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(notFound).not.toHaveBeenCalled();
-  });
-
-  it("refused: the site's 404, never /login?next=/admin", async () => {
-    refreshSession.mockResolvedValue(false);
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    class Boundary extends Component<{ children: React.ReactNode }, { failed: string | null }> {
-      state = { failed: null as string | null };
-      static getDerivedStateFromError(error: Error) {
-        return { failed: error.message };
-      }
-      render() {
-        return this.state.failed ? <p>{this.state.failed}</p> : this.props.children;
-      }
-    }
-    renderWithIntl(
-      <Boundary>
-        <SessionRefresh next="/admin" hidden />
-      </Boundary>,
-    );
-    await waitFor(() => expect(screen.getByText("NEXT_NOT_FOUND")).toBeInTheDocument());
-    expect(router.replace).not.toHaveBeenCalled();
-    spy.mockRestore();
   });
 });

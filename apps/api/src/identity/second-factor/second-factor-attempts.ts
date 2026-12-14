@@ -2,6 +2,12 @@
 export const SECOND_FACTOR_ATTEMPT_LIMIT = 5;
 export const SECOND_FACTOR_WINDOW_MS = 15 * 60_000;
 export const SECOND_FACTOR_LOCK_MS = 15 * 60_000;
+/**
+ * The third lock within 24 hours lasts 24 hours (review 1): a stolen password then buys about 20 guesses a
+ * day instead of about 480. A right code clears the count: the owner is back.
+ */
+export const SECOND_FACTOR_LOCKS_BEFORE_LONG_LOCK = 3;
+export const SECOND_FACTOR_LONG_LOCK_MS = 24 * 60 * 60_000;
 const MAX_KEYS = 10_000;
 
 export interface SecondFactorAttempt {
@@ -12,10 +18,11 @@ export interface SecondFactorAttempt {
 /**
  * Wrong second-factor codes per account, as `login-failures.ts`: an attempt is counted when it
  * starts (parallel requests cannot all slip past) and forgiven when it succeeds. The attempt
- * reaching the limit locks the account for 15 minutes from then. In memory: one API instance.
+ * reaching the limit locks the account for 15 minutes from then, and the third lock within 24 hours
+ * for 24 hours. In memory: one API instance, so a restart starts the count again (plan.md, Decisions).
  */
 export class SecondFactorAttempts {
-  private readonly accounts = new Map<string, { failures: number[]; lockedUntil: number }>();
+  private readonly accounts = new Map<string, { failures: number[]; locks: number[]; lockedUntil: number }>();
 
   constructor(
     private readonly limit = SECOND_FACTOR_ATTEMPT_LIMIT,
@@ -28,7 +35,11 @@ export class SecondFactorAttempts {
     const account = this.current(key, now);
     if (account.lockedUntil > now) return null;
     account.failures.push(now);
-    if (account.failures.length >= this.limit) account.lockedUntil = now + this.lockMs;
+    if (account.failures.length >= this.limit) {
+      account.locks.push(now);
+      const long = account.locks.length >= SECOND_FACTOR_LOCKS_BEFORE_LONG_LOCK;
+      account.lockedUntil = now + (long ? SECOND_FACTOR_LONG_LOCK_MS : this.lockMs);
+    }
     return { key, at: now };
   }
 
@@ -38,6 +49,8 @@ export class SecondFactorAttempts {
     const index = account.failures.lastIndexOf(attempt.at);
     if (index < 0) return;
     account.failures.splice(index, 1);
+    // The right code: the owner is back, so neither this attempt's lock nor the earlier ones count.
+    account.locks = [];
     if (account.failures.length < this.limit) account.lockedUntil = 0;
   }
 
@@ -49,16 +62,22 @@ export class SecondFactorAttempts {
     let account = this.accounts.get(key);
     if (!account) {
       if (this.accounts.size >= MAX_KEYS) this.prune(now);
-      account = { failures: [], lockedUntil: 0 };
+      account = { failures: [], locks: [], lockedUntil: 0 };
       this.accounts.set(key, account);
     }
     account.failures = account.failures.filter((at) => at > now - this.windowMs);
+    account.locks = account.locks.filter((at) => at > now - SECOND_FACTOR_LONG_LOCK_MS);
     return account;
   }
 
   private prune(now: number): void {
     for (const [key, account] of this.accounts)
-      if (account.lockedUntil <= now && account.failures.every((at) => at <= now - this.windowMs)) this.accounts.delete(key);
+      if (
+        account.lockedUntil <= now &&
+        account.failures.every((at) => at <= now - this.windowMs) &&
+        account.locks.every((at) => at <= now - SECOND_FACTOR_LONG_LOCK_MS)
+      )
+        this.accounts.delete(key);
     for (const key of this.accounts.keys()) {
       if (this.accounts.size < MAX_KEYS) break;
       this.accounts.delete(key);
