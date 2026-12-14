@@ -20,7 +20,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story` (2026-12-14 16:22, typecheck, test, lint, lint:deps all ok on `binah_s1508_test`; coverage: evidence only, no lcov report)
 
 ## Acceptance Traceability
 
