@@ -237,6 +237,8 @@ export async function saveDraft(id: string, body: Record<string, unknown>, revis
   if (res.status === 404) return { ok: false, stop: "gone" };
   if (res.status === 429) return { ok: false, failed: "RATE_LIMITED" };
   const error = await failureOf(res);
+  // A suspended shop (story 10-03): every save would be refused again, so none is sent any more.
+  if (res.status === 403) return { ok: false, stop: "refused" };
   if (error.code === "DRAFT_CHANGED") {
     const draft = (error.details as { draft?: ListingDraft } | undefined)?.draft;
     if (draft) return { ok: false, conflict: draft, revision: draft.revision };

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DraftSaver, type SaveOutcome, type SaveState } from "@/lib/draft-autosave";
+import { saveDraft } from "@/lib/listing-drafts";
 
 type Patch = Record<string, string>;
 type Draft = { revision: number; values: Patch };
@@ -143,6 +144,21 @@ describe("the studio's autosave (story 15-06)", () => {
     await saver.flush();
     saver.change({ title: "B" });
     await vi.advanceTimersByTimeAsync(800);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("integration with 10-03: a suspended shop's save (403 SHOP_NOT_APPROVED) stops the saves, never sent again by typing, « Réessayer » or the network", async () => {
+    const refused = vi.fn(async () => new Response(JSON.stringify({ error: { code: "SHOP_NOT_APPROVED", message: "Votre boutique est suspendue" } }), { status: 403, headers: { "content-type": "application/json" } }));
+    const outcome = await saveDraft("d1", { copy: { priceXaf: 2600 } }, 3, false, refused as unknown as typeof fetch);
+    expect(outcome).toEqual({ ok: false, stop: "refused" });
+    expect(refused).toHaveBeenCalledTimes(1);
+
+    const { saver, sent } = saverWith([() => ({ ok: false, stop: "refused" })]);
+    saver.change({ title: "A" });
+    await saver.flush();
+    saver.change({ title: "B" });
+    await vi.advanceTimersByTimeAsync(800);
+    await saver.retry();
     expect(sent).toHaveLength(1);
   });
 

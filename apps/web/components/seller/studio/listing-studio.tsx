@@ -141,6 +141,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
           if (reason === "signedOut") router.refresh();
+          else if (reason === "refused") setFormError(tAll("errors.SHOP_NOT_APPROVED"));
           else setFormError(t("errors.gone"));
         },
       }),

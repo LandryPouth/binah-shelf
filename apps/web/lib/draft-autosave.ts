@@ -19,8 +19,14 @@ export type SaveOutcome<D> =
   | { ok: false; offline: true }
   /** Refused or failed (429, 5xx, a field the draft cannot store…): kept for « Réessayer ». */
   | { ok: false; failed: string }
-  /** The session ended, or the draft is gone: nothing more to send. */
-  | { ok: false; stop: "signedOut" | "gone" };
+  /**
+   * The session ended, the draft is gone, or the shop may not write it (403: suspended, story 10-03):
+   * nothing more to send, since no retry can succeed.
+   */
+  | { ok: false; stop: StopReason };
+
+/** Why the saves stopped for good. */
+export type StopReason = "signedOut" | "gone" | "refused";
 
 export type DraftSaverOptions<P, D> = {
   revision: number;
@@ -40,7 +46,7 @@ export type DraftSaverOptions<P, D> = {
    */
   onRefresh?: (draft: D, unsent: P) => void;
   onFailed?: (reason: string) => void;
-  onStop?: (reason: "signedOut" | "gone") => void;
+  onStop?: (reason: StopReason) => void;
   delay?: number;
 };
 
