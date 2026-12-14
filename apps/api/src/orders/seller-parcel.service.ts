@@ -167,14 +167,17 @@ export class SellerParcelService {
           select: { createdAt: true },
         })
       ).map((attempt) => attempt.createdAt);
-      const gate = handoverGate(order.handoverCodeLocks, wrong);
+      // Every wrong code of this generation, at any pace (review 1, P1): the drip that keeps 4 in each
+      // window never makes a lock, so the total bounds the guessing.
+      const wrongTotal = await tx.handoverCodeAttempt.count({ where: { orderId: order.id, generation, ok: false } });
+      const gate = handoverGate(order.handoverCodeLocks, wrong, wrongTotal);
       if (gate.state === 'blocked') return { refused: codeBlocked() };
       if (gate.state === 'locked') return { refused: codeLocked(gate.until) };
 
       const ok = matches();
       await tx.handoverCodeAttempt.create({ data: { orderId: order.id, actorId: ownerId, ok, generation, createdAt: now } });
       if (!ok) {
-        const outcome = afterWrongCode(order.handoverCodeLocks, wrong, now);
+        const outcome = afterWrongCode(order.handoverCodeLocks, wrong, wrongTotal, now);
         if (outcome.locks !== order.handoverCodeLocks) await tx.order.update({ where: { id: order.id }, data: { handoverCodeLocks: outcome.locks } });
         if (outcome.refusal === 'wrong') return { refused: wrongCode(outcome.triesLeft) };
         return { refused: outcome.refusal === 'locked' ? codeLocked(outcome.until) : codeBlocked() };

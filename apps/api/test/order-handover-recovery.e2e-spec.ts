@@ -215,6 +215,29 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     expect(await statusOf(order.id)).toBe('HANDED_OVER');
   });
 
+  it('the drip: 4 wrong codes per window never lock, but the 15th wrong code of the code blocks it, the right code too (review 1, P1)', async () => {
+    const { owner, order, code } = await readyOrder('drip');
+    /** Four wrong codes, then the window is waited out: never a 5th in one window, so never a lock. */
+    async function dripOnce(round: number, count = 4) {
+      const answers: number[] = [];
+      for (let i = 1; i <= count; i += 1) answers.push((await handOver(owner.cookie, order.ref, wrongAvoiding(code, [code], round * 10 + i))).status);
+      await prisma.handoverCodeAttempt.updateMany({ where: { orderId: order.id, ok: false }, data: { createdAt: new Date(Date.now() - 15 * 60_000 - 1000) } });
+      return answers;
+    }
+    for (let round = 1; round <= 3; round += 1) expect(await dripOnce(round)).toEqual([422, 422, 422, 422]);
+    // 12 wrong codes and not one lock; the 13th and 14th are still plain wrong codes, the 15th blocks.
+    expect(await dripOnce(4, 3)).toEqual([422, 422, 423]);
+    expect(await prisma.handoverCodeAttempt.count({ where: { orderId: order.id, ok: false } })).toBe(15);
+    const blocked = await handOver(owner.cookie, order.ref, code).expect(423);
+    expect(blocked.body.error.code).toBe('HANDOVER_CODE_BLOCKED');
+    expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
+    expect((await parcel(owner.cookie, order.ref).expect(200)).body.handoverBlocked).toBe(true);
+    expect((await readerOrder(order.reader.cookie, order.ref).expect(200)).body.handoverBlocked).toBe(true);
+    // A new code starts a new count.
+    const fresh = (await renew(order.reader.cookie, order.ref).expect(200)).body.handoverCode as string;
+    await handOver(owner.cookie, order.ref, fresh).expect(200);
+  });
+
   it('a renewal clears the current lock: the old generation’s wrong codes no longer count', async () => {
     const { owner, order, code } = await readyOrder('unlock');
     for (let step = 1; step <= 5; step += 1) await handOver(owner.cookie, order.ref, wrongOf(code, step));
