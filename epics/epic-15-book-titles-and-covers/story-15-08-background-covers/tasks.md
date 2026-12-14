@@ -51,5 +51,17 @@ Story 15-01 assertions changed because 15-08 moves the fetch out of the request 
 ## Human to-do
 
 - None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
+- [ ] (before: later) Drop the private dev database `binah_s1508_dev` (a copy of `binah` made for the browser check; a hook refuses `DROP DATABASE` to agents).
+- [ ] (before: later) Delete the Cloudinary dev asset `binah-shelf/covers/9781544512273` and its listing in `binah_s1508_dev` (published during the browser check), if not wanted.
+- [ ] (before: later) The test sellers `test.seller.1508a@binah.local` / `test.seller.1508b@binah.local` and their shops `couverture-a` / `couverture-b` live only in `binah_s1508_dev`: they go with it.
 
 ## Result
+
+- Tests (targeted, during the run): API e2e edition-covers 18 + migration 1; related e2e isbn-facts, drafts, per-account-limits, cron-lock (60); API units src/listings + src/common (689); web listing-photos + listing-studio (74), edition-cover-polling (6). Full verify: see Validation.
+- Browser check (cdt, `binah-heavy binah-serve`, private DB `binah_s1508_dev`, real Open Library + Cloudinary dev):
+  - 1440 px fr, seller A, ISBN 9781544512273: Photos step shows the PENDING box (skeleton, « Recherche de la couverture… Vous pouvez continuer. », box ticked), then the held cover through `/api/.../cover/preview` within one poll; book facts filled. Published with a price: `EditionCover` FOUND (333×500, Cloudinary `binah-shelf/covers/9781544512273`), candidate FOUND with its bytes dropped.
+  - 390 px en, seller B, same ISBN: the catalogue Cloudinary cover shows at once in Photos, no source call; `/en/search?q=hurt` card shows the same Cloudinary cover.
+  - 390 px en, ISBN 9780141439518: PENDING box with « Looking for the cover… You can carry on. ». Open Library answered a network error twice (retry 2 min later, then FAILED → UNKNOWN), as criterion 4 wants.
+  - Found and fixed during the check: the skeleton was invisible (same `bg-mist` as its box → `bg-line`); one poll hit a dev proxy `socket hang up`, and the hook turned that into UNKNOWN and stopped polling — a failed poll now keeps PENDING and asks again (new test), and `/cover/state` answers `Cache-Control: no-store` (e2e asserts it).
+  - Console: not read (the `cdt` call timed out on the last page); the API and web logs show no error besides the proxy hang-up above. Servers stopped (`done`), tab closed.
+

@@ -78,6 +78,8 @@ export class SellerEditionsController {
 
   @Get('cover/state')
   @PerUserLimit('perUserCoverState')
+  // Polled: always the current state, never a cached one.
+  @Header('Cache-Control', 'no-store')
   @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-13 with a valid check digit' })
   @ApiOkResponse({
     type: EditionCoverDto,

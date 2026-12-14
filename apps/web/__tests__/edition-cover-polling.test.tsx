@@ -22,7 +22,8 @@ beforeEach(() => {
     const url = input as string;
     if (url.startsWith("/api/v1/seller/editions/cover/state?")) {
       states.push(url);
-      return Response.json(stateAnswers.length > 1 ? stateAnswers.shift() : stateAnswers[0]);
+      const answer = stateAnswers.length > 1 ? stateAnswers.shift() : stateAnswers[0];
+      return answer === "error" ? new Response("socket hang up", { status: 500 }) : Response.json(answer);
     }
     if (url.startsWith("/api/v1/seller/editions/cover?")) {
       lookups.push(url);
@@ -83,6 +84,17 @@ describe("useEditionCover while the cover is fetched (story 15-08)", () => {
     expect(asked).toBeLessThanOrEqual(COVER_POLL_MS.for / COVER_POLL_MS.closed);
     await wait(COVER_POLL_MS.for);
     expect(states).toHaveLength(asked);
+  });
+
+  it("a poll that fails (a proxy error) keeps PENDING and asks again at the next turn", async () => {
+    stateAnswers = ["error", { status: "FOUND", url: null, previewUrl: PREVIEW }];
+    const { result } = renderHook(() => useEditionCover(ISBN, true));
+    await wait(0);
+    await wait(COVER_POLL_MS.open);
+    expect(states).toHaveLength(1);
+    expect(result.current).toMatchObject({ status: "PENDING" });
+    await wait(COVER_POLL_MS.open);
+    expect(result.current).toEqual({ status: "FOUND", url: null, previewUrl: PREVIEW });
   });
 
   it("the fetch failed twice meanwhile: UNKNOWN with « Réessayer », which looks it up again (and queues it)", async () => {

@@ -271,7 +271,10 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     const found = { status: 'FOUND', url: null, previewUrl: previewOf(isbn) };
     expect((await ask(me, isbn).expect(200)).body).toEqual(found);
     expect(JSON.stringify(found)).not.toContain('archive.org');
-    expect((await state(me, isbn).expect(200)).body).toEqual(found);
+    const polled = await state(me, isbn).expect(200);
+    expect(polled.body).toEqual(found);
+    // Polled: never served from a cache, or the studio would see an old PENDING (browser check).
+    expect(polled.headers['cache-control']).toBe('no-store');
     expect(source.asked.filter((one) => one === isbn)).toHaveLength(1);
   });
 

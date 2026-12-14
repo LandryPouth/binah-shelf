@@ -46,8 +46,9 @@ export function useEditionCover(isbn13: string | null, open = false): (CoverLook
           return;
         }
         void coverState(isbn13).then((lookup) => {
-          // Still PENDING: a new object all the same, so this effect runs again for the next turn.
-          if (current) setAnswer({ isbn: isbn13, lookup, since });
+          // Still PENDING, or not asked this turn (a network blip): a new object all the same, so
+          // this effect runs again for the next turn.
+          if (current) setAnswer({ isbn: isbn13, lookup: lookup ?? { status: "PENDING", url: null, previewUrl: null }, since });
         });
       },
       Math.max(0, Math.min(left, open ? COVER_POLL_MS.open : COVER_POLL_MS.closed)),
@@ -93,7 +94,7 @@ export function EditionCover({
   if (lookup?.status === "LOADING")
     return (
       <div data-slot="edition-cover" aria-busy="true" className="mt-4 flex items-center gap-4 rounded-tile bg-mist p-3.5">
-        <Skeleton className="aspect-[2/3] w-20 rounded-check" />
+        <Skeleton className="aspect-[2/3] w-20 rounded-check bg-line" />
         <p className="text-[14px] text-muted">{t("looking")}</p>
       </div>
     );
@@ -116,7 +117,7 @@ export function EditionCover({
         // oxlint-disable-next-line nextjs/no-img-element
         <img src={image} alt={t("alt")} className="aspect-[2/3] w-20 rounded-check object-cover ring-1 ring-line-strong" />
       ) : (
-        <Skeleton aria-hidden="true" className="aspect-[2/3] w-20 shrink-0 rounded-check" />
+        <Skeleton aria-hidden="true" className="aspect-[2/3] w-20 shrink-0 rounded-check bg-line" />
       )}
       <div className="min-w-0">
         <p className="font-sans text-[15px] font-semibold text-ink">{t("title")}</p>

@@ -15,23 +15,28 @@ export type CoverLookup = { status: "LOADING" } | { status: "LATER" } | EditionC
 
 const UNKNOWN: EditionCover = { status: "UNKNOWN", url: null, previewUrl: null };
 
-async function askCover(path: string, isbn: string, send: typeof fetch): Promise<EditionCover> {
+/** The API's answer, or null when it could not be asked (offline, a proxy error, a 5xx); 400: NONE. */
+async function askCover(path: string, isbn: string, send: typeof fetch): Promise<EditionCover | null> {
   try {
     const res = await fetchWithSession(`/api/v1/seller/editions/${path}?isbn=${encodeURIComponent(isbn)}`, { credentials: "same-origin" }, send);
-    if (!res.ok) return res.status === 400 ? { ...UNKNOWN, status: "NONE" } : UNKNOWN;
+    if (res.status === 400) return { ...UNKNOWN, status: "NONE" };
+    if (!res.ok) return null;
     return (await res.json()) as EditionCover;
   } catch {
-    return UNKNOWN;
+    return null;
   }
 }
 
 /** The edition's cover for the ISBN `isbn` (`GET /v1/seller/editions/cover`, which may queue a fetch); any failure: UNKNOWN. */
-export function lookUpCover(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
-  return askCover("cover", isbn, send);
+export async function lookUpCover(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
+  return (await askCover("cover", isbn, send)) ?? UNKNOWN;
 }
 
-/** Where a cover being fetched stands (`GET /v1/seller/editions/cover/state`, never queues); any failure: UNKNOWN. */
-export function coverState(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
+/**
+ * Where a cover being fetched stands (`GET /v1/seller/editions/cover/state`, never queues); null
+ * when it could not be asked, so a passing network failure never ends the polling (story 15-08).
+ */
+export function coverState(isbn: string, send: typeof fetch = fetch): Promise<EditionCover | null> {
   return askCover("cover/state", isbn, send);
 }
 
