@@ -1,6 +1,6 @@
 # Tasks — Story 15-07
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -51,8 +51,13 @@
 
 **What changed.** ISBN first in the studio: a lookup (catalogue, then a cache by ISBN, then Open Library through the shared reader, 8 s deadline) fills and locks the facts. The server locks them again on the draft publish, create and update (409 `ISBN_OTHER_BOOK`). « Signaler une erreur » and the guichet's « Fiche à corriger » (correct with a journaled reason, or dismiss). Owner's rule of 13/12: the catalogue is written at publish only; a lookup or a draft creates no edition.
 
+**Review rounds 2 and 3 (fixed, see plan.md).**
+- Round 2: each account's share of Open Library (10 requests a minute, counted as sent, covers included); a write stopped by the caller's own share is 429 `RATE_LIMITED`; the automatic check of a `SELLER` edition (« Vérification automatique ») on the process's budget only, never failing the lookup; the ISBN's facts lock as an advisory lock (publish shared, correction exclusive); a draft saved meanwhile with another ISBN is 409 `DRAFT_CHANGED`.
+- Round 3: a title typed first that is another book's settles (no endless skeleton), titles folded like the server; « Publier » answered `DRAFT_CHANGED` shows the draft as it now is; the automatic check runs after the answer, with a 15 min per-ISBN back-off after UNKNOWN; criteria 6, 8 and 14 amended (about 2 new books a minute per seller, facts and cover together, proved in the covers e2e); the edge cases tested.
+
 **Validation.**
-- `heavy ai-flow verify --story` green on the fourth run (evidence `.coding-flow/runs/2026-12-13T23-45-39-325Z-verify.json`). Coverage: evidence (no lcov emitted).
+- Closing verify after review round 3: `heavy ai-flow verify --story` green, one run (typecheck, test 1,121 s, lint, lint:deps; evidence `.coding-flow/runs/2026-12-14T05-11-37-890Z-verify.json`). Coverage: evidence (no lcov emitted).
+- Earlier: `heavy ai-flow verify --story` green on the fourth run before review (evidence `.coding-flow/runs/2026-12-13T23-45-39-325Z-verify.json`).
 - Run 1: `no-reference-moderation` checked `BookEdition`'s exact columns; 15-07's two provenance columns added, as 15-05 did.
 - Run 2: a hard-coded « ISBN » in two guichet components; moved to the messages.
 - Run 3: `shops.e2e-spec` « two drafts at once » (a 03-01 race this story does not touch) failed under load. It passed alone twice and in run 4.
@@ -74,8 +79,12 @@
 - No console errors.
 - Found and fixed: the 15-06 line « Tout reste modifiable » showed next to a lock (now hidden, with a test).
 
+**Browser check after review round 3 (not done: tooling).** The case « a title typed first, then an ISBN found with another title » at 390 px, on `binah18_browser` (servers up through `binah-heavy binah-serve`, a scratch password on an existing seller in the copy only, no account created). Neither agents' browser (Chromium, then Chrome) opened its DevTools port 9222, even from Windows. Chrome on the Android emulator did not answer either (port 9333). Emulator stopped, servers stopped. The case is proved by the two studio Vitest tests of round 3 (another title: no skeleton, nothing locked; the same title with a straight apostrophe: filled and locked).
+
 **Remaining risks.**
 - `POST /v1/seller/listings` with `publish:false` (not used by the studio) still creates an edition, as 04-07 does, with the lock applied.
 - The live Open Library is too slow for the 8 s deadline from here (15-08).
 - `shops.e2e-spec` is flaky under load.
+- The round-3 mismatch case was not seen in a browser (above).
+- The automatic check's back-off lives in the process's memory: a restart asks again once (within the budget).
 
