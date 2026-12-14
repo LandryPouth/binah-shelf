@@ -15,7 +15,8 @@ import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { bookHref } from "@/lib/search";
 import { storeHref } from "@/lib/stores";
-import { TastesButton, TastesProvider, tasteChip } from "./tastes-dialog";
+import { tasteChip } from "./taste-chip";
+import { TastesButton, TastesProvider } from "./tastes-dialog";
 
 type Tiles = Home["tiles"];
 
@@ -39,7 +40,7 @@ export function ConnectedHome({ home }: { home: Home }) {
     <TastesProvider tastes={home.tastes}>
       <div data-slot="connected-home" className="pb-16 desktop:pb-24">
         <Hello home={home} />
-        <BentoGrid className="max-desktop:auto-rows-[minmax(140px,auto)]">
+        <BentoGrid className="auto-rows-[minmax(140px,auto)] desktop:auto-rows-[minmax(168px,auto)]">
           <PicksTile home={home} />
           {tiles}
           {home.similar ? <SimilarTile similar={home.similar} /> : null}
@@ -203,8 +204,8 @@ function OnItsWayTile({ order }: { order: NonNullable<Tiles["onItsWay"]> }) {
       </span>
       <span className={foot}>
         <span className="min-w-0 text-sky">
-          <span className="block truncate">{t("meta", { shop: order.storeName, mode: tOrders(`modes.${order.mode}`) })}</span>
-          {when ? <span className="block truncate">{when}</span> : null}
+          <span className="block desktop:truncate">{t("meta", { shop: order.storeName, mode: tOrders(`modes.${order.mode}`) })}</span>
+          {when ? <span className="block desktop:truncate">{when}</span> : null}
         </span>
         <span className={arrow}>{t("action")}</span>
       </span>

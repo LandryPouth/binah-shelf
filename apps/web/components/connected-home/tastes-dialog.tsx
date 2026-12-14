@@ -9,9 +9,9 @@ import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { saveTastes, TASTES, type TastesError } from "@/lib/connected-home";
+import { tasteChip } from "./taste-chip";
 
 /** The chips of a taste, on the home (read-only) and in the dialog (toggles). */
-export const tasteChip = "h-9 rounded-full px-3.5 text-[13.5px] font-medium shadow-line";
 
 const OpenTastes = createContext<(() => void) | null>(null);
 

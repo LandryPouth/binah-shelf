@@ -3444,19 +3444,19 @@
     },
     "picks": {
       "title": "Pour vous, cette semaine",
-      "why": "Pourquoi ?",
+      "why": "Pourquoi ?",
       "rail": "Livres choisis pour vous",
       "match": "pour vous",
       "offers": "{count, plural, one {# boutique} other {# boutiques}}",
       "from": "dès",
       "ask": {
         "title": "Dites-nous ce que vous aimez",
-        "body": "Choisissez quelques rayons : vos suggestions de la semaine suivront.",
+        "body": "Choisissez quelques rayons : vos suggestions de la semaine suivront.",
         "action": "Choisir mes goûts"
       },
       "none": {
         "title": "Rien en stock pour vos goûts cette semaine",
-        "body": "Ajoutez un rayon ou deux : d’autres livres vous attendent.",
+        "body": "Ajoutez un rayon ou deux : d’autres livres vous attendent.",
         "action": "Affiner mes goûts"
       }
     },
@@ -3490,7 +3490,7 @@
       "actions": {
         "ask": {
           "label": "On cherche pour vous",
-          "title": "Un livre introuvable ? Les libraires le cherchent.",
+          "title": "Un livre introuvable ? Les libraires le cherchent.",
           "action": "Demander →"
         },
         "search": {
@@ -3519,7 +3519,7 @@
       "title": "Ce qu’on retient",
       "refine": "Affiner mes goûts",
       "chips": "Vos goûts",
-      "empty": "Vous n’avez pas encore choisi de goûts : vos suggestions viennent de votre étagère, de vos commandes et des livres ouverts."
+      "empty": "Vous n’avez pas encore choisi de goûts : vos suggestions viennent de votre étagère, de vos commandes et des livres ouverts."
     },
     "sentence": {
       "rayons": "Vous lisez surtout {rayons}{english, select, yes {, en anglais} other {}}{used, select, yes {, souvent d’occasion} other {}}.",
@@ -3553,7 +3553,7 @@
       "saving": "Mise à jour…",
       "close": "Fermer",
       "errors": {
-        "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
+        "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
         "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez."
       },
       "names": {

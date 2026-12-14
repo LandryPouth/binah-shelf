@@ -164,7 +164,7 @@ describe("the connected home (story 11-07)", () => {
   it("tastes change picks at once (criterion 2): « Mettre à jour » saves the tastes and reads the page again", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ tastes: ["ROMANS", "BD_MANGAS"] }), { status: 200 }));
     renderHome(aicha());
-    await userEvent.click(screen.getByRole("button", { name: "Pourquoi ?" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pourquoi\u00a0?" }));
     const dialog = await screen.findByRole("dialog", { name: "Vos goûts" });
     expect(within(dialog).getByText("Touchez pour ajouter ou retirer. Les suggestions changent tout de suite.")).toBeInTheDocument();
     expect(

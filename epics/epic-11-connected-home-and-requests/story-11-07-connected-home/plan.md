@@ -61,8 +61,8 @@ Validation focus:
 - AC4 ownership, 401, private cache: `apps/api/test/connected-home.e2e-spec.ts::own data, 401, private cache`
 - AC5 book views: `apps/api/test/connected-home.e2e-spec.ts::views recorded once a day, purged at 90 days, private`; `apps/web/__tests__/connected-home.test.tsx::a signed-in reader's book page sends its slug once, as a beacon; nothing is drawn`
 - AC6 boundaries: `scripts/lint-deps.test.mjs::lint:deps fails when home imports listings internals (story 11-07), naming the rule` (and the three other 11-07 cases); `pnpm run lint:deps` in verify
-- AC7 bento at 390/1440, fr/en: `apps/web/__tests__/connected-home.test.tsx::delivery in English, no carrier (criterion 8)` (no French left on /en), `messages-parity.test.ts`; layout proof outside verify: browser check with cdt (see `tasks.md` Result)
-- AC8 « En route » in English: `apps/web/__tests__/connected-home.test.tsx::delivery in English, no carrier (criterion 8)`; browser check on `/en` (outside verify)
+- AC7 bento at 390/1440, fr/en: `apps/web/__tests__/connected-home.test.tsx::delivery in English, no carrier (criterion 8)` (no French left on /en), `messages-parity.test.ts`; layout proof outside verify: cdt check done at 1440/390 fr and 390 en (see `tasks.md` Result)
+- AC8 « En route » in English: `apps/web/__tests__/connected-home.test.tsx::delivery in English, no carrier (criterion 8)`; cdt check on `/en` at 390 px, « On its way · Next-day delivery » seen (outside verify)
 
 ## Commands
 
