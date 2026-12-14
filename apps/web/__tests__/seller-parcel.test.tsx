@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
+import fr from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -16,6 +17,7 @@ vi.mock("sonner", () => ({ toast }));
 
 const { ParcelView } = await import("@/components/seller/parcel/parcel-view");
 const { maskedPhone, markReady, parcelSteps, pickItem } = await import("@/lib/seller-parcel");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 const ITEM_IDS = ["0b6f3c1e-0000-4000-8000-000000000001", "0b6f3c1e-0000-4000-8000-000000000002", "0b6f3c1e-0000-4000-8000-000000000003"];
 const PICKED_AT = "2026-11-27T09:10:00Z";
@@ -165,6 +167,27 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     );
     expect(screen.getByText(en.orders.delays.WITHIN_48H)).toBeTruthy();
     expect(text(document.body)).not.toMatch(/Sous 48 h/);
+  });
+
+  it("with only the messages the page sends the browser, the half-day and the delay are words, never a key (browser pass 16-04)", () => {
+    for (const [locale, all] of [["fr", fr], ["en", en]] as const) {
+      const messages = pickMessages(all, CLIENT_NAMESPACES.sellerParcel);
+      const { unmount } = render(
+        <NextIntlClientProvider locale={locale} messages={messages} onError={() => undefined}>
+          <ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Lundi 14 déc. · 9 h – 12 h", pickupWindow: { day: "2026-12-14", weekday: 1, from: 540, to: 720 } })} />
+        </NextIntlClientProvider>,
+      );
+      expect(text(document.body)).not.toMatch(/orders\.(slot|weekdays|delays)/);
+      expect(screen.getByText(locale === "fr" ? /^Retrait : lundi|^Retrait : Lundi/ : /^Pickup: Monday/)).toBeTruthy();
+      unmount();
+      const delivery = render(
+        <NextIntlClientProvider locale={locale} messages={messages} onError={() => undefined}>
+          <ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "NEXT_DAY", handoverLabel: "Demain" })} />
+        </NextIntlClientProvider>,
+      );
+      expect(screen.getByText(all.orders.delays.NEXT_DAY)).toBeTruthy();
+      delivery.unmount();
+    }
   });
 
   it("an old order without the facts keeps its French label (story 16-04)", () => {

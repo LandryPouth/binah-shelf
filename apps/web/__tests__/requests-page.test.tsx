@@ -144,6 +144,8 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const empty = vi.fn(async () => ({ items: [], nextCursor: null, counts: { found: 0 } }));
     const { unmount } = renderWithIntl(<RequestsBoard popular={{ ...POPULAR, items: [], nextCursor: null }} mine={null} signInHref="/requests" now={NOW} fetchPage={empty} />);
     expect(screen.getByText("Aucune demande ouverte pour l’instant.")).toBeInTheDocument();
+    // Its own ink rule stands clear of the tab bar's, never a second line under the tabs (browser pass 16-04).
+    expect(screen.getByText("Aucune demande ouverte pour l’instant.").closest("section")?.className.split(/\s+/)).toContain("mt-8");
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Trouvés/ }));
     expect(await screen.findByText("Aucune demande trouvée pour l’instant.")).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));

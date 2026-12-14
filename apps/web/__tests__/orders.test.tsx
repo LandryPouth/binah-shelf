@@ -183,6 +183,8 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
       expect(classes).toContain("group-data-horizontal/tabs:after:-bottom-px");
       expect(classes).not.toContain("group-data-horizontal/tabs:after:bottom-[-5px]");
     }
+    // The first row draws no top rule of its own under the tab bar's (browser pass 16-04).
+    expect(screen.getByRole("list", { name: "Mes commandes" }).className.split(/\s+/)).toContain("[&>li:first-child>*]:border-t-0");
   });
 
   it("in English: the tabs, the statuses and the eyebrow", () => {

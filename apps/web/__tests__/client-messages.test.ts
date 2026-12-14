@@ -77,6 +77,10 @@ describe("messages sent to the browser", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).storefront).toEqual({ suspended: messages.storefront.suspended });
   });
 
+  it("« Préparer un colis » gets the handover's words only, not the reader's orders copy (browser pass 16-04)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).orders).toEqual({ slot: messages.orders.slot, weekdays: messages.orders.weekdays, delays: messages.orders.delays });
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);

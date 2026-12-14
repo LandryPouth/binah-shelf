@@ -56,7 +56,10 @@ pnpm run test
 - [x] P3 apps/web/components/orders/order-status.tsx:28 — wrapped pill looked oval with `rounded-full` — `rounded-field` (radius token, 14 px). Test: `orders.test.tsx::a long status wraps…` asserts it.
 - [x] P3 apps/web/components/seller/parcel/parcel-view.tsx:187 — `SellerParcel.delay` reached no screen — the buyer block shows the delivery's delay from `useHandoverWords().delay` (FR/EN). Test: `seller-parcel.test.tsx::a delivery shows its delay in the page's language…`.
 - [x] P3 apps/web/app/[locale]/(reader)/account/page.tsx:43 — ADMIN got the onboarding link — ADMIN treated like SELLER (the seller layout admits both); stale-session case kept in Decisions. Test: `account-page.test.tsx::a seller whose shop is approved…` covers ADMIN.
-- [ ] P3 tests only mirror classes for criteria 8 and 9 — real browser pass at 390 and 1440 (see Result).
+- [x] P3 tests only mirror classes for criteria 8 and 9 — real browser pass at 390 and 1440 done (see Result). It found three more defects, fixed in the same round with tests:
+  - [x] `/fr/requests` with an empty tab: the shared `EmptyState` opens on its own 2 px ink rule 8 px under the tab bar, a second line under the tabs. Fix: `mt-8` on the board's empty state. Test: `requests-page.test.tsx::never a blank tab…`.
+  - [x] `/fr/orders`: the first row's own `border-t` drew a second grey rule 10 px under the tab bar. Fix: the list drops the first row's top border. Test: `orders.test.tsx::one rule under the tabs, as on « Demandes »…`.
+  - [x] `/en/seller/orders/<ref>` read « Pickup: orders.slot »: `useHandoverWords` (moved to the seller's client page by this story) needs `orders.slot`, `orders.weekdays` and `orders.delays`, which the page did not send to the browser. Fix: added to `CLIENT_NAMESPACES.sellerParcel`. Tests: `seller-parcel.test.tsx::with only the messages the page sends the browser…` (fr and en), `client-messages.test.ts::« Préparer un colis » gets the handover's words only…`.
 
 ## Human to-do
 
@@ -79,6 +82,19 @@ pnpm run test
 ## Result
 
 - Verify environment: the first `binah-heavy ai-flow verify` (commit `a4d2300c`) ran on the shared `binah2_test`, which carried three migrations from other branches that are not merged yet (up to `20261214150000_admin_second_factor`, 52 against this branch's 49). 16 API tests failed in 3 files (shelf, account deletion hooks), none in this story's code; the two named files pass 16/16 on the private `binah31_test`. The coordinator approved this: the verify was run again on `binah31_test` (`TEST_DATABASE_URL` explicit, through `heavy`), and the stray migrations are being removed from `binah2_test`.
+
+- Browser pass (review round 1, cdt, servers through `binah-heavy binah-serve` on `binah32_browser`, a copy of `binah30_browser` at develop's 49 migrations, so nothing unmerged; scratch password on the existing `test.reader`, `test.seller.0703` and `test.admin` accounts in that copy only). Results, after the three fixes above:
+  - `/fr/requests`, signed out, 390 and 1440: a single rule under the tabs. The list is 44.8 px tall (44 px tab plus the 0.8 px border), the active line sits at `-1px` on the border, and the ScrollArea has no border. The empty state's ink rule is 32 px lower. « Moi » is not marked current.
+  - `/fr/orders` (reader), 390 and 1440: the same single rule, and the first row has no top border. The long statuses (« Paiement non reçu · livres remis en rayon ») wrap onto two lines at 390 with a 14 px radius, a soft block, not an oval.
+  - `/en/books/les-impatientes` at 390: the buy bar is `.glass` with only an outer hairline and no inner rim (no stray line). The offers scroll clear above it.
+  - `/en/seller/books/new` at 390 and 1440: no sideways scroll, and the hidden file input is 1 px wide.
+  - `/en/seller/requests`: no « », only “ ”.
+  - `/en/seller/orders`: « Pickup at the shop · Monday 14 Dec · 09:00 – 12:00 », « 8,500 FCFA ».
+  - `/en/seller/orders/BNH-1212-0008`: « Pickup: Monday 14 Dec · 09:00 – 12:00 », the money in « FCFA ». The French page reads « Destinataire », « Retrait : Lundi 14 déc. · 9 h – 12 h ».
+  - `/fr/account`: as the seller, « Aller à mon espace vendeur » → `/fr/seller`; as a reader, « Ouvrir ma boutique sur Binah Shelf » → `/fr/sell/onboarding`.
+  - Any page at 1440: the scrollbar width is 0. PageDown still scrolls the window (0 → 726 px).
+  - `/fr/seller/settings` (the third line-tab bar, through the shared variant) at 390 and 1440: unchanged look, the active line just under its tab.
+  - Not seen in the browser: the copy holds no delivery order (the delay on the parcel page) and no reader pickup order that is paid or accepted (criterion 3's help line). Both are covered by the unit tests named in the traceability table.
 
 ### Rollback Notes
 

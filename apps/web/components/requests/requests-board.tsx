@@ -166,7 +166,8 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
         ) : !current ? (
           <p className="py-10 text-[15px] text-muted">{t("loading")}</p>
         ) : current.items.length === 0 ? (
-          <EmptyState linkAs={Link} level={2} art="empty" label={t(`empty.${tab}.label`)} title={t(`empty.${tab}.title`)} description={t(`empty.${tab}.description`)} />
+          // The empty state opens on its own ink rule: kept clear of the tab bar's rule, never a second line under the tabs (16-04).
+          <EmptyState linkAs={Link} level={2} art="empty" className="mt-8" label={t(`empty.${tab}.label`)} title={t(`empty.${tab}.title`)} description={t(`empty.${tab}.description`)} />
         ) : (
           <>
             <ul aria-label={t(`tabs.${tab}`, { count: foundCount })} className="m-0 list-none p-0">

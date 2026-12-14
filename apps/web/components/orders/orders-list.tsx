@@ -136,7 +136,8 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
 
       <div className="mt-2.5" aria-busy={loading}>
         {current && current.items.length === 0 && !loading ? <p className="py-10 text-[15px] text-muted">{t(`emptyTab.${tab}`)}</p> : null}
-        <ul aria-label={t("title")}>
+        {/* The tab bar's border is the rule above the first row: it draws no second one (16-04). */}
+        <ul aria-label={t("title")} className="[&>li:first-child>*]:border-t-0">
           {current?.items.map((order) => (
             <li key={order.ref}>
               <OrderRow order={order} day={orderDay(order.createdAt, locale, today)} />
