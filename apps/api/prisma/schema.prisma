@@ -175,6 +175,8 @@ model Book {
   listings       Listing[]
   /// Readers' requests linked to this book (story 11-04).
   bookRequests   BookRequest[]
+  /// The signed-in readers who opened it (story 11-07), owned by `home`.
+  productViews   ProductView[]
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
@@ -467,6 +469,10 @@ model User {
   ideas                   Idea[]
   /// The studio drafts this account opened (story 15-06); deleted with it.
   listingDrafts           ListingDraft[]
+  /// The tastes the reader chose for the connected home (story 11-07), owned by `home`; deleted with the account.
+  readerTastes            ReaderTaste[]
+  /// The books the reader opened (story 11-07), owned by `home`: 90 days, never shown to shops; deleted with the account.
+  productViews            ProductView[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1463,4 +1469,48 @@ model ListingDraft {
   @@index([storeId, updatedAt])
   /// The daily photo cleanup asks whether a draft still holds an upload.
   @@index([photoUploadIds], type: Gin)
+}
+
+/// What a reader may tell the connected home they like (story 11-07, owner decision 4): the 7
+/// rayons, « En anglais », « Livres d'occasion ».
+enum ReaderTasteKind {
+  ROMANS
+  SCOLAIRE
+  JEUNESSE
+  BUSINESS
+  BD_MANGAS
+  RELIGION
+  ESSAIS
+  ENGLISH
+  USED
+}
+
+/// A taste the reader chose (story 11-07), written by `home` only (`PUT /v1/me/tastes`); deleted with
+/// the account (`home`'s deletion hook).
+model ReaderTaste {
+  userId    String          @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taste     ReaderTasteKind
+  createdAt DateTime        @default(now())
+
+  @@id([userId, taste])
+}
+
+/// A signed-in reader opened a book's page (story 11-07, owner decision 5), written by `home` only:
+/// at most one row per reader, book and Douala day (`day`, YYYY-MM-DD). A pick signal for that
+/// reader alone: never shown to shops or anyone else, purged after 90 days by a daily job, deleted
+/// with the account. Signed-out visitors write nothing.
+model ProductView {
+  userId   String   @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId   String   @db.Uuid
+  book     Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  /// The day in Douala the page was opened: the row's key, so a second visit that day writes nothing.
+  day      String
+  viewedAt DateTime @default(now())
+
+  @@id([userId, bookId, day])
+  /// The purge's read (older than 90 days) and the reader's recent views.
+  @@index([viewedAt])
+  @@index([userId, viewedAt])
 }
