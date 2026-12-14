@@ -13,6 +13,9 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   REQUEST_FOUND: 'request_found',
   SHELF_PRICE_DROP: 'shelf_price_drop',
   SHELF_BACK_IN_STOCK: 'shelf_back_in_stock',
+  ORDER_ACCEPTED: 'order_accepted',
+  ORDER_READY: 'order_ready',
+  ORDER_HANDED_OVER: 'order_handed_over',
 };
 
 /**
@@ -25,6 +28,10 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   REQUEST_FOUND: 'REQUEST_ANSWERED',
   SHELF_PRICE_DROP: 'SHELF_PRICE_DROP',
   SHELF_BACK_IN_STOCK: 'SHELF_BACK_IN_STOCK',
+  // Story 09-02: every step of an order follows « Suivi de commande sur WhatsApp ».
+  ORDER_ACCEPTED: 'ORDER_TRACKING',
+  ORDER_READY: 'ORDER_TRACKING',
+  ORDER_HANDED_OVER: 'ORDER_TRACKING',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

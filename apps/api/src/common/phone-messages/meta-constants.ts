@@ -26,4 +26,10 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
   shelf_price_drop: 'WHATSAPP_TEMPLATE_SHELF_PRICE_DROP',
   /** Story 11-06: « {title} est de retour en stock chez {shop} : {price}. » */
   shelf_back_in_stock: 'WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK',
+  /** Story 09-02: « {shop} a accepté votre commande {ref}. Suivez-la dans l'application. » */
+  order_accepted: 'WHATSAPP_TEMPLATE_ORDER_ACCEPTED',
+  /** Story 09-02: « Votre commande {ref} chez {shop} est {prête à être livrée|prête au retrait}. Votre code est dans l'application. » Never the code. */
+  order_ready: 'WHATSAPP_TEMPLATE_ORDER_READY',
+  /** Story 09-02: « Votre commande {ref} chez {shop} vous a été remise. Un problème ? Dites-le dans l'application. » */
+  order_handed_over: 'WHATSAPP_TEMPLATE_ORDER_HANDED_OVER',
 } as const;

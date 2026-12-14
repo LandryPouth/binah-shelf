@@ -1296,6 +1296,12 @@ enum NotificationKind {
   SHELF_PRICE_DROP
   /// A copy of the reader's shelf is back in stock (story 11-06): one message each time.
   SHELF_BACK_IN_STOCK
+  /// The shop accepted the reader's order (story 09-02), if « Suivi de commande sur WhatsApp » is on.
+  ORDER_ACCEPTED
+  /// The reader's order is ready to be delivered or collected (story 09-02); never the handover code.
+  ORDER_READY
+  /// The reader's order was handed over (story 09-02).
+  ORDER_HANDED_OVER
 }
 
 enum NotificationChannel {
