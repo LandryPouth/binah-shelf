@@ -1,9 +1,10 @@
 import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { City } from '../generated/prisma/enums.js';
 
-/** What another module may know of the caller's own approved shop. */
-export type OwnApprovedShop = { id: string; slug: string; name: string };
+/** What another module may know of the caller's own approved shop: its city, for the requests it sees (story 11-01). */
+export type OwnApprovedShop = { id: string; slug: string; name: string; city: City };
 
 /** The caller's own shop, whatever its status: `approved` says whether it is approved now. */
 export type OwnShop = OwnApprovedShop & { approved: boolean };
@@ -11,6 +12,13 @@ export type OwnShop = OwnApprovedShop & { approved: boolean };
 /** 403 `SHOP_NOT_APPROVED`: no shop, or one not approved (pending, refused, a change asked). */
 export const shopNotApproved = () =>
   new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique doit être validée par Binah Shelf pour mettre des livres en vente.');
+
+/**
+ * 403 `SHOP_NOT_APPROVED` for a suspended shop (story 10-03, review P3): the same code, which every
+ * client already handles, with words that say the shop is suspended, not waiting for its approval.
+ */
+export const shopSuspended = () =>
+  new ApiError(HttpStatus.FORBIDDEN, 'SHOP_NOT_APPROVED', 'Votre boutique est suspendue par Binah Shelf : elle ne peut rien modifier pendant la suspension.');
 
 /** How `ownApprovedShop` holds the row, and the 403 it answers with. */
 export type OwnApprovedShopOptions = {
@@ -37,11 +45,13 @@ export async function ownApprovedShop(
   { lock = 'share', refusal = shopNotApproved }: OwnApprovedShopOptions = {},
 ): Promise<OwnApprovedShop> {
   const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(Prisma.sql`
-    SELECT s."id", s."slug", s."name", s."status"::text AS "status"
+    SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status"
     FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
     ${lock === 'update' ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}`);
+  // A suspended shop hears why, unless the caller named its own refusal (story 10-03, review P3).
+  if (shop?.status === 'SUSPENDED' && refusal === shopNotApproved) throw shopSuspended();
   if (!shop || shop.status !== 'APPROVED') throw refusal();
-  return { id: shop.id, slug: shop.slug, name: shop.name };
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city };
 }
 
 /**
@@ -52,8 +62,22 @@ export async function ownApprovedShop(
  */
 export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnShop> {
   const [shop] = await db.$queryRaw<OwnShop[]>(
-    Prisma.sql`SELECT s."id", s."slug", s."name", s."status" = 'APPROVED' AS "approved" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
+    Prisma.sql`SELECT s."id", s."slug", s."name", s."city", s."status" = 'APPROVED' AS "approved" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
   );
   if (!shop) throw shopNotApproved();
   return shop;
+}
+
+/**
+ * The approved or suspended shop the account `ownerId` owns, or 403 `SHOP_NOT_APPROVED`: for
+ * reading what the shop already holds (its paid orders, story 10-03 review P2), which a suspension
+ * leaves readable while it refuses every write (`ownApprovedShop`). A shop never approved
+ * (pending, refused) has nothing to read here and keeps the way to its application. Not locked.
+ */
+export async function ownApprovedOrSuspendedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnApprovedShop> {
+  const [shop] = await db.$queryRaw<Array<OwnApprovedShop & { status: string }>>(
+    Prisma.sql`SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status" FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid`,
+  );
+  if (!shop || (shop.status !== 'APPROVED' && shop.status !== 'SUSPENDED')) throw shopNotApproved();
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city };
 }

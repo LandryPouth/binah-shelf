@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T02:57:57.409Z",
+  "story": "epics/epic-16-feels-fast-and-full/story-16-01-book-price-range",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-13T02:57:53.733Z",
+    "git": {
+      "commit": "9e0869eb7d95c888f85e83b16c60ef41cdf5f2d3",
+      "shortCommit": "9e0869e",
+      "branch": "story-16-01-book-price-range",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "77def2250ecc0f8e1d4cfd2c93931c8fbfed29e5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

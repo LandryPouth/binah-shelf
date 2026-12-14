@@ -30,14 +30,14 @@ When something looks wrong (a shop that says it was never refused, a copy that d
 
 ## Acceptance Criteria
 
-- [ ] Given 3 lines (`SHOP_APPROVED` by the admin, `PHONE_CALLBACK_DONE` by the system, `SHOP_PROFILE_CHANGED` by a seller), when the owner opens « Journal », then he sees the 3 newest first with « Vous », « Système » and « Joël T. ».
-- [ ] Given 60 lines, when he opens « Journal » and taps « Plus ancien », then he sees 50, then the 10 others, none twice, even if a new line is written in between.
-- [ ] Given the chip « Boutiques », when applied, then only `SHOP_*` lines show. Given `?kind=nope`, then 400.
-- [ ] Given a line with `before` `{ status: 'PENDING' }` and `after` `{ status: 'APPROVED' }`, when he taps the row, then the overlay reads « Statut : En attente → Validée ».
-- [ ] Given a reader or a seller, when they call `GET /v1/admin/journal`, then 403.
-- [ ] Given `/admin/journal` at 390 px and 1440 px, when rendered, then rows match the guichet's layout, and the overlay is a drawer on the phone and a dialog on desktop.
-- [ ] Given a line whose code has no message key, when the tests run, then they fail naming the code (same check as 12-07's API codes), so a new action never shows a raw code.
-- [ ] Given `/en/admin/journal`, when rendered, then the labels, chips and the overlay's field names read in English.
+- [x] Given 3 lines (`SHOP_APPROVED` by the admin, `PHONE_CALLBACK_DONE` by the system, `SHOP_PROFILE_CHANGED` by a seller), when the owner opens « Journal », then he sees the 3 newest first with « Vous », « Système » and « Joël T. ».
+- [x] Given 60 lines, when he opens « Journal » and taps « Plus ancien », then he sees 50, then the 10 others, none twice, even if a new line is written in between.
+- [x] Given the chip « Boutiques », when applied, then only `SHOP_*` lines show. Given `?kind=nope`, then 400.
+- [x] Given a line with `before` `{ status: 'PENDING' }` and `after` `{ status: 'APPROVED' }`, when he taps the row, then the overlay reads « Statut : En attente → Validée ».
+- [x] Given a reader or a seller, when they call `GET /v1/admin/journal`, then 403.
+- [x] Given `/admin/journal` at 390 px and 1440 px, when rendered, then rows match the guichet's layout, and the overlay is a drawer on the phone and a dialog on desktop.
+- [x] Given a line whose code has no message key, when the tests run, then they fail naming the code (same check as 12-07's API codes), so a new action never shows a raw code.
+- [x] Given `/en/admin/journal`, when rendered, then the labels, chips and the overlay's field names read in English.
 
 ## Edge Cases
 

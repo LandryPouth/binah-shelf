@@ -1,0 +1,65 @@
+{
+ "epics": [
+  {
+   "key": "E16",
+   "name": "Une app qui paraît rapide et jamais vide",
+   "result": "Une barre de chargement en haut à chaque clic, « Livres » rempli de rayons et de badges, la page livre avec « N boutiques · min – max ».",
+   "detail": "Demandes du propriétaire du 13/12. 16-01 tout de suite ; 16-02 et 16-03 après l’epic 15, avant l’epic 11.",
+   "stories": [
+    "16-01",
+    "16-02",
+    "16-03"
+   ]
+  }
+ ],
+ "stories": [
+  {
+   "key": "16-01",
+   "epic": "E16",
+   "title": "« N boutiques · min – max » sur la page livre",
+   "value": "A reader opening a book sees at once how many shops have it and what it costs, from the cheapest copy to the dearest: « 3 boutiques · 3 800 – 7 500 F ». They know the spread before scrolling to the offers, instead of only « dès 3 800 F ».",
+   "spec": "epics/epic-16-feels-fast-and-full/story-16-01-book-price-range/spec.md",
+   "list": "todo",
+   "criteria": [
+    "Given offers at 3 800, 5 000 and 7 500 F in 3 shops, when `GET /v1/books/:slug` answers, then `shopsCount` 3, `minPriceXaf` 3800, `maxPriceXaf` 7500; given no offer, both prices null.",
+    "Given `formatPriceRange`, then fr (3800, 7500) is « 3 800 – 7 500 F », en is « 3,800 – 7,500 FCFA », and (6500, 6500) equals `formatPrice` in both languages (unit tests, with the exact spaces).",
+    "Given that book in `/fr`, when the page renders, then the header reads « 3 boutiques · 3 800 – 7 500 F » with no « dès », and the phone's glass bar shows the same; given one offer at 6 500 F, « 1 boutique · 6 500 F »; given two shops at the same price, « 2 boutiques · 6 500 F » (web tests, fr and en).",
+    "Browser check at 390 px and 1440 px on the dev database: a book with one offer and a book with several, in `/fr` and `/en`; the range never wraps between its two amounts."
+   ]
+  },
+  {
+   "key": "16-02",
+   "epic": "E16",
+   "title": "La barre de chargement en haut de l’app",
+   "value": "A reader on a slow phone network taps a book, a shop, « Ajouter au panier » or « Publier »: a thin bar runs along the top of the screen straight away and finishes when the page or the action is done. They know the tap was taken and do not tap twice.",
+   "spec": "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar/spec.md",
+   "list": "todo",
+   "criteria": [
+    "Given the root layout, when rendered, then exactly one top loader is mounted with the accent token, 3 px, no spinner (web test on the layout).",
+    "Given `useNavigate()` called with `/fr/books/x`, then the bar's `start` runs before `router.push`; with `{ replace: true, locale: \"en\" }`, `router.replace(href, { locale: \"en\" })` (web test with the router and loader mocked).",
+    "Given `trackLoading` around a promise that resolves, and one that rejects, then `start` then `done` run in both cases and the rejection still reaches the caller (unit test).",
+    "Given the app's sources, when lint runs, then a raw `router.push` / `router.replace` outside the hook is an error (a lint test or the rule's own fixture), and none remains.",
+    "Given the heart inside a book card link, when clicked, then the card does not navigate and the loader's document listener is not reached (web test with a document-level listener spy).",
+    "Given add to cart, seller « Publier » and order « Accepter », when submitted, then `trackLoading` wraps their request (web tests on each, fake API).",
+    "Browser check at 390 px (« Slow 3G ») and 1440 px: the bar on a link to a book, on a filter change, on the language switch, on add to cart; none on the heart or on an external link; with reduced motion, no crawl."
+   ]
+  },
+  {
+   "key": "16-03",
+   "epic": "E16",
+   "title": "« Livres » jamais vide : des rayons et des badges",
+   "value": "A reader taps « Livres » and lands on books, not on a blank page: shelves that follow what they searched last (« Pour « Mongo Beti » »), then the books readers ask for most, then one shelf per rayon. Each book can carry a small badge, « Très demandé », « Nouveau » or « Dans 3 boutiques », so the reader sees why it is there.",
+   "spec": "epics/epic-16-feels-fast-and-full/story-16-03-books-page-never-blank/spec.md",
+   "list": "todo",
+   "criteria": [
+    "Given books A (3 buyers in 30 days), B (1 buyer, 4 shops), C (no buyer, listed 3 days ago, 1 shop) and D (no buyer, 1 shop, listed 40 days ago), all in stock, when `GET /v1/discover` answers, then `popular` is A, B, C, D with badges `MUCH_ASKED`, `MANY_SHOPS`, `NEW`, null; a book sold out or in an unapproved shop is absent; an order not paid does not count.",
+    "Given those books in rayons ROMANS (A, B) and SCOLAIRE (C), then `rayons` lists ROMANS then SCOLAIRE with those books in the stated order, and no shelf for an empty rayon.",
+    "Given the answer, then it carries `Cache-Control: public, max-age=60` and no buyer id, name or order id appears anywhere in it (e2e reads the raw body).",
+    "Given recent searches « mongo beti » (5 results), « xyz » (0) and « poésie » (2), when the idle page renders in the browser, then shelves « Pour « mongo beti » » (5 books) and « Pour « poésie » » (2 books and a « Tout voir » tile) appear before « Les plus demandés », none for « xyz »; « Effacer » removes them (web test, fake API).",
+    "Given `/v1/discover` pending, then skeleton rows show; given it fails, then the chips stay and « Réessayer » refetches; given no book in stock, then the honest empty state with « Vendre un livre » (web tests).",
+    "Given a book card with each badge, then the badge text is the fr / en copy above and at most one badge shows (web test).",
+    "Browser check at 390 px and 1440 px on the dev database, `/fr` and `/en`: the idle page with and without recent searches, the badges, « Tout voir », horizontal scroll on the phone, no horizontal page overflow."
+   ]
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import { CopyFields } from "@/components/seller/copy-fields";
 import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
 import { checkCopy, clampQuantity, EMPTY_COPY, payout, readPrice, readRefusal } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
+import { answered, loader, wrapped } from "./top-loader-mock";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -54,7 +55,7 @@ function api(listing: Record<string, unknown> | ((body: unknown) => Response) = 
     sent.push({ url, body });
     if (url.startsWith("/api/v1/seller/editions?")) return Response.json({ items: KNOWN });
     if (url.startsWith("/api/v1/seller/editions/")) return Response.json({ range: null });
-    if (url === "/api/v1/seller/listings") return typeof listing === "function" ? listing(body) : Response.json(listing, { status: 201 });
+    if (url === "/api/v1/seller/listings") return answered(typeof listing === "function" ? listing(body) : Response.json(listing, { status: 201 }));
     return new Response(null, { status: 404 });
   });
 }

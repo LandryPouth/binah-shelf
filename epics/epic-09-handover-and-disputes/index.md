@@ -104,6 +104,7 @@ approved by: Assumption (owner absent 13/12): approved as planned — same split
 - Epic 11: `notifications/public`, preferences (11-03), 11-08's WhatsApp link (used as the way reader and shop talk in a dispute). Epic 11 runs before this epic (order: 12/14, 11-08, 15, 11, 10, 09, 13, then 15-04).
 - Epic 10: the admin tab list (10-01), the journal (10-02) for s5. Epic 10 runs before this epic.
 - Epic 08 (Monday): s6, and every money consequence of s4/s5.
+- Story 16-03 (« Les plus demandés »): s1 adds `HANDED_OVER` to `SOLD_STATUSES` (`apps/api/src/orders/sold-statuses.ts`), so a handed-over order still counts as paid there and in `markPaid`.
 - The FAQ answers of 10-01 about the code and disputes stop saying « bientôt » when s1 and s4 land (each updates its own `help.faq.*` keys).
 
 ## Decisions

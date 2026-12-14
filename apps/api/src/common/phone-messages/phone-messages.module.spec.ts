@@ -32,7 +32,7 @@ describe('DevPhoneCodeSender', () => {
     );
     expect(lines[0]).toBe('[code] +237 6•• •• •• 21 → 471905\n');
     expect(lines.join('')).not.toContain('699124021');
-    expect(sent.providerMessageId).toMatch(/^wamid\.dev-[0-9a-f-]{36}$/);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-code-[0-9a-f-]{36}$/);
     // Then the fake message id, for the webhook's dev script (story 03-06).
     expect(lines[1]).toContain(`--wamid ${sent.providerMessageId}`);
     expect(lines).toHaveLength(2);

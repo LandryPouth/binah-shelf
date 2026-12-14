@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import { focusRing } from "../lib/focus.ts";
+import { stopClick } from "../lib/stop-click.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { Signet, currentAttr, countPillClass, signetLabelClass } from "./signet.tsx";
@@ -79,7 +80,7 @@ export function TabBar({ items, active, label, currentPath, linkAs: A = "a" }: T
               item.onOpen
                 ? (event: MouseEvent) => {
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
+                    stopClick(event);
                     item.onOpen?.();
                   }
                 : undefined

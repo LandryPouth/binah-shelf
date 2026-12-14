@@ -64,10 +64,12 @@ export class PhotoCleanup {
     batch = BATCH,
     deadline = Number.POSITIVE_INFINITY,
   ): Promise<{ destroyed: number; kept: number; deferred: number; stuck: number }> {
-    // Due: older than a day, on no listing, held by no draft.
+    // Due: older than a day, on no listing, held by no draft (story 15-06), on no request (a closed or hidden
+    // request lets its cover go, story 11-04).
     const due = Prisma.sql`u."createdAt" < ${new Date(now.getTime() - UPLOAD_TTL_MS)}
       AND NOT EXISTS (SELECT 1 FROM "ListingPhoto" p WHERE p."uploadId" = u."id")
-      AND NOT EXISTS (SELECT 1 FROM "ListingDraft" d WHERE d."photoUploadIds" @> ARRAY[u."id"])`;
+      AND NOT EXISTS (SELECT 1 FROM "ListingDraft" d WHERE d."photoUploadIds" @> ARRAY[u."id"])
+      AND NOT EXISTS (SELECT 1 FROM "BookRequest" r WHERE r."photoUploadId" = u."id")`;
     const stale = await this.prisma.$queryRaw<Array<{ id: string; publicId: string }>>(Prisma.sql`
       SELECT u."id", u."publicId" FROM "PhotoUpload" u
       WHERE ${due}

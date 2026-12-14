@@ -7,6 +7,7 @@ import english from "../messages/en.json";
 import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { draftErrors, saveBodyOf, targetOf, valuesOfDraft } from "@/lib/listing-drafts";
 import { renderWithIntl } from "./intl";
+import { answered, loader, wrapped } from "./top-loader-mock";
 
 /** Story 15-06: the one studio of « Ajouter un livre » and « Modifier », saved as typed. */
 
@@ -104,7 +105,7 @@ function api() {
       server = { ...next, missing: missingOf(next) };
       return Response.json(server);
     }
-    if (url.endsWith("/publish")) return Response.json({ id: "l1", book: { title: server.book.title } });
+    if (url.endsWith("/publish")) return answered(Response.json({ id: "l1", book: { title: server.book.title } }));
     if (method === "DELETE") return new Response(null, { status: 204 });
     return Response.json({ range: null }, { status: url.includes("price-range") ? 200 : 404 });
   });
@@ -299,6 +300,8 @@ describe("the one studio (story 15-06)", () => {
   });
 
   it("criterion 5: the missing list links to its fields; « Publier » waits until it is empty, then publishes and leaves", async () => {
+    loader.start.mockClear();
+    loader.done.mockClear();
     const user = userEvent.setup();
     studio(draftOf());
     await user.click(step("Vérifier"));
@@ -323,6 +326,10 @@ describe("the one studio (story 15-06)", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
     expect(sent.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([`/api/v1/seller/drafts/${server.id}/publish`]);
     expect(toastSuccess).toHaveBeenCalledWith("« Les Impatientes » est en vente sur votre vitrine.");
+    // « Publier »: the top bar runs around the publish request (story 16-02), never around the autosave.
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const post = fetchMock.mock.calls.findIndex(([url]) => (url as string).endsWith("/publish"));
+    expect(wrapped({ mock: { invocationCallOrder: [fetchMock.mock.invocationCallOrder[post]!] } })).toBe(true);
     // The preview shows what readers will see, at 10 %.
   });
 

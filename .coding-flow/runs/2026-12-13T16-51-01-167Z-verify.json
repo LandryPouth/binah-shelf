@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-12-13T16:51:01.167Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data",
+  "provenance": {
+    "capturedAt": "2026-12-13T16:50:55.723Z",
+    "git": {
+      "commit": "12d37e958944b5cdebde004613adabced30fff19",
+      "shortCommit": "12d37e9",
+      "branch": "story-15-05-titles-from-open-data",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a035f4e0221793c8d910c955b1fd051abdadbc8c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "abb0f79a7f837821b2c9b52915290d664a3bfbde",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "story-15-03-titles-across-languages",
+    "mergeBase": "a40b65cc0a9972001f5ae6b9f749ee0b53e7d4f3",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "1. Given « Une vie de boy » (fr) whose edition's ISBN, in the fake Open Library, is `translation_of`-linked to an edition « Houseboy » (en) with its own key and ISBN, when the job runs, then the alias « Houseboy » (en, `OPEN_LIBRARY`, `sourceRef` the key) is published with no validation, and « houseboy » on `/fr` finds the book with « Paru en anglais sous le titre *Houseboy* ».",
+      "2. Given the fake Wikidata gives the edition's work with an English edition item that has P407 `en` and P1476 « The Little Prince », when the job runs for « Le Petit Prince », then the alias is written with source `WIKIDATA` and the item's QID.",
+      "3. Given the fake answers only a work label in English, or an English edition with no language or no title, or an edition in the book's own language, then nothing is written and the edition is `NONE`.",
+      "4. Given `OPEN_LIBRARY_CONTACT` unset, then no request leaves; given the budget spent, then the edition is `UNKNOWN` and is looked up at the next run; given `NONE` 29 days ago, then it is not looked up again, and 31 days ago it is.",
+      "5. Given the admin removed « Houseboy » from that book (15-03), when the job runs again for another edition of the same book, then « Houseboy » is not written again.",
+      "6. Given a catalogue book « Houseboy » (en) by Ferdinand Oyono, when the job writes the alias for « Une vie de boy », then the two books are linked both ways; given another author, then they are not.",
+      "7. Given a seller creates a copy with a valid ISBN-13, then the request makes no outbound call (the fake adapter records none during the request) and the edition is queued.",
+      "8. Given a title found in Open Library carries a phone number or a link, then it is not written (14-02 guard) and the edition is `NONE`."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "a40b65cc0a9972001f5ae6b9f749ee0b53e7d4f3",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 329,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 60b8f566a79b8397\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 41134f611b8ef38a\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs f83863973fa47980\n@binah/openapi-client:build: cache hit, replaying logs 07c70325a73898ce\n@binah/ui:typecheck: cache hit, replaying logs d255979e54ffa189\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs e8ebd9f3bc92aa1d\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: cache hit, replaying logs d2c88d949f600d69\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/web:typecheck: cache hit, replaying logs c3a5519987fbec4e\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    37ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 704825,
+      "cache": "partial",
+      "cached": 5,
+      "total": 10,
+      "stdoutTail": " } ]\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -1,8 +1,9 @@\u001b[39m\n@binah/api:test: \u001b[2m  [\u001b[22m\n@binah/api:test: \u001b[2m    {\u001b[22m\n@binah/api:test: \u001b[2m      \"author\": \"Auteur Groupes\",\u001b[22m\n@binah/api:test: \u001b[31m+     \"matchedAlias\": null,\u001b[39m\n@binah/api:test: \u001b[2m      \"minPriceXaf\": 1000,\u001b[22m\n@binah/api:test: \u001b[2m      \"photoIsCover\": false,\u001b[22m\n@binah/api:test: \u001b[2m      \"photoUrl\": null,\u001b[22m\n@binah/api:test: \u001b[2m      \"shopsCount\": 2,\u001b[22m\n@binah/api:test: \u001b[2m      \"slug\": \"e2e-search-isbn-groups\",\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/search.e2e-spec.ts:\u001b[2m295:45\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m293|\u001b[39m         for (const sort of ['relevance', 'price-asc', 'price-desc', 'n…\n@binah/api:test:     \u001b[90m294|\u001b[39m           \u001b[35mconst\u001b[39m res \u001b[33m=\u001b[39m \u001b[35mawait\u001b[39m \u001b[35mget\u001b[39m({ q\u001b[33m,\u001b[39m sort })\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m295|\u001b[39m           \u001b[34mexpect\u001b[39m(res\u001b[33m.\u001b[39mitems\u001b[33m,\u001b[39m \u001b[32m`\u001b[39m\u001b[36m${\u001b[39mq\u001b[36m}\u001b[39m\u001b[32m \u001b[39m\u001b[36m${\u001b[39msort\u001b[36m}\u001b[39m\u001b[32m`\u001b[39m)\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m([card])\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m   |\u001b[39m                                             \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m296|\u001b[39m           expect(res).toMatchObject({ total: 1, shops: 2, next: null }…\n@binah/api:test:     \u001b[90m297|\u001b[39m         }\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'bookId', 'createdAt', …(10) ] to deeply equal [ 'bookId', 'createdAt', …(8) ]\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -6,7 +6,9 @@\u001b[39m\n@binah/api:test: \u001b[2m    \"isbn\",\u001b[22m\n@binah/api:test: \u001b[2m    \"pages\",\u001b[22m\n@binah/api:test: \u001b[2m    \"proposedByStoreId\",\u001b[22m\n@binah/api:test: \u001b[2m    \"publishedYear\",\u001b[22m\n@binah/api:test: \u001b[2m    \"publisher\",\u001b[22m\n@binah/api:test: \u001b[31m+   \"titleLinksCheckedAt\",\u001b[39m\n@binah/api:test: \u001b[31m+   \"titleLinksStatus\",\u001b[39m\n@binah/api:test: \u001b[2m    \"updatedAt\",\u001b[22m\n@binah/api:test: \u001b[2m  ]\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/migrations/no-reference-moderation.e2e-spec.ts:\u001b[2m220:42\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m218|\u001b[39m\n@binah/api:test:     \u001b[90m219|\u001b[39m   it('drops every moderation column, index, CHECK and the enum, and ke…\n@binah/api:test:     \u001b[90m220|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m \u001b[34mcolumns\u001b[39m(\u001b[32m'BookEdition'\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(\n@binah/api:test:     \u001b[90m   |\u001b[39m                                          \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m221|\u001b[39m       ['bookId', 'createdAt', 'format', 'id', 'isbn', 'pages', 'propos…\n@binah/api:test:     \u001b[90m222|\u001b[39m     )\u001b[33m;\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m73 passed\u001b[39m\u001b[22m\u001b[90m (75)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m683 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (686)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 17:39:33\n@binah/api:test: \u001b[2m   Duration \u001b[22m 674.91s\u001b[2m (tests 89%, import 10%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 22e3c2d4b0ed37a8\n\n Tasks:    8 successful, 10 total\nCached:    5 cached, 10 total\n  Time:    11m44.497s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: 978-2-7087-0999-9 relevance: expected [ { …(8) } ] to deeply equal [ { …(7) } ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'bookId', 'createdAt', …(10) ] to deeply equal [ 'bookId', 'createdAt', …(8) ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m73 passed\u001b[39m\u001b[22m\u001b[90m (75)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m683 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (686)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4225,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": " |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:634:16]\n@binah/api:lint:  633 | function isbn13(prefix12: string): string {\n@binah/api:lint:  634 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  635 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 24 warnings and 0 errors.\n@binah/api:lint: Finished in 1.5s on 479 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    38ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2999,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1280 modules, 5018 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

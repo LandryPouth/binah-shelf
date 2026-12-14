@@ -14,10 +14,10 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * computer, story 04-09): one shown large, with « 1/3 » and, on a computer, the row of its
  * photos in order (« Photos de l'exemplaire ») to show another: plain buttons in a labelled
  * fieldset, the shown one `aria-pressed` (a tablist would promise arrow keys and a tab panel).
- * Without photo, the generated cover. `children`: what sits on the stand. `coverAlt`: the last
+ * Without photo, the generated cover. `children`: what sits on the stand. Story 15-02: the photos
+ * come main photo first; one photo is shown alone (no count, no row); the row of 2 to 6 scrolls
+ * sideways (`ScrollArea`) and never reserves room for photos that do not exist. `coverAlt`: the last
  * picture is the edition's cover its seller kept (story 15-01), named so rather than as a photo.
- * Story 15-02: the photos come main photo first; one photo is shown alone (no count, no row); the
- * row of 2 to 6 scrolls sideways (`ScrollArea`) and never reserves room for photos that do not exist.
  */
 export function CopyStand({
   title,
@@ -101,9 +101,8 @@ export function CopyPhotoList({ photos, alt, coverAlt }: { photos: string[]; alt
   }, [shown]);
   if (photos.length === 0) return null;
   const current = Math.min(shown, photos.length - 1);
-  // The edition's cover its seller kept is the last picture (story 15-01): named so, not as a photo.
-  const named = (index: number) => (coverAlt && index === photos.length - 1 ? coverAlt : alt);
-  const label = (index: number) => (photos.length > 1 ? `${named(index)} (${t("count", { n: index + 1, total: photos.length })})` : named(index));
+  const altOf = (index: number) => (coverAlt && index === photos.length - 1 ? coverAlt : alt);
+  const label = (index: number) => (photos.length > 1 ? `${altOf(index)} (${t("count", { n: index + 1, total: photos.length })})` : altOf(index));
   const others = photos.flatMap((photo, index) => (index === current ? [] : [{ photo, index }]));
   return (
     <div className="mb-4" data-slot="copy-photo-list">

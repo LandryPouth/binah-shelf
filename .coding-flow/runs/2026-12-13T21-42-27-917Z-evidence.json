@@ -1,0 +1,82 @@
+{
+  "generatedAt": "2026-12-13T21:42:26.356Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-01-help-and-ideas",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-13T21:42:26.356Z",
+    "git": {
+      "commit": "9015dac1e394b06ebef9c8adff6d43f63d3eee0e",
+      "shortCommit": "9015dac",
+      "branch": "story-10-01-help-and-ideas",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "878c9eb4138d71ba6f2fcbdfe481d0712d43b702"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-01-help-and-ideas",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "3474a5a28da33094e81c2c9f86a9f7f794381a60",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "token",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214090000_ideas/migration.sql",
+      "apps/api/prisma/rollbacks/20261214090000_ideas.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214090000_ideas/migration.sql, apps/api/prisma/rollbacks/20261214090000_ideas.down.sql, apps/api/prisma/schema.prisma."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-10-admin-and-support/story-10-01-help-and-ideas/spec.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

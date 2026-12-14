@@ -20,6 +20,9 @@ vi.mock("@/lib/session", () => ({ requireRole: (s: string, r: readonly string[])
 // The « Colis » count the seller layout reads on the server (story 07-06).
 const readParcelCount = vi.fn(async () => 3);
 vi.mock("@/lib/seller-orders-server", () => ({ readParcelCount: () => readParcelCount() }));
+// The « Idées » count the admin layout reads on the server (story 10-01).
+const readUnreadIdeaCount = vi.fn(async (): Promise<number | null> => 2);
+vi.mock("@/lib/ideas-server", () => ({ readUnreadIdeaCount: () => readUnreadIdeaCount() }));
 
 const { RoleSection } = await import("@/components/auth/role-section");
 const { SellerShell } = await import("@/components/shell/seller-shell");
@@ -59,9 +62,11 @@ describe("seller and admin layouts gate by role on the server", () => {
     // The live « Colis » count, read once by the layout (story 07-06).
     expect(shell.props.parcels).toBe(3);
     expect(seller.props.children({ ...as("SELLER"), emailVerified: false }).props.emailUnconfirmed).toBe(true);
-    const admin = AdminLayout({ children: <p /> }) as ReactElement<{ section: string; roles: string[] }>;
+    const admin = (await AdminLayout({ children: <p /> })) as ReactElement<{ section: string; roles: string[]; children: (user: unknown) => ReactElement<{ unreadIdeas: number | null }> }>;
     expect(admin.type).toBe(RoleSection);
     expect(admin.props).toMatchObject({ section: "/admin", roles: ["ADMIN"], space: "admin" });
+    // The « Idées » tab's unread count, read once by the layout (story 10-01).
+    expect(admin.props.children(as("ADMIN")).props.unreadIdeas).toBe(2);
   });
 
   it("a reader on /seller sees the full-height « réservé aux libraires » state, without the seller navigation", async () => {

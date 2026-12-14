@@ -23,6 +23,17 @@ export const PER_USER_LIMITS = {
   perUserOrderHour: { ttl: 3_600_000, limit: () => limitFrom('ORDER_ACCOUNT_LIMIT_HOUR', 20) },
   /** Listing creation (`POST /v1/seller/listings`): 30 a minute, above a seller entering a pile of books. */
   perUserListing: { ttl: 60_000, limit: () => limitFrom('LISTING_ACCOUNT_LIMIT', 30) },
+  /** « On cherche… » (`POST /v1/requests`, story 11-01): 10 a minute, above a reader asking for a few books at once. */
+  perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
+  /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
+  perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
+  /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
+  perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
+  /**
+   * Ideas (`POST /v1/ideas`, story 10-01): 5 a day (24 h). Every attempt counts, refused ones too;
+   * the web shows the 429 as « 5 idées par jour » (`ideas.errors.IDEA_LIMIT`).
+   */
+  perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
   /**
    * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
    * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
@@ -47,6 +58,10 @@ export const PER_USER_LIMIT_VARIABLES = [
   'ORDER_ACCOUNT_LIMIT_MINUTE',
   'ORDER_ACCOUNT_LIMIT_HOUR',
   'LISTING_ACCOUNT_LIMIT',
+  'REQUEST_ACCOUNT_LIMIT',
+  'REQUEST_ANSWER_ACCOUNT_LIMIT',
+  'REQUEST_SUPPORT_ACCOUNT_LIMIT',
+  'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
 ] as const;

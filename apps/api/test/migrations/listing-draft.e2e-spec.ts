@@ -4,11 +4,12 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261213140000_listing_draft (story 15-06): `ListingDraft`, one open change per copy at
- * most, deleted with its shop, its account or its copy; its rollback drops the table. On a scratch
+ * Migration 20261214160000_listing_draft (story 15-06): `ListingDraft`, one open change per copy at
+ * most, deleted with its shop, its account or its copy; its rollback drops the table; idempotent (renamed
+ * from 20261213140000_listing_draft). On a scratch
  * database of its own, built by replaying every migration before it.
  */
-const MIGRATION = '20261213140000_listing_draft';
+const MIGRATION = '20261214160000_listing_draft';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
@@ -111,6 +112,14 @@ describe(`migration ${MIGRATION}`, () => {
 
     await db.query(migrationSql(MIGRATION));
     expect(await count(`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'ListingDraft'`)).toBe(1);
+    // Renamed from 20261213140000_listing_draft (14/12): a database that applied the old name runs it
+    // again under the new one, without error, and keeps its rules.
+    await db.query(migrationSql(MIGRATION));
+    await db.query(`INSERT INTO "User" ("id", "email", "name", "updatedAt") VALUES ('${id(6)}', 'draft-migration-2@example.com', 'Vendeur', now())`);
+    await expect(
+      db.query(`INSERT INTO "ListingDraft" ("id", "storeId", "createdBy", "updatedAt") VALUES (gen_random_uuid(), '${id(7)}', '${id(6)}', now())`),
+    ).rejects.toThrow(/ListingDraft_storeId_fkey/);
+    expect(await count(`SELECT count(*)::int AS n FROM pg_indexes WHERE tablename = 'ListingDraft'`)).toBe(4);
   });
 
   it('schema.prisma declares the indexes the migration makes, so a generated migration keeps them', () => {
@@ -120,6 +129,6 @@ describe(`migration ${MIGRATION}`, () => {
     expect(body).toMatch(/@@unique\(\[listingId\]\)/);
     expect(body).toMatch(/@@index\(\[storeId, updatedAt\]\)/);
     expect(body).toMatch(/@@index\(\[photoUploadIds\], type: Gin\)/);
-    expect(migrationSql(MIGRATION)).toMatch(/CREATE INDEX "ListingDraft_photoUploadIds_idx" ON "ListingDraft" USING GIN \("photoUploadIds"\)/);
+    expect(migrationSql(MIGRATION)).toMatch(/CREATE INDEX IF NOT EXISTS "ListingDraft_photoUploadIds_idx" ON "ListingDraft" USING GIN \("photoUploadIds"\)/);
   });
 });

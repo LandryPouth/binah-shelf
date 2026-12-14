@@ -89,21 +89,21 @@ export class ListingCopyDto {
 
   @ApiProperty({
     required: false,
-    description:
-      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out',
-  })
-  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
-  @IsBoolean()
-  useEditionCover?: boolean;
-
-  @ApiProperty({
-    required: false,
     format: 'uuid',
     description: "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one",
   })
   @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
   @IsUUID('all')
   mainUploadId?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out',
+  })
+  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
+  @IsBoolean()
+  useEditionCover?: boolean;
 
   @ApiProperty({ description: 'true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon »)' })
   @IsBoolean()
@@ -251,15 +251,6 @@ export class UpdateListingDto {
 
   @ApiProperty({
     required: false,
-    description:
-      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out',
-  })
-  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
-  @IsBoolean()
-  useEditionCover?: boolean;
-
-  @ApiProperty({
-    required: false,
     type: String,
     nullable: true,
     format: 'uuid',
@@ -269,6 +260,15 @@ export class UpdateListingDto {
   @ValidateIf((_: UpdateListingDto, value: unknown) => value !== undefined && value !== null)
   @IsUUID('all')
   mainUploadId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out',
+  })
+  @ValidateIf((_: unknown, value: unknown) => value !== undefined)
+  @IsBoolean()
+  useEditionCover?: boolean;
 }
 
 export class MyListingBookDto {

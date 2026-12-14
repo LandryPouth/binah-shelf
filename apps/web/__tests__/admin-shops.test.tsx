@@ -1,0 +1,175 @@
+import { setViewport } from "@binah/ui/test/viewport";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { createTranslator } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
+import { renderWithIntl } from "./intl";
+
+/** Story 10-03: « Toutes les boutiques » under the queue of `/admin?kind=shops`. */
+const url = vi.hoisted(() => ({ params: new URLSearchParams("kind=shops") }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => url.params,
+  usePathname: () => "/admin",
+}));
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("next-intl/server", () => ({
+  getLocale: async () => "fr",
+  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "adminDesk" }),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+const client = { GET: async () => ({ data: { items: [] }, response: new Response(null, { status: 200 }) }) };
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+
+const { default: AdminPage } = await import("@/app/[locale]/(admin)/admin/page");
+const { suspensionReasonFits } = await import("@/lib/admin-shops");
+
+const BAOBAB = {
+  id: "0b0b0b0b-0000-4000-8000-000000000001",
+  name: "Librairie Le Baobab",
+  slug: "librairie-le-baobab",
+  city: "YAOUNDE",
+  district: "Mvog-Mbi",
+  owner: "Aïcha N.",
+  status: "APPROVED",
+  publishedCount: 12,
+  suspendedAt: null,
+};
+const PAGE = { ...BAOBAB, id: "0b0b0b0b-0000-4000-8000-000000000002", name: "Page 237", slug: "page-237", district: "Bastos", owner: null, status: "SUSPENDED", publishedCount: 0, suspendedAt: "2026-12-24T09:30:00.000Z" };
+
+type Call = { url: string; method: string; body: unknown };
+const calls: Call[] = [];
+let listed: unknown[] = [BAOBAB, PAGE];
+let actionReply: () => Response = () => Response.json({ id: BAOBAB.id, status: "SUSPENDED", suspendedAt: "2026-12-24T09:30:00.000Z" });
+
+beforeEach(() => {
+  calls.length = 0;
+  listed = [BAOBAB, PAGE];
+  actionReply = () => Response.json({ id: BAOBAB.id, status: "SUSPENDED", suspendedAt: "2026-12-24T09:30:00.000Z" });
+  for (const fn of Object.values(toast)) fn.mockReset();
+  url.params = new URLSearchParams("kind=shops");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      calls.push({ url: input, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body as string) : undefined });
+      if ((init?.method ?? "GET") === "GET") return Response.json({ items: listed, nextCursor: null });
+      return actionReply();
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const page = async () => renderWithIntl(await AdminPage());
+const lists = () => calls.filter((c) => c.method === "GET").map((c) => c.url);
+
+describe("« Toutes les boutiques » (story 10-03)", () => {
+  it("search and suspend", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    await page();
+    expect(await screen.findByRole("heading", { name: "Toutes les boutiques" })).toBeInTheDocument();
+    const baobab = await screen.findByText("Librairie Le Baobab");
+    const row = baobab.closest("li")!;
+    expect(within(row).getByText("Mvog-Mbi, Yaoundé")).toBeInTheDocument();
+    expect(within(row).getByText("Tenue par Aïcha N.")).toBeInTheDocument();
+    expect(within(row).getByText("12 livres en vente")).toBeInTheDocument();
+    const page237 = screen.getByText("Page 237").closest("li")!;
+    expect(within(page237).getByText("Suspendue depuis le 24 déc.")).toBeInTheDocument();
+    expect(within(page237).getByRole("button", { name: "Réactiver Page 237" })).toBeInTheDocument();
+    expect(lists()).toEqual(["/api/v1/admin/shops"]);
+
+    // The search waits for a pause in typing, then reads the list again.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Rechercher une boutique" }), { target: { value: "baob" } });
+    await waitFor(() => expect(lists()).toContain("/api/v1/admin/shops?q=baob"));
+    await user.click(screen.getByRole("radio", { name: "Suspendues" }));
+    await waitFor(() => expect(lists()).toContain("/api/v1/admin/shops?q=baob&status=suspended"));
+
+    await user.click(await screen.findByRole("button", { name: "Suspendre Librairie Le Baobab" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Suspendre Librairie Le Baobab ?" });
+    expect(alert).toHaveAttribute("data-overlay-mode", "alert");
+    // A reason too short: said under the field, nothing sent, the dialog stays.
+    await user.type(within(alert).getByRole("textbox", { name: "Raison" }), "abcd");
+    await user.click(within(alert).getByRole("button", { name: "Suspendre" }));
+    expect(within(alert).getByRole("alert")).toHaveTextContent("Écrivez au moins 5 caractères.");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+
+    await user.type(within(alert).getByRole("textbox", { name: "Raison" }), "  vend des copies piratées");
+    await user.click(within(alert).getByRole("button", { name: "Suspendre" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Librairie Le Baobab est suspendue."));
+    expect(calls.filter((c) => c.method === "POST")).toEqual([
+      { url: `/api/v1/admin/shops/${BAOBAB.id}/suspend`, method: "POST", body: { reason: "abcd vend des copies piratées" } },
+    ]);
+  });
+
+  it("reinstating on a phone", async () => {
+    setViewport(390);
+    const user = userEvent.setup();
+    actionReply = () => Response.json({ id: PAGE.id, status: "APPROVED", suspendedAt: null });
+    await page();
+    await user.click(await screen.findByRole("button", { name: "Réactiver Page 237" }));
+    const drawer = await screen.findByRole("alertdialog", { name: "Réactiver Page 237 ?" });
+    expect(drawer).toHaveAttribute("data-overlay-mode", "alert-drawer");
+    await user.type(within(drawer).getByRole("textbox", { name: "Raison" }), "Pièces fournies le 26 déc.");
+    await user.click(within(drawer).getByRole("button", { name: "Réactiver" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Page 237 est de nouveau en ligne."));
+    expect(calls.find((c) => c.method === "POST")?.url).toBe(`/api/v1/admin/shops/${PAGE.id}/reinstate`);
+  });
+
+  it("a shop no longer suspendable: an info toast, and the list is read again", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    actionReply = () => Response.json({ error: { code: "SHOP_NOT_SUSPENDABLE" } }, { status: 409 });
+    await page();
+    await user.click(await screen.findByRole("button", { name: "Suspendre Librairie Le Baobab" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.type(within(alert).getByRole("textbox", { name: "Raison" }), "vend des copies");
+    await user.click(within(alert).getByRole("button", { name: "Suspendre" }));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(messages.adminDesk.shops.errors.notSuspendable));
+    await waitFor(() => expect(lists()).toHaveLength(2));
+  });
+
+  it("nothing matches: an honest empty state; not on the « Tout » tab", async () => {
+    setViewport(1440);
+    listed = [];
+    await page();
+    expect(await screen.findByText("Aucune boutique validée pour l’instant")).toBeInTheDocument();
+    url.params = new URLSearchParams();
+    const { container } = await page();
+    expect(within(container).queryByRole("heading", { name: "Toutes les boutiques" })).toBeNull();
+  });
+
+  it("a slow older answer never replaces a newer one (review P3)", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    let releaseFirst: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => {
+        calls.push({ url: input, method: "GET", body: undefined });
+        // The first read (no filter) answers late, after the « Suspendues » one.
+        if (input === "/api/v1/admin/shops") return new Promise<Response>((resolve) => (releaseFirst = resolve));
+        return Promise.resolve(Response.json({ items: [PAGE], nextCursor: null }));
+      }),
+    );
+    await page();
+    await waitFor(() => expect(lists()).toEqual(["/api/v1/admin/shops"]));
+    await user.click(screen.getByRole("radio", { name: "Suspendues" }));
+    expect(await screen.findByText("Page 237")).toBeInTheDocument();
+    releaseFirst(Response.json({ items: [BAOBAB], nextCursor: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Librairie Le Baobab")).toBeNull();
+    expect(screen.getByText("Page 237")).toBeInTheDocument();
+  });
+
+  it("the reason's bounds are counted as the API counts them", () => {
+    expect(suspensionReasonFits("abcd")).toBe(false);
+    expect(suspensionReasonFits("  ab   c  ")).toBe(false);
+    expect(suspensionReasonFits("abcde")).toBe(true);
+    expect(suspensionReasonFits("x".repeat(300))).toBe(true);
+    expect(suspensionReasonFits("x".repeat(301))).toBe(false);
+  });
+});

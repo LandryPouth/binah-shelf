@@ -1,15 +1,19 @@
 import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, SellerStore, ShopApplication } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
+import { DEFAULT_LOCALE, type Locale } from "./locale";
 
 /**
  * Shops read on the server (story 03-01). The reader's application and the admin's queue are
  * fetched with the visitor's own client (`visitorApi()`): the API decides from their session.
  */
 
-/** The approved shop of `slug`, or null when the API answers 404 (unknown, or not approved). */
-export async function getStore(slug: string, client: ApiClient = api): Promise<PublicStore | null> {
-  const { data, response } = await client.GET("/v1/stores/{slug}", { params: { path: { slug } }, cache: "no-store" });
+/**
+ * The approved shop of `slug`, or null when the API answers 404 (unknown, or not approved). In
+ * the page's language (story 12-06): its tagline and « À propos » come in it when translated.
+ */
+export async function getStore(slug: string, client: ApiClient = api, locale: Locale = DEFAULT_LOCALE): Promise<PublicStore | null> {
+  const { data, response } = await client.GET("/v1/stores/{slug}", { params: { path: { slug }, header: { "accept-language": locale } }, cache: "no-store" });
   if (response.status === 404) return null;
   if (!data) throw new Error(`GET /v1/stores/${slug} failed with status ${response.status}`);
   return data;
@@ -80,4 +84,19 @@ export async function getMyStorefront(client: ApiClient): Promise<MyStorefront> 
   if (response.status === 404) return { kind: "none" };
   if (!data) throw new Error(`GET /v1/seller/store failed with status ${response.status}`);
   return { kind: "store", store: data };
+}
+
+export type MySuspension = { since: string; reason: string } | null;
+
+/**
+ * Why the seller's shop is suspended and since when (story 10-03), from `@Roles('SELLER', 'ADMIN')`
+ * with the visitor's cookies; null when it is not (404 `NOT_SUSPENDED`), and on 401/403 (the page's
+ * own read already answers the session and the role). Any other answer is a failure, thrown: an API
+ * outage never passes for « no shop yet » (review 10-03 P3).
+ */
+export async function getMySuspension(client: ApiClient): Promise<MySuspension> {
+  const { data, response } = await client.GET("/v1/seller/store/suspension", { cache: "no-store" });
+  if (response.status === 404 || response.status === 401 || response.status === 403) return null;
+  if (!data) throw new Error(`GET /v1/seller/store/suspension failed with status ${response.status}`);
+  return data;
 }

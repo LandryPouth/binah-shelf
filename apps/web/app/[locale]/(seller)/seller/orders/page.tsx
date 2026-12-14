@@ -4,11 +4,13 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { Parcels } from "@/components/seller/parcels/parcels";
+import { SuspendedNotice } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { getMyParcels } from "@/lib/seller-orders-server";
+import { getMySuspension } from "@/lib/shops";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("sellerParcels");
@@ -18,10 +20,12 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * `/seller/orders` (story 07-06): « Vos colis », the seller's approved shop's paid orders, read
  * from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only, RULES.md).
- * No approved shop → the way to its application.
+ * No approved shop → the way to its application. A suspended shop (story 10-03) still reads its
+ * orders, under the suspension's band and without « Accepter » nor « Préparer ».
  */
 export default async function SellerOrdersPage() {
-  const mine = await getMyParcels(await visitorApi());
+  const client = await visitorApi();
+  const [mine, suspension] = await Promise.all([getMyParcels(client), getMySuspension(client)]);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerOrders} />;
   const t = await getTranslations("sellerParcels");
   // An admin (the layout lets one in, the API's @Roles('SELLER') does not): an honest state, never a blank page.
@@ -43,7 +47,8 @@ export default async function SellerOrdersPage() {
   const { toAccept, toPrepare } = mine.orders.counts;
   return (
     <ClientMessages segment="sellerParcels">
-      <Parcels orders={mine.orders} today={today} now={now} />
+      {suspension ? <SuspendedNotice since={suspension.since} reason={suspension.reason} /> : null}
+      <Parcels orders={mine.orders} today={today} now={now} readOnly={suspension !== null} />
       {toAccept + toPrepare === 0 ? (
         <EmptyState linkAs={Link} level={2} art="empty" label={t("empty.label")} title={t("empty.title")} description={t("empty.description", { hours: mine.orders.acceptHours })} />
       ) : null}

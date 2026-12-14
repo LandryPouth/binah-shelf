@@ -7,13 +7,13 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
-import { useRouter as usePlainRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { errorText, validationText } from "@/lib/api-errors";
 import { type BookValues, bookOf, EMPTY_BOOK, isEmptyBook } from "@/lib/book-fields";
 import { DraftSaver, type SaveState } from "@/lib/draft-autosave";
+import { useTrackLoading } from "@/lib/loading";
 import {
   applyPatch,
   discardDraft,
@@ -87,8 +87,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const tBooks = useTranslations("myBooks.editor");
   const tAll = useTranslations();
   const router = useRouter();
-  // The leave guard hands an address with its locale (`/fr/...`): pushed as it is.
-  const plainRouter = usePlainRouter();
+  // The top loading bar around « Publier », « Retirer », « Supprimer » and « Abandonner » (story 16-02); the autosave stays quiet.
+  const trackLoading = useTrackLoading();
   const id = useId();
   const [draft, setDraft] = useState(initial);
   const [values, setValues] = useState(() => valuesOfDraft(initial));
@@ -250,7 +250,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       setFormError(t("errors.notSaved"));
       return;
     }
-    const outcome = await publishDraft(draft.id);
+    const outcome = await trackLoading(publishDraft(draft.id));
     setBusy(null);
     setAttempt((n) => n + 1);
     if (outcome.ok) return leave(isChange ? t("toasts.changed", { title: outcome.listing.book.title }) : t("toasts.published", { title: outcome.listing.book.title }));
@@ -273,7 +273,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     if (busy) return;
     if (action === "withdraw" && draft.listingId) {
       setBusy("withdraw");
-      const outcome = await withdrawListing(draft.listingId);
+      const outcome = await trackLoading(withdrawListing(draft.listingId));
       setBusy(null);
       if (outcome.ok) {
         toast.success(tBooks("toasts.withdrawn", { title }));
@@ -285,7 +285,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     if (action === "removeListing" && draft.listingId) {
       setBusy("remove");
       saver.dispose();
-      const outcome = await deleteListing(draft.listingId);
+      const outcome = await trackLoading(deleteListing(draft.listingId));
       setBusy(null);
       if (outcome.ok) return leave(tBooks("toasts.removed", { title }));
       saver.revive();
@@ -294,7 +294,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     }
     setBusy(action === "discard" ? "discard" : "remove");
     saver.dispose();
-    const done = await discardDraft(draft.id);
+    const done = await trackLoading(discardDraft(draft.id));
     setBusy(null);
     if (done) return leave(action === "discard" ? t("toasts.discarded") : t("toasts.removed"));
     saver.revive();
@@ -546,7 +546,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
           const href = leaving;
           setLeaving(null);
           if (!href) return;
-          if (href.startsWith("/")) plainRouter.push(href);
+          // The href the guard caught already carries its language: the app router leaves it as it is (16-02).
+          if (href.startsWith("/")) router.push(href);
           else window.location.assign(href);
         }}
       />

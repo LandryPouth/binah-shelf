@@ -1,0 +1,68 @@
+/**
+ * The owner's « Journal » (story 10-02): which kind each action code of the audit table belongs
+ * to, for the chips « Boutiques · Rappels · Modération · Réglages ». One table: a later story that
+ * writes a new code adds it here (and its `journal.actions.<CODE>` message), and the journal shows
+ * it with no other change. `apps/web/__tests__/audit-actions.test.ts` fails naming any code written
+ * in `apps/api/src` that is missing here or has no message.
+ */
+export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "settings"] as const;
+export type AuditKind = (typeof AUDIT_KIND_NAMES)[number];
+
+export const AUDIT_KINDS = {
+  // A shop's application and its public page (stories 03-02, 03-04, 03-07, 04-11).
+  SHOP_APPROVED: "shops",
+  SHOP_REFUSED: "shops",
+  SHOP_CHANGES_REQUESTED: "shops",
+  SHOP_REOPENED: "shops",
+  SHOP_CHECK_SEEN: "shops",
+  SHOP_CHECK_CLEARED: "shops",
+  SHOP_PROFILE_CHANGED: "shops",
+  // « Rappel demandé » and « Fait » (story 03-04).
+  PHONE_CALLBACK_REQUESTED: "callbacks",
+  PHONE_CALLBACK_DONE: "callbacks",
+  // What the owner takes down (epic 10 stories 10-03 to 10-05, epic 15's cover removal).
+  SHOP_SUSPENDED: "moderation",
+  SHOP_REINSTATED: "moderation",
+  LISTING_REMOVED: "moderation",
+  LISTING_RESTORED: "moderation",
+  REPORT_DISMISSED: "moderation",
+  EDITION_COVER_REMOVED: "moderation",
+  // A wrong title link the owner takes down (story 15-03).
+  TITLE_ALIAS_REMOVED: "moderation",
+  // A reader request the owner hides (story 11-04).
+  REQUEST_HIDDEN: "moderation",
+  // The owner's settings (story 12-05's translation switch, story 10-06's rate).
+  TRANSLATION_SWITCHED: "settings",
+  COMMISSION_RATE_CHANGED: "settings",
+} as const satisfies Record<string, AuditKind>;
+
+/**
+ * Codes no code writes any more but that past lines still hold (review 1, P3): book references
+ * reviewed on the desk (story 04-05, dropped by 04-08: the migration `no_reference_moderation` keeps
+ * the lines) and a refused change of a shop's page (story 03-07, replaced by live edits in 04-11).
+ * They belong to no kind (« Tout » only) and still have their `journal.actions.<CODE>` message.
+ */
+export const HISTORICAL_AUDIT_ACTIONS = [
+  "REFERENCE_APPROVED",
+  "REFERENCE_CORRECTED",
+  "REFERENCE_MERGED",
+  "REFERENCE_REFUSED",
+  "SHOP_PROFILE_CHANGE_REFUSED",
+] as const;
+
+export type AuditAction = keyof typeof AUDIT_KINDS;
+export const AUDIT_ACTIONS = Object.keys(AUDIT_KINDS) as AuditAction[];
+
+/** The kind of `action`, or null for a code no kind lists (a historical code: it shows under « Tout », named). */
+export function auditKindOf(action: string): AuditKind | null {
+  return Object.hasOwn(AUDIT_KINDS, action) ? AUDIT_KINDS[action as AuditAction] : null;
+}
+
+/** The codes of `kind`, for the API's `action IN (…)`. */
+export function auditActionsOf(kind: AuditKind): AuditAction[] {
+  return AUDIT_ACTIONS.filter((action) => AUDIT_KINDS[action] === kind);
+}
+
+/** A journal page holds at most this many lines (`GET /v1/admin/journal`). */
+export const JOURNAL_PAGE_MAX = 50;
+

@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ownApprovedShop } from '../shops/public/index.js';
+import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
 import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { transition } from './order-transitions.js';
@@ -44,7 +44,7 @@ const PARCEL_SELECT = {
   readyAt: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
+    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -57,8 +57,10 @@ type Locked = { id: string; status: OrderStatus };
  * payment on, read in full for the shop (the buyer's phone only once accepted, owner's decision of
  * 12/12/2026), its books ticked one by one while ACCEPTED, then « Colis prêt »
  * (ACCEPTED → READY_FOR_HANDOVER) once every book is in hand. Every query is keyed on the shop the
- * session owns (`ownApprovedShop`): another shop's order, or one before payment, is « introuvable ».
- * Writes lock the order row (as « Accepter » does), so a tick never races « Colis prêt ».
+ * session owns: another shop's order, or one before payment, is « introuvable ». A suspended shop
+ * still reads its parcels (`ownApprovedOrSuspendedShop`, story 10-03 review 2) but writes need an
+ * approved one (`ownApprovedShop`). Writes lock the order row (as « Accepter » does), so a tick
+ * never races « Colis prêt ».
  */
 @Injectable()
 export class SellerParcelService {
@@ -66,7 +68,7 @@ export class SellerParcelService {
 
   async parcel(ownerId: string, ref: string): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
-    const shop = await ownApprovedShop(this.prisma, ownerId);
+    const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
     const row = await this.prisma.order.findFirst({ where: { ref, storeId: shop.id, status: { in: [...SHOP_VISIBLE] } }, select: PARCEL_SELECT });
     if (!row) throw orderNotFound();
     return this.dto(this.prisma, row);
@@ -125,10 +127,13 @@ export class SellerParcelService {
       db.order.count({ where: { buyerId: row.buyerId, storeId: row.storeId, paidAt: { not: null }, createdAt: { lte: row.createdAt } } }),
     ]);
     const pickup = row.mode === 'CUSTOMER_PICKUP';
+    const open = contactOpen(row.status);
     return {
       ref: row.ref,
       status: row.status,
       mode: row.mode,
+      // The shop's name as the order froze it: « ici <shop> » in the WhatsApp message (story 11-08).
+      shopName: row.items[0]?.storeName ?? '',
       itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
       handoverLabel: pickup ? row.pickupSlot : row.delayLabel,
       pickupAddress: pickup ? row.pickupAddress : null,
@@ -151,9 +156,10 @@ export class SellerParcelService {
       buyer: {
         name: row.recipientName ?? row.buyer.name,
         district: pickup ? null : row.district,
-        addressLine: pickup ? null : row.addressLine,
-        landmark: pickup ? null : row.landmark,
-        phone: contactOpen(row.status) ? row.recipientPhone : null,
+        // Story 11-08: the street and the landmark, like the phone, only once the shop has accepted.
+        addressLine: pickup || !open ? null : row.addressLine,
+        landmark: pickup || !open ? null : row.landmark,
+        phone: open ? row.recipientPhone : null,
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },

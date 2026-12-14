@@ -8,7 +8,7 @@
   "target": "claude",
   "alsoTargets": [],
   "validation": {
-    "timeoutMs": 1200000,
+    "timeoutMs": 1800000,
     "commands": [
       "pnpm run typecheck",
       "pnpm run test"

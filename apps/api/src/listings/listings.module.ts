@@ -10,6 +10,7 @@ import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
+import { RequestPhotoUploadsController } from './request-photo-uploads.controller.js';
 import { SellerEditionTitlesController } from './seller-edition-titles.controller.js';
 import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
@@ -20,14 +21,16 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
  * A seller's copies (epic 04): the only module that writes `Listing` and its photos (story 04-03:
  * signed direct upload to Cloudinary through `common/images`, the daily cleanup of orphans). It
  * reads the caller's approved shop from `shops/public` and the catalogue's editions from
- * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
+ * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts). A
+ * reader's request cover (story 11-04) goes through the same pipeline (`/v1/request-photos`), and
+ * `requests` takes it through `RequestPhotos` (listings/public).
  */
 @Module({
-  // The admin's « Retirer ce titre » journals its removal (story 15-03). The editions' covers
-  // (story 15-01): Open Library, copied once to Cloudinary, the takedown journaled.
+  // The admin's « Retirer ce titre » journals its removal (story 15-03); the editions' covers (story 15-01):
+  // Open Library, copied once to Cloudinary, the takedown journaled.
   imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
-  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController, EditionCoversController, DraftsController],
+  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, RequestPhotoUploadsController, TitleAliasesController, EditionCoversController, DraftsController],
   // DraftsController/Service: the studio's drafts (story 15-06), published through the two services above.
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup, DraftsService],
 })
