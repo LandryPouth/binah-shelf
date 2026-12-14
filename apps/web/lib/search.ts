@@ -12,6 +12,9 @@ import {
 } from "@binah/shared";
 import { routes } from "./navigation";
 
+/** The reader's page language, sent to the search (story 15-03): the web's locales. */
+export type PageLanguage = "fr" | "en";
+
 /**
  * What narrows and orders a search (story 06-02), as the address carries it. Keys only: the
  * labels are in the messages. The API checks them again (`INVALID_FILTER`); the web only ever
@@ -135,9 +138,9 @@ export async function searchListings(
   q: string | null,
   from: number | { after: string },
   client: ApiClient,
-  options: { filters?: SearchFilterValues; signal?: AbortSignal } = {},
+  options: { filters?: SearchFilterValues; signal?: AbortSignal; lang?: PageLanguage } = {},
 ): Promise<SearchResults> {
-  const { filters = NO_SEARCH_FILTERS, signal } = options;
+  const { filters = NO_SEARCH_FILTERS, signal, lang } = options;
   const { data, error, response } = await client.GET("/v1/search", {
     // A page number for an address (`?page=`), the previous page's `next` for the continued list.
     params: {
@@ -145,6 +148,8 @@ export async function searchListings(
         ...(q === null ? {} : { q }),
         ...filterQuery(filters),
         ...(typeof from === "number" ? { page: from } : { after: from.after }),
+        // The page's language (story 15-03): at an equal match, its books first. A cursor keeps it.
+        ...(lang && { lang }),
       },
     },
     cache: "no-store",
@@ -211,8 +216,8 @@ export class SuggestError extends Error {
  * API fails. The browser's own cache may answer (the API marks an answer reusable for 30 s:
  * a backspace, the same prefix typed again).
  */
-export async function suggestListings(q: string, signal: AbortSignal, client: ApiClient): Promise<SuggestResults> {
-  const { data, error, response } = await client.GET("/v1/search/suggest", { params: { query: { q } }, signal });
+export async function suggestListings(q: string, signal: AbortSignal, client: ApiClient, lang?: PageLanguage): Promise<SuggestResults> {
+  const { data, error, response } = await client.GET("/v1/search/suggest", { params: { query: { q, ...(lang && { lang }) } }, signal });
   if (error !== undefined || !data) {
     const retryAfter = Number.parseInt(response.headers.get("retry-after") ?? "", 10);
     throw new SuggestError(response.status, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null);

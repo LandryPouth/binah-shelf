@@ -125,16 +125,20 @@ export function oneEditPatterns(word: string): string[] {
  * order. A cursor carries it, and one sent back under other words or filters is refused
  * (`INVALID_CURSOR`) instead of continuing from a place in another list. URL-safe, 8 characters.
  */
-export function searchScope(query: SearchQuery | null, filters: SearchFilters): string {
+export function searchScope(query: SearchQuery | null, filters: SearchFilters, lang: string | null = null): string {
   // Case and accents never change what matches, so they never change the search.
   const words =
     query === null ? null : query.kind === 'isbn' ? `isbn:${query.digits}` : query.words.join(' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const { rayon, conditions, priceMin, priceMax, language, city, store } = filters;
-  const key = JSON.stringify([words, rayon, [...conditions].sort(), priceMin, priceMax, language, city, store]);
+  // The page's language orders the books (story 15-03): a cursor made on /fr does not continue /en.
+  const key = JSON.stringify(lang === null ? [words, rayon, [...conditions].sort(), priceMin, priceMax, language, city, store] : [words, rayon, [...conditions].sort(), priceMin, priceMax, language, city, store, lang]);
   return createHash('sha256').update(key).digest('base64url').slice(0, SCOPE_LENGTH);
 }
 
 const SCOPE_LENGTH = 8;
+
+/** The highest relevance rank (story 15-03): tier 3 × 4, a weak title (2), another language (1). */
+export const RANK_MAX = 15;
 const SCOPE = /^[A-Za-z0-9_-]{8}$/;
 
 /** The orders a search can be read in (story 06-02); `relevance` by default. Same list as search-filters.ts. */
@@ -193,7 +197,7 @@ export function decodeCursor(raw: string, kind: CursorKind = 'book'): SearchCurs
   if (!Array.isArray(value) || value.length !== 9 || value[0] !== CURSOR_TAG[kind]) return null;
   const [, page, rank, score, priceXaf, id, sort, createdMs, scope] = value as unknown[];
   const isInt = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
-  if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, 3) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
+  if (!isInt(page, 1, 1_000_000) || !isInt(rank, 0, RANK_MAX) || !isInt(priceXaf, 0, 2_147_483_647)) return null;
   if (!isInt(createdMs, 0, Number.MAX_SAFE_INTEGER)) return null;
   if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) return null;
   if (typeof id !== 'string' || !UUID.test(id)) return null;

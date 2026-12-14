@@ -1606,6 +1606,22 @@
       "title": "Votre boutique n'est pas encore validée.",
       "description": "Vous pourrez mettre vos livres en vente dès que Binah Shelf l'aura validée.",
       "action": "Voir ma demande"
+    },
+    "otherTitle": {
+      "label": "Ce livre existe aussi en {language} sous le titre…",
+      "labelAny": "Ce livre existe aussi sous le titre…",
+      "optional": "facultatif",
+      "languageLabel": "Langue de ce titre",
+      "hint": "Le titre sous lequel il est paru dans cette langue : les lecteurs le trouveront aussi par ce titre.",
+      "suggestions": "Suggestions",
+      "errors": {
+        "long": "Le titre fait 200 caractères au plus.",
+        "invalid": "Ce titre n’est pas accepté.",
+        "sameAsTitle": "C’est déjà le titre du livre.",
+        "sameLanguage": "Ce titre doit être dans une autre langue que le livre.",
+        "languageMissing": "Choisissez la langue de ce titre."
+      },
+      "afterWithdrawal": "Le retrait a ôté l’autre titre de ce livre : tapez-le à nouveau, il reparaîtra quand le livre sera remis en ligne."
     }
   },
   "listingPhotos": {
@@ -2310,6 +2326,9 @@
   "errors": {
     "generic": "Une erreur est survenue. Réessayez plus tard. Référence : {requestId}",
     "genericNoReference": "Une erreur est survenue. Réessayez plus tard.",
+    "ALIAS_NOT_FOUND": "Ce titre n’existe plus.",
+    "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
+    "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
     "ALREADY_ANSWERED": "Votre boutique a déjà répondu à cette demande.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
@@ -2414,6 +2433,7 @@
     "UPLOAD_NOT_VERIFIED": "Cette photo n’a pas pu être vérifiée. Envoyez-la de nouveau.",
     "VALIDATION_FAILED": "Certaines informations envoyées sont invalides.",
     "WEBHOOK_BODY_INVALID": "Corps invalide.",
+    "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
@@ -2585,6 +2605,21 @@
       "failed": "Le changement n’a pas abouti. Réessayez."
     }
   },
+  "titleAlias": {
+    "languages": {
+      "fr": "français",
+      "en": "anglais"
+    },
+    "publishedAs": "Paru en {language} sous le titre <i>{title}</i>",
+    "matchedShort": "<i>{title}</i> ({language})",
+    "listLabel": "Autres titres du livre",
+    "remove": "Retirer ce titre",
+    "removeTitle": "Retirer « {title} » ?",
+    "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
+    "cancel": "Annuler",
+    "removed": "Titre retiré.",
+    "failed": "Le titre n’a pas pu être retiré. Réessayez."
+  },
   "requests": {
     "metaTitle": "On cherche : demander un livre",
     "eyebrow": "Demandes des lecteurs",
@@ -2739,6 +2774,37 @@
       "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
       "action": "Voir ma demande d’ouverture"
     }
+  },
+  "devWhatsapp": {
+    "label": "Développement",
+    "title": "Messages WhatsApp simulés",
+    "description": "Ce que l’API aurait envoyé sur WhatsApp. Jouez ici ce que Meta répondrait : remis, lu, échec, ou une réponse du numéro (STOP, ARRÊT, START).",
+    "loading": "Chargement des messages",
+    "errorTitle": "Messages indisponibles",
+    "errorDescription": "L’API ne répond pas ou n’est pas en développement.",
+    "retry": "Réessayer",
+    "emptyTitle": "Aucun message simulé",
+    "emptyDescription": "Les codes et notifications envoyés en développement s’afficheront ici.",
+    "number": "Numéro",
+    "message": "Message",
+    "language": "Langue",
+    "status": "Statut",
+    "play": "Jouer",
+    "code": "Code de vérification",
+    "text": "Réponse texte",
+    "statuses": {
+      "SENT": "Envoyé",
+      "DELIVERED": "Remis",
+      "READ": "Lu",
+      "FAILED": "Échec",
+      "SKIPPED": "Ignoré"
+    },
+    "markDelivered": "Marquer remis",
+    "markRead": "Marquer lu",
+    "markFailed": "Échec 131026",
+    "replyLabel": "Réponse du numéro",
+    "reply": "Répondre",
+    "refused": "L’API a refusé cet évènement."
   },
   "help": {
     "eyebrow": "Aide & questions",

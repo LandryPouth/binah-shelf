@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T16:03:58.519Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-03-titles-across-languages",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 3
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T16:03:53.244Z",
+    "git": {
+      "commit": "e6bbe15a2a743eb1343d9bc725f622d7d40b1ed6",
+      "shortCommit": "e6bbe15",
+      "branch": "story-15-03-titles-across-languages",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "d14751ea90d85b6cdd06e48695f38b11b1cb7e90"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

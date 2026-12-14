@@ -4,6 +4,9 @@
  * `apps/api/src/common/errors/error-codes.ts` by the API's `error-codes.spec.ts`.
  */
 export const API_ERROR_CODES = [
+  "ALIAS_NOT_FOUND",
+  "ALIAS_SAME_AS_TITLE",
+  "ALIAS_SAME_LANGUAGE",
   "ALREADY_ANSWERED",
   "ALREADY_PUBLISHED",
   "APPLICATION_EXISTS",
@@ -112,6 +115,7 @@ export const API_ERROR_CODES = [
   "UPLOAD_NOT_VERIFIED",
   "VALIDATION_FAILED",
   "WEBHOOK_BODY_INVALID",
+  "WEBHOOK_RETRY",
   "WEBHOOK_SIGNATURE_INVALID",
   "WEBHOOK_VERIFY_REFUSED",
 ] as const;

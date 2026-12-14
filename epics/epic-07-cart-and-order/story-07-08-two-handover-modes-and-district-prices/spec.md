@@ -53,7 +53,7 @@ Boards: Vendeur-reglages, Vendeur-reglages-mobile (« Livraison » tab, minus «
 
 ## Out of Scope
 
-- Automatic pricing (by distance, weight, a courier's quote, a map): **Plus tard** — listed in `docs/ideas.md`.
+- Automatic pricing (by distance, weight, a courier's quote, a map): **Plus tard** — listed in the Trello « 💡 Idées » list.
 - A delivery partner, a courier network or a deliverer's name anywhere, including on the seller side.
 - Time slots for delivery (07-03/07-04: pickup only).
 - The 4-digit code and the handover (epic 09); payment (epic 08).

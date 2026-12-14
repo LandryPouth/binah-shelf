@@ -109,7 +109,7 @@ Asked by the coordinator in one round of 10; each answer is the recommended opti
 5. The conflict drawer works as proposed; an unpaid order does not block a new cart (07-02).
 6. A delivery zone = districts or « Reste de <ville> », own deliverer or named partner, 4 delays, fee 0–50 000 F, the whole fee to the shop; pickup always offered (07-03).
 7. Time slots for pickup only (07-03, 07-04).
-8. No phone code at checkout: the phone is asked with the first address, saved and copied on the order. The data carries a later verification (`DeliveryAddress.phoneVerifiedAt`, `Order.recipientPhoneVerified`, unset in this epic), to reuse epic 03's WhatsApp code; listed in `docs/ideas.md` (07-04).
+8. No phone code at checkout: the phone is asked with the first address, saved and copied on the order. The data carries a later verification (`DeliveryAddress.phoneVerifiedAt`, `Order.recipientPhoneVerified`, unset in this epic), to reuse epic 03's WhatsApp code; listed in the Trello « 💡 Idées » list (07-04).
 9. « réponse sous 2 h » is a countdown only (07-06).
 10. The seller's weekly hours stay separate from the storefront's « Horaires » line (07-03).
 
@@ -120,7 +120,7 @@ Boundaries `cart` and `orders` approved as proposed.
 Trello card GkguzaAw; story 07-08.
 
 1. Two handover modes for buyers: « Livraison » and « Retrait à la boutique ». The shop delivers by itself; no « livreur de la boutique » or « coursier partenaire » is shown to buyers (book page, checkout, orders). Seller settings drop « Qui livre »; `SELLER_PARTNER_DELIVERY` is removed and its rows migrated. Supersedes decision 6's « own deliverer or named partner » and business rule R1's three modes.
-2. Delivery price: set by the shop in advance for each district (grid on 07-03's zones); the buyer sees it as soon as they pick their district. Automatic pricing: later (`docs/ideas.md`).
+2. Delivery price: set by the shop in advance for each district (grid on 07-03's zones); the buyer sees it as soon as they pick their district. Automatic pricing: later (the Trello « 💡 Idées » list).
 3. No in-app chat: WhatsApp opens between reader and shop once the shop accepts the order — epic 11, story 11-08 (needs s5, s6, s7 of this epic).
 
 ## Readiness

@@ -151,6 +151,19 @@
             }
           },
           {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-03): at an equal match, its books come first. Never a filter.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          },
+          {
             "name": "city",
             "required": false,
             "in": "query",
@@ -318,6 +331,19 @@
             }
           },
           {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-03): at an equal match, its books come first. Never a filter.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          },
+          {
             "name": "city",
             "required": false,
             "in": "query",
@@ -422,6 +448,19 @@
               "maxLength": 100,
               "example": "mongo",
               "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The reader's page language (story 15-03), as for the full search",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
             }
           }
         ],
@@ -5585,6 +5624,80 @@
         ]
       }
     },
+    "/v1/seller/editions/{id}/title-suggestions": {
+      "get": {
+        "operationId": "SellerEditionTitlesController_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": true,
+            "in": "query",
+            "description": "The language of the other title, ISO 639-1",
+            "schema": {
+              "example": "en",
+              "type": "string",
+              "enum": [
+                "fr",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Empty for an unknown edition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleSuggestionsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `language` missing or not ISO 639-1, or an id that is not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/photo-uploads/availability": {
       "get": {
         "operationId": "PhotoUploadsController_availability",
@@ -6041,6 +6154,59 @@
         },
         "tags": [
           "requests"
+        ]
+      }
+    },
+    "/v1/admin/title-aliases/{id}": {
+      "delete": {
+        "operationId": "TitleAliasesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ALIAS_NOT_FOUND: unknown, or already removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -7404,6 +7570,25 @@
           "handover"
         ]
       },
+      "MatchedAliasDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Houseboy"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "ISO 639-1",
+            "example": "en"
+          }
+        },
+        "required": [
+          "title",
+          "language"
+        ]
+      },
       "BookCardDto": {
         "type": "object",
         "properties": {
@@ -7440,6 +7625,16 @@
             "type": "number",
             "description": "The lowest price of the copies counted, whole CFA francs (XAF)",
             "example": 2500
+          },
+          "matchedAlias": {
+            "nullable": true,
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchedAliasDto"
+              }
+            ]
           }
         },
         "required": [
@@ -7449,7 +7644,43 @@
           "photoUrl",
           "photoIsCover",
           "shopsCount",
-          "minPriceXaf"
+          "minPriceXaf",
+          "matchedAlias"
+        ]
+      },
+      "BookPageTitleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "For the admin's « Retirer ce titre »"
+          },
+          "title": {
+            "type": "string",
+            "example": "Houseboy"
+          },
+          "language": {
+            "type": "string",
+            "example": "en"
+          },
+          "linkedSlug": {
+            "type": "string",
+            "nullable": true,
+            "example": "houseboy",
+            "description": "The linked catalogue book's page, while it has a copy on sale"
+          },
+          "fullWeight": {
+            "type": "boolean",
+            "description": "Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "language",
+          "linkedSlug",
+          "fullWeight"
         ]
       },
       "BookPageDto": {
@@ -7567,6 +7798,13 @@
             "items": {
               "$ref": "#/components/schemas/BookCardDto"
             }
+          },
+          "otherTitles": {
+            "description": "« Paru en anglais sous le titre … » (story 15-03): the book's live titles in other languages, with the linked book's page while it is on sale; never machine-translated",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookPageTitleDto"
+            }
           }
         },
         "required": [
@@ -7587,7 +7825,8 @@
           "shopsCount",
           "minPriceXaf",
           "maxPriceXaf",
-          "sameRayon"
+          "sameRayon",
+          "otherTitles"
         ]
       },
       "SearchSort": {
@@ -12328,6 +12567,29 @@
           "author"
         ]
       },
+      "OtherTitleDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "The Little Prince"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "example": "en",
+            "description": "ISO 639-1, one of the catalogue's languages, not the book's own (400 ALIAS_SAME_LANGUAGE)"
+          }
+        },
+        "required": [
+          "title",
+          "language"
+        ]
+      },
       "CreateListingDto": {
         "type": "object",
         "properties": {
@@ -12398,6 +12660,16 @@
             "type": "string",
             "format": "uuid",
             "description": "The suggestion tapped (`GET /v1/seller/editions`): a hint only; the copy joins it when `book` is as that edition has it, else the rules of `book` apply"
+          },
+          "otherTitle": {
+            "nullable": true,
+            "description": "« Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherTitleDto"
+              }
+            ]
           }
         },
         "required": [
@@ -12733,6 +13005,16 @@
               "$ref": "#/components/schemas/MyListingPhotoDto"
             }
           },
+          "otherTitle": {
+            "nullable": true,
+            "description": "The other-language title this copy vouches for (story 15-03), while it is live",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherTitleDto"
+              }
+            ]
+          },
           "useEditionCover": {
             "type": "boolean",
             "description": "« Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover"
@@ -12756,6 +13038,7 @@
           "book",
           "edition",
           "photos",
+          "otherTitle",
           "useEditionCover"
         ]
       },
@@ -12789,6 +13072,16 @@
             "type": "string",
             "format": "uuid",
             "description": "With `book`: the suggestion tapped, a hint only"
+          },
+          "otherTitle": {
+            "nullable": true,
+            "description": "« Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherTitleDto"
+              }
+            ]
           },
           "condition": {
             "allOf": [
@@ -12996,6 +13289,53 @@
         },
         "required": [
           "range"
+        ]
+      },
+      "TitleSuggestionKind": {
+        "type": "string",
+        "enum": [
+          "ALIAS",
+          "CATALOGUE"
+        ]
+      },
+      "TitleSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Houseboy"
+          },
+          "language": {
+            "type": "string",
+            "example": "en"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TitleSuggestionKind"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "language",
+          "kind"
+        ]
+      },
+      "TitleSuggestionsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "At most 10: the book's live titles in that language first, then catalogue books in that language by the same author",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TitleSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "PhotoUploadsAvailabilityDto": {

@@ -20,9 +20,10 @@ export const CRON_LOCK = {
   PHONE_VERIFICATION_CLEANUP: 4,
   ORDER_EXPIRY_SWEEP: 5,
   NOTIFICATION_SWEEP: 6,
-  // 7 is story 15-05's.
+  // 7 is story 15-05's TITLE_LINKS (parallel branch): never reuse it.
   REQUEST_EXPIRY_SWEEP: 8,
   REQUEST_FOUND_SWEEP: 9,
+  META_WEBHOOK_CLEANUP: 10,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

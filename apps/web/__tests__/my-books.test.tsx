@@ -31,6 +31,7 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     lowStockThreshold: 0,
     stockState: state === "SOLD_OUT" ? "SOLD_OUT" : state === "ONLINE" ? "IN_STOCK" : "OFF_SALE",
     description: null,
+    otherTitle: null,
     sellerRef: null,
     publishedAt: state === "DRAFT" ? null : "2026-12-02T10:00:00.000Z",
     createdAt: "2026-12-02T10:00:00.000Z",

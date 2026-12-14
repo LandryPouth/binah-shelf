@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { fieldClass, TextField } from "@/components/auth/fields";
 import { ContactWarning, useContactText, useContactWarning } from "@/components/seller/contact-warning";
 import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
@@ -50,6 +50,7 @@ export function BookFields({
   onChange,
   onPick,
   onNotApproved,
+  afterTitle,
 }: {
   id: string;
   values: BookValues;
@@ -63,6 +64,8 @@ export function BookFields({
   /** A suggestion tapped, or « C'est ce livre »: the form fills its fields from it. */
   onPick: (edition: SellerEdition) => void;
   onNotApproved: () => void;
+  /** Under the title (story 15-03): « Ce livre existe aussi en … sous le titre… ». */
+  afterTitle?: ReactNode;
 }) {
   const t = useTranslations("listingForm.book");
   const tFilters = useTranslations("search.filters");
@@ -219,6 +222,7 @@ export function BookFields({
       <p aria-live="polite" className={cn("mt-2 text-[13px] text-muted", !asking && !filled && "sr-only")}>
         {asking ? (items ? (listOpen ? t("suggestHint") : t("suggestionCount", { count: 0 })) : t("searching")) : filled ? t("filled") : null}
       </p>
+      {afterTitle}
 
       <div className="mt-4">
         <TextField

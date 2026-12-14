@@ -1,0 +1,426 @@
+import { HttpStatus } from '@nestjs/common';
+import { ApiError } from '../../common/errors/api-error.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import type { BookTitleAliasKind, BookTitleAliasSource } from '../../generated/prisma/enums.js';
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * A book's titles in other languages (story 15-03). In binah a `Book` is a work as printed in one
+ * language, so a translation sold under another title is another book: an alias names the title
+ * a book was published under elsewhere, never a machine translation. Every live alias (no
+ * `removedAt`) is published at once; its source sets its weight in the search (`search.service.ts`).
+ * A removed alias is a tombstone: nothing writes it again.
+ *
+ * Everything here runs inside the caller's transaction. `createAlias` is the one entry point every
+ * source writes through: the seller's field (story 15-03), and the open-data job of story 15-05.
+ */
+
+/** The open sources: they always name the record they read (CHECK BookTitleAlias_open_source_ref). */
+export const OPEN_SOURCES: readonly BookTitleAliasSource[] = ['OPEN_LIBRARY', 'WIKIDATA', 'BNF'];
+
+export type AliasInput = {
+  title: string;
+  /** ISO 639-1. */
+  language: string;
+  kind?: BookTitleAliasKind;
+  source: BookTitleAliasSource;
+  sourceRef?: string | null;
+};
+
+/** Who vouches for a typed alias: the copy that carries it and its shop. */
+export type AliasClaim = { listingId: string; storeId: string };
+
+/**
+ * What became of an alias asked: `created`, `kept` (it existed; a claim may have been added), or
+ * `tombstoned` (the admin removed it once: nothing is written, the caller's write goes on).
+ */
+export type AliasOutcome = { aliasId: string | null; outcome: 'created' | 'kept' | 'tombstoned' };
+
+export const aliasSameAsTitle = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'ALIAS_SAME_AS_TITLE', 'Ce titre est déjà celui du livre.');
+
+/** A seller's other title in the book's own language: it would match the search unseen (no line, no removal button). */
+export const aliasSameLanguage = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'ALIAS_SAME_LANGUAGE', 'Ce titre doit être dans une autre langue que celle du livre.');
+
+/**
+ * Who vouches for an alias, read at query time (review of 15-03), over the alias row `a`:
+ * - **shops**: distinct approved shops whose **published** copy claims it (a draft, a withdrawn copy
+ *   or a shop no longer approved vouches for nothing);
+ * - **linked**: the catalogue match holds (`aliasLinkHolds`).
+ * An alias is **live** (matched, shown) when an open source wrote it, when it is linked, or when one
+ * shop vouches for it; it is **full weight** when an open source wrote it, when it is linked, or when
+ * two shops vouch for it. A title never lives in its own book's language unless an open source wrote
+ * it (review round 2: a book's language can change after its titles were typed). Never written into
+ * the row: the weight follows the copies.
+ */
+export type AliasVouching = { shops: Prisma.Sql; linked: Prisma.Sql; otherLanguage?: Prisma.Sql };
+
+/**
+ * The book `col` stands apart from the shops that took part in the link of the alias row `t`
+ * (reviews rounds 2 and 3): it has a catalogue edition (no shop proposed it), or a published copy
+ * (any quantity: a sold-out book keeps its titles) in an approved shop that never took part. Taking
+ * part is for good: a shop that ever vouched for either side of the link (`BookTitleAliasVoucher`,
+ * kept when its claim goes: a dropped claim, a withdrawal or a republish change nothing), or that
+ * proposed an edition of either book (its own sheet). One shop alone can never make a link hold.
+ */
+function standsApart(col: Prisma.Sql, t: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(EXISTS (SELECT 1 FROM "BookEdition" se WHERE se."bookId" = ${col} AND se."proposedByStoreId" IS NULL)
+    OR EXISTS (SELECT 1 FROM "Listing" sl JOIN "Store" ss ON ss."id" = sl."storeId" AND ss."status" = 'APPROVED'
+      WHERE sl."bookId" = ${col} AND sl."status" = 'PUBLISHED'
+        AND NOT EXISTS (SELECT 1 FROM "BookTitleAliasVoucher" sv JOIN "BookTitleAlias" sr ON sr."id" = sv."aliasId"
+          WHERE sv."storeId" = sl."storeId"
+            AND (sr."id" = ${t}."id" OR (sr."bookId" = ${t}."linkedBookId" AND sr."linkedBookId" = ${t}."bookId")))
+        AND NOT EXISTS (SELECT 1 FROM "BookEdition" pe
+          WHERE pe."proposedByStoreId" = sl."storeId" AND pe."bookId" IN (${t}."bookId", ${t}."linkedBookId"))))`;
+}
+
+/**
+ * `linked` of the alias row `a`: it names another book (the link survives a sell-out, not a deleted
+ * book: `ON DELETE SET NULL`), and both books stand apart from the shops that typed the link.
+ */
+export function aliasLinkHolds(a: string): Prisma.Sql {
+  const t = Prisma.raw(`"${a}"`);
+  // CASE: the subqueries run only for a title that names another book (most name none).
+  return Prisma.sql`(CASE WHEN ${t}."linkedBookId" IS NULL THEN FALSE
+    ELSE ${standsApart(Prisma.sql`${t}."bookId"`, t)} AND ${standsApart(Prisma.sql`${t}."linkedBookId"`, t)} END)`;
+}
+
+/** The vouching shops of each alias of the table `from` (a CTE of candidates), for many aliases at once: `"aliasId"`, `"shops"`. */
+export function aliasShopsOf(from: string): Prisma.Sql {
+  const f = Prisma.raw(`"${from}"`);
+  return Prisma.sql`SELECT c."aliasId", count(DISTINCT c."storeId")::int AS "shops"
+    FROM "BookTitleAliasClaim" c
+    JOIN ${f} ON ${f}."id" = c."aliasId"
+    JOIN "Listing" vl ON vl."id" = c."listingId" AND vl."status" = 'PUBLISHED'
+    JOIN "Store" vs ON vs."id" = c."storeId" AND vs."status" = 'APPROVED'
+    GROUP BY c."aliasId"`;
+}
+
+/** The vouching of the one alias row `a`, as subqueries (a book page, a form: few rows). */
+function aliasVouching(a: string): AliasVouching {
+  const t = Prisma.raw(`"${a}"`);
+  return {
+    shops: Prisma.sql`(SELECT count(DISTINCT c."storeId") FROM "BookTitleAliasClaim" c
+      JOIN "Listing" vl ON vl."id" = c."listingId" AND vl."status" = 'PUBLISHED'
+      JOIN "Store" vs ON vs."id" = c."storeId" AND vs."status" = 'APPROVED'
+      WHERE c."aliasId" = ${t}."id")`,
+    linked: aliasLinkHolds(a),
+  };
+}
+
+const OPEN_SOURCE_SQL = Prisma.sql`('OPEN_LIBRARY', 'WIKIDATA', 'BNF')`;
+
+/**
+ * SQL: the alias row `a` is live (not removed, in another language than its book unless an open
+ * source wrote it, and vouched for). The one rule; `v` given by a caller that counted many at once
+ * (`otherLanguage`: that caller read the book's language already).
+ */
+export function aliasIsLive(a: string, v: AliasVouching = aliasVouching(a)): Prisma.Sql {
+  const t = Prisma.raw(`"${a}"`);
+  return Prisma.sql`(${t}."removedAt" IS NULL
+    AND (${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.otherLanguage ?? Prisma.sql`NOT EXISTS (SELECT 1 FROM "Book" lb WHERE lb."id" = ${t}."bookId" AND lb."language" = ${t}."language")`})
+    AND (${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.linked} OR ${v.shops} >= 1))`;
+}
+
+/** SQL: the live alias row `a` weighs fully in the search. */
+export function aliasIsFull(a: string, v: AliasVouching = aliasVouching(a)): Prisma.Sql {
+  const t = Prisma.raw(`"${a}"`);
+  return Prisma.sql`(${t}."source" IN ${OPEN_SOURCE_SQL} OR ${v.linked} OR ${v.shops} >= 2)`;
+}
+
+/**
+ * The « same letters » of a normalised title (reviews rounds 2 and 3): spaces and punctuation
+ * dropped, look-alike digits read as letters (0→o, 1→l, 3→e, 5→s). « House boy », « Houseb0y » and
+ * « House-boy » share the letters of « Houseboy »; « The Little Prince » does not share those of
+ * « The Little Prince best price ».
+ */
+function sameLetters(normalised: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`translate(regexp_replace(${normalised}, '[^[:alnum:]]', '', 'g'), '0135', 'oles')`;
+}
+
+/**
+ * A seller's title the admin removed from `bookId` under another spelling (review rounds 2 and 3):
+ * the same letters (`sameLetters`). Never by likeness: a removed decorated title (« … best price »)
+ * must not block the real one. An open source is trusted with its exact titles only (`tombstoned`).
+ */
+async function nearTombstone(tx: Tx, bookId: string, normalised: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<Array<{ near: boolean }>>`
+    SELECT EXISTS (SELECT 1 FROM "BookTitleAlias"
+      WHERE "bookId" = ${bookId}::uuid AND "removedAt" IS NOT NULL
+        AND ${sameLetters(Prisma.sql`"searchTitle"`)} = ${sameLetters(Prisma.sql`${normalised}`)}) AS "near"`;
+  return row!.near;
+}
+
+type BookKeys = { id: string; language: string | null; searchTitle: string; searchAuthor: string };
+
+async function bookKeys(tx: Tx, bookId: string): Promise<BookKeys | null> {
+  const [row] = await tx.$queryRaw<BookKeys[]>`
+    SELECT "id", "language", "searchTitle", "searchAuthor" FROM "Book" WHERE "id" = ${bookId}::uuid`;
+  return row ?? null;
+}
+
+type AliasRow = { id: string; source: BookTitleAliasSource; linkedBookId: string | null; removedAt: Date | null; searchTitle: string };
+
+/** The alias of `bookId` in `language` whose normalised title is `searchTitle`, locked. */
+async function aliasAt(tx: Tx, bookId: string, language: string, searchTitle: string): Promise<AliasRow | null> {
+  const [row] = await tx.$queryRaw<AliasRow[]>`
+    SELECT "id", "source", "linkedBookId", "removedAt", "searchTitle" FROM "BookTitleAlias"
+    WHERE "bookId" = ${bookId}::uuid AND "language" = ${language} AND "searchTitle" = public.binah_normalise(${searchTitle})
+    FOR UPDATE`;
+  return row ?? null;
+}
+
+/** The admin removed this title from `bookId` once, in any language: a tombstone holds for every language. */
+async function tombstoned(tx: Tx, bookId: string, title: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<Array<{ removed: boolean }>>`
+    SELECT EXISTS (SELECT 1 FROM "BookTitleAlias"
+      WHERE "bookId" = ${bookId}::uuid AND "searchTitle" = public.binah_normalise(${title}) AND "removedAt" IS NOT NULL) AS "removed"`;
+  return row!.removed;
+}
+
+/**
+ * Writes the alias `input` of the book `bookId`, with the claim `claim` when a seller typed it.
+ * - Its normalised title equal to the book's own: 400 `ALIAS_SAME_AS_TITLE`.
+ * - Already there and live: kept; an open source or a catalogue match lifts a `SELLER` one to its
+ *   source (the claims stay, so a withdrawal never deletes what a source holds); the claim is added.
+ * - Removed once by the admin: a tombstone; nothing is written (`tombstoned`).
+ * - Then the catalogue match (`linkByCatalogue`): a book in the alias's language with that title
+ *   and the same author is linked both ways.
+ */
+export async function createAlias(tx: Tx, bookId: string, input: AliasInput, claim?: AliasClaim): Promise<AliasOutcome> {
+  const book = await bookKeys(tx, bookId);
+  if (!book) throw new ApiError(HttpStatus.NOT_FOUND, 'BOOK_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
+  const [row] = await tx.$queryRaw<Array<{ normalised: string }>>`SELECT public.binah_normalise(${input.title}) AS "normalised"`;
+  const normalised = row!.normalised;
+  if (normalised === book.searchTitle) throw aliasSameAsTitle();
+  if (input.source === 'SELLER' && input.language === book.language) throw aliasSameLanguage();
+  if (await tombstoned(tx, bookId, input.title)) return { aliasId: null, outcome: 'tombstoned' };
+  if (input.source === 'SELLER' && (await nearTombstone(tx, bookId, normalised))) return { aliasId: null, outcome: 'tombstoned' };
+  let alias = await aliasAt(tx, bookId, input.language, input.title);
+  let outcome: AliasOutcome['outcome'] = 'kept';
+  if (!alias) {
+    // Two shops typing one new title at once: the second insert waits for the first, then finds it.
+    const inserted = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "kind", "source", "sourceRef")
+      VALUES (gen_random_uuid(), ${bookId}::uuid, ${input.title}, ${input.language},
+        ${input.kind ?? (input.language === book.language ? 'VARIANT' : 'TRANSLATION')}::"BookTitleAliasKind",
+        ${input.source}::"BookTitleAliasSource", ${input.sourceRef ?? null})
+      ON CONFLICT ("bookId", "language", "searchTitle") DO NOTHING
+      RETURNING "id"`;
+    if (inserted[0]) {
+      alias = { id: inserted[0].id, source: input.source, linkedBookId: null, removedAt: null, searchTitle: normalised };
+      outcome = 'created';
+    } else {
+      alias = await aliasAt(tx, bookId, input.language, input.title);
+      if (!alias || alias.removedAt) return { aliasId: null, outcome: 'tombstoned' };
+    }
+  }
+  if (outcome === 'kept' && alias.source === 'SELLER' && OPEN_SOURCES.includes(input.source)) {
+    await tx.bookTitleAlias.update({ where: { id: alias.id }, data: { source: input.source, sourceRef: input.sourceRef ?? null } });
+  }
+  if (claim) {
+    await tx.bookTitleAliasClaim.upsert({
+      where: { aliasId_listingId: { aliasId: alias.id, listingId: claim.listingId } },
+      create: { aliasId: alias.id, listingId: claim.listingId, storeId: claim.storeId },
+      update: {},
+    });
+    // For good: the shop took part in this title, whatever becomes of its claim (`standsApart`).
+    await tx.$executeRaw`
+      INSERT INTO "BookTitleAliasVoucher" ("aliasId", "storeId") VALUES (${alias.id}::uuid, ${claim.storeId}::uuid)
+      ON CONFLICT DO NOTHING`;
+  }
+  if (alias.linkedBookId === null) await linkByCatalogue(tx, book, { id: alias.id, language: input.language, searchTitle: normalised });
+  return { aliasId: alias.id, outcome };
+}
+
+/**
+ * The catalogue match from one alias: the oldest other book in the alias's language whose own
+ * title is the alias's and whose author is the alias's book's (both normalised), never on the
+ * title alone. Linked both ways in the caller's transaction: the alias points at it, and that book
+ * gets the reverse alias (this book's title in its language, `CATALOGUE_MATCH`), unless either was
+ * removed by the admin. The source of the alias is never rewritten: its weight is read at query
+ * time, and holds while both books stand apart from the shops that typed it (`aliasLinkHolds`).
+ */
+async function linkByCatalogue(tx: Tx, book: BookKeys, alias: { id: string; language: string; searchTitle: string }): Promise<void> {
+  if (book.language === null || book.language === alias.language) return;
+  const [other] = await tx.$queryRaw<Array<{ id: string; title: string }>>`
+    SELECT "id", "title" FROM "Book"
+    WHERE "id" <> ${book.id}::uuid AND "language" = ${alias.language}
+      AND "searchTitle" = ${alias.searchTitle} AND "searchAuthor" = ${book.searchAuthor}
+    ORDER BY "createdAt", "id"
+    LIMIT 1`;
+  if (!other) return;
+  await link(tx, { bookId: book.id, language: book.language, searchTitle: book.searchTitle, aliasId: alias.id }, other.id);
+}
+
+/**
+ * Links the alias `from.aliasId` of the book `from.bookId` to the book `otherId`, and writes or
+ * links the reverse alias: `otherId`'s alias in `from.language` with `from`'s own title. Nothing
+ * when the reverse was removed by the admin (a tombstone also forbids the link).
+ */
+async function link(tx: Tx, from: { bookId: string; language: string; searchTitle: string; aliasId: string }, otherId: string): Promise<void> {
+  const [own] = await tx.$queryRaw<Array<{ title: string }>>`SELECT "title" FROM "Book" WHERE "id" = ${from.bookId}::uuid`;
+  if (await tombstoned(tx, otherId, own!.title)) return;
+  const reverse = await aliasAt(tx, otherId, from.language, own!.title);
+  await tx.$executeRaw`UPDATE "BookTitleAlias" SET "linkedBookId" = ${otherId}::uuid WHERE "id" = ${from.aliasId}::uuid`;
+  if (reverse) {
+    if (reverse.linkedBookId === null) await tx.bookTitleAlias.update({ where: { id: reverse.id }, data: { linkedBookId: from.bookId } });
+    return;
+  }
+  await tx.$executeRaw`
+    INSERT INTO "BookTitleAlias" ("id", "bookId", "title", "language", "kind", "source", "linkedBookId")
+    VALUES (gen_random_uuid(), ${otherId}::uuid, ${own!.title}, ${from.language}, 'TRANSLATION', 'CATALOGUE_MATCH', ${from.bookId}::uuid)
+    ON CONFLICT ("bookId", "language", "searchTitle") DO UPDATE SET "linkedBookId" = COALESCE("BookTitleAlias"."linkedBookId", EXCLUDED."linkedBookId")`;
+}
+
+/**
+ * The catalogue match from a new book (called where `catalog` creates one, in its transaction):
+ * every live, unlinked alias of another book that names this book's title in this book's
+ * language, whose book has the same author, is linked both ways.
+ */
+export async function linkNewBook(tx: Tx, bookId: string): Promise<void> {
+  const book = await bookKeys(tx, bookId);
+  if (!book || book.language === null) return;
+  const aliases = await tx.$queryRaw<Array<{ aliasId: string; bookId: string; language: string; searchTitle: string }>>`
+    SELECT a."id" AS "aliasId", b."id" AS "bookId", b."language", b."searchTitle"
+    FROM "BookTitleAlias" a
+    JOIN "Book" b ON b."id" = a."bookId"
+    WHERE a."removedAt" IS NULL AND a."linkedBookId" IS NULL
+      AND a."language" = ${book.language} AND a."searchTitle" = ${book.searchTitle}
+      AND b."id" <> ${bookId}::uuid AND b."searchAuthor" = ${book.searchAuthor}
+      AND b."language" IS NOT NULL AND b."language" <> ${book.language}
+    ORDER BY a."createdAt", a."id"
+    FOR UPDATE OF a`;
+  for (const alias of aliases) await link(tx, alias, bookId);
+}
+
+/**
+ * A copy leaves (withdrawn or deleted, never sold out): its claims go, and a `SELLER` alias left
+ * with no claim and no link is deleted with them. An alias another source holds (an open source, a
+ * catalogue match) has another source than `SELLER`, and a linked one is held by its link: they stay.
+ * Each alias is locked before its claims are counted, in a statement of its own: a shop claiming it
+ * at that instant (which locks it first, `aliasAt`) is then seen, never deleted under it.
+ */
+export async function releaseClaims(tx: Tx, listingId: string): Promise<void> {
+  const gone = await tx.$queryRaw<Array<{ aliasId: string }>>`
+    DELETE FROM "BookTitleAliasClaim" WHERE "listingId" = ${listingId}::uuid RETURNING "aliasId"`;
+  if (gone.length === 0) return;
+  const ids = gone.map((row) => row.aliasId);
+  await tx.$queryRaw`SELECT 1 FROM "BookTitleAlias" WHERE "id" = ANY(${ids}::uuid[]) ORDER BY "id" FOR UPDATE`;
+  await tx.$executeRaw`
+    DELETE FROM "BookTitleAlias" a
+    WHERE a."id" = ANY(${ids}::uuid[]) AND a."source" = 'SELLER' AND a."removedAt" IS NULL AND a."linkedBookId" IS NULL
+      AND NOT EXISTS (SELECT 1 FROM "BookTitleAliasClaim" c WHERE c."aliasId" = a."id")`;
+}
+
+/** The other title each copy of `listingIds` carries (one per copy): its live alias claimed by it. */
+export async function claimedTitles(tx: Tx, listingIds: string[]): Promise<Map<string, { title: string; language: string }>> {
+  if (listingIds.length === 0) return new Map();
+  const claims = await tx.bookTitleAliasClaim.findMany({
+    where: { listingId: { in: listingIds }, alias: { removedAt: null } },
+    orderBy: { createdAt: 'asc' },
+    select: { listingId: true, alias: { select: { title: true, language: true } } },
+  });
+  return new Map(claims.map((claim) => [claim.listingId, claim.alias]));
+}
+
+/**
+ * A seller's « Ce livre existe aussi en … sous le titre… » on the copy `claim.listingId` of the
+ * book `bookId` (story 15-03): the copy's previous claims go (one other title per copy), then the
+ * title is written with its claim (`createAlias`, source `SELLER`). `null`: the copy carries none.
+ */
+export async function setCopyOtherTitle(tx: Tx, bookId: string, claim: AliasClaim, otherTitle: { title: string; language: string } | null): Promise<void> {
+  await releaseClaims(tx, claim.listingId);
+  if (otherTitle === null) return;
+  await createAlias(tx, bookId, { title: otherTitle.title.trim(), language: otherTitle.language, source: 'SELLER' }, claim);
+}
+
+export type AliasRemoval = { id: string; bookId: string; title: string; language: string; source: BookTitleAliasSource; linkedBookId: string | null };
+
+/**
+ * « Retirer ce titre » (the admin, from the book page): the alias becomes a tombstone (`removedAt`,
+ * `removedBy`), and so does the reverse alias of the book it linked (the one linked back, or else this
+ * book's own title in its language there, kept linked to a third book by an older match: review
+ * round 4), in the caller's transaction.
+ * Answers what was removed (for the journal), or null when there is no live alias `aliasId`.
+ */
+export async function removeAlias(tx: Tx, aliasId: string, adminId: string): Promise<{ before: AliasRemoval; reverseId: string | null; removedAt: Date } | null> {
+  const [alias] = await tx.$queryRaw<AliasRemoval[]>`
+    SELECT "id", "bookId", "title", "language", "source", "linkedBookId" FROM "BookTitleAlias"
+    WHERE "id" = ${aliasId}::uuid AND "removedAt" IS NULL
+    FOR UPDATE`;
+  if (!alias) return null;
+  const now = new Date();
+  await tx.bookTitleAlias.update({ where: { id: alias.id }, data: { removedAt: now, removedBy: adminId } });
+  let reverseId: string | null = null;
+  if (alias.linkedBookId) {
+    const [reverse] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT r."id" FROM "BookTitleAlias" r
+      WHERE r."bookId" = ${alias.linkedBookId}::uuid AND r."removedAt" IS NULL
+        AND (r."linkedBookId" = ${alias.bookId}::uuid
+          OR (r."language" = (SELECT "language" FROM "Book" WHERE "id" = ${alias.bookId}::uuid)
+            AND r."searchTitle" = (SELECT "searchTitle" FROM "Book" WHERE "id" = ${alias.bookId}::uuid)))
+      ORDER BY (r."linkedBookId" = ${alias.bookId}::uuid) DESC NULLS LAST
+      LIMIT 1
+      FOR UPDATE`;
+    if (reverse) {
+      await tx.bookTitleAlias.update({ where: { id: reverse.id }, data: { removedAt: now, removedBy: adminId } });
+      reverseId = reverse.id;
+    }
+  }
+  return { before: alias, reverseId, removedAt: now };
+}
+
+/** How many titles the form offers under the field. */
+export const SUGGESTIONS_MAX = 10;
+
+/**
+ * The titles the form offers under « Ce livre existe aussi en … sous le titre… » (story 15-03) for
+ * the book `bookId` in `language`: its live titles in that language first (any source), then the
+ * catalogue books in that language by the same normalised author, not already offered. Empty for
+ * an unknown book.
+ */
+export async function titleSuggestions(tx: Tx, bookId: string, language: string): Promise<Array<{ title: string; language: string; kind: 'ALIAS' | 'CATALOGUE' }>> {
+  const rows = await tx.$queryRaw<Array<{ title: string; kind: 'ALIAS' | 'CATALOGUE'; searchTitle: string }>>`
+    WITH me AS (SELECT "id", "searchAuthor", "searchTitle" FROM "Book" WHERE "id" = ${bookId}::uuid),
+    own AS (
+      SELECT a."title", 'ALIAS' AS "kind", a."searchTitle", 0 AS "o", a."createdAt"
+      FROM "BookTitleAlias" a JOIN me ON a."bookId" = me."id"
+      WHERE ${aliasIsLive('a')} AND a."language" = ${language}
+    ),
+    catalogue AS (
+      SELECT DISTINCT ON (b."searchTitle") b."title", 'CATALOGUE' AS "kind", b."searchTitle", 1 AS "o", b."createdAt"
+      FROM "Book" b JOIN me ON b."searchAuthor" = me."searchAuthor" AND b."id" <> me."id"
+      WHERE b."language" = ${language} AND b."searchTitle" <> me."searchTitle"
+        AND NOT EXISTS (SELECT 1 FROM own WHERE own."searchTitle" = b."searchTitle")
+        AND NOT EXISTS (
+          SELECT 1 FROM "BookTitleAlias" t
+          WHERE t."bookId" = me."id" AND t."searchTitle" = b."searchTitle" AND t."removedAt" IS NOT NULL)
+      ORDER BY b."searchTitle", b."createdAt"
+    )
+    SELECT "title", "kind", "searchTitle" FROM (SELECT * FROM own UNION ALL SELECT * FROM catalogue) s
+    ORDER BY "o", "createdAt", "title"
+    LIMIT ${SUGGESTIONS_MAX}`;
+  return rows.map((row) => ({ title: row.title, language, kind: row.kind }));
+}
+
+/**
+ * A book's live titles in other languages than its own, as its page shows them (story 15-03),
+ * each with the linked book's slug while the link holds (`aliasLinkHolds`: never a link one shop made
+ * to its own sheet, review round 4) and that book has a copy on sale (the link itself holds through
+ * a sell-out; only the page link needs stock). `fullWeight`: the titles the search
+ * trusts fully (an open source, a link that holds, or two shops), for the JSON-LD.
+ */
+export async function bookTitles(tx: Pick<Tx, '$queryRaw'>, bookId: string): Promise<Array<{ id: string; title: string; language: string; linkedSlug: string | null; fullWeight: boolean }>> {
+  return tx.$queryRaw`
+    SELECT a."id", a."title", a."language",
+           (SELECT l."slug" FROM "Book" l WHERE l."id" = a."linkedBookId" AND ${aliasLinkHolds('a')}
+              AND EXISTS (SELECT 1 FROM "BookStockSummary" s WHERE s."bookId" = l."id")) AS "linkedSlug",
+           ${aliasIsFull('a')} AS "fullWeight"
+    FROM "BookTitleAlias" a
+    JOIN "Book" b ON b."id" = a."bookId"
+    WHERE a."bookId" = ${bookId}::uuid AND ${aliasIsLive('a')} AND a."language" IS DISTINCT FROM b."language"
+    ORDER BY a."language", a."createdAt", a."id"`;
+}

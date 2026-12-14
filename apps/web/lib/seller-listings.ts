@@ -1,8 +1,9 @@
-import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
+import type { BookCondition, OtherTitle, SellerEdition, SellerListing } from "@binah/openapi-client";
 import { type FieldRefusal, refusedFields } from "./api-errors";
 import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
+import type { OtherTitleError } from "./other-title";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -144,7 +145,7 @@ export function refusedCopyFields(named: Set<unknown>): CopyErrors {
 }
 
 /** A refusal of the book or the copy the form can say, read from the API's error (`POST` and `PATCH` alike). */
-export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition; refusals?: FieldRefusal[] };
+export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition; refusals?: FieldRefusal[]; otherTitle?: OtherTitleError };
 
 /**
  * The refusals of the book (story 04-07): an invalid ISBN, an ISBN of another book (409
@@ -157,6 +158,11 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
       return { fields: { photos: "photoMissing" }, book: {} };
     case "PHOTO_NOT_AVAILABLE":
       return { fields: { photos: "photoGone" }, book: {} };
+    // Story 15-03: the copy's other title is the book's own.
+    case "ALIAS_SAME_AS_TITLE":
+      return { fields: {}, book: {}, otherTitle: "sameAsTitle" };
+    case "ALIAS_SAME_LANGUAGE":
+      return { fields: {}, book: {}, otherTitle: "sameLanguage" };
     case "ISBN_INVALID":
       return { fields: {}, book: { isbn: "isbnInvalid" } };
     case "ISBN_OTHER_BOOK": {
@@ -183,10 +189,13 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
         const bookContact = refusedContact(error.details, `book.${field}`);
         if (bookContact) book[field] = bookContact;
       }
+      // Story 15-03: the copy's other title, a contact detail (14-02) or out of bounds, said under its field.
+      const otherTitle: OtherTitleError | undefined =
+        refusedContact(error.details, "otherTitle.title") ?? ([...named].some((field) => typeof field === "string" && field.startsWith("otherTitle")) ? "invalid" : undefined);
       // The refused fields with their rules and bounds: the form says the copy's in the page's language (story 12-02, R2).
       const refusals = refusedFields({ code: error.code, details: error.details });
-      const refusal = { fields, book, ...(refusals.length && { refusals }) };
-      return Object.keys(refusal.fields).length || Object.keys(refusal.book).length ? refusal : null;
+      const refusal = { fields, book, ...(refusals.length && { refusals }), ...(otherTitle && { otherTitle }) };
+      return Object.keys(refusal.fields).length || Object.keys(refusal.book).length || otherTitle ? refusal : null;
     }
     default:
       return null;
@@ -230,6 +239,7 @@ export async function createListing(
   photoUploadIds: string[] = [],
   mainUploadId: string | null = null,
   useEditionCover = false,
+  otherTitle: OtherTitle | null = null,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
   const bookErrors = checkBook(book.values);
@@ -248,6 +258,7 @@ export async function createListing(
     ...(mainUploadId && { mainUploadId }),
     // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
     ...(useEditionCover && { useEditionCover }),
+    ...(otherTitle && { otherTitle }),
     publish,
   };
   let res: Response;

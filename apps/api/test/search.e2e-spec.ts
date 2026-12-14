@@ -122,7 +122,7 @@ describe('GET /v1/search', () => {
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.slug === book.slug);
     expect(mine).toEqual([
-      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500 },
+      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, matchedAlias: null },
     ]);
     expect(res.items.map((i) => i.slug)).toEqual([book.slug, other.slug]);
     expect(res.items[1]).toMatchObject({ shopsCount: 1, minPriceXaf: 4200 });
@@ -286,7 +286,7 @@ describe('GET /v1/search', () => {
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000 };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, matchedAlias: null };
 
       // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
       for (const q of ['978-2-7087-0999-9', '9782708708886'])
@@ -446,6 +446,37 @@ describe('GET /v1/search', () => {
         createdAt: new Date(Date.UTC(2026, 0, 1) + (i % 5_000) * 60_000),
       })),
     });
+    // Other titles (story 15-03, review P3-6, round 2 P3): one book in five has one, in the other
+    // language, with words of its own (the alias-only branch of the search runs: the book's own
+    // text does not hold them); one in ten of those names another book (a link, so the link's
+    // subqueries run), one in fifty from an open source, the rest typed by the shop of its copy (a
+    // claim, below). Searched with the page's language (`lang`), as the web asks.
+    const fullBooks = await prisma.book.findMany({ where: { slug: { startsWith: `${PREFIX}perf-` } }, select: { id: true, language: true }, orderBy: { slug: 'asc' } });
+    const aliasTitles: string[] = [];
+    await prisma.bookTitleAlias.createMany({
+      data: fullBooks.flatMap((book, i) => {
+        if (i % 5 !== 0) return [];
+        const title = `${pick()} ${pick()}`;
+        aliasTitles.push(title);
+        const open = i % 50 === 0;
+        return [{
+          bookId: book.id,
+          title,
+          language: book.language === 'fr' ? 'en' : 'fr',
+          source: open ? ('OPEN_LIBRARY' as const) : ('SELLER' as const),
+          sourceRef: open ? `OL${i}W` : null,
+          linkedBookId: i % 50 === 25 ? fullBooks[(i + 1) % fullBooks.length]!.id : null,
+        }];
+      }),
+    });
+    await prisma.$executeRaw`
+      INSERT INTO "BookTitleAliasClaim" ("aliasId", "listingId", "storeId")
+      SELECT a."id", l."id", l."storeId" FROM "BookTitleAlias" a
+      JOIN "Book" b ON b."id" = a."bookId" AND b."slug" LIKE ${`${PREFIX}perf-%`}
+      JOIN "Listing" l ON l."bookId" = a."bookId"
+      WHERE a."source" = 'SELLER'`;
+    await prisma.$executeRaw`ANALYZE "BookTitleAlias"`;
+    await prisma.$executeRaw`ANALYZE "BookTitleAliasClaim"`;
     await prisma.$executeRaw`ANALYZE "Book"`;
     await prisma.$executeRaw`ANALYZE "Listing"`;
     // The stock summary the triggers filled (story 05-06): statistics, as for the tables above.
@@ -461,8 +492,8 @@ describe('GET /v1/search', () => {
     type Options = { filters?: Partial<SearchFilters>; sort?: SearchSort };
     const run = (kind: 'search' | 'suggest', q: string | null, options: Options = {}) =>
       kind === 'search'
-        ? service.search(q === null ? null : readSearchQuery(q)!, 1, { filters: { ...NO_FILTERS, ...options.filters }, sort: options.sort })
-        : service.suggest(readSearchQuery(q!)!);
+        ? service.search(q === null ? null : readSearchQuery(q)!, 1, { filters: { ...NO_FILTERS, ...options.filters }, sort: options.sort, lang: 'fr' })
+        : service.suggest(readSearchQuery(q!)!, 'fr');
     const p95 = async (queries: Array<string | null>, kind: 'search' | 'suggest' = 'search', options?: Options): Promise<number> => {
       await run(kind, queries[0]!, options); // warm-up: the first query plans
       const timings: number[] = [];
@@ -495,6 +526,8 @@ describe('GET /v1/search', () => {
         `${vocabulary[20]!.slice(0, 2)}${vocabulary[20]![3]}${vocabulary[20]![2]}${vocabulary[20]!.slice(4)}`,
       ]),
       oneOrTwoLetters: await p95(['de', 'a']),
+      // Words only another title holds (story 15-03): the alias-only branch, exact and with a typo.
+      otherTitles: await p95([aliasTitles[1]!, aliasTitles[7]!.split(' ')[0]!, `${aliasTitles[3]!.slice(0, 2)}z${aliasTitles[3]!.slice(3)}`]),
       sixWords: await p95(sixWords),
       threeOrFourLetters: await p95([vocabulary[3]!.slice(0, 4), vocabulary[40]!.slice(1, 4), vocabulary[50]!.slice(0, 3)]),
       // The live search: the broad 2-letter prefixes a reader types first, and the six words.
@@ -864,7 +897,7 @@ describe('GET /v1/search', () => {
       expect(all.items.find((i) => i.slug === `${PREFIX}zephyrin-un`)).toMatchObject({ shopsCount: 2, minPriceXaf: 1500 });
       const fresh = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(fresh.items).toEqual([
-        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000 },
+        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, matchedAlias: null },
       ]);
       expect(fresh).toMatchObject({ total: 1, shops: 1 });
       // The condition facet counts books: the novel has a copy in four conditions, the school book in two;

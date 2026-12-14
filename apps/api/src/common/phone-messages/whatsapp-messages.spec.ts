@@ -1,3 +1,4 @@
+import { devOutbox } from './dev-outbox.js';
 import { DevWhatsAppMessageSender } from './dev-whatsapp-message-sender.js';
 import { createWhatsAppMessageSender } from './phone-messages.module.js';
 import { WhatsAppCloudMessageSender } from './whatsapp-cloud-message-sender.js';
@@ -72,7 +73,15 @@ describe('DevWhatsAppMessageSender', () => {
     );
     expect(lines).toEqual(['[whatsapp] +237 6•• •• •• 12 · request_answered · en · Page 237 · 5,500 FCFA\n']);
     expect(lines.join('')).not.toContain('677123412');
-    expect(sent.providerMessageId).toMatch(/^wamid\.dev-[0-9a-f-]{36}$/);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-msg-[0-9a-f-]{36}$/);
+  });
+
+  it('a text reply (story 11-02): written with its language, kept in the dev outbox under a wamid.dev-msg id', async () => {
+    const lines: string[] = [];
+    const sent = await new DevWhatsAppMessageSender({ NODE_ENV: 'development' }, (l) => lines.push(l)).sendText('+237677123412', 'Répondez START', 'fr');
+    expect(lines).toEqual(['[whatsapp] +237 6•• •• •• 12 · text · fr · Répondez START\n']);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-msg-[0-9a-f-]{36}$/);
+    expect(devOutbox.find(sent.providerMessageId!)).toMatchObject({ template: 'text', language: 'fr', params: ['Répondez START'], phoneMasked: '+237 6•• •• •• 12' });
   });
 
   it('refuses production, and an unset NODE_ENV', () => {
@@ -100,6 +109,17 @@ describe('WhatsAppCloudMessageSender', () => {
         components: [{ type: 'body', parameters: [{ type: 'text', text: 'Page 237' }, { type: 'text', text: '5,500 FCFA' }] }],
       },
     });
+  });
+
+  it('a text reply (story 11-02) is a plain text message, no template', async () => {
+    let body: unknown;
+    const fake = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.ABC124' }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const sent = await new WhatsAppCloudMessageSender(config, fake).sendText('+237677123412', 'Reply START', 'en');
+    expect(sent.providerMessageId).toBe('wamid.ABC124');
+    expect(body).toEqual({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '+237677123412', type: 'text', text: { body: 'Reply START' } });
   });
 
   it('a refusal or an outage is a WhatsAppSendError holding Meta’s code only', async () => {
