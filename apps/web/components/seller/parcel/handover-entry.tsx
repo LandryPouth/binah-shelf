@@ -10,13 +10,17 @@ import { handOver, type HandoverOutcome } from "@/lib/seller-parcel";
 
 const LENGTH = 4;
 
-type Refusal = { kind: "wrong"; triesLeft: number } | { kind: "locked"; until: string } | null;
+type Refusal = { kind: "wrong"; triesLeft: number } | { kind: "locked"; until: string } | { kind: "blocked" } | null;
 
 /**
  * « Remettre le colis » (story 09-01, board Vendeur-remise-mobile): the shop never sees the code;
  * it asks the reader, who reads it on their phone once the books are checked, and types the 4
  * digits. The last digit sends them. A wrong code says the tries left; five wrong codes in 15 min
  * lock the boxes until the time said (Douala). The API decides: this only says its answer.
+ * Story 09-03: the third lock of one code blocks it (« Le client doit demander un nouveau code. »)
+ * until the reader asks a new one on their order page; « Le client a un nouveau code » opens the
+ * boxes again, and the API says whether the block is gone. A wrong code may be the old one: the
+ * reader may have asked a new code meanwhile, said under the tries left.
  */
 export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onOutcome: (outcome: HandoverOutcome) => void }) {
   const t = useTranslations("sellerParcel.handover");
@@ -25,8 +29,8 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<Refusal>(null);
-  const locked = refusal?.kind === "locked";
+  const [refusal, setRefusal] = useState<Refusal>(parcel.handoverBlocked ? { kind: "blocked" } : null);
+  const locked = refusal?.kind === "locked" || refusal?.kind === "blocked";
   const boxes = useRef<HTMLInputElement>(null);
   // Disabled while the code is checked, the boxes lose the focus: a wrong code gives it back, so
   // the next digit typed starts the new code (browser check of story 09-01).
@@ -65,6 +69,7 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
     setBusy(false);
     if (!outcome.ok && "triesLeft" in outcome) setRefusal({ kind: "wrong", triesLeft: outcome.triesLeft });
     else if (!outcome.ok && "lockedUntil" in outcome) setRefusal({ kind: "locked", until: outcome.lockedUntil });
+    else if (!outcome.ok && "blocked" in outcome) setRefusal({ kind: "blocked" });
     else setRefusal(null);
     onOutcome(outcome);
   }
@@ -73,6 +78,12 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
     setCode(digits);
     // A new code typed after a wrong one: the red goes with the first digit.
     if (refusal?.kind === "wrong" && digits.length < LENGTH) setRefusal(null);
+  }
+
+  // The reader says they have a new code: the boxes open again, emptied; the API says whether it is.
+  function retry() {
+    setCode("");
+    setRefusal(null);
   }
 
   if (!open)
@@ -87,7 +98,9 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
       ? t("wrong", { count: refusal.triesLeft })
       : refusal?.kind === "locked"
         ? t("locked", { time: format.clockAt(refusal.until) })
-        : null;
+        : refusal?.kind === "blocked"
+          ? t("blocked")
+          : null;
 
   return (
     <section aria-labelledby={`${id}-title`} className="mt-6 border-t-2 border-ink pt-5">
@@ -115,6 +128,15 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
         <p id={`${id}-said`} role="alert" className="mt-3 text-[14.5px] font-medium text-danger">
           {said}
         </p>
+      ) : null}
+      {refusal?.kind === "wrong" ? <p className="mt-1 text-[13.5px] text-ink-2">{t("wrongRenewed")}</p> : null}
+      {refusal?.kind === "blocked" ? (
+        <>
+          <p className="mt-1 text-[13.5px] text-ink-2">{t("blockedHint")}</p>
+          <Button type="button" variant="outline" size="lg" className="mt-4 h-11 rounded-full px-5 text-[14px]" onClick={retry}>
+            {t("newCode")}
+          </Button>
+        </>
       ) : null}
       <Button
         type="button"

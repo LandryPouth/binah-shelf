@@ -31,6 +31,10 @@ export type Shelf = components['schemas']['ShelfDto'];
 export type ShelfCopy = components['schemas']['ShelfItemDto'];
 /** A copy as the catalog shows it (shop, price, stock): the cart's suggestions (story 07-01). */
 export type ListingCopy = components['schemas']['ListingCopyDto'];
+/** `GET /v1/me/home`: the signed-in reader's own home (story 11-07), never cached. */
+export type ConnectedHome = components['schemas']['ConnectedHomeDto'];
+/** A reader's taste (story 11-07): the 7 rayons, `ENGLISH`, `USED`. */
+export type ReaderTaste = components['schemas']['ReaderTaste'];
 export type Cart = components['schemas']['CartDto'];
 export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];
@@ -169,6 +173,8 @@ export type ListingRemoval = components['schemas']['ListingRemovalDto'];
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
+/** An order as the owner reads it to confirm its handover by hand (story 09-03): never the code nor the reader's contact. */
+export type OwnerOrder = components['schemas']['OwnerOrderDto'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];

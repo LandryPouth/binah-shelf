@@ -355,7 +355,33 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(document.querySelector("[data-slot=offers-count]")).toBeNull();
     expect(document.querySelector("[data-slot=glass-bar]")).toBeNull();
     expect(screen.queryAllByRole("button", { name: /^Garder/ })).toEqual([]);
-    expect(getSessionUser).not.toHaveBeenCalled();
+    // No offer: the shelf and the cart are not read (the session is, for the view below).
+    expect(readKeptIds).not.toHaveBeenCalled();
+  });
+
+  it("a signed-in reader opening a book with no offer records the view too (story 11-07, review 1)", async () => {
+    const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal("navigator", { ...navigator, sendBeacon });
+    try {
+      getSessionUser.mockResolvedValue({ id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] });
+      await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
+      await waitFor(() => expect(sendBeacon).toHaveBeenCalledTimes(1));
+      expect(sendBeacon).toHaveBeenCalledWith("/api/v1/me/views", expect.any(Blob));
+      expect(readKeptIds).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("a signed-out visitor's book page records no view", async () => {
+    const sendBeacon = vi.fn(() => true);
+    vi.stubGlobal("navigator", { ...navigator, sendBeacon });
+    try {
+      await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
+      expect(sendBeacon).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe("the listing in the address", () => {

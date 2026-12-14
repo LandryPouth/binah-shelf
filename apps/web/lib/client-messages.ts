@@ -59,6 +59,8 @@ export const CLIENT_NAMESPACES = {
   secondFactor: ["secondFactor"],
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
+  /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
+  adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
   /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
   adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**
@@ -94,6 +96,8 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],
+  /** / signed in (story 11-07): « Vos goûts », its chips, « Plus tard », « Mettre à jour » and its errors. */
+  connectedHome: ["connectedHome.tastes"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
   devWhatsapp: ["devWhatsapp"],
 } as const;

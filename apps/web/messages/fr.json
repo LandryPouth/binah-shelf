@@ -219,7 +219,8 @@
     "mobile": "Guichet, navigation mobile",
     "ideas": "Idées",
     "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}",
-    "journal": "Journal"
+    "journal": "Journal",
+    "orders": "Commandes"
   },
   "footer": {
     "label": "Pied de page",
@@ -2561,7 +2562,9 @@
       "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
-      "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
+      "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant.",
+      "HANDOVER_CODE_RENEW_LIMIT": "Vous avez déjà demandé 3 nouveaux codes pour cette commande.",
+      "ORDER_NOT_READY": "Cette commande n’attend plus sa remise : pas de nouveau code."
     },
     "handoverCode": {
       "title": "Votre code de remise",
@@ -2583,6 +2586,16 @@
       "modes": {
         "pickup": "retrait à la boutique",
         "delivery": "livraison"
+      },
+      "blocked": "Trop de codes faux ont été tapés : ce code est bloqué. Demandez-en un nouveau, puis donnez-le à la boutique.",
+      "blockedNoRenewal": "Trop de codes faux ont été tapés : ce code est bloqué.",
+      "byAdmin": "Remise confirmée par Binah Shelf",
+      "renew": {
+        "action": "Obtenir un nouveau code",
+        "left": "{count, plural, one {Encore # nouveau code possible.} other {Encore # nouveaux codes possibles.}}",
+        "done": "Nouveau code prêt. L’ancien ne marche plus.",
+        "failed": "Le nouveau code n’a pas pu être créé. Réessayez.",
+        "none": "Vous avez déjà demandé 3 nouveaux codes. Si la remise bloque encore, écrivez à Binah Shelf depuis <help>l’aide</help> : nous pouvons la confirmer."
       }
     }
   },
@@ -2600,7 +2613,8 @@
         "SELLER_DELIVERY": "Prête à être livrée",
         "CUSTOMER_PICKUP": "Prête au retrait"
       },
-      "HANDED_OVER": "Remise"
+      "HANDED_OVER": "Remise",
+      "HANDED_OVER_BY_ADMIN": "Remise confirmée par Binah Shelf"
     },
     "ends": {
       "CANCELLED": "Commande annulée",
@@ -2847,6 +2861,7 @@
     "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
     "OWNER_GONE": "Le compte qui a demandé cette boutique n’existe plus.",
     "OWN_APPLICATION": "Votre propre demande : un autre admin doit la traiter.",
+    "OWN_ORDER": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
     "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
@@ -2894,7 +2909,9 @@
     "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
+    "HANDOVER_CODE_BLOCKED": "Le client doit demander un nouveau code.",
     "HANDOVER_CODE_LOCKED": "Trop de codes erronés : la remise est bloquée un moment.",
+    "HANDOVER_CODE_RENEW_LIMIT": "Vous avez déjà demandé 3 nouveaux codes pour cette commande.",
     "HANDOVER_CODE_WRONG": "Ce n’est pas le bon code.",
     "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
     "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
@@ -3029,7 +3046,12 @@
       "done": "Colis {ref} remis.",
       "handedOver": "Remise · {day} {time}",
       "handedOverNoDate": "Remise",
-      "handedOverHint": "Code vérifié : la commande est terminée."
+      "handedOverHint": "Code vérifié : la commande est terminée.",
+      "wrongRenewed": "Le client a peut-être demandé un nouveau code : demandez-lui celui affiché maintenant.",
+      "blocked": "Le client doit demander un nouveau code.",
+      "blockedHint": "Trop de codes faux : celui-ci est bloqué. Le client en obtient un nouveau depuis sa commande ; s’il n’en a plus, Binah Shelf confirme la remise.",
+      "newCode": "Le client a un nouveau code",
+      "handedOverByAdmin": "Remise confirmée par Binah Shelf."
     }
   },
   "adminTranslation": {
@@ -3697,6 +3719,8 @@
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
       "ORDER_HANDED_OVER": "Colis remis",
+      "HANDOVER_CODE_RENEWED": "Nouveau code de remise demandé",
+      "ORDER_HANDED_OVER_BY_ADMIN": "Remise confirmée par Binah Shelf",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -3851,6 +3875,185 @@
       "label": "Journal",
       "title": "Rien sous ce filtre",
       "description": "Aucune ligne de ce type pour l’instant."
+    }
+  },
+  "adminOrders": {
+    "eyebrow": "Guichet · commandes",
+    "title": "Une commande",
+    "lead": "Tapez la référence que le lecteur ou la boutique vous donne. Le code de remise n’est jamais affiché ici.",
+    "search": {
+      "label": "Référence de la commande",
+      "open": "Ouvrir",
+      "wrong": "Une référence ressemble à BNH-1612-0042."
+    },
+    "missing": "Aucune commande {ref}.",
+    "row": {
+      "shop": "Boutique",
+      "mode": "Remise",
+      "books": "Livres",
+      "total": "Total",
+      "readyAt": "Prête depuis"
+    },
+    "handedOver": "Remise le {day} à {time}",
+    "byAdmin": "Remise confirmée par Binah Shelf",
+    "blocked": "Code bloqué après trop de codes faux : le lecteur peut en demander un nouveau.",
+    "blockedNoRenewal": "Code bloqué après trop de codes faux, et le lecteur a déjà demandé ses 3 nouveaux codes : seule votre confirmation peut clore la remise.",
+    "notReady": "Seule une commande prête peut être confirmée remise.",
+    "confirm": {
+      "lead": "Si le code ne peut pas servir (lecteur sans téléphone, boutique suspendue), confirmez la remise vous-même. Le motif va au journal.",
+      "action": "Confirmer la remise",
+      "title": "Confirmer la remise de {ref} ?",
+      "description": "La commande sera close comme remise, par Binah Shelf. Faites-le seulement si la remise a bien eu lieu.",
+      "cancel": "Annuler",
+      "reason": "Motif",
+      "reasonHint": "Entre {min} et {max} caractères. Il est gardé au journal.",
+      "reasonShort": "Le motif doit faire au moins {min} caractères.",
+      "done": "Commande {ref} remise."
+    },
+    "errors": {
+      "ownOrder": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
+      "alreadyHandedOver": "Cette commande est déjà remise.",
+      "notReady": "Cette commande n’est plus prête : rien n’a changé.",
+      "missing": "Cette commande est introuvable.",
+      "failed": "La remise n’a pas pu être confirmée. Réessayez."
+    }
+  },
+  "connectedHome": {
+    "hello": {
+      "eyebrow": "{date}{place, select, none {} other { · {place}}}",
+      "place": "{district}, {city}",
+      "title": "Bonjour, {name}.",
+      "titleNoName": "Bonjour.",
+      "tagline": "Acquiers l’intelligence, un livre à la fois.",
+      "shelf": "Mon étagère · {count, number}",
+      "search": "Chercher un livre"
+    },
+    "picks": {
+      "title": "Pour vous, cette semaine",
+      "why": "Pourquoi ?",
+      "rail": "Livres choisis pour vous",
+      "match": "pour vous",
+      "offers": "{count, plural, one {# boutique} other {# boutiques}}",
+      "from": "dès",
+      "ask": {
+        "title": "Dites-nous ce que vous aimez",
+        "body": "Choisissez quelques rayons : vos suggestions de la semaine suivront.",
+        "action": "Choisir mes goûts"
+      },
+      "none": {
+        "title": "Rien en stock pour vos goûts cette semaine",
+        "body": "Ajoutez un rayon ou deux : d’autres livres vous attendent.",
+        "action": "Affiner mes goûts"
+      }
+    },
+    "tiles": {
+      "onItsWay": {
+        "label": "En route",
+        "title": "{title}{others, plural, =0 {} one { et 1 autre livre} other { et # autres livres}}",
+        "meta": "{shop} · {mode}",
+        "action": "Suivre →"
+      },
+      "found": {
+        "label": "Demande exaucée",
+        "title": "{shops, plural, one {1 boutique a} other {# boutiques ont}} <em>{title}</em>",
+        "from": "dès {price}",
+        "action": "Voir →"
+      },
+      "shelf": {
+        "label": "Mon étagère",
+        "drop": "{title} baisse à {price}",
+        "count": "{count, plural, one {# livre vous attend} other {# livres vous attendent}}",
+        "meta": "{count, plural, one {# envie} other {# envies}}{drops, plural, =0 {} one { · 1 baisse} other { · # baisses}}",
+        "action": "Ouvrir →"
+      },
+      "city": {
+        "label": "Dans votre ville",
+        "title": "{shops, plural, one {1 libraire} other {# libraires}} à {city}",
+        "open": "{shop} est ouverte",
+        "closed": "Toutes fermées pour l’instant",
+        "action": "Voir →"
+      },
+      "actions": {
+        "ask": {
+          "label": "On cherche pour vous",
+          "title": "Un livre introuvable ? Les libraires le cherchent.",
+          "action": "Demander →"
+        },
+        "search": {
+          "label": "Catalogue",
+          "title": "Tous les livres en stock, au même endroit",
+          "action": "Chercher →"
+        },
+        "stores": {
+          "label": "Librairies",
+          "title": "Les boutiques et leurs vitrines",
+          "action": "Voir →"
+        },
+        "wishes": {
+          "label": "Vos envies",
+          "title": "Gardez les livres qui vous font envie",
+          "action": "Chercher →"
+        }
+      }
+    },
+    "similar": {
+      "title": "Parce que vous avez aimé <em>{title}</em>",
+      "all": "Tout voir →",
+      "rail": "Livres proches de {title}"
+    },
+    "retained": {
+      "title": "Ce qu’on retient",
+      "refine": "Affiner mes goûts",
+      "chips": "Vos goûts",
+      "empty": "Vous n’avez pas encore choisi de goûts : vos suggestions viennent de votre étagère, de vos commandes et des livres ouverts."
+    },
+    "sentence": {
+      "rayons": "Vous lisez surtout {rayons}{english, select, yes {, en anglais} other {}}{used, select, yes {, souvent d’occasion} other {}}.",
+      "noRayon": "{english, select, yes {Vous lisez surtout en anglais{used, select, yes {, souvent d’occasion} other {}}.} other {Vous aimez les livres d’occasion.}}",
+      "and": "et",
+      "andAlso": "ainsi que",
+      "words": {
+        "ROMANS": "des romans",
+        "SCOLAIRE": "des livres scolaires",
+        "JEUNESSE": "des livres jeunesse",
+        "BUSINESS": "du business et du développement personnel",
+        "BD_MANGAS": "des BD et des mangas",
+        "RELIGION": "des livres de religion",
+        "ESSAIS": "des essais et documents"
+      }
+    },
+    "shops": {
+      "title": "Vos libraires",
+      "arrivals": "{count, plural, =0 {Pas d’arrivage cette semaine} one {1 arrivage cette semaine} other {# arrivages cette semaine}}",
+      "showcase": "Vitrine",
+      "showcaseOf": "Vitrine de {shop}",
+      "empty": "Les boutiques de vos commandes et de votre étagère apparaîtront ici.",
+      "browse": "Voir les librairies →"
+    },
+    "tastes": {
+      "title": "Vos goûts",
+      "description": "Touchez pour ajouter ou retirer. Les suggestions changent tout de suite.",
+      "group": "Vos goûts",
+      "privacy": "Calculé à partir de vos goûts, de votre étagère, de vos commandes et des livres que vous avez ouverts. Rien n’est partagé avec les boutiques.",
+      "later": "Plus tard",
+      "save": "Mettre à jour",
+      "saving": "Mise à jour…",
+      "close": "Fermer",
+      "errors": {
+        "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
+        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez."
+      },
+      "names": {
+        "ROMANS": "Romans",
+        "SCOLAIRE": "Scolaire",
+        "JEUNESSE": "Jeunesse",
+        "BUSINESS": "Business & développement personnel",
+        "BD_MANGAS": "BD & mangas",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essais & documents",
+        "ENGLISH": "En anglais",
+        "USED": "Livres d’occasion"
+      }
     }
   }
 }

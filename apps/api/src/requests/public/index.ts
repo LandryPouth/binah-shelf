@@ -10,3 +10,4 @@ export { RequestModeration } from '../request-moderation.service.js';
 export { RequestModerationModule } from '../request-moderation.module.js';
 export { HideRequestDto } from '../requests.dto.js';
 export { FOUND_BATCH, RequestSweeps } from '../request-sweeps.service.js';
+export { type FoundRequest, lastRequestCity, latestFoundRequest } from '../home-read.js';

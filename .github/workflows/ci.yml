@@ -22,7 +22,7 @@ jobs:
   verify:
     name: Typecheck, lint, boundaries, tests, build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16-alpine
