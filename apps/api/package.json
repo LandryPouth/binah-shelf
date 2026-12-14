@@ -24,7 +24,9 @@
     "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts",
     "whatsapp:event": "tsx --env-file-if-exists=.env src/meta-webhook/scripts/whatsapp-event.ts",
     "stock:hold": "tsx --env-file-if-exists=.env src/inventory/scripts/stock-hold.ts",
-    "order:mark-paid": "tsx --env-file-if-exists=.env src/orders/scripts/mark-paid.ts"
+    "order:mark-paid": "tsx --env-file-if-exists=.env src/orders/scripts/mark-paid.ts",
+    "seed:demo": "tsx --env-file-if-exists=.env prisma/seed-demo.ts",
+    "seed:demo:covers": "tsx --env-file-if-exists=.env prisma/seed-demo.ts --covers"
   },
   "dependencies": {
     "@binah/translation": "workspace:*",
