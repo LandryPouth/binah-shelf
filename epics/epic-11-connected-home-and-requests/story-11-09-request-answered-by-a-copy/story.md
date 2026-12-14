@@ -86,3 +86,18 @@ Owner's request (14/12/2026): « pour les livres proposés, retire le budget. On
 - Validation: targeted API unit (16 files) and e2e (9 files, 103 tests), web tests of the touched files, tsc, oxlint, depcruise, check-messages/tokens/native-elements, api:check. `ai-flow verify --story`: first run red (web `messages-icu`: fr « Demandé N fois » lacked the plural argument; fixed), second run green with warnings: coverage level « evidence », 8 test files flagged as having lost assertions, which are the answer-endpoint, budget and rate-limit assertions removed along with that behaviour (listed above), plus `vitest.config.e2e.ts`, where the removed limit's env entry was dropped.
 - No account created. Browser check not done (owed).
 
+
+## Review findings
+
+### Round 1 — FAIL (STANDARD), 2 P1
+- [ ] P1 apps/api/src/requests/seller-requests.service.ts `answerWithCopy` ~210-271 — a copy of ANOTHER book answers a linked request, turns it FOUND and notifies readers with book Y's price on book X's link — fix (decision, owner absent): when `request.bookId !== null && request.bookId !== copy.bookId`, the copy is published alone (no answer, no FOUND, no message) and the studio says so before publishing (see P2-2); prefill also carries the request's book id so the studio resolves the same work; e2e test: linked request + other book → copy on sale, no answer, no FOUND, no notification
+- [ ] P1 Human to-do line 2 — criterion 8 (browser check) handed to the human, against the 13/12 rule — fix: the run's browser agent does it (in progress); remove the to-do line, record the result
+- [ ] P2 seller-requests.service.ts:55-63, :192 — a FOUND request looks open to shops and counts in the « new » badge — fix: `status`/`foundAt` in SellerRequestDto, « Trouvé » on the row, nav count `status: 'OPEN'` only; web + e2e tests
+- [ ] P2 drafts.service.ts:268 / conditionNotAccepted — a draft tied to a request cannot be untied; a wrong condition gives 422 on every publish with nothing in the studio — fix (decision): the studio shows « Pour la demande « … » » with a way to drop it (`requestId: null`), prefills accepted conditions for USED too; a non-matching copy (book or condition) is published alone with a clear notice instead of a 422 loop; web test for the studio text
+- [x] P2 story.md Requirements — « sur commande » idea only in prose — done: Trello idea card https://trello.com/c/mEYYLQXR
+- [ ] P3 my-requests.tsx — `copy === null` reads « Prix proposé » for a deleted copy — fix: `byCopy` in the answer DTO, show « Plus disponible chez … »
+- [ ] P3 seller « Répondu · 5 500 F » shows the saved price, the reader the live one — fix: show the copy's live price when the answer has a copy
+- [ ] P3 request-rules.spec.ts — `offerFits.length` / `suggestedPrice.length` assertions mirror signatures — fix: remove them
+- [ ] P3 packages/shared/src/errors.ts:10 + messages — `ALREADY_ANSWERED` unused — fix: remove
+- [ ] P3 drafts.dto.ts, drafts.service.ts, requests.module.ts, per-user-limits.ts, request-sweeps.service.ts — line-wrap churn — fix: restore base formatting outside the real changes
+- [ ] P3 « Demandé N fois » counts per request, not per book — fix: one line in `## Result` stating it (two separate requests for one book = two rows); idea card if the owner wants a per-book count
