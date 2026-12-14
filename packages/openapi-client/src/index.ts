@@ -139,6 +139,10 @@ export type AdminShop = components['schemas']['AdminShopDto'];
 export type AdminShopList = components['schemas']['AdminShopListDto'];
 export type ShopStanding = components['schemas']['ShopStandingDto'];
 export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
+/** The owner's « Journal » (story 10-02). */
+export type JournalLine = components['schemas']['JournalLineDto'];
+export type JournalPage = components['schemas']['JournalPageDto'];
+export type JournalKind = components['schemas']['JournalKind'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];

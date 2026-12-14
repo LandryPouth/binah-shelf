@@ -93,11 +93,11 @@ export class ShopSuspensionService {
   ) {}
 
   suspend(storeId: string, adminId: string, reason: string, now: Date = new Date()): Promise<ShopStanding> {
-    return this.move(storeId, adminId, reason, { from: 'APPROVED', to: 'SUSPENDED', action: SHOP_SUSPENDED, suspendedAt: now });
+    return this.move(storeId, adminId, reason, { from: 'APPROVED', to: 'SUSPENDED', action: 'SHOP_SUSPENDED', suspendedAt: now });
   }
 
   reinstate(storeId: string, adminId: string, reason: string): Promise<ShopStanding> {
-    return this.move(storeId, adminId, reason, { from: 'SUSPENDED', to: 'APPROVED', action: SHOP_REINSTATED, suspendedAt: null });
+    return this.move(storeId, adminId, reason, { from: 'SUSPENDED', to: 'APPROVED', action: 'SHOP_REINSTATED', suspendedAt: null });
   }
 
   private move(
