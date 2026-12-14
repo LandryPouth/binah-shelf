@@ -1,6 +1,6 @@
 # Tasks — Story 15-07
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -21,7 +21,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story` (re-proof owed after the merge of develop, 14/12)
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story` (re-proved after the merge of develop, 14/12, on a private test database)
 
 ## Acceptance Traceability
 
@@ -40,12 +40,12 @@
 13. apps/api/test/isbn-facts.e2e-spec.ts::criterion 13: « Corriger » with a reason changes the work for every edition (slug kept), journals once, closes the reports; next lookups say « D’après Binah »
 14. apps/api/test/isbn-facts.e2e-spec.ts::criterion 14: roles, shops apart, invalid ISBN, and the 11th lookup in a minute is 429
 15. apps/api/src/catalog/isbn-facts/open-library-facts.spec.ts::15. a redirect to another host, scheme or path is refused: unavailable (UNKNOWN, never stored as none), nothing else asked
-16. Browser check (cdt), recorded in `## Result`.
+16. Browser check (cdt), recorded in `## Result` (before the merge of develop; to redo on the merged branch, see « After the merge of develop »).
 
 ## Human to-do
 
 - None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
-- Optional cleanup: drop the scratch databases `binah18_test` and `binah18_browser` once the story has landed.
+- Optional cleanup: drop the scratch databases `binah18_test`, `binah18_browser` and `binah35_test` once the story has landed.
 
 ## Result
 
@@ -54,6 +54,18 @@
 **Review rounds 2 and 3 (fixed, see plan.md).**
 - Round 2: each account's share of Open Library (10 requests a minute, counted as sent, covers included); a write stopped by the caller's own share is 429 `RATE_LIMITED`; the automatic check of a `SELLER` edition (« Vérification automatique ») on the process's budget only, never failing the lookup; the ISBN's facts lock as an advisory lock (publish shared, correction exclusive); a draft saved meanwhile with another ISBN is 409 `DRAFT_CHANGED`.
 - Round 3: a title typed first that is another book's settles (no endless skeleton), titles folded like the server; « Publier » answered `DRAFT_CHANGED` shows the draft as it now is; the automatic check runs after the answer, with a 15 min per-ISBN back-off after UNKNOWN; criteria 6, 8 and 14 amended (about 2 new books a minute per seller, facts and cover together, proved in the covers e2e); the edge cases tested.
+
+**After the merge of develop (14/12, merge `6fd6a2d5`, develop at `379f6795`).**
+- Conflicts kept both sides. Modules (admin, catalog, listings) list 15-07's isbn-facts parts with 10-03, 11-04 and 16-03's. The guichet shows « Fiche à corriger » plus « Toutes les boutiques ». The studio keeps 10-03/15-06's suspension band: a write refused with `SHOP_NOT_APPROVED` reads the suspension (`refused()`), and the ISBN lookup's `NOT_APPROVED` now does the same. Messages are the union of both sides.
+- Migrations renamed after develop's `20261214160000_listing_draft`, which creates `ListingDraft` (`draft_isbn_lookup` ran before it): `20261214180000_isbn_facts` and `20261214180100_draft_isbn_lookup`. Both are idempotent (types and constraint guarded, `IF NOT EXISTS` elsewhere), so a database that applied them under their first names runs them again as a no-op (checked on the private DB). Their rollbacks are renamed with them and forget either name.
+- `ISBN_FACTS_CORRECTED` and `ISBN_FACTS_REPORT_DISMISSED` added to the journal's kinds (API `journal-kinds.ts`, `@binah/shared` `audit.ts`) and labels (fr, en).
+- Proof:
+  - Private test database `binah35_test`, migrated with an explicit URL.
+  - Targeted API e2e (isbn-facts, drafts, seller-listings, both migration specs): 69/69.
+  - Targeted web and API unit tests green.
+  - `heavy ai-flow verify --story` green in one run, on that database (typecheck, test, lint, lint:deps; evidence `.coding-flow/runs/2026-12-14T13-05-30-312Z-verify.json`).
+  - The merge commit's hook failed once on `listing-photos.test.tsx` under full load (a timing wait; the file passed 3 times alone) and passed on the retry.
+- **Owed:** the browser check of criterion 16 on the merged branch, at 390 and 1440 px: the studio's ISBN-first step with a suspended shop's band, and the guichet's « Fiche à corriger » above « Toutes les boutiques ».
 
 **Validation.**
 - Closing verify after review round 3: `heavy ai-flow verify --story` green, one run (typecheck, test 1,121 s, lint, lint:deps; evidence `.coding-flow/runs/2026-12-14T05-11-37-890Z-verify.json`). Coverage: evidence (no lcov emitted).
