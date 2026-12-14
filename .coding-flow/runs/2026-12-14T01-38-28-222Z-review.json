@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T01:38:28.222Z",
+  "story": "epics/epic-10-admin-and-support/story-10-02-audit-journal",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-14T01:38:23.088Z",
+    "git": {
+      "commit": "0374c97a66ecdab906af4877d7cd441bcc1f703f",
+      "shortCommit": "0374c97",
+      "branch": "story-10-02-audit-journal",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a3a4686f5157fdb03777b5db6837913eccb026a1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

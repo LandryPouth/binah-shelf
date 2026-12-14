@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { accountAuthors, lockActiveAccount, type SessionUser } from '../identity/public/index.js';
+import { firstNameAndInitial } from '../common/first-name-and-initial.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { IdeaDto, IdeaListDto } from './ideas.dto.js';
 
@@ -12,15 +13,7 @@ const READ_SHOWN = 100;
 /** Unread ideas listed at most; the tab count stays the full `count()`. */
 const UNREAD_SHOWN = 200;
 
-/** « Aïcha N. »: the first name and the last name's initial; a single name stays as it is. */
-export function firstNameAndInitial(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '';
-  const first = words[0]!;
-  if (words.length === 1) return first;
-  const initial = [...words[words.length - 1]!][0]!.toLocaleUpperCase('fr');
-  return `${first} ${initial}.`;
-}
+export { firstNameAndInitial } from '../common/first-name-and-initial.js';
 
 /**
  * « Une idée ? » (story 10-01): an account sends, the owner reads and marks read. Owns `Idea`

@@ -1616,6 +1616,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["JournalController_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4239,6 +4255,61 @@ export interface components {
         HideRequestDto: {
             /** @example Annonce déguisée */
             reason: string;
+        };
+        /** @enum {string} */
+        JournalKind: "shops" | "callbacks" | "moderation" | "settings";
+        JournalActorDto: {
+            /**
+             * @description « Vous », « Système », a name, or « Compte supprimé »
+             * @enum {string}
+             */
+            type: "you" | "system" | "account" | "deleted";
+            /**
+             * @description First name and initial, for `account` only
+             * @example Joël T.
+             */
+            name: string | null;
+        };
+        JournalSubjectDto: {
+            /** @enum {string} */
+            type: "shop" | "account" | "edition" | "setting" | "other";
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description A shop's name, an account's first name and initial, an edition's ISBN; null for a deleted account or a setting
+             * @example Librairie Le Baobab
+             */
+            name: string | null;
+            /** @description A shop whose application waits in the guichet's queue: its name opens the detail */
+            openable: boolean;
+        };
+        JournalChangeDto: {
+            /** @example status */
+            field: string;
+            /** @example PENDING */
+            before: string | null;
+            /** @example APPROVED */
+            after: string | null;
+        };
+        JournalLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example SHOP_APPROVED */
+            action: string;
+            /** @description Null: a code no chip lists */
+            kind: components["schemas"]["JournalKind"] | null;
+            actor: components["schemas"]["JournalActorDto"];
+            subject: components["schemas"]["JournalSubjectDto"];
+            reason: string | null;
+            changes: components["schemas"]["JournalChangeDto"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        JournalPageDto: {
+            /** @description Newest first, at most 50 */
+            items: components["schemas"]["JournalLineDto"][];
+            /** @description « Plus ancien »: the cursor of the next page; null on the last one */
+            nextCursor: string | null;
         };
     };
     responses: never;
@@ -9939,6 +10010,59 @@ export interface operations {
             };
             /** @description REQUEST_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    JournalController_page: {
+        parameters: {
+            query?: {
+                /** @description A chip; absent: « Tout » */
+                kind?: components["schemas"]["JournalKind"];
+                /** @description Only the lines about this shop or account */
+                subject?: string;
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPageDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown kind, subject or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN: not an admin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
