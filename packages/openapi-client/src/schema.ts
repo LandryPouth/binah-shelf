@@ -2879,10 +2879,10 @@ export interface components {
         };
         HomeOrderTileDto: {
             /**
-             * Format: uuid
              * @description For « Suivre → », the order’s page
+             * @example BNH-2611-0042
              */
-            orderId: string;
+            ref: string;
             status: components["schemas"]["OrderStatus"];
             /**
              * @description The order’s first book

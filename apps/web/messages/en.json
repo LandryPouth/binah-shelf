@@ -3431,5 +3431,142 @@
       "title": "Nothing under this filter",
       "description": "No line of this kind yet."
     }
+  },
+  "connectedHome": {
+    "hello": {
+      "eyebrow": "{date}{place, select, none {} other { · {place}}}",
+      "place": "{district}, {city}",
+      "title": "Hello, {name}.",
+      "titleNoName": "Hello.",
+      "tagline": "Get wisdom, one book at a time.",
+      "shelf": "My shelf · {count, number}",
+      "search": "Find a book"
+    },
+    "picks": {
+      "title": "For you this week",
+      "why": "Why?",
+      "rail": "Books chosen for you",
+      "match": "for you",
+      "offers": "{count, plural, one {# shop} other {# shops}}",
+      "from": "from",
+      "ask": {
+        "title": "Tell us what you like",
+        "body": "Pick a few sections: your picks of the week will follow.",
+        "action": "Choose my tastes"
+      },
+      "none": {
+        "title": "Nothing in stock for your tastes this week",
+        "body": "Add a section or two: other books are waiting.",
+        "action": "Refine my tastes"
+      }
+    },
+    "tiles": {
+      "onItsWay": {
+        "label": "On its way",
+        "title": "{title}{others, plural, =0 {} one { and 1 other book} other { and # other books}}",
+        "meta": "{shop} · {mode}",
+        "action": "Track →"
+      },
+      "found": {
+        "label": "Request found",
+        "title": "{shops, plural, one {1 shop has} other {# shops have}} <em>{title}</em>",
+        "from": "from {price}",
+        "action": "See →"
+      },
+      "shelf": {
+        "label": "My shelf",
+        "drop": "{title} drops to {price}",
+        "count": "{count, plural, one {# book waiting for you} other {# books waiting for you}}",
+        "meta": "{count, plural, one {# wish} other {# wishes}}{drops, plural, =0 {} one { · 1 drop} other { · # drops}}",
+        "action": "Open →"
+      },
+      "city": {
+        "label": "In your city",
+        "title": "{shops, plural, one {1 bookshop} other {# bookshops}} in {city}",
+        "open": "{shop} is open",
+        "closed": "All closed for now",
+        "action": "See →"
+      },
+      "actions": {
+        "ask": {
+          "label": "We look for you",
+          "title": "Can’t find a book? The bookshops look for it.",
+          "action": "Ask →"
+        },
+        "search": {
+          "label": "Catalogue",
+          "title": "Every book in stock, in one place",
+          "action": "Search →"
+        },
+        "stores": {
+          "label": "Bookshops",
+          "title": "The shops and their showcases",
+          "action": "See →"
+        },
+        "wishes": {
+          "label": "Your wishes",
+          "title": "Keep the books you want",
+          "action": "Search →"
+        }
+      }
+    },
+    "similar": {
+      "title": "Because you liked <em>{title}</em>",
+      "all": "See all →",
+      "rail": "Books close to {title}"
+    },
+    "retained": {
+      "title": "What we remember",
+      "refine": "Refine my tastes",
+      "chips": "Your tastes",
+      "empty": "You have not chosen any tastes yet: your picks come from your shelf, your orders and the books you opened."
+    },
+    "sentence": {
+      "rayons": "You mostly read {rayons}{english, select, yes {, in English} other {}}{used, select, yes {, often second-hand} other {}}.",
+      "noRayon": "{english, select, yes {You mostly read in English{used, select, yes {, often second-hand} other {}}.} other {You like second-hand books.}}",
+      "and": "and",
+      "words": {
+        "ROMANS": "novels",
+        "SCOLAIRE": "school books",
+        "JEUNESSE": "children’s books",
+        "BUSINESS": "business and self-help",
+        "BD_MANGAS": "comics and manga",
+        "RELIGION": "religious books",
+        "ESSAIS": "essays and non-fiction"
+      }
+    },
+    "shops": {
+      "title": "Your bookshops",
+      "arrivals": "{count, plural, =0 {No arrivals this week} one {1 arrival this week} other {# arrivals this week}}",
+      "showcase": "Showcase",
+      "showcaseOf": "{shop}’s showcase",
+      "empty": "The shops of your orders and your shelf will show here.",
+      "browse": "See the bookshops →"
+    },
+    "tastes": {
+      "title": "Your tastes",
+      "description": "Tap to add or remove. Your picks change at once.",
+      "group": "Your tastes",
+      "privacy": "Based on your tastes, your shelf, your orders and the books you opened. Nothing is shared with shops.",
+      "later": "Later",
+      "save": "Update",
+      "saving": "Updating…",
+      "close": "Close",
+      "errors": {
+        "signedOut": "Your session expired: sign in again to save your tastes.",
+        "failed": "Your tastes could not be saved. Try again."
+      },
+      "names": {
+        "ROMANS": "Novels",
+        "SCOLAIRE": "School",
+        "JEUNESSE": "Children",
+        "BUSINESS": "Business & self-help",
+        "BD_MANGAS": "Comics & manga",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essays & non-fiction",
+        "ENGLISH": "In English",
+        "USED": "Second-hand books"
+      }
+    }
   }
 }

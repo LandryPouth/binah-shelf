@@ -26,6 +26,10 @@ export type Shelf = components['schemas']['ShelfDto'];
 export type ShelfCopy = components['schemas']['ShelfItemDto'];
 /** A copy as the catalog shows it (shop, price, stock): the cart's suggestions (story 07-01). */
 export type ListingCopy = components['schemas']['ListingCopyDto'];
+/** `GET /v1/me/home`: the signed-in reader's own home (story 11-07), never cached. */
+export type ConnectedHome = components['schemas']['ConnectedHomeDto'];
+/** A reader's taste (story 11-07): the 7 rayons, `ENGLISH`, `USED`. */
+export type ReaderTaste = components['schemas']['ReaderTaste'];
 export type Cart = components['schemas']['CartDto'];
 export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];

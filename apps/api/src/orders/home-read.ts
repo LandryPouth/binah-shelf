@@ -14,7 +14,8 @@ type Db = Pick<Prisma.TransactionClient, 'order' | 'orderItem' | 'deliveryAddres
 
 /** « En route »: the latest paid order not yet handed over, as its snapshot froze it (story 07-04, 12-08). */
 export type OrderOnItsWay = {
-  orderId: string;
+  /** « BNH-2611-0042 »: the order's page (`/orders/{ref}`). */
+  ref: string;
   status: OrderStatus;
   /** The first book's title, and how many other books the order holds. */
   title: string;
@@ -44,7 +45,7 @@ export async function orderOnItsWay(db: Db, userId: string): Promise<OrderOnItsW
     where: { buyerId: userId, status: { in: ON_ITS_WAY } },
     orderBy: [{ paidAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }],
     select: {
-      id: true,
+      ref: true,
       status: true,
       mode: true,
       delay: true,
@@ -60,7 +61,7 @@ export async function orderOnItsWay(db: Db, userId: string): Promise<OrderOnItsW
   if (!order || order.items.length === 0) return null;
   const pickup = order.mode === 'CUSTOMER_PICKUP';
   return {
-    orderId: order.id,
+    ref: order.ref,
     status: order.status,
     title: order.items[0]!.title,
     otherBooks: order.items.length - 1,

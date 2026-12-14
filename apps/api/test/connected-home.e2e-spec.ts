@@ -20,7 +20,7 @@ type Home = {
   picks: { slug: string; matchPercent: number }[];
   hasSignals: boolean;
   tiles: {
-    onItsWay: { title: string; storeName: string; mode: string; delay: string | null; orderId: string } | null;
+    onItsWay: { title: string; storeName: string; mode: string; delay: string | null; ref: string } | null;
     foundRequest: { title: string; shops: number; priceXaf: number; bookSlug: string | null } | null;
     shelf: { count: number; drops: number; dropTitle: string | null } | null;
     city: { city: string; shops: number; openShopName: string | null } | null;

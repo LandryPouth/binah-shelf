@@ -11116,9 +11116,9 @@
       "HomeOrderTileDto": {
         "type": "object",
         "properties": {
-          "orderId": {
+          "ref": {
             "type": "string",
-            "format": "uuid",
+            "example": "BNH-2611-0042",
             "description": "For « Suivre → », the order’s page"
           },
           "status": {
@@ -11181,7 +11181,7 @@
           }
         },
         "required": [
-          "orderId",
+          "ref",
           "status",
           "title",
           "otherBooks",

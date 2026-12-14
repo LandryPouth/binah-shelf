@@ -29,6 +29,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/locale";
 import { bookJsonLd, localeAlternates, localeUrl, plainDescription } from "@/lib/seo";
 import { bookHref, NO_SEARCH_FILTERS, searchAddressHref, searchHref } from "@/lib/search";
 import { getSessionUser } from "@/lib/session";
+import { BookViewed } from "@/components/connected-home/book-viewed";
 import { storeHref } from "@/lib/stores";
 import { readKeptIds } from "@/lib/shelf";
 import { readCartListingIds } from "@/lib/cart";
@@ -97,6 +98,8 @@ export default async function BookPage({ params, searchParams }: Props) {
     <>
       {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
       <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)), (other) => localeUrl(bookHref(other), localeOf(locale)))} />
+      {/* A signed-in reader opened it: one more signal for their picks (story 11-07); signed out, nothing. */}
+      {user ? <BookViewed slug={book.slug} /> : null}
       <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={admin} />
     </>
   );

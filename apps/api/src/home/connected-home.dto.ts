@@ -27,7 +27,7 @@ export class HomePickDto extends BookCardDto {
 
 /** « En route »: the latest paid order not yet handed over. */
 export class HomeOrderTileDto {
-  @ApiProperty({ format: 'uuid', description: 'For « Suivre → », the order’s page' }) orderId: string;
+  @ApiProperty({ example: 'BNH-2611-0042', description: 'For « Suivre → », the order’s page' }) ref: string;
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus' }) status: OrderStatus;
   @ApiProperty({ example: 'Ville cruelle', description: 'The order’s first book' }) title: string;
   @ApiProperty({ example: 0, description: 'How many other books the order holds' }) otherBooks: number;
