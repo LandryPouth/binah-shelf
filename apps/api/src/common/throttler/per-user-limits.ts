@@ -10,124 +10,74 @@ export const PER_USER_LIMITS = {
    * cart by hand stays far below; a script adding and removing a copy to keep it from others
    * does not.
    */
-  perUserCart: {
-    ttl: 60_000,
-    limit: () => limitFrom('CART_ACCOUNT_LIMIT', 30),
-  },
+  perUserCart: { ttl: 60_000, limit: () => limitFrom('CART_ACCOUNT_LIMIT', 30) },
   /**
    * Order attempts (`POST /v1/orders`): 5 a minute. Every attempt counts, refused ones too (a
    * bot probing which copies are left gets no more tries than one that orders).
    */
-  perUserOrderMinute: {
-    ttl: 60_000,
-    limit: () => limitFrom('ORDER_ACCOUNT_LIMIT_MINUTE', 5),
-  },
+  perUserOrderMinute: { ttl: 60_000, limit: () => limitFrom('ORDER_ACCOUNT_LIMIT_MINUTE', 5) },
   /**
    * Order attempts, and 20 an hour: a bot holding stock works over hours, a reader places a
    * few orders a day.
    */
-  perUserOrderHour: {
-    ttl: 3_600_000,
-    limit: () => limitFrom('ORDER_ACCOUNT_LIMIT_HOUR', 20),
-  },
+  perUserOrderHour: { ttl: 3_600_000, limit: () => limitFrom('ORDER_ACCOUNT_LIMIT_HOUR', 20) },
   /** Listing creation (`POST /v1/seller/listings`): 30 a minute, above a seller entering a pile of books. */
-  perUserListing: {
-    ttl: 60_000,
-    limit: () => limitFrom('LISTING_ACCOUNT_LIMIT', 30),
-  },
+  perUserListing: { ttl: 60_000, limit: () => limitFrom('LISTING_ACCOUNT_LIMIT', 30) },
   /** « On cherche… » (`POST /v1/requests`, story 11-01): 10 a minute, above a reader asking for a few books at once. */
-  perUserRequest: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10),
-  },
+  perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
   /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
-  perUserRequestAnswer: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30),
-  },
+  perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
   /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket, so reporting never uses up a shop's answers. */
-  perUserRequestReport: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10),
-  },
+  perUserRequestReport: { ttl: 60_000, limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
-  perUserSupport: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60),
-  },
+  perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
   /**
    * Ideas (`POST /v1/ideas`, story 10-01): 5 a day (24 h). Every attempt counts, refused ones too;
    * the web shows the 429 as « 5 idées par jour » (`ideas.errors.IDEA_LIMIT`).
    */
-  perUserIdea: {
-    ttl: 86_400_000,
-    limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5),
-  },
+  perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
   /**
    * « Signaler » a copy (`POST /v1/listings/{id}/reports`, story 10-05): 10 a day (24 h). Every
    * attempt counts, refused ones too; the web shows the 429 as « 10 signalements par jour »
    * (`book.report.errors.REPORT_LIMIT`).
    */
-  perUserReport: {
-    ttl: 86_400_000,
-    limit: () => limitFrom('REPORT_ACCOUNT_LIMIT', 10),
-  },
+  perUserReport: { ttl: 86_400_000, limit: () => limitFrom('REPORT_ACCOUNT_LIMIT', 10) },
   /**
    * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
    * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
    * seller, nor fill Cloudinary by walking ISBNs.
    */
-  perUserCoverLookup: {
-    ttl: 60_000,
-    limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10),
-  },
+  perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
    * Second-factor setups (`POST /v1/me/second-factor/setup`, story 10-07 review 5): 5 in 15
    * minutes. Each setup replaces the pending secret: someone holding the password must not call
    * it in a loop to void the QR code the owner just scanned.
    */
-  perUserSecondFactorSetup: {
-    ttl: 900_000,
-    limit: () => limitFrom('SECOND_FACTOR_SETUP_ACCOUNT_LIMIT', 5),
-  },
+  perUserSecondFactorSetup: { ttl: 900_000, limit: () => limitFrom('SECOND_FACTOR_SETUP_ACCOUNT_LIMIT', 5) },
   /**
    * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
    * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
    * against guessing one code, this one against walking many orders.
    */
-  perUserHandover: {
-    ttl: 60_000,
-    limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20),
-  },
+  perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
   /**
    * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
    * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
    * stays near 75; a script writing in a loop does not.
    */
-  perUserDraftSave: {
-    ttl: 60_000,
-    limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120),
-  },
+  perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
   /**
    * Lookups by ISBN (`GET /v1/seller/editions/by-isbn`, story 15-07): 10 a minute, as the cover's.
    * One account cannot drain the process's Open Library budget for every other seller.
    */
-  perUserIsbnLookup: {
-    ttl: 60_000,
-    limit: () => limitFrom('ISBN_LOOKUP_ACCOUNT_LIMIT', 10),
-  },
+  perUserIsbnLookup: { ttl: 60_000, limit: () => limitFrom('ISBN_LOOKUP_ACCOUNT_LIMIT', 10) },
   /** « Signaler une erreur » (`POST /v1/seller/isbn-facts/:isbn/reports`, story 15-07): 10 a day, the guichet stays readable. */
-  perUserFactsReport: {
-    ttl: 86_400_000,
-    limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10),
-  },
+  perUserFactsReport: { ttl: 86_400_000, limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
 
-export const PER_USER_LIMIT_NAMES = Object.keys(
-  PER_USER_LIMITS,
-) as PerUserLimitName[];
+export const PER_USER_LIMIT_NAMES = Object.keys(PER_USER_LIMITS) as PerUserLimitName[];
 
 /** The variables that raise a per-account limit: for the e2e suite and load scripts only. */
 export const PER_USER_LIMIT_VARIABLES = [
@@ -163,13 +113,9 @@ function overridesAllowed(env: NodeJS.ProcessEnv): boolean {
  * round 1: a variable copied from a load-test setup would otherwise remove the protection without
  * a word). The app logs them once at startup.
  */
-export function ignoredLimitOverrides(
-  env: NodeJS.ProcessEnv = process.env,
-): string[] {
+export function ignoredLimitOverrides(env: NodeJS.ProcessEnv = process.env): string[] {
   if (overridesAllowed(env)) return [];
-  return PER_USER_LIMIT_VARIABLES.filter(
-    (variable) => env[variable] !== undefined && env[variable] !== '',
-  );
+  return PER_USER_LIMIT_VARIABLES.filter((variable) => env[variable] !== undefined && env[variable] !== '');
 }
 
 /**
@@ -177,11 +123,7 @@ export function ignoredLimitOverrides(
  * the default. Only in development and test: elsewhere (production, or `NODE_ENV` unset) the limits
  * the spec names always hold.
  */
-export function limitFrom(
-  variable: string,
-  fallback: number,
-  env: NodeJS.ProcessEnv = process.env,
-): number {
+export function limitFrom(variable: string, fallback: number, env: NodeJS.ProcessEnv = process.env): number {
   if (!overridesAllowed(env)) return fallback;
   const value = Number(env[variable]);
   return Number.isInteger(value) && value > 0 ? value : fallback;

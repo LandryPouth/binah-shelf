@@ -133,6 +133,10 @@ export class ReportedCopyListDto {
     description: 'One row per copy with open reports, the oldest first',
   })
   items: ReportedCopyDto[];
+  @ApiProperty({
+    description: 'How many copies have open reports, all of them (items stop at 200)',
+  })
+  total: number;
 }
 
 /** « Retirer » or « Ignorer » done: how many open reports it closed. */

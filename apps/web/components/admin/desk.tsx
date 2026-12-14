@@ -39,6 +39,7 @@ export function Desk({
   callbacks,
   sheets = [],
   reports = [],
+  reportCount,
   now,
   cityNames,
 }: {
@@ -46,6 +47,8 @@ export function Desk({
   callbacks: CallbackRequest[];
   sheets?: FactsReportRow[];
   reports?: ReportedCopy[];
+  /** Every copy with open reports (the API's `total`), past the 200 rows `reports` carries. */
+  reportCount?: number;
   now: string;
   cityNames: Record<string, string>;
 }) {
@@ -61,7 +64,8 @@ export function Desk({
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length;
-  const total = shopCount + callbacks.length + sheets.length + reports.length;
+  const reported = reportCount ?? reports.length;
+  const total = shopCount + callbacks.length + sheets.length + reported;
   const open = shops.find((shop) => shop.id === openId) ?? null;
   const listed = rows(
     filter === "all" || filter === "shops" ? shops : [],
@@ -136,7 +140,7 @@ export function Desk({
           {t("filters.sheets", { count: sheets.length })}
         </ToggleGroupItem>
         <ToggleGroupItem value="reports" variant="outline" className={chipClass}>
-          {t("filters.reports", { count: reports.length })}
+          {t("filters.reports", { count: reported })}
         </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (

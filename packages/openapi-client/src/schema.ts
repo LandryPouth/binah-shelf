@@ -3361,6 +3361,8 @@ export interface components {
         ReportedCopyListDto: {
             /** @description One row per copy with open reports, the oldest first */
             items: components["schemas"]["ReportedCopyDto"][];
+            /** @description How many copies have open reports, all of them (items stop at 200) */
+            total: number;
         };
         /** @enum {string} */
         ListingReportOutcome: "REMOVED" | "DISMISSED";

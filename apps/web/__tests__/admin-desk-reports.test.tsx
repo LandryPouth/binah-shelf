@@ -82,8 +82,8 @@ const VILLE_CRUELLE = {
   lastAt: hoursAgo(1),
 };
 
-function reported(items: unknown[]) {
-  answers["/v1/admin/reports"] = { status: 200, data: { items } };
+function reported(items: unknown[], total = items.length) {
+  answers["/v1/admin/reports"] = { status: 200, data: { items, total } };
 }
 
 const desk = async () => renderWithIntl(await AdminPage());
@@ -108,6 +108,14 @@ afterEach(() => {
 });
 
 describe("/admin: « Signalement » rows (story 10-05)", () => {
+  it("review round 2 (P3): the sentence and the chip count every reported copy (the API's total), not the 200 rows the list carries", async () => {
+    reported([VILLE_CRUELLE], 230);
+    await desk();
+    expect(screen.getByText("230 exemplaires signalés par des lecteurs.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Signalements · 230" })).toBeInTheDocument();
+    expect(within(document.getElementById("queue")!).getAllByRole("listitem")).toHaveLength(1);
+  });
+
   it("criterion 4: one row per copy — « 3 signalements », the reasons with their counts, the notes as text, the sentence counts 1 copy", async () => {
     reported([VILLE_CRUELLE]);
     await desk();

@@ -30,6 +30,8 @@ export default async function AdminPage() {
   // Story 10-05: « Signalement », the copies readers reported.
   const reported = await getReportedCopies(client);
   const reports = reported.kind === "ready" ? reported.list.items : [];
+  // Every copy with open reports, past the 200 rows the list carries.
+  const reportCount = reported.kind === "ready" ? reported.list.total : 0;
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
@@ -53,10 +55,10 @@ export default async function AdminPage() {
         </h1>
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
         {sheets.length ? <p className="mt-1 text-muted">{t("brief.sheets", { count: sheets.length })}</p> : null}
-        {reports.length ? <p className="mt-1 text-muted">{t("brief.reports", { count: reports.length })}</p> : null}
+        {reportCount ? <p className="mt-1 text-muted">{t("brief.reports", { count: reportCount })}</p> : null}
       </div>
       <ClientMessages segment="admin">
-        <Desk shops={shops} callbacks={callbacks} sheets={sheets} reports={reports} now={now.toISOString()} cityNames={cities} />
+        <Desk shops={shops} callbacks={callbacks} sheets={sheets} reports={reports} reportCount={reportCount} now={now.toISOString()} cityNames={cities} />
         {/* Story 10-03: under the queue of « Boutiques », every approved or suspended shop (read by itself on `?kind=shops`). */}
         <AllShops cityNames={cities} />
       </ClientMessages>

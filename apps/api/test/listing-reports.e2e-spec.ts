@@ -398,6 +398,11 @@ describe('report a copy (story 10-05): a reader reports, the owner removes or di
     expect(row!.title).toMatch(/^Ville cruelle /);
     expect(Date.parse(row!.since)).toBeLessThanOrEqual(Date.parse(row!.lastAt));
     expect(await rowOf(quiet)).toBeUndefined();
+    // Review round 2 (P3): `total` counts every copy with open reports, for the sentence and the chip.
+    const body = (await http().get('/v1/admin/reports').set('Cookie', admin.cookie).expect(200)).body as { items: Row[]; total: number };
+    const open = await prisma.listingReport.findMany({ where: { closedAt: null }, distinct: ['listingId'], select: { listingId: true } });
+    expect(body.total).toBe(open.length);
+    expect(body.total).toBeGreaterThanOrEqual(body.items.length);
     // No reporter's email or id in the row.
     expect(JSON.stringify(row)).not.toMatch(/@example\.com/);
     expect(JSON.stringify(row)).not.toContain(readers[0]!.id);

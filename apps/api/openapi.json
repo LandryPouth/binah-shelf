@@ -12956,10 +12956,15 @@
             "items": {
               "$ref": "#/components/schemas/ReportedCopyDto"
             }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many copies have open reports, all of them (items stop at 200)"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ]
       },
       "ListingReportOutcome": {

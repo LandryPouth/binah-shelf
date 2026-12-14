@@ -113,7 +113,7 @@ export class ReportsService {
     >(Prisma.sql`
       SELECT "listingId", min("createdAt") AS "since" FROM "ListingReport" WHERE "closedAt" IS NULL
       GROUP BY "listingId" ORDER BY min("createdAt"), "listingId" LIMIT ${REPORTED_COPIES_SHOWN}`);
-    if (copies.length === 0) return { items: [] };
+    if (copies.length === 0) return { items: [], total: 0 };
     const ids = copies.map((row) => row.listingId);
     const [reports, facts] = await Promise.all([
       this.prisma.listingReport.findMany({
@@ -179,11 +179,11 @@ export class ReportsService {
         lastAt: own[own.length - 1]!.createdAt.toISOString(),
       });
     }
-    return { items };
+    return { items, total: await this.count() };
   }
 
-  /** Copies with open reports, counted (the morning sentence: « … et 1 exemplaire signalé »). */
-  async count(): Promise<number> {
+  /** Copies with open reports, all counted (the morning sentence and the chip), past the 200 rows shown. */
+  private async count(): Promise<number> {
     const [row] = await this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
       SELECT count(DISTINCT "listingId")::int AS "n" FROM "ListingReport" WHERE "closedAt" IS NULL`);
     return row?.n ?? 0;

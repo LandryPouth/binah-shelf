@@ -26,7 +26,7 @@
 ## Acceptance Traceability
 
 1. apps/api/test/listing-reports.e2e-spec.ts::criterion 1: reader reports a copy once — 201, one open report; again 200 with the same id, no second row
-2. apps/api/test/listing-reports.e2e-spec.ts::criterion 2: refuses a bad reason or note (400), a copy not on sale (404), the seller’s own copy (409); no row
+2. apps/api/test/listing-reports.e2e-spec.ts::criterion 2: refuses a bad reason or note (400), a copy not on sale (404), the seller’s own copy (409); no row · apps/api/test/listing-reports.e2e-spec.ts::criterion 2: the 11th report of a day is 429 RATE_LIMITED (perUserReport)
 3. apps/api/test/listing-reports.e2e-spec.ts::criterion 3: signed out, a post answers 401; apps/web/__tests__/report-copy.test.tsx::criterion 3: signed out opens sign-in with `next` back to the copy, nothing sent
 4. apps/api/test/listing-reports.e2e-spec.ts::criterion 4: queue groups reports by copy — one row, the count, the reasons with their counts, the notes with first name and initial; apps/web/__tests__/admin-desk-reports.test.tsx::criterion 4: one row per copy — « 3 signalements », the reasons with their counts, the notes as text, the sentence counts 1 copy
 5. apps/api/test/listing-reports.e2e-spec.ts::criterion 5: « Retirer » removes the copy (10-04) and closes its 3 reports REMOVED, in one go; the row leaves; apps/api/test/listing-reports.e2e-spec.ts::criterion 5: « Ignorer » closes the reports DISMISSED with one journal line; the copy stays online; a later report opens a new row
