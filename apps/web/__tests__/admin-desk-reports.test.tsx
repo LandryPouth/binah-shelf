@@ -16,7 +16,20 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin",
 }));
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
-vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+/** A message the browser would miss: the segment's provider sends only its own groups (review of the browser check). */
+const missing = vi.hoisted(() => ({ errors: [] as string[] }));
+vi.mock("@/components/shell/client-messages", async () => {
+  const { NextIntlClientProvider } = await import("next-intl");
+  const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
+  const fr = (await import("../messages/fr.json")).default;
+  return {
+    ClientMessages: ({ segment, children }: { segment: keyof typeof CLIENT_NAMESPACES; children: ReactNode }) => (
+      <NextIntlClientProvider locale="fr" messages={pickMessages(fr, CLIENT_NAMESPACES[segment])} onError={(error) => missing.errors.push(error.message)}>
+        {children}
+      </NextIntlClientProvider>
+    ),
+  };
+});
 const pageLocale = vi.hoisted(() => ({ value: "fr" }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => pageLocale.value,
@@ -85,6 +98,7 @@ beforeEach(() => {
   url.params = new URLSearchParams();
   for (const fn of Object.values(toast)) fn.mockReset();
   pageLocale.value = "fr";
+  missing.errors = [];
   setViewport(1440);
 });
 
@@ -114,6 +128,8 @@ describe("/admin: « Signalement » rows (story 10-05)", () => {
     expect(row).toHaveTextContent("« Pages manquantes » — ancien compte");
     expect(within(row).getAllByRole("img")).toHaveLength(2);
     expect(row).not.toHaveTextContent("retiré par la boutique");
+    // Every word comes from the admin segment's own messages, as the browser gets them.
+    expect(missing.errors).toEqual([]);
   });
 
   it("edge: a copy its shop withdrew says « retiré par la boutique »", async () => {

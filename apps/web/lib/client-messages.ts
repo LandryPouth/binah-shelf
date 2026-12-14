@@ -48,9 +48,9 @@ export const CLIENT_NAMESPACES = {
   /**
    * /admin: the guichet's queue, the application's detail and its decisions, and the
    * specialities' and kinds' names only (story 03-04; the book references' words went with
-   * their review, story 04-08).
+   * their review, story 04-08); the conditions' names of a « Signalement » row (story 10-05).
    */
-  admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
