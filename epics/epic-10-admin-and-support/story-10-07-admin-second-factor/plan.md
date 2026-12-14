@@ -33,3 +33,16 @@
 
 ## Review findings
 
+
+## Review findings
+
+### Round 1 — PASS (security and bypass) — 0 P1
+
+- [ ] P2 apps/web/app/[locale]/(admin)/admin/layout.tsx:71 — any visitor with the `signed_in` hint but no valid access token (every reader back after 15 min, or a hand-set cookie) gets HTTP 200 on /admin; AC1 « status 404 » not met — fix: always `notFound()` on the server without a valid access token; do the silent renewal in the site's `not-found.tsx` (under /admin with the hint: `refreshSession()` once, then `router.refresh()`), so the status stays 404 and an admin still gets in; test that the hint case gives notFound
+- [ ] P2 apps/web/lib/title-aliases.ts:11 — `res.ok || res.status === 404` turns the admin gate's 404 into « removed » when nothing was removed — fix: 404 counts as gone only with body code `ALIAS_NOT_FOUND`; `refusedByAdminGate(res)` goes to the signed-out/refresh path, as edition-covers.ts and ideas.ts; unit test
+- [ ] P3 second-factor-attempts.ts — no escalation, counter reset on restart, failures only journaled — fix: escalate the lock (24 h after 3 locks) in memory, as the spec's login-failures pattern allows; record the restart reset in Decisions
+- [ ] P3 identity deletion — anonymisation keeps SecondFactor and RecoveryCode rows — fix: an AccountDeletionHook in identity deleting both, with a test
+- [ ] P3 throttler before HiddenAuthenticationGuard reveals admin routes by 429 — fix: record as an accepted compromise in Decisions (global throttling protects the login) unless a skip is trivial
+- [ ] P3 Human to-do — enrolment is trust-on-first-use — fix: the to-do says « immediately after deploy, before announcing the site »
+- [ ] P3 apps/api/src/identity/roles.ts:104 — `isAdminOnly` brittle for `@Roles('ADMIN','ADMIN')` — fix: `roles.every(r => r === 'ADMIN')`, with a unit test
+- [ ] P3 spec drift — « Guichet » link in the account menu not built — fix: mark the spec line `[~]` out of scope with the plan's reason; and book-page admin buttons map 403 SECOND_FACTOR_REQUIRED to a hint « ouvrez /admin pour saisir votre code » (fr/en)
