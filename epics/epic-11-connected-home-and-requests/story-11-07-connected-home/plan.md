@@ -76,3 +76,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run `apps/api/prisma/rollbacks/20261214210000_connected_home.down.sql` in one transaction. It drops `ReaderTaste`, `ProductView` and the `ReaderTasteKind` type, and deletes the migration's `_prisma_migrations` row (the readers' tastes and views are lost: they are signals, nothing else reads them). Signed-in readers get the public home again.
+
+## Review findings
+
+### Round 1 — FAIL (security/spec) — 1 P1
+- [ ] P1 apps/api/src/home/picks.rules.ts:91-99 + connected-home.service.ts:118-137 — criterion 2 not held: a matching book or new copy published mid-week sorts first (arrived = this Monday desc), a view adds signals, the 300-newest pool shifts → picks change the next day — fix: freeze the week's inputs at pickWeek start (copies/views dated before the week's Monday; later arrivals only fill gaps after the frozen list) or store the week's picks per reader (invalidated by PUT /tastes and sell-outs); regression test: 6 past-week books, publish a new matching book + new copy of an unpicked book mid-week, record a view → picks unchanged
+- [ ] P2 picks.rules.ts:104 + connected-home.tsx:104 — « % pour vous » always shown and misleading (Aïcha: 3/13 → 23 %); spec: only when computed honestly, otherwise no number — fix: percent over applicable categories, or hide under threshold, or drop; test with a full shelf
+- [ ] P3 plan.md Acceptance Traceability — bullets not read by ai-flow (table only, see 11-06 plan `| # | Criterion | Proof |`) — fix: rewrite as table
+- [ ] P3 apps/api/src/catalog/in-stock-copies.ts:46-56 — shopIsApproved inserted between hasStock's JSDoc and hasStock — fix: move shopIsApproved below hasStock
+- [ ] P3 connected-home.service.ts:257-259 — authorKeys slices [...ownCopies, ...viewed] not by date: opened books never give an author signal for readers with ≥10 authors — fix: merge by date before slicing
+- [ ] P3 apps/web/app/[locale]/books/[slug]/page.tsx:91,101 — no view recorded on a book page without offers — fix: always read the (cached) session user for BookViewed
+- [ ] P3 wording — taste sentence with repeated « et » (use commas + final « et »); spec criterion 1 says « Demain » while decision uses « Livraison le lendemain » — fix: align the criterion text with the decision
