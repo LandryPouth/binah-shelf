@@ -9,6 +9,7 @@ import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/ind
 import { contactOpen } from './contact.js';
 import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { handoverCodeMatches } from './handover-code.js';
+import { HANDOVER_LOCKS_MAX, HANDOVER_WINDOW_MS, afterWrongCode, handoverGate } from './handover-lock.js';
 import { handoverCodeSecret } from './handover.config.js';
 import { transition } from './order-transitions.js';
 import { pickupWindow } from './pickup-window.js';
@@ -28,10 +29,7 @@ const wrongCode = (triesLeft: number) =>
   new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'HANDOVER_CODE_WRONG', `Ce n’est pas le bon code. Encore ${triesLeft} essai(s).`, { triesLeft });
 const codeLocked = (until: Date) =>
   new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'HANDOVER_CODE_LOCKED', 'Trop de codes erronés : la remise est bloquée un moment.', { until: until.toISOString() });
-
-/** The lock of the handover (story 09-01): this many wrong codes within the window hold it, until the oldest leaves the window. */
-export const HANDOVER_WRONG_MAX = 5;
-export const HANDOVER_WINDOW_MS = 15 * 60_000;
+const codeBlocked = () => new ApiError(HttpStatus.LOCKED, 'HANDOVER_CODE_BLOCKED', 'Le client doit demander un nouveau code.');
 
 const PARCEL_SELECT = {
   id: true,
@@ -61,6 +59,8 @@ const PARCEL_SELECT = {
   acceptedAt: true,
   readyAt: true,
   handedOverAt: true,
+  handedOverByAdmin: true,
+  handoverCodeLocks: true,
   buyer: { select: { name: true } },
   items: {
     select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
@@ -69,7 +69,7 @@ const PARCEL_SELECT = {
 } satisfies Prisma.OrderSelect;
 type ParcelRow = Prisma.OrderGetPayload<{ select: typeof PARCEL_SELECT }>;
 
-type Locked = { id: string; status: OrderStatus; handoverCodeGeneration: number };
+type Locked = { id: string; status: OrderStatus; handoverCodeGeneration: number; handoverCodeLocks: number };
 
 /**
  * « Préparer un colis » (story 07-07): one order of the caller's own approved shop, from its
@@ -144,6 +144,10 @@ export class SellerParcelService {
    * The refusals are thrown after the commit, so the wrong attempts stay. Already HANDED_OVER: the
    * same code answers the parcel, another 409 `ORDER_ALREADY_HANDED_OVER`, neither counted. PAID or
    * ACCEPTED: 409 `ORDER_NOT_READY`. The code itself is never stored nor written in any answer.
+   * Story 09-03: only the current generation's wrong codes count (a renewal starts afresh); the
+   * 5th wrong code of a window adds a lock to the generation, and its 3rd lock blocks the code:
+   * that call and every one after it, the right code too, are 423 `HANDOVER_CODE_BLOCKED`, uncounted,
+   * until the reader asks a new code.
    */
   async handover(ownerId: string, ref: string, code: string, at?: Date): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
@@ -155,19 +159,25 @@ export class SellerParcelService {
       if (order.status === 'HANDED_OVER') return matches() ? { parcel: await this.read(tx, order.id) } : { refused: alreadyHandedOver() };
       if (order.status !== 'READY_FOR_HANDOVER') return { refused: notReady() };
 
-      const wrong = await tx.handoverCodeAttempt.findMany({
-        where: { orderId: order.id, ok: false, createdAt: { gt: new Date(now.getTime() - HANDOVER_WINDOW_MS) } },
-        orderBy: { createdAt: 'asc' },
-        select: { createdAt: true },
-      });
-      const lockedUntil = (oldest: Date) => new Date(oldest.getTime() + HANDOVER_WINDOW_MS);
-      if (wrong.length >= HANDOVER_WRONG_MAX) return { refused: codeLocked(lockedUntil(wrong[0]!.createdAt)) };
+      const generation = order.handoverCodeGeneration;
+      const wrong = (
+        await tx.handoverCodeAttempt.findMany({
+          where: { orderId: order.id, generation, ok: false, createdAt: { gt: new Date(now.getTime() - HANDOVER_WINDOW_MS) } },
+          orderBy: { createdAt: 'asc' },
+          select: { createdAt: true },
+        })
+      ).map((attempt) => attempt.createdAt);
+      const gate = handoverGate(order.handoverCodeLocks, wrong);
+      if (gate.state === 'blocked') return { refused: codeBlocked() };
+      if (gate.state === 'locked') return { refused: codeLocked(gate.until) };
 
       const ok = matches();
-      await tx.handoverCodeAttempt.create({ data: { orderId: order.id, actorId: ownerId, ok, createdAt: now } });
+      await tx.handoverCodeAttempt.create({ data: { orderId: order.id, actorId: ownerId, ok, generation, createdAt: now } });
       if (!ok) {
-        const left = HANDOVER_WRONG_MAX - wrong.length - 1;
-        return { refused: left > 0 ? wrongCode(left) : codeLocked(lockedUntil(wrong[0]?.createdAt ?? now)) };
+        const outcome = afterWrongCode(order.handoverCodeLocks, wrong, now);
+        if (outcome.locks !== order.handoverCodeLocks) await tx.order.update({ where: { id: order.id }, data: { handoverCodeLocks: outcome.locks } });
+        if (outcome.refusal === 'wrong') return { refused: wrongCode(outcome.triesLeft) };
+        return { refused: outcome.refusal === 'locked' ? codeLocked(outcome.until) : codeBlocked() };
       }
       await tx.order.update({ where: { id: order.id }, data: { handedOverAt: now, handedOverBy: ownerId } });
       if (!(await transition(tx, order, 'HANDED_OVER', ownerId, now))) throw new Error(`Order ${ref} moved under its lock`);
@@ -193,7 +203,7 @@ export class SellerParcelService {
   private async lock(tx: Prisma.TransactionClient, ownerId: string, ref: string): Promise<Locked> {
     const shop = await ownApprovedShop(tx, ownerId);
     const [order] = await tx.$queryRaw<Locked[]>(Prisma.sql`
-      SELECT "id", "status"::text AS "status", "handoverCodeGeneration" FROM "Order" WHERE "ref" = ${ref} AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
+      SELECT "id", "status"::text AS "status", "handoverCodeGeneration", "handoverCodeLocks" FROM "Order" WHERE "ref" = ${ref} AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
     if (!order || !SHOP_VISIBLE.includes(order.status)) throw orderNotFound();
     return order;
   }
@@ -224,6 +234,10 @@ export class SellerParcelService {
       acceptedAt: row.acceptedAt,
       readyAt: row.readyAt,
       handedOverAt: row.handedOverAt,
+      // Story 09-03: the owner confirmed it by hand (« Remise confirmée par Binah Shelf »), and
+      // whether the code is blocked (« Le client doit demander un nouveau code. »). Never the code.
+      handedOverByAdmin: row.handedOverByAdmin,
+      handoverBlocked: row.status === 'READY_FOR_HANDOVER' && row.handoverCodeLocks >= HANDOVER_LOCKS_MAX,
       items: row.items.map((item) => ({
         id: item.id,
         title: item.title,

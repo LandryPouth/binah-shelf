@@ -98,6 +98,9 @@ const order: Order = {
   contact: null,
   handoverCode: null,
   handedOverAt: null,
+  handoverCodeRenewalsLeft: null,
+  handoverBlocked: false,
+  handedOverByAdmin: false,
 };
 
 beforeEach(() => {

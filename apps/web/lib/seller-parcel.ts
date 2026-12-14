@@ -46,6 +46,7 @@ export type HandoverOutcome =
   | { ok: true; parcel: SellerParcel }
   | { ok: false; triesLeft: number }
   | { ok: false; lockedUntil: string }
+  | { ok: false; blocked: true }
   | { ok: false; signedOut?: true; form?: HandoverFailure };
 
 const HANDOVER_CODE = /^[0-9]{4}$/;
@@ -55,7 +56,8 @@ type ApiError = { error?: { code?: string; details?: { triesLeft?: unknown; unti
 /**
  * « Valider la remise » (story 09-01): `POST /api/v1/seller/orders/{ref}/handover` with the 4
  * digits the reader gives. A wrong code answers the tries left; past five wrong codes in 15 min
- * the lock's end. A code that is not 4 digits is never sent.
+ * the lock's end; the third lock of one code blocks it until the reader asks a new one (423
+ * `HANDOVER_CODE_BLOCKED`, story 09-03). A code that is not 4 digits is never sent.
  */
 export async function handOver(ref: string, code: string, fetcher: typeof fetch = fetch): Promise<HandoverOutcome> {
   if (!ORDER_REF_PATTERN.test(ref)) return { ok: false, form: "gone" };
@@ -76,6 +78,7 @@ export async function handOver(ref: string, code: string, fetcher: typeof fetch 
   const details = error?.details;
   if (error?.code === "HANDOVER_CODE_WRONG" && typeof details?.triesLeft === "number") return { ok: false, triesLeft: details.triesLeft };
   if (error?.code === "HANDOVER_CODE_LOCKED" && typeof details?.until === "string") return { ok: false, lockedUntil: details.until };
+  if (error?.code === "HANDOVER_CODE_BLOCKED") return { ok: false, blocked: true };
   if (res.status === 429) return { ok: false, form: "rateLimited" };
   if (error?.code === "ORDER_ALREADY_HANDED_OVER") return { ok: false, form: "alreadyHandedOver" };
   if (error?.code === "ORDER_NOT_READY") return { ok: false, form: "notReady" };

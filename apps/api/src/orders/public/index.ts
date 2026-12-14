@@ -8,3 +8,7 @@ export { OrderPayments, type MarkPaidResult } from '../mark-paid.js';
 // `OrderExpiry` and the job's name are exported for the e2e of story 07-05 only (it runs the
 // sweep at a chosen time and checks the job is registered); no other module calls them.
 export { ORDER_EXPIRY_SWEEP_JOB, OrderExpiry } from '../order-expiry.service.js';
+// Story 09-03: the owner's handover by hand, for the admin desk (`admin/orders.controller.ts`).
+export { OwnerHandoverModule } from '../owner-handover.module.js';
+export { OwnerHandover } from '../owner-handover.service.js';
+export { OwnerHandoverDto, OwnerOrderDto } from '../owner-handover.dto.js';

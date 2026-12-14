@@ -102,6 +102,15 @@ export function cancelOrder(ref: string, send: typeof fetch = fetch) {
   return call<Order>(`/api/v1/orders/${encodeURIComponent(ref)}/cancel`, { method: "POST" }, send);
 }
 
+/**
+ * « Obtenir un nouveau code » (story 09-03): `POST /v1/orders/{ref}/handover-code/renew`, the order
+ * with its new code (the old one stops working at once). Refused with 409 past the 3rd renewal
+ * (`HANDOVER_CODE_RENEW_LIMIT`) or once the order no longer awaits its handover (`ORDER_NOT_READY`).
+ */
+export function renewHandoverCode(ref: string, send: typeof fetch = fetch) {
+  return call<Order>(`/api/v1/orders/${encodeURIComponent(ref)}/handover-code/renew`, { method: "POST" }, send);
+}
+
 /** « Remettre dans le panier »: `POST /v1/orders/{ref}/back-to-cart`, what went back and what did not. */
 export function orderBackToCart(ref: string, send: typeof fetch = fetch) {
   return call<BackToCart>(`/api/v1/orders/${encodeURIComponent(ref)}/back-to-cart`, { method: "POST" }, send);

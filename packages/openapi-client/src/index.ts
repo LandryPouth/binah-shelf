@@ -156,6 +156,8 @@ export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
+/** An order as the owner reads it to confirm its handover by hand (story 09-03): never the code nor the reader's contact. */
+export type OwnerOrder = components['schemas']['OwnerOrderDto'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];

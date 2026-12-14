@@ -57,6 +57,8 @@ export const CLIENT_NAMESPACES = {
   adminIdeas: ["adminIdeas"],
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
+  /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
+  adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
   /**
    * /seller/studio/<draft> (story 15-06, the one studio of /seller/books/new and /seller/books/<id>): its steps, save indicator, missing list and actions (`studio`), a publish refusal's sentence (`errors`); the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the

@@ -54,10 +54,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the guichet's tabs (story 10-01)", () => {
-  it("lists À traiter, Boutiques, Idées with its unread count, Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
+  it("lists À traiter, Boutiques, Idées with its unread count, Commandes (story 09-03), Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
     showNav(2);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/translation", "/admin/journal"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/orders", "/admin/translation", "/admin/journal"]);
     expect(tabs[2]).toHaveAccessibleName("Idées (2 idées à lire)");
     expect(tabs[2]).toHaveAttribute("aria-current", "page");
     expect(tabs.filter((tab) => tab.getAttribute("aria-current"))).toHaveLength(1);

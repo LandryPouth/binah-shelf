@@ -38,6 +38,8 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     acceptedAt: "2026-11-26T15:40:00Z",
     readyAt: null,
     handedOverAt: null,
+    handedOverByAdmin: false,
+    handoverBlocked: false,
     items: [
       { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
       { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
@@ -333,5 +335,62 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
     renderWithIntl(<ParcelView parcel={ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })} />);
     expect(screen.queryByRole("button", { name: "Remettre le colis" })).toBeNull();
     expect(text(screen.getByRole("status"))).toContain("Remise · 16 déc. 15 h 04");
+  });
+});
+
+describe("« Le client doit demander un nouveau code » (story 09-03): the shop's side of a blocked code", () => {
+  const READY_AT = "2026-11-27T09:20:00Z";
+  const ready = (over: Partial<SellerParcel> = {}) => parcel({ status: "READY_FOR_HANDOVER", readyAt: READY_AT, ...over }, [true, true, true]);
+
+  beforeEach(() => {
+    refresh.mockClear();
+    toast.success.mockClear();
+    toast.error.mockClear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("handOver: a 423 HANDOVER_CODE_BLOCKED is the block, not a lock nor a failure", async () => {
+    const blocked = vi.fn(async () => json({ error: { code: "HANDOVER_CODE_BLOCKED", message: "Le client doit demander un nouveau code." } }, 423));
+    expect(await handOver("BNH-2611-0469", "0427", blocked as unknown as typeof fetch)).toEqual({ ok: false, blocked: true });
+  });
+
+  it("the third lock blocks: the sentence under the boxes, the boxes shut, no toast; « Le client a un nouveau code » opens them again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "HANDOVER_CODE_BLOCKED" } }, 423)));
+    renderWithIntl(<ParcelView parcel={ready()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Remettre le colis" }));
+    fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "0427" } });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Le client doit demander un nouveau code."));
+    expect((screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Valider la remise" }).hasAttribute("disabled")).toBe(true);
+    expect(toast.error).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Le client a un nouveau code" }));
+    expect((screen.getByLabelText("Code de remise à 4 chiffres") as HTMLInputElement).disabled).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a parcel read already blocked: said as soon as the boxes open, in English too", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView parcel={ready({ handoverBlocked: true })} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hand over the parcel" }));
+    expect(screen.getByRole("alert").textContent).toBe("The customer must ask for a new code.");
+    expect((screen.getByLabelText("4-digit handover code") as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("a wrong code may be the old one: the page invites asking the new code (edge case of 09-03)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "HANDOVER_CODE_WRONG", details: { triesLeft: 4 } } }, 422)));
+    renderWithIntl(<ParcelView parcel={ready()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Remettre le colis" }));
+    fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "0427" } });
+    await waitFor(() => expect(screen.getByText("Le client a peut-être demandé un nouveau code : demandez-lui celui affiché maintenant.")).toBeTruthy());
+  });
+
+  it("handed over by the owner: « Remise confirmée par Binah Shelf. », never the code", () => {
+    renderWithIntl(<ParcelView parcel={ready({ status: "HANDED_OVER", handedOverAt: "2026-12-16T14:04:00Z", handedOverByAdmin: true })} />);
+    expect(screen.getByText("Remise confirmée par Binah Shelf.")).toBeTruthy();
+    expect(screen.queryByText("Code vérifié : la commande est terminée.")).toBeNull();
+    expect(screen.queryByLabelText("Code de remise à 4 chiffres")).toBeNull();
   });
 });

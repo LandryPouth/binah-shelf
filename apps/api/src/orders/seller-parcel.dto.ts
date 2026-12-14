@@ -63,7 +63,9 @@ export class SellerParcelDto {
   @ApiProperty({ type: Date, nullable: true, description: 'The answer deadline while PAID' }) acceptBy: Date | null;
   @ApiProperty({ type: Date, nullable: true }) acceptedAt: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When « Colis prêt » was tapped' }) readyAt: Date | null;
-  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the reader’s code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the reader’s code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ description: 'The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »' }) handedOverByAdmin: boolean;
+  @ApiProperty({ description: 'The code is blocked after 3 locks (story 09-03): « Le client doit demander un nouveau code. » until the reader renews it. Never the code' }) handoverBlocked: boolean;
   @ApiProperty({ type: [SellerParcelItemDto] }) items: SellerParcelItemDto[];
   @ApiProperty({ type: SellerParcelBuyerDto }) buyer: SellerParcelBuyerDto;
   @ApiProperty({ type: SellerParcelMoneyDto }) money: SellerParcelMoneyDto;

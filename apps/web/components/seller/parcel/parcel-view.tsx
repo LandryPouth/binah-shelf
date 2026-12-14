@@ -64,8 +64,8 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
       refresh();
       return;
     }
-    // A wrong code or the lock is said under the boxes; any other refusal as the other writes.
-    if ("triesLeft" in outcome || "lockedUntil" in outcome) return;
+    // A wrong code, the lock or the block is said under the boxes; any other refusal as the other writes.
+    if ("triesLeft" in outcome || "lockedUntil" in outcome || "blocked" in outcome) return;
     if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
     if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notReady" || outcome.form === "alreadyHandedOver") refresh();
   }
@@ -147,7 +147,7 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
   );
 }
 
-/** « Remise · 16 déc. 15 h 04 »: the code checked, the moment in Douala (story 09-01). */
+/** « Remise · 16 déc. 15 h 04 »: the code checked, the moment in Douala (story 09-01); or « Remise confirmée par Binah Shelf » (story 09-03). */
 function HandedOver({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel.handover");
   const format = useFormat();
@@ -159,7 +159,7 @@ function HandedOver({ parcel }: { parcel: SellerParcel }) {
           ? t("handedOver", { day: format.dayMonth(at), time: format.clockAt(at) })
           : t("handedOverNoDate")}
       </span>
-      <span className="mt-1 block text-[14.5px] text-ink-2">{t("handedOverHint")}</span>
+      <span className="mt-1 block text-[14.5px] text-ink-2">{parcel.handedOverByAdmin ? t("handedOverByAdmin") : t("handedOverHint")}</span>
     </output>
   );
 }

@@ -1,0 +1,47 @@
+/**
+ * The guard on one handover code (stories 09-01 and 09-03), as pure rules: the order's service
+ * reads the wrong codes of the window and the order's lock count under the order's row lock, then
+ * asks these. A code is one generation of `HMAC(secret, id:generation)`; a renewal starts a new
+ * generation, with no wrong code and no lock.
+ *
+ * - 5 wrong codes within 15 minutes lock the handover until the oldest leaves the window (09-01).
+ * - The 3rd lock of one generation blocks the code until the reader renews it (09-03): 15 wrong
+ *   codes at most per generation, 60 per order over its 4 generations (1 + 3 renewals), out of 10 000.
+ */
+export const HANDOVER_WRONG_MAX = 5;
+export const HANDOVER_WINDOW_MS = 15 * 60_000;
+/** Locks of one generation before the code is blocked (423 `HANDOVER_CODE_BLOCKED`). */
+export const HANDOVER_LOCKS_MAX = 3;
+/** New codes a reader may ask for one order (409 `HANDOVER_CODE_RENEW_LIMIT` past it). */
+export const HANDOVER_RENEWALS_MAX = 3;
+
+export type HandoverGate = { state: 'open'; triesLeft: number } | { state: 'locked'; until: Date } | { state: 'blocked' };
+
+export type WrongCodeOutcome =
+  | { refusal: 'wrong'; triesLeft: number; locks: number }
+  | { refusal: 'locked'; until: Date; locks: number }
+  | { refusal: 'blocked'; locks: number };
+
+const unlockAt = (oldest: Date) => new Date(oldest.getTime() + HANDOVER_WINDOW_MS);
+
+/**
+ * Whether a code may be tried now. `locks`: this generation's locks so far; `wrongInWindow`: its
+ * wrong codes of the last 15 minutes, oldest first.
+ */
+export function handoverGate(locks: number, wrongInWindow: readonly Date[]): HandoverGate {
+  if (locks >= HANDOVER_LOCKS_MAX) return { state: 'blocked' };
+  if (wrongInWindow.length >= HANDOVER_WRONG_MAX) return { state: 'locked', until: unlockAt(wrongInWindow[0]!) };
+  return { state: 'open', triesLeft: HANDOVER_WRONG_MAX - wrongInWindow.length };
+}
+
+/**
+ * The answer to a wrong code tried through an open gate, and the generation's lock count after it:
+ * the 5th wrong code of the window adds a lock, and the 3rd lock blocks the code at once.
+ */
+export function afterWrongCode(locks: number, wrongBefore: readonly Date[], now: Date): WrongCodeOutcome {
+  const left = HANDOVER_WRONG_MAX - wrongBefore.length - 1;
+  if (left > 0) return { refusal: 'wrong', triesLeft: left, locks };
+  const more = locks + 1;
+  if (more >= HANDOVER_LOCKS_MAX) return { refusal: 'blocked', locks: more };
+  return { refusal: 'locked', until: unlockAt(wrongBefore[0] ?? now), locks: more };
+}

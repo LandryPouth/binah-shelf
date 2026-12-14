@@ -26,7 +26,8 @@ import { ReaderOrdersService } from './reader-orders.service.js';
  * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`. Story 07-05:
  * « Mes commandes », the cancel and « Remettre dans le panier » (`cart/public`), the expiry of an
  * unpaid order on read and by the sweep `ORDER_EXPIRY_SWEEP_JOB`. Story 09-01: the handover by
- * code, written in the journal (`audit/public`).
+ * code, written in the journal (`audit/public`). Story 09-03: the reader's new code, the lock's
+ * escalation, and the owner's handover by hand (`OwnerHandoverModule`, for the admin desk).
  */
 @Module({
   imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],

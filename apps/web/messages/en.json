@@ -923,7 +923,9 @@
       "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
-      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
+      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now.",
+      "HANDOVER_CODE_RENEW_LIMIT": "You have already asked for 3 new codes for this order.",
+      "ORDER_NOT_READY": "This order no longer awaits its handover: no new code."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -945,6 +947,15 @@
       "modes": {
         "pickup": "pickup at the shop",
         "delivery": "delivery"
+      },
+      "blocked": "Too many wrong codes were typed: this code is blocked. Ask for a new one, then give it to the shop.",
+      "byAdmin": "Handover confirmed by Binah Shelf",
+      "renew": {
+        "action": "Get a new code",
+        "left": "{count, plural, one {# more new code possible.} other {# more new codes possible.}}",
+        "done": "New code ready. The old one no longer works.",
+        "failed": "The new code could not be created. Try again.",
+        "none": "You have already asked for 3 new codes. If the handover is still stuck, write to Binah Shelf from the help page: we can confirm it."
       }
     }
   },
@@ -980,7 +991,8 @@
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
-    "journal": "Journal"
+    "journal": "Journal",
+    "orders": "Orders"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2651,7 +2663,12 @@
       "done": "Parcel {ref} handed over.",
       "handedOver": "Handed over · {day} {time}",
       "handedOverNoDate": "Handed over",
-      "handedOverHint": "Code checked: the order is complete."
+      "handedOverHint": "Code checked: the order is complete.",
+      "wrongRenewed": "The customer may have asked for a new code: ask them for the one shown now.",
+      "blocked": "The customer must ask for a new code.",
+      "blockedHint": "Too many wrong codes: this one is blocked. The customer gets a new one from their order.",
+      "newCode": "The customer has a new code",
+      "handedOverByAdmin": "Handover confirmed by Binah Shelf."
     }
   },
   "errors": {
@@ -2771,7 +2788,9 @@
     "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
+    "HANDOVER_CODE_BLOCKED": "The customer must ask for a new code.",
     "HANDOVER_CODE_LOCKED": "Too many wrong codes: the handover is on hold for a while.",
+    "HANDOVER_CODE_RENEW_LIMIT": "You have already asked for 3 new codes for this order.",
     "HANDOVER_CODE_WRONG": "That is not the right code.",
     "ORDER_ALREADY_HANDED_OVER": "This parcel has already been handed over.",
     "ORDER_NOT_READY": "This parcel is not ready yet.",
@@ -3341,6 +3360,8 @@
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "ORDER_HANDED_OVER": "Parcel handed over",
+      "HANDOVER_CODE_RENEWED": "New handover code asked",
+      "ORDER_HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf",
       "REQUEST_HIDDEN": "Request hidden",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
       "COMMISSION_RATE_CHANGED": "Commission rate changed",
@@ -3487,6 +3508,46 @@
       "label": "Journal",
       "title": "Nothing under this filter",
       "description": "No line of this kind yet."
+    }
+  },
+  "adminOrders": {
+    "eyebrow": "Desk · orders",
+    "title": "An order",
+    "lead": "Type the reference the reader or the shop gives you. The handover code is never shown here.",
+    "search": {
+      "label": "Order reference",
+      "open": "Open",
+      "wrong": "A reference looks like BNH-1612-0042."
+    },
+    "missing": "No order {ref}.",
+    "row": {
+      "shop": "Shop",
+      "mode": "Handover",
+      "books": "Books",
+      "total": "Total",
+      "readyAt": "Ready since"
+    },
+    "handedOver": "Handed over on {day} at {time}",
+    "byAdmin": "Handover confirmed by Binah Shelf",
+    "blocked": "Code blocked after too many wrong codes: the reader can ask for a new one.",
+    "notReady": "Only a ready order can be confirmed handed over.",
+    "confirm": {
+      "lead": "If the code cannot work (reader without their phone, suspended shop), confirm the handover yourself. The reason goes to the journal.",
+      "action": "Confirm the handover",
+      "title": "Confirm the handover of {ref}?",
+      "description": "The order will be closed as handed over, by Binah Shelf. Do it only if the handover really took place.",
+      "cancel": "Cancel",
+      "reason": "Reason",
+      "reasonHint": "Between {min} and {max} characters. It is kept in the journal.",
+      "reasonShort": "The reason must be at least {min} characters.",
+      "done": "Order {ref} handed over."
+    },
+    "errors": {
+      "signedOut": "Your session ended. Sign in again.",
+      "alreadyHandedOver": "This order is already handed over.",
+      "notReady": "This order is no longer ready: nothing changed.",
+      "missing": "This order cannot be found.",
+      "failed": "The handover could not be confirmed. Try again."
     }
   }
 }

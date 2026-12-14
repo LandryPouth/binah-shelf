@@ -26,6 +26,9 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   TITLE_ALIAS_REMOVED: 'moderation',
   // A parcel handed over with the reader's code (story 09-01).
   ORDER_HANDED_OVER: 'orders',
+  // A new handover code asked by the reader, and a handover the owner confirmed by hand (story 09-03).
+  HANDOVER_CODE_RENEWED: 'orders',
+  ORDER_HANDED_OVER_BY_ADMIN: 'orders',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   TRANSLATION_SWITCHED: 'settings',

@@ -19,6 +19,7 @@ import { OrderExpiry } from './order-expiry.service.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto } from './orders.dto.js';
 import { handoverCode } from './handover-code.js';
+import { HANDOVER_LOCKS_MAX, HANDOVER_RENEWALS_MAX } from './handover-lock.js';
 import { handoverCodeSecret } from './handover.config.js';
 import { pickupWindow } from './pickup-window.js';
 import { formatCalendarDay, formatPrice } from '../common/format.js';
@@ -52,7 +53,10 @@ export const MAX_PENDING_ORDERS = 3;
 const ORDER_SELECT = {
   id: true,
   handoverCodeGeneration: true,
+  handoverCodeRenewals: true,
+  handoverCodeLocks: true,
   handedOverAt: true,
+  handedOverByAdmin: true,
   ref: true,
   status: true,
   mode: true,
@@ -345,6 +349,7 @@ export class OrdersService {
     // Story 11-08: the shop's number only from « Accepter » on (`contactOpen`, the one rule).
     const whatsapp = contactOpen(row.status) ? await shopWhatsApp(this.prisma, row.storeId) : null;
     const first = row.items[0];
+    const ready = row.status === 'READY_FOR_HANDOVER';
     return {
       ref: row.ref,
       status: row.status,
@@ -377,8 +382,13 @@ export class OrdersService {
       contact: whatsapp ? { whatsapp } : null,
       // Story 09-01: every read here is the buyer's own (keyed on the session), so the code only
       // ever reaches its reader, and only while the parcel waits for them.
-      handoverCode: row.status === 'READY_FOR_HANDOVER' ? handoverCode(this.codeKey, row.id, row.handoverCodeGeneration) : null,
+      handoverCode: ready ? handoverCode(this.codeKey, row.id, row.handoverCodeGeneration) : null,
+      // Story 09-03: how many new codes the reader may still ask, whether the shop's tries blocked
+      // this one (« demandez un nouveau code »), and whether the owner confirmed the handover.
+      handoverCodeRenewalsLeft: ready ? HANDOVER_RENEWALS_MAX - row.handoverCodeRenewals : null,
+      handoverBlocked: ready && row.handoverCodeLocks >= HANDOVER_LOCKS_MAX,
       handedOverAt: row.handedOverAt,
+      handedOverByAdmin: row.handedOverByAdmin,
     };
   }
 }

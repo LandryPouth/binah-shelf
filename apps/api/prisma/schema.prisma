@@ -899,24 +899,24 @@ enum HandoverMode {
 /// `StockHolds` (`holderRef` = this id) in the transaction that writes it. Written by `orders` only.
 /// A commercial record: the buyer and the shop are RESTRICT (an account is anonymised, never removed).
 model Order {
-  id                     String               @id @default(uuid()) @db.Uuid
+  id                     String                @id @default(uuid()) @db.Uuid
   /// « BNH-DDMM-NNNN »: day and month of creation in Africa/Douala, then `order_ref_seq` mod 10 000.
-  ref                    String               @unique
-  buyerId                String               @db.Uuid
-  buyer                  User                 @relation(fields: [buyerId], references: [id], onDelete: Restrict)
-  storeId                String               @db.Uuid
-  store                  Store                @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  status                 OrderStatus          @default(PENDING_PAYMENT)
+  ref                    String                @unique
+  buyerId                String                @db.Uuid
+  buyer                  User                  @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  storeId                String                @db.Uuid
+  store                  Store                 @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  status                 OrderStatus           @default(PENDING_PAYMENT)
   mode                   HandoverMode
   /// Whole CFA francs; CHECK Order_amounts: all ≥ 0 and `totalXaf = booksXaf + deliveryFeeXaf`.
   booksXaf               Int
-  deliveryFeeXaf         Int                  @default(0)
+  deliveryFeeXaf         Int                   @default(0)
   totalXaf               Int
   /// When the holds end unless paid: the holds' own `expiresAt`.
   holdExpiresAt          DateTime
   /// The browser's key for « Passer la commande »: the same key answers the same order.
-  idempotencyKey         String               @db.Uuid
-  createdAt              DateTime             @default(now())
+  idempotencyKey         String                @db.Uuid
+  createdAt              DateTime              @default(now())
   /// The handover's snapshot (story 07-04), frozen at creation: never read back from the shop's
   /// settings or the reader's addresses. CHECK Order_handover_snapshot: an order with
   /// `termsAcceptedAt` (every order since 07-04) has its recipient, a delivery its district and
@@ -941,7 +941,7 @@ model Order {
   /// E.164, Cameroon (`+237…`).
   recipientPhone         String?
   /// False in epic 07: copied from the address's `phoneVerifiedAt` when a later story verifies it.
-  recipientPhoneVerified Boolean              @default(false)
+  recipientPhoneVerified Boolean               @default(false)
   district               String?
   addressLine            String?
   landmark               String?
@@ -963,11 +963,19 @@ model Order {
   /// The handover (story 09-01): when the shop checked the reader's code (READY_FOR_HANDOVER →
   /// HANDED_OVER), and which account of the shop did. No CHECK ties them to the status (like readyAt).
   handedOverAt           DateTime?
-  handedOverBy           String?              @db.Uuid
-  handedOverByUser       User?                @relation("OrderHandedOverBy", fields: [handedOverBy], references: [id], onDelete: SetNull)
+  handedOverBy           String?               @db.Uuid
+  handedOverByUser       User?                 @relation("OrderHandedOverBy", fields: [handedOverBy], references: [id], onDelete: SetNull)
   /// The handover code's generation (story 09-01): the code is HMAC(HANDOVER_CODE_SECRET, id:generation),
-  /// never stored. 1 for every order; a later story may issue a new code by raising it.
-  handoverCodeGeneration Int                  @default(1)
+  /// never stored. 1 at first; story 09-03 raises it when the reader asks a new code.
+  handoverCodeGeneration Int                   @default(1)
+  /// New codes the reader asked (story 09-03). CHECK Order_handoverCodeRenewals_range: 0–3.
+  handoverCodeRenewals   Int                   @default(0)
+  /// Locks of the current generation (story 09-03): the 3rd blocks the code until a renewal, which
+  /// sets it back to 0. CHECK Order_handoverCodeLocks_non_negative.
+  handoverCodeLocks      Int                   @default(0)
+  /// The owner confirmed the handover by hand (story 09-03, `handedOverBy` is then the owner): the
+  /// order pages read « Remise confirmée par Binah Shelf ». The reason is in the journal.
+  handedOverByAdmin      Boolean               @default(false)
   items                  OrderItem[]
   history                OrderStatusHistory[]
   handoverCodeAttempts   HandoverCodeAttempt[]
@@ -1026,16 +1034,18 @@ model OrderStatusHistory {
 /// wrong ones of the last 15 minutes: 5 of them hold the order's handover until the oldest is 15 min old.
 /// Never holds the code itself.
 model HandoverCodeAttempt {
-  id        String   @id @default(uuid()) @db.Uuid
-  orderId   String   @db.Uuid
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid()) @db.Uuid
+  orderId    String   @db.Uuid
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   /// The shop's account that typed it; null once that account is gone.
-  actorId   String?  @db.Uuid
-  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  ok        Boolean
-  createdAt DateTime @default(now())
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  ok         Boolean
+  /// The code generation it was typed against (story 09-03): a renewal starts with no wrong code.
+  generation Int      @default(1)
+  createdAt  DateTime @default(now())
 
-  @@index([orderId, createdAt])
+  @@index([orderId, generation, createdAt])
 }
 
 /// A reader's saved delivery address (story 07-04), owned by `orders`: saved by the order that

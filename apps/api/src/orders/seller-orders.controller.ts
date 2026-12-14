@@ -5,6 +5,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
@@ -87,6 +88,11 @@ export class SellerOrdersController {
   @ApiTooManyRequestsResponse({
     type: ApiErrorDto,
     description: 'HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit',
+  })
+  @ApiResponse({
+    status: HttpStatus.LOCKED,
+    type: ApiErrorDto,
+    description: 'HANDOVER_CODE_BLOCKED (story 09-03): the code was locked 3 times; refused, the right code too, until the reader asks a new code',
   })
   handover(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Body() body: HandOverDto): Promise<SellerParcelDto> {
     return this.parcels.handover(user.id, ref.toUpperCase(), body.code);
