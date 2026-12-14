@@ -2794,6 +2794,7 @@
     "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
     "OWNER_GONE": "Le compte qui a demandé cette boutique n’existe plus.",
     "OWN_APPLICATION": "Votre propre demande : un autre admin doit la traiter.",
+    "OWN_ORDER": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
     "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
@@ -3840,8 +3841,7 @@
       "done": "Commande {ref} remise."
     },
     "errors": {
-      "signedOut": "Votre session a pris fin. Reconnectez-vous.",
-      "forbidden": "Ce compte n’a plus le rôle d’administrateur : rien n’a changé.",
+      "ownOrder": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
       "alreadyHandedOver": "Cette commande est déjà remise.",
       "notReady": "Cette commande n’est plus prête : rien n’a changé.",
       "missing": "Cette commande est introuvable.",

@@ -19,7 +19,6 @@ vi.mock("@/i18n/navigation", async () => {
   const actual = await vi.importActual<typeof import("@/i18n/navigation")>("@/i18n/navigation");
   return { ...actual, useRouter: () => ({ refresh, replace: vi.fn(), push }) };
 });
-vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: ({ next }: { next: string }) => <p>session {next}</p> }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "fr",
@@ -47,7 +46,8 @@ let getReply: { status: number; body?: unknown } = { status: 200, body: READY };
 const client = {
   GET: async (path: string, init: { params: { path: { ref: string } } }) => {
     gets.push(`${path} ${init.params.path.ref}`);
-    return { data: getReply.status === 200 ? getReply.body : undefined, response: new Response(null, { status: getReply.status }) };
+    const ok = getReply.status === 200;
+    return { data: ok ? getReply.body : undefined, error: ok ? undefined : getReply.body, response: new Response(null, { status: getReply.status }) };
   },
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
@@ -133,16 +133,29 @@ describe("the owner’s order page (story 09-03)", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("the admin role went between the page and the click: an error toast that says so, and the page is read again (review 1, P3)", async () => {
+  it("the desk's gate refuses between the page and the click (second factor's 12 hours over, story 10-07): no toast, the page is read again for the code screen (review 3, P1)", async () => {
     setViewport(1440);
     const user = userEvent.setup();
-    postReply = () => Response.json({ error: { code: "FORBIDDEN" } }, { status: 403 });
+    postReply = () => Response.json({ error: { code: "SECOND_FACTOR_REQUIRED" } }, { status: 403 });
     await page();
     await user.click(screen.getByRole("button", { name: "Confirmer la remise" }));
     const alert = await screen.findByRole("alertdialog");
     await user.type(within(alert).getByRole("textbox", { name: "Motif" }), "client sans téléphone, remise vue en boutique");
     await user.click(within(alert).getByRole("button", { name: "Confirmer la remise" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ce compte n’a plus le rôle d’administrateur : rien n’a changé."));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    for (const fn of Object.values(toast)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("the admin's own order (buyer or shop): an error toast that says another admin confirms it (review 3, P3)", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    postReply = () => Response.json({ error: { code: "OWN_ORDER" } }, { status: 409 });
+    await page();
+    await user.click(screen.getByRole("button", { name: "Confirmer la remise" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.type(within(alert).getByRole("textbox", { name: "Motif" }), "client sans téléphone, remise vue en boutique");
+    await user.click(within(alert).getByRole("button", { name: "Confirmer la remise" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme."));
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -176,7 +189,7 @@ describe("the owner’s order page (story 09-03)", () => {
   });
 
   it("unknown ref: said under the search; not a ref: no call", async () => {
-    getReply = { status: 404 };
+    getReply = { status: 404, body: { error: { code: "ORDER_NOT_FOUND" } } };
     await page("BNH-1612-0099");
     expect(screen.getByRole("status").textContent).toBe("Aucune commande BNH-1612-0099.");
     gets.length = 0;
@@ -184,12 +197,18 @@ describe("the owner’s order page (story 09-03)", () => {
     expect(gets).toEqual([]);
   });
 
-  it("not an admin: nothing rendered (the layout says « réservé »); signed out: the session is refreshed back here", async () => {
-    getReply = { status: 403 };
-    expect(await AdminOrderPage({ params: Promise.resolve({ ref: "BNH-1612-0042" }) })).toBeNull();
-    getReply = { status: 401 };
-    await page();
-    expect(screen.getByText("session /admin/orders/BNH-1612-0042")).toBeTruthy();
+  it("refused by the desk's gate (404 NOT_FOUND, 403 SECOND_FACTOR_REQUIRED, 401): nothing rendered, the layout shows the 404 or the code screen (story 10-07)", async () => {
+    for (const reply of [
+      { status: 404, body: { error: { code: "NOT_FOUND" } } },
+      { status: 403, body: { error: { code: "SECOND_FACTOR_REQUIRED" } } },
+      { status: 401, body: { error: { code: "UNAUTHENTICATED" } } },
+    ]) {
+      getReply = reply;
+      expect(await AdminOrderPage({ params: Promise.resolve({ ref: "BNH-1612-0042" }) })).toBeNull();
+    }
+    // An unknown order is said under the search, not refused.
+    getReply = { status: 404, body: { error: { code: "ORDER_NOT_FOUND" } } };
+    expect(await AdminOrderPage({ params: Promise.resolve({ ref: "BNH-1612-0042" }) })).not.toBeNull();
   });
 
   it("the search opens an order by its ref, any case; a wrong ref is said", async () => {
@@ -217,9 +236,11 @@ describe("the owner’s handover helpers and tab (story 09-03)", () => {
   it("confirmHandover: each refusal by its code; a ref that is not one is never sent", async () => {
     const answer = (body: unknown, status: number) => vi.fn(async () => Response.json(body, { status })) as unknown as typeof fetch;
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "ORDER_NOT_READY" } }, 409))).toEqual({ ok: false, error: "notReady" });
-    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 404))).toEqual({ ok: false, error: "missing" });
-    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 401))).toMatchObject({ ok: false, error: "signedOut" });
-    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "FORBIDDEN" } }, 403))).toEqual({ ok: false, error: "forbidden" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "ORDER_NOT_FOUND" } }, 404))).toEqual({ ok: false, error: "missing" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "OWN_ORDER" } }, 409))).toEqual({ ok: false, error: "ownOrder" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 401))).toEqual({ ok: false, error: "refused" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "NOT_FOUND" } }, 404))).toEqual({ ok: false, error: "refused" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "SECOND_FACTOR_REQUIRED" } }, 403))).toEqual({ ok: false, error: "refused" });
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 500))).toEqual({ ok: false, error: "failed" });
     const never = vi.fn();
     expect(await confirmHandover("../x", "motif valable", never as unknown as typeof fetch)).toEqual({ ok: false, error: "missing" });

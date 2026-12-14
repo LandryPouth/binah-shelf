@@ -1,12 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { OrderSearch } from "@/components/admin/orders/order-search";
 import { OwnerOrderView } from "@/components/admin/orders/owner-order";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { getOwnerOrder } from "@/lib/admin-orders";
 import { visitorApi } from "@/lib/api";
-import { routes } from "@/lib/navigation";
 
 /**
  * `/admin/orders/BNH-…` (story 09-03): one order for the owner, from `@Roles('ADMIN')` with the
@@ -16,9 +14,8 @@ import { routes } from "@/lib/navigation";
 export default async function AdminOrderPage({ params }: { params: Promise<{ ref: string }> }) {
   const ref = decodeURIComponent((await params).ref).toUpperCase();
   const read = await getOwnerOrder(await visitorApi(), ref);
-  if (read.kind === "signedOut") return <SessionRefresh next={`${routes.adminOrders}/${ref}`} />;
-  // Not an admin: the layout shows « réservé » in place of this page.
-  if (read.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (read.kind === "refused") return null;
   const t = await getTranslations("adminOrders");
   return (
     <section aria-labelledby="admin-orders-title" className="flex flex-col">

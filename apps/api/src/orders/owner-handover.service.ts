@@ -15,6 +15,7 @@ const REF = /^BNH-\d{4}-\d{4}$/;
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const notReady = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_READY', 'Ce colis n’est pas prêt : rien à confirmer.');
 const alreadyHandedOver = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_ALREADY_HANDED_OVER', 'Ce colis est déjà remis.');
+const ownOrder = () => new ApiError(HttpStatus.CONFLICT, 'OWN_ORDER', 'Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.');
 
 const OWNER_SELECT = {
   ref: true,
@@ -63,17 +64,25 @@ export class OwnerHandover {
    * `handedOverByAdmin`, the history row and the journal line `ORDER_HANDED_OVER_BY_ADMIN` with the
    * reason, in one transaction under the order's row lock. Whatever the shop's standing (a
    * suspended shop's ready parcels close only this way). Already handed over: 409
-   * `ORDER_ALREADY_HANDED_OVER`; not ready yet: 409 `ORDER_NOT_READY`; nothing written. Like the
+   * `ORDER_ALREADY_HANDED_OVER`; not ready yet: 409 `ORDER_NOT_READY`; the admin's own order (buyer or
+   * shop owner): 409 `OWN_ORDER`; nothing written. Like the
    * shop's handover (story 09-02), it queues the reader's `ORDER_HANDED_OVER` in the same
    * transaction and sends it once committed (review 2, P2-a).
    */
   async confirm(adminId: string, ref: string, reason: string, now: Date = new Date()): Promise<OwnerOrderDto> {
     if (!REF.test(ref)) throw orderNotFound();
+    // Without the hook the reader's « Colis remis » would be skipped silently (review 3, P3).
+    const handedOver = this.handedOver;
+    if (!handedOver) throw new Error('OwnerHandover: the handed-over hook is not registered (OrdersModule.onModuleInit)');
     let queued: { deliver(): Promise<unknown> } | undefined;
     const outcome = await this.prisma.$transaction(async (tx): Promise<{ refused: ApiError } | { order: OwnerOrderDto }> => {
-      const [order] = await tx.$queryRaw<Array<{ id: string; status: OrderStatus }>>(Prisma.sql`
-        SELECT "id", "status"::text AS "status" FROM "Order" WHERE "ref" = ${ref} FOR UPDATE`);
-      if (!order) return { refused: orderNotFound() };
+      const [row] = await tx.$queryRaw<Array<{ id: string; status: OrderStatus; buyerId: string; shopOwnerId: string | null }>>(Prisma.sql`
+        SELECT o."id", o."status"::text AS "status", o."buyerId", s."ownerId" AS "shopOwnerId"
+        FROM "Order" o JOIN "Store" s ON s."id" = o."storeId" WHERE o."ref" = ${ref} FOR UPDATE OF o`);
+      if (!row) return { refused: orderNotFound() };
+      // Never one's own order, as buyer or as the shop (review 3, P3): someone else must vouch for it.
+      if (row.buyerId === adminId || row.shopOwnerId === adminId) return { refused: ownOrder() };
+      const order = { id: row.id, status: row.status };
       if (order.status === 'HANDED_OVER') return { refused: alreadyHandedOver() };
       if (order.status !== 'READY_FOR_HANDOVER') return { refused: notReady() };
       await tx.order.update({ where: { id: order.id }, data: { handedOverAt: now, handedOverBy: adminId, handedOverByAdmin: true } });
@@ -87,11 +96,11 @@ export class OwnerHandover {
         before: { status: 'READY_FOR_HANDOVER' },
         after: { status: 'HANDED_OVER', handedOverAt: now.toISOString(), orderRef: ref },
       });
-      queued = await this.handedOver?.(tx, order.id, now);
+      queued = await handedOver(tx, order.id, now);
       return { order: toDto(await tx.order.findUniqueOrThrow({ where: { id: order.id }, select: OWNER_SELECT })) };
     });
     if ('refused' in outcome) throw outcome.refused;
-    if (queued) void queued.deliver();
+    void queued?.deliver();
     return outcome.order;
   }
 }

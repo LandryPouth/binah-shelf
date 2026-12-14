@@ -9298,18 +9298,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN: not an admin\n\nFORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -9378,18 +9368,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN: not an admin\n\nFORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -9409,7 +9389,7 @@
             }
           },
           "409": {
-            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER",
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop",
             "content": {
               "application/json": {
                 "schema": {

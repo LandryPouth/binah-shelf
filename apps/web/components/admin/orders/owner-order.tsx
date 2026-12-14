@@ -87,7 +87,8 @@ function ReasonOverlay({ order, onClose }: { order: OwnerOrder; onClose: () => v
   async function send() {
     const outcome = await trackLoading(confirmHandover(order.ref, reason));
     if (outcome.ok) toast.success(t("confirm.done", { ref: order.ref }));
-    else toast[outcome.error === "failed" || outcome.error === "forbidden" ? "error" : "info"](t(`errors.${outcome.error}`));
+    // Refused by the desk's gate: the page read again shows the 404 or the code screen, nothing to say here.
+    else if (outcome.error !== "refused") toast[outcome.error === "failed" || outcome.error === "ownOrder" ? "error" : "info"](t(`errors.${outcome.error}`));
     onClose();
     router.refresh();
   }

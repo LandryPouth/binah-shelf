@@ -2882,6 +2882,7 @@
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
+    "OWN_ORDER": "You are this order’s buyer or shop: another admin confirms it.",
     "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
@@ -3840,8 +3841,7 @@
       "done": "Order {ref} handed over."
     },
     "errors": {
-      "signedOut": "Your session ended. Sign in again.",
-      "forbidden": "This account no longer has the admin role: nothing changed.",
+      "ownOrder": "You are this order’s buyer or shop: another admin confirms it.",
       "alreadyHandedOver": "This order is already handed over.",
       "notReady": "This order is no longer ready: nothing changed.",
       "missing": "This order cannot be found.",

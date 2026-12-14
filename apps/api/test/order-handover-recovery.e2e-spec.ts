@@ -5,6 +5,7 @@ import { configureApp } from '../src/app.setup.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'order-handover-recovery-e2e-';
@@ -22,6 +23,7 @@ describe('story 09-03: a code that does not work never blocks a handover forever
   const world = cartWorld(PREFIX, () => app, () => prisma);
   const { http } = world;
   const orderIds: string[] = [];
+  let phones = 0;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -46,14 +48,25 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     return { owner, shop };
   }
 
-  /** The platform's owner: an ADMIN with a verified email and number, as the desk wants. */
-  async function platformOwner(label: string) {
-    const admin = await world.reader(`admin-${label}`);
+  /**
+   * The platform's owner: an ADMIN with a verified email and number, as the desk wants, and the
+   * second factor proven on its session (story 10-07) unless `secondFactor: false`.
+   */
+  async function platformOwner(label: string, { secondFactor = true } = {}) {
+    return asAdmin(await world.reader(`admin-${label}`), { secondFactor });
+  }
+
+  /** Makes `admin` (any account, a reader or a shop's owner too) an ADMIN the desk lets in. */
+  async function asAdmin<T extends { id: string }>(admin: T, { secondFactor = true } = {}): Promise<T> {
     await prisma.user.update({ where: { id: admin.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
     const at = new Date();
-    await prisma.phoneVerification.create({
-      data: { userId: admin.id, phoneE164: `+2376${String(Date.now()).slice(-8)}`, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at },
-    });
+    phones += 1;
+    if (!(await prisma.phoneVerification.findFirst({ where: { userId: admin.id, verifiedAt: { not: null } } }))) {
+      await prisma.phoneVerification.create({
+        data: { userId: admin.id, phoneE164: `+2376${String(Date.now() + phones).slice(-8)}`, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at },
+      });
+    }
+    if (secondFactor) await proveSecondFactor(prisma, admin.id);
     return admin;
   }
 
@@ -333,16 +346,39 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     expect(await handedOverNotices(order.id)).toHaveLength(1);
   });
 
-  it('a reader, a shop, or the owner without a valid reason: 403 or 400, nothing changes; no route gives the code to the shop or the owner', async () => {
+  it('the admin is the order’s buyer or owns its shop: 409 OWN_ORDER, nothing written; another admin confirms it (review 3, P3)', async () => {
+    const { owner, order } = await readyOrder('own');
+    const reason = 'client sans téléphone, remise vue en boutique';
+    // Both stay what they were for the order; only their role changes.
+    for (const self of [await asAdmin(order.reader), await asAdmin(owner)]) {
+      expect((await ownerConfirm(self.cookie, order.ref, { reason }).expect(409)).body.error.code).toBe('OWN_ORDER');
+    }
+    expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
+    expect(await lines(order.id, 'ORDER_HANDED_OVER_BY_ADMIN')).toEqual([]);
+    expect(await handedOverNotices(order.id)).toEqual([]);
+    await ownerConfirm((await platformOwner('own-other')).cookie, order.ref, { reason }).expect(200);
+    expect(await statusOf(order.id)).toBe('HANDED_OVER');
+  });
+
+  it('a reader, a shop, signed out, an admin without the second factor, or the owner without a valid reason: 404, 403 or 400, nothing changes; no route gives the code to the shop or the owner', async () => {
     const { owner, order, code } = await readyOrder('refused');
     const admin = await platformOwner('refused');
     const reason = 'client sans téléphone, remise vue en boutique';
 
+    // Admin routes answer 404 to anyone who is not a confirmed ADMIN, signed out included (story 10-07).
     for (const cookie of [order.reader.cookie, owner.cookie]) {
-      expect((await ownerConfirm(cookie, order.ref, { reason }).expect(403)).body.error.code).toBe('FORBIDDEN');
-      expect((await ownerRead(cookie, order.ref).expect(403)).body.error.code).toBe('FORBIDDEN');
+      expect((await ownerConfirm(cookie, order.ref, { reason }).expect(404)).body.error.code).toBe('NOT_FOUND');
+      expect((await ownerRead(cookie, order.ref).expect(404)).body.error.code).toBe('NOT_FOUND');
     }
-    await http().post(`/v1/admin/orders/${order.ref}/handover`).send({ reason }).expect(401);
+    expect((await http().post(`/v1/admin/orders/${order.ref}/handover`).send({ reason }).expect(404)).body.error.code).toBe('NOT_FOUND');
+    expect((await http().get(`/v1/admin/orders/${order.ref}`).expect(404)).body.error.code).toBe('NOT_FOUND');
+    // An admin whose second factor is not proven: 403 SECOND_FACTOR_REQUIRED on both routes, nothing written.
+    const unproven = await platformOwner('refused-2f', { secondFactor: false });
+    expect((await ownerConfirm(unproven.cookie, order.ref, { reason }).expect(403)).body.error.code).toBe('SECOND_FACTOR_REQUIRED');
+    expect((await ownerRead(unproven.cookie, order.ref).expect(403)).body.error.code).toBe('SECOND_FACTOR_REQUIRED');
+    expect(await statusOf(order.id)).toBe('READY_FOR_HANDOVER');
+    expect(await lines(order.id, 'ORDER_HANDED_OVER_BY_ADMIN')).toEqual([]);
+    expect(await handedOverNotices(order.id)).toEqual([]);
     // The owner without a reason, or one too short, too long, hidden characters, an unknown field.
     for (const body of [{}, { reason: '' }, { reason: 'x'.repeat(9) }, { reason: 'x'.repeat(301) }, { reason: 'remise vue\u200b en boutique' }, { reason, code }]) {
       expect((await ownerConfirm(admin.cookie, order.ref, body).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
