@@ -8,6 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { FOUND_BATCH, RequestSweeps } from '../src/requests/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { createWork } from './fixtures/works.js';
 
 const PREFIX = 'reader-requests-';
@@ -279,16 +280,17 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     expect(runs.map((run) => run.status).sort()).toEqual(['ran', 'skipped']);
   });
 
-  it('owner hides, audited; reader 403', async () => {
+  it('owner hides, audited; reader 404 (story 10-07)', async () => {
     const aicha = await world.reader('aicha-hide');
     const owner = await world.reader('owner-hide');
     // The desk wants an ADMIN with a verified email and number (shop-review.e2e-spec.ts's account).
     await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
     await world.verifiedNumber(owner.id, `+2376${String(Date.now()).slice(-8)}`);
+    await proveSecondFactor(prisma, owner.id);
     const { body: request } = await post(aicha.cookie, { title: 'Ville cruelle', city: 'YAOUNDE' }).expect(201);
     const hide = (cookie: string, reason: string) => http().post(`/v1/admin/requests/${request.id}/hide`).set('Cookie', cookie).send({ reason });
 
-    expect((await hide(aicha.cookie, 'Hors sujet').expect(403)).body.error.code).toBe('FORBIDDEN');
+    expect((await hide(aicha.cookie, 'Hors sujet').expect(404)).body.error.code).toBe('NOT_FOUND');
     await hide(owner.cookie, '  Annonce déguisée  ').expect(204);
     for (const tab of ['popular', 'recent', 'found']) expect((await list(`tab=${tab}&city=YAOUNDE`)).items.map((item) => item.id)).not.toContain(request.id);
     const seller = await world.sellerShop('hide', 'Page hide', 'YAOUNDE');

@@ -9,6 +9,7 @@ import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/commo
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { AccountShareSpent, BookFactsSource, type FoundFacts, OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE } from '../src/catalog/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -174,6 +175,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, ...(role === 'ADMIN' && { emailVerifiedAt: new Date() }) }, select: { id: true } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -563,9 +565,9 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', publicId: `${FOLDER}/covers/${isbn}` });
     expect(await prisma.auditEntry.count({ where: { subjectType: 'BookEdition', subjectId: book.editionId } })).toBe(0);
     cloudinary.destroyFailing = false;
-    // Only an admin.
-    expect((await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', me.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
-    await http().delete(`/v1/admin/editions/${book.editionId}/cover`).expect(401);
+    // Only an admin: to anyone else the guichet is a 404 (story 10-07).
+    expect((await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', me.cookie).expect(404)).body.error.code).toBe('NOT_FOUND');
+    await http().delete(`/v1/admin/editions/${book.editionId}/cover`).expect(404);
     await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', admin.cookie).expect(204);
     expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'REMOVED', url: null, publicId: null });
     expect(cloudinary.destroyed).toContain(`${FOLDER}/covers/${isbn}`);

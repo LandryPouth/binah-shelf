@@ -32,7 +32,7 @@ export function CoverCredit({ credit, admin }: { credit: CoverCreditData; admin:
       return router.refresh();
     }
     if (answer.error === "signedOut") return router.refresh();
-    toast.error(t("removeFailed"));
+    toast.error(answer.error === "secondFactor" ? t("secondFactor") : t("removeFailed"));
   }
 
   return (

@@ -20,6 +20,7 @@ import {
   TOKEN_ISSUER,
 } from './identity.config.js';
 import type { SessionUser } from './public/session-user.js';
+import { rememberSessionFacts } from './session-facts.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,7 +105,12 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
       throw new AuthenticationError('Access token predates a password change', {
         code: 'invalid_token',
       });
-    return { user: toSessionUser(user), session: claims };
+    const sessionUser = rememberSessionFacts(toSessionUser(user), {
+      sessionId: sid ?? null,
+      sessionExpiresAt: sid === undefined ? null : user.sessionExpiresAt,
+      secondFactorAt: sid === undefined ? null : user.sessionSecondFactorAt,
+    });
+    return { user: sessionUser, session: claims };
   }
 
   /**
@@ -114,7 +120,8 @@ export class AccessTokenCookieProvider extends AuthenticationProvider<
   private async readUser(id: string, sid: string | undefined): Promise<GuardRow | undefined> {
     const [row] = await this.prisma.$queryRaw<GuardRow[]>`
       SELECT u.id, u.name, u.email, u.role::text AS role, u."emailVerifiedAt", u."credentialsChangedAt", u.locale::text AS locale,
-             s."userId" AS "sessionUserId", s."revokedAt" AS "sessionRevokedAt", s."expiresAt" AS "sessionExpiresAt"
+             s."userId" AS "sessionUserId", s."revokedAt" AS "sessionRevokedAt", s."expiresAt" AS "sessionExpiresAt",
+             s."secondFactorAt" AS "sessionSecondFactorAt"
       FROM "User" u
       LEFT JOIN "Session" s ON s.id = ${sid ?? null}
       WHERE u.id = ${id}::uuid AND u."deletedAt" IS NULL`;
@@ -133,6 +140,7 @@ interface GuardRow {
   sessionUserId: string | null;
   sessionRevokedAt: Date | null;
   sessionExpiresAt: Date | null;
+  sessionSecondFactorAt: Date | null;
 }
 
 export function toSessionUser(user: {

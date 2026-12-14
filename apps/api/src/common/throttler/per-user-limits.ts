@@ -43,6 +43,12 @@ export const PER_USER_LIMITS = {
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
+   * Second-factor setups (`POST /v1/me/second-factor/setup`, story 10-07 review 5): 5 in 15
+   * minutes. Each setup replaces the pending secret: someone holding the password must not call
+   * it in a loop to void the QR code the owner just scanned.
+   */
+  perUserSecondFactorSetup: { ttl: 900_000, limit: () => limitFrom('SECOND_FACTOR_SETUP_ACCOUNT_LIMIT', 5) },
+  /**
    * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
    * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
    * against guessing one code, this one against walking many orders.
@@ -84,6 +90,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'HANDOVER_RENEW_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',

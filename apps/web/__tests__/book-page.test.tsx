@@ -19,11 +19,12 @@ const redirect = vi.fn((to: string) => {
   throw new Error(`NEXT_REDIRECT ${to}`);
 });
 const push = vi.fn();
+const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
   redirect: (to: string) => redirect(to),
   usePathname: () => "/books/les-impatientes",
-  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -467,6 +468,30 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Couverture retirée."));
     });
 
+    it("an admin without the second factor: « Ouvrez le guichet (/admin)… », the cover kept (story 10-07, review 2)", async () => {
+      getSessionUser.mockResolvedValue({ id: id(92), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockResolvedValue(Response.json({ error: { code: "SECOND_FACTOR_REQUIRED", message: "…" } }, { status: 403 }));
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("an admin whose session ended (the guichet's 404): the page is read again, never « removal failed » (story 10-07, review 3)", async () => {
+      getSessionUser.mockResolvedValue({ id: id(93), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockImplementation(async () => Response.json({ error: { code: "NOT_FOUND", message: "…" } }, { status: 404 }));
+      refresh.mockClear();
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
     it("an admin whose address is not confirmed: no removal", async () => {
       getSessionUser.mockResolvedValue({ id: id(91), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: false });
       await renderPage(covered);
@@ -898,6 +923,18 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await userEvent.setup().click(within(dialog).getByRole("button", { name: "Retirer ce titre" }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Titre retiré."));
       expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/title-aliases/${id(901)}`, expect.objectContaining({ method: "DELETE" }));
+    });
+
+    it("an admin past the second factor's 12 hours is told to open the guichet, never « Titre retiré » (story 10-07, review 1)", async () => {
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: "SECOND_FACTOR_REQUIRED", message: "…" } }), { status: 403, headers: { "content-type": "application/json" } }),
+      );
+      await renderPage({ ...book, otherTitles: titles.slice(0, 1) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
+      await userEvent.setup().click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Retirer ce titre" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("no other title: no list", async () => {

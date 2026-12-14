@@ -1454,6 +1454,250 @@
         ]
       }
     },
+    "/v1/me/second-factor": {
+      "get": {
+        "operationId": "SecondFactorController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/setup": {
+      "post": {
+        "operationId": "SecondFactorController_setup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A new secret, pending until its first code; replaces an unconfirmed one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorSetupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 setups in 15 minutes per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/confirm": {
+      "post": {
+        "operationId": "SecondFactorController_confirm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Enrolled; this session holds the second factor; the recovery codes, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorEnrolledDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_NOT_ENROLLED (no setup) or SECOND_FACTOR_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/verify": {
+      "post": {
+        "operationId": "SecondFactorController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This session holds the second factor for 12 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorVerifiedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID, or VALIDATION_FAILED (neither or both of code and recoveryCode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_NOT_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/shelf": {
       "get": {
         "operationId": "ShelfController_list",
@@ -2525,8 +2769,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2535,8 +2779,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2566,8 +2810,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2576,8 +2820,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2609,18 +2853,8 @@
           "204": {
             "description": "Read (again: nothing changes)"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2715,8 +2949,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2725,8 +2959,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2786,18 +3020,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2877,18 +3101,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2993,8 +3207,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3003,8 +3217,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3064,18 +3278,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3145,18 +3349,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7449,18 +7643,8 @@
           "204": {
             "description": "Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7502,18 +7686,8 @@
           "204": {
             "description": "The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8127,8 +8301,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8137,8 +8311,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8192,8 +8366,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8202,8 +8376,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8242,18 +8416,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8314,16 +8478,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: a note too long or with a hidden character",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8412,16 +8566,6 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
             "description": "OWN_APPLICATION: the admin’s own application, another admin decides it",
             "content": {
@@ -8494,16 +8638,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: no note, or not 10 to 500 characters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8600,16 +8734,6 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
             "description": "OWN_APPLICATION: the admin’s own application, another admin decides it",
             "content": {
@@ -8661,8 +8785,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8671,8 +8795,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8704,18 +8828,8 @@
           "204": {
             "description": "Closed, the admin journaled"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8765,8 +8879,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8775,8 +8889,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8814,8 +8928,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8824,8 +8938,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8869,16 +8983,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: no reason, or not 3 to 500 characters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8967,8 +9071,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "FORBIDDEN: not an admin",
             "content": {
               "application/json": {
                 "schema": {
@@ -8977,8 +9081,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN: not an admin",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9008,8 +9112,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -9018,8 +9122,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9071,18 +9175,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -9154,18 +9248,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -11186,6 +11270,106 @@
         },
         "required": [
           "next"
+        ]
+      },
+      "SecondFactorStatusDto": {
+        "type": "object",
+        "properties": {
+          "enrolled": {
+            "type": "boolean",
+            "description": "An authenticator app is set up and confirmed"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when this session opens the guichet: 12 hours after the code, never beyond the session"
+          }
+        },
+        "required": [
+          "enrolled",
+          "validUntil"
+        ]
+      },
+      "SecondFactorSetupDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The new secret in base32, for typing into the app"
+          },
+          "otpauthUri": {
+            "type": "string",
+            "example": "otpauth://totp/Binah%20Shelf:owner%40example.com?secret=…&issuer=Binah%20Shelf&algorithm=SHA1&digits=6&period=30"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUri"
+        ]
+      },
+      "SecondFactorCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456",
+            "description": "The 6 digits the app shows"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "SecondFactorEnrolledDto": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "description": "Shown once: never readable again",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recoveryCodes",
+          "validUntil"
+        ]
+      },
+      "SecondFactorVerifyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456"
+          },
+          "recoveryCode": {
+            "type": "string",
+            "example": "K7PQ-M3XZ9R",
+            "description": "One of the 10 recovery codes; spaces, dashes and case ignored"
+          }
+        }
+      },
+      "SecondFactorVerifiedDto": {
+        "type": "object",
+        "properties": {
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recoveryCodesLeft": {
+            "type": "number",
+            "description": "Recovery codes not used yet"
+          }
+        },
+        "required": [
+          "validUntil",
+          "recoveryCodesLeft"
         ]
       },
       "ShelfItemDto": {
@@ -18286,7 +18470,8 @@
           "callbacks",
           "moderation",
           "orders",
-          "settings"
+          "settings",
+          "security"
         ]
       },
       "JournalActorDto": {

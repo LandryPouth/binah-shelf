@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'ideas-e2e-';
@@ -39,6 +40,7 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -118,17 +120,17 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
     expect(await prisma.idea.count()).toBe(before);
   });
 
-  it('reader and seller cannot read or mark: 403, and nothing changes', async () => {
+  it('reader and seller cannot read or mark: the guichet is a 404 to them (story 10-07), and nothing changes', async () => {
     const author = await account('target');
     const { id } = (await send(author, { text: 'Une idée à ne pas toucher', page: '/help' }).expect(201)).body as { id: string };
     for (const role of ['READER', 'SELLER'] as const) {
       const other = await account(`no-${role.toLowerCase()}`, role);
-      await http().get('/v1/admin/ideas').set('Cookie', other.cookie).expect(403);
-      await http().get('/v1/admin/ideas/unread-count').set('Cookie', other.cookie).expect(403);
-      await http().post(`/v1/admin/ideas/${id}/read`).set('Cookie', other.cookie).expect(403);
+      await http().get('/v1/admin/ideas').set('Cookie', other.cookie).expect(404);
+      await http().get('/v1/admin/ideas/unread-count').set('Cookie', other.cookie).expect(404);
+      await http().post(`/v1/admin/ideas/${id}/read`).set('Cookie', other.cookie).expect(404);
     }
-    await http().get('/v1/admin/ideas').expect(401);
-    await http().get('/v1/admin/ideas/unread-count').expect(401);
+    await http().get('/v1/admin/ideas').expect(404);
+    await http().get('/v1/admin/ideas/unread-count').expect(404);
     expect((await prisma.idea.findUniqueOrThrow({ where: { id } })).readAt).toBeNull();
   });
 

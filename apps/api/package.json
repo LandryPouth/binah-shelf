@@ -19,6 +19,7 @@
     "generate:openapi": "tsc -p tsconfig.build.json && node --env-file-if-exists=.env dist/openapi/export.js",
     "test:unit": "vitest run",
     "admin:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts admin",
+    "admin:reset-second-factor": "tsx --env-file-if-exists=.env src/identity/scripts/reset-second-factor.ts",
     "seller:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts seller",
     "role:grant": "tsx --env-file-if-exists=.env src/identity/scripts/grant-role.ts",
     "whatsapp:event": "tsx --env-file-if-exists=.env src/meta-webhook/scripts/whatsapp-event.ts",

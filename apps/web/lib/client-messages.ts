@@ -55,6 +55,8 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
+  /** /admin before the second factor (story 10-07): the code screen, the setup, the recovery codes and their toasts. */
+  secondFactor: ["secondFactor"],
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
   /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */

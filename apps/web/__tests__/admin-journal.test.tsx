@@ -121,7 +121,7 @@ describe("/admin/journal (story 10-02)", () => {
   it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
     await show();
     const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages", "Sécurité"]);
     expect(chips[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.click(chips[1]!);
     expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
@@ -231,13 +231,21 @@ describe("/admin/journal (story 10-02)", () => {
     expect(row).toHaveTextContent("Autre");
   });
 
-  it("signed out refreshes the session; not an admin renders nothing", async () => {
-    answer.status = 401;
+  it("refused by the gate (404 to anyone but an admin, 403 without the second factor, 401): the page renders nothing, the layout shows the 404 or the code screen (story 10-07)", async () => {
     answer.data = undefined;
-    renderWithIntl(await JournalPage({ searchParams: Promise.resolve({}) }));
-    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/admin/journal" }, undefined);
-    answer.status = 403;
-    expect(await JournalPage({ searchParams: Promise.resolve({}) })).toBeNull();
+    for (const status of [404, 403, 401]) {
+      answer.status = status;
+      expect(await JournalPage({ searchParams: Promise.resolve({}) })).toBeNull();
+    }
+    expect(SessionRefresh).not.toHaveBeenCalled();
+  });
+
+  it("« Plus ancien » refused by the gate (the second factor's 12 hours over) refreshes, so the layout brings the code screen back (story 10-07)", async () => {
+    await show(LINES, "cursor-1");
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { code: "SECOND_FACTOR_REQUIRED" } }, { status: 403 }));
+    fireEvent.click(screen.getByRole("button", { name: "Plus ancien" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -249,7 +257,7 @@ describe("/en/admin/journal (story 10-02)", () => {
       </NextIntlClientProvider>,
     );
     const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings", "Security"]);
     const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
     expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
     expect(rows[2]).toHaveTextContent("By You");

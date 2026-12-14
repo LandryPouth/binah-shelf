@@ -87,10 +87,10 @@ module.exports = {
     },
     {
       name: 'identity-no-domain',
-      comment: 'identity ne dépend que de prisma, common et packages/shared — jamais du catalogue ni d\'un autre domaine.',
+      comment: 'identity ne dépend que de prisma, common, audit/public (le journal, story 10-07) et packages/shared — jamais du catalogue ni d\'un autre domaine.',
       severity: 'error',
       from: { path: '^apps/api/src/identity/' },
-      to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(identity|prisma|common|generated)/' },
+      to: { path: '^apps/api/src/', pathNot: '^apps/api/src/(identity|prisma|common|generated|audit/public)/' },
     },
     {
       name: 'privileged-spaces-separate',

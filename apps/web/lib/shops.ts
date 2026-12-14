@@ -1,6 +1,7 @@
 import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, SellerStore, ShopApplication, FactsReportRow } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
+import { ADMIN_REFUSALS } from "./session-client";
 import { DEFAULT_LOCALE, type Locale } from "./locale";
 
 /**
@@ -33,33 +34,30 @@ export async function getMyApplication(client: ApiClient): Promise<MyApplication
   return { kind: "application", application: data };
 }
 
-export type PendingShops =
-  | { kind: "signedOut" }
-  | { kind: "forbidden" }
-  | { kind: "queue"; shops: QueuedShop[] };
+export type PendingShops = { kind: "refused" } | { kind: "queue"; shops: QueuedShop[] };
 
 /**
- * The shops waiting for the admin, oldest first; the session gone (401), or not an admin
- * (403): the layout's gate already shows « réservé », so a refusal is an answer, not an error.
+ * The shops waiting for the admin, oldest first. Refused (404 to anyone but an admin, signed out
+ * included; 403 without the second factor, story 10-07): the layout's gate shows the 404 or the
+ * code screen, so a refusal is an answer, not an error.
  */
 export async function getPendingShops(client: ApiClient): Promise<PendingShops> {
   const { data, response } = await client.GET("/v1/admin/shop-applications", {
     params: { query: { status: "PENDING" } },
     cache: "no-store",
   });
-  if (response.status === 401) return { kind: "signedOut" };
-  if (response.status === 403) return { kind: "forbidden" };
+  if (ADMIN_REFUSALS.has(response.status)) return { kind: "refused" };
   if (!data) throw new Error(`GET /v1/admin/shop-applications failed with status ${response.status}`);
   return { kind: "queue", shops: data.items };
 }
 
 /**
  * The callback requests waiting on the guichet (story 03-04), oldest first; null when the API
- * refuses (401/403: the shops' answer above already decided what the page shows).
+ * refuses (the shops' answer above already decided what the page shows).
  */
 export async function getCallbackRequests(client: ApiClient): Promise<CallbackRequest[] | null> {
   const { data, response } = await client.GET("/v1/admin/callback-requests", { cache: "no-store" });
-  if (response.status === 401 || response.status === 403) return null;
+  if (ADMIN_REFUSALS.has(response.status)) return null;
   if (!data) throw new Error(`GET /v1/admin/callback-requests failed with status ${response.status}`);
   return data.items;
 }

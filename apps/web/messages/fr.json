@@ -122,7 +122,8 @@
       "removeCancel": "Garder",
       "removeConfirm": "Retirer",
       "removed": "Couverture retirée.",
-      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
+      "removeFailed": "La couverture n'a pas pu être retirée. Réessayez.",
+      "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
     },
     "tableOfContentsAlt": "Table des matières de « {title} »"
   },
@@ -229,10 +230,6 @@
         "title": "Cet espace est réservé aux libraires.",
         "description": "Votre compte est un compte lecteur. L’espace vendeur s’ouvre quand la boutique d’un libraire est validée par l’équipe Binah Shelf.",
         "soon": "L’ouverture des boutiques en ligne arrive bientôt."
-      },
-      "admin": {
-        "title": "Cet espace est réservé à l’équipe Binah Shelf.",
-        "description": "Votre compte n’y a pas accès. Si vous faites partie de l’équipe, demandez à l’équipe technique de Binah Shelf de vous l’ouvrir."
       }
     },
     "error": {
@@ -2858,9 +2855,13 @@
     "DRAFT_INCOMPLETE": "Ce brouillon n’est pas complet : voyez ce qu’il manque.",
     "DRAFT_LIMIT": "Vous avez déjà 100 brouillons ouverts : publiez-en ou supprimez-en avant d’en commencer un autre.",
     "DRAFT_NOT_FOUND": "Ce brouillon est introuvable dans votre boutique.",
-    "LISTING_RESERVED": "Ce livre est réservé : vous pourrez changer d’édition après la réservation.",
     "IDEA_NOT_FOUND": "Cette idée est introuvable.",
-    "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter."
+    "LISTING_RESERVED": "Ce livre est réservé : vous pourrez changer d’édition après la réservation.",
+    "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.",
+    "SECOND_FACTOR_ENROLLED": "Une application d’authentification est déjà enregistrée sur ce compte.",
+    "SECOND_FACTOR_INVALID": "Code incorrect : vérifiez l’heure de votre téléphone.",
+    "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
+    "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3049,7 +3050,8 @@
     "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
     "cancel": "Annuler",
     "removed": "Titre retiré.",
-    "failed": "Le titre n’a pas pu être retiré. Réessayez."
+    "failed": "Le titre n’a pas pu être retiré. Réessayez.",
+    "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
   },
   "isbnFirst": {
     "hint": "Au dos du livre, au-dessus du code-barres.",
@@ -3490,6 +3492,51 @@
       "description": "Les idées envoyées depuis la page Aide arrivent ici."
     }
   },
+  "secondFactor": {
+    "eyebrow": "Guichet · double vérification",
+    "copy": "Copier",
+    "copied": "Copié.",
+    "copyFailed": "La copie n’a pas marché : sélectionnez le texte.",
+    "code": {
+      "title": "Code de votre application",
+      "lead": "Ouvrez votre application d’authentification et tapez les 6 chiffres de Binah Shelf.",
+      "label": "Code à 6 chiffres",
+      "useRecovery": "Utiliser un code de secours"
+    },
+    "recovery": {
+      "title": "Code de secours",
+      "lead": "Tapez l’un de vos 10 codes de secours. Chacun ne sert qu’une fois.",
+      "label": "Code de secours",
+      "submit": "Valider",
+      "useApp": "Utiliser l’application"
+    },
+    "setup": {
+      "loading": "Préparation…",
+      "title": "Protégez le guichet",
+      "lead": "Scannez ce QR code avec une application d’authentification (Google Authenticator, Aegis, 1Password…). Chaque ouverture de cette page donne un nouveau QR code, qui remplace le précédent.",
+      "qr": "QR code à scanner avec votre application d’authentification",
+      "secretLabel": "Ou tapez cette clé dans l’application :",
+      "confirm": "Puis tapez le code à 6 chiffres qu’elle affiche."
+    },
+    "codes": {
+      "title": "Vos 10 codes de secours",
+      "lead": "Notez-les : chacun sert une fois, si vous n’avez plus votre téléphone. Ils ne seront plus affichés.",
+      "list": "Codes de secours",
+      "done": "J’ai noté mes codes"
+    },
+    "left": {
+      "title": "{count, plural, =0 {Il ne vous reste aucun code de secours} one {Il vous reste # code de secours} other {Il vous reste # codes de secours}}",
+      "lead": "Ce code ne servira plus.",
+      "few": "Il vous en reste peu : demandez à l’équipe technique de réinitialiser la double vérification pour en avoir de nouveaux.",
+      "continue": "Continuer"
+    },
+    "errors": {
+      "invalid": "Code incorrect : vérifiez l’heure de votre téléphone.",
+      "rateLimited": "Trop d’essais : la vérification est bloquée pour un moment. Réessayez plus tard.",
+      "gone": "La page a changé : rechargez-la.",
+      "failed": "Le service ne répond pas. Réessayez dans un instant."
+    }
+  },
   "notificationPrefs": {
     "title": "Ce qu’on vous envoie",
     "summary": "{count, plural, =0 {Aucune alerte active} one {# alerte active sur {total}} other {# alertes actives sur {total}}}",
@@ -3571,7 +3618,8 @@
       "callbacks": "Rappels",
       "orders": "Commandes",
       "moderation": "Modération",
-      "settings": "Réglages"
+      "settings": "Réglages",
+      "security": "Sécurité"
     },
     "kinds": {
       "shops": "Boutique",
@@ -3579,6 +3627,7 @@
       "moderation": "Modération",
       "orders": "Commande",
       "settings": "Réglage",
+      "security": "Sécurité",
       "other": "Autre"
     },
     "actions": {
@@ -3611,7 +3660,12 @@
       "REFERENCE_CORRECTED": "Référence corrigée",
       "REFERENCE_MERGED": "Référence fusionnée",
       "REFERENCE_REFUSED": "Référence refusée",
-      "SHOP_PROFILE_CHANGE_REFUSED": "Modification de la page refusée"
+      "SHOP_PROFILE_CHANGE_REFUSED": "Modification de la page refusée",
+      "SECOND_FACTOR_ENROLLED": "Double vérification activée",
+      "SECOND_FACTOR_VERIFIED": "Code de vérification donné",
+      "SECOND_FACTOR_FAILED": "Code de vérification faux",
+      "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
+      "SECOND_FACTOR_RESET": "Double vérification réinitialisée"
     },
     "actors": {
       "you": "Vous",

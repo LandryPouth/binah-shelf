@@ -1,11 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { JournalList } from "@/components/admin/journal/journal-list";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { getJournal, journalFilter } from "@/lib/journal";
-import { routes } from "@/lib/navigation";
 
 /**
  * « Journal » of the desk (story 10-02): who did what, when, why, before and after, newest first.
@@ -15,9 +13,8 @@ export default async function AdminJournalPage({ searchParams }: { searchParams:
   const { kind } = await searchParams;
   const filter = journalFilter(Array.isArray(kind) ? kind[0] : kind);
   const read = await getJournal(await visitorApi(), filter);
-  if (read.kind === "signedOut") return <SessionRefresh next={routes.adminJournal} />;
-  // Not an admin: the layout shows « réservé » in place of this page.
-  if (read.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (read.kind === "refused") return null;
   const t = await getTranslations("journal");
   return (
     <section aria-labelledby="journal-title" className="flex flex-col">
