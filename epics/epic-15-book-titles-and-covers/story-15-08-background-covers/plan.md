@@ -153,3 +153,11 @@
 - [x] P3 apps/api/test/per-account-limits.e2e-spec.ts — `COVER_STATE_ACCOUNT_LIMIT` absent de `LIMIT_VARIABLES` : aucun e2e ne fait jouer la vraie limite 30/min — fix: l'ajouter (31e = 429), comme les autres limites.
 - [x] P3 apps/api/prisma/migrations/20261214240000_* — l'heure 24 n'existe pas — fix: renommer en `20261214235500_…` (migration jamais appliquée hors des bases privées de la story ; mettre à jour toute référence, rollback compris).
 - [x] P3 critère 13 (navigateur) — vérif faite en 1440 fr et 390 en seulement, console non lue, corrections de 836805f1 non revérifiées — fix: revérifier via `binah-heavy binah-serve` + cdt en 390 fr et 1440 en, console lue, après les corrections ; consigner dans `## Result`.
+
+### Round 2 — PASS (adversarial, relecteur neuf) — 0 P1
+
+- [ ] P2 apps/web/components/seller/studio/listing-studio.tsx:359 + edition-cover.tsx:72 + lib/edition-covers.ts:23,32 — un échec de recherche (429, 5xx, hors ligne) donne UNKNOWN, qui décoche la couverture d'une copie déjà FOUND au catalogue (couverture perdue, ou PHOTO_REQUIRED) — fix: décocher seulement sur NONE ou sans ISBN, garder le choix sur UNKNOWN ; test studio (lookup 429/500, « Publier » n'envoie pas useEditionCover:false)
+- [ ] P3 apps/api/src/listings/drafts/draft-rules.ts:125,133 + drafts.service.ts:410 — `missingFor` ne compte la couverture que FOUND, `checkPictures` la compte KEPT — fix: passer un CoverCount à missingFor, pictureCount pour le maximum
+- [ ] P3 apps/api/src/listings/covers/cover-candidates.service.ts:336,342 — promote réclame avec un `now` périmé après fetchDue (jusqu'à 10 min) : double envoi possible — fix: horloge fraîche pour chaque promote et pour la purge 7 jours
+- [ ] P3 cover-candidates.service.ts:124-135 — `kick` prend 10 ISBN d'autres vendeurs, blocage en tête de file — fix: kick ne cherche que l'ISBN qu'il vient de mettre en file, le lot reste au balayage
+- [ ] P3 cover-candidates.service.ts fetchOne + edition-covers.service.ts cover() — sans OPEN_LIBRARY_CONTACT, une ligne QUEUED reste PENDING pour toujours — fix: répondre UNKNOWN quand la source n'est pas configurée, avant de lire le candidat
