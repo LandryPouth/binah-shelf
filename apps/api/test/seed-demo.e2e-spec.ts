@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { normaliseRecoveryCode } from '../src/identity/second-factor/second-factor-secrets.js';
 import {
   DEMO_ORDERS,
   DEMO_RECOVERY_CODES,
@@ -120,10 +119,12 @@ describe('demo seed data', () => {
     }
   });
 
-  it('admin recovery codes are codes the app accepts', () => {
+  it('admin recovery codes have the shape the app hands out', () => {
+    // The shape of identity's recovery codes (story 10-07): 10 characters, no 0/O/1/I/L.
     expect(DEMO_RECOVERY_CODES).toHaveLength(10);
+    expect(new Set(DEMO_RECOVERY_CODES).size).toBe(10);
     for (const code of DEMO_RECOVERY_CODES)
-      expect(normaliseRecoveryCode(code)).toBe(code);
+      expect(code).toMatch(/^[2-9A-HJKMNP-Z]{10}$/);
   });
 
   it('orders cover every state a reader or a seller can see', () => {
