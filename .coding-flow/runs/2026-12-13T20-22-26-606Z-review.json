@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T20:22:26.606Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-02-shared-meta-webhook",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T20:22:23.797Z",
+    "git": {
+      "commit": "54166ce6dd20ef6d20d05b0790f4d4598d5d6615",
+      "shortCommit": "54166ce",
+      "branch": "story-11-02-shared-meta-webhook",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e69b1437d65265720d0e250b5f17a539ac10d3e9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

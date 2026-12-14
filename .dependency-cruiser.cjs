@@ -127,6 +127,23 @@ module.exports = {
       to: { path: '^apps/api/src/support/', pathNot: '^apps/api/src/support/public/' },
     },
     {
+      name: 'moderation-boundaries',
+      comment: 'Epic 10 (story 10-03) : moderation n\'utilise que shops/public, identity/public et common ; du client Prisma généré, seulement client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/moderation/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(moderation/|shops/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'moderation-public-only',
+      comment: 'Epic 10 : les autres modules n\'utilisent que moderation/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/moderation/' },
+      to: { path: '^apps/api/src/moderation/', pathNot: '^apps/api/src/moderation/public/' },
+    },
+    {
       name: 'catalog-no-shelf-no-identity',
       comment: 'Epics 06, 04 et 05 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings, ni de inventory (il lit les colonnes de Listing, rien de plus).',
       severity: 'error',
@@ -239,9 +256,11 @@ module.exports = {
       // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/phone-verification)/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$)',
       },
-      to: { path: '^apps/api/src/common/phone-messages/' },
+      // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
+      // the shared webhook (story 11-02) reads them too.
+      to: { path: '^apps/api/src/common/phone-messages/', pathNot: '^apps/api/src/common/phone-messages/meta-constants\\.ts$' },
     },
     {
       name: 'phone-messages-no-domain',
@@ -390,6 +409,23 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/(notifications/|app\\.module)' },
       to: { path: '^apps/api/src/notifications/', pathNot: '^apps/api/src/notifications/public/' },
+    },
+    {
+      name: 'meta-webhook-boundaries',
+      comment: 'Epic 11 (story 11-02) : le webhook Meta partagé ne connaît aucun domaine ; seulement common, prisma et, du client Prisma généré, client et enums. Les domaines s\'y inscrivent par meta-webhook/public.',
+      severity: 'error',
+      from: { path: '^apps/api/src/meta-webhook/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(meta-webhook/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'meta-webhook-public-only',
+      comment: 'Epic 11 (story 11-02) : les autres modules n\'utilisent que meta-webhook/public.',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src/(meta-webhook/|app\\.module)|test/meta-webhook/)' },
+      to: { path: '^apps/api/src/meta-webhook/', pathNot: '^apps/api/src/meta-webhook/public/' },
     },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],

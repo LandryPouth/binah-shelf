@@ -3,7 +3,7 @@
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { isLocale, LOCALES, type Locale } from "@/lib/locale";
 import { pageInLocale, saveLocale, setLocaleCookie } from "@/lib/locale-client";
 

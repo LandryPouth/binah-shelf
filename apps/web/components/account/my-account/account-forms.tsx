@@ -3,6 +3,7 @@
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/lib/locale";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -67,6 +68,7 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
   const shell = useTranslations("shell");
   const format = useFormatter();
   const router = useRouter();
+  const trackLoading = useTrackLoading();
   // « Google », « Facebook » or « Google ou Facebook »: only the services that can unlock it.
   const reauthProviders = format.list(
     reauthWith.map((provider) => PROVIDER_LABELS[provider]),
@@ -86,7 +88,7 @@ function FormOverlay<O extends AccountOutcome | PasswordOutcome>({
     event.preventDefault();
     if (pending) return;
     setPending(true);
-    const outcome = await submit(event.currentTarget);
+    const outcome = await trackLoading(submit(event.currentTarget));
     setPending(false);
     setAttempt((n) => n + 1);
     if (!outcome.ok) {

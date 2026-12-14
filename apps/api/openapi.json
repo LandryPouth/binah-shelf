@@ -1438,16 +1438,6 @@
               }
             }
           },
-          "403": {
-            "description": "SECOND_FACTOR_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "404": {
             "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
@@ -1475,16 +1465,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SecondFactorSetupDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "SECOND_FACTOR_REQUIRED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
                 }
               }
             }
@@ -1550,8 +1530,8 @@
               }
             }
           },
-          "403": {
-            "description": "SECOND_FACTOR_REQUIRED",
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
             "content": {
               "application/json": {
                 "schema": {
@@ -1631,8 +1611,8 @@
               }
             }
           },
-          "403": {
-            "description": "SECOND_FACTOR_REQUIRED",
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
             "content": {
               "application/json": {
                 "schema": {
@@ -1846,6 +1826,80 @@
       }
     },
     "/v1/requests": {
+      "get": {
+        "operationId": "ReaderRequestsController_list",
+        "parameters": [
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "popular",
+              "type": "string",
+              "enum": [
+                "popular",
+                "recent",
+                "found"
+              ]
+            }
+          },
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "description": "One city; none: every city",
+            "schema": {
+              "$ref": "#/components/schemas/City"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Anonymous: never a reader’s id or name. Hidden requests left out; open ones only before their 60 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicRequestsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR: a `cursor` that is not a `nextCursor`; VALIDATION_FAILED: an unknown tab, city or field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      },
       "post": {
         "operationId": "ReaderRequestsController_create",
         "parameters": [],
@@ -1871,7 +1925,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field",
+            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book",
             "content": {
               "application/json": {
                 "schema": {
@@ -1882,6 +1936,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TOO_MANY_OPEN_REQUESTS: 10 open requests already (owner decision 7)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1923,6 +1987,134 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/requests/{id}/support": {
+      "post": {
+        "operationId": "ReaderRequestsController_support",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« moi aussi »: idempotent, counted once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSupportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: no such open request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "OWN_REQUEST: the caller’s own request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 60 a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      },
+      "delete": {
+        "operationId": "ReaderRequestsController_unsupport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« vous aussi » withdrawn: idempotent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestSupportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: no such open request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 60 a minute from one account (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2264,6 +2456,264 @@
           },
           "404": {
             "description": "IDEA_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shops": {
+      "get": {
+        "operationId": "AdminShopsController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "A part of the name or the district, without case or accents",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Both when absent",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "suspended"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 400,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 30,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_CURSOR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shops/{id}/suspend": {
+      "post": {
+        "operationId": "AdminShopsController_suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Suspended (or already): hidden from every public page, its owner’s writes refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopStandingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHOP_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/shops/{id}/reinstate": {
+      "post": {
+        "operationId": "AdminShopsController_reinstate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved again (or already): public again, as it was",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopStandingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SHOP_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes",
             "content": {
               "application/json": {
                 "schema": {
@@ -4652,7 +5102,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the shop is suspended (story 10-03)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4663,6 +5113,57 @@
           },
           "404": {
             "description": "NO_STORE: the session’s user has no approved shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/store/suspension": {
+      "get": {
+        "operationId": "SellerStoreController_suspension",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The suspension: since when, and the reason as the owner typed it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerSuspensionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_SUSPENDED: the session’s user has no suspended shop",
             "content": {
               "application/json": {
                 "schema": {
@@ -5995,6 +6496,200 @@
         ]
       }
     },
+    "/v1/request-photos": {
+      "post": {
+        "operationId": "RequestPhotoUploadsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A pending upload and the parameters the API signed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadTicketDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "TOO_MANY_UPLOADS: per reader, 10 an hour, 20 a day, or 3 on no request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/request-photos/{id}/confirm": {
+      "post": {
+        "operationId": "RequestPhotoUploadsController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPhotoUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ready: verified, then checked with Cloudinary’s own report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; UPLOAD_NOT_VERIFIED; PHOTO_TOO_LARGE (over 10 MB); PHOTO_FORMAT_REFUSED (not JPEG, PNG, WebP or HEIC)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND: unknown, removed or refused, or another reader’s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API; IMAGES_UNAVAILABLE: Cloudinary did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/request-photos/{id}": {
+      "delete": {
+        "operationId": "RequestPhotoUploadsController_discard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed from the form: the asset destroyed (or left for the daily cleanup)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "UPLOAD_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHOTO_ATTACHED: on a request already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "IMAGES_NOT_CONFIGURED: photos are not configured on this API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/v1/admin/title-aliases/{id}": {
       "delete": {
         "operationId": "TitleAliasesController_remove",
@@ -6725,6 +7420,149 @@
           },
           "403": {
             "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/requests/{id}/hide": {
+      "post": {
+        "operationId": "AdminRequestsController_hide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Hidden from every list, the shops’ included; journaled with the owner and the reason (hidden twice: one line)"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: no reason, or not 3 to 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/journal": {
+      "get": {
+        "operationId": "JournalController_page",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "A chip; absent: « Tout »",
+            "schema": {
+              "$ref": "#/components/schemas/JournalKind"
+            }
+          },
+          {
+            "name": "subject",
+            "required": false,
+            "in": "query",
+            "description": "Only the lines about this shop or account",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown kind, subject or cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not an admin",
             "content": {
               "application/json": {
                 "schema": {
@@ -8650,6 +9488,184 @@
         "type": "object",
         "properties": {}
       },
+      "BookRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "FOUND",
+          "CLOSED"
+        ]
+      },
+      "RequestCondition": {
+        "type": "string",
+        "enum": [
+          "NEW_ONLY",
+          "USED",
+          "ANY"
+        ]
+      },
+      "RequestFoundDto": {
+        "type": "object",
+        "properties": {
+          "shops": {
+            "type": "number",
+            "minimum": 1,
+            "description": "How many shops of its city had it in stock, fitting, when it was found"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "The lowest fitting price then, in XAF"
+          },
+          "shopName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The shop, when only one had it"
+          },
+          "condition": {
+            "nullable": true,
+            "description": "Its copy’s condition, when only one shop had it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "bookSlug": {
+            "type": "string",
+            "nullable": true,
+            "description": "The book’s page, for « Voir l’offre »; null once the book is gone"
+          }
+        },
+        "required": [
+          "shops",
+          "priceXaf",
+          "shopName",
+          "condition",
+          "bookSlug"
+        ]
+      },
+      "PublicRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown as typed, never translated"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookRequestStatus"
+              }
+            ]
+          },
+          "acceptedCondition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "budgetXaf": {
+            "type": "number",
+            "nullable": true
+          },
+          "school": {
+            "type": "boolean"
+          },
+          "supportCount": {
+            "type": "number",
+            "description": "« moi aussi » count"
+          },
+          "found": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestFoundDto"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover photo the reader sent, if any; never who sent it"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "details",
+          "city",
+          "createdAt",
+          "status",
+          "acceptedCondition",
+          "budgetXaf",
+          "school",
+          "supportCount",
+          "found",
+          "photoUrl"
+        ]
+      },
+      "RequestCountsDto": {
+        "type": "object",
+        "properties": {
+          "found": {
+            "type": "number",
+            "description": "« Trouvés · N » of the city (or of every city)"
+          }
+        },
+        "required": [
+          "found"
+        ]
+      },
+      "PublicRequestsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRequestDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null at the end"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RequestCountsDto"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "counts"
+        ]
+      },
       "CreateRequestDto": {
         "type": "object",
         "properties": {
@@ -8666,19 +9682,55 @@
                 "$ref": "#/components/schemas/City"
               }
             ]
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Mongo Beti",
+            "description": "« Auteur (si vous le connaissez) »: trimmed, blank is none; no link, email, phone or HTML"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 160,
+            "example": "Édition CLÉ, 1956",
+            "description": "« Édition, ISBN ou précision »: trimmed, blank is none; years and tome numbers allowed, no contact"
+          },
+          "acceptedCondition": {
+            "default": "ANY",
+            "description": "« État accepté »: NEW_ONLY a new copy, USED a second-hand one, ANY either",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "budgetXaf": {
+            "type": "number",
+            "minimum": 500,
+            "maximum": 200000,
+            "example": 4000,
+            "description": "« Budget max FCFA », whole francs; none: any price"
+          },
+          "school": {
+            "type": "boolean",
+            "default": false,
+            "description": "« Programme scolaire »"
+          },
+          "bookSlug": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "le-monde-s-effondre",
+            "description": "The book picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it): the request turns FOUND by itself when a shop of its city has it in stock"
+          },
+          "photoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Une photo de la couverture ? »: the reader’s confirmed upload (`/v1/request-photos`), one per request"
           }
         },
         "required": [
           "title",
           "city"
-        ]
-      },
-      "BookRequestStatus": {
-        "type": "string",
-        "enum": [
-          "OPEN",
-          "FOUND",
-          "CLOSED"
         ]
       },
       "RequestAnswerDto": {
@@ -8713,12 +9765,25 @@
           "title": {
             "type": "string"
           },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown as typed, never translated"
+          },
           "city": {
             "allOf": [
               {
                 "$ref": "#/components/schemas/City"
               }
             ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "status": {
             "allOf": [
@@ -8727,9 +9792,37 @@
               }
             ]
           },
-          "createdAt": {
+          "acceptedCondition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "budgetXaf": {
+            "type": "number",
+            "nullable": true
+          },
+          "school": {
+            "type": "boolean"
+          },
+          "supportCount": {
+            "type": "number",
+            "description": "« moi aussi » count"
+          },
+          "found": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestFoundDto"
+              }
+            ]
+          },
+          "photoUrl": {
             "type": "string",
-            "format": "date-time"
+            "nullable": true,
+            "description": "The cover photo the reader sent, if any; never who sent it"
           },
           "expiresAt": {
             "type": "string",
@@ -8745,9 +9838,17 @@
         "required": [
           "id",
           "title",
+          "author",
+          "details",
           "city",
-          "status",
           "createdAt",
+          "status",
+          "acceptedCondition",
+          "budgetXaf",
+          "school",
+          "supportCount",
+          "found",
+          "photoUrl",
           "expiresAt",
           "answers"
         ]
@@ -8756,15 +9857,54 @@
         "type": "object",
         "properties": {
           "items": {
-            "description": "Newest first",
+            "description": "Newest first; hidden ones left out",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MyRequestDto"
             }
+          },
+          "ownOpenIds": {
+            "description": "The reader’s own open requests (never « moi aussi » on them)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "supported": {
+            "description": "The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRequestDto"
+            }
+          },
+          "supportedIds": {
+            "description": "The requests still open the reader said « moi aussi » to (« vous aussi »)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "items"
+          "items",
+          "ownOpenIds",
+          "supported",
+          "supportedIds"
+        ]
+      },
+      "RequestSupportDto": {
+        "type": "object",
+        "properties": {
+          "supportCount": {
+            "type": "number"
+          },
+          "supportedByMe": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "supportCount",
+          "supportedByMe"
         ]
       },
       "SellerRequestDto": {
@@ -8976,6 +10116,135 @@
         },
         "required": [
           "unreadCount"
+        ]
+      },
+      "ModeratedShopStatus": {
+        "type": "string",
+        "enum": [
+          "APPROVED",
+          "SUSPENDED"
+        ]
+      },
+      "AdminShopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Librairie Le Baobab"
+          },
+          "slug": {
+            "type": "string",
+            "example": "librairie-le-baobab"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "owner": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "Null without owner, or once the account is deleted"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedShopStatus"
+              }
+            ]
+          },
+          "publishedCount": {
+            "type": "number",
+            "description": "Its copies on sale (published)"
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "city",
+          "district",
+          "owner",
+          "status",
+          "publishedCount",
+          "suspendedAt"
+        ]
+      },
+      "AdminShopListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "By name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminShopDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null on the last"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ShopModerationReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "example": "Vend des copies piratées."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ShopStandingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedShopStatus"
+              }
+            ]
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "suspendedAt"
         ]
       },
       "CartLineState": {
@@ -11176,7 +12445,8 @@
           "PENDING",
           "APPROVED",
           "REFUSED",
-          "CHANGES_REQUESTED"
+          "CHANGES_REQUESTED",
+          "SUSPENDED"
         ]
       },
       "ShopApplicationDto": {
@@ -11698,6 +12968,25 @@
           "activityType",
           "slug",
           "status"
+        ]
+      },
+      "SellerSuspensionDto": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-24T09:30:00.000Z"
+          },
+          "reason": {
+            "type": "string",
+            "description": "As the owner typed it, never translated",
+            "example": "Vend des copies piratées."
+          }
+        },
+        "required": [
+          "since",
+          "reason"
         ]
       },
       "StoreChangesDto": {
@@ -13650,6 +14939,187 @@
         "required": [
           "enabled",
           "reason"
+        ]
+      },
+      "HideRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "example": "Annonce déguisée"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "JournalKind": {
+        "type": "string",
+        "enum": [
+          "shops",
+          "callbacks",
+          "moderation",
+          "settings",
+          "security"
+        ]
+      },
+      "JournalActorDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "you",
+              "system",
+              "account",
+              "deleted"
+            ],
+            "description": "« Vous », « Système », a name, or « Compte supprimé »"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Joël T.",
+            "description": "First name and initial, for `account` only"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ]
+      },
+      "JournalSubjectDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "shop",
+              "account",
+              "edition",
+              "setting",
+              "other"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Librairie Le Baobab",
+            "description": "A shop's name, an account's first name and initial, an edition's ISBN; null for a deleted account or a setting"
+          },
+          "openable": {
+            "type": "boolean",
+            "description": "A shop whose application waits in the guichet's queue: its name opens the detail"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "openable"
+        ]
+      },
+      "JournalChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "status"
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "example": "PENDING"
+          },
+          "after": {
+            "type": "string",
+            "nullable": true,
+            "example": "APPROVED"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "JournalLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "example": "SHOP_APPROVED"
+          },
+          "kind": {
+            "nullable": true,
+            "description": "Null: a code no chip lists",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JournalKind"
+              }
+            ]
+          },
+          "actor": {
+            "$ref": "#/components/schemas/JournalActorDto"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/JournalSubjectDto"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalChangeDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "kind",
+          "actor",
+          "subject",
+          "reason",
+          "changes",
+          "createdAt"
+        ]
+      },
+      "JournalPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first, at most 50",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalLineDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Plus ancien »: the cursor of the next page; null on the last one"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       }
     }

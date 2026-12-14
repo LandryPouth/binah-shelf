@@ -5,6 +5,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { StoreStatus } from '../generated/prisma/enums.js';
 import { localeOfAcceptLanguage, type SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { shopNotApproved } from './own-shop.js';
 import { slugify } from './slug.js';
 import { changedFields, pick, PROFILE_COLUMNS, type StoreChanges, type StoreProfile } from './store-change.rules.js';
 import type { SellerStoreDto, StoreChangesDto } from './storefront.dto.js';
@@ -56,7 +57,8 @@ export class StorefrontService {
 
   /**
    * Writes the fields of `changes` that differ from the live shop: 400 `NO_CHANGE` when none does,
-   * 400 `INVALID_SHOP_NAME` for a name with no slug letter, 404 `NO_STORE` without an approved shop.
+   * 400 `INVALID_SHOP_NAME` for a name with no slug letter, 404 `NO_STORE` without an approved shop,
+   * 403 `SHOP_NOT_APPROVED` when it is suspended (story 10-03).
    * The row is locked for the transaction, so the journal's « before » is what the write replaced
    * (two tabs at once: each its own line, the last write wins field by field). A change to the
    * tagline or « À propos » records the language they are written in (story 12-06).
@@ -67,7 +69,11 @@ export class StorefrontService {
     return this.prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT s."id" FROM "Store" s WHERE s."ownerId" = ${user.id}::uuid AND s."status" = 'APPROVED' FOR UPDATE`);
-      if (!locked) throw noStore();
+      if (!locked) {
+        // A suspended shop (story 10-03): refused as every seller write, not « no storefront yet ».
+        const suspended = await tx.store.count({ where: { ownerId: user.id, status: 'SUSPENDED' } });
+        throw suspended ? shopNotApproved() : noStore();
+      }
       const live = await tx.store.findUniqueOrThrow({ where: { id: locked.id }, select: SHOP_COLUMNS });
       const after = changedFields(live, changes);
       if (Object.keys(after).length === 0) throw noChange();

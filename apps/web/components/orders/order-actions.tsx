@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { cancelOrder, orderBackToCart, type OrderFailure } from "@/lib/orders";
 
@@ -20,6 +21,7 @@ import { cancelOrder, orderBackToCart, type OrderFailure } from "@/lib/orders";
 export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }) {
   const t = useTranslations("orders");
   const router = useRouter();
+  const trackLoading = useTrackLoading();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -33,7 +35,7 @@ export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }
 
   async function cancel() {
     setBusy(true);
-    const answer = await cancelOrder(order.ref);
+    const answer = await trackLoading(cancelOrder(order.ref));
     setBusy(false);
     if (answer.ok) toast.success(t("cancel.done"));
     else failed(answer, t("cancel.failed"));
@@ -43,7 +45,7 @@ export function OrderActions({ order }: { order: Pick<Order, "ref" | "status"> }
 
   async function backToCart() {
     setBusy(true);
-    const answer = await orderBackToCart(order.ref);
+    const answer = await trackLoading(orderBackToCart(order.ref));
     setBusy(false);
     if (!answer.ok) return failed(answer, t("backToCart.failed"));
     const { added, unavailable } = answer.data;

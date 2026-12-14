@@ -37,6 +37,10 @@ class SwitchableSender extends WhatsAppMessageSender {
     if (this.failing) throw new Error(`provider down for ${phone} ${params.join(' ')}`);
     return this.dev.send(phone, template, language, params);
   }
+
+  sendText(phone: string, text: string, language: WhatsAppLanguage): Promise<SentMessage> {
+    return this.dev.sendText(phone, text, language);
+  }
 }
 
 class CapturingReporter extends ErrorReporter {
@@ -261,6 +265,18 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     const { reader, rows } = await answered('suspended', (id) => world.verifiedNumber(id, PHONE));
     const answer = await prisma.requestAnswer.findUniqueOrThrow({ where: { id: rows[0]!.refId }, select: { storeId: true } });
     await prisma.store.update({ where: { id: answer.storeId }, data: { status: 'CHANGES_REQUESTED' } });
+    const row = await queued(reader.id, rows[0]!.refId);
+    sender.lines = [];
+    await notifications.deliver(row.id);
+    expect(await prisma.notification.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'REF_GONE' });
+    expect(sender.lines).toEqual([]);
+  });
+
+  it('a request the owner hid between the answer and the send is not spoken of: SKIPPED · REF_GONE (11-04)', async () => {
+    const notifications = app.get(NotificationsService);
+    const { reader, rows } = await answered('hidden', (id) => world.verifiedNumber(id, PHONE));
+    const answer = await prisma.requestAnswer.findUniqueOrThrow({ where: { id: rows[0]!.refId }, select: { requestId: true } });
+    await prisma.bookRequest.update({ where: { id: answer.requestId }, data: { hiddenAt: new Date() } });
     const row = await queued(reader.id, rows[0]!.refId);
     sender.lines = [];
     await notifications.deliver(row.id);

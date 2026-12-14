@@ -24,7 +24,7 @@ import {
 } from './code-rules.js';
 import { type DeliveryFailure, FREED_BY_DELIVERY_FAILURE } from '../common/phone-messages/whatsapp-errors.js';
 import type { PhoneDeliveryStatus } from './whatsapp-webhook/delivery-rules.js';
-import { WhatsAppWebhookService } from './whatsapp-webhook/whatsapp-webhook.service.js';
+import { MetaWebhookPending } from '../meta-webhook/public/index.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { lockCallbacks, openRequests, PHONE_CALLBACK_DONE, PHONE_CALLBACK_REQUESTED } from './callback-journal.js';
@@ -88,7 +88,7 @@ export class PhoneVerificationService {
     private readonly prisma: PrismaService,
     private readonly sender: PhoneCodeSender,
     private readonly audit: AuditService,
-    private readonly webhook: WhatsAppWebhookService,
+    private readonly webhook: MetaWebhookPending,
   ) {}
 
   /**

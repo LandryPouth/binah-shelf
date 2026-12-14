@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ownApprovedShop } from '../shops/public/index.js';
+import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
 import { orderAcceptHours } from './payment.config.js';
 import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
@@ -78,7 +78,8 @@ export class SellerOrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(ownerId: string): Promise<SellerOrdersDto> {
-    const shop = await ownApprovedShop(this.prisma, ownerId);
+    // Reads stay open while the shop is suspended (story 10-03); « Accepter » still needs it approved.
+    const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
     const [toAccept, toPrepare, counts] = await Promise.all([
       this.prisma.order.findMany({ where: { storeId: shop.id, status: 'PAID' }, select: ROW_SELECT, orderBy: [{ acceptBy: 'asc' }, { ref: 'asc' }], take: SELLER_LANE_MAX }),
       this.prisma.order.findMany({ where: { storeId: shop.id, status: 'ACCEPTED' }, select: ROW_SELECT, orderBy: [{ acceptedAt: 'asc' }, { ref: 'asc' }], take: SELLER_LANE_MAX }),
@@ -88,7 +89,7 @@ export class SellerOrdersService {
   }
 
   async count(ownerId: string): Promise<SellerOrderCountsDto> {
-    const shop = await ownApprovedShop(this.prisma, ownerId);
+    const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
     return this.countsOf(shop.id);
   }
 

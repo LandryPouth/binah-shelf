@@ -1,0 +1,226 @@
+{
+  "generatedAt": "2026-12-13T19:25:52.948Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook",
+  "provenance": {
+    "capturedAt": "2026-12-13T19:25:42.215Z",
+    "git": {
+      "commit": "bd8c16e3ae21002c84de7b0dc6586d4a3f9a8bcc",
+      "shortCommit": "bd8c16e",
+      "branch": "story-11-02-shared-meta-webhook",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e2dfe9e56b84929c5e20a5e9f60e04f4decaa75f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-02-shared-meta-webhook",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "31e21a0f35e26c944a4ff9b7efb9cd6e14864378",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "story-11-01-ask-answer-notify",
+    "mergeBase": "67e25210e46f8f804e6a963af82086f6c72b7569",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given epic 03's existing webhook e2e, when run against the moved module, then every case passes unchanged: handshake, bad signature 401, limiter 429, replay, code statuses.",
+      "Given a `REQUEST_ANSWERED` notification `SENT` with `wamid.dev-1`, when signed statuses `delivered` then `read` arrive, then the row reads `READ`; given `delivered` arriving after `read`, then it stays `READ`; given a `failed` with code 131026, then `FAILED` with that code.",
+      "Given a signed inbound « STOP » from Aïcha's number, when Page 237 answers her next request, then the notification is `SKIPPED · OPTED_OUT` and nothing is sent; given « START », then the following one is `SENT`.",
+      "Given an opt-out, when Aïcha asks epic 03 for a phone code, then the code is still sent.",
+      "Given an inbound message, when the API logs are read, then neither the number nor the text appear.",
+      "Given `/dev/whatsapp` in development, when « Marquer lu » is tapped on a message, then its status reads « Lu »; given `NODE_ENV=production`, then the page is 404 and the dev events are refused.",
+      "Given an inbound « ARRÊT » from a verified number, when the webhook receives it, then that number's messages are off, exactly as for « STOP »."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "67e25210e46f8f804e6a963af82086f6c72b7569",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 417,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs 11fa13d7052b93cb\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 16f84d746d3385dd\n@binah/shared:typecheck: cache hit, replaying logs 1fb150fdee61d259\n@binah/ui:typecheck: cache hit, replaying logs d138e5971d175f73\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: cache hit, replaying logs cae82c11d9a71b7c\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/ui:build: cache hit, replaying logs 9b1f26aff9cbb375\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs ae249b7f1b4a7ba4\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: cache hit, replaying logs ac5831d5738a5344\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    51ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 837550,
+      "cache": "partial",
+      "cached": 8,
+      "total": 10,
+      "stdoutTail": "@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:\u001b[2m46:9\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m throwValidationException ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m458:5\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m _c ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m395:15\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsArray ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m310:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsValue ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m374:21\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsObject ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m340:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsValue ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m374:21\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsObject ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m340:12\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsValue ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m374:21\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m serializeArgumentsObject ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m127:16\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m73 passed\u001b[39m\u001b[22m\u001b[90m (74)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m666 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m16 skipped\u001b[39m\u001b[90m (682)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 20:11:51\n@binah/api:test: \u001b[2m   Duration \u001b[22m 816.32s\u001b[2m (tests 87%, import 13%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m74 workers spawned\u001b[39m\u001b[2m · ~158ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~11.55s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 85129b56d81b69d4\n\n Tasks:    8 successful, 10 total\nCached:    8 cached, 10 total\n  Time:    13m57.055s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m238:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m vn.handleAndLogRequestError ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/RequestHandler.ts:\u001b[2m184:12\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shelf.e2e-spec.ts\u001b[2m > \u001b[22m/v1/shelf (story 06-06): a reader keeps copies aside, their own only",
+        "@binah/api:test: \u001b[31m\u001b[1mPrismaClientValidationError\u001b[22m:",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Fr ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/errorRendering/throwValidationException.ts:\u001b[2m46:9\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m throwValidationException ../../node_modules/.pnpm/@prisma+client@7.10.1_prisma@7.10.1_@types+node@26.6.11_@types+react-dom@19.3.0_@types+_4bff8308dceefae9349b28a3bcd4ec3a/node_modules/@prisma/client/src/runtime/core/jsonProtocol/serializeJsonQuery.ts:\u001b[2m458:5\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m73 passed\u001b[39m\u001b[22m\u001b[90m (74)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 8522,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "nt(no-unused-vars): Identifier 'french' is imported but never used.\n@binah/web:lint:     ,-[__tests__/listing-form-guard.test.tsx:12:8]\n@binah/web:lint:  11 | import english from \"../messages/en.json\";\n@binah/web:lint:  12 | import french from \"../messages/fr.json\";\n@binah/web:lint:     :        ^^^|^^\n@binah/web:lint:     :           `-- 'french' is imported here\n@binah/web:lint:  13 | import { renderWithIntl } from \"./intl\";\n@binah/web:lint:     `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! eslint(no-unused-vars): Identifier 'act' is imported but never used.\n@binah/web:lint:    ,-[__tests__/cart.test.tsx:2:10]\n@binah/web:lint:  1 | import type { Cart, Order } from \"@binah/openapi-client\";\n@binah/web:lint:  2 | import { act, fireEvent, render, screen, waitFor, within } from \"@testing-library/react\";\n@binah/web:lint:    :          ^|^\n@binah/web:lint:    :           `-- 'act' is imported here\n@binah/web:lint:  3 | import { NextIntlClientProvider } from \"next-intl\";\n@binah/web:lint:    `----\n@binah/web:lint:   help: Consider removing this import.\n@binah/web:lint: \n@binah/web:lint:   ! jsx-a11y(prefer-tag-over-role): Prefer `input, select` over `role` attribute `combobox`.\n@binah/web:lint:      ,-[components/checkout/checkout-view.tsx:641:11]\n@binah/web:lint:  640 |           variant=\"outline\"\n@binah/web:lint:  641 |           role=\"combobox\"\n@binah/web:lint:      :           ^^^^^^^^^^^^^^^\n@binah/web:lint:  642 |           aria-expanded={open}\n@binah/web:lint:      `----\n@binah/web:lint:   help: Replace HTML elements with `role` attribute `combobox` to corresponding semantic HTML tag `input, select`.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:112:30]\n@binah/web:lint:  111 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  112 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  113 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:530:50]\n@binah/web:lint:  529 |       const original = window.matchMedia;\n@binah/web:lint:  530 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  531 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 7 warnings and 0 errors.\n@binah/web:lint: Finished in 3.7s on 341 files with 171 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    84ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5596,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1289 modules, 5048 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
