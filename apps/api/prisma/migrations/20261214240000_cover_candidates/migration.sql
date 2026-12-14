@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS "CoverCandidate" (
   CONSTRAINT "CoverCandidate_attempts_range" CHECK ("attempts" BETWEEN 0 AND 2),
   -- 1 KB (15-01's smallest cover) to 5 MB.
   CONSTRAINT "CoverCandidate_bytes_size" CHECK ("bytes" IS NULL OR octet_length("bytes") BETWEEN 1024 AND 5242880),
-  CONSTRAINT "CoverCandidate_type_known" CHECK ("type" IS NULL OR "type" IN ('image/jpeg', 'image/png', 'image/webp')),
+  CONSTRAINT "CoverCandidate_type_known" CHECK ("type" IS NULL OR "type" IN ('jpeg', 'png', 'webp')),
   CONSTRAINT "CoverCandidate_size_positive" CHECK (("width" IS NULL OR "width" > 0) AND ("height" IS NULL OR "height" > 0)),
   -- FOUND holds its image and its facts, unless its bytes were dropped; any other status holds no image.
   CONSTRAINT "CoverCandidate_found_complete" CHECK (

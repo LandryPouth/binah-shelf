@@ -91,7 +91,7 @@ export class EditionCovers implements OnModuleInit {
 
   /**
    * The held cover's image (`GET /v1/seller/editions/cover/preview`): its bytes and type, for the
-   * studio only. An ISBN with no held image (or one taken down): 404.
+   * studio only, with its MIME type (`image/jpeg`…). An ISBN with no held image (or one taken down): 404.
    */
   async preview(typed: string): Promise<{ bytes: Buffer; type: string }> {
     const isbn = isbn13OnlyOf(typed);
@@ -100,7 +100,7 @@ export class EditionCovers implements OnModuleInit {
     if (kept?.status === 'REMOVED') throw previewNotFound();
     const held = await this.prisma.coverCandidate.findUnique({ where: { isbn }, select: { status: true, bytes: true, type: true } });
     if (held?.status !== 'FOUND' || !held.bytes || !held.type) throw previewNotFound();
-    return { bytes: Buffer.from(held.bytes), type: held.type };
+    return { bytes: Buffer.from(held.bytes), type: `image/${held.type}` };
   }
 
   /**

@@ -114,6 +114,8 @@ describe('per-user limits (story 14-03, ported)', () => {
       expect(limitOf('perUserRequest')).toEqual([60_000, 10]);
       expect(limitOf('perUserRequestAnswer')).toEqual([60_000, 30]);
       expect(limitOf('perUserCoverLookup')).toEqual([60_000, 10]);
+      // Story 15-08: the studio's polling of a cover being fetched, and its held image: 30 a minute.
+      expect(limitOf('perUserCoverState')).toEqual([60_000, 30]);
       // Story 15-07: the lookup by ISBN, 10 a minute; « Signaler une erreur », 10 a day.
       expect(limitOf('perUserIsbnLookup')).toEqual([60_000, 10]);
       expect(limitOf('perUserFactsReport')).toEqual([86_400_000, 10]);
