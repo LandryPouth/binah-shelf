@@ -1,28 +1,43 @@
 # Tasks — Story 10-04
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] The owner confirmed decision 6; story 10-03 landed on `develop`; otherwise stop
-- [ ] Read this story's `spec.md` and `plan.md`, boards Admin-guichet, Vendeur-stock
-- [ ] List every reader of `ListingStatus` and how it treats `REMOVED`
+- [x] The owner confirmed decision 6; story 10-03 landed on `develop`; otherwise stop
+- [x] Read this story's `spec.md` and `plan.md`, boards Admin-guichet, Vendeur-stock
+- [x] List every reader of `ListingStatus` and how it treats `REMOVED`
 
 ## Implementation
 
-- [ ] Failing e2e: public reads, seller writes, restore, hold kept, idempotence, roles
-- [ ] Migration + rollback file; `removeListing`, `restoreListing`, `findListingsForModeration`; `shownStatus`
-- [ ] Admin listing routes in `moderation`; `AUDIT_KINDS`; OpenAPI regenerated
-- [ ] Guichet « Catalogue »: search, chips, rows, reason overlay, toast
-- [ ] « Mes livres » removed row; French copy
+- [x] Failing e2e: public reads, seller writes, restore, hold kept, idempotence, roles
+- [x] Migration + rollback file; `removeListing`, `restoreListing`, `findListingsForModeration`; `shownStatus`
+- [x] Admin listing routes in `moderation`; `AUDIT_KINDS`; OpenAPI regenerated
+- [x] Guichet « Catalogue »: search, chips, rows, reason overlay, toast
+- [x] « Mes livres » removed row; French copy
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `heavy`
-- [ ] `cdt` at 390 px and 1440 px with the existing admin and seller test accounts
+- [x] Commands of `plan.md` green, via `heavy`
+- [ ] `cdt` at 390 px and 1440 px with the existing admin and seller test accounts — cdt down (navigation timeout, 14/12); curl check through the web origin done instead, real-browser pass owed (Human to-do)
 
 ## Human to-do
 
+- [ ] (before: merge) Real-browser pass of `/fr/admin/catalogue` and `/fr/seller/books/<removed id>` at 390 px and 1440 px: rows, the reason drawer (phone) and dialog (desktop), the toast, « Retiré par Binah Shelf » with its reason. cdt could not open a page on 14/12; the curl check below covers status codes and texts only.
+- [ ] (before: story 15-06 closes) Criterion 7: route the studio's draft save and publish through `MyListingsService.transaction()` and add its e2e (a removed copy's draft refused with 409 `LISTING_REMOVED`).
+
 ## Result
 
+Built on `c06eca34` (develop with 10-02 and 10-03).
+
+- API: `ListingStatus.REMOVED` (migration `20261214150000_listing_removed` + rollback, proved by `test/migrations/listing-removed.e2e-spec.ts`); `ListingModerationService` (remove, restore, list) in `listings`, reached by `moderation`'s `AdminListingsController` (`GET /v1/admin/listings`, `POST /v1/admin/listings/:id/remove|restore`, `ADMIN` only); every seller write on a removed copy answers 409 `LISTING_REMOVED` (edit, photos, publish, withdraw, delete, stock movement, stock threshold); « Mes livres » reads `removal {reason, removedAt}` from the last `LISTING_REMOVED` journal line; public reads unchanged (they already keep `PUBLISHED`), `copiesWithStock` counts `REMOVED` as « Plus disponible ».
+- Web: guichet tab « Catalogue » (`/admin/catalogue`: search, chips « En ligne · Retirés », rows, reason `AlertOverlay`, toast, « Voir sur la fiche » in a new tab); « Mes livres » removed row (title opens why, stock read only, counted in « Retirés »); the edit page shows `RemovedState` (reason, date, « Nous contacter ») instead of the form; fr/en copy.
+- Shared: `LISTING_MODERATION_RULES` (checked against the API's constants in `listing-status.spec.ts`); error code `LISTING_REMOVED` in the three registries; audit codes were already registered by 10-02 (fr label of `LISTING_RESTORED` now « Exemplaire rétabli »).
+- Tests: e2e `listing-removal.e2e-spec.ts` (6), migration e2e, API unit 1101 green; web `admin-catalogue.test.tsx` (6), `my-books-removed.test.tsx`; `admin-ideas` and `admin-journal` tab-order expectations gain « Catalogue ».
+- Verify: `heavy ai-flow verify --story` green on `f8ef10f0` (typecheck, test 1157 s, lint, lint:deps; scan clean). The first run timed out at 1200 s with both heavy slots busy, no failure recorded.
+- Curl check (servers via `binah-heavy binah-serve` on the copy `binah27_browser`, existing admin and seller accounts with a scratch password there): `/fr|en/admin/catalogue` 200 with the expected fr/en texts, a seller sees no catalogue; remove → `REMOVED`, gone from `/v1/books/<slug>`, the storefront search and the `/fr/books/<slug>` HTML; seller `PATCH` → 409 `LISTING_REMOVED`; `/fr/seller/books` shows « Retiré par Binah Shelf », the edit page fr/en shows title, reason, « Nous contacter »; restore → `PUBLISHED`, back on all three. Servers stopped.
+- Not done: criterion 7 (15-06 not on `develop`); real-browser pass (cdt down).
+
 ### Rollback Notes
+
+`psql -1 -f apps/api/prisma/rollbacks/20261214150000_listing_removed.down.sql` after reverting the merge: removed copies become `WITHDRAWN` (their sellers could then republish them — say so first), the enum is rebuilt without `REMOVED`, the migration row is deleted; journal lines stay. Proved on a scratch database by `test/migrations/listing-removed.e2e-spec.ts`.
