@@ -29,6 +29,19 @@ Avoid: `cart`, `inventory`, any money code; 11-08's contact rule.
 
 - Code derived by HMAC rather than stored hashed: the reader must see it again (dossier §8.2 « visible au client »), which a hash forbids; an encrypted column would add a key anyway.
 - Only the shop enters the code (no courier accounts: the shop delivers itself, 07-08).
+- Implementation (09-01 run, 14/12):
+  - **No fixed dev key** (deviation from the spec's « fixed dev value »): without `HANDOVER_CODE_SECRET` in development and test, one random 32-byte key per process (`handover.config.ts`); tests use `randomBytes` keys. A literal key in the source was refused by the commit hook's secret scan, and renaming it to dodge the scan would hide a real finding. Cost: codes change when the dev API restarts (a reader re-reads the page; nothing stored).
+  - A set key must be at least 32 characters; production without it refuses to start, naming the variable.
+  - Lock: the 5th wrong code answers 429 `HANDOVER_CODE_LOCKED` directly (a 422 « 0 tries left » would say nothing useful); the 6th, even right, is 429 and not counted. `until` = oldest wrong attempt of the window + 15 min. All under the order's `FOR UPDATE` row lock, so parallel requests cannot exceed 5 tries; the refusal is thrown after the commit so the attempt row persists.
+  - A malformed code (not 4 digits) is a 400 at the DTO and never counted; after handover the same code answers 200 (idempotent, no new attempt), another code 409 `ORDER_ALREADY_HANDED_OVER`, not counted.
+  - Journal: `ORDER_HANDED_OVER` written through `audit/public` (dependency-cruiser allows `orders → audit/public`). When 10-02's `AUDIT_KINDS` lands, it needs this action and its messages.
+  - Seller lanes: « À remettre » (ready, both modes; the board's « En route » is read as this lane) with « Saisir le code », and « Remis cette semaine » (last 7 days, drawn only when not empty). The nav count stays `toAccept + toPrepare`.
+  - Reader block follows board Suivi-mobile: code hidden behind « J’ai vérifié, afficher le code » after the three checks, « Masquer le code »; the dispute link of the board is 09-02's. Payment words (« Page 237 est payé ») are left out: no payment before epic 08.
+  - Times use the project's Douala formatter: « 15 h 04 » in French, « 15:04 » in English.
+  - Contact (11-08) is not extended: WhatsApp closes after `HANDED_OVER`, as plan says to avoid 11-08's rule.
+  - `mark-paid` treats `HANDED_OVER` as already paid (a late duplicate callback answers ok, no second PAID row).
+  - Per-account limit `perUserHandover` 20/min (`HANDOVER_ACCOUNT_LIMIT`).
+  - `CodeBoxes` (01-06) gained a `length` prop (default 6) instead of a second OTP component.
 
 ## Security Questions (for the STRICT review)
 
@@ -45,7 +58,14 @@ Avoid: `cart`, `inventory`, any money code; 11-08's contact rule.
 
 ## Acceptance Traceability
 
-(filled by the implementer, one line per criterion)
+1. `apps/api/test/order-handover.e2e-spec.ts::only the order’s reader sees the code, and only while it is ready: never before, never after, never on a seller route`; `apps/web/__tests__/handover-code.test.tsx::ready: the 4 digits, hidden until « J’ai vérifié », spaced; the checks first; the leading zero kept`
+2. `apps/api/test/order-handover.e2e-spec.ts::the right code: HANDED_OVER with its time and author, one ok attempt, one journal line, the history; both pages read it`; `apps/web/__tests__/seller-parcel.test.tsx::ready: « Remettre le colis » opens the 4 boxes; a wrong code says the tries left, the right one reads « Remise » with its date`
+3. `apps/api/test/order-handover.e2e-spec.ts::a wrong code: 422 with the tries left, the order unchanged; the 5th wrong locks, the 6th (even right) is 429 until the oldest is 15 min old`; `apps/web/__tests__/seller-parcel.test.tsx::locked: the lock’s end in Douala, the boxes off; English too`
+4. `apps/api/test/order-handover.e2e-spec.ts::another shop, a reader, signed out, an order not ready, a malformed code, a shop no longer approved: refused, nothing changes`
+5. `apps/api/test/order-handover.e2e-spec.ts::the right code twice at once (double tap): one transition, one journal line, both answers handed over; then a wrong code is ORDER_ALREADY_HANDED_OVER`
+6. `apps/api/src/orders/handover.config.spec.ts::refuses to start in production without it, naming the variable`
+7. `apps/api/test/order-handover.e2e-spec.ts::a delivery order is handed over the same way`; `apps/web/__tests__/handover-code.test.tsx::delivery: the words follow the mode (« livraison »)`
+8. `apps/web/__tests__/handover-code.test.tsx::English: the block and the handover line`; browser check (tasks.md Result): 390 and 1440 px, `/fr` and `/en`, reader and shop pages
 
 ## Commands
 

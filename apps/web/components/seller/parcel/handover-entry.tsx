@@ -3,7 +3,7 @@
 import type { SellerParcel } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CodeBoxes } from "@/components/onboarding/code-boxes";
 import { useFormat } from "@/lib/format";
 import { handOver, type HandoverOutcome } from "@/lib/seller-parcel";
@@ -27,6 +27,16 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>(null);
   const locked = refusal?.kind === "locked";
+  const boxes = useRef<HTMLInputElement>(null);
+  // Disabled while the code is checked, the boxes lose the focus: a wrong code gives it back, so
+  // the next digit typed starts the new code (browser check of story 09-01).
+  useEffect(() => {
+    if (!busy && refusal?.kind === "wrong") boxes.current?.focus();
+  }, [busy, refusal]);
+  // « Remettre le colis » opens the boxes ready to type.
+  useEffect(() => {
+    if (open) boxes.current?.focus();
+  }, [open]);
 
   async function send(digits: string) {
     if (busy || locked || digits.length !== LENGTH) return;
@@ -69,6 +79,7 @@ export function HandoverEntry({ parcel, onOutcome }: { parcel: SellerParcel; onO
       </p>
       <div className="mt-5">
         <CodeBoxes
+          ref={boxes}
           id={`${id}-code`}
           label={t("label")}
           length={LENGTH}

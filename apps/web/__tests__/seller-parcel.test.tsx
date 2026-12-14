@@ -204,11 +204,14 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
     // No code on the shop's page: it asks the reader for it.
     fireEvent.click(screen.getByRole("button", { name: "Remettre le colis" }));
     expect(screen.getByRole("heading", { name: "Demandez le code à Aïcha Ndongo" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Code de remise à 4 chiffres"));
     const submit = screen.getByRole("button", { name: "Valider la remise" });
     expect(submit.hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "1111" } });
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Ce n’est pas le bon code. Encore 4 essais."));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The boxes keep the focus after a wrong code: the next digit typed starts the new one (browser check).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Code de remise à 4 chiffres")));
     expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ code: "1111" });
 
     fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "11110427" } });
