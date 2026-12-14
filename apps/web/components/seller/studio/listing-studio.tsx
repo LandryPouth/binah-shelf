@@ -5,7 +5,7 @@ import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import { isbn13Of } from "@binah/shared";
+import { isbn13Of, PHOTO_RULES } from "@binah/shared";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -42,6 +42,7 @@ import { CopyFields } from "../copy-fields";
 import { coverImageOf } from "@/lib/edition-covers";
 import { coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
+import { TableOfContentsPhoto, type TableOfContentsState } from "../table-of-contents-photo";
 import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
 import { SaveIndicator } from "./save-indicator";
@@ -119,6 +120,9 @@ export function ListingStudio({
   const [photosBusy, setPhotosBusy] = useState(false);
   const photosBusyRef = useRef(false);
   const [photosFailed, setPhotosFailed] = useState(false);
+  // Story 11-05: « Table des matières (si possible) », on its way or failed (both stop « Publier »).
+  const [tocBusy, setTocBusy] = useState(false);
+  const [tocFailed, setTocFailed] = useState(false);
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   // A conflict re-reads the photos from the other device's draft.
   const [photosRound, setPhotosRound] = useState(0);
@@ -167,7 +171,8 @@ export function ListingStudio({
         // Most likely the seller's own save, whose answer was lost: shown, without the sentence.
         onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
-          if (reason === "signedOut") router.refresh();
+          // signedOut: the page asks for the session again; removed: the page shows « Retiré par Binah Shelf » (story 10-04).
+          if (reason === "signedOut" || reason === "removed") router.refresh();
           else if (reason === "refused") refused();
           else setFormError(t("errors.gone"));
         },
@@ -312,6 +317,16 @@ export function ListingStudio({
     },
     [update],
   );
+  const tableOfContentsChanged = useCallback(
+    (state: TableOfContentsState) => {
+      setTocBusy(state.busy);
+      setTocFailed(state.failed);
+      // On its way or failed: nothing to save yet; ready or removed: saved when it differs.
+      if (state.busy || state.failed) return;
+      if (valuesRef.current.tableOfContents !== state.uploadId) update({ tableOfContents: state.uploadId });
+    },
+    [update],
+  );
 
   // Story 15-08: asked again every 4 s while the photos step is open, every 15 s otherwise.
   const cover = useEditionCover(isbn13Of(values.book.isbn), step === "photos");
@@ -331,7 +346,7 @@ export function ListingStudio({
   const isChange = draft.listingId !== null;
   const publishLabel = draft.listingStatus === "PUBLISHED" ? t("publishChange") : t("publishNew");
   const missing = draft.missing;
-  const ready = missing.length === 0 && !photosBusy && !photosFailed;
+  const ready = missing.length === 0 && !photosBusy && !photosFailed && !tocBusy && !tocFailed;
   const title = values.book.title.trim() || t("untitled");
 
   const goTo = (next: StudioStep, field?: string) => {
@@ -370,6 +385,8 @@ export function ListingStudio({
     if (outcome.ok) return leave(isChange ? t("toasts.changed", { title: outcome.listing.book.title }) : t("toasts.published", { title: outcome.listing.book.title }));
     if (outcome.signedOut) return router.refresh();
     if (outcome.code === "SHOP_NOT_APPROVED") return refused();
+    // The owner removed the copy while the studio was open (story 10-04): the page shows « Retiré par Binah Shelf ».
+    if (outcome.code === "LISTING_REMOVED") return router.refresh();
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;
@@ -565,7 +582,18 @@ export function ListingStudio({
                   shown: coverMayCount(cover),
                   kept: coverTakesPlace,
                 }}
+                reserved={values.tableOfContents || tocBusy || tocFailed ? 1 : 0}
               />
+              {/* Story 11-05 (owner decision 5): a new copy's; a change keeps or drops the copy's own, never adds one. */}
+              {photosAvailable && (!isChange || values.tableOfContents) ? (
+                <TableOfContentsPhoto
+                  key={`toc-${photosRound}`}
+                  id={`${id}-toc`}
+                  initial={draft.tableOfContents}
+                  room={PHOTO_RULES.max - values.photos.ids.length - (coverKept ? 1 : 0)}
+                  onChange={tableOfContentsChanged}
+                />
+              ) : null}
             </Section>
           </div>
           <div hidden={step !== "publish"}>
@@ -579,7 +607,7 @@ export function ListingStudio({
                     </ul>
                   </>
                 ) : (
-                  <p className="text-[14.5px] text-ink-2">{photosFailed ? tForm("errors.photosFailed") : photosBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
+                  <p className="text-[14.5px] text-ink-2">{photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
                 )}
               </div>
               <div className="mt-6 wide:hidden">

@@ -30,6 +30,7 @@ export default defineConfig({
       LISTING_ACCOUNT_LIMIT: '1000',
       REQUEST_ACCOUNT_LIMIT: '1000',
       REQUEST_ANSWER_ACCOUNT_LIMIT: '1000',
+      REQUEST_REPORT_ACCOUNT_LIMIT: '1000',
       REQUEST_SUPPORT_ACCOUNT_LIMIT: '1000',
       COVER_ACCOUNT_LIMIT: '1000',
       COVER_STATE_ACCOUNT_LIMIT: '1000',
@@ -63,6 +64,9 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_REQUEST_FOUND: '',
       WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: '',
       WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: '',
+      WHATSAPP_TEMPLATE_ORDER_ACCEPTED: '',
+      WHATSAPP_TEMPLATE_ORDER_READY: '',
+      WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

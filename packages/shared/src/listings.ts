@@ -45,3 +45,14 @@ export const PHOTO_RULES = {
    */
   mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic'],
 } as const;
+
+/**
+ * The owner's removal of a copy (story 10-04): the reason he types to remove or restore it, and the
+ * guichet's « Catalogue » search. The same bounds as `REMOVAL_REASON_*` and `MODERATION_SEARCH_MAX`
+ * of the API's `listing-moderation.service.ts` (listing-status.spec.ts checks they agree).
+ */
+export const LISTING_MODERATION_RULES = {
+  reasonMin: 5,
+  reasonMax: 300,
+  searchMax: 80,
+} as const;

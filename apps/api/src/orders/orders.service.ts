@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup, shopWhatsApp } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
+import { orderTimeline } from './order-timeline.js';
 import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
@@ -52,6 +53,9 @@ export const MAX_PENDING_ORDERS = 3;
 const ORDER_SELECT = {
   id: true,
   handoverCodeGeneration: true,
+  paidAt: true,
+  acceptedAt: true,
+  readyAt: true,
   handedOverAt: true,
   ref: true,
   status: true,
@@ -379,6 +383,7 @@ export class OrdersService {
       // ever reaches its reader, and only while the parcel waits for them.
       handoverCode: row.status === 'READY_FOR_HANDOVER' ? handoverCode(this.codeKey, row.id, row.handoverCodeGeneration) : null,
       handedOverAt: row.handedOverAt,
+      timeline: orderTimeline(row, row.history),
     };
   }
 }

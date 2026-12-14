@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { RemovedState } from "@/components/seller/removed-state";
 import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { studioHref } from "@/lib/navigation";
 import { getDraft } from "@/lib/seller-drafts-server";
-import { getListingShop, getPhotosAvailable } from "@/lib/seller-listings-server";
+import { getListingShop, getMyListing, getPhotosAvailable } from "@/lib/seller-listings-server";
 import { getMySuspension } from "@/lib/shops";
 
 /** One read per request, shared by the title and the page. */
@@ -25,6 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ draftId: 
  * `/seller/studio/{draftId}` (story 15-06): the one studio, for a new copy or a change, read from
  * `@Roles('SELLER')` with the visitor's cookies: another shop's draft is « introuvable » (404). A
  * suspended shop still reads its draft, under 10-03's band (since when, why); its writes are refused.
+ * A change of a copy the owner removed (story 10-04: a studio left open, a bookmark, « Retour ») never
+ * shows the form: « Retiré par Binah Shelf », with the reason, as `/seller/books/{id}` does.
  */
 export default async function StudioPage({ params }: { params: Promise<{ draftId: string }> }) {
   const { draftId } = await params;
@@ -32,6 +35,18 @@ export default async function StudioPage({ params }: { params: Promise<{ draftId
   if (read.kind === "signedOut") return <SessionRefresh next={studioHref(draftId)} />;
   if (read.kind !== "draft") return <DraftUnavailable kind={read.kind} />;
   const api = await visitorApi();
+  if (read.draft.listingId && read.draft.listingStatus === "REMOVED") {
+    const copy = await getMyListing(api, read.draft.listingId);
+    if (copy.kind === "listing")
+      return (
+        <ClientMessages segment="listingForm">
+          <RemovedState title={copy.listing.book.title} removal={copy.listing.removal} />
+        </ClientMessages>
+      );
+    if (copy.kind === "signedOut") return <SessionRefresh next={studioHref(draftId)} />;
+    // The copy cannot be read: still never the form, the removal said without its reason.
+    return <DraftUnavailable kind="removed" />;
+  }
   const [shop, photosAvailable, suspension] = await Promise.all([getListingShop(api), getPhotosAvailable(api), getMySuspension(api)]);
   return (
     <ClientMessages segment="listingForm">

@@ -9,11 +9,13 @@ import { renderWithIntl } from "./intl";
 
 /** Story 10-03: « Toutes les boutiques » under the queue of `/admin?kind=shops`. */
 const url = vi.hoisted(() => ({ params: new URLSearchParams("kind=shops") }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => router,
   useSearchParams: () => url.params,
   usePathname: () => "/admin",
 }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, usePathname: () => "/admin" }));
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("next-intl/server", () => ({
@@ -51,6 +53,7 @@ beforeEach(() => {
   listed = [BAOBAB, PAGE];
   actionReply = () => Response.json({ id: BAOBAB.id, status: "SUSPENDED", suspendedAt: "2026-12-24T09:30:00.000Z" });
   for (const fn of Object.values(toast)) fn.mockReset();
+  router.refresh.mockReset();
   url.params = new URLSearchParams("kind=shops");
   vi.stubGlobal(
     "fetch",
@@ -130,6 +133,26 @@ describe("« Toutes les boutiques » (story 10-03)", () => {
     await user.click(within(alert).getByRole("button", { name: "Suspendre" }));
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(messages.adminDesk.shops.errors.notSuspendable));
     await waitFor(() => expect(lists()).toHaveLength(2));
+  });
+
+  it("the gate refuses a suspension (the second factor's 12 hours over): a refresh brings the code screen back, no toast (story 10-07)", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    actionReply = () => Response.json({ error: { code: "SECOND_FACTOR_REQUIRED" } }, { status: 403 });
+    await page();
+    await user.click(await screen.findByRole("button", { name: "Suspendre Librairie Le Baobab" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.type(within(alert).getByRole("textbox", { name: "Raison" }), "vend des copies");
+    await user.click(within(alert).getByRole("button", { name: "Suspendre" }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("the gate refuses the list itself (404 to anyone but an admin): a refresh, never « La liste n'a pas pu être lue » (story 10-07)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { code: "NOT_FOUND" } }, { status: 404 })));
+    await page();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 
   it("nothing matches: an honest empty state; not on the « Tout » tab", async () => {

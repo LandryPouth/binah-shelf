@@ -23,7 +23,7 @@ export { readSearchQuery } from '../search-query.js';
 export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
-export { hasStock } from '../in-stock-copies.js';
+export { COPY_PICTURE_URL, hasStock } from '../in-stock-copies.js';
 export { bookIdOfSlug, type InStockOffer, inStockOffersOf } from '../book-offers-read.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';

@@ -448,6 +448,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SecondFactorController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/second-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SecondFactorController_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/second-factor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SecondFactorController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/second-factor/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SecondFactorController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shelf": {
         parameters: {
             query?: never;
@@ -592,6 +656,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/requests/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerRequestsController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/requests/{id}/answer": {
         parameters: {
             query?: never;
@@ -602,6 +682,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SellerRequestsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/requests/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerRequestsController_report"];
         delete?: never;
         options?: never;
         head?: never;
@@ -714,6 +810,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AdminShopsController_reinstate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminListingsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/listings/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminListingsController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/listings/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminListingsController_restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2141,6 +2285,8 @@ export interface components {
             photos: string[];
             /** @description Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » » */
             coverIncluded: boolean;
+            /** @description « Table des matières » (story 11-05): the copy's photo of its table of contents, under the rules of `SearchItemDto.photoUrl`, never in `photos`; the page shows it last. null: none */
+            tableOfContentsUrl: string | null;
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
@@ -2631,6 +2777,49 @@ export interface components {
             /** @example /books/le-ventre-de-l-atlantique */
             next: string;
         };
+        SecondFactorStatusDto: {
+            /** @description An authenticator app is set up and confirmed */
+            enrolled: boolean;
+            /**
+             * Format: date-time
+             * @description Until when this session opens the guichet: 12 hours after the code, never beyond the session
+             */
+            validUntil: string | null;
+        };
+        SecondFactorSetupDto: {
+            /** @description The new secret in base32, for typing into the app */
+            secret: string;
+            /** @example otpauth://totp/Binah%20Shelf:owner%40example.com?secret=…&issuer=Binah%20Shelf&algorithm=SHA1&digits=6&period=30 */
+            otpauthUri: string;
+        };
+        SecondFactorCodeDto: {
+            /**
+             * @description The 6 digits the app shows
+             * @example 123456
+             */
+            code: string;
+        };
+        SecondFactorEnrolledDto: {
+            /** @description Shown once: never readable again */
+            recoveryCodes: string[];
+            /** Format: date-time */
+            validUntil: string;
+        };
+        SecondFactorVerifyDto: {
+            /** @example 123456 */
+            code?: string;
+            /**
+             * @description One of the 10 recovery codes; spaces, dashes and case ignored
+             * @example K7PQ-M3XZ9R
+             */
+            recoveryCode?: string;
+        };
+        SecondFactorVerifiedDto: {
+            /** Format: date-time */
+            validUntil: string;
+            /** @description Recovery codes not used yet */
+            recoveryCodesLeft: number;
+        };
         ShelfItemDto: {
             /**
              * Format: uuid
@@ -2803,6 +2992,11 @@ export interface components {
              */
             photoId?: string;
         };
+        /**
+         * @description « En rayon » or on order (story 11-05); null for an answer of 11-01
+         * @enum {string}
+         */
+        AnswerAvailability: "IN_SHOP" | "ORDER_7_DAYS" | "ORDER_15_DAYS";
         RequestAnswerDto: {
             /** @example Page 237 */
             shopName: string;
@@ -2810,6 +3004,12 @@ export interface components {
             priceXaf: number;
             /** Format: date-time */
             answeredAt: string;
+            /** @description The copy’s condition (story 11-05); null for an answer of 11-01 */
+            condition: components["schemas"]["BookCondition"] | null;
+            /** @description « En rayon » or on order (story 11-05); null for an answer of 11-01 */
+            availability: components["schemas"]["AnswerAvailability"] | null;
+            /** @description Over the request’s budget (story 11-05): allowed, and said to the reader */
+            overBudget: boolean;
         };
         MyRequestDto: {
             /** Format: uuid */
@@ -2848,28 +3048,80 @@ export interface components {
             supportCount: number;
             supportedByMe: boolean;
         };
+        SellerRequestBookDto: {
+            slug: string;
+            title: string;
+            author: string;
+        };
+        MySellerAnswerDto: {
+            priceXaf: number;
+            condition: components["schemas"]["BookCondition"] | null;
+            availability: components["schemas"]["AnswerAvailability"] | null;
+            /** Format: date-time */
+            answeredAt: string;
+        };
         SellerRequestDto: {
             /** Format: uuid */
             id: string;
             title: string;
+            author: string | null;
+            /** @description « Édition, ISBN ou précision », shown as typed */
+            details: string | null;
             city: components["schemas"]["City"];
             /** Format: date-time */
             createdAt: string;
+            /** @description The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs ») */
+            readers: number;
+            /** @description « Budget ≤ 5 000 F »; null: any price */
+            budgetXaf: number | null;
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            /** @description « Programme scolaire » */
+            school: boolean;
+            /** @description The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history */
+            onMyShelves: boolean;
+            /** @description « Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free */
+            suggestedPriceXaf: number | null;
+            book: components["schemas"]["SellerRequestBookDto"] | null;
             /** @description Whether the caller’s shop answered it already */
             answeredByMe: boolean;
+            /** @description Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée » */
+            reportedByMe: boolean;
             /** @description The price of the caller’s answer, in XAF; null before it answered */
             myPriceXaf: number | null;
+            myAnswer: components["schemas"]["MySellerAnswerDto"] | null;
+        };
+        SellerRequestCountsDto: {
+            popular: number;
+            mineShelves: number;
+            school: number;
+            answered: number;
         };
         SellerRequestsDto: {
-            /** @description The open requests of the shop’s city, newest first, at most 100 */
+            /** @description The open requests of the shop’s city in the tab, most wanted first (then newest), at most 100 */
             items: components["schemas"]["SellerRequestDto"][];
+            counts: components["schemas"]["SellerRequestCountsDto"];
+            /** @description The shop’s city: « On cherche · Yaoundé » */
+            city: components["schemas"]["City"];
+        };
+        SellerRequestsCountDto: {
+            /** @description Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out */
+            fresh: number;
         };
         AnswerRequestDto: {
             /**
-             * @description Whole francs CFA
+             * @description Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)
              * @example 5500
              */
             priceXaf: number;
+            /** @description « État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED` */
+            condition: components["schemas"]["BookCondition"];
+            /** @description « Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days */
+            availability: components["schemas"]["AnswerAvailability"];
+            /**
+             * @description The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`
+             * @example l-aventure-ambigue
+             */
+            bookSlug?: string;
         };
         PostIdeaDto: {
             /** @example Pouvoir réserver un livre pour samedi */
@@ -2965,6 +3217,60 @@ export interface components {
             status: components["schemas"]["ModeratedShopStatus"];
             /** Format: date-time */
             suspendedAt: string | null;
+        };
+        /** @enum {string} */
+        ModeratedListingStatus: "PUBLISHED" | "REMOVED";
+        AdminListingRemovalDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
+        };
+        AdminListingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ModeratedListingStatus"];
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Mongo Beti */
+            author: string | null;
+            /**
+             * @description The book page’s slug (« Voir sur la fiche »)
+             * @example ville-cruelle
+             */
+            bookSlug: string;
+            /** @example Feuillets */
+            shopName: string;
+            /** @example feuillets */
+            shopSlug: string;
+            condition: components["schemas"]["BookCondition"];
+            /** @example 4300 */
+            priceXaf: number;
+            /** @description Its main photo */
+            photoUrl: string | null;
+            /** @description Null unless removed */
+            removal: components["schemas"]["AdminListingRemovalDto"] | null;
+        };
+        AdminListingListDto: {
+            /** @description Newest first */
+            items: components["schemas"]["AdminListingDto"][];
+            /** @description Pass it as `cursor` for the next page; null on the last */
+            nextCursor: string | null;
+        };
+        ListingModerationReasonDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+        };
+        /**
+         * @description REMOVED, or the status it went back to
+         * @enum {string}
+         */
+        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN" | "REMOVED";
+        ModeratedListingDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description REMOVED, or the status it went back to */
+            status: components["schemas"]["ListingStatus"];
         };
         ListingCopyDto: {
             /**
@@ -3388,6 +3694,35 @@ export interface components {
              */
             whatsapp: string;
         };
+        /** @enum {string} */
+        OrderTimelineStepKey: "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
+        /**
+         * @description `current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted
+         * @enum {string}
+         */
+        OrderTimelineStepState: "done" | "current" | "upcoming";
+        OrderTimelineStepDto: {
+            key: components["schemas"]["OrderTimelineStepKey"];
+            /** @description `current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted */
+            state: components["schemas"]["OrderTimelineStepState"];
+            /**
+             * Format: date-time
+             * @description When the step was reached; null while upcoming, or on an order older than its column
+             */
+            at: string | null;
+        };
+        /** @enum {string} */
+        OrderTimelineEndStatus: "CANCELLED" | "PAYMENT_EXPIRED";
+        OrderTimelineEndDto: {
+            status: components["schemas"]["OrderTimelineEndStatus"];
+            /** Format: date-time */
+            at: string | null;
+        };
+        OrderTimelineDto: {
+            /** @description Paid, accepted, ready, handed over; empty when the order ended unpaid */
+            steps: components["schemas"]["OrderTimelineStepDto"][];
+            end: components["schemas"]["OrderTimelineEndDto"] | null;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -3424,6 +3759,7 @@ export interface components {
              * @description When the shop checked the code (story 09-01); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            timeline: components["schemas"]["OrderTimelineDto"];
         };
         RestoredLineDto: {
             /** Format: uuid */
@@ -3662,6 +3998,8 @@ export interface components {
              * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            /** @description The order’s timeline, the same as the reader’s (story 09-02) */
+            timeline: components["schemas"]["OrderTimelineDto"];
             items: components["schemas"]["SellerParcelItemDto"][];
             buyer: components["schemas"]["SellerParcelBuyerDto"];
             money: components["schemas"]["SellerParcelMoneyDto"];
@@ -4268,6 +4606,11 @@ export interface components {
              * @description « Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one
              */
             mainUploadId?: string;
+            /**
+             * Format: uuid
+             * @description « Table des matières (si possible) » (story 11-05, owner decision 5): one more ready upload of the shop, not in `photoUploadIds`, stored as the copy's last photo, marked as its table of contents. Optional: a copy publishes without it, and it never stands for the photo `PHOTO_REQUIRED` asks. It counts among the 6 pictures (`VALIDATION_FAILED` `picturesWithCover` past 6). It is the main photo only if `mainUploadId` names it
+             */
+            tableOfContentsUploadId?: string;
             /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out */
             useEditionCover?: boolean;
             /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
@@ -4282,8 +4625,6 @@ export interface components {
             /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
             otherTitle?: components["schemas"]["OtherTitleDto"] | null;
         };
-        /** @enum {string} */
-        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
         SellerListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -4320,10 +4661,10 @@ export interface components {
             name: string;
         };
         /**
-         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »
+         * @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)
          * @enum {string}
          */
-        MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN";
+        MyListingState: "DRAFT" | "ONLINE" | "SOLD_OUT" | "WITHDRAWN" | "REMOVED";
         MyListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -4356,12 +4697,20 @@ export interface components {
             url: string;
             /** @description Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one */
             isMain: boolean;
+            /** @description « Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last */
+            tableOfContents: boolean;
+        };
+        ListingRemovalDto: {
+            /** @example Photos d’un autre exemplaire. */
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
         };
         MyListingDto: {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["ListingStatus"];
-            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré » */
+            /** @description DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED) */
             state: components["schemas"]["MyListingState"];
             condition: components["schemas"]["BookCondition"];
             /** @example 2500 */
@@ -4402,6 +4751,8 @@ export interface components {
             otherTitle: components["schemas"]["OtherTitleDto"] | null;
             /** @description « Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover */
             useEditionCover: boolean;
+            /** @description Why the owner removed it (story 10-04); null unless REMOVED */
+            removal: components["schemas"]["ListingRemovalDto"] | null;
         };
         MyListingsDto: {
             /** @description Every copy of the caller's shop, newest first, unpaged */
@@ -4721,6 +5072,8 @@ export interface components {
             photos: components["schemas"]["DraftPhotoDto"][];
             /** Format: uuid */
             mainUploadId: string | null;
+            /** @description « Table des matières » (story 11-05), apart from `photos`; null: none, or no longer available */
+            tableOfContents: components["schemas"]["DraftPhotoDto"] | null;
             useEditionCover: boolean;
             otherTitle: components["schemas"]["DraftOtherTitleDto"] | null;
             /** @description What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up */
@@ -4773,6 +5126,11 @@ export interface components {
              * @description One of the photos (else 400 MAIN_PHOTO_NOT_IN_PHOTOS); null: none chosen
              */
             mainUploadId?: string | null;
+            /**
+             * Format: uuid
+             * @description « Table des matières (si possible) » (story 11-05): one more ready upload, not among `photoUploadIds`, kept as the copy’s last photo; null drops it. A new copy’s only: a change keeps or drops the copy’s own (400 VALIDATION_FAILED otherwise)
+             */
+            tableOfContentsUploadId?: string | null;
             useEditionCover?: boolean;
             /** @description Replaces the draft’s; null: none */
             otherTitle?: components["schemas"]["DraftOtherTitleDto"] | null;
@@ -5007,7 +5365,7 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "settings";
+        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "settings" | "security";
         JournalActorDto: {
             /**
              * @description « Vous », « Système », a name, or « Compte supprimé »
@@ -6178,6 +6536,219 @@ export interface operations {
             };
         };
     };
+    SecondFactorController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorStatusDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SecondFactorController_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new secret, pending until its first code; replaces an unconfirmed one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorSetupDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_ENROLLED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: 5 setups in 15 minutes per account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SecondFactorController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Enrolled; this session holds the second factor; the recovery codes, shown once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorEnrolledDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_INVALID or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: an access token naming no session; renew it first */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_NOT_ENROLLED (no setup) or SECOND_FACTOR_ENROLLED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SecondFactorController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorVerifyDto"];
+            };
+        };
+        responses: {
+            /** @description This session holds the second factor for 12 hours */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorVerifiedDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_INVALID, or VALIDATION_FAILED (neither or both of code and recoveryCode) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: an access token naming no session; renew it first */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_NOT_ENROLLED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     ShelfController_list: {
         parameters: {
             query?: never;
@@ -6762,6 +7333,56 @@ export interface operations {
     };
     SellerRequestsController_list: {
         parameters: {
+            query?: {
+                /** @description popular: every open request; mine-shelves: the green dot; school; answered: « Mes réponses » */
+                tab?: "popular" | "mine-shelves" | "school" | "answered";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open requests of the shop’s city in the tab (story 11-05), most wanted first, with the four tabs’ counts; never the reader. Opening it is the shop’s visit: the navigation’s count starts again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerRequestsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown tab */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_count: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -6769,13 +7390,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The open requests of the shop’s city: title, city and date, never the reader */
+            /** @description « Demandes » in the navigation (story 11-05): new open requests of the city since the shop’s last visit, not answered */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SellerRequestsDto"];
+                    "application/json": components["schemas"]["SellerRequestsCountDto"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -6822,7 +7443,7 @@ export interface operations {
                     "application/json": components["schemas"]["RequestAnswerDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field */
+            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6849,7 +7470,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days */
+            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6867,7 +7488,72 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
             /** @description RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Signaler » (story 11-05): the owner reads it in the journal; the request stays (only the owner hides one). Reported twice: one line */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -6948,8 +7634,8 @@ export interface operations {
                     "application/json": components["schemas"]["IdeaListDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6957,8 +7643,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6985,8 +7671,8 @@ export interface operations {
                     "application/json": components["schemas"]["IdeaUnreadCountDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6994,8 +7680,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7023,16 +7709,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7086,8 +7763,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7095,8 +7772,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7139,16 +7816,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7210,16 +7878,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7239,6 +7898,167 @@ export interface operations {
             };
             /** @description SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_list: {
+        parameters: {
+            query?: {
+                /** @description A part of the title, the author or the shop’s name, without case or accents; empty: the newest */
+                q?: string;
+                /** @description One shop’s copies only */
+                shop?: string;
+                /** @description online: published copies; removed: copies the owner removed */
+                status?: "online" | "removed";
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminListingListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_CURSOR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description REMOVED (or already): out of every public read, its seller’s writes refused, its stock and holds untouched */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminListingsController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Back to the status it had when removed (or unchanged when not removed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModeratedListingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10861,16 +11681,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10908,16 +11719,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11078,7 +11880,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts */
+            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts. LISTING_REMOVED: the owner removed the copy (story 10-04) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11253,7 +12055,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto) */
+            /** @description DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto). LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11332,7 +12134,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update */
+            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11445,8 +12247,8 @@ export interface operations {
                     "application/json": components["schemas"]["RolePingDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11454,8 +12256,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11493,8 +12295,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11502,8 +12304,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11533,16 +12335,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShopApplicationDetailDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11588,15 +12381,6 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED: a note too long or with a hidden character */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11666,15 +12450,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
             /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
             403: {
                 headers: {
@@ -11730,15 +12505,6 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED: no note, or not 10 to 500 characters */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11809,15 +12575,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
             /** @description OWN_APPLICATION: the admin’s own application, another admin decides it */
             403: {
                 headers: {
@@ -11864,8 +12621,8 @@ export interface operations {
                     "application/json": components["schemas"]["CallbackRequestListDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11873,8 +12630,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11902,16 +12659,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11957,8 +12705,8 @@ export interface operations {
                     "application/json": components["schemas"]["TranslationOverviewDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11966,8 +12714,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11999,8 +12747,8 @@ export interface operations {
                     "application/json": components["schemas"]["TranslationOverviewDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12008,8 +12756,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12043,15 +12791,6 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED: no reason, or not 3 to 500 characters */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12112,8 +12851,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description FORBIDDEN: not an admin */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12121,8 +12860,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN: not an admin */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12149,8 +12888,8 @@ export interface operations {
                     "application/json": components["schemas"]["FactsReportListDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12158,8 +12897,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
-            403: {
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12200,16 +12939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -12269,16 +12999,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN */
+            /** @description SECOND_FACTOR_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;

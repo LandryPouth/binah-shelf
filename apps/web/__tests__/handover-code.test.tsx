@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -17,7 +18,7 @@ const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages"
 
 /** Aïcha's order BNH-1212-0001 at Page 237, ready for pickup. */
 function order(over: Partial<Order> = {}): Order {
-  return {
+  const merged: Omit<Order, "timeline"> & Partial<Pick<Order, "timeline">> = {
     ref: "BNH-1212-0001",
     status: "READY_FOR_HANDOVER",
     mode: "CUSTOMER_PICKUP",
@@ -38,6 +39,7 @@ function order(over: Partial<Order> = {}): Order {
     handedOverAt: null,
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 function renderOrder(value: Order, locale: "fr" | "en" = "fr") {

@@ -1,6 +1,6 @@
 import type { ApiClient, JournalKind, JournalPage } from "@binah/openapi-client";
 import { AUDIT_KIND_NAMES, type AuditKind } from "@binah/shared";
-import { fetchWithSession } from "./session-client";
+import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /** The owner's « Journal » (story 10-02): who did what, when, why, before and after. */
 export type JournalFilter = "all" | AuditKind;
@@ -10,14 +10,17 @@ export function journalFilter(kind: string | null | undefined): JournalFilter {
   return (AUDIT_KIND_NAMES as readonly string[]).includes(kind ?? "") ? (kind as AuditKind) : "all";
 }
 
-export type JournalRead = { kind: "signedOut" } | { kind: "forbidden" } | { kind: "ready"; page: JournalPage };
+export type JournalRead = { kind: "refused" } | { kind: "ready"; page: JournalPage };
 
-/** The first page, from `@Roles('ADMIN')` with the visitor's cookies (server side). */
+/**
+ * The first page, from `@Roles('ADMIN')` with the visitor's cookies (server side). Refused (404 to anyone
+ * but an admin, signed out included; 403 without the second factor, story 10-07): the layout's gate shows
+ * the 404 or the code screen, so a refusal is an answer, not an error.
+ */
 export async function getJournal(client: ApiClient, filter: JournalFilter): Promise<JournalRead> {
   const query = filter === "all" ? {} : { kind: filter as JournalKind };
   const { data, response } = await client.GET("/v1/admin/journal", { params: { query }, cache: "no-store" });
-  if (response.status === 401) return { kind: "signedOut" };
-  if (response.status === 403) return { kind: "forbidden" };
+  if (ADMIN_REFUSALS.has(response.status)) return { kind: "refused" };
   if (!data) throw new Error(`GET /v1/admin/journal failed with status ${response.status}`);
   return { kind: "ready", page: data };
 }
@@ -30,7 +33,8 @@ export async function getOlderJournal(filter: JournalFilter, cursor: string, sen
   if (filter !== "all") params.set("kind", filter);
   try {
     const res = await fetchWithSession(`/api/v1/admin/journal?${params}`, { credentials: "same-origin", cache: "no-store" }, send);
-    if (res.status === 401) return { ok: false, error: "signedOut" };
+    // The gate refused (session gone, not an admin, or the second factor's 12 hours over): a refresh brings it back.
+    if (await refusedByAdminGate(res)) return { ok: false, error: "signedOut" };
     if (!res.ok) return { ok: false, error: "failed" };
     return { ok: true, page: (await res.json()) as JournalPage };
   } catch {

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -35,7 +36,7 @@ const BUYER_PHONE = "+237690123434";
 
 /** Aïcha's accepted delivery order BNH-1212-0001 at Page 237 (criterion 5). */
 function order(over: Partial<Order> = {}): Order {
-  return {
+  const merged: Omit<Order, "timeline"> & Partial<Pick<Order, "timeline">> = {
     ref: "BNH-1212-0001",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
@@ -70,11 +71,12 @@ function order(over: Partial<Order> = {}): Order {
     handedOverAt: null,
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 /** Page 237's parcel of Mireille's order, accepted. */
 function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
-  return {
+  const merged: Omit<SellerParcel, "timeline"> & Partial<Pick<SellerParcel, "timeline">> = {
     ref: "BNH-1212-0002",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
@@ -94,6 +96,7 @@ function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
     money: { booksXaf: 3500, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 350, payoutXaf: 5150 },
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 /** The `href` of a wa.me link, split into its number and its decoded text. */

@@ -41,13 +41,18 @@ dans le dossier technique.
 
 | # | Règle | Source |
 |---|---|---|
-| A1 | **Commission 10 %** du montant net des livres, **jamais sur la livraison**. Taux réglable dans l'admin. | décision 12 (27/11/2026) |
-| A2 | Le taux et les règles sont **copiés sur la commande au paiement** ; un changement de taux ne recalcule jamais une commande passée. | §3.4 |
-| A3 | Pas d'abonnement vendeur, pas de frais acheteur au MVP. | décision 12, §3.1 |
+| A1 | **Commission 10 %** du montant net des livres, **jamais sur la livraison**. Amendée par le propriétaire (14/12/2026, epic 08) : les frais MMGate s'y ajoutent en un **taux global** (commission + frais du prestataire) appliqué au prix des livres ; taux, frais et **répartition client / boutique** sont réglables dans l'admin (story 08-03, qui remplace 10-06). | décision 12 (27/11/2026) ; propriétaire, 14/12/2026 |
+| A2 | Le taux et les règles sont **copiés sur la commande** ; un changement de taux ne recalcule jamais une commande passée. Depuis l'epic 08, la copie se fait **à la création de la commande** (le client voit et paie les frais de service), plus au paiement. | §3.4 ; story 08-03 |
+| A3 | Pas d'abonnement vendeur. ~~Pas de frais acheteur au MVP.~~ Amendée par le propriétaire (14/12/2026) : **au lancement, le client paie tout le taux global** (commission + frais MMGate), en une ligne « Frais de service » visible avant de payer ; la part de la boutique est réglable plus tard sans changer de code. | décision 12, §3.1 ; propriétaire, 14/12/2026 |
 | A4 | Le client paie sur la plateforme ; le paiement n'est confirmé **que par un retour vérifié du prestataire** (webhook signé, idempotent), jamais par le navigateur. | décision 7, §9.6 |
 | A5 | Tout mouvement d'argent est une **écriture de ledger** avec origine et contrepartie ; aucun solde n'est modifié à la main. | §2.1, §9.5 |
 | A6 | Une commande ne devient **éligible au reversement qu'après confirmation de remise**. Commande non payée ou non remise = pas de commission définitive. | §3.4, §19.4 |
 | A7 | Changer les coordonnées de reversement passe par une vérification renforcée, une notification et un délai de protection. | §11 |
+| A8 | **Séquestre à nous** (MMGate n'en a pas) : l'argent d'une commande payée est *retenu* ; il est **libéré 24 h après la saisie du code de remise** (ou la confirmation à la main 09-03), jamais pendant un litige ouvert. Sans remise, **jamais de libération automatique** : alerte au propriétaire à 14 jours, puis remboursement. | propriétaire, 14/12/2026 (epic 08) |
+| A9 | **Versements** : un par boutique et par jour, à **10 h**, minimum **500 F** ; le nom du titulaire du numéro est vérifié avant le premier versement. | propriétaire, 14/12/2026 |
+| A10 | **Confiance à la boutique** : un client peut l'activer pour une boutique après 3 commandes remises chez elle sans litige perdu par la boutique, jamais pour une boutique approuvée depuis moins de 2 mois ; l'argent est alors libéré dès la remise du code et versé au lot de 10 h suivant. Coupée par le client à tout moment, suspendue pendant un litige ouvert avec la boutique, perdue si un litige est tranché contre elle. Interrupteur admin : Off / Partenaires / Toutes. | propriétaire, 14/12/2026 (story 08-08) |
+| A11 | **Dette de la boutique** : un remboursement dû alors que l'argent est déjà libéré devient un solde négatif « à rembourser », déduit des versements suivants ; le client est remboursé quand la dette est couverte ; si la boutique ne vend plus, l'admin tranche. | propriétaire, 14/12/2026 |
+| A12 | **Remboursement partiel** au MVP : un ou plusieurs livres d'une commande (ex. 1 livre abîmé sur 3), avec leur part des frais de service. Le système de retours complet est l'epic 17. | propriétaire, 14/12/2026 |
 
 ## Remise
 
@@ -56,12 +61,15 @@ dans le dossier technique.
 | R1 | Deux modes : livraison par la boutique elle-même, ou retrait à la boutique. Le prix de livraison est fixé par la boutique pour chaque quartier, à l'avance ; pas de prix inventé. | décision du propriétaire, 12/12/2026 (remplace la décision 9, §7.3) |
 | R2 | **Code de réception à 4 chiffres**, généré par le système, donné par le client à la remise, saisi par le vendeur ou le livreur. Le vendeur ne le voit jamais avant. | décision 8, §8.2, §7.4 |
 | R3 | Le code prouve une confirmation enregistrée, pas l'état du colis ; un litige reste possible après. | §8.3, §8.4 |
+| R4 | **Raisons de remboursement : liste fermée.** Valables : pas reçu (sans code de remise), code saisi sans avoir eu les livres, mauvais livre ou mauvaise édition, état pire que décrit, abîmé ou pages manquantes, livre manquant. **Jamais** : changement d'avis, déjà lu, trouvé moins cher. Preuve proportionnée : rien pour « pas reçu » (le code fait foi) ni pour « livre manquant » ; une photo de la couverture ou de la page ISBN pour « mauvais livre » ; une à trois photos du défaut pour l'état. Fenêtre : 24 h après la remise (alignée sur la libération du séquestre). La boutique répond d'abord ; l'admin tranche en dernier recours. | propriétaire, 14/12/2026 ; stories 09-04, 09-05 |
 
 ## Administration
 
 | # | Règle | Source |
 |---|---|---|
 | D1 | Toute opération sensible (validation vendeur, suspension, déblocage de reversement, remboursement manuel, coordonnées sensibles) est **journalisée** : qui, quand, motif, ancienne et nouvelle valeur. | §12 |
+| D2 | Le guichet (`/admin` et l'API réservée à l'admin) répond **404**, comme une page inconnue, à quiconque n'est pas un ADMIN à l'adresse confirmée, déconnecté compris. | Propriétaire, 14/12/2026 (story 10-07) |
+| D3 | Un ADMIN ouvre le guichet après une **double vérification** (code TOTP d'une application, ou un des 10 codes de secours à usage unique), valable **12 h** sur sa session seulement ; 5 codes faux en 15 min bloquent 15 min, et le 3ᵉ blocage en 24 h bloque 24 h ; chaque essai est journalisé, jamais le code. | Propriétaire, 14/12/2026 (story 10-07) |
 
 ## Hors MVP
 

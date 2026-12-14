@@ -83,7 +83,9 @@ Business rules every story must respect:
   book card is one book.
 - Stock never goes negative, even under concurrency; checkout reserves for 15 min.
 - Commission: a configurable rate (10 % at launch) on books only, never on
-  delivery; the rate is copied onto the order at payment and never recomputed.
+  delivery; with MMGate's fees it forms one global rate, paid by the reader at
+  launch as « Frais de service » (owner, 14/12/2026); the rates are copied onto
+  the order and never recomputed.
 - Payment is confirmed only by a verified provider callback, never by the client.
 - Delivery is confirmed by a 4-digit code the buyer gives at handover; the seller
   never sees it before.

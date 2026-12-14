@@ -54,12 +54,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the guichet's tabs (story 10-01)", () => {
-  it("lists À traiter, Boutiques, Idées with its unread count, Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
+  it("lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
     showNav(2);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/translation", "/admin/journal"]);
-    expect(tabs[2]).toHaveAccessibleName("Idées (2 idées à lire)");
-    expect(tabs[2]).toHaveAttribute("aria-current", "page");
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/translation", "/admin/journal"]);
+    expect(tabs[3]).toHaveAccessibleName("Idées (2 idées à lire)");
+    expect(tabs[3]).toHaveAttribute("aria-current", "page");
     expect(tabs.filter((tab) => tab.getAttribute("aria-current"))).toHaveLength(1);
   });
 
@@ -134,12 +134,12 @@ describe("/admin/ideas (story 10-01)", () => {
     expect(screen.getByText("Tout est lu.")).toBeInTheDocument();
   });
 
-  it("signed out refreshes the session; a reader or a seller (403) gets nothing", async () => {
-    answer.status = 401;
+  it("refused by the guichet's gate (404, 403, 401): nothing, the layout shows the 404 or the code screen (story 10-07)", async () => {
     answer.data = undefined;
-    expect(await IdeasPage()).not.toBeNull();
+    for (const status of [404, 403, 401]) {
+      answer.status = status;
+      expect(await IdeasPage()).toBeNull();
+    }
     expect(SessionRefresh).not.toHaveBeenCalled();
-    answer.status = 403;
-    expect(await IdeasPage()).toBeNull();
   });
 });

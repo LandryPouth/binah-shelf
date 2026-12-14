@@ -122,8 +122,10 @@
       "removeCancel": "Keep",
       "removeConfirm": "Remove",
       "removed": "Cover removed.",
-      "removeFailed": "The cover could not be removed. Try again."
-    }
+      "removeFailed": "The cover could not be removed. Try again.",
+      "secondFactor": "Open the desk (/admin) to enter your code, then try again."
+    },
+    "tableOfContentsAlt": "Table of contents of “{title}”"
   },
   "nav": {
     "main": "Main",
@@ -186,10 +188,6 @@
         "title": "This space is for booksellers.",
         "description": "Your account is a reader account. The seller space opens once a bookseller’s shop is approved by the Binah Shelf team.",
         "soon": "Opening a shop online is coming soon."
-      },
-      "admin": {
-        "title": "This space is for the Binah Shelf team.",
-        "description": "Your account has no access to it. If you are on the team, ask the Binah Shelf technical team to open it for you."
       }
     },
     "error": {
@@ -796,7 +794,9 @@
       "settings": "Settings"
     },
     "ordersCount": "{count, plural, one {# order to handle} other {# orders to handle}}",
-    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}"
+    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}",
+    "requestsCount": "{count, plural, one {# new request} other {# new requests}}",
+    "requestsCountShort": ", {count, plural, one {# new} other {# new}}"
   },
   "orders": {
     "eyebrow": "Order",
@@ -860,17 +860,6 @@
       "READY_FOR_HANDOVER_DELIVERY": "Ready · delivery",
       "READY_FOR_HANDOVER_PICKUP": "Ready · to collect",
       "HANDED_OVER": "Handed over"
-    },
-    "history": {
-      "title": "Tracking",
-      "created": "Order placed",
-      "PENDING_PAYMENT": "Order placed",
-      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf",
-      "CANCELLED": "Order cancelled",
-      "PAID": "Payment received",
-      "ACCEPTED": "Accepted by the shop",
-      "READY_FOR_HANDOVER": "Ready",
-      "HANDED_OVER": "Handed over · code checked"
     },
     "cancel": {
       "action": "Cancel the order",
@@ -948,6 +937,27 @@
       }
     }
   },
+  "orderTimeline": {
+    "title": "Where the order stands",
+    "states": {
+      "done": "step done",
+      "current": "current step",
+      "upcoming": "step to come"
+    },
+    "steps": {
+      "PAID": "Paid",
+      "ACCEPTED": "Accepted",
+      "READY_FOR_HANDOVER": {
+        "SELLER_DELIVERY": "Ready to be delivered",
+        "CUSTOMER_PICKUP": "Ready for pickup"
+      },
+      "HANDED_OVER": "Handed over"
+    },
+    "ends": {
+      "CANCELLED": "Order cancelled",
+      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf"
+    }
+  },
   "orderContact": {
     "readerButton": "Message {shop} on WhatsApp",
     "readerHintDelivery": "Agree on where and when to deliver.",
@@ -975,6 +985,7 @@
     "home": "Binah Shelf, home",
     "todo": "To handle",
     "shops": "Bookshops",
+    "catalogue": "Catalogue",
     "menu": "Desk, sections",
     "translation": "Translation",
     "mobile": "Desk, mobile navigation",
@@ -1173,6 +1184,14 @@
       "addOwn": "Add photos of your copy",
       "add": "Add a photo",
       "full": "{max} photos at most, cover included."
+    },
+    "tableOfContents": {
+      "label": "Table of contents (if possible)",
+      "hint": "Helps readers see what the book covers.",
+      "add": "Add the table of contents",
+      "remove": "Remove the table of contents",
+      "ready": "Table of contents ✓",
+      "full": "6 photos already: remove one to add the table of contents."
     }
   },
   "phoneCode": {
@@ -1668,7 +1687,8 @@
       "DRAFT": "Draft",
       "ONLINE": "Online",
       "SOLD_OUT": "Sold out",
-      "WITHDRAWN": "Withdrawn"
+      "WITHDRAWN": "Withdrawn",
+      "REMOVED": "Removed by Binah Shelf"
     },
     "stockNamed": "{count, plural, =0 {no copy} one {# copy} other {# copies}} in stock",
     "conditionNamed": "Condition: {condition}",
@@ -1727,6 +1747,16 @@
         "description": "It may have been deleted.",
         "action": "Back to my books"
       }
+    },
+    "removed": {
+      "label": "Removed by Binah Shelf",
+      "title": "Binah Shelf took “{title}” off sale.",
+      "reason": "Reason: {reason}",
+      "since": "Removed on {date}",
+      "after": "It no longer shows on Binah Shelf and can no longer be changed. Orders already paid are still to be prepared. To find out more or to have it put back on sale, contact us.",
+      "action": "Contact us",
+      "back": "Back to my books",
+      "openNamed": "“{title}”, removed by Binah Shelf: see why"
     },
     "drafts": {
       "title": "To finish",
@@ -1967,6 +1997,12 @@
       "description": "The connection is gone or the save failed: if you leave the studio now, what you just typed will be lost.",
       "cancel": "Stay",
       "confirm": "Leave anyway"
+    },
+    "removed": {
+      "label": "Removed by Binah Shelf",
+      "title": "Binah Shelf took this book off sale",
+      "description": "It can no longer be changed. To find out more or to have it put back on sale, contact us.",
+      "action": "Back to my books"
     }
   },
   "sellerSettings": {
@@ -2476,6 +2512,66 @@
       }
     }
   },
+  "adminCatalogue": {
+    "metaTitle": "Catalogue · Desk",
+    "eyebrow": "Moderation",
+    "title": "Catalogue",
+    "lead": "Remove a copy that misleads readers: it leaves the book page at once, its shop stays online and the bookseller sees why.",
+    "search": "Search a copy",
+    "searchPlaceholder": "Title, author or shop",
+    "filters": "Copies",
+    "online": "Online",
+    "removedChip": "Removed",
+    "loading": "Loading the copies…",
+    "more": "Show more",
+    "failed": {
+      "label": "Catalogue unavailable",
+      "title": "The copies could not be read.",
+      "description": "Check the connection, then try again.",
+      "retry": "Try again"
+    },
+    "empty": {
+      "label": "No copy",
+      "title": "No copy matches.",
+      "description": "Try another title, an author or a shop’s name."
+    },
+    "none": {
+      "label": "No copy",
+      "title": "No copy here yet.",
+      "description": "Copies online and those you remove will show here."
+    },
+    "row": {
+      "byline": "{title} · {author}",
+      "facts": "{shop} · {condition} · {price}",
+      "removedOn": "Removed on {date}: {reason}",
+      "see": "See on the book page",
+      "seeNamed": "See “{title}” at {shop} on the book page (new tab)",
+      "remove": "Remove",
+      "restore": "Restore",
+      "removeNamed": "Remove “{title}” from {shop}",
+      "restoreNamed": "Restore “{title}” from {shop}",
+      "noPhoto": "No photo"
+    },
+    "removeAsk": {
+      "title": "Remove “{title}”?",
+      "description": "The copy from {shop} leaves the search, the book page and the storefront. Its stock and payments in progress stay; the bookseller reads the reason below in “My books”."
+    },
+    "restoreAsk": {
+      "title": "Restore “{title}”?",
+      "description": "The copy from {shop} goes back to the state it had before its removal."
+    },
+    "reason": "Reason",
+    "reasonHint": "{min} to {max} characters. The bookseller reads it as written.",
+    "reasonShort": "Write at least {min} characters.",
+    "cancel": "Cancel",
+    "removedToast": "“{title}” is off sale.",
+    "restoredToast": "“{title}” is restored.",
+    "errors": {
+      "notFound": "This copy no longer exists: the list is reloaded.",
+      "signedOut": "Your session has expired. Sign in again.",
+      "failed": "The change did not go through. Try again."
+    }
+  },
   "onboarding": {
     "title": "Open my bookshop",
     "entry": "Open my bookshop on Binah Shelf",
@@ -2625,17 +2721,6 @@
       "pickup": "pickup",
       "delivery": "delivery"
     },
-    "progress": "Progress",
-    "steps": {
-      "paid": "Paid",
-      "accepted": "Accepted",
-      "prepare": "To prepare",
-      "handover": "Handover · code"
-    },
-    "stepState": {
-      "now": "now",
-      "next": "next"
-    },
     "gather": {
       "title": "Gather the books",
       "hint": "Tick each book once you have it in hand. {picked} of {total}.",
@@ -2729,6 +2814,7 @@
     "CHECK_NOT_APPLICABLE": "This check does not apply to this kind of shop.",
     "CODE_DEAD": "This code no longer works: ask for a new one.",
     "CODE_INVALID": "This code does not match. {attemptsLeft, plural, =0 {No tries left: ask for a new code.} one {# try left.} other {# tries left.}}",
+    "CONDITION_NOT_ACCEPTED": "The reader does not accept this condition: pick the condition of a copy they accept.",
     "CONFIRM_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
@@ -2760,6 +2846,7 @@
     "LAST_COPY_TAKEN": "This book was just reserved.",
     "LISTING_NOT_DELETABLE": "This book has been online already: take it off sale rather than delete it.",
     "LISTING_NOT_FOUND": "This copy cannot be found.",
+    "LISTING_REMOVED": "Binah Shelf took this book off sale: it can no longer be changed. Contact us to find out more.",
     "MAIN_PHOTO_NOT_IN_PHOTOS": "The main photo must be one of the book’s photos.",
     "METHOD_NOT_ALLOWED": "This method is not allowed.",
     "NOT_FOUND": "Not found.",
@@ -2838,9 +2925,13 @@
     "DRAFT_INCOMPLETE": "This draft is not complete: see what is missing.",
     "DRAFT_LIMIT": "You already have 100 open drafts: publish or delete some before starting another.",
     "DRAFT_NOT_FOUND": "This draft cannot be found in your shop.",
-    "LISTING_RESERVED": "This book is reserved: you can change its edition once the reservation ends.",
     "IDEA_NOT_FOUND": "This idea cannot be found.",
-    "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept."
+    "LISTING_RESERVED": "This book is reserved: you can change its edition once the reservation ends.",
+    "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept.",
+    "SECOND_FACTOR_ENROLLED": "An authenticator app is already set up on this account.",
+    "SECOND_FACTOR_INVALID": "Wrong code: check your phone’s clock.",
+    "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
+    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -2941,7 +3032,8 @@
     "removeDescription": "This title will no longer be searched or shown, and nobody can create it again.",
     "cancel": "Cancel",
     "removed": "Title removed.",
-    "failed": "The title could not be removed. Try again."
+    "failed": "The title could not be removed. Try again.",
+    "secondFactor": "Open the desk (/admin) to enter your code, then try again."
   },
   "isbnFirst": {
     "hint": "On the back of the book, above the barcode.",
@@ -3064,7 +3156,9 @@
         "title": "Sign in to follow your requests.",
         "description": "Your requests and the shops’ answers show here once you’re signed in.",
         "action": "Sign in"
-      }
+      },
+      "answer": "{shop} · {condition} · {price} · {availability}",
+      "overBudget": "Above your budget"
     },
     "list": {
       "tabsLabel": "Filter the requests",
@@ -3115,16 +3209,14 @@
   },
   "sellerRequests": {
     "metaTitle": "Readers’ requests",
-    "eyebrow": "Wanted · {city}",
-    "eyebrowNoCity": "Wanted",
+    "eyebrow": "Wanted · {city} · this week",
     "title": "What readers couldn’t find.",
-    "intro": "Answer “I have it” with a price: the reader sees your answer in “My requests”.",
+    "intro": "Answer “I have it”: the price, the condition and when the book is there. Readers see your answer in “My requests”.",
     "listLabel": "Open requests",
     "asked": "Asked on {date}",
     "have": "I have it",
     "price": "Your price",
     "currency": "FCFA",
-    "send": "Send",
     "sending": "Sending…",
     "cancel": "Cancel",
     "answered": "You answered",
@@ -3133,8 +3225,22 @@
     "priceInvalid": "A price between {min} and {max}.",
     "empty": {
       "label": "Requests",
-      "title": "No open request in your city.",
-      "description": "When a reader looks for a book nobody has, their request shows here."
+      "popular": {
+        "title": "No open request in your city.",
+        "description": "When a reader looks for a book nowhere to be found, the request shows here."
+      },
+      "mine-shelves": {
+        "title": "No request for a book you have had.",
+        "description": "Requests for books already published in your shop show here."
+      },
+      "school": {
+        "title": "No school request right now.",
+        "description": "Textbooks and set books asked for in your city show here."
+      },
+      "answered": {
+        "title": "You have answered no open request.",
+        "description": "Your answers to requests still open show here."
+      }
     },
     "forbidden": {
       "label": "Requests",
@@ -3146,7 +3252,43 @@
       "title": "Your shop is not approved yet.",
       "description": "Readers’ requests show here as soon as your shop is live.",
       "action": "See my application"
-    }
+    },
+    "tabs": {
+      "label": "Requests",
+      "popular": "Most wanted",
+      "mine-shelves": "On my shelves · {count}",
+      "school": "School · {count}",
+      "answered": "My answers · {count}"
+    },
+    "readers": "{count, plural, one {reader} other {readers}}",
+    "hadIt": "You have had it on your shelves",
+    "school": "School",
+    "budget": "Budget · {price}",
+    "anyBudget": "Any budget",
+    "condition": "Condition of your copy",
+    "availability": "Available",
+    "availabilityOptions": {
+      "IN_SHOP": "In the shop, right away",
+      "ORDER_7_DAYS": "On order, within 7 days",
+      "ORDER_15_DAYS": "On order, within 15 days"
+    },
+    "availabilities": {
+      "IN_SHOP": "In the shop",
+      "ORDER_7_DAYS": "On order, within 7 days",
+      "ORDER_15_DAYS": "On order, within 15 days"
+    },
+    "sendTo": "Send to {count, plural, one {the reader} other {the # readers}}",
+    "formLabel": "Answer “{title}”",
+    "whichBook": "Which one is it? (optional)",
+    "bookChoice": "{title} · {author}",
+    "putOnSale": "Put on sale",
+    "report": "Report",
+    "reportConfirm": {
+      "title": "Report “{title}”?",
+      "description": "The team reads it in its journal. The request stays visible unless the team removes it."
+    },
+    "reportDone": "Reported",
+    "reported": "Thank you: the request is reported to the team."
   },
   "devWhatsapp": {
     "label": "Development",
@@ -3332,6 +3474,51 @@
       "description": "Ideas sent from the Help page arrive here."
     }
   },
+  "secondFactor": {
+    "eyebrow": "Desk · two-step verification",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "copyFailed": "Copying failed: select the text.",
+    "code": {
+      "title": "Code from your app",
+      "lead": "Open your authenticator app and type the 6 digits for Binah Shelf.",
+      "label": "6-digit code",
+      "useRecovery": "Use a recovery code"
+    },
+    "recovery": {
+      "title": "Recovery code",
+      "lead": "Type one of your 10 recovery codes. Each one works once.",
+      "label": "Recovery code",
+      "submit": "Confirm",
+      "useApp": "Use the app"
+    },
+    "setup": {
+      "loading": "Preparing…",
+      "title": "Protect the desk",
+      "lead": "Scan this QR code with an authenticator app (Google Authenticator, Aegis, 1Password…). Each time this page opens it gives a new QR code, which replaces the previous one.",
+      "qr": "QR code to scan with your authenticator app",
+      "secretLabel": "Or type this key into the app:",
+      "confirm": "Then type the 6-digit code it shows."
+    },
+    "codes": {
+      "title": "Your 10 recovery codes",
+      "lead": "Write them down: each one works once, if you no longer have your phone. They will not be shown again.",
+      "list": "Recovery codes",
+      "done": "I have written down my codes"
+    },
+    "left": {
+      "title": "{count, plural, =0 {You have no recovery codes left} one {You have # recovery code left} other {You have # recovery codes left}}",
+      "lead": "That code will not work again.",
+      "few": "Only a few are left: ask the technical team to reset two-step verification for new ones.",
+      "continue": "Continue"
+    },
+    "errors": {
+      "invalid": "Wrong code: check your phone’s clock.",
+      "rateLimited": "Too many attempts: verification is blocked for a while. Try again later.",
+      "gone": "The page has changed: reload it.",
+      "failed": "The service is not answering. Try again in a moment."
+    }
+  },
   "notificationPrefs": {
     "title": "What we send you",
     "summary": "{count, plural, =0 {No alerts on} one {# alert on out of {total}} other {# alerts on out of {total}}}",
@@ -3413,7 +3600,8 @@
       "callbacks": "Callbacks",
       "orders": "Orders",
       "moderation": "Moderation",
-      "settings": "Settings"
+      "settings": "Settings",
+      "security": "Security"
     },
     "kinds": {
       "shops": "Shop",
@@ -3421,6 +3609,7 @@
       "moderation": "Moderation",
       "orders": "Order",
       "settings": "Setting",
+      "security": "Security",
       "other": "Other"
     },
     "actions": {
@@ -3436,12 +3625,13 @@
       "SHOP_SUSPENDED": "Shop suspended",
       "SHOP_REINSTATED": "Shop reinstated",
       "LISTING_REMOVED": "Copy withdrawn",
-      "LISTING_RESTORED": "Copy back online",
+      "LISTING_RESTORED": "Copy restored",
       "REPORT_DISMISSED": "Report dismissed",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "ORDER_HANDED_OVER": "Parcel handed over",
       "REQUEST_HIDDEN": "Request hidden",
+      "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
       "ISBN_FACTS_REPORT_DISMISSED": "Book sheet reports dismissed",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
@@ -3450,7 +3640,12 @@
       "REFERENCE_CORRECTED": "Reference corrected",
       "REFERENCE_MERGED": "Reference merged",
       "REFERENCE_REFUSED": "Reference refused",
-      "SHOP_PROFILE_CHANGE_REFUSED": "Shop page change refused"
+      "SHOP_PROFILE_CHANGE_REFUSED": "Shop page change refused",
+      "SECOND_FACTOR_ENROLLED": "Second factor turned on",
+      "SECOND_FACTOR_VERIFIED": "Verification code given",
+      "SECOND_FACTOR_FAILED": "Wrong verification code",
+      "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
+      "SECOND_FACTOR_RESET": "Second factor reset"
     },
     "actors": {
       "you": "You",

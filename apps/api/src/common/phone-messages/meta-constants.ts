@@ -26,4 +26,21 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
   shelf_price_drop: 'WHATSAPP_TEMPLATE_SHELF_PRICE_DROP',
   /** Story 11-06: « {title} est de retour en stock chez {shop} : {price}. » */
   shelf_back_in_stock: 'WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK',
+  /**
+   * Story 09-02, parameters in this order: shop, ref, link. Text for Meta (Utility, fr; en alike):
+   * « {{1}} a accepté votre commande {{2}}. Suivez-la ici : {{3}} »
+   */
+  order_accepted: 'WHATSAPP_TEMPLATE_ORDER_ACCEPTED',
+  /**
+   * Story 09-02, parameters in this order: shop, ref, ready words (« prête à être livrée » / « prête
+   * au retrait »), link. Never the code. Text for Meta: « Votre commande {{2}} chez {{1}} est {{3}}.
+   * Votre code de remise est dans l'application : {{4}} »
+   */
+  order_ready: 'WHATSAPP_TEMPLATE_ORDER_READY',
+  /**
+   * Story 09-02, parameters in this order: shop, ref, link. Text for Meta: « Votre commande {{2}}
+   * chez {{1}} vous a été remise. Le détail de la commande : {{3}} » (no promise of a dispute flow
+   * before 09-04 lands).
+   */
+  order_handed_over: 'WHATSAPP_TEMPLATE_ORDER_HANDED_OVER',
 } as const;

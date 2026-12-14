@@ -40,15 +40,20 @@ export function pictureCount(photos: number, cover: CoverCount): number {
  * `photoUploadIds`, rule `picturesWithCover`), and at least one to publish (400 `PHOTO_REQUIRED`).
  * Story 15-08: a kept cover counts toward the minimum only when FOUND, and toward the maximum
  * whatever its state (FOUND or KEPT), so the copy never goes past 6 when the cover arrives. A draft may have none.
+ * Story 11-05: its table-of-contents photo (`tableOfContents`) counts toward the 6 too, never as
+ * the one a public copy needs.
  * `before`, the copy's pictures before the write (`pictureCount`): past `PHOTOS_MAX` is refused only
  * when the total grows (review P3), so a copy that reached 7 because its kept cover was found after
  * its 6 photos is never stuck: it can still be edited, published and lose a photo.
  */
-export function checkPictures(publish: boolean, photos: number, cover: CoverCount, before = 0): void {
-  const total = pictureCount(photos, cover);
+export function checkPictures(publish: boolean, photos: number, cover: CoverCount, before = 0, tableOfContents = 0): void {
+  const total = pictureCount(photos, cover) + tableOfContents;
   if (total > PHOTOS_MAX && total > before) throw picturesTooMany();
   if (publish && photos + (cover === 'FOUND' ? 1 : 0) === 0) throw photoRequired();
 }
+
+/** What a copy's photo shows (story 11-05): `ListingPhoto.kind`. */
+export const TABLE_OF_CONTENTS = 'TABLE_OF_CONTENTS';
 
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
@@ -71,9 +76,14 @@ export function mainChoice(uploadIds: readonly string[], chosen: string | null |
   return chosen;
 }
 
-/** The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position; none: null. */
-export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null): string | null {
-  return (mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId))?.url ?? photos[0]?.url ?? null;
+/**
+ * The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position;
+ * none: null. The table of contents `tableOfContents` (story 11-05) is never the fallback: it is the main
+ * photo only when the seller picks it, so a copy with only its kept cover and its table of contents has none.
+ */
+export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null, tableOfContents: string | null = null): string | null {
+  const chosen = mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId);
+  return chosen?.url ?? photos.find((photo) => photo.uploadId !== tableOfContents)?.url ?? null;
 }
 
 /**

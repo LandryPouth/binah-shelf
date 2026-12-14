@@ -10,7 +10,7 @@ import type { SessionUser, UserLocale } from '../identity/public/index.js';
 import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
-import { attachablePhotos, checkPictures, mainChoice, mainPhotoUrl } from './listing-photos.js';
+import { attachablePhotos, checkPictures, mainChoice, mainPhotoUrl, TABLE_OF_CONTENTS } from './listing-photos.js';
 import { QUANTITY_MIN, descriptionLanguage } from './listing-rules.js';
 import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
@@ -135,11 +135,14 @@ export class SellerListingsService {
    */
   private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale, held: readonly string[]) {
     // The main photo (story 15-02) is checked first: a wrong one changes nothing.
-    const main = mainChoice(copy.photoUploadIds ?? [], copy.mainUploadId);
-    const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? [], new Date(), held);
+    // Story 11-05: the table of contents, when given, is the copy's last photo.
+    const toc = copy.tableOfContentsUploadId ?? null;
+    const uploadIds = [...(copy.photoUploadIds ?? []), ...(toc ? [toc] : [])];
+    const main = mainChoice(uploadIds, copy.mainUploadId);
+    const photos = await attachablePhotos(tx, this.images, storeId, uploadIds, new Date(), held);
     // Story 15-01: between 1 and 6 pictures to publish, the edition's FOUND cover counting as one when kept.
     const useEditionCover = copy.useEditionCover ?? false;
-    checkPictures(copy.publish, photos.length, await coverCount(tx, edition.editionId, useEditionCover));
+    checkPictures(copy.publish, photos.length - (toc ? 1 : 0), await coverCount(tx, edition.editionId, useEditionCover), 0, toc ? 1 : 0);
     const listing = await tx.listing.create({
       data: {
         storeId,
@@ -153,14 +156,21 @@ export class SellerListingsService {
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,
-        photoUrl: mainPhotoUrl(photos, main),
+        photoUrl: mainPhotoUrl(photos, main, toc),
         useEditionCover,
       },
     });
     const quantity = await openingBalance(tx, { listingId: listing.id, storeId }, copy.quantity ?? QUANTITY_MIN, actorId);
     if (photos.length)
       await tx.listingPhoto.createMany({
-        data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url, isMain: photo.uploadId === main })),
+        data: photos.map((photo, position) => ({
+          listingId: listing.id,
+          uploadId: photo.uploadId,
+          position,
+          url: photo.url,
+          isMain: photo.uploadId === main,
+          kind: photo.uploadId === toc ? TABLE_OF_CONTENTS : 'PHOTO',
+        })),
       });
     return { listing, photos, quantity };
   }

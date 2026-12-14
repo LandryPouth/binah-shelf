@@ -1,5 +1,5 @@
 import type { EditionCover } from "@binah/openapi-client";
-import { fetchWithSession } from "./session-client";
+import { adminGateRefusal, fetchWithSession } from "./session-client";
 
 /**
  * The covers of editions (story 15-01, 15-08), browser side: the seller's lookup by ISBN for the
@@ -46,14 +46,14 @@ export function coverImageOf(cover: EditionCover): string | null {
   return cover.url ?? (cover.previewUrl ? `/api${cover.previewUrl}` : null);
 }
 
-export type RemoveCoverOutcome = { ok: true } | { ok: false; error: "signedOut" | "failed" };
+export type RemoveCoverOutcome = { ok: true } | { ok: false; error: "signedOut" | "secondFactor" | "failed" };
 
 /** « Retirer cette couverture » (`DELETE /v1/admin/editions/{id}/cover`): never looked up again. */
 export async function removeCover(editionId: string, send: typeof fetch = fetch): Promise<RemoveCoverOutcome> {
   try {
     const res = await fetchWithSession(`/api/v1/admin/editions/${encodeURIComponent(editionId)}/cover`, { method: "DELETE", credentials: "same-origin" }, send);
-    if (res.status === 401) return { ok: false, error: "signedOut" };
-    return res.ok ? { ok: true } : { ok: false, error: "failed" };
+    if (res.ok) return { ok: true };
+    return { ok: false, error: (await adminGateRefusal(res)) ?? "failed" };
   } catch {
     return { ok: false, error: "failed" };
   }

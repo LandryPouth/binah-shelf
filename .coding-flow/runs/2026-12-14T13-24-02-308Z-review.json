@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T13:24:02.308Z",
+  "story": "epics/epic-10-admin-and-support/story-10-07-admin-second-factor",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T13:23:56.001Z",
+    "git": {
+      "commit": "bbf95451ff6f5afe99147d2e12b6e91a9ffd485f",
+      "shortCommit": "bbf9545",
+      "branch": "story-10-07-admin-second-factor",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "b1f034bc4fd0fc9b2a6cdfc87dbca90302d28cce"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -34,6 +34,15 @@ describe('missingFor (story 15-06: what a draft still lacks, one list for every 
     expect(missing(complete({ photoUploadIds: six, useEditionCover: false }), 'KEPT')).toEqual([]);
   });
 
+  it('the table of contents (11-05) counts among the 6 pictures, never as the photo a public copy needs', () => {
+    const toc = PHOTO(9);
+    expect(missing(complete({ photoUploadIds: [], tableOfContentsUploadId: toc }))).toEqual(['PICTURES']);
+    expect(missing(complete({ photoUploadIds: [PHOTO(1)], tableOfContentsUploadId: toc }))).toEqual([]);
+    const five = Array.from({ length: 5 }, (_, n) => PHOTO(n + 1));
+    expect(missing(complete({ photoUploadIds: five, tableOfContentsUploadId: toc }))).toEqual([]);
+    expect(missing(complete({ photoUploadIds: five, useEditionCover: true, tableOfContentsUploadId: toc }), 'FOUND')).toEqual(['PICTURES']);
+  });
+
   it('a contact detail is kept in the draft, named under its field, and blocks publishing', () => {
     const draft = complete({ copy: { condition: 'GOOD', priceXaf: 2500, description: 'Appelez le 699 12 34 56' } });
     expect(draftFieldErrors(draft)).toEqual([expect.objectContaining({ field: 'description', rules: ['TEXT_CONTAINS_PHONE'] })]);

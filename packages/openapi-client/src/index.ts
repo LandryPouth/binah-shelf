@@ -157,6 +157,10 @@ export type AdminShop = components['schemas']['AdminShopDto'];
 export type AdminShopList = components['schemas']['AdminShopListDto'];
 export type ShopStanding = components['schemas']['ShopStandingDto'];
 export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
+/** Story 10-04: the guichet's « Catalogue », the owner's removal of a copy, and why its seller reads. */
+export type AdminListing = components['schemas']['AdminListingDto'];
+export type AdminListingList = components['schemas']['AdminListingListDto'];
+export type ListingRemoval = components['schemas']['ListingRemovalDto'];
 /** The owner's « Journal » (story 10-02). */
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];
@@ -164,6 +168,9 @@ export type JournalKind = components['schemas']['JournalKind'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];
+export type SellerRequests = components['schemas']['SellerRequestsDto'];
+export type SellerRequestCounts = components['schemas']['SellerRequestCountsDto'];
+export type AnswerAvailability = components['schemas']['AnswerAvailability'];
 export type PublicRequest = components['schemas']['PublicRequestDto'];
 export type PublicRequests = components['schemas']['PublicRequestsDto'];
 export type RequestFound = components['schemas']['RequestFoundDto'];

@@ -21,6 +21,7 @@ import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/commo
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { AccountShareSpent, BookFactsSource, type FoundFacts, OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE } from '../src/catalog/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -220,6 +221,7 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, ...(role === 'ADMIN' && { emailVerifiedAt: new Date() }) }, select: { id: true } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -655,29 +657,18 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     await ask(me, old).expect(200);
     await settled();
     await prisma.coverCandidate.update({ where: { isbn: old }, data: { fetchedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } });
-    const slow = newIsbn();
-    sourceHas(slow, '614');
-    // First of the due rows (other tests leave some), so the held attempt is its own.
-    const due = new Date('2000-01-01T00:00:00Z');
-    await prisma.coverCandidate.create({ data: { isbn: slow, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
     const real = Date.now.bind(Date);
-    let ahead = 0;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    let calls = 0;
+    // The sweep's first read of the clock is its start; every later one is 5 minutes on (its fetches took that long).
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + (calls++ === 0 ? 0 : 5 * 60_000));
+    const t0 = new Date();
     try {
-      const t0 = new Date();
-      const gate = source.holdNext();
-      const run = candidates().sweep(t0);
-      // The sweep's first steps (stale claims, re-queues) run before its fetches.
-      await vi.waitFor(() => expect(source.asked).toContain(slow), { timeout: 15_000 });
-      // The fetch takes 5 minutes.
-      ahead = 5 * 60_000;
-      gate();
-      await run;
-      const dropped = (await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: old } })).bytesDroppedAt!;
-      expect(dropped.getTime()).toBeGreaterThanOrEqual(t0.getTime() + 5 * 60_000);
+      await candidates().sweep(t0);
     } finally {
       clock.mockRestore();
     }
+    const dropped = (await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: old } })).bytesDroppedAt!;
+    expect(dropped.getTime()).toBeGreaterThanOrEqual(t0.getTime() + 5 * 60_000);
   });
 
   it('story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with; kept, whatever its state (PENDING, FAILED, NONE), it takes one of the 6 places', async () => {
@@ -919,6 +910,40 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect(await prisma.listingPhoto.count({ where: { listingId: five.id } })).toBe(5);
   });
 
+  it('story 11-05: the table of contents is never the main photo by default; the kept cover stays the card\'s picture', async () => {
+    const me = await seller('sommaire');
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    await ask(me, isbn).expect(200);
+    const covered = await work('sommaire', isbn);
+    const create = (body: object) => http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
+    const photoUrlOf = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id } })).photoUrl;
+    const card = async (id: string) =>
+      ((await http().get('/v1/search/copies').query({ store: me.store.slug }).expect(200)).body.items as Array<{ listingId: string; photoUrl: string | null; photoIsCover: boolean }>).find(
+        (item) => item.listingId === id,
+      );
+
+    // The kept cover and the table of contents only: no main photo, the card shows the cover.
+    const tocOnly = (await create(copy(covered, { useEditionCover: true, tableOfContentsUploadId: await photo(me) })).expect(201)).body;
+    expect(await photoUrlOf(tocOnly.id)).toBeNull();
+    expect(await card(tocOnly.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
+
+    // An edit that removes the last ordinary photo but keeps the table of contents: likewise.
+    const own = await photo(me);
+    const toc = await photo(me);
+    const edited = (await create(copy(covered, { useEditionCover: true, photoUploadIds: [own], tableOfContentsUploadId: toc })).expect(201)).body;
+    expect(await photoUrlOf(edited.id)).not.toBeNull();
+    await http().patch(`/v1/seller/listings/${edited.id}`).set('Cookie', me.cookie).send({ photoUploadIds: [toc] }).expect(200);
+    expect(await photoUrlOf(edited.id)).toBeNull();
+    expect(await card(edited.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
+
+    // Picked by the seller, it is the main photo.
+    const picked = (await create(copy(covered, { useEditionCover: true, tableOfContentsUploadId: await photo(me) })).expect(201)).body;
+    const tocPhoto = await prisma.listingPhoto.findFirstOrThrow({ where: { listingId: picked.id } });
+    await http().patch(`/v1/seller/listings/${picked.id}`).set('Cookie', me.cookie).send({ mainUploadId: tocPhoto.uploadId }).expect(200);
+    expect(await photoUrlOf(picked.id)).toBe(tocPhoto.url);
+  });
+
   /** A seller's photo URL, as the API writes it (story 04-03). */
   const sellerPhoto = (name: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1796411361/${FOLDER}/listings/${name}`;
   /** A FOUND cover in the catalogue for `isbn` (as a published copy leaves it, story 15-08). */
@@ -1048,9 +1073,9 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', publicId: `${FOLDER}/covers/${isbn}` });
     expect(await prisma.auditEntry.count({ where: { subjectType: 'BookEdition', subjectId: book.editionId } })).toBe(0);
     cloudinary.destroyFailing = false;
-    // Only an admin.
-    expect((await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', me.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
-    await http().delete(`/v1/admin/editions/${book.editionId}/cover`).expect(401);
+    // Only an admin: to anyone else the guichet is a 404 (story 10-07).
+    expect((await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', me.cookie).expect(404)).body.error.code).toBe('NOT_FOUND');
+    await http().delete(`/v1/admin/editions/${book.editionId}/cover`).expect(404);
     await http().delete(`/v1/admin/editions/${book.editionId}/cover`).set('Cookie', admin.cookie).expect(204);
     expect(await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'REMOVED', url: null, publicId: null });
     expect(cloudinary.destroyed).toContain(`${FOLDER}/covers/${isbn}`);

@@ -3,7 +3,7 @@
  * `journal-kinds.spec.ts` holds them equal. Which chip of the owner's « Journal » (story 10-02) each
  * action code of the audit table belongs to; a code no kind lists shows under « Tout » only.
  */
-export const JOURNAL_KINDS = ['shops', 'callbacks', 'moderation', 'orders', 'settings'] as const;
+export const JOURNAL_KINDS = ['shops', 'callbacks', 'moderation', 'orders', 'settings', 'security'] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number];
 
 export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
@@ -28,11 +28,18 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   ORDER_HANDED_OVER: 'orders',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
+  REQUEST_REPORTED: 'moderation',
   // A book's facts the owner corrects, or whose reports they set aside (story 15-07).
   ISBN_FACTS_CORRECTED: 'moderation',
   ISBN_FACTS_REPORT_DISMISSED: 'moderation',
   TRANSLATION_SWITCHED: 'settings',
   COMMISSION_RATE_CHANGED: 'settings',
+  // The guichet's second factor (story 10-07).
+  SECOND_FACTOR_ENROLLED: 'security',
+  SECOND_FACTOR_VERIFIED: 'security',
+  SECOND_FACTOR_FAILED: 'security',
+  SECOND_FACTOR_RECOVERY_USED: 'security',
+  SECOND_FACTOR_RESET: 'security',
 };
 
 /** A journal page holds at most this many lines. */

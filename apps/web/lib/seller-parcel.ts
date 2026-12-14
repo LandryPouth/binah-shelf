@@ -94,23 +94,3 @@ export function maskedPhone(e164: string): string {
   if (national) return `${national[0]} •• •• •• ${national.slice(7)}`;
   return `•• ${digits.slice(-2)}`;
 }
-
-export type ParcelStepKey = "paid" | "accepted" | "prepare" | "handover";
-export type ParcelStep = { key: ParcelStepKey; state: "done" | "now" | "next"; at: string | null };
-
-/**
- * The four steps of the board's progress bar: « Payée », « Acceptée », « À préparer », « Remise ·
- * code » (story 09-01: done once the reader's code is checked). Done with their moment, the
- * current one « maintenant ».
- */
-export function parcelSteps(parcel: Pick<SellerParcel, "status" | "paidAt" | "acceptedAt" | "readyAt" | "handedOverAt">): ParcelStep[] {
-  const handedOver = parcel.status === "HANDED_OVER";
-  const ready = parcel.status === "READY_FOR_HANDOVER" || handedOver;
-  const accepted = parcel.status === "ACCEPTED" || ready;
-  return [
-    { key: "paid", state: "done", at: parcel.paidAt },
-    { key: "accepted", state: accepted ? "done" : "now", at: accepted ? parcel.acceptedAt : null },
-    { key: "prepare", state: ready ? "done" : accepted ? "now" : "next", at: ready ? parcel.readyAt : null },
-    { key: "handover", state: handedOver ? "done" : ready ? "now" : "next", at: handedOver ? parcel.handedOverAt : null },
-  ];
-}

@@ -16,5 +16,19 @@ export { CoverCandidates, COVER_FETCH_DEADLINE_MS, COVER_RETRY_DELAY_MS, COVER_C
 export { CoverSweep } from '../covers/cover-sweep.service.js';
 // The order pages draw the generated cover for a cover taken down since (review P3).
 export { removedCovers } from '../covers/edition-covers.service.js';
+// Story 10-04: the owner removes and restores a copy, from `moderation`'s routes.
+export { ListingModerationModule } from '../listing-moderation.module.js';
+export {
+  ListingModerationService,
+  MODERATION_PAGE,
+  MODERATION_SEARCH_MAX,
+  REMOVAL_REASON_MAX,
+  REMOVAL_REASON_MIN,
+  type ModeratedListing,
+  type ModerationQuery,
+  type ModerationRow,
+} from '../listing-moderation.service.js';
+// Story 11-05: the books a shop has had on its shelves (the green dot of « Demandes »).
+export { everListedBy } from '../shelf-history.js';
 // Story 15-06: the open-drafts ceiling a seller meets (409 DRAFT_LIMIT), for the tests that reach it.
 export { DRAFTS_MAX } from '../drafts/drafts.service.js';

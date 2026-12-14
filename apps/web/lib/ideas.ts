@@ -1,6 +1,6 @@
 import { IDEA_RULES, ideaTextFits, tidyIdeaText } from "@binah/shared";
 import type { ApiClient, IdeaList } from "@binah/openapi-client";
-import { fetchWithSession } from "./session-client";
+import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /**
  * « Une idée ? » of the help page and the desk's « Idées » (story 10-01). The text rule is the
@@ -42,13 +42,13 @@ async function limitOf(res: Response): Promise<string | undefined> {
   }
 }
 
-export type IdeaListRead = { kind: "signedOut" } | { kind: "forbidden" } | { kind: "ready"; list: IdeaList };
+export type IdeaListRead = { kind: "refused" } | { kind: "ready"; list: IdeaList };
 
 /** The desk's ideas, from `@Roles('ADMIN')` with the visitor's cookies (server side): every unread one, then the latest read. */
 export async function getIdeas(client: ApiClient): Promise<IdeaListRead> {
   const { data, response } = await client.GET("/v1/admin/ideas", { params: { query: { state: "all" } }, cache: "no-store" });
-  if (response.status === 401) return { kind: "signedOut" };
-  if (response.status === 403) return { kind: "forbidden" };
+  // Refused (story 10-07): the layout's gate shows the 404 or the code screen.
+  if (ADMIN_REFUSALS.has(response.status)) return { kind: "refused" };
   if (!data) throw new Error(`GET /v1/admin/ideas failed with status ${response.status}`);
   return { kind: "ready", list: data };
 }
@@ -60,7 +60,7 @@ export async function markIdeaRead(id: string, send: typeof fetch = fetch): Prom
   try {
     const res = await fetchWithSession(`/api/v1/admin/ideas/${encodeURIComponent(id)}/read`, { method: "POST", credentials: "same-origin" }, send);
     if (res.ok) return { ok: true };
-    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (await refusedByAdminGate(res)) return { ok: false, error: "signedOut" };
     if (res.status === 404) return { ok: false, error: "IDEA_NOT_FOUND" };
     return { ok: false, error: "failed" };
   } catch {

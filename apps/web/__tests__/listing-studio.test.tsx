@@ -1,5 +1,5 @@
 import type { ListingDraft } from "@binah/openapi-client";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +60,7 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   copy: {},
   photos: [],
   mainUploadId: null,
+  tableOfContents: null,
   useEditionCover: true,
   otherTitle: null,
   isbnLookup: null,
@@ -540,6 +541,31 @@ describe("the one studio (story 15-06)", () => {
     expect(saves()).toHaveLength(1);
   });
 
+  it("story 10-04 review round 3 P2: the copy removed while the studio is open, the save refused 409 LISTING_REMOVED stops the saves and refreshes the page to « Retiré par Binah Shelf », never « Échec »", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Ville cruelle", author: "Mongo Beti" } }));
+    answer = (_url, method) => (method === "PATCH" ? Response.json({ error: { code: "LISTING_REMOVED" } }, { status: 409 }) : null);
+    await user.type(screen.getByLabelText("Auteur"), "E");
+    await waitFor(() => expect(refresh).toHaveBeenCalled(), { timeout: 5000 });
+    expect(screen.queryByText("Échec de l'enregistrement")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    // Typing again sends nothing: every save would be refused.
+    await user.type(screen.getByLabelText("Auteur"), "za");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(saves()).toHaveLength(1);
+  });
+
+  it("story 10-04 review round 4: « Publier » refused 409 LISTING_REMOVED (the copy removed meanwhile) refreshes the page to « Retiré par Binah Shelf », never a form error", async () => {
+    const user = userEvent.setup();
+    studio(readyDraft({ listingId: "l1", listingStatus: "PUBLISHED" }));
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "LISTING_REMOVED", message: "x" } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier les modifications" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("on /en, the studio and its indicator speak English", () => {
     server = draftOf();
     api();
@@ -570,6 +596,28 @@ describe("the one studio (story 15-06)", () => {
     await user.click(screen.getByRole("button", { name: "Publish on my shopfront" }));
     expect((await screen.findAllByText("Between 1 and 500 visible characters.")).length).toBeGreaterThan(0);
     expect(screen.queryByText("La requête est invalide.")).toBeNull();
+  });
+});
+
+describe("« Table des matières (si possible) » in the studio (story 11-05)", () => {
+  it("a new copy's photo step offers it; a change without one does not; a change keeps its own, which can be removed and is saved as null", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    expect(screen.getByText("Table des matières (si possible)")).toBeInTheDocument();
+    cleanup();
+
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED" }));
+    await user.click(step("Photos"));
+    expect(screen.queryByText("Table des matières (si possible)")).not.toBeInTheDocument();
+    cleanup();
+
+    const toc = "55555555-5555-4555-8555-555555555555";
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", tableOfContents: { id: toc, url: `https://res.cloudinary.com/x/image/upload/v1/${toc}.jpg` } }));
+    await user.click(step("Photos"));
+    expect(screen.getByAltText("Table des matières (si possible)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retirer la table des matières" }));
+    await waitFor(() => expect(saves().some((call) => call.body?.tableOfContentsUploadId === null)).toBe(true));
   });
 });
 

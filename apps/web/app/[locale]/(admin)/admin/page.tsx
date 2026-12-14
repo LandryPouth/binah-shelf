@@ -2,13 +2,11 @@ import { doualaMinutes, SHOP_RULES } from "@binah/shared";
 import { getTranslations } from "next-intl/server";
 import { Desk } from "@/components/admin/desk";
 import { AllShops } from "@/components/admin/shops/all-shops";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
-import { routes } from "@/lib/navigation";
 import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from "@/lib/shops";
 
 /**
@@ -23,9 +21,8 @@ import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from
 export default async function AdminPage() {
   const client = await visitorApi();
   const pending = await getPendingShops(client);
-  if (pending.kind === "signedOut") return <SessionRefresh next={routes.admin} />;
-  // Not an admin: the layout shows « réservé » in place of this page; nothing to render.
-  if (pending.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (pending.kind === "refused") return null;
   const callbacks = (await getCallbackRequests(client)) ?? [];
   // Story 15-07: « Fiche à corriger », the facts shops reported wrong.
   const sheets = (await getFactsReports(client)) ?? [];

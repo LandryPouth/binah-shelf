@@ -81,6 +81,7 @@ model Store {
   deliveryZones     DeliveryZone[]
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
+  requestVisit      RequestVisit?
   pickupNote        String?
   ordersPausedFrom  DateTime?               @db.Date
   ordersPausedUntil DateTime?               @db.Date
@@ -176,6 +177,8 @@ model Book {
   listings       Listing[]
   /// Readers' requests linked to this book (story 11-04).
   bookRequests   BookRequest[]
+  /// The shops' answers that named this book (story 11-05).
+  requestAnswers RequestAnswer[]
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
@@ -270,6 +273,8 @@ enum ListingStatus {
   DRAFT
   PUBLISHED
   WITHDRAWN
+  /// Removed by the owner (story 10-04): out of every public read; a reader's shelf or cart keeps its row as « Plus disponible », without its picture. Its seller cannot write it; only the owner restores it.
+  REMOVED
 }
 
 /// A photo sent straight to Cloudinary (story 04-03): PENDING until the API checked Cloudinary's
@@ -323,22 +328,32 @@ model PhotoUpload {
 
 /// A copy's photo at its place (story 04-03): 0 is the main one, at most 6 (CHECK ListingPhoto_position_range).
 model ListingPhoto {
-  id        String      @id @default(uuid()) @db.Uuid
-  listingId String      @db.Uuid
-  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  uploadId  String      @unique @db.Uuid
-  upload    PhotoUpload @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  id        String           @id @default(uuid()) @db.Uuid
+  listingId String           @db.Uuid
+  listing   Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  uploadId  String           @unique @db.Uuid
+  upload    PhotoUpload      @relation(fields: [uploadId], references: [id], onDelete: Restrict)
   position  Int
   /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
   url       String
   /// The seller's main photo (story 15-02): at most one per copy, by the partial unique index
   /// ListingPhoto_one_main `(listingId) WHERE "isMain"` (declared below, so migrate diff keeps it).
   /// No choice: the first by position is the main photo.
-  isMain    Boolean     @default(false)
-  createdAt DateTime    @default(now())
+  isMain    Boolean          @default(false)
+  /// Story 11-05 (owner decision 5): « Table des matières (si possible) », at most one per copy
+  /// (partial unique ListingPhoto_one_table_of_contents), one of its 1 to 6 pictures, shown last.
+  kind      ListingPhotoKind @default(PHOTO)
+  createdAt DateTime         @default(now())
 
   @@unique([listingId, position])
   @@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))
+  @@unique([listingId], map: "ListingPhoto_one_table_of_contents", where: raw("\"kind\" = 'TABLE_OF_CONTENTS'"))
+}
+
+/// What a copy's photo shows (story 11-05).
+enum ListingPhotoKind {
+  PHOTO
+  TABLE_OF_CONTENTS
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
@@ -476,6 +491,9 @@ model User {
   ideas                   Idea[]
   /// The studio drafts this account opened (story 15-06); deleted with it.
   listingDrafts           ListingDraft[]
+  /// The admin's authenticator app (story 10-07), owned by `identity`.
+  secondFactor            SecondFactor?
+  recoveryCodes           RecoveryCode[]
   isbnFactsReported       IsbnFactsReport[] @relation("IsbnFactsReporter")
   isbnFactsClosed         IsbnFactsReport[] @relation("IsbnFactsCloser")
 }
@@ -535,15 +553,17 @@ model OneTimeToken {
 /// `@nestjs/authentication`, testé avec des identifiants synthétiques ; la suppression
 /// d'un compte révoque ses sessions explicitement.
 model Session {
-  id            String         @id
-  userId        String
-  deviceLabel   String?
-  createdAt     DateTime       @default(now())
-  lastUsedAt    DateTime       @default(now())
+  id             String         @id
+  userId         String
+  deviceLabel    String?
+  createdAt      DateTime       @default(now())
+  lastUsedAt     DateTime       @default(now())
   /// Fin absolue de la famille, quelle que soit la fréquence des rotations.
-  expiresAt     DateTime
-  revokedAt     DateTime?
-  refreshTokens RefreshToken[]
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  /// When this session last proved the admin's second factor (story 10-07): valid 12 hours, never beyond the session.
+  secondFactorAt DateTime?
+  refreshTokens  RefreshToken[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -1281,17 +1301,41 @@ model RequestSupport {
 
 /// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
 model RequestAnswer {
-  id        String      @id @default(uuid()) @db.Uuid
-  requestId String      @db.Uuid
-  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  storeId   String      @db.Uuid
-  store     Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  id           String              @id @default(uuid()) @db.Uuid
+  requestId    String              @db.Uuid
+  request      BookRequest         @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storeId      String              @db.Uuid
+  store        Store               @relation(fields: [storeId], references: [id], onDelete: Restrict)
   /// Whole francs, 100–500 000 (CHECK RequestAnswer_price_range).
-  priceXaf  Int
-  createdAt DateTime    @default(now())
+  priceXaf     Int
+  /// Story 11-05: the shop's copy, one the request accepts; null for an answer of 11-01.
+  condition    BookCondition?
+  /// Story 11-05: « En rayon, tout de suite » or on order; null for an answer of 11-01.
+  availability AnswerAvailability?
+  /// Story 11-05: the book the shop says it is, picked among the suggestions; it links an unlinked request.
+  bookId       String?             @db.Uuid
+  book         Book?               @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
 
   @@unique([requestId, storeId])
   @@index([storeId])
+  @@index([bookId])
+}
+
+/// When a shop last opened « Demandes » (story 11-05): its navigation counts the city's open
+/// requests posted since, the ones it answered left out. None: never opened, every open one is new.
+/// Written by `requests` only.
+model RequestVisit {
+  storeId String   @id @db.Uuid
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  seenAt  DateTime
+}
+
+/// « Disponible » of a shop's answer (story 11-05).
+enum AnswerAvailability {
+  IN_SHOP
+  ORDER_7_DAYS
+  ORDER_15_DAYS
 }
 
 /// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
@@ -1303,6 +1347,12 @@ enum NotificationKind {
   SHELF_PRICE_DROP
   /// A copy of the reader's shelf is back in stock (story 11-06): one message each time.
   SHELF_BACK_IN_STOCK
+  /// The shop accepted the reader's order (story 09-02), if « Suivi de commande sur WhatsApp » is on.
+  ORDER_ACCEPTED
+  /// The reader's order is ready to be delivered or collected (story 09-02); never the handover code.
+  ORDER_READY
+  /// The reader's order was handed over (story 09-02).
+  ORDER_HANDED_OVER
 }
 
 enum NotificationChannel {
@@ -1506,6 +1556,33 @@ model CoverCandidate {
   @@index([status, nextAttemptAt])
 }
 
+/// An account's authenticator app (story 10-07). The TOTP secret is sealed with AES-256-GCM
+/// under `SECOND_FACTOR_KEY`; `confirmedAt` is null while the setup waits for its first code.
+model SecondFactor {
+  userId           String    @id @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Ciphertext followed by its 16-byte GCM tag.
+  secretCiphertext Bytes
+  /// 12 bytes (CHECK `SecondFactor_iv_length`).
+  secretIv         Bytes
+  confirmedAt      DateTime?
+  /// The last 30-second step accepted: that step's code, or an earlier one, is refused.
+  lastUsedStep     BigInt?
+  createdAt        DateTime  @default(now())
+}
+
+/// A single-use recovery code (story 10-07), stored as a peppered SHA-256 hash only.
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
 /// A copy being written in the studio (story 15-06): a new copy (`listingId` null) or the open change of
 /// an existing one (one at most, partial unique index ListingDraft_one_per_listing). Saved as typed, half
 /// filled allowed: `book` and `copy` hold the create body's shapes with every field optional. Private to
@@ -1527,6 +1604,8 @@ model ListingDraft {
   /// Its photos in order: ready uploads of the shop, kept from the daily cleanup while the draft holds them.
   photoUploadIds  String[] @default([]) @db.Uuid
   mainUploadId    String?  @db.Uuid
+  /// « Table des matières (si possible) » (story 11-05): one of `photoUploadIds`, always the last; a new copy's only.
+  tableOfContentsUploadId String? @db.Uuid
   useEditionCover Boolean  @default(false)
   /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
   otherTitle      Json?

@@ -27,6 +27,8 @@ export const PER_USER_LIMITS = {
   perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
   /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
   perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
+  /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket, so reporting never uses up a shop's answers. */
+  perUserRequestReport: { ttl: 60_000, limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
   perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
   /**
@@ -46,6 +48,12 @@ export const PER_USER_LIMITS = {
    * open (15 a minute); neither route ever calls Open Library nor queues a fetch.
    */
   perUserCoverState: { ttl: 60_000, limit: () => limitFrom('COVER_STATE_ACCOUNT_LIMIT', 30) },
+  /**
+   * Second-factor setups (`POST /v1/me/second-factor/setup`, story 10-07 review 5): 5 in 15
+   * minutes. Each setup replaces the pending secret: someone holding the password must not call
+   * it in a loop to void the QR code the owner just scanned.
+   */
+  perUserSecondFactorSetup: { ttl: 900_000, limit: () => limitFrom('SECOND_FACTOR_SETUP_ACCOUNT_LIMIT', 5) },
   /**
    * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
    * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
@@ -79,10 +87,12 @@ export const PER_USER_LIMIT_VARIABLES = [
   'LISTING_ACCOUNT_LIMIT',
   'REQUEST_ACCOUNT_LIMIT',
   'REQUEST_ANSWER_ACCOUNT_LIMIT',
+  'REQUEST_REPORT_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'COVER_STATE_ACCOUNT_LIMIT',
+  'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
   'ISBN_LOOKUP_ACCOUNT_LIMIT',

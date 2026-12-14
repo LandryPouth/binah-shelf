@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-14T15:04:20.405Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T15:04:20.406Z",
+    "git": {
+      "commit": "e948066ccfcf2fb0f57cd871ce21a4415898e269",
+      "shortCommit": "e948066",
+      "branch": "story-09-02-order-tracking",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1ef77d6c5e2a78fcae45b897cfdfcec655ecbe1c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-02-order-tracking",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "ca2a8f596d00fadd394b4584d50e97a76a1ab57f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214220000_order_tracking_notifications/migration.sql",
+      "apps/api/prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214220000_order_tracking_notifications/migration.sql, apps/api/prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-09-handover-and-disputes/story-09-02-order-tracking/story.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

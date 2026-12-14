@@ -1,5 +1,7 @@
 # Story 10-06 — Le taux de commission
 
+> **Absorbed by epic 08's story 08-03 (14/12/2026).** Kept as the record of the owner's decision of 11/12 on the commission rate, reused by 08-03.
+
 ## User Value
 
 Rule A1 says the commission rate is « réglable dans l'admin ». Until now it is the env value `COMMISSION_RATE_BPS` of story 07-06, which only a redeploy changes. The owner sets it on the guichet with a reason, sees its history, and knows that it applies to orders paid from then on. Orders already paid keep their rate (rule A2).

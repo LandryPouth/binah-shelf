@@ -10,7 +10,8 @@
  * @Get('cart')
  * cart(@CurrentUser() user: SessionUser) {}
  *
- * @Roles('ADMIN') // signs in, then 403 without the role
+ * @Roles('SELLER', 'ADMIN') // signs in, then 403 without the role
+ * @Roles('ADMIN') // the guichet: 404 to anyone else, then 403 SECOND_FACTOR_REQUIRED (story 10-07)
  * @Controller('admin/shops')
  * ```
  */
@@ -19,7 +20,8 @@ export {
   CurrentUser,
 } from '@nestjs/authentication';
 export type { SessionUser, UserRole } from './session-user.js';
-export { Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY } from './roles.js';
+// `@Roles('ADMIN')` alone (story 10-07): its guards, and the exemption key the coverage test reads (the decorator stays internal).
+export { ADMIN_GUARDS, isAdminOnly, Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY, SECOND_FACTOR_EXEMPT_KEY } from './roles.js';
 export { RolePingDto } from './role-ping.dto.js';
 export {
   type AccountDeletionHook,

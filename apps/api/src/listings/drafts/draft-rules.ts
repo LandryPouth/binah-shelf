@@ -37,8 +37,11 @@ export type DraftContent = {
   book: DraftBook;
   fromEditionId: string | null;
   copy: DraftCopy;
+  /** The copy's photos in order, its table of contents left out. */
   photoUploadIds: string[];
   mainUploadId: string | null;
+  /** « Table des matières (si possible) » (story 11-05): one more picture, never the photo a public copy needs. */
+  tableOfContentsUploadId: string | null;
   useEditionCover: boolean;
   otherTitle: { title?: string | null; language?: string | null } | null;
 };
@@ -49,6 +52,7 @@ export const EMPTY_DRAFT: DraftContent = {
   copy: {},
   photoUploadIds: [],
   mainUploadId: null,
+  tableOfContentsUploadId: null,
   useEditionCover: false,
   otherTitle: null,
 };
@@ -95,6 +99,7 @@ export function createBodyOf(draft: DraftContent): Record<string, unknown> {
     ...(otherTitle && { otherTitle }),
     photoUploadIds: draft.photoUploadIds,
     ...(draft.mainUploadId && { mainUploadId: draft.mainUploadId }),
+    ...(draft.tableOfContentsUploadId && { tableOfContentsUploadId: draft.tableOfContentsUploadId }),
     useEditionCover: draft.useEditionCover,
     publish: true,
   };
@@ -129,6 +134,8 @@ export function draftFieldErrors(draft: DraftContent): InvalidField[] {
 export function missingFor(draft: DraftContent, errors: readonly InvalidField[], cover: CoverCount): MissingCode[] {
   const counted = draft.useEditionCover ? cover : 'NONE';
   const photos = draft.photoUploadIds.length;
+  // The table of contents (11-05) counts among the 6 pictures, never as the one a public copy needs.
+  const tableOfContents = draft.tableOfContentsUploadId ? 1 : 0;
   const contact = errors.some((error) => error.rules.some((rule) => CONTACT_RULE.test(rule)));
   const invalid = errors.some((error) => error.rules.some((rule) => !CONTACT_RULE.test(rule)));
   const lacks: Record<MissingCode, boolean> = {
@@ -136,7 +143,7 @@ export function missingFor(draft: DraftContent, errors: readonly InvalidField[],
     AUTHOR: !text(draft.book.author),
     CONDITION: !draft.copy.condition,
     PRICE: (draft.copy.priceXaf === null || draft.copy.priceXaf === undefined) && !text(draft.copy.priceText),
-    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || pictureCount(photos, counted) > PHOTOS_MAX,
+    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || pictureCount(photos, counted) + tableOfContents > PHOTOS_MAX,
     CONTACT_IN_TEXT: contact,
     INVALID_FIELDS: invalid,
   };

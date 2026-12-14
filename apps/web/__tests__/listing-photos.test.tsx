@@ -239,7 +239,8 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     cloudinaryAnswers = false;
     await user.upload(picker(), jpeg("rate.jpg"));
     expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
-    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null, mainUploadId: null });
+    // The parent hears of it in an effect after the render: wait for it, as for the second upload (flaky under load).
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null, mainUploadId: null }));
     cloudinaryAnswers = true;
     await user.upload(picker(), jpeg("dos.jpg"));
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2", mainUploadId: null }));
@@ -406,6 +407,7 @@ const READY: ListingDraft = {
   copy: { condition: "GOOD", priceXaf: 2500 },
   photos: [],
   mainUploadId: null,
+  tableOfContents: null,
   useEditionCover: false,
   otherTitle: null,
   isbnLookup: null,

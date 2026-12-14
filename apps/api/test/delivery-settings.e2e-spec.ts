@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { deliveryOptions } from '../src/shops/public/index.js';
 import { createWork } from './fixtures/works.js';
 import { cookieHeader } from './identity/account-email-helpers.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-livraison-';
@@ -45,6 +46,7 @@ describe('delivery and pickup settings (story 07-03)', () => {
     const address = email(label);
     const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { role, emailVerifiedAt: new Date() } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     const phone = freshPhone();
     const at = new Date();
     await prisma.phoneVerification.create({
