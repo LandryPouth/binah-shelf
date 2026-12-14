@@ -87,3 +87,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then the rollback file in one transaction (`psql -1`): every `REMOVED` copy goes back to `WITHDRAWN` (say so before running it), the enum value is removed, and the migration's `_prisma_migrations` row is deleted. The journal lines stay.
+
+## Review findings
+
+### Round 1 — FAIL (sécurité / contournement) — 1 P1
+
+- [ ] P1 tasks.md Validation + `## Human to-do` — critère 6 non prouvé : « Catalogue » vérifié au curl seulement, vérif navigateur renvoyée à l'humain (contraire à la décision du 13/12) — fix: passe réelle `binah-heavy binah-serve` + `cdt` à 390 et 1440 sur `/fr/admin/catalogue` (recherche « ville », Retirer, tiroir téléphone / dialogue bureau, toast, Rétablir) et `/fr/seller/books/<id retiré>` (fr et en), sur une copie de base `*_browser` ; cocher la ligne Validation, supprimer la ligne Human to-do.
+- [ ] P2 tasks.md Human to-do — critère 7 (brouillon du studio 15-06) rangé en action humaine alors que c'est du code — fix: retirer la ligne ; décision consignée ici : 15-06 est close mais pas encore fusionnée, la story fusionnée EN SECOND porte l'e2e « brouillon/publication d'un exemplaire REMOVED → 409 LISTING_REMOVED » (dette suivie par l'orchestrateur dans la note du run) ; Result dit où est passé le critère 7.
+- [ ] P3 apps/api/src/catalog/in-stock-copies.ts:315 — un exemplaire retiré reste visible (photo, prix, boutique) sur l'étagère du lecteur et dans son panier en « Plus disponible » — fix: exclure REMOVED comme DRAFT dans la jointure, ou garder la ligne sans sa photo ; aligner le commentaire « hidden everywhere » du schéma ; test.
+- [ ] P3 apps/api/src/inventory/stock-movements.service.ts:140 + apps/api/src/listings/listing-status.ts:478 — erreur `listingRemoved` définie deux fois — fix: une seule définition dans `common/errors` (ou test d'égalité).
+- [ ] P3 apps/api/src/listings/listing-moderation.service.ts:359 — vignette admin lit `l."photoUrl"` brut, ignore la couverture d'édition (15-01) — fix: même repli que `COPY_PICTURE`.
+- [ ] P3 epics/epic-10-admin-and-support/index.md:73 — l'écart de frontière (jointures SQL Book/Store au lieu de `catalog/public`) n'est noté que dans plan.md — fix: l'écrire dans les Boundaries de l'index avec sa raison.
