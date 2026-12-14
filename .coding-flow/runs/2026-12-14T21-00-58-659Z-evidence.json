@@ -1,0 +1,91 @@
+{
+  "generatedAt": "2026-12-14T21:00:47.236Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T21:00:47.237Z",
+    "git": {
+      "commit": "2a8be60eb337ee60feb26035801d05cac77a2df4",
+      "shortCommit": "2a8be60",
+      "branch": "story-10-05-report-a-listing",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7df99a16531192cd141d228cc37546bc048ae2fd"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-05-report-a-listing",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "9e8d38cf6d4164af15ab75899d74b2cbb7a11e9f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "password",
+      "migration",
+      "database",
+      "private data"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261215020000_listing_reports/migration.sql",
+      "apps/api/prisma/rollbacks/20261215020000_listing_reports.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/listing-reports.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261215020000_listing_reports/migration.sql, apps/api/prisma/rollbacks/20261215020000_listing_reports.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-10-admin-and-support/story-10-05-report-a-listing/spec.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the merge, then run `apps/api/prisma/rollbacks/20261215020000_listing_reports.down.sql` in one transaction: it drops `ListingReport` and its two enums and forgets the migration. Copies removed through a report stay REMOVED (10-04's « Remettre » restores them); `REPORT_DISMISSED` journal lines stay.",
+  "remainingRisks": []
+}
