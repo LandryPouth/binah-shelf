@@ -127,6 +127,9 @@ const isbnOtherBookOfSource = (facts: SourceFacts) =>
  * year, pages, language). Read only: the lookup ran before the transaction (`IsbnFactsService.prepare`).
  */
 async function withSourceFacts(tx: Tx, isbn: string, book: BookFields): Promise<{ book: BookFields; facts: SourceFacts | null }> {
+  // Review P2: held `FOR SHARE` until the edition is written, so the owner's correction (`FOR UPDATE`
+  // on the same row) waits for it and then corrects that edition too, never the other way round.
+  await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn} FOR SHARE`;
   const stored = await tx.isbnFacts.findUnique({ where: { isbn } });
   if (stored?.status !== 'FOUND' || !stored.source || !stored.title || !stored.author) return { book, facts: null };
   const facts: SourceFacts = { ...stored, source: stored.source, title: stored.title, author: stored.author };

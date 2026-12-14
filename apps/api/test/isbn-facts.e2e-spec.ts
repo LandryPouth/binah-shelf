@@ -458,6 +458,32 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     expect((await correct({ ...corrected, reason: 'Encore' }).expect(404)).body.error.code).toBe('FACTS_REPORT_NOT_FOUND');
   });
 
+  it('review P2: a correction made while a publish holds the old facts waits for it, then corrects the edition it made', async () => {
+    const me = await seller('course');
+    const isbn = newIsbn();
+    sourceHas(isbn, { title: 'Wrong Title', author: 'David Goggins' }, '/books/OL60000014M');
+    await lookup(me, isbn).expect(200);
+    await report(me, isbn, { fields: ['title'] }).expect(201);
+    const admin = await account('course-admin', 'ADMIN');
+    let corrected: Promise<request.Response> | undefined;
+    let bookId = '';
+    // A publish in flight: it read the facts (`withSourceFacts`, FOR SHARE) and writes the edition.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn} FOR SHARE`;
+        const work = await tx.book.create({ data: { slug: `${PREFIX}course-${randomUUID().slice(0, 8)}`, title: 'Wrong Title', author: 'David Goggins' } });
+        bookId = work.id;
+        await tx.bookEdition.create({ data: { bookId: work.id, isbn, factsSource: 'OPEN_LIBRARY', factsSourceId: '/books/OL60000014M', proposedByStoreId: me.store.id } });
+        corrected = http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, author: 'David Goggins', reason: 'Titre lu sur la couverture' }).then((res) => res);
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      },
+      { timeout: 10_000 },
+    );
+    expect((await corrected!).status).toBe(204);
+    expect(await prisma.book.findUniqueOrThrow({ where: { id: bookId } })).toMatchObject({ title: GOGGINS.title });
+    expect(await prisma.bookEdition.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ factsSource: 'ADMIN' });
+  });
+
   it('criterion 13: without an edition only the stored facts change; « Ignorer » dismisses and journals', async () => {
     const me = await seller('sans-edition');
     const isbn = newIsbn();
