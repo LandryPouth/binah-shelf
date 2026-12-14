@@ -40,6 +40,12 @@ export const PER_USER_LIMITS = {
    * seller, nor fill Cloudinary by walking ISBNs.
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
+  /**
+   * Second-factor setups (`POST /v1/me/second-factor/setup`, story 10-07 review 5): 5 in 15
+   * minutes. Each setup replaces the pending secret: someone holding the password must not call
+   * it in a loop to void the QR code the owner just scanned.
+   */
+  perUserSecondFactorSetup: { ttl: 900_000, limit: () => limitFrom('SECOND_FACTOR_SETUP_ACCOUNT_LIMIT', 5) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -57,6 +63,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
 ] as const;
 
 /**

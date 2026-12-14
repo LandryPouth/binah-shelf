@@ -1,13 +1,14 @@
 -- Story 10-07: the guichet asks an ADMIN for a second factor (an authenticator app's TOTP code).
 -- Owned by `identity`. New tables and a nullable column: nothing to backfill, every session
--- starts without the second factor.
+-- starts without the second factor. Idempotent (renamed from 20261214150000 so it sorts apart from
+-- 10-04's `20261214150000_listing_removed`): a second run changes nothing.
 
 -- When this session last proved the second factor; valid 12 hours, never beyond the session.
-ALTER TABLE "Session" ADD COLUMN "secondFactorAt" TIMESTAMP(3);
+ALTER TABLE "Session" ADD COLUMN IF NOT EXISTS "secondFactorAt" TIMESTAMP(3);
 
 -- One authenticator per account. The TOTP secret is sealed with AES-256-GCM (SECOND_FACTOR_KEY);
 -- `confirmedAt` is null while the setup waits for its first code.
-CREATE TABLE "SecondFactor" (
+CREATE TABLE IF NOT EXISTS "SecondFactor" (
     "userId" UUID NOT NULL,
     "secretCiphertext" BYTEA NOT NULL,
     "secretIv" BYTEA NOT NULL,
@@ -21,7 +22,7 @@ CREATE TABLE "SecondFactor" (
 );
 
 -- Single-use recovery codes, stored as peppered SHA-256 hashes only.
-CREATE TABLE "RecoveryCode" (
+CREATE TABLE IF NOT EXISTS "RecoveryCode" (
     "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "codeHash" TEXT NOT NULL,
@@ -31,8 +32,15 @@ CREATE TABLE "RecoveryCode" (
     CONSTRAINT "RecoveryCode_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "RecoveryCode_codeHash_key" ON "RecoveryCode"("codeHash");
-CREATE INDEX "RecoveryCode_userId_idx" ON "RecoveryCode"("userId");
+CREATE UNIQUE INDEX IF NOT EXISTS "RecoveryCode_codeHash_key" ON "RecoveryCode"("codeHash");
+CREATE INDEX IF NOT EXISTS "RecoveryCode_userId_idx" ON "RecoveryCode"("userId");
 
-ALTER TABLE "SecondFactor" ADD CONSTRAINT "SecondFactor_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "RecoveryCode" ADD CONSTRAINT "RecoveryCode_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'SecondFactor_userId_fkey') THEN
+    ALTER TABLE "SecondFactor" ADD CONSTRAINT "SecondFactor_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'RecoveryCode_userId_fkey') THEN
+    ALTER TABLE "RecoveryCode" ADD CONSTRAINT "RecoveryCode_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END $$;

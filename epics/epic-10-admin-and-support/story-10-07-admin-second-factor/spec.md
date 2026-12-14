@@ -30,13 +30,13 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 - **First time (no factor set):** the same screen shows the setup: a QR code (`otpauth://totp/Binah%20Shelf:<email>?secret=…&issuer=Binah%20Shelf`, SHA-1, 6 digits, 30 s), the secret in text to copy, and a code field to confirm. On a correct code: the factor is saved, the session gets its second factor, and **10 recovery codes** are shown once (« Notez-les : chacun sert une fois »), with « Copier » and « J'ai noté mes codes ».
 - Routes (`identity`, ADMIN with a confirmed address; the only admin routes reachable without the second factor):
   - `GET /v1/me/second-factor`: `{ enrolled: boolean, validUntil: string | null }`.
-  - `POST /v1/me/second-factor/setup`: a new pending secret and its `otpauth` URI, replacing any earlier unconfirmed one (review 4: a pending secret is never handed back, since it is tied to no session); 409 when already enrolled. A password change, a password reset and « Déconnecter les autres » drop an unconfirmed secret.
+  - `POST /v1/me/second-factor/setup`: a new pending secret and its `otpauth` URI, replacing any earlier unconfirmed one (review 4: a pending secret is never handed back, since it is tied to no session); 409 when already enrolled; 5 setups in 15 minutes per account, then 429 `RATE_LIMITED` (review 5). A password change, a password reset and « Déconnecter les autres » drop an unconfirmed secret.
   - `POST /v1/me/second-factor/confirm` `{ code }`: enrols, returns the recovery codes once.
   - `POST /v1/me/second-factor/verify` `{ code }` or `{ recoveryCode }`: marks the session.
 - **Codes:** a TOTP code is accepted at ±1 step (30 s) and **never twice** (the last used step is stored). A recovery code is 10 characters from an unambiguous alphabet, stored hashed (SHA-256 with a pepper, as refresh tokens), used once; « Il vous reste N codes de secours » after use, a warning under 3.
 - **Limit:** 5 wrong codes in 15 minutes per account → 429 for 15 minutes, 24 hours for the third lock within a day (review 1), the 429 giving the real wait (`login-failures` pattern). Each failure and success is recorded in the audit journal (`SECOND_FACTOR_ENROLLED`, `SECOND_FACTOR_VERIFIED`, `SECOND_FACTOR_FAILED`, `SECOND_FACTOR_RECOVERY_USED`, `SECOND_FACTOR_RESET`), never the code itself.
 - **Secret at rest:** AES-256-GCM, key `SECOND_FACTOR_KEY` (32 bytes, base64) from the environment; the API refuses to start in production without it; dev and tests use a fixed test key.
-- **Reset:** `identity/scripts/reset-second-factor.ts <email>` (same shape and guards as `grant-role.ts`): removes the factor and the recovery codes, ends that account's second factors on every session, records `SECOND_FACTOR_RESET`. The owner runs it on the server.
+- **Reset:** `identity/scripts/reset-second-factor.ts <email>` (same shape and guards as `grant-role.ts`): removes the factor (a pending one too) and the recovery codes, signs out every session of that account (review 5: a session left on the lost phone must not enrol its own app first), records `SECOND_FACTOR_RESET` with the sessions signed out. The owner runs it on the server, changes the password, then signs in and enrols again.
 - Signing out, a password change or « Déconnecter tous les appareils » ends the second factor with the session (it lives on the session).
 
 ### Messages and screens
@@ -54,7 +54,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 7. 5 wrong codes in 15 minutes → 429 for 15 minutes; failures and successes in the journal, never a code.
 8. The secret is stored encrypted; the API does not start in production without `SECOND_FACTOR_KEY`.
 9. Sign-out, password change and « Déconnecter tous les appareils » end the second factor.
-10. `reset-second-factor.ts` removes the factor and ends the second factors of that account; recorded in the journal.
+10. `reset-second-factor.ts` removes the factor and the recovery codes and signs out every session of that account; recorded in the journal; a fresh sign-in enrols a new secret.
 11. Browser check (cdt) at 390 and 1440 px, fr and en: 404 for a reader, setup, code, recovery code; recorded in `## Result`.
 
 ## Edge Cases

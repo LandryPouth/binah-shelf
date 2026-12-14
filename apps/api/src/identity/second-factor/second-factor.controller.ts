@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../../common/errors/api-error.js';
+import { PerUserLimit } from '../../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../public/index.js';
 import { SecondFactorExempt } from '../public/roles.js';
 import { sessionFactsOf } from '../session-facts.js';
@@ -35,6 +36,8 @@ export class SecondFactorController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: SecondFactorSetupDto, description: 'A new secret, pending until its first code; replaces an unconfirmed one' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'SECOND_FACTOR_ENROLLED' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: 5 setups in 15 minutes per account' })
+  @PerUserLimit('perUserSecondFactorSetup')
   setup(@CurrentUser() user: SessionUser): Promise<SecondFactorSetupDto> {
     return this.secondFactor.setup(user);
   }

@@ -32,7 +32,7 @@
 7. apps/api/test/identity/second-factor.e2e-spec.ts::5 wrong codes in 15 minutes → 429, even with the right code; the journal has the enrolment and the failures, never a code
 8. apps/api/src/identity/second-factor/second-factor-secrets.spec.ts::reads SECOND_FACTOR_KEY: 32 bytes in base64; production refuses to start without it or with a short one
 9. apps/api/test/identity/second-factor.e2e-spec.ts::sign-out, a password change and « Déconnecter tous les appareils » end the second factor
-10. apps/api/src/identity/scripts/reset-second-factor.spec.ts::removes the factor and the recovery codes, ends the second factor of every session, and journals it, in one transaction
+10. apps/api/src/identity/scripts/reset-second-factor.spec.ts::removes the factor and the recovery codes, signs out every live session, and journals it, in one transaction (review 5); apps/api/test/identity/second-factor.e2e-spec.ts::the reset script, on the real database: every session is signed out, then a fresh sign-in enrols a new secret (review 5, P2)
 11. Browser check (cdt, 390 and 1440 px, fr and en, 14/12), recorded in `## Result`.
 
 ## Human to-do

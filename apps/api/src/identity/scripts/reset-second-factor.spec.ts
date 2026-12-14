@@ -3,11 +3,12 @@ import { main, resetSecondFactor, type SecondFactorTables, type SecondFactorWrit
 const CREATED = new Date('2026-12-01T10:00:00.000Z');
 
 /** An in-memory account with its factor, codes and sessions: the unit tests never reach a database. */
-function world(users: { id: string; email: string; deleted?: boolean; codes?: number; sessionsWithFactor?: number }[]) {
+function world(users: { id: string; email: string; deleted?: boolean; codes?: number; liveSessions?: number }[]) {
   const state = {
     factors: new Set(users.filter((u) => u.codes !== undefined).map((u) => u.id)),
     codes: new Map(users.map((u) => [u.id, u.codes ?? 0])),
-    sessions: new Map(users.map((u) => [u.id, u.sessionsWithFactor ?? 0])),
+    sessions: new Map(users.map((u) => [u.id, u.liveSessions ?? 0])),
+    sessionWrites: [] as unknown[],
     journal: [] as unknown[],
     transactions: 0,
   };
@@ -21,7 +22,9 @@ function world(users: { id: string; email: string; deleted?: boolean; codes?: nu
       },
     },
     session: {
-      updateMany: async ({ where }) => {
+      updateMany: async (args) => {
+        const { where } = args;
+        state.sessionWrites.push(args);
         const count = state.sessions.get(where.userId) ?? 0;
         state.sessions.set(where.userId, 0);
         return { count };
@@ -45,18 +48,21 @@ function world(users: { id: string; email: string; deleted?: boolean; codes?: nu
 }
 
 describe('reset-second-factor (story 10-07)', () => {
-  it('removes the factor and the recovery codes, ends the second factor of every session, and journals it, in one transaction', async () => {
-    const { db, state } = world([{ id: 'u1', email: 'owner@example.com', codes: 7, sessionsWithFactor: 2 }]);
+  it('removes the factor and the recovery codes, signs out every live session, and journals it, in one transaction (review 5)', async () => {
+    const { db, state } = world([{ id: 'u1', email: 'owner@example.com', codes: 7, liveSessions: 2 }]);
     expect(await resetSecondFactor(db, '  OWNER@example.com ')).toEqual({
       ok: true,
       account: { id: 'u1', createdAt: CREATED, role: 'ADMIN' },
       hadFactor: true,
-      sessionsEnded: 2,
+      sessionsRevoked: 2,
       recoveryCodesRemoved: 7,
     });
     expect(state.factors.has('u1')).toBe(false);
     expect(state.codes.get('u1')).toBe(0);
     expect(state.sessions.get('u1')).toBe(0);
+    expect(state.sessionWrites).toEqual([
+      { where: { userId: 'u1', revokedAt: null }, data: { revokedAt: expect.any(Date), secondFactorAt: null } },
+    ]);
     expect(state.transactions).toBe(1);
     expect(state.journal).toEqual([
       {
@@ -65,7 +71,7 @@ describe('reset-second-factor (story 10-07)', () => {
         subjectType: 'User',
         subjectId: 'u1',
         reason: 'reset-second-factor (server script)',
-        after: { sessionsEnded: 2, recoveryCodesRemoved: 7 },
+        after: { sessionsRevoked: 2, recoveryCodesRemoved: 7 },
       },
     ]);
   });
@@ -79,12 +85,15 @@ describe('reset-second-factor (story 10-07)', () => {
     expect(state.codes.get('u1')).toBe(3);
   });
 
-  it('logs the account id and what was removed, never the email; exits 0', async () => {
-    const { db } = world([{ id: 'u1', email: 'owner@example.com', codes: 10, sessionsWithFactor: 1 }]);
+  it('logs the account id and what was removed, tells to change the password and how to lift a lock, never the email; exits 0', async () => {
+    const { db } = world([{ id: 'u1', email: 'owner@example.com', codes: 10, liveSessions: 1 }]);
     const lines: string[] = [];
     expect(await main(['owner@example.com'], db, (l) => lines.push(l))).toBe(0);
     expect(lines.join('\n')).toContain('account u1');
     expect(lines.join('\n')).toContain('10 recovery codes removed');
+    expect(lines.join('\n')).toContain('1 sessions signed out');
+    expect(lines.join('\n')).toContain('change the password');
+    expect(lines.join('\n')).toContain('restart the API');
     expect(lines.join('\n')).not.toContain('owner@');
   });
 

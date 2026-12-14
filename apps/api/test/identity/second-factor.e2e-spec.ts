@@ -352,17 +352,44 @@ describe('the admin second factor (story 10-07)', () => {
     expect(await prisma.secondFactor.count({ where: { userId: kept.id, confirmedAt: { not: null } } })).toBe(1);
   });
 
-  it('the reset script, on the real database: the session is asked again, the next setup starts a new secret (review 4, P3)', async () => {
+  it('the reset script, on the real database: every session is signed out, then a fresh sign-in enrols a new secret (review 5, P2)', async () => {
     const who = await enrolled('script');
+    const phone = await signIn(who);
     await desk(who.device).expect(200);
     const before = await codeAt(who, stepAt(Date.now()));
     const result = await resetSecondFactor(prisma as unknown as SecondFactorTables, who.email);
-    expect(result).toMatchObject({ ok: true, hadFactor: true, recoveryCodesRemoved: 10 });
-    expect((await desk(who.device).expect(403)).body.error.code).toBe('SECOND_FACTOR_REQUIRED');
-    expect((await as(who.device).get('/v1/me/second-factor').expect(200)).body).toEqual({ enrolled: false, validUntil: null });
-    const setup = (await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body;
+    expect(result).toMatchObject({ ok: true, hadFactor: true, recoveryCodesRemoved: 10, sessionsRevoked: 2 });
+    // A session left alive (the lost phone, or whoever has the password) cannot enrol its own app first.
+    for (const device of [who.device, phone]) {
+      await desk(device).expect(404);
+      await as(device).post('/v1/me/second-factor/setup').expect(404);
+      await as(device).post('/v1/auth/refresh').expect(401);
+    }
+    expect(await prisma.secondFactor.count({ where: { userId: who.id } })).toBe(0);
+    // The owner signs in again and enrols a new secret.
+    const fresh = await signIn(who);
+    expect((await as(fresh).get('/v1/me/second-factor').expect(200)).body).toEqual({ enrolled: false, validUntil: null });
+    const setup = (await as(fresh).post('/v1/me/second-factor/setup').expect(200)).body;
     expect(totpAt(base32Decode(setup.secret), stepAt(Date.now()))).not.toBe(before);
-    expect((await journal(who.id)).at(-1)).toMatchObject({ action: 'SECOND_FACTOR_RESET', actorId: '00000000-0000-0000-0000-000000000000' });
+    expect((await journal(who.id)).at(-1)).toMatchObject({
+      action: 'SECOND_FACTOR_RESET',
+      actorId: '00000000-0000-0000-0000-000000000000',
+      after: { sessionsRevoked: 2, recoveryCodesRemoved: 10 },
+    });
+  });
+
+  it('setup is limited to 5 in 15 minutes per account: the 6th is 429 RATE_LIMITED and leaves the pending secret alone (review 5, P3)', async () => {
+    const who = await admin('setup-limit');
+    for (let i = 0; i < 5; i += 1) await as(who.device).post('/v1/me/second-factor/setup').expect(200);
+    const pendingBefore = await prisma.secondFactor.findUniqueOrThrow({ where: { userId: who.id } });
+    // Another session of the same account shares the bucket.
+    const sixth = await as(await signIn(who)).post('/v1/me/second-factor/setup').expect(429);
+    expect(sixth.body.error.code).toBe('RATE_LIMITED');
+    expect(sixth.body.error.details).toEqual({ limit: 'perUserSecondFactorSetup' });
+    const pendingAfter = await prisma.secondFactor.findUniqueOrThrow({ where: { userId: who.id } });
+    expect(Buffer.from(pendingAfter.secretCiphertext)).toEqual(Buffer.from(pendingBefore.secretCiphertext));
+    // Another account has its own bucket.
+    await as((await admin('setup-limit-other')).device).post('/v1/me/second-factor/setup').expect(200);
   });
 
   it('deleting the account removes its second factor and recovery codes (review 1)', async () => {

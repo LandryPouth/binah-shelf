@@ -1488,6 +1488,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 setups in 15 minutes per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [

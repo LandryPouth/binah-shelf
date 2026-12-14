@@ -4,13 +4,13 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261214150000_admin_second_factor (story 10-07): sessions start without a second
+ * Migration 20261214150100_admin_second_factor (story 10-07): sessions start without a second
  * factor, an account holds one sealed secret (12-byte IV) and single-use recovery codes, both
  * gone with the account. Then its rollback, in one transaction: tables and column dropped,
  * sessions intact, and the migration applies again. On a scratch database of its own, built by
  * replaying every migration before it.
  */
-const MIGRATION = '20261214150000_admin_second_factor';
+const MIGRATION = '20261214150100_admin_second_factor';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })
@@ -102,6 +102,14 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query(`DELETE FROM "User" WHERE "id" = '${OTHER}'`);
     expect((await db.query(`SELECT "userId" FROM "SecondFactor"`)).rows).toEqual([{ userId: USER }]);
     expect((await db.query(`SELECT "codeHash" FROM "RecoveryCode" ORDER BY "codeHash"`)).rows).toEqual([{ codeHash: 'hash-1' }, { codeHash: 'hash-2' }]);
+
+    // Idempotent (renamed after review 5): a second run changes nothing and keeps the rows.
+    await db.query(migrationSql(MIGRATION));
+    expect((await db.query(`SELECT "userId" FROM "SecondFactor"`)).rows).toEqual([{ userId: USER }]);
+    expect((await db.query(`SELECT "codeHash" FROM "RecoveryCode" ORDER BY "codeHash"`)).rows).toEqual([{ codeHash: 'hash-1' }, { codeHash: 'hash-2' }]);
+    expect(
+      (await db.query(`SELECT conname FROM pg_constraint WHERE conname IN ('SecondFactor_userId_fkey', 'RecoveryCode_userId_fkey') ORDER BY conname`)).rows,
+    ).toEqual([{ conname: 'RecoveryCode_userId_fkey' }, { conname: 'SecondFactor_userId_fkey' }]);
 
     await db.query(PRISMA_MIGRATIONS_TABLE);
     await db.query(

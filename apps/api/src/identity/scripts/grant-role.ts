@@ -9,10 +9,15 @@ export interface UserTable {
       where: { email: string; deletedAt: null };
       select: { id: true; createdAt: true; emailVerifiedAt: true; role: true };
     }): Promise<AccountFacts | null>;
-    update(args: {
-      where: { id: string };
-      data: { role: UserRole };
-    }): Promise<unknown>;
+  };
+  /** The role and the end of the second factor are written together (story 10-07, review 5). */
+  $transaction<T>(run: (tx: RoleWrites) => Promise<T>): Promise<T>;
+}
+
+/** The writes of a grant, inside its transaction. */
+export interface RoleWrites {
+  user: {
+    update(args: { where: { id: string }; data: { role: UserRole } }): Promise<unknown>;
   };
   session: {
     updateMany(args: { where: { userId: string; secondFactorAt: { not: null } }; data: { secondFactorAt: null } }): Promise<unknown>;
@@ -62,11 +67,14 @@ export async function grantRole(
     return { ok: false, reason: 'unverified-email', account };
   if (RANK[role] < RANK[account.role] && !allowDowngrade)
     return { ok: false, reason: 'downgrade', account };
-  await db.user.update({ where: { id: account.id }, data: { role } });
   // A role that changes ends the admin's second factor on every session (story 10-07, review 4):
-  // a demotion then a promotion within 12 hours asks the code again.
-  if (role !== account.role)
-    await db.session.updateMany({ where: { userId: account.id, secondFactorAt: { not: null } }, data: { secondFactorAt: null } });
+  // a demotion then a promotion within 12 hours asks the code again. One transaction (review 5):
+  // a crash between the two writes never leaves a promoted account with an old second factor.
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: account.id }, data: { role } });
+    if (role !== account.role)
+      await tx.session.updateMany({ where: { userId: account.id, secondFactorAt: { not: null } }, data: { secondFactorAt: null } });
+  });
   return { ok: true, account };
 }
 
@@ -144,7 +152,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     process.exitCode = await main(
       process.argv.slice(2),
-      () => (prisma = new PrismaService()),
+      () => (prisma = new PrismaService()) as unknown as UserTable,
     );
   } finally {
     await prisma?.$disconnect();
