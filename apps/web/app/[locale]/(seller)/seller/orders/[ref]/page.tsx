@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ParcelView } from "@/components/seller/parcel/parcel-view";
+import { SuspendedNotice } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { getMyParcel } from "@/lib/seller-parcel-server";
+import { getMySuspension } from "@/lib/shops";
 
 export async function generateMetadata({ params }: { params: Promise<{ ref: string }> }): Promise<Metadata> {
   const { ref } = await params;
@@ -18,11 +20,13 @@ export async function generateMetadata({ params }: { params: Promise<{ ref: stri
 /**
  * `/seller/orders/{ref}` (story 07-07): « Préparer un colis », one order of the seller's approved
  * shop, read from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only,
- * RULES.md). Another shop's, unknown or unpaid: « introuvable » (the API answers 404).
+ * RULES.md). Another shop's, unknown or unpaid: « introuvable » (the API answers 404). A suspended
+ * shop (story 10-03, review 2) reads its parcel under the suspension's band, with no action.
  */
 export default async function SellerParcelPage({ params }: { params: Promise<{ ref: string }> }) {
   const ref = (await params).ref.toUpperCase();
-  const read = await getMyParcel(await visitorApi(), ref);
+  const client = await visitorApi();
+  const [read, suspension] = await Promise.all([getMyParcel(client, ref), getMySuspension(client)]);
   if (read.kind === "signedOut") return <SessionRefresh next={`${routes.sellerOrders}/${ref}`} />;
   const t = await getTranslations("sellerParcels");
   if (read.kind === "forbidden")
@@ -53,7 +57,8 @@ export default async function SellerParcelPage({ params }: { params: Promise<{ r
   }
   return (
     <ClientMessages segment="sellerParcel">
-      <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} />
+      {suspension ? <SuspendedNotice since={suspension.since} reason={suspension.reason} /> : null}
+      <ParcelView key={`${read.parcel.status}-${read.parcel.readyAt ?? ""}`} parcel={read.parcel} readOnly={suspension !== null} />
     </ClientMessages>
   );
 }

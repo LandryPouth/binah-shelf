@@ -14,6 +14,7 @@ import { TapRow } from "@binah/ui/components/tap-row";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { ChevronDownIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { errorText, refusedFields, validationText } from "@/lib/api-errors";
@@ -94,6 +95,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
   const tStates = useTranslations("states");
   const router = useRouter();
   const { openModal } = useOverlays();
+  const trackLoading = useTrackLoading();
   const { cart, addresses } = checkout;
   const shop = cart.store?.name ?? "";
   const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -194,7 +196,7 @@ export function CheckoutView({ checkout }: { checkout: Checkout }) {
     }
     const body = orderBody(input, idempotencyKey, { booksXaf: cart.booksXaf, cartKey: cartKeyOf(cart) });
     setBusy(true);
-    const outcome = await placeOrder(body);
+    const outcome = await trackLoading(placeOrder(body));
     if (outcome.ok) {
       // « Payer » stays busy while the order page loads: this view is left, never paid twice.
       router.push(orderHref(outcome.order.ref));

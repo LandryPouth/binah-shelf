@@ -4,13 +4,13 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261213140000_book_edition_title_links (story 15-05): `BookEdition.titleLinksStatus`
+ * Migration 20261214140000_book_edition_title_links (story 15-05): `BookEdition.titleLinksStatus`
  * and `titleLinksCheckedAt`, null on existing editions (no backfill). Its CHECKs refuse a status
  * without an ISBN and a finished lookup without its date. Then its rollback: both columns and the
  * enum dropped, editions untouched, and the migration applies again. On a scratch database of its
  * own (`<test db>_title_links_migration_test`), built by replaying every migration before it.
  */
-const MIGRATION = '20261213140000_book_edition_title_links';
+const MIGRATION = '20261214140000_book_edition_title_links';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })

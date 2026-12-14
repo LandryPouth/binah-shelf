@@ -2,13 +2,25 @@ import { Injectable, Logger } from '@nestjs/common';
 import { WhatsAppMessageSender, type WhatsAppLanguage, type WhatsAppMessageTemplate } from '../common/phone-messages/whatsapp-message-sender.js';
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { NotificationKind, NotificationSkipReason } from '../generated/prisma/enums.js';
+import type { NotificationKind, NotificationPreferenceKind, NotificationSkipReason } from '../generated/prisma/enums.js';
+import { MetaWebhookPending } from '../meta-webhook/public/index.js';
 import { VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** The Meta template of each kind (one template name per kind, in each language). */
 const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> = {
   REQUEST_ANSWERED: 'request_answered',
+  REQUEST_FOUND: 'request_found',
+};
+
+/**
+ * The switch of « Ce qu'on vous envoie » each kind obeys (story 11-03): the reader turns a kind of
+ * message off there, never a template. Several kinds may share one switch: a found request is news
+ * about a request, so it follows « Réponses à mes demandes » (story 11-04 spec).
+ */
+export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind>> = {
+  REQUEST_ANSWERED: 'REQUEST_ANSWERED',
+  REQUEST_FOUND: 'REQUEST_ANSWERED',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
@@ -75,6 +87,7 @@ export class NotificationsService {
     private readonly sender: WhatsAppMessageSender,
     private readonly phones: VerifiedPhones,
     private readonly reporter: ErrorReporter,
+    private readonly webhook: MetaWebhookPending,
   ) {}
 
   /** Called once by the domain that owns `kind`, at module init. */
@@ -108,6 +121,8 @@ export class NotificationsService {
     for (const [index, pauseMs] of SETTLE_PAUSES_MS.entries()) {
       try {
         await this.settle(id, claimed.claimedAt, data);
+        // Meta may have answered before the id was stored (story 11-02): its statuses apply now.
+        if (outcome.status === 'SENT' && outcome.providerMessageId) await this.webhook.applyPending(outcome.providerMessageId);
         return;
       } catch (error) {
         if (index === SETTLE_PAUSES_MS.length - 1) {
@@ -171,14 +186,32 @@ export class NotificationsService {
     );
   }
 
-  /** The account deletion hook: a deleted reader's outbox rows go with it. */
+  /** The account deletion hook: a deleted reader's outbox rows, consent and switches go with it. */
   async forgetReader(tx: Prisma.TransactionClient, userId: string): Promise<void> {
     await tx.notification.deleteMany({ where: { userId } });
+    await tx.notificationConsent.deleteMany({ where: { userId } });
+    await tx.notificationPreference.deleteMany({ where: { userId } });
   }
 
+  /**
+   * Checked at each send, never cached (story 11-03): the reader said yes for a number that is still
+   * theirs (another number verified since: a new yes is needed), and the kind's switch is on. A
+   * number another account verified since is not theirs any more (11-01): NO_VERIFIED_NUMBER.
+   */
   private async attempt({ userId, kind, refId }: { userId: string; kind: NotificationKind; refId: string }): Promise<Outcome> {
-    const phone = await this.phones.latestOf(userId);
-    if (!phone) return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
+    const consent = await this.prisma.notificationConsent.findUnique({ where: { userId }, select: { phoneE164: true, consentedAt: true } });
+    if (!consent) return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
+    const holding = await this.phones.holdingSince(userId, consent.phoneE164, consent.consentedAt);
+    if (holding === 'CHANGED') return { status: 'SKIPPED', skipReason: 'NO_CONSENT' };
+    if (holding === 'TAKEN') return { status: 'SKIPPED', skipReason: 'NO_VERIFIED_NUMBER' };
+    const preference = await this.prisma.notificationPreference.findUnique({
+      where: { userId_kind: { userId, kind: PREFERENCE_KIND_OF[kind] } },
+      select: { enabled: true },
+    });
+    if (!preference?.enabled) return { status: 'SKIPPED', skipReason: 'KIND_OFF' };
+    const phone = consent.phoneE164;
+    // The number answered « STOP » (story 11-02): nothing goes to it until « START ».
+    if ((await this.prisma.whatsAppOptOut.count({ where: { phoneE164: phone, optedOut: true } })) > 0) return { status: 'SKIPPED', skipReason: 'OPTED_OUT' };
     if (!this.sender.configured) return { status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' };
     const language = await this.languageOf(userId);
     const renderer = this.renderers.get(kind);

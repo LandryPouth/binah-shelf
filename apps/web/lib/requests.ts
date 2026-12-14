@@ -1,10 +1,11 @@
+import type { PublicRequests, RequestCondition, RequestSupport } from "@binah/openapi-client";
 import type { City } from "@binah/shared";
 import { type ApiFailure, readApiFailure } from "./api-errors";
 import { fetchWithSession } from "./session-client";
 
 /**
- * Asking for a book and answering a request (story 11-01), from the browser through the site's own
- * origin. The API decides everything (the reader and the shop are the session's); a refusal comes
+ * Asking for a book, « moi aussi » and answering a request (stories 11-01, 11-04), from the browser
+ * through the site's own origin. The API decides everything (the reader and the shop are the session's); a refusal comes
  * back as its failure, said by `errorText`.
  */
 export type RequestOutcome =
@@ -13,26 +14,68 @@ export type RequestOutcome =
   | { ok: false; error: "rateLimited" }
   | { ok: false; error: "refused"; failure: ApiFailure };
 
-async function send(path: string, body: unknown, fetcher: typeof fetch): Promise<RequestOutcome> {
+/** The same outcome, with what the API answered when it went through. */
+export type RequestAnswerOutcome<T> = Exclude<RequestOutcome, { ok: true }> | { ok: true; data: T };
+
+async function call<T>(method: "POST" | "DELETE", path: string, body: unknown, fetcher: typeof fetch): Promise<RequestAnswerOutcome<T>> {
   let res: Response;
   try {
     res = await fetchWithSession(
       path,
-      { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      { method, credentials: "same-origin", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) },
       fetcher,
     );
   } catch {
     return { ok: false, error: "refused", failure: {} };
   }
-  if (res.ok) return { ok: true };
+  if (res.ok) return { ok: true, data: (await res.json().catch(() => null)) as T };
   if (res.status === 401) return { ok: false, error: "signedOut" };
   if (res.status === 429) return { ok: false, error: "rateLimited" };
   return { ok: false, error: "refused", failure: readApiFailure(await res.json().catch(() => null), res.status) };
 }
 
+async function send(path: string, body: unknown, fetcher: typeof fetch): Promise<RequestOutcome> {
+  const outcome = await call<unknown>("POST", path, body, fetcher);
+  return outcome.ok ? { ok: true } : outcome;
+}
+
+/** The form of « Demander un livre » (story 11-04); blank optional fields are left out. */
+export type RequestDraft = {
+  title: string;
+  city: City;
+  author?: string;
+  details?: string;
+  acceptedCondition?: RequestCondition;
+  budgetXaf?: number;
+  school?: boolean;
+  /** The suggested book the reader linked it to, by its slug. */
+  bookSlug?: string;
+  /** « Une photo de la couverture ? »: the reader's confirmed upload (story 11-04). */
+  photoId?: string;
+};
+
 /** « Publier ma demande »: `POST /api/v1/requests`. */
-export function postRequest(title: string, city: City, fetcher: typeof fetch = fetch): Promise<RequestOutcome> {
-  return send("/api/v1/requests", { title, city }, fetcher);
+export function postRequest(draft: RequestDraft, fetcher: typeof fetch = fetch): Promise<RequestOutcome> {
+  return send("/api/v1/requests", draft, fetcher);
+}
+
+/** « moi aussi » (on) or « vous aussi » tapped again (off): `POST|DELETE /api/v1/requests/{id}/support`. */
+export function setSupport(id: string, on: boolean, fetcher: typeof fetch = fetch): Promise<RequestAnswerOutcome<RequestSupport>> {
+  return call<RequestSupport>(on ? "POST" : "DELETE", `/api/v1/requests/${encodeURIComponent(id)}/support`, undefined, fetcher);
+}
+
+/** The public tabs of « On cherche… ». */
+export type PublicRequestTab = "popular" | "recent" | "found";
+
+/** A page of a public tab, anonymous: `GET /api/v1/requests?tab=&cursor=`; null when the API fails. */
+export async function fetchRequests(tab: PublicRequestTab, cursor: string | null, fetcher: typeof fetch = fetch): Promise<PublicRequests | null> {
+  const query = new URLSearchParams({ tab, ...(cursor ? { cursor } : {}) });
+  try {
+    const res = await fetcher(`/api/v1/requests?${query.toString()}`, { credentials: "same-origin", cache: "no-store" });
+    return res.ok ? ((await res.json()) as PublicRequests) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** « Je l'ai » then « Envoyer »: `POST /api/v1/seller/requests/{id}/answer`. */

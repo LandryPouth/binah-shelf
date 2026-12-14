@@ -1,6 +1,7 @@
 import { doualaMinutes, SHOP_RULES } from "@binah/shared";
 import { getTranslations } from "next-intl/server";
 import { Desk } from "@/components/admin/desk";
+import { AllShops } from "@/components/admin/shops/all-shops";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -16,7 +17,8 @@ import { cityNames, getCallbackRequests, getPendingShops } from "@/lib/shops";
  * requested; story 04-11: storefront changes go online at once, and story 04-08: book sheets are
  * not reviewed, so neither waits here). Everything on it comes from `@Roles('ADMIN')` routes
  * fetched with the visitor's cookies: the layout's gate is UX only (RULES.md). The filter is the
- * URL's `?kind=shops` (the bar's « Boutiques »), read by the queue itself.
+ * URL's `?kind=shops` (the bar's « Boutiques »), read by the queue itself; under it, story 10-03's
+ * « Toutes les boutiques » (suspend, reinstate).
  */
 export default async function AdminPage() {
   const client = await visitorApi();
@@ -29,6 +31,7 @@ export default async function AdminPage() {
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
   const cityName = await cityNames();
+  const cities = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]));
   const now = new Date();
   const queueLink = (chunks: React.ReactNode) => (
     <a href="#queue" className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
@@ -48,12 +51,9 @@ export default async function AdminPage() {
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
       </div>
       <ClientMessages segment="admin">
-        <Desk
-          shops={shops}
-          callbacks={callbacks}
-          now={now.toISOString()}
-          cityNames={Object.fromEntries(SHOP_RULES.cities.map((city) => [city, cityName(city)]))}
-        />
+        <Desk shops={shops} callbacks={callbacks} now={now.toISOString()} cityNames={cities} />
+        {/* Story 10-03: under the queue of « Boutiques », every approved or suspended shop (read by itself on `?kind=shops`). */}
+        <AllShops cityNames={cities} />
       </ClientMessages>
     </section>
   );

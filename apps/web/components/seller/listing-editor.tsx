@@ -7,6 +7,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
 import { isbn13Of } from "@binah/shared";
+import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
@@ -43,6 +44,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
   const t = useTranslations("myBooks");
   const tForm = useTranslations("listingForm");
   const router = useRouter();
+  const trackLoading = useTrackLoading();
   const id = useId();
   const actions = actionsOf(listing);
   const [saved] = useState(() => bookValuesOf(listing));
@@ -140,7 +142,7 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
     const changedBook = !sameBook(book.values, saved) ? { values: book.values, fromEditionId: book.fromEditionId } : null;
     // The other title goes when it changed, or with a book that changed (the API lets the old book's go): null takes it away (story 15-03).
     const otherTitle = changedBook || !sameOtherTitle(other.values, listing.otherTitle, book.values.language) ? otherTitleBody(other.values, book.values.language) : undefined;
-    const outcome = await saveListing(listing, changedBook, values, photos.ids, fetch, photos.mainUploadId, coverSent, otherTitle);
+    const outcome = await trackLoading(saveListing(listing, changedBook, values, photos.ids, fetch, photos.mainUploadId, coverSent, otherTitle));
     if (!outcome.ok) refused(outcome);
     return outcome.ok;
   }
@@ -154,16 +156,16 @@ export function ListingEditor({ listing, shopName, photosAvailable = true }: { l
         if (await save(false)) done(t("editor.toasts.saved", { title }));
       } else if (kind === "publish") {
         if (!(await save(true))) return;
-        const outcome = await publishListing(listing.id);
+        const outcome = await trackLoading(publishListing(listing.id));
         if (!outcome.ok) return refused(outcome);
         done(t("editor.toasts.published", { title }));
       } else if (kind === "withdraw") {
         if (dirty() && !(await save(false))) return;
-        const outcome = await withdrawListing(listing.id);
+        const outcome = await trackLoading(withdrawListing(listing.id));
         if (!outcome.ok) return refused(outcome);
         done(t("editor.toasts.withdrawn", { title }));
       } else {
-        const outcome = await deleteListing(listing.id);
+        const outcome = await trackLoading(deleteListing(listing.id));
         if (!outcome.ok) return refused(outcome);
         done(t("editor.toasts.removed", { title }));
       }

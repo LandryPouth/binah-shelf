@@ -21,8 +21,8 @@ export const CLIENT_NAMESPACES = {
    * (story 04-01); « Paru en anglais sous le titre … » under a card found by another title (story 15-03).
    */
   search: ["book", "search", "nav", "shell", "catalogEditions", "titleAlias"],
-  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01). */
-  account: ["myAccount", "auth", "accountEmails", "shell", "language"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code steps (story 11-03). */
+  account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
   stores: ["book", "search", "stores", "catalogEditions", "titleAlias"],
   /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
@@ -55,6 +55,8 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
+  /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
+  adminJournal: ["journal"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
@@ -68,7 +70,7 @@ export const CLIENT_NAMESPACES = {
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
    * the row note « Stock bas » and « Alerte stock bas à » with its toasts (story 05-04).
    */
-  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"],
+  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront.suspended"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**
@@ -80,13 +82,15 @@ export const CLIENT_NAMESPACES = {
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02). */
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation"],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
-  sellerParcels: ["sellerParcels"],
-  /** /requests (story 11-01): « Publier ma demande » with its field errors, toasts and the cities' names; a refusal's sentence from `errors`; « Trop d’essais ». */
-  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors"],
+  sellerParcels: ["sellerParcels", "storefront.suspended"],
+  /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "notificationPrefs.errors"],
   /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended"],
+  /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
+  devWhatsapp: ["devWhatsapp"],
 } as const;
 
 /**

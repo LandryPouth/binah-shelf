@@ -21,6 +21,9 @@ export const CRON_LOCK = {
   ORDER_EXPIRY_SWEEP: 5,
   NOTIFICATION_SWEEP: 6,
   TITLE_LINKS: 7,
+  REQUEST_EXPIRY_SWEEP: 8,
+  REQUEST_FOUND_SWEEP: 9,
+  META_WEBHOOK_CLEANUP: 10,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

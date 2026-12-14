@@ -1,3 +1,4 @@
+import { devOutbox } from './dev-outbox.js';
 import { DevWhatsAppMessageSender } from './dev-whatsapp-message-sender.js';
 import { createWhatsAppMessageSender } from './phone-messages.module.js';
 import { WhatsAppCloudMessageSender } from './whatsapp-cloud-message-sender.js';
@@ -8,6 +9,7 @@ const META = {
   WHATSAPP_PHONE_NUMBER_ID: '1234567890',
   WHATSAPP_TEMPLATE_NAME: 'binah_code',
   WHATSAPP_TEMPLATE_REQUEST_ANSWERED: 'binah_request_answered',
+  WHATSAPP_TEMPLATE_REQUEST_FOUND: 'binah_request_found',
 };
 
 const created = (env: NodeJS.ProcessEnv, warn: (m: string) => void = () => {}) => createWhatsAppMessageSender(env, warn);
@@ -30,12 +32,12 @@ describe('message sender by environment (story 11-01)', () => {
   it('none of the message templates in development and tests: the dev sender, even with the code sender set up', () => {
     expect(created({ NODE_ENV: 'development' })).toBeInstanceOf(DevWhatsAppMessageSender);
     expect(created({ NODE_ENV: 'test', WHATSAPP_TEMPLATE_REQUEST_ANSWERED: ' ' })).toBeInstanceOf(DevWhatsAppMessageSender);
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
     expect(created({ NODE_ENV: 'development', ...codeOnly })).toBeInstanceOf(DevWhatsAppMessageSender);
   });
 
   it('production without them never picks the dev sender: every send is skipped, with one warning at start', () => {
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
     for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: 'production', ...codeOnly }]) {
       const warnings: string[] = [];
       const sender = created(env, (m) => warnings.push(m));
@@ -71,7 +73,15 @@ describe('DevWhatsAppMessageSender', () => {
     );
     expect(lines).toEqual(['[whatsapp] +237 6•• •• •• 12 · request_answered · en · Page 237 · 5,500 FCFA\n']);
     expect(lines.join('')).not.toContain('677123412');
-    expect(sent.providerMessageId).toMatch(/^wamid\.dev-[0-9a-f-]{36}$/);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-msg-[0-9a-f-]{36}$/);
+  });
+
+  it('a text reply (story 11-02): written with its language, kept in the dev outbox under a wamid.dev-msg id', async () => {
+    const lines: string[] = [];
+    const sent = await new DevWhatsAppMessageSender({ NODE_ENV: 'development' }, (l) => lines.push(l)).sendText('+237677123412', 'Répondez START', 'fr');
+    expect(lines).toEqual(['[whatsapp] +237 6•• •• •• 12 · text · fr · Répondez START\n']);
+    expect(sent.providerMessageId).toMatch(/^wamid\.dev-msg-[0-9a-f-]{36}$/);
+    expect(devOutbox.find(sent.providerMessageId!)).toMatchObject({ template: 'text', language: 'fr', params: ['Répondez START'], phoneMasked: '+237 6•• •• •• 12' });
   });
 
   it('refuses production, and an unset NODE_ENV', () => {
@@ -81,7 +91,7 @@ describe('DevWhatsAppMessageSender', () => {
 });
 
 describe('WhatsAppCloudMessageSender', () => {
-  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered' } };
+  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found' } };
 
   it('sends the kind’s template in the recipient’s language with its parameters, and keeps a well-formed wamid', async () => {
     let body: unknown;
@@ -99,6 +109,17 @@ describe('WhatsAppCloudMessageSender', () => {
         components: [{ type: 'body', parameters: [{ type: 'text', text: 'Page 237' }, { type: 'text', text: '5,500 FCFA' }] }],
       },
     });
+  });
+
+  it('a text reply (story 11-02) is a plain text message, no template', async () => {
+    let body: unknown;
+    const fake = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.ABC124' }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const sent = await new WhatsAppCloudMessageSender(config, fake).sendText('+237677123412', 'Reply START', 'en');
+    expect(sent.providerMessageId).toBe('wamid.ABC124');
+    expect(body).toEqual({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '+237677123412', type: 'text', text: { body: 'Reply START' } });
   });
 
   it('a refusal or an outage is a WhatsAppSendError holding Meta’s code only', async () => {

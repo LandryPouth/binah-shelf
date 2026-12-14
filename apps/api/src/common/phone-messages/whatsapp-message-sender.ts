@@ -1,5 +1,5 @@
 /** The message templates Binah sends readers (story 11-01), one Meta template per kind, in French and English. */
-export const WHATSAPP_MESSAGE_TEMPLATES = ['request_answered'] as const;
+export const WHATSAPP_MESSAGE_TEMPLATES = ['request_answered', 'request_found'] as const;
 export type WhatsAppMessageTemplate = (typeof WHATSAPP_MESSAGE_TEMPLATES)[number];
 
 /** The recipient's language: their account's (`User.locale`), French when unset. */
@@ -20,9 +20,17 @@ export interface SentMessage {
 export abstract class WhatsAppMessageSender {
   /** False when production has no message template configured: every send is skipped, never tried. */
   readonly configured: boolean = true;
+  /** True only for the dev sender: nothing leaves the machine (the dev outbox page relies on it). */
+  readonly simulated: boolean = false;
 
   /** Resolves once the provider accepted the message; rejects with `WhatsAppSendError`. */
   abstract send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage>;
+
+  /**
+   * A plain text answering the person's own message (story 11-02: the « STOP » / « START »
+   * confirmation). Meta allows it within 24 h of their message, without a template.
+   */
+  abstract sendText(phoneE164: string, text: string, language: WhatsAppLanguage): Promise<SentMessage>;
 }
 
 /**
@@ -47,6 +55,10 @@ export class NotConfiguredWhatsAppMessageSender extends WhatsAppMessageSender {
   override readonly configured = false;
 
   send(): Promise<SentMessage> {
+    return Promise.reject(new Error('WhatsApp messages are not configured'));
+  }
+
+  sendText(): Promise<SentMessage> {
     return Promise.reject(new Error('WhatsApp messages are not configured'));
   }
 }

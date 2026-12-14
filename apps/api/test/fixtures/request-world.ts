@@ -37,6 +37,18 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     });
   }
 
+  /**
+   * A verified number the reader said yes for, every kind on (story 11-03), as « Ce qu'on vous
+   * envoie » leaves it: what a reader needs to be sent anything.
+   */
+  async function consentedNumber(userId: string, phoneE164: string) {
+    await verifiedNumber(userId, phoneE164);
+    await prisma().notificationConsent.create({ data: { userId, phoneE164, consentedAt: new Date() } });
+    await prisma().notificationPreference.createMany({
+      data: (['ORDER_TRACKING', 'SHELF_PRICE_DROP', 'SHELF_BACK_IN_STOCK', 'REQUEST_ANSWERED'] as const).map((kind) => ({ userId, kind, enabled: true })),
+    });
+  }
+
   async function cleanUp(deletedIds: string[] = []) {
     const db = prisma();
     const users = await db.user.findMany({ where: { email: { startsWith: prefix, endsWith: '@example.com' } }, select: { id: true } });
@@ -68,7 +80,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     return false;
   }
 
-  return { http, reader, sellerShop, verifiedNumber, lockWaitOrTimeout, cleanUp };
+  return { http, reader, sellerShop, verifiedNumber, consentedNumber, lockWaitOrTimeout, cleanUp };
 }
 
 /** Polls `read` until `done` holds (a notification is delivered after the answer's response). */

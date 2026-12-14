@@ -17,6 +17,8 @@ vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ childr
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh: () => null }));
 vi.mock("@/lib/api", () => ({ visitorApi: async () => ({}) }));
 vi.mock("@/lib/seller-orders-server", () => ({ getMyParcels: async () => mine }));
+// A shop not suspended (story 10-03): seller-suspended.test.tsx covers the suspended one.
+vi.mock("@/lib/shops", () => ({ getMySuspension: async () => null }));
 
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
 
