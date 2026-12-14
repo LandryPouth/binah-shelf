@@ -6,7 +6,7 @@ import { CRON_LOCK, withCronLock } from '../common/cron-lock.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type Taste, TASTES } from './picks.rules.js';
+import { type HeldPick, type Taste, TASTES } from './picks.rules.js';
 
 /** The job's name in the scheduler, so a test can see it is registered. */
 export const PRODUCT_VIEW_PURGE_JOB = 'product-view-purge';
@@ -25,11 +25,12 @@ export function viewDay(now: Date): string {
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const bookNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
 
-type Db = Pick<Prisma.TransactionClient, 'readerTaste' | 'productView'>;
+type Db = Pick<Prisma.TransactionClient, 'readerTaste' | 'productView' | 'readerWeekPicks'>;
 
 /**
- * The reader's own signals for the connected home (story 11-07), the two tables `home` owns: the
- * tastes they chose (« Vos goûts ») and the books they opened (owner decision 5). Every read and
+ * The reader's own signals for the connected home (story 11-07), the tables `home` owns: the
+ * tastes they chose (« Vos goûts »), the books they opened (owner decision 5) and the picks held
+ * for the week (review round 2). Every read and
  * write is keyed on the session's user; views are never shown to shops or anyone else.
  */
 @Injectable()
@@ -45,10 +46,15 @@ export class ReaderSignals {
     return TASTES.filter((taste) => chosen.has(taste));
   }
 
-  /** Replaces the reader's tastes with `tastes` (validated by the DTO), the account held live meanwhile. */
+  /**
+   * Replaces the reader's tastes with `tastes` (validated by the DTO), the account held live
+   * meanwhile. The week's picks held are cleared with them: « Mettre à jour » changes the picks at
+   * once (criterion 2), the next home ranks them again.
+   */
   async setTastes(userId: string, tastes: readonly Taste[]): Promise<Taste[]> {
     return this.prisma.$transaction(async (tx) => {
       if (!(await lockActiveAccount(tx, userId))) throw accountGone();
+      await tx.readerWeekPicks.deleteMany({ where: { userId } });
       await tx.readerTaste.deleteMany({ where: { userId } });
       if (tastes.length > 0) await tx.readerTaste.createMany({ data: tastes.map((taste) => ({ userId, taste })) });
       return this.tastes(tx, userId);
@@ -89,8 +95,28 @@ export class ReaderSignals {
     return rows.filter((row) => !seen.has(row.bookId) && seen.add(row.bookId)).slice(0, limit);
   }
 
-  /** Account deletion (an anonymisation, 02-06): the reader's tastes and views go with it, in its transaction. */
+  /** The picks held for the reader's `week` (`pickWeek`), in order; null when none is held for it. */
+  async heldPicks(db: Db, userId: string, week: string): Promise<HeldPick[] | null> {
+    const row = await db.readerWeekPicks.findUnique({ where: { userId }, select: { week: true, bookIds: true, matchPercents: true } });
+    if (!row || row.week !== week) return null;
+    return row.bookIds.map((bookId, index) => ({ bookId, matchPercent: row.matchPercents[index] ?? 0 }));
+  }
+
+  /**
+   * Holds `picks` for the reader's `week`, over the week held before (one row per reader). Written
+   * only while the account is live, so a home read racing the account's deletion leaves nothing.
+   */
+  async holdPicks(userId: string, week: string, picks: readonly HeldPick[]): Promise<void> {
+    const data = { week, bookIds: picks.map((pick) => pick.bookId), matchPercents: picks.map((pick) => pick.matchPercent) };
+    await this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveAccount(tx, userId))) return;
+      await tx.readerWeekPicks.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    });
+  }
+
+  /** Account deletion (an anonymisation, 02-06): the reader's tastes, views and held picks go with it, in its transaction. */
   async forgetReader(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.readerWeekPicks.deleteMany({ where: { userId } });
     await tx.readerTaste.deleteMany({ where: { userId } });
     await tx.productView.deleteMany({ where: { userId } });
   }

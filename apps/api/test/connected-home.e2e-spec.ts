@@ -205,6 +205,59 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     for (const slug of after) expect(await rayonOf(slug)).toBe('BD_MANGAS');
   });
 
+  it('copies back on sale and a pick partly sold never change the week’s picks (review 11-07 round 2, P1)', async () => {
+    const reader = await world.reader('held');
+    const { shop } = await world.sellerShop('held', 'Feuillets bis', 'DOUALA');
+    const user = { id: reader.id, name: 'Aïcha held' };
+    // Her signals: an essay by one author on her shelf, so that author's essays rank above any other
+    // essay in stock (two signals met, against one).
+    const author = `Auteur gardé ${randomUUID().slice(0, 6)}`;
+    await keep(reader.cookie, (await copy(shop.id, 'Sur son étagère', { rayon: 'ESSAIS', author })).listing.id);
+    // Four of that author's essays in stock since past weeks; the first has a second, more recent copy.
+    const essays = [];
+    for (let i = 0; i < 4; i++) essays.push(await copy(shop.id, `Essai gardé ${i}`, { rayon: 'ESSAIS', author, createdAt: new Date(Date.now() - (10 + i) * DAY_MS) }));
+    const second = await prisma.listing.create({
+      data: { bookId: essays[0]!.book.id, editionId: essays[0]!.book.editionId, storeId: shop.id, priceXaf: 4000, condition: 'NEW', quantity: 1, status: 'PUBLISHED', publishedAt: new Date(Date.now() - 2 * DAY_MS), createdAt: new Date(Date.now() - 2 * DAY_MS) },
+    });
+    // Four more essays whose copies, created yesterday (newer than every pick), are not on sale today:
+    // a draft, a withdrawn copy, a copy at 0, a copy held by a checkout.
+    const asleep = async (title: string, data: { status?: 'DRAFT' | 'WITHDRAWN'; quantity?: number; reservedQuantity?: number }) => {
+      const { book, listing } = await copy(shop.id, title, { rayon: 'ESSAIS', author, createdAt: new Date(Date.now() - DAY_MS) });
+      await prisma.listing.update({ where: { id: listing.id }, data: { ...data, ...(data.status === 'DRAFT' ? { publishedAt: null } : {}) } });
+      return { book, listing };
+    };
+    const draft = await asleep('Brouillon ancien', { status: 'DRAFT' });
+    const withdrawn = await asleep('Retiré ancien', { status: 'WITHDRAWN' });
+    const empty = await asleep('À zéro', { quantity: 0 });
+    const held = await asleep('Réservé', { reservedQuantity: 1 });
+    // Today and the next day in one Douala week.
+    const now = new Date();
+    const weekday = (new Date(now.getTime() + 3600_000).getUTCDay() + 6) % 7;
+    const day = weekday === 6 ? new Date(now.getTime() - DAY_MS) : now;
+    const next = new Date(day.getTime() + DAY_MS);
+    const first = (await homes.home(user, day)).picks.map((p) => p.slug);
+    expect([...first].sort()).toEqual(essays.map((essay) => essay.book.slug).sort());
+
+    // The next day: the draft published, the withdrawn copy published again, the copy at 0 restocked,
+    // the checkout's hold expired, and the newer copy of a pick sold. All four come back ranked above
+    // the picks, yet the week's list stands.
+    await prisma.listing.update({ where: { id: draft.listing.id }, data: { status: 'PUBLISHED', publishedAt: new Date() } });
+    await prisma.listing.update({ where: { id: withdrawn.listing.id }, data: { status: 'PUBLISHED' } });
+    await prisma.listing.update({ where: { id: empty.listing.id }, data: { quantity: 1 } });
+    await prisma.listing.update({ where: { id: held.listing.id }, data: { reservedQuantity: 0 } });
+    await prisma.listing.update({ where: { id: second.id }, data: { quantity: 0 } });
+    expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(first);
+
+    // A pick sold out leaves its place, and only that place, to the day's best.
+    const gone = essays.find((essay) => essay.book.slug === first[1])!;
+    await prisma.listing.updateMany({ where: { bookId: gone.book.id }, data: { quantity: 0 } });
+    const refilled = (await homes.home(user, next)).picks.map((p) => p.slug);
+    expect(refilled.slice(0, 3)).toEqual([first[0], first[2], first[3]]);
+    expect([draft, withdrawn, empty, held].map((row) => row.book.slug)).toContain(refilled[3]);
+    // The list written back holds: the next read is the same.
+    expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(refilled);
+  });
+
   it('tiles without data are absent', async () => {
     const reader = await world.reader('empty');
     const home = await homeOf(reader.cookie);
@@ -284,15 +337,18 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     expect(app.get(SchedulerRegistry).getCronJob(PRODUCT_VIEW_PURGE_JOB)).toBeDefined();
   });
 
-  it('a deleted account’s tastes and views go with it', async () => {
+  it('a deleted account’s tastes, views and held picks go with it', async () => {
     const reader = await world.reader('gone');
     const { shop } = await world.sellerShop('gone', 'Page 237 quater', 'YAOUNDE');
     const { book } = await copy(shop.id, 'Le livre ouvert');
     await tastes(reader.cookie, ['ROMANS']).expect(200);
     await http().post('/v1/me/views').set('Cookie', reader.cookie).send({ bookSlug: book.slug }).expect(204);
+    expect((await homeOf(reader.cookie)).picks.map((p) => p.slug)).toContain(book.slug);
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(1);
     await http().delete('/v1/me').set('Cookie', reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
     expect(await prisma.readerTaste.count({ where: { userId: reader.id } })).toBe(0);
     expect(await prisma.productView.count({ where: { userId: reader.id } })).toBe(0);
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(0);
     await http().get('/v1/me/home').set('Cookie', reader.cookie).expect(401);
   });
 

@@ -8,7 +8,7 @@ import { ReaderSignals } from './reader-signals.service.js';
 /**
  * The connected home (story 11-07, epic 11's `## Boundaries`): the signed-in reader's home, their
  * tastes and the books they opened. Reads other modules through their `public` seams only; owns
- * `ReaderTaste` and `ProductView`, removed with the account by its deletion hook.
+ * `ReaderTaste`, `ProductView` and `ReaderWeekPicks`, removed with the account by its deletion hook.
  */
 @Module({
   imports: [AccountDeletionHooksModule, ShelfModule],

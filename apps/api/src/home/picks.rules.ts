@@ -17,9 +17,7 @@ export const SIMILAR_MAX = 5;
 
 /**
  * A book in stock the rules may choose: its rayon, language, author (normalised), whether a used
- * copy is in stock, its newest copy, and its newest copy published before this week began
- * (`settledAt`, null when all its copies in stock arrived this week). `hasUsed` reads the copies
- * published before the week when there are some, so a used copy arriving mid-week changes nothing.
+ * copy is in stock, and its newest copy in stock.
  */
 export type Candidate = {
   bookId: string;
@@ -28,7 +26,6 @@ export type Candidate = {
   authorKey: string;
   hasUsed: boolean;
   newestAt: Date;
-  settledAt: Date | null;
 };
 
 /**
@@ -62,11 +59,6 @@ export function pickWeek(now: Date): string {
   return new Date(local.getTime() - fromMonday * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** The instant the picks' week began: Monday 00:00 in Douala. */
-export function weekStartAt(now: Date): Date {
-  return new Date(Date.parse(`${pickWeek(now)}T00:00:00.000Z`) - DOUALA_OFFSET_MS);
-}
-
 /** The signal keys of a reader, each once: a taste and a shelf rayon of the same name are two signals. */
 function signalKeys(signals: Signals): string[] {
   return [
@@ -93,15 +85,6 @@ function turn(week: string, readerId: string, bookId: string): string {
 }
 
 /**
- * The week a book's stock settled: the week of its newest copy published before this week began,
- * or null when every copy of it in stock arrived this week. It never moves during the week, so a
- * copy arriving mid-week does not reorder the list (criterion 2).
- */
-function settledWeek(book: Candidate, weekStart: Date): string | null {
-  return book.settledAt !== null && book.settledAt.getTime() < weekStart.getTime() ? pickWeek(book.settledAt) : null;
-}
-
-/**
  * « % pour vous », honest (review 11-07 round 1): the average, over the kinds of signal the reader
  * has (tastes, rayons, authors), of how much of that kind the book meets. Tastes count each (a
  * reader of romans and used books, the book a used roman: all of it); a book has one rayon and one
@@ -122,31 +105,19 @@ function matchPercent(keys: readonly string[], book: Candidate): number {
 }
 
 /**
- * « Pour vous, cette semaine »: the books meeting at least one of the reader's signals, never one
- * excluded. The books whose stock settled before this week come first (most signals met, then the
- * most recent settled week, then the week's draw): they make the week's list. Books whose copies
- * all arrived this week only fill the places left after them, so an arrival never pushes a pick
- * out mid-week (criterion 2); a pick sold out or bought is replaced on the next read.
+ * « Pour vous, cette semaine », as ranked today: the books meeting at least one of the reader's
+ * signals, never one excluded, by most signals met, then the most recent arrival, then the week's
+ * draw (the spec's order). The list the reader sees is held for the week by `holdWeekPicks`.
  */
 export function rankPicks(candidates: readonly Candidate[], signals: Signals, options: RankOptions): Pick[] {
   const keys = signalKeys(signals);
   if (keys.length === 0) return [];
   const week = pickWeek(options.now);
-  const weekStart = weekStartAt(options.now);
   return candidates
     .filter((book) => !options.excluded.has(book.bookId))
-    .map((book) => {
-      const matched = keys.filter((key) => meets(key, book)).length;
-      return { book, matched, settled: settledWeek(book, weekStart), turn: turn(week, options.readerId, book.bookId) };
-    })
+    .map((book) => ({ book, matched: keys.filter((key) => meets(key, book)).length, turn: turn(week, options.readerId, book.bookId) }))
     .filter((row) => row.matched > 0)
-    .sort(
-      (a, b) =>
-        Number(a.settled === null) - Number(b.settled === null) ||
-        b.matched - a.matched ||
-        (b.settled ?? '').localeCompare(a.settled ?? '') ||
-        a.turn.localeCompare(b.turn),
-    )
+    .sort((a, b) => b.matched - a.matched || b.book.newestAt.getTime() - a.book.newestAt.getTime() || a.turn.localeCompare(b.turn))
     .slice(0, options.limit)
     .map((row) => ({
       bookId: row.book.bookId,
@@ -156,32 +127,55 @@ export function rankPicks(candidates: readonly Candidate[], signals: Signals, op
     }));
 }
 
+/** The picks a reader was shown this week, as `home` stored them, in order. */
+export type HeldPick = { bookId: string; matchPercent: number };
+
+/**
+ * The week's list (criterion 2, review 11-07 round 2): the picks held for this week stay, in their
+ * order and with their « % pour vous », as long as they can still be shown (`showable`: in stock and
+ * not kept or bought); only the places they leave, or that were never filled, take today's ranking.
+ * A book coming back into stock, a new arrival or a new signal never pushes a held pick out. With
+ * nothing held for this week (`held` null: a new week, or tastes just saved), today's ranking is
+ * the list. `changed` says whether the list differs from what was held, so it is written back.
+ */
+export function holdWeekPicks(
+  held: readonly HeldPick[] | null,
+  today: readonly Pick[],
+  showable: (bookId: string) => boolean,
+  limit: number,
+): { picks: HeldPick[]; changed: boolean } {
+  const fresh = (pick: Pick): HeldPick => ({ bookId: pick.bookId, matchPercent: pick.matchPercent });
+  if (held === null) return { picks: today.slice(0, limit).map(fresh), changed: true };
+  const kept = held.filter((pick) => showable(pick.bookId)).slice(0, limit);
+  const keptIds = new Set(kept.map((pick) => pick.bookId));
+  const fill = today.filter((pick) => !keptIds.has(pick.bookId) && showable(pick.bookId)).slice(0, limit - kept.length).map(fresh);
+  const picks = [...kept, ...fill];
+  const changed = picks.length !== held.length || picks.some((pick, index) => pick.bookId !== held[index]?.bookId);
+  return { picks, changed };
+}
+
 /** The book « Parce que vous avez aimé … » is about: the reader's latest bought or shelved book. */
 export type Anchor = { bookId: string; rayon: Rayon | null; authorKey: string };
 
 /**
  * « Parce que vous avez aimé <livre> »: books sharing its author or its rayon, never itself nor an
- * excluded one; its author's first, then the books settled before this week (most recent first),
- * then the week's draw.
+ * excluded one; its author's first, then the most recent arrivals, then the week's draw.
  */
 export function rankSimilar(candidates: readonly Candidate[], anchor: Anchor, options: RankOptions): string[] {
   const week = pickWeek(options.now);
-  const weekStart = weekStartAt(options.now);
   return candidates
     .filter((book) => book.bookId !== anchor.bookId && !options.excluded.has(book.bookId))
     .map((book) => ({
       book,
       sameAuthor: anchor.authorKey !== '' && book.authorKey === anchor.authorKey,
       sameRayon: anchor.rayon !== null && book.rayon === anchor.rayon,
-      settled: settledWeek(book, weekStart),
       turn: turn(week, options.readerId, book.bookId),
     }))
     .filter((row) => row.sameAuthor || row.sameRayon)
     .sort(
       (a, b) =>
         Number(b.sameAuthor) - Number(a.sameAuthor) ||
-        Number(a.settled === null) - Number(b.settled === null) ||
-        (b.settled ?? '').localeCompare(a.settled ?? '') ||
+        b.book.newestAt.getTime() - a.book.newestAt.getTime() ||
         a.turn.localeCompare(b.turn),
     )
     .slice(0, options.limit)

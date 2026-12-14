@@ -473,6 +473,8 @@ model User {
   readerTastes            ReaderTaste[]
   /// The books the reader opened (story 11-07), owned by `home`: 90 days, never shown to shops; deleted with the account.
   productViews            ProductView[]
+  /// The reader's picks of the week (story 11-07, review round 2), owned by `home`; deleted with the account.
+  readerWeekPicks         ReaderWeekPicks?
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1494,6 +1496,22 @@ model ReaderTaste {
   createdAt DateTime        @default(now())
 
   @@id([userId, taste])
+}
+
+/// « Pour vous, cette semaine », held for the Douala week (story 11-07, review round 2): written by
+/// `home` at the reader's first home of the week, kept all week (criterion 2), cleared when the
+/// reader saves new tastes. One row per reader: a new week overwrites it. Only `home` reads it; a
+/// pick sold out, withdrawn or bought since is left out and its place filled on the next read.
+model ReaderWeekPicks {
+  userId        String   @id @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The Monday (`YYYY-MM-DD`, Douala) of the week these picks hold for.
+  week          String
+  /// The picks, in order.
+  bookIds       String[] @db.Uuid
+  /// « % pour vous » of each pick, frozen with it (same order as `bookIds`).
+  matchPercents Int[]
+  updatedAt     DateTime @updatedAt
 }
 
 /// A signed-in reader opened a book's page (story 11-07, owner decision 5), written by `home` only:

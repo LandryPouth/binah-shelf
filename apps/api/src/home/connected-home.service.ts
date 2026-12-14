@@ -17,7 +17,7 @@ import { lastRequestCity, latestFoundRequest } from '../requests/public/index.js
 import { ShelfService } from '../shelf/public/index.js';
 import { cityShops } from '../shops/public/index.js';
 import type { ConnectedHomeDto, HomeCityTileDto, HomeFoundRequestTileDto, HomePlaceDto, HomeShelfTileDto, HomeShopDto, HomeSimilarDto } from './connected-home.dto.js';
-import { type Anchor, PICKS_MAX, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES, weekStartAt } from './picks.rules.js';
+import { type Anchor, type HeldPick, holdWeekPicks, PICKS_MAX, pickWeek, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES } from './picks.rules.js';
 import { ReaderSignals, viewDay } from './reader-signals.service.js';
 
 /**
@@ -67,18 +67,16 @@ export class ConnectedHomeService {
 
   async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date()): Promise<ConnectedHomeDto> {
     const userId = user.id;
-    const weekStart = weekStartAt(now);
-    const viewsSince = new Date(weekStart.getTime() - VIEW_SIGNAL_DAYS * DAY_MS);
-    const [tastes, kept, bought, settledViews, weekViews] = await Promise.all([
+    const viewsSince = new Date(now.getTime() - VIEW_SIGNAL_DAYS * DAY_MS);
+    const [tastes, kept, bought, views] = await Promise.all([
       this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[]),
       this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), []),
       this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), []),
-      this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, weekStart, VIEW_SIGNALS), [] as Viewed[]),
-      this.block('views this week', (tx) => this.signals.recentViews(tx, userId, weekStart, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[]),
+      this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[]),
     ]);
     const [copyFacts, viewFacts] = await Promise.all([
       this.block('copy books', (tx) => booksOfCopies(tx, [...kept.map((c) => c.listingId), ...bought.map((c) => c.listingId)]), []),
-      this.block('viewed books', (tx) => bookFactsOf(tx, [...new Set([...settledViews, ...weekViews].map((view) => view.bookId))]), []),
+      this.block('viewed books', (tx) => bookFactsOf(tx, views.map((view) => view.bookId)), []),
     ]);
     const factOf = new Map(copyFacts.map((fact) => [fact.listingId, fact]));
     const withFact = (listingId: string, at: Date): OwnCopy[] => {
@@ -90,17 +88,13 @@ export class ConnectedHomeService {
     const ownCopies = [...keptCopies, ...boughtBooks].sort((a, b) => b.at.getTime() - a.at.getTime());
     const excluded = new Set(ownCopies.map((copy) => copy.bookId));
     const viewFactOf = new Map(viewFacts.map((fact) => [fact.bookId, fact]));
-    const opened = (views: Viewed[]): Dated[] => views.flatMap((view) => {
+    const opened: Dated[] = views.flatMap((view) => {
       const fact = viewFactOf.get(view.bookId);
       return fact ? [{ ...fact, at: view.viewedAt }] : [];
     });
-    // The week's picks rank on what the reader had kept, bought and opened before the week began
-    // (criterion 2: the same list all week); the tastes are read live (« Mettre à jour » changes the
-    // picks at once). A reader with nothing before this week (a new account) is ranked on today's
-    // signals instead, until next Monday: better than no picks.
-    const settledSignals = readerSignals(tastes, ownCopies.filter((copy) => copy.at < weekStart), opened(settledViews));
-    const liveSignals = readerSignals(tastes, ownCopies, opened([...weekViews, ...settledViews]));
-    const signals = signalCount(settledSignals) > 0 ? settledSignals : liveSignals;
+    // Today's signals: the week's list itself is held (`holdWeekPicks`), so what the reader keeps,
+    // buys or opens during the week only fills the places a pick leaves (criterion 2).
+    const signals = readerSignals(tastes, ownCopies, opened);
     const hasSignals = signalCount(signals) > 0;
 
     const [picks, similar, tiles, shops] = await Promise.all([
@@ -121,8 +115,36 @@ export class ConnectedHomeService {
     };
   }
 
-  /** « Pour vous, cette semaine »: the rules' 4, as cards (a book sold out since is left out). */
+  /**
+   * « Pour vous, cette semaine », held for the Douala week (criterion 2, review round 2): the picks
+   * held for this week stay as long as they are in stock and not kept or bought; today's ranking
+   * only fills the places left (or the whole list, at the first home of the week or after new
+   * tastes). The list is written back when it changed. A failed read of the held picks ranks the
+   * day's list and writes nothing: the page still renders.
+   */
   private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
+    const week = pickWeek(now);
+    const held = await this.block<HeldPick[] | null | undefined>('held picks', (tx) => this.signals.heldPicks(tx, userId, week), undefined);
+    const ranked = await this.rankToday(userId, signals, excluded, now);
+    const cards = await this.block(
+      'pick cards',
+      (tx) => bookCardsOf(tx, [...new Set([...(held ?? []).map((pick) => pick.bookId), ...ranked.map((pick) => pick.bookId)])]),
+      new Map(),
+    );
+    const { picks, changed } = holdWeekPicks(held ?? null, ranked, (bookId) => cards.has(bookId) && !excluded.has(bookId), PICKS_MAX);
+    if (changed && held !== undefined && picks.length > 0) {
+      await this.signals.holdPicks(userId, week, picks).catch((error: unknown) => {
+        this.logger.warn(`Connected home: the week's picks were not held (${error instanceof Error ? error.name : 'error'})`);
+      });
+    }
+    return picks.flatMap((pick) => {
+      const card = cards.get(pick.bookId);
+      return card ? [{ ...card, matchPercent: pick.matchPercent }] : [];
+    });
+  }
+
+  /** Today's ranking of the books in stock for the reader's signals (none without a signal). */
+  private async rankToday(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
     if (signalCount(signals) === 0) return [];
     const rayonTastes = signals.tastes.filter((taste): taste is Rayon => taste !== 'ENGLISH' && taste !== 'USED');
     const candidates = await this.block(
@@ -135,16 +157,11 @@ export class ConnectedHomeService {
           used: signals.tastes.includes('USED'),
           excludedBookIds: [...excluded],
           limit: POOL,
-          weekStart: weekStartAt(now),
         }),
       [],
     );
-    const ranked = rankPicks(candidates, signals, { excluded, readerId: userId, now, limit: PICKS_MAX });
-    const cards = await this.block('pick cards', (tx) => bookCardsOf(tx, ranked.map((pick) => pick.bookId)), new Map());
-    return ranked.flatMap((pick) => {
-      const card = cards.get(pick.bookId);
-      return card ? [{ ...card, matchPercent: pick.matchPercent }] : [];
-    });
+    // A few more than shown, so places left by held picks are filled from the same ranking.
+    return rankPicks(candidates, signals, { excluded, readerId: userId, now, limit: 2 * PICKS_MAX });
   }
 
   /** « Parce que vous avez aimé <livre> »: the reader's latest bought or kept book. */
@@ -161,7 +178,6 @@ export class ConnectedHomeService {
           used: false,
           excludedBookIds: [...excluded],
           limit: POOL,
-          weekStart: weekStartAt(now),
         }),
       [],
     );
