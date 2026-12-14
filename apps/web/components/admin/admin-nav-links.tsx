@@ -10,7 +10,8 @@ import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
 /**
  * The guichet's menu (board Admin-guichet), a list of tabs limited to what exists: « À traiter »
  * (the whole queue), « Boutiques » (story 03-04: the queue on the shops' chip), « Idées » with its
- * unread count (story 10-01) and « Traduction », the owner's switch (story 12-05); Litiges and
+ * unread count (story 10-01), « Traduction », the owner's switch (story 12-05), and « Journal »
+ * (story 10-02); Litiges and
  * Versements come with their epics. `inline` sits in the bar from 901 px; `strip`, below 901 px,
  * is the same links on a row of their own under the bar, which scrolls sideways when it must:
  * without it a phone could not move between the desk's pages.
@@ -24,6 +25,8 @@ export function AdminNavLinks({ label, items, variant = "inline" }: { label: str
         key={item.key}
         href={item.href}
         aria-current={on ? "page" : undefined}
+        // On the strip, the current tab is brought into view: « Journal », the last, sits past a phone's edge (story 10-02).
+        ref={on && variant === "strip" ? (link: HTMLAnchorElement | null) => link?.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : undefined}
         className={cn(
           "inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] text-ink-2 no-underline hover:text-ink",
           variant === "strip" && "shrink-0 whitespace-nowrap",

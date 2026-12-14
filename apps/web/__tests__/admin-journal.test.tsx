@@ -82,6 +82,16 @@ describe("the guichet's « Journal » tab (story 10-02)", () => {
     expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/translation", "/admin/journal"]);
     expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
+
+  it("on a phone's strip, the current tab is scrolled into view: « Journal » sits past the edge", () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
+    renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toHaveTextContent("Journal");
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
 });
 
 describe("/admin/journal (story 10-02)", () => {
