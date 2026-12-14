@@ -67,6 +67,7 @@ export function ListingPhotos({
   attempt,
   initial = [],
   cover,
+  reserved = 0,
 }: {
   id: string;
   available: boolean;
@@ -77,6 +78,8 @@ export function ListingPhotos({
   initial?: Array<{ id: string; url: string; isMain?: boolean }>;
   /** The edition's cover box (story 15-01): `shown` when a cover was found, `kept` when the seller keeps it. */
   cover?: { box: ReactNode; shown: boolean; kept: boolean };
+  /** Pictures taken elsewhere: the table-of-contents photo (story 11-05), one of the 6. */
+  reserved?: number;
 }) {
   const t = useTranslations("listingPhotos");
   const [items, setItems] = useState<Item[]>(() =>
@@ -86,7 +89,7 @@ export function ListingPhotos({
   const [mainKey, setMainKey] = useState<string | null>(() => initial.find((photo) => photo.isMain)?.id ?? null);
   const [full, setFull] = useState(false);
   // The kept cover is one of the pictures (story 15-01): one photo fewer.
-  const max = PHOTO_RULES.max - (cover?.kept ? 1 : 0);
+  const max = PHOTO_RULES.max - (cover?.kept ? 1 : 0) - reserved;
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
   const live = useRef<Item[]>([]);

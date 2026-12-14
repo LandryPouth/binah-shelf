@@ -1898,14 +1898,82 @@
     "/v1/seller/requests": {
       "get": {
         "operationId": "SellerRequestsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "description": "popular: every open request; mine-shelves: the green dot; school; answered: « Mes réponses »",
+            "schema": {
+              "default": "popular",
+              "type": "string",
+              "enum": [
+                "popular",
+                "mine-shelves",
+                "school",
+                "answered"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The open requests of the shop’s city: title, city and date, never the reader",
+            "description": "The open requests of the shop’s city in the tab (story 11-05), most wanted first, with the four tabs’ counts; never the reader. Opening it is the shop’s visit: the navigation’s count starts again",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SellerRequestsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown tab",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/count": {
+      "get": {
+        "operationId": "SellerRequestsController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "« Demandes » in the navigation (story 11-05): new open requests of the city since the shop’s last visit, not answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRequestsCountDto"
                 }
               }
             }
@@ -1971,7 +2039,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field",
+            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book",
             "content": {
               "application/json": {
                 "schema": {
@@ -2001,7 +2069,7 @@
             }
           },
           "404": {
-            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days",
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days",
             "content": {
               "application/json": {
                 "schema": {
@@ -2020,8 +2088,81 @@
               }
             }
           },
+          "422": {
+            "description": "CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/{id}/report": {
+      "post": {
+        "operationId": "SellerRequestsController_report",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "« Signaler » (story 11-05): the owner reads it in the journal; the request stays (only the owner hides one). Reported twice: one line"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7616,6 +7757,11 @@
             "type": "boolean",
             "description": "Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » »"
           },
+          "tableOfContentsUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Table des matières » (story 11-05): the copy's photo of its table of contents, under the rules of `SearchItemDto.photoUrl`, never in `photos`; the page shows it last. null: none"
+          },
           "description": {
             "nullable": true,
             "description": "The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description",
@@ -7646,6 +7792,7 @@
           "quantity",
           "photos",
           "coverIncluded",
+          "tableOfContentsUrl",
           "description",
           "handover"
         ]
@@ -9190,6 +9337,15 @@
           "city"
         ]
       },
+      "AnswerAvailability": {
+        "type": "string",
+        "enum": [
+          "IN_SHOP",
+          "ORDER_7_DAYS",
+          "ORDER_15_DAYS"
+        ],
+        "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01"
+      },
       "RequestAnswerDto": {
         "type": "object",
         "properties": {
@@ -9204,12 +9360,37 @@
           "answeredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "condition": {
+            "nullable": true,
+            "description": "The copy’s condition (story 11-05); null for an answer of 11-01",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "nullable": true,
+            "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "overBudget": {
+            "type": "boolean",
+            "description": "Over the request’s budget (story 11-05): allowed, and said to the reader"
           }
         },
         "required": [
           "shopName",
           "priceXaf",
-          "answeredAt"
+          "answeredAt",
+          "condition",
+          "availability",
+          "overBudget"
         ]
       },
       "MyRequestDto": {
@@ -9364,6 +9545,59 @@
           "supportedByMe"
         ]
       },
+      "SellerRequestBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "MySellerAnswerDto": {
+        "type": "object",
+        "properties": {
+          "priceXaf": {
+            "type": "number"
+          },
+          "condition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "priceXaf",
+          "condition",
+          "availability",
+          "answeredAt"
+        ]
+      },
       "SellerRequestDto": {
         "type": "object",
         "properties": {
@@ -9373,6 +9607,15 @@
           },
           "title": {
             "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Édition, ISBN ou précision », shown as typed"
           },
           "city": {
             "allOf": [
@@ -9385,6 +9628,44 @@
             "type": "string",
             "format": "date-time"
           },
+          "readers": {
+            "type": "number",
+            "description": "The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs »)"
+          },
+          "budgetXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "« Budget ≤ 5 000 F »; null: any price"
+          },
+          "acceptedCondition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "school": {
+            "type": "boolean",
+            "description": "« Programme scolaire »"
+          },
+          "onMyShelves": {
+            "type": "boolean",
+            "description": "The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history"
+          },
+          "suggestedPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "« Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free"
+          },
+          "book": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerRequestBookDto"
+              }
+            ]
+          },
           "answeredByMe": {
             "type": "boolean",
             "description": "Whether the caller’s shop answered it already"
@@ -9393,30 +9674,97 @@
             "type": "number",
             "nullable": true,
             "description": "The price of the caller’s answer, in XAF; null before it answered"
+          },
+          "myAnswer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MySellerAnswerDto"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "title",
+          "author",
+          "details",
           "city",
           "createdAt",
+          "readers",
+          "budgetXaf",
+          "acceptedCondition",
+          "school",
+          "onMyShelves",
+          "suggestedPriceXaf",
+          "book",
           "answeredByMe",
-          "myPriceXaf"
+          "myPriceXaf",
+          "myAnswer"
+        ]
+      },
+      "SellerRequestCountsDto": {
+        "type": "object",
+        "properties": {
+          "popular": {
+            "type": "number"
+          },
+          "mineShelves": {
+            "type": "number"
+          },
+          "school": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "popular",
+          "mineShelves",
+          "school",
+          "answered"
         ]
       },
       "SellerRequestsDto": {
         "type": "object",
         "properties": {
           "items": {
-            "description": "The open requests of the shop’s city, newest first, at most 100",
+            "description": "The open requests of the shop’s city in the tab, most wanted first (then newest), at most 100",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SellerRequestDto"
             }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SellerRequestCountsDto"
+          },
+          "city": {
+            "description": "The shop’s city: « On cherche · Yaoundé »",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
           }
         },
         "required": [
-          "items"
+          "items",
+          "counts",
+          "city"
+        ]
+      },
+      "SellerRequestsCountDto": {
+        "type": "object",
+        "properties": {
+          "fresh": {
+            "type": "number",
+            "description": "Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out"
+          }
+        },
+        "required": [
+          "fresh"
         ]
       },
       "AnswerRequestDto": {
@@ -9427,11 +9775,35 @@
             "minimum": 100,
             "maximum": 500000,
             "example": 5500,
-            "description": "Whole francs CFA"
+            "description": "Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)"
+          },
+          "condition": {
+            "description": "« État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "description": "« Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "bookSlug": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "l-aventure-ambigue",
+            "description": "The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`"
           }
         },
         "required": [
-          "priceXaf"
+          "priceXaf",
+          "condition",
+          "availability"
         ]
       },
       "PostIdeaDto": {
@@ -12720,6 +13092,11 @@
             "format": "uuid",
             "description": "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one"
           },
+          "tableOfContentsUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Table des matières (si possible) » (story 11-05, owner decision 5): one more ready upload of the shop, not in `photoUploadIds`, stored as the copy's last photo, marked as its table of contents. Optional: a copy publishes without it, and it never stands for the photo `PHOTO_REQUIRED` asks. It counts among the 6 pictures (`VALIDATION_FAILED` `picturesWithCover` past 6). It is the main photo only if `mainUploadId` names it"
+          },
           "useEditionCover": {
             "type": "boolean",
             "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out"
@@ -12983,12 +13360,17 @@
           "isMain": {
             "type": "boolean",
             "description": "Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one"
+          },
+          "tableOfContents": {
+            "type": "boolean",
+            "description": "« Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last"
           }
         },
         "required": [
           "id",
           "url",
-          "isMain"
+          "isMain",
+          "tableOfContents"
         ]
       },
       "MyListingDto": {

@@ -217,10 +217,12 @@ export function checkPhotos(
   photos: { ids: string[]; busy: boolean; failed: boolean },
   available: boolean,
   coverKept = false,
+  tableOfContents: { uploadId: string | null; busy: boolean; failed: boolean } = { uploadId: null, busy: false, failed: false },
 ): CopyError | undefined {
-  if (photos.busy) return "photosBusy";
-  if (photos.failed) return "photosFailed";
-  if (photos.ids.length + (coverKept ? 1 : 0) > PHOTO_RULES.max) return "picturesWithCover";
+  if (photos.busy || tableOfContents.busy) return "photosBusy";
+  if (photos.failed || tableOfContents.failed) return "photosFailed";
+  // Story 11-05: the table of contents is one of the pictures, never the photo a public copy needs.
+  if (photos.ids.length + (coverKept ? 1 : 0) + (tableOfContents.uploadId ? 1 : 0) > PHOTO_RULES.max) return "picturesWithCover";
   if (publish && photos.ids.length === 0 && !coverKept) return available ? "photoMissing" : "photosUnavailable";
   return undefined;
 }
@@ -229,7 +231,8 @@ export function checkPhotos(
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
  * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
   * order (`photoUploadIds`, story 04-03), the seller's « Photo principale » (`mainUploadId`, story 15-02;
-  * none: the first photo is the main one) and whether it keeps its edition's cover (story 15-01).
+  * none: the first photo is the main one), whether it keeps its edition's cover (story 15-01) and
+  * its table-of-contents photo (story 11-05).
  */
 export async function createListing(
   book: { values: BookValues; fromEditionId: string | null },
@@ -240,6 +243,7 @@ export async function createListing(
   mainUploadId: string | null = null,
   useEditionCover = false,
   otherTitle: OtherTitle | null = null,
+  tableOfContentsUploadId: string | null = null,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
   const bookErrors = checkBook(book.values);
@@ -259,6 +263,8 @@ export async function createListing(
     // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
     ...(useEditionCover && { useEditionCover }),
     ...(otherTitle && { otherTitle }),
+    // Story 11-05: « Table des matières (si possible) », the copy's last photo.
+    ...(tableOfContentsUploadId && { tableOfContentsUploadId }),
     publish,
   };
   let res: Response;

@@ -21,6 +21,8 @@ import { CopyFields } from "./copy-fields";
 import { EditionCover, useEditionCover } from "./edition-cover";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
+import { TableOfContentsPhoto, type TableOfContentsState } from "./table-of-contents-photo";
+import { PHOTO_RULES } from "@binah/shared";
 
 /** A numbered section of the board (`.blk`): a 2 px ink rule, its number in mono blue, a serif title. */
 export function Section({ number, title, aside, children }: { number: string; title: string; aside?: ReactNode; children: ReactNode }) {
@@ -123,13 +125,22 @@ export function useOtherTitleState(initial: OtherTitleValues) {
  * rules are said before sending; the API decides which book the copy joins. A send in flight
  * disables both buttons (a double tap is one copy). Then the form starts again for the next book.
  */
-export function ListingForm({ shopName, photosAvailable = true }: { shopName: string; photosAvailable?: boolean }) {
+export function ListingForm({
+  shopName,
+  photosAvailable = true,
+  prefill,
+}: {
+  shopName: string;
+  photosAvailable?: boolean;
+  /** « Mettre en vente » of a request (story 11-05): the book, the price and the condition answered; the photo is still asked. */
+  prefill?: { book: Partial<BookValues>; copy: Partial<CopyValues> };
+}) {
   const t = useTranslations("listingForm");
   const router = useRouter();
   const id = useId();
-  const book = useBookState(EMPTY_BOOK, null);
+  const book = useBookState(prefill ? { ...EMPTY_BOOK, ...prefill.book } : EMPTY_BOOK, null);
   const other = useOtherTitleState(EMPTY_OTHER_TITLE);
-  const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
+  const [values, setValues] = useState<CopyValues>(prefill ? { ...EMPTY_COPY, ...prefill.copy } : EMPTY_COPY);
   const [errors, setErrors] = useState<CopyErrors>({});
   // A server refusal's sentence per field, in the page's language (story 12-02): shown while its error stands.
   const [serverTexts, setServerTexts] = useState<Partial<Record<CopyField, string>>>({});
@@ -141,6 +152,12 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null, mainUploadId: null });
   const photosChanged = useCallback((next: PhotosState) => {
     setPhotos(next);
+    setErrors(({ photos: _photos, ...rest }) => rest);
+  }, []);
+  // Story 11-05: « Table des matières (si possible) ».
+  const [toc, setToc] = useState<TableOfContentsState>({ uploadId: null, busy: false, failed: false });
+  const tocChanged = useCallback((next: TableOfContentsState) => {
+    setToc(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
   }, []);
   const notApproved = useCallback(() => setFormError("notApproved"), []);
@@ -177,7 +194,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     if (pending) return;
     setFormError(null);
     setServerTexts({});
-    const photoError = checkPhotos(publish, photos, photosAvailable, coverKept);
+    const photoError = checkPhotos(publish, photos, photosAvailable, coverKept, toc);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
     const otherFound = checkOtherTitle(other.values, book.values.language, book.values.title);
@@ -198,6 +215,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
       photos.mainUploadId,
       coverKept,
       otherTitleBody(other.values, book.values.language),
+      toc.uploadId,
     );
     setPending(null);
     if (outcome.ok) {
@@ -283,7 +301,16 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
                 shown: cover?.status === "FOUND",
                 kept: coverKept,
               }}
+              reserved={toc.uploadId || toc.busy || toc.failed ? 1 : 0}
             />
+            {photosAvailable ? (
+              <TableOfContentsPhoto
+                key={`toc-${round}`}
+                id={`${id}-toc`}
+                room={PHOTO_RULES.max - photos.ids.length - (photos.busy ? 1 : 0) - (coverKept ? 1 : 0)}
+                onChange={tocChanged}
+              />
+            ) : null}
           </Section>
           <Section
             number="04"

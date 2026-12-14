@@ -123,7 +123,8 @@
       "removeConfirm": "Remove",
       "removed": "Cover removed.",
       "removeFailed": "The cover could not be removed. Try again."
-    }
+    },
+    "tableOfContentsAlt": "Table of contents of « {title} »"
   },
   "nav": {
     "main": "Main",
@@ -765,7 +766,9 @@
       "settings": "Settings"
     },
     "ordersCount": "{count, plural, one {# order to handle} other {# orders to handle}}",
-    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}"
+    "ordersCountShort": ", {count, plural, one {# to handle} other {# to handle}}",
+    "requestsCount": "{count, plural, one {# new request} other {# new requests}}",
+    "requestsCountShort": ", {count, plural, one {# new} other {# new}}"
   },
   "orders": {
     "eyebrow": "Order",
@@ -1115,6 +1118,14 @@
       "addOwn": "Add photos of your copy",
       "add": "Add a photo",
       "full": "{max} photos at most, cover included."
+    },
+    "tableOfContents": {
+      "label": "Table of contents (if possible)",
+      "hint": "Helps readers see what the book covers.",
+      "add": "Add the table of contents",
+      "remove": "Remove the table of contents",
+      "ready": "Table of contents ✓",
+      "full": "6 photos already: remove one to add the table of contents."
     }
   },
   "phoneCode": {
@@ -2426,6 +2437,7 @@
     "CHECK_NOT_APPLICABLE": "This check does not apply to this kind of shop.",
     "CODE_DEAD": "This code no longer works: ask for a new one.",
     "CODE_INVALID": "This code does not match. {attemptsLeft, plural, =0 {No tries left: ask for a new code.} one {# try left.} other {# tries left.}}",
+    "CONDITION_NOT_ACCEPTED": "The reader does not accept this condition: pick the condition of a copy they accept.",
     "CONFIRM_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
@@ -2693,7 +2705,9 @@
         "title": "Sign in to follow your requests.",
         "description": "Your requests and the shops’ answers show here once you’re signed in.",
         "action": "Sign in"
-      }
+      },
+      "answer": "{shop} · {condition} · {price} · {availability}",
+      "overBudget": "Above your budget"
     },
     "list": {
       "tabsLabel": "Filter the requests",
@@ -2744,16 +2758,14 @@
   },
   "sellerRequests": {
     "metaTitle": "Readers’ requests",
-    "eyebrow": "Wanted · {city}",
-    "eyebrowNoCity": "Wanted",
+    "eyebrow": "Wanted · {city} · this week",
     "title": "What readers couldn’t find.",
-    "intro": "Answer « I have it » with a price: the reader sees your answer in « My requests ».",
+    "intro": "Answer « I have it »: the price, the condition and when the book is there. Readers see your answer in « My requests ».",
     "listLabel": "Open requests",
     "asked": "Asked on {date}",
     "have": "I have it",
     "price": "Your price",
     "currency": "FCFA",
-    "send": "Send",
     "sending": "Sending…",
     "cancel": "Cancel",
     "answered": "You answered",
@@ -2762,8 +2774,22 @@
     "priceInvalid": "A price between {min} and {max}.",
     "empty": {
       "label": "Requests",
-      "title": "No open request in your city.",
-      "description": "When a reader looks for a book nobody has, their request shows here."
+      "popular": {
+        "title": "No open request in your city.",
+        "description": "When a reader looks for a book nowhere to be found, the request shows here."
+      },
+      "mine-shelves": {
+        "title": "No request for a book you have had.",
+        "description": "Requests for books already published in your shop show here."
+      },
+      "school": {
+        "title": "No school request right now.",
+        "description": "Textbooks and set books asked for in your city show here."
+      },
+      "answered": {
+        "title": "You have answered no open request.",
+        "description": "Your answers to requests still open show here."
+      }
     },
     "forbidden": {
       "label": "Requests",
@@ -2775,7 +2801,34 @@
       "title": "Your shop is not approved yet.",
       "description": "Readers’ requests show here as soon as your shop is live.",
       "action": "See my application"
-    }
+    },
+    "tabs": {
+      "label": "Requests",
+      "popular": "Most wanted",
+      "mine-shelves": "On my shelves · {count}",
+      "school": "School · {count}",
+      "answered": "My answers · {count}"
+    },
+    "readers": "{count, plural, one {reader} other {readers}}",
+    "hadIt": "You have had it on your shelves",
+    "school": "School",
+    "budget": "Budget · {price}",
+    "anyBudget": "Any budget",
+    "condition": "Condition of your copy",
+    "availability": "Available",
+    "availabilities": {
+      "IN_SHOP": "In the shop",
+      "ORDER_7_DAYS": "To order · 7 days",
+      "ORDER_15_DAYS": "To order · 15 days"
+    },
+    "sendTo": "Send to {count, plural, one {the reader} other {the # readers}}",
+    "formLabel": "Answer « {title} »",
+    "whichBook": "Which one is it? (optional)",
+    "bookChoice": "{title} · {author}",
+    "putOnSale": "Put on sale",
+    "report": "Report",
+    "reportDone": "Reported",
+    "reported": "Thank you: the request is reported to the team."
   },
   "devWhatsapp": {
     "label": "Development",
@@ -2999,6 +3052,7 @@
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "REQUEST_HIDDEN": "Request hidden",
+      "REQUEST_REPORTED": "Request reported by a shop",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
       "COMMISSION_RATE_CHANGED": "Commission rate changed",
       "REFERENCE_APPROVED": "Reference approved",

@@ -23,18 +23,22 @@ const picturesTooMany = () =>
 
 /**
  * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
- * edition's cover when the seller keeps it and it is FOUND (`coverKept`), at most `PHOTOS_MAX` in
- * all (400 `VALIDATION_FAILED` on `photoUploadIds`, rule `picturesWithCover`), and at least one to
- * publish (400 `PHOTO_REQUIRED`). A draft may have none. `before`, the copy's pictures before
- * the write: past `PHOTOS_MAX` is refused only when the total grows (review P3), so a copy that
- * reached 7 because its kept cover was found after its 6 photos is never stuck: it can still be
- * edited, published and lose a photo.
+ * edition's cover when the seller keeps it and it is FOUND (`coverKept`), plus its table-of-contents
+ * photo (`tableOfContents`, story 11-05), at most `PHOTOS_MAX` in all (400 `VALIDATION_FAILED` on
+ * `photoUploadIds`, rule `picturesWithCover`), and at least one to publish (400 `PHOTO_REQUIRED`):
+ * a photo of the copy or the kept cover, never the table of contents alone. A draft may have none.
+ * `before`, the copy's pictures before the write: past `PHOTOS_MAX` is refused only when the total
+ * grows (review P3), so a copy that reached 7 because its kept cover was found after its 6 photos
+ * is never stuck: it can still be edited, published and lose a photo.
  */
-export function checkPictures(publish: boolean, photos: number, coverKept: boolean, before = 0): void {
-  const total = photos + (coverKept ? 1 : 0);
+export function checkPictures(publish: boolean, photos: number, coverKept: boolean, before = 0, tableOfContents = 0): void {
+  const total = photos + tableOfContents + (coverKept ? 1 : 0);
   if (total > PHOTOS_MAX && total > before) throw picturesTooMany();
-  if (publish && total === 0) throw photoRequired();
+  if (publish && photos + (coverKept ? 1 : 0) === 0) throw photoRequired();
 }
+
+/** What a copy's photo shows (story 11-05): `ListingPhoto.kind`. */
+export const TABLE_OF_CONTENTS = 'TABLE_OF_CONTENTS';
 
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');

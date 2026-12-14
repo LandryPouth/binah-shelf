@@ -42,7 +42,7 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
   const post = (cookie: string, body: object) => http().post('/v1/requests').set('Cookie', cookie).send(body);
   const mine = async (cookie: string) => (await http().get('/v1/requests/mine').set('Cookie', cookie).expect(200)).body.items as Array<Record<string, unknown>>;
   const shopList = (cookie: string) => http().get('/v1/seller/requests').set('Cookie', cookie);
-  const answer = (cookie: string, id: string, priceXaf: number) => http().post(`/v1/seller/requests/${id}/answer`).set('Cookie', cookie).send({ priceXaf });
+  const answer = (cookie: string, id: string, priceXaf: number) => http().post(`/v1/seller/requests/${id}/answer`).set('Cookie', cookie).send({ priceXaf, condition: 'GOOD', availability: 'IN_SHOP' });
 
   it('reader posts and reads own request', async () => {
     const aicha = await world.reader('aicha');
@@ -69,7 +69,24 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
 
     const seen = (await shopList(page.owner.cookie).expect(200)).body.items as Array<Record<string, unknown>>;
     const row = seen.find((item) => item.id === body.id);
-    expect(row).toEqual({ id: body.id, title: 'Les Soleils des indépendances', city: 'YAOUNDE', createdAt: expect.any(String), answeredByMe: false, myPriceXaf: null });
+    expect(row).toEqual({
+      id: body.id,
+      title: 'Les Soleils des indépendances',
+      author: null,
+      details: null,
+      city: 'YAOUNDE',
+      createdAt: expect.any(String),
+      readers: 1,
+      budgetXaf: null,
+      acceptedCondition: 'ANY',
+      school: false,
+      onMyShelves: false,
+      suggestedPriceXaf: null,
+      book: null,
+      answeredByMe: false,
+      myPriceXaf: null,
+      myAnswer: null,
+    });
     // Never the reader: no id, no name, anywhere in the answer.
     const raw = JSON.stringify(seen);
     expect(raw).not.toContain(aicha.id);
@@ -93,7 +110,7 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
 
     await answer(page.owner.cookie, body.id, 5500).expect(201);
     const [request] = await mine(aicha.cookie);
-    expect(request).toMatchObject({ status: 'OPEN', answers: [{ shopName: 'Page 237', priceXaf: 5500, answeredAt: expect.any(String) }] });
+    expect(request).toMatchObject({ status: 'OPEN', answers: [{ shopName: 'Page 237', priceXaf: 5500, answeredAt: expect.any(String), condition: 'GOOD', availability: 'IN_SHOP', overBudget: false }] });
     const row = ((await shopList(page.owner.cookie).expect(200)).body.items as Array<{ id: string; answeredByMe: boolean }>).find((item) => item.id === body.id);
     expect(row?.answeredByMe).toBe(true);
 

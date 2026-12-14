@@ -32,6 +32,17 @@ Validation focus:
 - **Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 11)**: Every new text exists in French and English (`fr.json` and `en.json`): the owner wants the app bilingual.
 - **Owner decision 1** (recommended answer): an answer is an offer; putting the copy on sale goes through the normal form with its photo.
 - **The suggested price is a hint**, the shop's field is free. Median of in-stock offers, else the budget.
+- **« Mettre en vente » targets `/seller/books/new`** (run 14/12): story 15-06's studio is not on `develop`. The link carries `?title=&author=&price=&condition=` (the linked book's title and author when the request has one, else what the reader typed); the page reads each value only when the form takes it. The photo stays required (P4).
+- **The answer names its book by `bookSlug`**, not `bookId` as the spec says: the web picks it from the shared `/v1/search/suggest` (as 11-04's form does), which gives slugs. The API stores `RequestAnswer.bookId` and links an unlinked request in the same transaction; an unknown slug is 400 `BOOK_NOT_FOUND`.
+- **Rule order of « Je l'ai »**: 404 (not visible to the shop) first, then 422 `CONDITION_NOT_ACCEPTED`, then the book. `NEW_ONLY` takes `NEW`; `USED` takes anything but `NEW`; `ANY` everything (`conditionFits`, 11-04's rule). The web offers Neuf / Très bon état / Bon état, filtered the same way (board).
+- **« Signaler » writes the journal**: one `REQUEST_REPORTED` audit line per shop and request (a second tap adds nothing), kind `moderation`; it never hides the request. The owner reads it in the journal (solo admin, no queue).
+- **The last visit is `RequestVisit`**, a table of `requests` (Store belongs to `shops`): any read of the list is the visit. The navigation count is the visible requests created since, the ones the shop answered left out; no visit yet: all of them.
+- **« Mes réponses » lists open requests only**: an answered request that turned found or expired leaves the board, as on the other tabs.
+- **The suggested price reads the offers of every city** (`inStockOffersOf`): a book is priced the same across the country, and a city with no copy still gets a hint.
+- **Answers of 11-01 have no condition nor availability** (nullable columns, CHECK both or neither): the reader's line falls back to « Trouvé chez … », the WhatsApp message says « — ».
+- **The message's parameters are `[shop, price, title, condition, availability]`**: 11-01's three first, two appended, so the template keeps its first three slots.
+- **The table-of-contents photo** is `tableOfContentsUploadId` on create, one of the 6 pictures (`checkPictures`), stored as `ListingPhoto.kind = TABLE_OF_CONTENTS` (at most one per copy, partial unique index), always last. It never counts as the photo a public copy needs. The edit path keeps or drops it but cannot add one (no edit form slot: the add-book form only, as the decision says). The book page sends it as the offer's `tableOfContentsUrl`, apart from `photos` (their « cover kept » meaning stays), and shows it last, named « Table des matières de … ».
+- **No seeded requests**: a request needs a reader account and the seed writes none (accounts are never created by the run). The browser check posts its requests with an existing reader test account in its own database copy.
 
 ## Test Plan
 
@@ -44,12 +55,13 @@ Validation focus:
 | # | Criterion | Proof |
 |---|---|---|
 | 1 | green dot | `apps/api/test/seller-requests.e2e-spec.ts::mine-shelves lists books the shop had` |
-| 2 | accepted condition | `apps/api/test/seller-requests.e2e-spec.ts::condition must be accepted` |
+| 2 | accepted condition | `apps/api/test/seller-requests.e2e-spec.ts::condition must be accepted`; `apps/web/__tests__/seller-requests.test.tsx::the reader sees the shop, the condition, the price, when, and over the budget` |
 | 3 | link to book | `apps/api/test/seller-requests.e2e-spec.ts::answer links an unlinked request` |
 | 4 | put on sale | `apps/web/__tests__/seller-requests.test.tsx::put on sale prefills the form` |
 | 5 | table-of-contents photo | `apps/api/test/seller-requests.e2e-spec.ts::table of contents photo is optional and marked`; `apps/web/__tests__/seller-requests.test.tsx::add-book form offers table of contents photo` |
 | 6 | roles and city | `apps/api/test/seller-requests.e2e-spec.ts::roles and other city` |
 | 7 | boards | `apps/web/__tests__/seller-requests.test.tsx::tabs and inline answer`; `cdt` at 390 and 1440 px |
+| 8 | no 7th picture | `apps/api/test/seller-requests.e2e-spec.ts::no 7th picture` |
 
 ## Commands
 

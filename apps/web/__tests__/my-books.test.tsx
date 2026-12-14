@@ -39,7 +39,7 @@ function listing(state: MyListing["state"], extra: Partial<MyListing> = {}): MyL
     book: { slug: `livre-${n}`, title: `Livre ${state}`, author: "Mongo Beti", language: "fr", rayon: "ROMANS" },
     edition: { id: `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`, publisher: "Clé", format: "POCHE", publishedYear: 1971, isbn: null, pages: 180 },
     useEditionCover: false,
-    photos: [{ id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg", isMain: false }],
+    photos: [{ id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg", isMain: false, tableOfContents: false }],
     ...extra,
   };
 }
@@ -317,16 +317,16 @@ describe("« Mes livres » (story 04-06)", () => {
     const B = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", url: "https://res.cloudinary.com/x/image/upload/v1/b.jpg" };
 
     it("the row shows the chosen main photo, else the first", () => {
-      const chosen = listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: true }] });
+      const chosen = listing("ONLINE", { photos: [{ ...A, isMain: false, tableOfContents: false }, { ...B, isMain: true, tableOfContents: false }] });
       const first = renderWithIntl(<BookRow listing={chosen} />);
       expect(first.container.querySelector("img")).toHaveAttribute("src", B.url);
       first.unmount();
-      const none = renderWithIntl(<BookRow listing={listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: false }] })} />);
+      const none = renderWithIntl(<BookRow listing={listing("ONLINE", { photos: [{ ...A, isMain: false, tableOfContents: false }, { ...B, isMain: false, tableOfContents: false }] })} />);
       expect(none.container.querySelector("img")).toHaveAttribute("src", A.url);
     });
 
     it("chosen in the edit view: saved with the copy, the preview shows it; « Retirer » sees it as a change", async () => {
-      const copy = listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: false }] });
+      const copy = listing("ONLINE", { photos: [{ ...A, isMain: false, tableOfContents: false }, { ...B, isMain: false, tableOfContents: false }] });
       api((_url, method) => (method === "PATCH" ? Response.json(copy) : Response.json({ range: null })));
       const user = userEvent.setup();
       renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);

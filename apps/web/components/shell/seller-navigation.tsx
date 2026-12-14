@@ -18,10 +18,13 @@ const SECTIONS = [
   { key: "settings", href: routes.sellerSettings, Icon: SettingsIcon },
 ] as const;
 
-/** The « Colis » count (story 07-06): orders to accept plus orders to prepare, read by the layout. */
-type NavProps = { parcels?: number };
+/**
+ * The « Colis » count (story 07-06): orders to accept plus orders to prepare; the « Demandes » one
+ * (story 11-05): new requests of the city since the last visit, not answered. Read by the layout.
+ */
+type NavProps = { parcels?: number; requests?: number };
 
-export function SellerTopNav({ parcels = 0 }: NavProps) {
+export function SellerTopNav({ parcels = 0, requests = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
   return (
@@ -36,7 +39,9 @@ export function SellerTopNav({ parcels = 0 }: NavProps) {
         label: t(`items.${key}`),
         ...(key === "orders"
           ? { count: parcels, countLabel: t("ordersCount", { count: parcels }) }
-          : {}),
+          : key === "requests"
+            ? { count: requests, countLabel: t("requestsCount", { count: requests }) }
+            : {}),
       }))}
       active={activeSellerTab(pathname)}
       currentPath={currentPathOf(pathname)}
@@ -45,7 +50,7 @@ export function SellerTopNav({ parcels = 0 }: NavProps) {
   );
 }
 
-export function SellerTabBar({ parcels = 0 }: NavProps) {
+export function SellerTabBar({ parcels = 0, requests = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
   return (
@@ -61,7 +66,9 @@ export function SellerTabBar({ parcels = 0 }: NavProps) {
         icon: <Icon />,
         ...(key === "orders"
           ? { count: parcels, countLabel: t("ordersCountShort", { count: parcels }) }
-          : {}),
+          : key === "requests"
+            ? { count: requests, countLabel: t("requestsCountShort", { count: requests }) }
+            : {}),
       }))}
     />
   );

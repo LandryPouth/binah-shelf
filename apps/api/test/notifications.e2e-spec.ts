@@ -91,7 +91,7 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     await setUp(reader.id);
     const { body } = await http().post('/v1/requests').set('Cookie', reader.cookie).send({ title: 'Le Monde s’effondre', city: 'YAOUNDE' }).expect(201);
     const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
-    await http().post(`/v1/seller/requests/${body.id}/answer`).set('Cookie', page.owner.cookie).send({ priceXaf }).expect(201);
+    await http().post(`/v1/seller/requests/${body.id}/answer`).set('Cookie', page.owner.cookie).send({ priceXaf, condition: 'NEW', availability: 'IN_SHOP' }).expect(201);
     const rows = await eventually(
       () => prisma.notification.findMany({ where: { userId: reader.id } }),
       (found) => found.length > 0 && found.every((n) => n.status !== 'QUEUED' && n.status !== 'SENDING'),
@@ -107,7 +107,7 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     expect(verified.rows[0]!.providerMessageId).toMatch(/^wamid\.dev-/);
     expect(verified.rows[0]!.sentAt).toBeInstanceOf(Date);
     expect(sender.lines).toHaveLength(1);
-    expect(sender.lines[0]).toMatch(/^\[whatsapp\] \+237 6•• •• •• 12 · request_answered · fr · Page 237 · 5\s500\sF · Le Monde s’effondre\n$/);
+    expect(sender.lines[0]).toMatch(/^\[whatsapp\] \+237 6•• •• •• 12 · request_answered · fr · Page 237 · 5\s500\sF · Le Monde s’effondre · Neuf · En rayon\n$/);
     expect(sender.lines.join('')).not.toContain('677123412');
 
     sender.lines = [];
@@ -134,7 +134,7 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
       await prisma.user.update({ where: { id }, data: { locale: 'en' } });
     });
     expect(english.rows[0]).toMatchObject({ status: 'SENT' });
-    expect(sender.lines[0]).toMatch(/ · request_answered · en · Page 237 · 5,500\sFCFA · /);
+    expect(sender.lines[0]).toMatch(/ · request_answered · en · Page 237 · 5,500\sFCFA · Le Monde s’effondre · New · In the shop\n$/);
   });
 
   it('the sweep sends a row left QUEUED for over a minute, once; never one already settled', async () => {

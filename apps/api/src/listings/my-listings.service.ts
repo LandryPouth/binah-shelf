@@ -5,13 +5,13 @@ import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { BookCondition } from '../generated/prisma/enums.js';
+import type { BookCondition, ListingPhotoKind } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
-import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl } from './listing-photos.js';
+import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl, TABLE_OF_CONTENTS } from './listing-photos.js';
 import { deletable, shownStatus } from './listing-status.js';
 import { lostARace } from './seller-listings.service.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
@@ -44,7 +44,7 @@ const MY_LISTING = {
   editionId: true,
   book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
   edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true } },
-  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
+  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true, kind: true } },
   useEditionCover: true,
 } satisfies Prisma.ListingSelect;
 
@@ -60,7 +60,7 @@ type LockedCopy = {
   editionId: string;
   bookId: string;
   useEditionCover: boolean;
-  photos: Array<{ uploadId: string; url: string; isMain: boolean }>;
+  photos: Array<{ uploadId: string; url: string; isMain: boolean; kind: ListingPhotoKind }>;
 };
 
 /** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
@@ -89,7 +89,7 @@ function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { tit
       isbn: row.edition.isbn,
       pages: row.edition.pages,
     },
-    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain })),
+    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain, tableOfContents: photo.kind === TABLE_OF_CONTENTS })),
     otherTitle,
     useEditionCover: row.useEditionCover,
   };
@@ -168,7 +168,11 @@ export class MyListingsService {
       if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
 
       let discarded: string[] = [];
+      // Story 11-05: the table of contents counts among the pictures, never as the photo a public copy needs.
+      const tocOf = (uploadIds: string[]) => uploadIds.filter((uploadId) => current.photos.some((photo) => photo.uploadId === uploadId && photo.kind === TABLE_OF_CONTENTS)).length;
+      const currentIds = current.photos.map((photo) => photo.uploadId);
       let photoCount = current.photos.length;
+      let tocCount = tocOf(currentIds);
       // The main photo (story 15-02), checked before any photo is written: a wrong one changes nothing.
       const kept = current.photos.find((photo) => photo.isMain)?.uploadId ?? null;
       if (dto.photoUploadIds !== undefined) {
@@ -176,6 +180,7 @@ export class MyListingsService {
         const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds, main);
         discarded = result.discarded;
         photoCount = dto.photoUploadIds.length;
+        tocCount = tocOf(dto.photoUploadIds);
         data.photoUrl = result.mainUrl;
       } else if (dto.mainUploadId !== undefined) {
         const main = mainChoice(current.photos.map((photo) => photo.uploadId), dto.mainUploadId);
@@ -192,7 +197,7 @@ export class MyListingsService {
       const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
       const editionId = (data.editionId as string | undefined) ?? current.editionId;
       const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
-      checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
+      checkPictures(current.status === 'PUBLISHED', photoCount - tocCount, useEditionCover && (await editionCoverFound(tx, editionId)), before, tocCount);
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
       // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
       // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
@@ -229,7 +234,8 @@ export class MyListingsService {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
       // Publishing adds no picture: the cap is checked where pictures are added, never here (review P3).
       const coverKept = current.useEditionCover && (await editionCoverFound(tx, current.editionId));
-      checkPictures(true, current.photos.length, coverKept, current.photos.length + (coverKept ? 1 : 0));
+      const toc = current.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
+      checkPictures(true, current.photos.length - toc, coverKept, current.photos.length + (coverKept ? 1 : 0), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     });
@@ -341,7 +347,7 @@ export class MyListingsService {
         editionId: true,
         bookId: true,
         useEditionCover: true,
-        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
+        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true, kind: true } },
       },
     });
   }
@@ -362,10 +368,13 @@ export class MyListingsService {
   private async replacePhotos(
     tx: Tx,
     storeId: string,
-    current: { id: string; photos: Array<{ uploadId: string; url: string }> },
-    uploadIds: string[],
+    current: { id: string; photos: Array<{ uploadId: string; url: string; kind: ListingPhotoKind }> },
+    given: string[],
     main: string | null,
   ): Promise<{ mainUrl: string | null; discarded: string[] }> {
+    // Story 11-05: the table of contents stays marked while it stays, and stays last.
+    const toc = current.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS && given.includes(photo.uploadId))?.uploadId ?? null;
+    const uploadIds = toc ? [...given.filter((uploadId) => uploadId !== toc), toc] : given;
     const own = new Map(current.photos.map((photo) => [photo.uploadId, photo.url]));
     const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)));
     const urls = new Map([...own, ...added.map((photo) => [photo.uploadId, photo.url] as const)]);
@@ -373,7 +382,14 @@ export class MyListingsService {
     await tx.listingPhoto.deleteMany({ where: { listingId: current.id } });
     if (uploadIds.length)
       await tx.listingPhoto.createMany({
-        data: uploadIds.map((uploadId, position) => ({ listingId: current.id, uploadId, position, url: urls.get(uploadId)!, isMain: uploadId === main })),
+        data: uploadIds.map((uploadId, position) => ({
+          listingId: current.id,
+          uploadId,
+          position,
+          url: urls.get(uploadId)!,
+          isMain: uploadId === main,
+          kind: uploadId === toc ? TABLE_OF_CONTENTS : 'PHOTO',
+        })),
       });
     const photos = uploadIds.map((uploadId) => ({ uploadId, url: urls.get(uploadId)! }));
     return { mainUrl: mainPhotoUrl(photos, main), discarded: await this.discard(tx, removed) };
