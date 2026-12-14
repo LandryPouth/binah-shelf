@@ -116,7 +116,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
       kept.push(book.slug);
     }
     const ville = await copy(shop.id, 'Ville cruelle');
-    await order(aicha.id, shop.id, ville.listing.id, 'Ville cruelle', 'ACCEPTED');
+    const onItsWay = await order(aicha.id, shop.id, ville.listing.id, 'Ville cruelle', 'ACCEPTED');
     // Five used romans she has not seen: enough for 4 picks.
     for (let i = 0; i < 5; i++) await copy(shop.id, `Roman d’occasion ${i}`, { condition: 'GOOD' });
     await prisma.deliveryAddress.create({
@@ -152,7 +152,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     }
     expect(home.hasSignals).toBe(true);
     // « En route »: Ville cruelle · Page 237 · Livraison · Demain, never a carrier.
-    expect(home.tiles.onItsWay).toMatchObject({ title: 'Ville cruelle', storeName: 'Page 237', mode: 'SELLER_DELIVERY', delay: 'NEXT_DAY' });
+    expect(home.tiles.onItsWay).toMatchObject({ ref: onItsWay.ref, title: 'Ville cruelle', storeName: 'Page 237', mode: 'SELLER_DELIVERY', delay: 'NEXT_DAY' });
     expect(JSON.stringify(home.tiles.onItsWay)).not.toMatch(/SELLER_PARTNER|carrier/i);
     expect(home.tiles.foundRequest).toEqual({ title: 'Le Monde s’effondre', shops: 2, priceXaf: 5500, bookSlug: null });
     expect(home.tiles.shelf).toMatchObject({ count: 12, drops: 0, dropTitle: null });
@@ -173,24 +173,18 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
   it('stable within the week; tastes change picks at once', async () => {
     const reader = await world.reader('stable');
     const { shop } = await world.sellerShop('stable', 'Feuillets', 'DOUALA');
-    for (let i = 0; i < 3; i++) await copy(shop.id, `Essai ${i}`, { rayon: 'ESSAIS' });
+    for (let i = 0; i < 6; i++) await copy(shop.id, `Essai ${i}`, { rayon: 'ESSAIS' });
     for (let i = 0; i < 3; i++) await copy(shop.id, `Manga ${i}`, { rayon: 'BD_MANGAS' });
     await tastes(reader.cookie, ['ESSAIS']).expect(200);
     const user = { id: reader.id, name: 'Aïcha stable' };
-    // Same week, next day: the same picks.
-    const thursday = new Date();
-    const friday = new Date(thursday.getTime() + DAY_MS);
-    const mondayOf = (d: Date) => {
-      const local = new Date(d.getTime() + 3600_000);
-      return (local.getUTCDay() + 6) % 7;
-    };
-    // Keep both days in one Douala week (Monday..Saturday → the next day is still this week).
-    const day = mondayOf(thursday) === 6 ? new Date(thursday.getTime() - DAY_MS) : thursday;
+    // Today and the next day in one Douala week (Monday 0 … Sunday 6; on a Sunday, Saturday and Sunday).
+    const now = new Date();
+    const weekday = (new Date(now.getTime() + 3600_000).getUTCDay() + 6) % 7;
+    const day = weekday === 6 ? new Date(now.getTime() - DAY_MS) : now;
     const next = new Date(day.getTime() + DAY_MS);
     const first = (await homes.home(user, day)).picks.map((p) => p.slug);
     expect(first.length).toBeGreaterThan(0);
     expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(first);
-    expect(friday.getTime()).toBeGreaterThan(thursday.getTime());
     for (const slug of first) expect(await rayonOf(slug)).toBe('ESSAIS');
 
     // « Mettre à jour » with BD / mangas: the picks change at once.
