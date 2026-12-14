@@ -1,0 +1,40 @@
+/**
+ * The API's copy of `AUDIT_KINDS` in `@binah/shared` (the API's build never compiles that package);
+ * `journal-kinds.spec.ts` holds them equal. Which chip of the owner's « Journal » (story 10-02) each
+ * action code of the audit table belongs to; a code no kind lists shows under « Tout » only.
+ */
+export const JOURNAL_KINDS = ['shops', 'callbacks', 'moderation', 'settings'] as const;
+export type JournalKind = (typeof JOURNAL_KINDS)[number];
+
+export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
+  SHOP_APPROVED: 'shops',
+  SHOP_REFUSED: 'shops',
+  SHOP_CHANGES_REQUESTED: 'shops',
+  SHOP_REOPENED: 'shops',
+  SHOP_CHECK_SEEN: 'shops',
+  SHOP_CHECK_CLEARED: 'shops',
+  SHOP_PROFILE_CHANGED: 'shops',
+  PHONE_CALLBACK_REQUESTED: 'callbacks',
+  PHONE_CALLBACK_DONE: 'callbacks',
+  SHOP_SUSPENDED: 'moderation',
+  SHOP_REINSTATED: 'moderation',
+  LISTING_REMOVED: 'moderation',
+  LISTING_RESTORED: 'moderation',
+  REPORT_DISMISSED: 'moderation',
+  EDITION_COVER_REMOVED: 'moderation',
+  // A wrong title link the owner takes down (story 15-03).
+  TITLE_ALIAS_REMOVED: 'moderation',
+  TRANSLATION_SWITCHED: 'settings',
+  COMMISSION_RATE_CHANGED: 'settings',
+};
+
+/** A journal page holds at most this many lines. */
+export const JOURNAL_PAGE_MAX = 50;
+
+export function kindOf(action: string): JournalKind | null {
+  return Object.hasOwn(ACTION_KINDS, action) ? ACTION_KINDS[action]! : null;
+}
+
+export function actionsOf(kind: JournalKind): string[] {
+  return Object.keys(ACTION_KINDS).filter((action) => ACTION_KINDS[action] === kind);
+}

@@ -6584,6 +6584,86 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/journal": {
+      "get": {
+        "operationId": "JournalController_page",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "description": "A chip; absent: « Tout »",
+            "schema": {
+              "$ref": "#/components/schemas/JournalKind"
+            }
+          },
+          {
+            "name": "subject",
+            "required": false,
+            "in": "query",
+            "description": "Only the lines about this shop or account",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown kind, subject or cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -13386,6 +13466,172 @@
         "required": [
           "enabled",
           "reason"
+        ]
+      },
+      "JournalKind": {
+        "type": "string",
+        "enum": [
+          "shops",
+          "callbacks",
+          "moderation",
+          "settings"
+        ]
+      },
+      "JournalActorDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "you",
+              "system",
+              "account",
+              "deleted"
+            ],
+            "description": "« Vous », « Système », a name, or « Compte supprimé »"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Joël T.",
+            "description": "First name and initial, for `account` only"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ]
+      },
+      "JournalSubjectDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "shop",
+              "account",
+              "edition",
+              "setting",
+              "other"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Librairie Le Baobab",
+            "description": "A shop's name, an account's first name and initial, an edition's ISBN; null for a deleted account or a setting"
+          },
+          "openable": {
+            "type": "boolean",
+            "description": "A shop whose application waits in the guichet's queue: its name opens the detail"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "openable"
+        ]
+      },
+      "JournalChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "status"
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "example": "PENDING"
+          },
+          "after": {
+            "type": "string",
+            "nullable": true,
+            "example": "APPROVED"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "JournalLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "example": "SHOP_APPROVED"
+          },
+          "kind": {
+            "nullable": true,
+            "description": "Null: a code no chip lists",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JournalKind"
+              }
+            ]
+          },
+          "actor": {
+            "$ref": "#/components/schemas/JournalActorDto"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/JournalSubjectDto"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalChangeDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "kind",
+          "actor",
+          "subject",
+          "reason",
+          "changes",
+          "createdAt"
+        ]
+      },
+      "JournalPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first, at most 50",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JournalLineDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Plus ancien »: the cursor of the next page; null on the last one"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       }
     }
