@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useRouter } from "@/i18n/navigation";
 import { fetchAdminShops, reinstateShop, type ShopListFilter, suspendShop, suspensionReasonFits } from "@/lib/admin-shops";
 import { useFormat } from "@/lib/format";
 import { deskFilter } from "../desk";
@@ -48,6 +49,12 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
   // Each read of the list (a new filter, a page more) takes the next number; an answer whose number
   // is no longer the latest is dropped, so a slow older answer never replaces a newer one (review 10-03 P3).
   const latest = useRef(0);
+  const router = useRouter();
+  // `read` stays the same function across renders (its effect reads the list once per filter): the router through a ref.
+  const refreshRef = useRef(() => router.refresh());
+  useEffect(() => {
+    refreshRef.current = () => router.refresh();
+  }, [router]);
 
   const read = useCallback(async (next: ShopListFilter) => {
     const asked = ++latest.current;
@@ -55,6 +62,8 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
     setLoad({ kind: "loading" });
     const outcome = await fetchAdminShops(next);
     if (asked !== latest.current) return;
+    // The gate refused (story 10-07): a refresh brings the code screen or the 404 back in place of the guichet.
+    if (!outcome.ok && outcome.error === "signedOut") return refreshRef.current();
     setLoad(outcome.ok ? { kind: "ready", items: outcome.list.items, nextCursor: outcome.list.nextCursor } : { kind: "failed" });
   }, []);
 
@@ -77,6 +86,7 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
     if (asked !== latest.current) return;
     setMore(false);
     if (outcome.ok) setLoad({ kind: "ready", items: [...load.items, ...outcome.list.items], nextCursor: outcome.list.nextCursor });
+    else if (outcome.error === "signedOut") router.refresh();
     else toast.error(t("errors.failed"));
   }
 
@@ -200,6 +210,7 @@ function ShopRow({ shop, cityNames, onAsk }: { shop: AdminShop; cityNames: Recor
 /** The reason asked before suspending or reinstating: said under the field when too short, the overlay stays open. */
 function ReasonOverlay({ asking, onClose, onDone }: { asking: Asking; onClose: () => void; onDone: () => void }) {
   const t = useTranslations("adminDesk.shops");
+  const router = useRouter();
   const { shop, action } = asking;
   const [reason, setReason] = useState("");
   const [short, setShort] = useState(false);
@@ -211,6 +222,8 @@ function ReasonOverlay({ asking, onClose, onDone }: { asking: Asking; onClose: (
   async function send() {
     const outcome = suspending ? await suspendShop(shop.id, reason) : await reinstateShop(shop.id, reason);
     if (outcome.ok) toast.success(suspending ? t("suspendedToast", { name: shop.name }) : t("reinstatedToast", { name: shop.name }));
+    // The gate refused (story 10-07): a refresh brings the code screen or the 404 back.
+    else if (outcome.error === "signedOut") router.refresh();
     else toast[outcome.error === "failed" ? "error" : "info"](t(`errors.${outcome.error}`));
     onDone();
   }

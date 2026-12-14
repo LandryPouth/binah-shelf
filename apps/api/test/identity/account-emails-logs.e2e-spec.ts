@@ -26,6 +26,7 @@ describe('account emails in production mode', () => {
     FRONTEND_URL: process.env.FRONTEND_URL,
     TRANSLATION_PROVIDER: process.env.TRANSLATION_PROVIDER,
     DEEPL_API_KEY: process.env.DEEPL_API_KEY,
+    SECOND_FACTOR_KEY: process.env.SECOND_FACTOR_KEY,
   };
   const http = () => request(app.getHttpServer());
 
@@ -35,6 +36,8 @@ describe('account emails in production mode', () => {
     // Production refuses the fake translator the e2e config sets (story 12-04), and this file translates nothing.
     process.env.TRANSLATION_PROVIDER = '';
     process.env.DEEPL_API_KEY = '';
+    // Production refuses to start without the second-factor key (story 10-07); a fixed test key, 32 bytes.
+    process.env.SECOND_FACTOR_KEY = Buffer.alloc(32, 7).toString('base64');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(MailSender)
       .useValue(mail)

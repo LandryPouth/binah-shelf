@@ -14,6 +14,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
 import { prismaRun, recomputedSummary, storedSummary, type SummaryState } from './fixtures/stock-summary.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /**
  * Story 05-06: the per-book stock summary (`BookStockSummary`, `BookOfferSummary`) equals its
@@ -127,6 +128,7 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
     ip = nextIp();
     const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() }, select: { id: true } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     owners.push(user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }

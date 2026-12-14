@@ -491,6 +491,9 @@ model User {
   ideas                   Idea[]
   /// The studio drafts this account opened (story 15-06); deleted with it.
   listingDrafts           ListingDraft[]
+  /// The admin's authenticator app (story 10-07), owned by `identity`.
+  secondFactor            SecondFactor?
+  recoveryCodes           RecoveryCode[]
   isbnFactsReported       IsbnFactsReport[] @relation("IsbnFactsReporter")
   isbnFactsClosed         IsbnFactsReport[] @relation("IsbnFactsCloser")
 }
@@ -550,15 +553,17 @@ model OneTimeToken {
 /// `@nestjs/authentication`, testé avec des identifiants synthétiques ; la suppression
 /// d'un compte révoque ses sessions explicitement.
 model Session {
-  id            String         @id
-  userId        String
-  deviceLabel   String?
-  createdAt     DateTime       @default(now())
-  lastUsedAt    DateTime       @default(now())
+  id             String         @id
+  userId         String
+  deviceLabel    String?
+  createdAt      DateTime       @default(now())
+  lastUsedAt     DateTime       @default(now())
   /// Fin absolue de la famille, quelle que soit la fréquence des rotations.
-  expiresAt     DateTime
-  revokedAt     DateTime?
-  refreshTokens RefreshToken[]
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  /// When this session last proved the admin's second factor (story 10-07): valid 12 hours, never beyond the session.
+  secondFactorAt DateTime?
+  refreshTokens  RefreshToken[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -1511,6 +1516,33 @@ model EditionCover {
   /// The last lookup (or the removal).
   checkedAt DateTime
   updatedAt DateTime     @default(now()) @updatedAt
+}
+
+/// An account's authenticator app (story 10-07). The TOTP secret is sealed with AES-256-GCM
+/// under `SECOND_FACTOR_KEY`; `confirmedAt` is null while the setup waits for its first code.
+model SecondFactor {
+  userId           String    @id @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Ciphertext followed by its 16-byte GCM tag.
+  secretCiphertext Bytes
+  /// 12 bytes (CHECK `SecondFactor_iv_length`).
+  secretIv         Bytes
+  confirmedAt      DateTime?
+  /// The last 30-second step accepted: that step's code, or an earlier one, is refused.
+  lastUsedStep     BigInt?
+  createdAt        DateTime  @default(now())
+}
+
+/// A single-use recovery code (story 10-07), stored as a peppered SHA-256 hash only.
+model RecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 /// A copy being written in the studio (story 15-06): a new copy (`listingId` null) or the open change of

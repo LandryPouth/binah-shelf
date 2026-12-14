@@ -1,11 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { TranslationPanel } from "@/components/admin/translation-panel";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { getTranslationOverview } from "@/lib/admin-translation";
 import { visitorApi } from "@/lib/api";
-import { routes } from "@/lib/navigation";
 
 /**
  * « Traduction » of the desk (story 12-05, R8): the owner's switch of machine translation, this
@@ -14,9 +12,8 @@ import { routes } from "@/lib/navigation";
  */
 export default async function AdminTranslationPage() {
   const read = await getTranslationOverview(await visitorApi());
-  if (read.kind === "signedOut") return <SessionRefresh next={routes.adminTranslation} />;
-  // Not an admin: the layout shows « réservé » in place of this page.
-  if (read.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (read.kind === "refused") return null;
   const t = await getTranslations("adminTranslation");
   return (
     <section aria-labelledby="translation-title" className="flex flex-col">

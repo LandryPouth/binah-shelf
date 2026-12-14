@@ -13,6 +13,7 @@ import { TITLE_LINKS_JOB, TitleLinksJob } from '../src/catalog/title-links/title
 import { WikidataTitleLinks } from '../src/catalog/title-links/wikidata-title-links.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
@@ -196,6 +197,8 @@ describe('titles from open data (story 15-05)', () => {
       const at = new Date();
       const phone = `+2376${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
       await prisma.phoneVerification.create({ data: { userId: user.id, phoneE164: phone, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at } });
+      // The admin routes want the second factor (story 10-07).
+      await proveSecondFactor(prisma, user.id);
     }
     return { id: user.id, cookie: cookieHeader(res) };
   }

@@ -1,0 +1,214 @@
+{
+  "generatedAt": "2026-12-14T08:35:36.827Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor",
+  "provenance": {
+    "capturedAt": "2026-12-14T08:35:34.677Z",
+    "git": {
+      "commit": "2a23ee47e17aeef13d87c510854a2ffaac6a56c3",
+      "shortCommit": "2a23ee4",
+      "branch": "story-10-07-admin-second-factor",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "05b62651fc1ffc1ca45a2bc716e760f16a213bb0"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-07-admin-second-factor",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "c1c93fbdcb6260e5ecc2c8314cd0cfda4b527b90",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "e6d7043f33b92551097e40eb6d517c53111da8dd",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": null,
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "e6d7043f33b92551097e40eb6d517c53111da8dd",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1250,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs 7896a1403e70039d\n@binah/openapi-client:build: cache hit, replaying logs 6c47f19838859b50\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs 7ce9f9af270be5fd\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:build: cache hit, replaying logs 0bf02039de0e8973\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: cache hit, replaying logs 99bf2d907761c63d\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: cache hit, replaying logs 50656bf2fa9a22bf\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 41d15d498867342d\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 092db55cba3e7c2d\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    207ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1200000,
+      "toolError": null,
+      "durationMs": 1200158,
+      "cache": "unknown",
+      "stdoutTail": " every column with every row APPROVED, and the migration applies again\u001b[33m 796\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/two-handover-modes.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1481\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/checkout.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1332\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-stock-summary.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1402\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m migration 20261207130000_book_stock_summary \u001b[2m(1)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m backfills the summary from every copy, the rollback removes it and the migration applies again\u001b[33m 305\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/edition-cover.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1717\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/conventions.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m11 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1834\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m API conventions \u001b[2m(11)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m error carries request id: the body request id equals the x-request-id header, for every kind of error\u001b[33m 580\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/translation-guardrails.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2329\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/listing-photo-main.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2333\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-title-alias.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1524\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/order-handover-facts.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1394\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/book-requests-and-notifications.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1911\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/stock-holds.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1316\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/migrations/store-suspended.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2041\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test: \u001b[31m[Nest] 293608  - \u001b[39m12/14/2026, 9:35:18 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Testing] \u001b[39m\u001b[31mHealth Check has failed! {\"database\":{\"message\":\"Connection terminated due to connection timeout\",\"responseTime\":1016,\"status\":\"down\"}}\u001b[39m\n@binah/api:test: \u001b[31m[Nest] 293608  - \u001b[39m12/14/2026, 9:35:18 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Errors] \u001b[39m\u001b[31mService Unavailable Exception\u001b[39m { code: \u001b[32m'SERVICE_UNAVAILABLE'\u001b[39m, status: \u001b[33m503\u001b[39m }\n@binah/api:test: ServiceUnavailableException: Service Unavailable Exception\n@binah/api:test:     at HealthCheckService.check (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/node_modules/.pnpm/@nestjs+terminus@12.2.0_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0_4a36c466fa00f081d613109f63504211/node_modules/@nestjs/terminus/dist/health-check/health-check.service.js:57:23)\n@binah/api:test:     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n@binah/api:test:     at async file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor/node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/router/router-execution-context.js:88:48\n@binah/api:test:  \u001b[32m✓\u001b[39m test/health.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1686\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m GET /v1/health \u001b[2m(2)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 200 when the database answers\u001b[33m 470\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 503 when db down: the database is unreachable (a closed port, the shared container is never stopped)\u001b[33m 1212\u001b[2mms\u001b[22m\u001b[39m\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/api:test:    \u001b[32m✓\u001b[39m per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address \u001b[2m(5)\u001b[22m",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m patch locale de is refused: 400 VALIDATION_FAILED, an empty body too; signed out 401\u001b[33m 577\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 281853  - \u001b[39m12/14/2026, 9:34:26 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[AccountEmails] \u001b[39m\u001b[31mAccount email not delivered\u001b[39m { errorCode: \u001b[32m'RESEND_INTERNAL_SERVER_ERROR'\u001b[39m, status: \u001b[33m500\u001b[39m }",
+        "@binah/api:test: \u001b[31m[Nest] 281853  - \u001b[39m12/14/2026, 9:34:27 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[AccountEmails] \u001b[39m\u001b[31mAccount email not delivered\u001b[39m { errorCode: \u001b[32m'RESEND_INTERNAL_SERVER_ERROR'\u001b[39m, status: \u001b[33m500\u001b[39m }",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m one address cannot try email after email past the login cap\u001b[33m 1598\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 285899  - \u001b[39m12/14/2026, 9:34:43 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Errors] \u001b[39m\u001b[31mUnhandled error\u001b[39m { code: \u001b[32m'INTERNAL'\u001b[39m, status: \u001b[33m500\u001b[39m, errorType: \u001b[32m'Error'\u001b[39m }",
+        "@binah/api:test: Error",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a failing hook rolls the whole deletion back: account, sessions and kept copies unchanged\u001b[33m 1586\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m error carries request id: the body request id equals the x-request-id header, for every kind of error\u001b[33m 580\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 293608  - \u001b[39m12/14/2026, 9:35:18 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Testing] \u001b[39m\u001b[31mHealth Check has failed! {\"database\":{\"message\":\"Connection terminated due to connection timeout\",\"responseTime\":1016,\"status\":\"down\"}}\u001b[39m",
+        "@binah/api:test: \u001b[31m[Nest] 293608  - \u001b[39m12/14/2026, 9:35:18 AM \u001b[31m  ERROR\u001b[39m \u001b[38;5;3m[Errors] \u001b[39m\u001b[31mService Unavailable Exception\u001b[39m { code: \u001b[32m'SERVICE_UNAVAILABLE'\u001b[39m, status: \u001b[33m503\u001b[39m }",
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7454,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  129 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  130 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:638:16]\n@binah/api:lint:  637 | function isbn13(prefix12: string): string {\n@binah/api:lint:  638 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  639 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint: Found 30 warnings and 0 errors.\n@binah/api:lint: Finished in 6.8s on 571 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    59ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6531,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1488 modules, 5958 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

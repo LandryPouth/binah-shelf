@@ -38,7 +38,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from './app.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { SellerModule } from './seller/seller.module.js';
-import { ROLE_GUARDS, ROLES_KEY, Roles } from './identity/public/index.js';
+import { ADMIN_GUARDS, isAdminOnly, ROLE_GUARDS, ROLES_KEY, Roles, SECOND_FACTOR_EXEMPT_KEY } from './identity/public/index.js';
 
 /**
  * Rule C3: every route of a privileged space answers only to its role. The check reads
@@ -163,7 +163,6 @@ async function ownership(
 }
 
 const reflector = new Reflector();
-const [AUTH_GUARD, ROLES_GUARD] = ROLE_GUARDS;
 
 const pathsExplorer = new PathsExplorer(new MetadataScanner());
 const pathFactory = new RoutePathFactory(new ApplicationConfig());
@@ -284,8 +283,8 @@ interface Registered {
 
 /**
  * Compiles `root` as Nest would (no init) and reads its routes and middleware. A
- * throwaway graph has no authentication registry, so its `AuthenticationGuard` instance
- * is stubbed: the guard metadata the check reads is untouched.
+ * throwaway graph has no authentication registry, so its `AuthenticationGuard` instances
+ * (the hidden one of admin-only routes too) are stubbed: the guard metadata the check reads is untouched.
  */
 async function analyse(
   root: Type | DynamicModule,
@@ -294,7 +293,8 @@ async function analyse(
 ): Promise<Registered> {
   const builder = Test.createTestingModule({ imports: [root] });
   if (root !== AppModule)
-    builder.overrideGuard(AUTH_GUARD).useValue({ canActivate: () => false });
+    for (const guard of [ROLE_GUARDS[0], ADMIN_GUARDS[0]])
+      builder.overrideGuard(guard).useValue({ canActivate: () => false });
   const moduleRef = await builder.compile();
   try {
     const container = moduleRef.get(ModulesContainer);
@@ -332,17 +332,18 @@ const routeSpace = ({ paths, space }: Route): Space | undefined =>
 function violations(route: Route): string[] {
   const { label, controller, handler } = route;
   const space = routeSpace(route);
-  if (!space) return [];
   const roles =
     reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [
       handler as never,
       controller,
     ]) ?? [];
+  // An admin-only route outside the spaces (`/v1/me/second-factor`, story 10-07) still hides itself.
+  if (!space && !isAdminOnly(roles as never)) return [];
   if (!roles.length) return [`${label}: no @Roles`];
   const problems: string[] = [];
   if (space === 'admin' && !(roles.length === 1 && roles[0] === 'ADMIN'))
     problems.push(`${label}: admin route opened to ${roles.join(', ')}`);
-  else if (!roles.every((r) => ALLOWED[space].includes(r)))
+  else if (space && !roles.every((r) => ALLOWED[space].includes(r)))
     problems.push(`${label}: seller route opened to ${roles.join(', ')}`);
   // Nest runs class guards, then handler guards, each list in order: sign-in must come first.
   const guards = [
@@ -351,12 +352,18 @@ function violations(route: Route): string[] {
     ...((Reflect.getMetadata(GUARDS_METADATA, handler) as
       unknown[] | undefined) ?? []),
   ];
-  if (!ROLE_GUARDS.every((guard) => guards.includes(guard)))
-    problems.push(
-      `${label}: roles set without AuthenticationGuard + RolesGuard`,
-    );
-  else if (guards.indexOf(ROLES_GUARD) < guards.indexOf(AUTH_GUARD))
-    problems.push(`${label}: RolesGuard runs before AuthenticationGuard`);
+  // `@Roles('ADMIN')` alone hides the route and asks the second factor (story 10-07); any other
+  // role list signs in, then checks the role.
+  const required: readonly Type[] = isAdminOnly(roles as never) ? ADMIN_GUARDS : ROLE_GUARDS;
+  // A sign-in is any authentication guard, the hidden one included (it signs in too).
+  const position = (wanted: Type) =>
+    guards.findIndex((guard) => guard === wanted || (typeof guard === 'function' && guard.prototype instanceof wanted));
+  if (!required.every((guard) => guards.includes(guard)))
+    problems.push(`${label}: roles set without ${required.map((guard) => guard.name).join(' + ')}`);
+  else
+    for (let i = 1; i < required.length; i++)
+      if (position(required[i]!) < position(required[i - 1]!))
+        problems.push(`${label}: ${required[i]!.name} runs before ${required[i - 1]!.name}`);
   return problems;
 }
 
@@ -549,6 +556,24 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
     expect(routes.flatMap(violations)).toEqual([]);
   });
 
+  it('only the second-factor routes skip the second factor; every admin-only route hides itself (story 10-07)', () => {
+    const exempt = routes.filter((r) =>
+      reflector.getAllAndOverride<boolean | undefined>(SECOND_FACTOR_EXEMPT_KEY, [r.handler as never, r.controller]),
+    );
+    expect(exempt.map((r) => r.label).sort()).toEqual([
+      'SecondFactorController.confirm',
+      'SecondFactorController.setup',
+      'SecondFactorController.status',
+      'SecondFactorController.verify',
+    ]);
+    const adminOnly = routes.filter((r) =>
+      isAdminOnly((reflector.getAllAndOverride<string[] | undefined>(ROLES_KEY, [r.handler as never, r.controller]) ?? []) as never),
+    );
+    // Every admin-only route, in or out of the admin space, is held to the admin guards above.
+    expect(adminOnly.length).toBeGreaterThanOrEqual(exempt.length + 10);
+    expect(adminOnly.flatMap(violations)).toEqual([]);
+  });
+
   it('no module binds middleware in a privileged space', () => {
     expect(middleware.flatMap(middlewareViolations)).toEqual([]);
   });
@@ -621,7 +646,32 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
         }
       }
       expect(await check(rootOf(Raw))).toEqual([
-        'Raw.list: roles set without AuthenticationGuard + RolesGuard',
+        'Raw.list: roles set without HiddenAuthenticationGuard + RolesGuard + SecondFactorGuard',
+      ]);
+    });
+
+    it('catches an admin-only route guarded like a shared one: it would answer 401/403 and skip the second factor (story 10-07)', async () => {
+      @UseGuards(...ROLE_GUARDS)
+      @SetMetadata(ROLES_KEY, ['ADMIN'])
+      @Controller('admin/plain')
+      class Plain {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @UseGuards(...ROLE_GUARDS)
+      @SetMetadata(ROLES_KEY, ['ADMIN'])
+      @Controller('me/plain-admin')
+      class OutsideTheSpace {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      expect(await check(rootOf(Plain, OutsideTheSpace))).toEqual([
+        'OutsideTheSpace.list: roles set without HiddenAuthenticationGuard + RolesGuard + SecondFactorGuard',
+        'Plain.list: roles set without HiddenAuthenticationGuard + RolesGuard + SecondFactorGuard',
       ]);
     });
 
@@ -1005,8 +1055,8 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
     it('catches RolesGuard running before AuthenticationGuard (class guards run first)', async () => {
       const [AuthGuard, RoleGuard] = ROLE_GUARDS;
       @UseGuards(RoleGuard)
-      @SetMetadata(ROLES_KEY, ['ADMIN'])
-      @Controller('admin/order')
+      @SetMetadata(ROLES_KEY, ['SELLER', 'ADMIN'])
+      @Controller('seller/order')
       class Backwards {
         @UseGuards(AuthGuard)
         @Get()
@@ -1016,6 +1066,33 @@ describe('every admin and seller route answers only to its role (rule C3)', () =
       }
       expect(await check(rootOf(Backwards))).toEqual([
         'Backwards.list: RolesGuard runs before AuthenticationGuard',
+      ]);
+    });
+
+    it('catches the admin guards out of order: role or second factor before the hidden sign-in (story 10-07)', async () => {
+      const [HiddenAuth, RoleGuard, FactorGuard] = ADMIN_GUARDS;
+      @UseGuards(RoleGuard)
+      @SetMetadata(ROLES_KEY, ['ADMIN'])
+      @Controller('admin/order')
+      class Backwards {
+        @UseGuards(HiddenAuth, FactorGuard)
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      @UseGuards(HiddenAuth, FactorGuard, RoleGuard)
+      @SetMetadata(ROLES_KEY, ['ADMIN'])
+      @Controller('admin/factor-first')
+      class FactorFirst {
+        @Get()
+        list() {
+          return [];
+        }
+      }
+      expect(await check(rootOf(Backwards, FactorFirst))).toEqual([
+        'Backwards.list: RolesGuard runs before HiddenAuthenticationGuard',
+        'FactorFirst.list: SecondFactorGuard runs before RolesGuard',
       ]);
     });
 

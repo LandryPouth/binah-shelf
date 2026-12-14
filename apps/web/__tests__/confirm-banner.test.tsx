@@ -141,9 +141,10 @@ describe("the reminder in every signed-in frame", () => {
     expect(notice()).toBeNull();
   });
 
-  it("an admin whose address is unconfirmed sees it on the « réservé » state, the way back in", () => {
-    renderWithIntl(<SpaceForbidden space="admin" user={account(false, "ADMIN") as never} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
+  // The guichet answers its 404 instead (story 10-07); the seller space still says « réservé ».
+  it("an admin whose address is unconfirmed sees it on the seller space's « réservé » state, the way back in", () => {
+    renderWithIntl(<SpaceForbidden space="seller" user={account(false, "ADMIN") as never} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé aux libraires." })).toBeInTheDocument();
     expect(notice()).toBeInTheDocument();
   });
 });

@@ -11,6 +11,7 @@ import { HOME_MAX_AGE_S } from '../src/catalog/home.service.js';
 import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-shops-';
@@ -44,6 +45,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       where: { email: address },
       data: { role, ...(confirmed && { emailVerifiedAt: new Date() }) },
     });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     const cookie = cookieHeader(res);
     // Story 03-02: an application needs its number verified; each account has one, verified now.
     const phone = freshPhone();
@@ -430,7 +432,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
     expect((left.body.items as Application[]).map((i) => i.id)).not.toContain(shop.id);
   });
 
-  it('admin routes answer 401, 403, 404 and 409', async () => {
+  it('admin routes answer 404 to anyone but an admin (story 10-07), then 400, 404 and 409', async () => {
     const reader = await account('outsider');
     const seller = await account('seller', { role: 'SELLER' });
     const admin = await account('desk', { role: 'ADMIN' });
@@ -443,9 +445,10 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       () => http().post(`/v1/admin/shop-applications/${shop.id}/approve`),
     ];
     for (const route of routes) {
-      expect((await route().expect(401)).body.error.code).toBe('UNAUTHENTICATED');
+      // The guichet hides itself (story 10-07): 404 to the signed-out and to every other role.
+      expect((await route().expect(404)).body.error.code).toBe('NOT_FOUND');
       for (const who of [reader, seller, owner])
-        expect((await route().set('Cookie', who.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
+        expect((await route().set('Cookie', who.cookie).expect(404)).body.error.code).toBe('NOT_FOUND');
     }
     expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id } })).status).toBe('PENDING');
 

@@ -18,6 +18,8 @@ const admin = { id: "u1", name: "Aïcha Ngono", email: "a@example.com", role: "A
 vi.mock("@/lib/session", () => ({
   getSessionUser: async () => null,
   requireRole: async () => ({ kind: "ok", user: admin }),
+  // The second factor given (story 10-07): the desk itself.
+  requireAdmin: async () => ({ kind: "allowed", user: admin }),
 }));
 
 // The « Idées » count the admin layout reads on the server (story 10-01).
@@ -25,13 +27,11 @@ vi.mock("@/lib/ideas-server", () => ({ readUnreadIdeaCount: async () => null }))
 
 const { default: AdminLayout } = await import("@/app/[locale]/(admin)/admin/layout");
 
-/** The admin layout with its async role gate resolved first (as in role-gate.test.tsx). */
+/** The admin layout, its async gate (`requireAdmin`) resolved by the layout itself (story 10-07). */
 async function renderDesk(path = "/admin", query = "") {
   pathname.mockReturnValue(path);
   search = new URLSearchParams(query);
-  const tree = (await AdminLayout({ children: <p>page</p> })) as ReactElement<{ children: ReactNode }>;
-  const gate = tree.type as (props: unknown) => Promise<ReactNode>;
-  return renderWithIntl(<>{await gate(tree.props)}</>);
+  return renderWithIntl((await AdminLayout({ children: <p>page</p> })) as ReactElement);
 }
 
 const LINKS = ["À traiter", "Boutiques", "Idées", "Traduction"];

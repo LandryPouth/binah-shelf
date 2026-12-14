@@ -1,11 +1,11 @@
 /**
  * The owner's « Journal » (story 10-02): which kind each action code of the audit table belongs
- * to, for the chips « Boutiques · Rappels · Modération · Commandes · Réglages ». One table: a later story that
+ * to, for the chips « Boutiques · Rappels · Modération · Commandes · Réglages · Sécurité ». One table: a later story that
  * writes a new code adds it here (and its `journal.actions.<CODE>` message), and the journal shows
  * it with no other change. `apps/web/__tests__/audit-actions.test.ts` fails naming any code written
  * in `apps/api/src` that is missing here or has no message.
  */
-export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "orders", "settings"] as const;
+export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "orders", "settings", "security"] as const;
 export type AuditKind = (typeof AUDIT_KIND_NAMES)[number];
 
 export const AUDIT_KINDS = {
@@ -40,6 +40,12 @@ export const AUDIT_KINDS = {
   // The owner's settings (story 12-05's translation switch, story 10-06's rate).
   TRANSLATION_SWITCHED: "settings",
   COMMISSION_RATE_CHANGED: "settings",
+  // The guichet's second factor (story 10-07): set up, a code given, a wrong code, a recovery code used, the reset script.
+  SECOND_FACTOR_ENROLLED: "security",
+  SECOND_FACTOR_VERIFIED: "security",
+  SECOND_FACTOR_FAILED: "security",
+  SECOND_FACTOR_RECOVERY_USED: "security",
+  SECOND_FACTOR_RESET: "security",
 } as const satisfies Record<string, AuditKind>;
 
 /**

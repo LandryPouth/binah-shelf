@@ -104,3 +104,43 @@ export async function requireRole(section: string, roles: readonly Role[]): Prom
     ? { kind: "allowed", user: access.user }
     : { kind: "forbidden", user: access.user };
 }
+
+export type AdminAccess =
+  | { kind: "allowed"; user: SessionUser }
+  | { kind: "secondFactor"; user: SessionUser; enrolled: boolean }
+  | { kind: "hidden" };
+
+/**
+ * The guichet's gate (story 10-07), called by its layout. Anyone but an ADMIN with a confirmed
+ * address, signed out included, is `hidden`: the site's 404, as for an unknown page, with no
+ * `/login` and no « réservé ». Signed out with the session hint too: the status must be 404 for
+ * whoever is not signed in (review 1), so the renewal happens in the site's 404 page
+ * (`adminSessionRenewable`), which renders the guichet again once the session is back. An ADMIN whose session has not given its second factor within 12 hours gets
+ * `secondFactor` (the code screen, nothing of the guichet read). UX only: every admin API route
+ * answers the same 404, and 403 `SECOND_FACTOR_REQUIRED`, itself.
+ */
+export async function requireAdmin(section: string): Promise<AdminAccess> {
+  const user = await currentUser();
+  if (!user) return { kind: "hidden" };
+  // As `@Roles('ADMIN')` on the API: an ADMIN whose address is not confirmed holds no role power (story 02-04).
+  if (user.role !== "ADMIN" || !user.emailVerified) return { kind: "hidden" };
+  const { data, response } = await (await visitorApi()).GET("/v1/me/second-factor", { cache: "no-store" });
+  if (!data) {
+    // The session ended between the two reads: as signed out without a hint.
+    if (response.status === 401 || response.status === 404) return { kind: "hidden" };
+    throw new Error(`GET /v1/me/second-factor failed with status ${response.status}`);
+  }
+  return data.validUntil ? { kind: "allowed", user } : { kind: "secondFactor", user, enrolled: data.enrolled };
+}
+
+/**
+ * Whether the site's 404 should try one silent renewal (story 10-07): nobody is signed in and the
+ * session hint is there. The guichet answers 404 to anyone not signed in, so an admin whose 15-minute
+ * access cookie expired lands on the 404 first; renewed, the page loads again and the gate lets them
+ * through. Every 404 does the same, whatever the page (review 2): `/admin`'s 404 is never told apart
+ * from an unknown page's. Anyone else gets a refused renewal and the same 404, whose status never changed.
+ */
+export async function adminSessionRenewable(): Promise<boolean> {
+  if (!(await cookies()).has(SESSION_HINT_COOKIE)) return false;
+  return (await currentUser()) === null;
+}

@@ -9,6 +9,7 @@ import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { TRANSLATION_SWITCH_ID, TRANSLATION_SWITCHED } from '../../src/translation/translation-switch.service.js';
 import { createWork } from '../fixtures/works.js';
 import { cookieHeader } from '../identity/account-email-helpers.js';
+import { proveSecondFactor } from '../fixtures/second-factor.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-translation-switch-';
@@ -31,6 +32,7 @@ describe('the owner’s switch of machine translation (story 12-05, R7–R8)', (
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     created.userIds.push(user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
@@ -72,13 +74,13 @@ describe('the owner’s switch of machine translation (story 12-05, R7–R8)', (
     await app.close();
   });
 
-  it('reader 403 anonymous 401: only an admin reads or flips the switch', async () => {
-    await http().get('/v1/admin/translation').expect(401);
-    await http().put('/v1/admin/translation').send({ enabled: true, reason: REASON }).expect(401);
+  it('reader, seller and anonymous get 404 (story 10-07): only an admin reads or flips the switch', async () => {
+    await http().get('/v1/admin/translation').expect(404);
+    await http().put('/v1/admin/translation').send({ enabled: true, reason: REASON }).expect(404);
     for (const role of ['READER', 'SELLER'] as const) {
       const who = await account(role.toLowerCase(), role);
-      await http().get('/v1/admin/translation').set('Cookie', who.cookie).expect(403);
-      await flip(who.cookie, { enabled: true, reason: REASON }).expect(403);
+      await http().get('/v1/admin/translation').set('Cookie', who.cookie).expect(404);
+      await flip(who.cookie, { enabled: true, reason: REASON }).expect(404);
     }
     expect((await prisma.translationSwitch.findUniqueOrThrow({ where: { id: TRANSLATION_SWITCH_ID } })).enabled).toBe(false);
   });

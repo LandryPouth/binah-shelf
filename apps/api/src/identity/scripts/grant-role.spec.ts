@@ -16,6 +16,9 @@ function table(
   }[],
 ) {
   const updates: { id: string; role: string }[] = [];
+  const factorsEnded: string[] = [];
+  const failing = { sessions: false };
+  let transactions = 0;
   const db: UserTable = {
     user: {
       findFirst: async ({ where }) => {
@@ -29,13 +32,32 @@ function table(
             }
           : null;
       },
-      update: async ({ where, data }) => {
-        updates.push({ id: where.id, role: data.role });
-        return {};
-      },
+    },
+    // Writes land only when the whole transaction succeeds, as in Postgres.
+    $transaction: async (run) => {
+      transactions += 1;
+      const pending = { updates: [] as { id: string; role: string }[], ended: [] as string[] };
+      const result = await run({
+        user: {
+          update: async ({ where, data }) => {
+            pending.updates.push({ id: where.id, role: data.role });
+            return {};
+          },
+        },
+        session: {
+          updateMany: async ({ where }) => {
+            if (failing.sessions) throw new Error('connection lost');
+            pending.ended.push(where.userId);
+            return { count: 1 };
+          },
+        },
+      });
+      updates.push(...pending.updates);
+      factorsEnded.push(...pending.ended);
+      return result;
     },
   };
-  return { db, updates };
+  return { db, updates, factorsEnded, failing, transactions: () => transactions };
 }
 
 describe('grant-role (admin:grant / seller:grant)', () => {
@@ -51,6 +73,23 @@ describe('grant-role (admin:grant / seller:grant)', () => {
       },
     });
     expect(updates).toEqual([{ id: 'u1', role: 'ADMIN' }]);
+  });
+
+  it('a role that changes ends the second factor of every session; granting the same role again does not (story 10-07, review 4)', async () => {
+    const { db, factorsEnded } = table([{ id: 'u1', email: 'aicha@example.com', role: 'ADMIN' }]);
+    await grantRole(db, 'aicha@example.com', 'ADMIN');
+    expect(factorsEnded).toEqual([]);
+    await grantRole(db, 'aicha@example.com', 'READER', { allowDowngrade: true });
+    expect(factorsEnded).toEqual(['u1']);
+  });
+
+  it('the role and the end of the second factor are one transaction: a failure on the sessions writes neither (story 10-07, review 5)', async () => {
+    const { db, updates, factorsEnded, failing, transactions } = table([{ id: 'u1', email: 'aicha@example.com', role: 'ADMIN' }]);
+    failing.sessions = true;
+    await expect(grantRole(db, 'aicha@example.com', 'READER', { allowDowngrade: true })).rejects.toThrow('connection lost');
+    expect(transactions()).toBe(1);
+    expect(updates).toEqual([]);
+    expect(factorsEnded).toEqual([]);
   });
 
   it('an unknown email exits non-zero and changes nothing', async () => {

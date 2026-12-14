@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller.js';
 import { AccountEmails } from './account-emails.service.js';
 import { AuthService } from './auth.service.js';
 import { MailModule } from '../common/mail/mail.module.js';
+import { AuditModule } from '../audit/public/index.js';
 import { AccountDeletionHooksModule } from './public/account-deletion-hooks.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -23,6 +24,10 @@ import { MailRequestLimits } from './mail-request-limits.js';
 import { OneTimeTokens } from './one-time-tokens.js';
 import { SessionCleanup } from './session-cleanup.service.js';
 import { SessionStore } from './session.store.js';
+import { SecondFactorAttempts } from './second-factor/second-factor-attempts.js';
+import { SecondFactorController } from './second-factor/second-factor.controller.js';
+import { SecondFactorService } from './second-factor/second-factor.service.js';
+import { secondFactorKeyProvider } from './second-factor/second-factor.tokens.js';
 import { SessionResponses } from './session-responses.js';
 import { readSocialConfig, type SocialConfig } from './social/social.config.js';
 import { SocialController } from './social/social.controller.js';
@@ -39,6 +44,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
 @Module({
   imports: [
     MailModule,
+    AuditModule,
     AccountDeletionHooksModule,
     AuthenticationModule.forRootAsync({
       globalGuard: false,
@@ -56,7 +62,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
       }),
     }),
   ],
-  controllers: [AuthController, MeController, SocialController],
+  controllers: [AuthController, MeController, SocialController, SecondFactorController],
   providers: [
     { provide: IDENTITY_CONFIG, useFactory: () => readIdentityConfig() },
     SessionStore,
@@ -83,6 +89,10 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
     SocialAccounts,
     SocialSignIn,
     AccountService,
+    // The API does not start in production without SECOND_FACTOR_KEY (story 10-07).
+    secondFactorKeyProvider,
+    { provide: SecondFactorAttempts, useValue: new SecondFactorAttempts() },
+    SecondFactorService,
   ],
 })
 export class IdentityModule {}

@@ -29,10 +29,13 @@ export function BookTitles({ titles, admin }: { titles: BookPageTitle[]; admin: 
 
   async function remove(title: BookPageTitle) {
     setBusy(true);
-    const ok = await removeTitleAlias(title.id);
+    const answer = await removeTitleAlias(title.id);
     setBusy(false);
     setAsking(null);
-    if (!ok) return void toast.error(t("failed"));
+    if (!answer.ok) {
+      if (answer.error === "signedOut") return router.refresh();
+      return void toast.error(answer.error === "secondFactor" ? t("secondFactor") : t("failed"));
+    }
     toast.success(t("removed"));
     router.refresh();
   }

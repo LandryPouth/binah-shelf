@@ -16,6 +16,12 @@ vi.mock("next/navigation", () => ({
 const captureException = vi.fn();
 vi.mock("@sentry/nextjs", () => ({ captureException: (error: unknown) => captureException(error) }));
 
+// The guichet's silent renewal on the 404 (story 10-07, review 1), proven in admin-session-renewal.test.tsx.
+const adminSessionRenewable = vi.fn(async () => false);
+vi.mock("@/lib/session", () => ({ adminSessionRenewable: () => adminSessionRenewable() }));
+const AdminSessionRenewal = vi.fn(() => null);
+vi.mock("@/components/auth/admin-session-renewal", () => ({ AdminSessionRenewal: () => AdminSessionRenewal() }));
+
 const { default: NotFound } = await import("@/app/[locale]/not-found");
 const { ErrorScreen } = await import("@/components/shell/error-screen");
 const { OfflineNotice } = await import("@/components/shell/offline-notice");
@@ -24,12 +30,23 @@ const { PLACEHOLDER_PAGES, PlaceholderPage } = await import("@/components/shell/
 describe("states", () => {
   // The 404 status of an unknown URL is Next's; checked with curl on `next dev` (tasks.md Result).
   it("not found state", async () => {
-    renderWithIntl(<NotFound />);
+    renderWithIntl(await NotFound());
     expect(screen.getByRole("heading", { level: 1, name: "Cette page a été rangée ailleurs." })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Retour à l’accueil" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
     // Inside the reader's frame, like every board of `Etats`.
     expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
+  });
+
+  it("the 404 renews a guichet session only when the gate says it may help, and draws the same 404 (story 10-07)", async () => {
+    adminSessionRenewable.mockResolvedValueOnce(false);
+    const plain = renderWithIntl(await NotFound());
+    expect(AdminSessionRenewal).not.toHaveBeenCalled();
+    plain.unmount();
+    adminSessionRenewable.mockResolvedValueOnce(true);
+    renderWithIntl(await NotFound());
+    expect(AdminSessionRenewal).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1, name: "Cette page a été rangée ailleurs." })).toBeInTheDocument();
   });
 
   it("error boundary shows retry", () => {
