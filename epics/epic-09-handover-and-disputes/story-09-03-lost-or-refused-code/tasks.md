@@ -1,23 +1,37 @@
 # Tasks — Story 09-03
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 09-01 landed (`ai-flow status`); read spec.md, plan.md, 09-01's code
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] 09-01 landed (`ai-flow status`); read spec.md, plan.md, 09-01's code
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
-- [ ] Failing tests first (renew, block, admin confirmation)
-- [ ] Migration, renew route, lock escalation, admin route, journal kinds, web, fr + en; OpenAPI regenerated
+- [x] Failing tests first (renew, block, admin confirmation)
+- [x] Migration, renew route, lock escalation, admin route, journal kinds, web, fr + en; OpenAPI regenerated
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en
+- [ ] Commands green via `heavy` (one verify at close)
+- [x] Browser 390/1440 fr/en
 
 ## Human to-do
 
+- [ ] (before: later) Drop the throwaway database `binah_s0903_browser` (private copy of the dev DB, migrated with this branch, scratch passwords on `test.seller.0703` and `test.admin`) and `binah_s0903_test`; the run does not `DROP DATABASE`.
+
 ## Result
+
+- API: `POST /v1/orders/{ref}/handover-code/renew` (reader only, ready only, 3 per order, clears the lock and the block, journal `HANDOVER_CODE_RENEWED`, per-account limit 10/min); the 3rd lock of one code generation answers 423 `HANDOVER_CODE_BLOCKED` (the right code too, uncounted) until a renewal; `GET /v1/admin/orders/{ref}` and `POST /v1/admin/orders/{ref}/handover { reason }` (`@Roles('ADMIN')`, 10–300, journal `ORDER_HANDED_OVER_BY_ADMIN` with the reason, `handedOverByAdmin`). Migration `20261214230000_handover_code_recovery` + rollback. Decisions in plan.md.
+- Web: reader « Obtenir un nouveau code » + renewals left + blocked notice; shop blocked sentence and « Le client a un nouveau code »; desk tab « Commandes », `/admin/orders` (ref search) and `/admin/orders/{ref}` (« Confirmer la remise », reason in an AlertOverlay); « Remise confirmée par Binah Shelf » on the three pages. fr + en.
+- Tests run (targeted, before the verify): API unit `src/orders/ src/admin/ src/roles-coverage.spec.ts src/common/throttler/` green; e2e `order-handover-recovery`, `order-handover` (09-01), `per-account-limits`, `migrations/handover-code-recovery`, `migrations/order-handover` green on `binah_s0903_test`; web `handover-code`, `seller-parcel`, `admin-orders`, `admin-ideas`, `admin-journal`, `orders`, `cart`, `checkout`, `order-contact`, `audit-actions`, `client-messages` green; API and web typecheck clean; `scripts/check-*.mjs` and `api-check` clean.
+- Browser check (14/12, `cdt`, agents' Chrome, hosts `e0903s.localhost` / `e0903a.localhost`): servers via `binah-heavy binah-serve`, stopped after; API on `binah_s0903_browser` (private copy of the dev DB, migrated with this branch; dev DB and test DBs untouched). Existing accounts `test.seller.0703@binah.local` (buyer of its own L’Escale orders in the dev data) and `test.admin@binah.local`, scratch password in the copy only; BNH-1212-0007/-0008 set ready in the copy, -0007 given 3 locks. Seen:
+  - Reader `/fr` 390: code « 2 8 5 1 », « Obtenir un nouveau code · Encore 3 nouveaux codes possibles. »; renewing gave « 0 5 0 3 », « Encore 2 », toast « Nouveau code prêt. L’ancien ne marche plus. »; no horizontal overflow.
+  - Shop `/fr` 1440: the old code 2851 → « Ce n’est pas le bon code. Encore 4 essais. » + « Le client a peut-être demandé un nouveau code… ».
+  - Blocked order -0007: shop `/fr` 1440 boxes disabled, « Le client doit demander un nouveau code. », « Le client a un nouveau code »; reader `/en` 390 « Too many wrong codes were typed: this code is blocked… », « Get a new code » as the main button, « 3 more new codes possible. »; renewed → new code « 5 0 2 5 »; shop `/en` 1440 typed it → « Handed over · 14 Dec 15:50 · Code checked ».
+  - Desk `/fr` 390: tab « Commandes », search « bnh-1212-0008 » → `/fr/admin/orders/BNH-1212-0008` (shop, mode, books, total, ready since; no code); « Confirmer la remise » opens a bottom drawer; « sans tel » → « Le motif doit faire au moins 10 caractères. », nothing sent; « client sans téléphone, remise vue en boutique » → « Remise le 14 déc. à 15 h 51 · Remise confirmée par Binah Shelf ». `/en` 1440: « Handed over on 14 Dec at 15:51 · Handover confirmed by Binah Shelf ».
+  - Reader `/fr` and shop `/fr` of -0008 then read « Remise confirmée par Binah Shelf ». Journal in the copy: 2 × `HANDOVER_CODE_RENEWED`, 1 × `ORDER_HANDED_OVER_BY_ADMIN` with the reason. Console: no error.
+  - Not changed, seen: the desk header at 390 px draws the account button over « Admin… » (pre-existing shell layout, not this story); the shop's step label stays « Remise · code » when the owner confirmed (09-01's step name).
 
 ### Rollback Notes
