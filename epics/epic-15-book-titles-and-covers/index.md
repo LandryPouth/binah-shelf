@@ -19,7 +19,7 @@
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
   - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
   - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
-- Appetite: 8 stories, about two weeks (15-07 and 15-08 added by the owner on 13/12).
+- Appetite: 10 stories, about two weeks and a half (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12).
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -90,6 +90,10 @@
    - Our catalogue is the backup of the outside source. When a copy is **published**, its cover (a Cloudinary copy) and its facts (15-07) are kept by ISBN, so later sellers load them from us and only the first seller pays the outside cost.
    - Nothing enters the catalogue from a draft: a fetched cover waits as a candidate in the lookup cache until a copy is published.
 
+13. **14/12/2026 — the ISBN completes as you type (15-09) and the barcode scan (15-10):**
+   - « quand un user commence à rentrer un isbn, on peut comparer à la bd et commencer à faire une proposition de 3 max au fur à mesure qu'il tape […] tout ça part de la bd et des données déjà existantes, rien d'inventé ».
+   - Decision (owner 14/12, on the proposal): the shop's own books first; nothing when the prefix is too vague (more than 50 matches); « Vouliez-vous dire… » for an ISBN one typo away; catalogue only, never `IsbnFacts`. The camera scan is a separate story, 15-10.
+
 ## Backbone
 
 ```text
@@ -98,9 +102,10 @@ s3 ──► s5          (s5 writes aliases through s3's service)
 s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, the other-title field)
 s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN: s1's cover, s5's Open Library reader, s6's studio)
 s7 ──► s8            (s8 fetches covers in the background and copies them at s7's publish)
-s5, s6, s7, s8 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+s7 ──► s9 ──► s10    (s9 suggests catalogue ISBNs while typing; s10 scans the barcode; s9 may run beside s8)
+s5 … s10 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
 
-Order: s1, s2, s3, s5, s6, s7, s8, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -131,6 +136,10 @@ Order: s1, s2, s3, s5, s6, s7, s8, then s4 last of all epics.
   - The cover lookup never waits for Open Library: it answers `PENDING` and queues one fetch per ISBN. A worker (an in-process kick plus a cron sweep under the 14-04 lock, key 13) fetches with 60 s and one retry.
   - A fetched cover is a candidate (bytes in `CoverCandidate`), previewed in the studio through our API; it goes to Cloudinary and `EditionCover` only when a copy keeping it is published.
   - A pending cover does not count toward the minimum of one picture.
+- **s9 — The ISBN completes as you type** · `STANDARD` (added by the owner, 14/12)
+  - From 4 digits, up to 3 catalogue editions whose ISBN starts with them, the shop's own first; nothing when too vague; « Vouliez-vous dire… » one typo away. Catalogue only.
+- **s10 — Scan the barcode** · `QUICK` (added by the owner, 14/12)
+  - The phone's camera reads the EAN-13 through `BarcodeDetector`; elsewhere, typing as before.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
