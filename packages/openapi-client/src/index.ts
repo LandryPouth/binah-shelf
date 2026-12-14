@@ -41,6 +41,10 @@ export type SavedAddress = components['schemas']['SavedAddressDto'];
 export type PlaceOrder = components['schemas']['PlaceOrderDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
+/** The idle search page's shelves (story 16-03): « Les plus demandés » and one per rayon, each book with its badge. */
+export type DiscoverData = components['schemas']['DiscoverDto'];
+export type DiscoverBook = components['schemas']['DiscoverBookDto'];
+export type DiscoverBadge = components['schemas']['DiscoverBadge'];
 export type HomeBook = components['schemas']['HomeBookDto'];
 export type HomeStore = components['schemas']['HomeStoreDto'];
 /** The signed-in user (`/v1/auth/me`, sign-up, sign-in). */
@@ -134,6 +138,11 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** Story 10-03: « Toutes les boutiques » of the guichet, and the owner's suspension. */
+export type AdminShop = components['schemas']['AdminShopDto'];
+export type AdminShopList = components['schemas']['AdminShopListDto'];
+export type ShopStanding = components['schemas']['ShopStandingDto'];
+export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
 /** The owner's « Journal » (story 10-02). */
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];

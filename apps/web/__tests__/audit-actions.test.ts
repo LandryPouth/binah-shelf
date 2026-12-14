@@ -108,7 +108,9 @@ describe("historical codes and codes the scan cannot read (story 10-02, review 1
     expect(unresolvedAuditActions("await this.audit.record(tx, { action: seen ? SEEN : CLEARED });\ntype D = { action: string; to: X };")).toEqual([]);
     // shop-review.service.ts: `decide` records `decision.action`; every Decision it gets is built in the
     // same file with `action: 'SHOP_…'`, which the scan reads there.
-    const known = ["src/shops/shop-review.service.ts: decision.action"];
+    // shop-suspension.service.ts (story 10-03): `move` records `step.action`; both steps are built in the
+    // same file with `action: 'SHOP_SUSPENDED'` / `'SHOP_REINSTATED'`, which the scan reads there.
+    const known = ["src/shops/shop-review.service.ts: decision.action", "src/shops/shop-suspension.service.ts: step.action"];
     const files = sourceFiles(API, ["src"]).filter((file) => !file.endsWith(".spec.ts"));
     const found = files.flatMap((file) => unresolvedAuditActions(readText(API, file)).map((expression) => `${file}: ${expression}`));
     expect(found).toEqual(known);

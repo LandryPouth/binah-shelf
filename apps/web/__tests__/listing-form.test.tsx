@@ -10,6 +10,7 @@ import { ListingForm } from "@/components/seller/listing-form";
 import { bookBody, bookOf, checkBook, EMPTY_BOOK } from "@/lib/book-fields";
 import { checkCopy, clampQuantity, createListing, EMPTY_COPY, payout, readPrice } from "@/lib/seller-listings";
 import { renderWithIntl } from "./intl";
+import { answered, loader, wrapped } from "./top-loader-mock";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -61,7 +62,7 @@ function api(listing: Record<string, unknown> | ((body: unknown) => Response) = 
     sent.push({ url, body });
     if (url.startsWith("/api/v1/seller/editions?")) return Response.json({ items: KNOWN });
     if (url.startsWith("/api/v1/seller/editions/")) return Response.json({ range: null });
-    if (url === "/api/v1/seller/listings") return typeof listing === "function" ? listing(body) : Response.json(listing, { status: 201 });
+    if (url === "/api/v1/seller/listings") return answered(typeof listing === "function" ? listing(body) : Response.json(listing, { status: 201 }));
     return new Response(null, { status: 404 });
   });
 }
@@ -203,7 +204,9 @@ describe("« Ajouter un livre » in one form (story 04-07)", () => {
   });
 
   it("a book Binah does not know: title and author only, no hint", async () => {
-    api();
+    loader.start.mockClear();
+    loader.done.mockClear();
+    const send = api();
     const user = userEvent.setup();
     renderWithIntl(<ListingForm shopName="Page 237" />);
     await user.type(title(), "Les Impatientes");
@@ -212,6 +215,9 @@ describe("« Ajouter un livre » in one form (story 04-07)", () => {
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     expect(lastListing()).toEqual({ book: { title: "Les Impatientes", author: "Djaïli Amadou Amal" }, condition: "NEW", priceXaf: 4000, quantity: 1, photoUploadIds: [PHOTO], publish: true });
+    // « Publier »: the top bar runs around the listing's request (story 16-02).
+    const post = send.mock.calls.findIndex(([url]) => url === "/api/v1/seller/listings");
+    expect(wrapped({ mock: { invocationCallOrder: [send.mock.invocationCallOrder[post]!] } })).toBe(true);
   });
 
   it("a title edited after the tap is another book: the hint is dropped (rule 3)", async () => {

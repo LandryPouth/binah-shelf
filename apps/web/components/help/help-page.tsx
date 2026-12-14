@@ -79,7 +79,7 @@ export async function HelpPage({ contact, signedIn }: { contact: SupportContact;
         </div>
       </section>
 
-      <section aria-labelledby="reach-title" className="mt-14 desktop:mt-20">
+      <section id="contact" aria-labelledby="reach-title" className="mt-14 scroll-mt-24 desktop:mt-20">
         <h2 id="reach-title" className={sectionTitle}>{t("reach.title")}</h2>
         <div className="mt-5 grid border-t-2 border-ink desktop:grid-cols-3">
           {reachable ? (

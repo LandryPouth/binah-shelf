@@ -96,6 +96,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DiscoverController_shelves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sitemap/books": {
         parameters: {
             query?: never;
@@ -464,6 +480,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NotificationPreferencesController_get"];
+        put: operations["NotificationPreferencesController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["NotificationPreferencesController_consent"];
+        delete: operations["NotificationPreferencesController_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/requests": {
         parameters: {
             query?: never;
@@ -634,6 +682,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AdminIdeasController_markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminShopsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shops/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminShopsController_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/shops/{id}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminShopsController_reinstate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1118,6 +1214,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SellerStoreController_update"];
+        trace?: never;
+    };
+    "/v1/seller/store/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerStoreController_suspension"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/seller/delivery": {
@@ -2172,6 +2284,54 @@ export interface components {
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
         };
+        /**
+         * @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds
+         * @enum {string}
+         */
+        DiscoverBadge: "MUCH_ASKED" | "NEW" | "MANY_SHOPS";
+        DiscoverBookDto: {
+            /** @example ville-cruelle */
+            slug: string;
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /**
+             * @description The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
+            /**
+             * @description Distinct shops with a copy counted
+             * @example 3
+             */
+            shopsCount: number;
+            /**
+             * @description The lowest price of the copies counted, whole CFA francs (XAF)
+             * @example 2500
+             */
+            minPriceXaf: number;
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /** @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds */
+            badge: components["schemas"]["DiscoverBadge"] | null;
+        };
+        DiscoverRayonDto: {
+            rayon: components["schemas"]["Rayon"];
+            /** @description At most 6, by shops in stock, then the most recent arrival */
+            books: components["schemas"]["DiscoverBookDto"][];
+        };
+        DiscoverDto: {
+            /** @description « Les plus demandés »: at most 12 books in stock, by distinct buyers over 30 days, then shops in stock, then the newest first copy */
+            popular: components["schemas"]["DiscoverBookDto"][];
+            /** @description One shelf per rayon with books in stock, in the chips’ order */
+            rayons: components["schemas"]["DiscoverRayonDto"][];
+        };
         SitemapEntryDto: {
             /** @example les-impatientes */
             slug: string;
@@ -2329,6 +2489,48 @@ export interface components {
             items: components["schemas"]["ListingCopyDto"][];
         };
         NoFieldsDto: Record<string, never>;
+        NotificationPhoneDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        NotificationConsentDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            /** Format: date-time */
+            consentedAt: string;
+            /** @description false when the reader verified another number since: nothing is sent until a new yes */
+            current: boolean;
+        };
+        /** @enum {string} */
+        NotificationPreferenceKind: "ORDER_TRACKING" | "SHELF_PRICE_DROP" | "SHELF_BACK_IN_STOCK" | "REQUEST_ANSWERED";
+        NotificationKindDto: {
+            kind: components["schemas"]["NotificationPreferenceKind"];
+            /** @description No switch saved yet reads as off */
+            enabled: boolean;
+        };
+        MyNotificationsDto: {
+            /** @description null: no number verified within 30 days (or another account took it since) */
+            phone: components["schemas"]["NotificationPhoneDto"] | null;
+            /** @description null: the reader never said yes, or stopped everything */
+            consent: components["schemas"]["NotificationConsentDto"] | null;
+            /** @description The number answered « STOP » on WhatsApp: nothing is sent until the reader sends « START » */
+            optedOut: boolean;
+            /** @description The four kinds, always in the same order */
+            kinds: components["schemas"]["NotificationKindDto"][];
+        };
+        SetNotificationKindDto: {
+            kind: components["schemas"]["NotificationPreferenceKind"];
+            enabled: boolean;
+        };
+        GiveNotificationConsentDto: {
+            /**
+             * Format: date-time
+             * @description The shown number’s verifiedAt; the page always sends it
+             */
+            verifiedAt?: string;
+        };
         /** @enum {string} */
         BookRequestStatus: "OPEN" | "FOUND" | "CLOSED";
         /** @enum {string} */
@@ -2603,6 +2805,46 @@ export interface components {
         IdeaUnreadCountDto: {
             /** @description Unread ideas, for the tab count */
             unreadCount: number;
+        };
+        /** @enum {string} */
+        ModeratedShopStatus: "APPROVED" | "SUSPENDED";
+        AdminShopDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Librairie Le Baobab */
+            name: string;
+            /** @example librairie-le-baobab */
+            slug: string;
+            city: components["schemas"]["City"];
+            /** @example Bastos */
+            district: string;
+            /**
+             * @description Null without owner, or once the account is deleted
+             * @example Aïcha N.
+             */
+            owner: string | null;
+            status: components["schemas"]["ModeratedShopStatus"];
+            /** @description Its copies on sale (published) */
+            publishedCount: number;
+            /** Format: date-time */
+            suspendedAt: string | null;
+        };
+        AdminShopListDto: {
+            /** @description By name */
+            items: components["schemas"]["AdminShopDto"][];
+            /** @description Pass it as `cursor` for the next page; null on the last */
+            nextCursor: string | null;
+        };
+        ShopModerationReasonDto: {
+            /** @example Vend des copies piratées. */
+            reason: string;
+        };
+        ShopStandingDto: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ModeratedShopStatus"];
+            /** Format: date-time */
+            suspendedAt: string | null;
         };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
@@ -3481,7 +3723,7 @@ export interface components {
         /** @enum {string} */
         StoreActivityType: "SHOP_WITH_PREMISES" | "MARKET_STAND";
         /** @enum {string} */
-        StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED";
+        StoreStatus: "DRAFT" | "PENDING" | "APPROVED" | "REFUSED" | "CHANGES_REQUESTED" | "SUSPENDED";
         ShopApplicationDto: {
             /** Format: uuid */
             id: string;
@@ -3659,6 +3901,18 @@ export interface components {
              * @example APPROVED
              */
             status: components["schemas"]["StoreStatus"];
+        };
+        SellerSuspensionDto: {
+            /**
+             * Format: date-time
+             * @example 2026-12-24T09:30:00.000Z
+             */
+            since: string;
+            /**
+             * @description As the owner typed it, never translated
+             * @example Vend des copies piratées.
+             */
+            reason: string;
         };
         StoreChangesDto: {
             /** @example Page 237 */
@@ -4674,6 +4928,35 @@ export interface operations {
             };
         };
     };
+    DiscoverController_shelves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cached for 60 s (Cache-Control, shared caches included). Not rate-limited. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverDto"];
+                };
+            };
+            /** @description `DISCOVER_TOO_SLOW`: the database stopped the shelves at their time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SitemapBooksController_list: {
         parameters: {
             query?: {
@@ -5605,6 +5888,171 @@ export interface operations {
             };
         };
     };
+    NotificationPreferencesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotificationKindDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_consent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveNotificationConsentDto"];
+            };
+        };
+        responses: {
+            /** @description Yes said for the verified number: the four kinds are on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyNotificationsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    NotificationPreferencesController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nothing is sent any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     ReaderRequestsController_list: {
         parameters: {
             query?: {
@@ -6234,6 +6682,202 @@ export interface operations {
             };
             /** @description IDEA_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminShopsController_list: {
+        parameters: {
+            query?: {
+                /** @description A part of the name or the district, without case or accents */
+                q?: string;
+                /** @description Both when absent */
+                status?: "approved" | "suspended";
+                /** @description The `nextCursor` of the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminShopListDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED; INVALID_CURSOR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminShopsController_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Suspended (or already): hidden from every public page, its owner’s writes refused */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStandingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminShopsController_reinstate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description Approved again (or already): public again, as it was */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStandingDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8205,7 +8849,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description FORBIDDEN */
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the shop is suspended (story 10-03) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8215,6 +8859,53 @@ export interface operations {
                 };
             };
             /** @description NO_STORE: the session’s user has no approved shop */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerStoreController_suspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suspension: since when, and the reason as the owner typed it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerSuspensionDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_SUSPENDED: the session’s user has no suspended shop */
             404: {
                 headers: {
                     [name: string]: unknown;

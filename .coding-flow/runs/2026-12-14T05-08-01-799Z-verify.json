@@ -1,0 +1,220 @@
+{
+  "generatedAt": "2026-12-14T05:08:01.799Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar",
+  "provenance": {
+    "capturedAt": "2026-12-14T05:07:56.139Z",
+    "git": {
+      "commit": "fc75b158279f415e0345e8b52a92fe135595c253",
+      "shortCommit": "fc75b15",
+      "branch": "story-16-02-top-loading-bar",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "6fa2a66a780f3b73fe8552cc8b3ee68a81126a88"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "1d63446629eb8c568890abd5d52cb1d66e9368fb",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "76b7d53ed32e00f7aed9ae8bc08cad3ba7dbeb80",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "76b7d53ed32e00f7aed9ae8bc08cad3ba7dbeb80",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6495,
+      "cache": "partial",
+      "cached": 6,
+      "total": 11,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache miss, executing 117968c1125d80e8\n@binah/ui:build: cache hit, replaying logs 96ee58ca3e2b91b3\n@binah/shared:build: cache miss, executing e3e41006fbaa08e6\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/ui:typecheck: cache hit, replaying logs 6e5dc92868ef5f99\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:typecheck: cache miss, executing 71b8ea1fdceca15d\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/openapi-client:build: cache hit, replaying logs a3e9b382f46fb3d6\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-02-audit-journal/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache miss, executing 1f3035acac95cfd0\n@binah/web:typecheck: cache miss, executing fc4d6d0c47ed6153\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    6 cached, 11 total\n  Time:    6.09s \n\n",
+      "stderrTail": " WARNING  no output files found for task @binah/shared#build. Please check your `outputs` key in `turbo.json`\n"
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1200000,
+      "toolError": null,
+      "durationMs": 1200061,
+      "cache": "partial",
+      "cached": 7,
+      "total": 11,
+      "stdoutTail": "ration_ms: 0.857801\n  type: 'test'\n  ...\n# Subtest: lets transparent, currentColor, inherit and non-colour arbitrary values through\nok 70 - lets transparent, currentColor, inherit and non-colour arbitrary values through\n  ---\n  duration_ms: 0.27351\n  type: 'test'\n  ...\n# Subtest: flags font shorthands, text shadows and drop shadows\nok 71 - flags font shorthands, text shadows and drop shadows\n  ---\n  duration_ms: 0.27033\n  type: 'test'\n  ...\n# Subtest: does not mistake hex-looking anchors and links for colours\nok 72 - does not mistake hex-looking anchors and links for colours\n  ---\n  duration_ms: 0.338908\n  type: 'test'\n  ...\n# Subtest: refuses a token with an alpha channel in a contrast pair\nok 73 - refuses a token with an alpha channel in a contrast pair\n  ---\n  duration_ms: 0.300222\n  type: 'test'\n  ...\n# Subtest: guards the shadcn rename: muted and accent are Binah tokens, not hover backgrounds\nok 74 - guards the shadcn rename: muted and accent are Binah tokens, not hover backgrounds\n  ---\n  duration_ms: 0.257769\n  type: 'test'\n  ...\n# Subtest: allows the action colour as a plain background and the renamed classes\nok 75 - allows the action colour as a plain background and the renamed classes\n  ---\n  duration_ms: 0.167222\n  type: 'test'\n  ...\n# Subtest: allows color-mix of token variables\nok 76 - allows color-mix of token variables\n  ---\n  duration_ms: 0.162187\n  type: 'test'\n  ...\n# Subtest: every motion token is switched off under prefers-reduced-motion\nok 77 - every motion token is switched off under prefers-reduced-motion\n  ---\n  duration_ms: 0.733003\n  type: 'test'\n  ...\n# Subtest: names a motion token the reduced-motion block forgets\nok 78 - names a motion token the reduced-motion block forgets\n  ---\n  duration_ms: 0.396678\n  type: 'test'\n  ...\n# Subtest: a reduced-motion rule on every animate-bs class covers all motion tokens\nok 79 - a reduced-motion rule on every animate-bs class covers all motion tokens\n  ---\n  duration_ms: 0.139528\n  type: 'test'\n  ...\n# Subtest: flags raw radii, the css-variable utility form and the boxShadow shorthand (review 01-03)\nok 80 - flags raw radii, the css-variable utility form and the boxShadow shorthand (review 01-03)\n  ---\n  duration_ms: 0.305603\n  type: 'test'\n  ...\n# Subtest: lets radius tokens, token-derived radii and Radix sizing variables through\nok 81 - lets radius tokens, token-derived radii and Radix sizing variables through\n  ---\n  duration_ms: 0.228634\n  type: 'test'\n  ...\n# Subtest: closes the remaining token escapes (review 01-03, round 2)\nok 82 - closes the remaining token escapes (review 01-03, round 2)\n  ---\n  duration_ms: 0.270172\n  type: 'test'\n  ...\n# Subtest: keeps token-derived arbitrary values and Radix variables in brackets\nok 83 - keeps token-derived arbitrary values and Radix variables in brackets\n  ---\n  duration_ms: 0.117321\n  type: 'test'\n  ...\n# Subtest: accepts a local DATABASE_URL without DIRECT_URL\nok 84 - accepts a local DATABASE_URL without DIRECT_URL\n  ---\n  duration_ms: 3.933564\n  type: 'test'\n  ...\n# Subtest: refuses a missing DATABASE_URL\nok 85 - refuses a missing DATABASE_URL\n  ---\n  duration_ms: 0.974472\n  type: 'test'\n  ...\n# Subtest: refuses a remote DATABASE_URL\nok 86 - refuses a remote DATABASE_URL\n  ---\n  duration_ms: 0.746326\n  type: 'test'\n  ...\n# Subtest: refuses a remote DIRECT_URL when it is set\nok 87 - refuses a remote DIRECT_URL when it is set\n  ---\n  duration_ms: 1.191182\n  type: 'test'\n  ...\n# Subtest: reads the API env file when the variables are not exported\nok 88 - reads the API env file when the variables are not exported\n  ---\n  duration_ms: 0.93682\n  type: 'test'\n  ...\n# Subtest: the command exits 1 and runs nothing on a remote target\nok 89 - the command exits 1 and runs nothing on a remote target\n  ---\n  duration_ms: 52.693099\n  type: 'test'\n  ...\n# Subtest: accepts the IPv6 loopback, written in brackets in a URL\nok 90 - accepts the IPv6 loopback, written in brackets in a URL\n  ---\n  duration_ms: 0.91808\n  type: 'test'\n  ...\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: \u001b[22m\u001b[39mIntlError: MISSING_MESSAGE: Could not resolve `metaTitle` in messages for locale `undefined`.",
+        "@binah/web:test:     at getFallbackFromErrorAndNotify (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/node_modules/\u001b[4m.pnpm\u001b[24m/use-intl@4.15.1_@types+react@19.3.3_react@19.3.1/node_modules/\u001b[4muse-intl\u001b[24m/dist/esm/development/initializeConfig-Ii9ZQd7L.js:96:19)",
+        "@binah/web:test: IntlError: MISSING_MESSAGE: Could not resolve `metaDescription` in messages for locale `undefined`.",
+        "@binah/web:test:     at getFallbackFromErrorAndNotify (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/node_modules/\u001b[4m.pnpm\u001b[24m/use-intl@4.15.1_@types+react@19.3.3_react@19.3.1/node_modules/\u001b[4muse-intl\u001b[24m/dist/esm/development/initializeConfig-Ii9ZQd7L.js:96:19)",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/sitemap.test.ts\u001b[2m > \u001b[22m\u001b[2m/sitemap.xml (story 14-06)\u001b[2m > \u001b[22m\u001b[2mapi down: the static pages, never an error",
+        "@binah/web:test: \u001b[22m\u001b[39msitemap: books cut short after 0: fetch failed",
+        "@binah/web:test: sitemap: stores cut short after 0: fetch failed",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/sitemap.test.ts\u001b[2m > \u001b[22m\u001b[2m/sitemap.xml (story 14-06)\u001b[2m > \u001b[22m\u001b[2man API error answer midway keeps what was read",
+        "@binah/web:test: \u001b[22m\u001b[39msitemap: stores cut short after 0: the API answered an error",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/sitemap.test.ts\u001b[2m > \u001b[22m\u001b[2m/sitemap.xml (story 14-06)\u001b[2m > \u001b[22m\u001b[2man API error answer midway keeps what was read",
+        "@binah/web:test: \u001b[22m\u001b[39msitemap: books cut short after 1: the API answered an error",
+        "@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/api-errors.test.ts \u001b[2m(\u001b[22m\u001b[2m12 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 53\u001b[2mms\u001b[22m\u001b[39m"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 9797,
+      "cache": "partial",
+      "cached": 7,
+      "total": 11,
+      "stdoutTail": "100), answer(other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  129 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  130 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:634:16]\n@binah/api:lint:  633 | function isbn13(prefix12: string): string {\n@binah/api:lint:  634 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  635 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint: Found 29 warnings and 0 errors.\n@binah/api:lint: Finished in 3.6s on 531 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    7 cached, 11 total\n  Time:    4.418s \n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4061,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1419 modules, 5630 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

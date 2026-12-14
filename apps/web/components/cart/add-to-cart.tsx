@@ -4,6 +4,7 @@ import { Button } from "@binah/ui/components/button";
 import { errorText } from "@/lib/api-errors";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ export function AddToCart({
   const tShelf = useTranslations("shelf");
   const tStates = useTranslations("states");
   const router = useRouter();
+  const trackLoading = useTrackLoading();
   const { openModal, pathname, params } = useOverlays();
   const [busy, setBusy] = useState(false);
   /** Back to the copy tapped, not the one the address happened to mark, without the modal's parameters. */
@@ -81,7 +83,7 @@ export function AddToCart({
       return;
     }
     setBusy(true);
-    const outcome = await putCartItem(listingId, 1);
+    const outcome = await trackLoading(putCartItem(listingId, 1));
     setBusy(false);
     if (outcome.ok) added(outcome.cart.count);
     else if (outcome.error === "refused" && outcome.code === "CART_OTHER_SHOP") setConflict({ shop: conflictShop(outcome) });
@@ -90,7 +92,7 @@ export function AddToCart({
 
   async function replace() {
     setBusy(true);
-    const outcome = await putCartItem(listingId, 1, { replace: true });
+    const outcome = await trackLoading(putCartItem(listingId, 1, { replace: true }));
     setBusy(false);
     setConflict(null);
     if (outcome.ok) added(outcome.cart.count);

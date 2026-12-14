@@ -41,7 +41,13 @@ describe("TabBar", () => {
     const tab = screen.getByRole("link", { name: "Chercher" });
     expect(tab).toHaveAttribute("href", "/search");
     expect(tab).toHaveAttribute("aria-haspopup", "dialog");
+    // The page's document listeners (the app's top loading bar) never see a click that does not
+    // navigate (story 16-02): nothing would finish what they start.
+    const seen = vi.fn();
+    document.addEventListener("click", seen);
     expect(fireEvent.click(tab)).toBe(false); // default prevented: no navigation
+    document.removeEventListener("click", seen);
+    expect(seen).not.toHaveBeenCalled();
     expect(onOpen).toHaveBeenCalledOnce();
     const stay = (event: Event) => event.preventDefault();
     document.addEventListener("click", stay);

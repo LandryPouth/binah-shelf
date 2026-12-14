@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T01:31:02.124Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-03-what-we-send-you",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T01:30:56.514Z",
+    "git": {
+      "commit": "5d219aecb80ea550e1b9f5236d70ae31a1b74d8e",
+      "shortCommit": "5d219ae",
+      "branch": "story-11-03-what-we-send-you",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "bbed182e8b2293b5b7e3aa3ebb98ebf6ccb0ffbe"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

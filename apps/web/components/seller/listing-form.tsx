@@ -7,6 +7,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
 import { isbn13Of } from "@binah/shared";
+import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
 import { toast } from "sonner";
@@ -138,6 +139,7 @@ export function ListingForm({
   const t = useTranslations("listingForm");
   const router = useRouter();
   const id = useId();
+  const trackLoading = useTrackLoading();
   const book = useBookState(prefill ? { ...EMPTY_BOOK, ...prefill.book } : EMPTY_BOOK, null);
   const other = useOtherTitleState(EMPTY_OTHER_TITLE);
   const [values, setValues] = useState<CopyValues>(prefill ? { ...EMPTY_COPY, ...prefill.copy } : EMPTY_COPY);
@@ -206,16 +208,18 @@ export function ListingForm({
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await createListing(
-      { values: book.values, fromEditionId: book.fromEditionId },
-      values,
-      publish,
-      fetch,
-      photos.ids,
-      photos.mainUploadId,
-      coverKept,
-      otherTitleBody(other.values, book.values.language),
-      toc.uploadId,
+    const outcome = await trackLoading(
+      createListing(
+        { values: book.values, fromEditionId: book.fromEditionId },
+        values,
+        publish,
+        fetch,
+        photos.ids,
+        photos.mainUploadId,
+        coverKept,
+        otherTitleBody(other.values, book.values.language),
+        toc.uploadId,
+      ),
     );
     setPending(null);
     if (outcome.ok) {

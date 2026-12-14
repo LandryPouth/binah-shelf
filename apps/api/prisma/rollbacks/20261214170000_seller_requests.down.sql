@@ -1,6 +1,6 @@
--- Reverse of migrations/20261214120000_seller_requests (story 11-05). Not run by Prisma.
+-- Reverse of migrations/20261214170000_seller_requests (story 11-05). Not run by Prisma.
 -- Runbook, on a database where the merge of 11-05 is reverted:
---   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261214120000_seller_requests.down.sql
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f prisma/rollbacks/20261214170000_seller_requests.down.sql
 -- One transaction (`-1`): the last statement deletes the migration's `_prisma_migrations` row, so
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy, and said so: answers keep their price but lose their condition, availability and book;
@@ -16,4 +16,4 @@ ALTER TABLE "ListingPhoto" DROP COLUMN "kind";
 DROP TABLE "RequestVisit";
 DROP TYPE "AnswerAvailability";
 DROP TYPE "ListingPhotoKind";
-DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261214120000_seller_requests';
+DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261214170000_seller_requests', '20261214120000_seller_requests');

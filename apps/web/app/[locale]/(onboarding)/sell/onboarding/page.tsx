@@ -53,6 +53,18 @@ export default async function ShopOnboardingPage({ searchParams }: Props = {}) {
           actions={[{ href: routes.seller, label: t("approved.action"), variant: "ink" }]}
         />
       );
+    case "SUSPENDED":
+      // Story 10-03: the steps are not for a suspended shop; « Ma boutique » says why.
+      return (
+        <EmptyState
+          level={1}
+          linkAs={Link}
+          label={t("suspended.label")}
+          title={t("suspended.title")}
+          description={t("suspended.description", { name: application.name })}
+          actions={[{ href: routes.seller, label: t("suspended.action"), variant: "ink" }]}
+        />
+      );
     case "REFUSED":
       return (
         <ClientMessages segment="onboarding">

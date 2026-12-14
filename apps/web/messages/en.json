@@ -695,6 +695,29 @@
       "storesLimited": "The {shown} best-stocked bookshops, out of {total}",
       "currencyShort": "FCFA",
       "countStatus": "{count, plural, =0 {No book} one {# book} other {# books}} with these filters"
+    },
+    "discover": {
+      "forQuery": "For “{query}”",
+      "popular": "Most asked for",
+      "seeAll": "See all",
+      "seeAllOf": "See all: {shelf}",
+      "shelf": "Books: {shelf}",
+      "loading": "Loading the shelves…",
+      "badges": {
+        "MUCH_ASKED": "Much asked for",
+        "NEW": "New",
+        "MANY_SHOPS": "In {count} shops"
+      },
+      "empty": {
+        "label": "The shelves",
+        "title": "No books for sale yet",
+        "description": "Bookshops add their books here as soon as they are in stock.",
+        "action": "Sell a book"
+      },
+      "sellTile": {
+        "title": "Your book here?",
+        "action": "Sell a book"
+      }
     }
   },
   "sellerParcels": {
@@ -1136,7 +1159,9 @@
       "lead": "The number where the team and your customers reach you, never shown publicly. We send a 6-digit code to it on WhatsApp.",
       "label": "Number (+237)",
       "send": "Get the code on WhatsApp",
-      "emailFirst": "Confirm your email address first: the code is then sent on WhatsApp."
+      "emailFirst": "Confirm your email address first: the code is then sent on WhatsApp.",
+      "readerEyebrow": "Your number",
+      "readerLead": "The number Binah Shelf writes to on WhatsApp, never shown. We send a 6-digit code to it."
     },
     "code": {
       "eyebrow": "Verify your number",
@@ -1435,6 +1460,15 @@
     },
     "public": {
       "hours": "Opening hours"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop has been suspended since {date}",
+      "reason": "Reason given by Binah Shelf: {reason}",
+      "after": "Your books are not visible and cannot be changed during the suspension; they stay saved.",
+      "action": "Contact us",
+      "notice": "Shop suspended since {date}: read only",
+      "noticeBody": "You can look at your books and orders; nothing can be changed during the suspension."
     }
   },
   "cart": {
@@ -2026,13 +2060,6 @@
         "hint": "Coming soon, with payment",
         "description": "Orange Money and MTN Mobile Money, always confirmed on your phone. Binah Shelf never stores your PIN.",
         "arrives": "They arrive with payment."
-      },
-      "notifications": {
-        "title": "What we send you",
-        "tap": "What we send you",
-        "hint": "Coming soon, with alerts",
-        "description": "Order tracking by SMS, price drops on your shelf, books back in stock.",
-        "arrives": "They arrive with alerts."
       }
     },
     "errors": {
@@ -2205,7 +2232,65 @@
       "signedOut": "Your session has expired: please sign in again.",
       "failed": "The action did not go through. Please try again."
     },
-    "linkedGone": "This application is no longer in the queue: it was decided, or it waits further down the list."
+    "linkedGone": "This application is no longer in the queue: it was decided, or it waits further down the list.",
+    "shops": {
+      "title": "All shops",
+      "search": "Search a shop",
+      "searchPlaceholder": "Name or district",
+      "filters": "Shop status",
+      "approved": "Approved",
+      "suspended": "Suspended",
+      "loading": "Loading the shops…",
+      "more": "Show more shops",
+      "row": {
+        "place": "{district}, {city}",
+        "owner": "Run by {owner}",
+        "noOwner": "No bookseller account",
+        "copies": "{count, plural, =0 {No book on sale} one {# book on sale} other {# books on sale}}",
+        "approved": "Approved",
+        "suspendedSince": "Suspended since {date}",
+        "suspend": "Suspend",
+        "reinstate": "Reinstate",
+        "suspendNamed": "Suspend {name}",
+        "reinstateNamed": "Reinstate {name}"
+      },
+      "empty": {
+        "label": "Shops",
+        "title": "No shop matches",
+        "description": "Try another name or district, or clear the filter."
+      },
+      "none": {
+        "label": "Shops",
+        "title": "No approved shop yet",
+        "description": "Shops show here as soon as they are approved."
+      },
+      "failed": {
+        "label": "Shops",
+        "title": "The list could not be read",
+        "description": "Check the connection, then try again.",
+        "retry": "Try again"
+      },
+      "reason": "Reason",
+      "reasonHint": "{min} to {max} characters. The bookseller reads it as written, and it stays in the log.",
+      "reasonShort": "Write at least {min} characters.",
+      "cancel": "Cancel",
+      "suspendAsk": {
+        "title": "Suspend {name}?",
+        "description": "It leaves the search, the book pages and the shop list; its storefront is no longer visible. Its books, pause and orders stay as they are."
+      },
+      "reinstateAsk": {
+        "title": "Reinstate {name}?",
+        "description": "It comes back online as it was, with its books and any pause."
+      },
+      "suspendedToast": "{name} is suspended.",
+      "reinstatedToast": "{name} is online again.",
+      "errors": {
+        "notSuspendable": "This shop is no longer approved or suspended: the list is read again.",
+        "notFound": "This shop cannot be found: the list is read again.",
+        "signedOut": "Your session has expired: sign in again.",
+        "failed": "The request did not go through. Try again."
+      }
+    }
   },
   "onboarding": {
     "title": "Open my bookshop",
@@ -2334,6 +2419,12 @@
       "title": "Your bookshop is online",
       "description": "{name} is visible to readers: add your books from your space.",
       "action": "Go to my space"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop is suspended",
+      "description": "“{name}” is not visible for now. My shop says why.",
+      "action": "See my shop"
     }
   },
   "translation": {
@@ -2442,6 +2533,7 @@
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
     "COPY_UNAVAILABLE": "This copy is no longer available in this quantity.",
+    "DISCOVER_TOO_SLOW": "The shelves took too long to load. Try again in a moment.",
     "DISTRICT_TWICE": "This district is already in another zone: a district can have only one rate.",
     "EDITION_NOT_FOUND": "This book cannot be found in the catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
@@ -2470,6 +2562,7 @@
     "NOT_PENDING": "This request is no longer waiting for approval.",
     "NOT_PUBLISHED": "This book is not online.",
     "NOT_REFUSED": "Only a refused request can be taken up again: reload the page.",
+    "NOT_SUSPENDED": "This shop is not suspended.",
     "NO_APPLICATION": "You have not asked for a shop yet.",
     "NO_CHANGE": "Nothing changed: edit at least one part of your storefront.",
     "NO_CURRENT_CODE": "No code sent.",
@@ -2506,6 +2599,8 @@
     "SESSION_NOT_FOUND": "This device is no longer signed in.",
     "SHELF_FULL": "Your shelf is full. Remove a book to keep this one.",
     "SHOP_NOT_APPROVED": "Your shop must be approved by Binah Shelf for this.",
+    "SHOP_NOT_FOUND": "This shop cannot be found.",
+    "SHOP_NOT_SUSPENDABLE": "Only an approved shop can be suspended, and only a suspended shop can be reinstated: reload the page.",
     "SHOP_PAUSED": "This shop has paused its orders.",
     "SOCIAL_ALREADY_LINKED": "This Binah Shelf account is already linked to another account of this service.",
     "SOCIAL_LINK_INVALID": "This link is no longer valid. Start signing in again.",
@@ -2531,7 +2626,8 @@
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
     "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment.",
-    "IDEA_NOT_FOUND": "This idea cannot be found."
+    "IDEA_NOT_FOUND": "This idea cannot be found.",
+    "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -2650,6 +2746,11 @@
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
+      "whatsapp": "Tell me on WhatsApp at <number></number>",
+      "whatsappConfirm": "Confirm my number",
+      "whatsappConfirmHint": "to hear on WhatsApp when a bookseller has the book.",
+      "whatsappStopped": "You replied STOP on WhatsApp: nothing is sent.",
+      "whatsappSettings": "What we send you",
       "open": "Ask for a book",
       "author": "Author",
       "authorHint": "(if you know it)",
@@ -3021,6 +3122,75 @@
       "label": "Ideas",
       "title": "No idea yet.",
       "description": "Ideas sent from the Help page arrive here."
+    }
+  },
+  "notificationPrefs": {
+    "title": "What we send you",
+    "summary": "{count, plural, =0 {No alerts on} one {# alert on out of {total}} other {# alerts on out of {total}}}",
+    "summaryNoNumber": "Confirm your WhatsApp number",
+    "summaryStopped": "Stopped: you replied STOP",
+    "number": "WhatsApp number",
+    "change": "Change",
+    "changeLabel": "Change the WhatsApp number",
+    "confirmNumber": "Confirm my number",
+    "noNumber": "No number confirmed yet. Everything goes by WhatsApp.",
+    "cancel": "Cancel",
+    "consent": {
+      "ask": "Get these messages on WhatsApp at <number></number>?",
+      "changed": "New number: say yes again to get these messages at <number></number>.",
+      "hint": "The last number confirmed on Binah Shelf, a shop's included. You then choose, line by line. Nothing is sent without your yes.",
+      "accept": "Yes, on WhatsApp",
+      "accepted": "Done: these messages come on WhatsApp."
+    },
+    "stop": {
+      "title": "You replied STOP on WhatsApp",
+      "hint": "Nothing is sent to this number any more.",
+      "reactivate": "Turn back on",
+      "dialogTitle": "Turn messages back on",
+      "dialogBody": "Send START to Binah Shelf on WhatsApp, from <number></number>. It is the only way: you unsubscribed on WhatsApp, and only WhatsApp can subscribe you again.",
+      "ok": "Got it"
+    },
+    "withdraw": {
+      "action": "Stop everything",
+      "title": "Stop everything?",
+      "description": "No more WhatsApp messages from Binah Shelf. You can say yes again here.",
+      "keep": "Keep",
+      "done": "No more messages will be sent to you."
+    },
+    "kinds": {
+      "ORDER_TRACKING": {
+        "title": "Order tracking on WhatsApp",
+        "hint": "Accepted, on its way, code ready"
+      },
+      "SHELF_PRICE_DROP": {
+        "title": "Price drops on my shelf",
+        "hint": "Once a week at most"
+      },
+      "SHELF_BACK_IN_STOCK": {
+        "title": "Book back in stock",
+        "hint": "As soon as a bookseller puts it back on the shelf"
+      },
+      "REQUEST_ANSWERED": {
+        "title": "Answers to my requests",
+        "hint": "When a bookseller has the book you are looking for"
+      }
+    },
+    "later": {
+      "follow": {
+        "title": "New arrivals at my bookshops",
+        "hint": "Phase 2 · when you follow a shop"
+      },
+      "events": {
+        "title": "Meetings and signings near me",
+        "hint": "Phase 2 · Yaoundé"
+      }
+    },
+    "errors": {
+      "failed": "The change was not saved. Try again.",
+      "notVerified": "Confirm your number first: the code goes by WhatsApp.",
+      "changed": "Your number changed in the meantime: here is the one to accept.",
+      "load": "Your preferences could not be read. Reload the page.",
+      "retry": "Try again"
     }
   },
   "journal": {

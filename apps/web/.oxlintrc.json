@@ -2,5 +2,38 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "nextjs", "jsx-a11y"],
   "env": { "browser": true, "node": true },
-  "ignorePatterns": [".next", "next-env.d.ts"]
+  "ignorePatterns": [".next", "next-env.d.ts"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "next/navigation",
+            "importNames": ["useRouter"],
+            "message": "Use useRouter from @/i18n/navigation: it keeps the page's language and lights the top loading bar (story 16-02)."
+          },
+          {
+            "name": "next/dist/client/components/navigation",
+            "importNames": ["useRouter"],
+            "message": "Use useRouter from @/i18n/navigation: it keeps the page's language and lights the top loading bar (story 16-02)."
+          },
+          {
+            "name": "next/compat/router",
+            "message": "Pages Router API: use useRouter from @/i18n/navigation (story 16-02)."
+          },
+          {
+            "name": "next/router",
+            "message": "Pages Router API: use useRouter from @/i18n/navigation (story 16-02)."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["i18n/navigation.tsx", "__tests__/**"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
 }
