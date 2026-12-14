@@ -672,22 +672,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/seller/requests/{id}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SellerRequestsController_answer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/seller/requests/{id}/report": {
         parameters: {
             query?: never;
@@ -3091,7 +3075,6 @@ export interface components {
             createdAt: string;
             status: components["schemas"]["BookRequestStatus"];
             acceptedCondition: components["schemas"]["RequestCondition"];
-            budgetXaf: number | null;
             school: boolean;
             /** @description « moi aussi » count */
             supportCount: number;
@@ -3132,11 +3115,6 @@ export interface components {
              */
             acceptedCondition: components["schemas"]["RequestCondition"];
             /**
-             * @description « Budget max FCFA », whole francs; none: any price
-             * @example 4000
-             */
-            budgetXaf?: number;
-            /**
              * @description « Programme scolaire »
              * @default false
              */
@@ -3153,23 +3131,55 @@ export interface components {
             photoId?: string;
         };
         /**
-         * @description « En rayon » or on order (story 11-05); null for an answer of 11-01
+         * @description « En rayon » or on order: answers of 11-05 only; null since 11-09
          * @enum {string}
          */
         AnswerAvailability: "IN_SHOP" | "ORDER_7_DAYS" | "ORDER_15_DAYS";
+        ListingCopyDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
+            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
+            inStock: boolean;
+            /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
+            withdrawn: boolean;
+        };
         RequestAnswerDto: {
             /** @example Page 237 */
             shopName: string;
-            /** @example 5500 */
+            /**
+             * @description The price answered (the copy’s when it was published)
+             * @example 5500
+             */
             priceXaf: number;
             /** Format: date-time */
             answeredAt: string;
-            /** @description The copy’s condition (story 11-05); null for an answer of 11-01 */
+            /** @description The copy’s condition; null for an answer of 11-01 */
             condition: components["schemas"]["BookCondition"] | null;
-            /** @description « En rayon » or on order (story 11-05); null for an answer of 11-01 */
+            /** @description « En rayon » or on order: answers of 11-05 only; null since 11-09 */
             availability: components["schemas"]["AnswerAvailability"] | null;
-            /** @description Over the request’s budget (story 11-05): allowed, and said to the reader */
-            overBudget: boolean;
+            /** @description Story 11-09 review: the answer is a copy put on sale; with `copy` null, that copy is deleted (« Plus disponible »), not an answer of before (« Prix proposé ») */
+            byCopy: boolean;
+            /** @description Story 11-09: the copy the shop put on sale, as it is now (`inStock`, `withdrawn`); null for an answer of before, or once the copy is deleted */
+            copy: components["schemas"]["ListingCopyDto"] | null;
         };
         MyRequestDto: {
             /** Format: uuid */
@@ -3183,7 +3193,6 @@ export interface components {
             createdAt: string;
             status: components["schemas"]["BookRequestStatus"];
             acceptedCondition: components["schemas"]["RequestCondition"];
-            budgetXaf: number | null;
             school: boolean;
             /** @description « moi aussi » count */
             supportCount: number;
@@ -3194,13 +3203,34 @@ export interface components {
             expiresAt: string;
             answers: components["schemas"]["RequestAnswerDto"][];
         };
+        SupportedRequestDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            author: string | null;
+            /** @description Shown as typed, never translated */
+            details: string | null;
+            city: components["schemas"]["City"];
+            /** Format: date-time */
+            createdAt: string;
+            status: components["schemas"]["BookRequestStatus"];
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            school: boolean;
+            /** @description « moi aussi » count */
+            supportCount: number;
+            found: components["schemas"]["RequestFoundDto"] | null;
+            /** @description The cover photo the reader sent, if any; never who sent it */
+            photoUrl: string | null;
+            /** @description Answers by a copy only (`byCopy`), oldest first; never an answer of before */
+            answers: components["schemas"]["RequestAnswerDto"][];
+        };
         MyRequestsDto: {
             /** @description Newest first; hidden ones left out */
             items: components["schemas"]["MyRequestDto"][];
             /** @description The reader’s own open requests (never « moi aussi » on them) */
             ownOpenIds: string[];
             /** @description The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most */
-            supported: components["schemas"]["PublicRequestDto"][];
+            supported: components["schemas"]["SupportedRequestDto"][];
             /** @description The requests still open the reader said « moi aussi » to (« vous aussi ») */
             supportedIds: string[];
         };
@@ -3214,11 +3244,17 @@ export interface components {
             author: string;
         };
         MySellerAnswerDto: {
+            /** @description Its copy’s price as it is now (story 11-09 review), as the reader sees it; the price recorded for an answer of before or once the copy is deleted */
             priceXaf: number;
             condition: components["schemas"]["BookCondition"] | null;
             availability: components["schemas"]["AnswerAvailability"] | null;
             /** Format: date-time */
             answeredAt: string;
+            /**
+             * Format: uuid
+             * @description Story 11-09: the copy the shop published to answer it; null: an answer of before (« Mettre en vente » still offered)
+             */
+            copyId: string | null;
         };
         SellerRequestDto: {
             /** Format: uuid */
@@ -3230,16 +3266,16 @@ export interface components {
             city: components["schemas"]["City"];
             /** Format: date-time */
             createdAt: string;
-            /** @description The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs ») */
+            /** @description « Demandé N fois » (story 11-09): its reader and every « moi aussi » */
             readers: number;
-            /** @description « Budget ≤ 5 000 F »; null: any price */
-            budgetXaf: number | null;
             acceptedCondition: components["schemas"]["RequestCondition"];
             /** @description « Programme scolaire » */
             school: boolean;
+            /** @description Story 11-09 review: a shop’s copy found it already (« Trouvé »): still answerable by a second shop, never a new demand */
+            found: boolean;
             /** @description The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history */
             onMyShelves: boolean;
-            /** @description « Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free */
+            /** @description The price the studio opens with after « Je l’ai » (story 11-09): the median of the book’s offers in stock, rounded down to 100 F; null: none (an empty field). A hint: the shop’s price is free */
             suggestedPriceXaf: number | null;
             book: components["schemas"]["SellerRequestBookDto"] | null;
             /** @description Whether the caller’s shop answered it already */
@@ -3266,22 +3302,6 @@ export interface components {
         SellerRequestsCountDto: {
             /** @description Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out */
             fresh: number;
-        };
-        AnswerRequestDto: {
-            /**
-             * @description Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)
-             * @example 5500
-             */
-            priceXaf: number;
-            /** @description « État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED` */
-            condition: components["schemas"]["BookCondition"];
-            /** @description « Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days */
-            availability: components["schemas"]["AnswerAvailability"];
-            /**
-             * @description The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`
-             * @example l-aventure-ambigue
-             */
-            bookSlug?: string;
         };
         HomePlaceDto: {
             city: components["schemas"]["City"];
@@ -3742,33 +3762,6 @@ export interface components {
         ListingReportSentDto: {
             /** Format: uuid */
             id: string;
-        };
-        ListingCopyDto: {
-            /**
-             * Format: uuid
-             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
-             */
-            listingId: string;
-            book: components["schemas"]["SearchBookDto"];
-            condition: components["schemas"]["BookCondition"];
-            /**
-             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
-             * @example /seed/listings/open-book-apples.webp
-             */
-            photoUrl: string | null;
-            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
-            photoIsCover: boolean;
-            /**
-             * @description Price in whole CFA francs (XAF)
-             * @example 3000
-             */
-            priceXaf: number;
-            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
-            store: components["schemas"]["StoreSummaryDto"] | null;
-            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
-            inStock: boolean;
-            /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
-            withdrawn: boolean;
         };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
@@ -5458,6 +5451,24 @@ export interface components {
             /** @description The pages as typed when they are no number: kept, named in `errors`, `pages` null */
             pagesText?: string | null;
         };
+        DraftRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The catalogue book’s title when the request names one, else as the reader typed it */
+            title: string;
+            /**
+             * @description The conditions the reader accepts
+             * @enum {string}
+             */
+            acceptedCondition: "NEW_ONLY" | "USED" | "ANY";
+            /** @description The request and every « moi aussi » */
+            readers: number;
+            /**
+             * @description Why the draft as saved would be published alone, without answering: BOOK, another title than the book the request names; CONDITION, a condition its reader refuses; null: it answers
+             * @enum {string|null}
+             */
+            mismatch: "BOOK" | "CONDITION" | null;
+        };
         DraftCopyDto: {
             condition?: components["schemas"]["BookCondition"] | null;
             /** @description Whole francs CFA; 100–500 000 to publish */
@@ -5522,6 +5533,13 @@ export interface components {
             book: components["schemas"]["DraftBookDto"];
             /** Format: uuid */
             fromEditionId: string | null;
+            /**
+             * Format: uuid
+             * @description Story 11-09: the request this new copy answers once published; null: none
+             */
+            requestId: string | null;
+            /** @description Story 11-09 review: the request as the studio shows it (« Pour la demande « … » »); null: none, or one the shop may no longer answer */
+            request: components["schemas"]["DraftRequestDto"] | null;
             copy: components["schemas"]["DraftCopyDto"];
             /** @description In order; a photo no longer available is left out */
             photos: components["schemas"]["DraftPhotoDto"][];
@@ -5572,6 +5590,11 @@ export interface components {
              * @description The suggestion tapped, a hint as in a create; null drops it
              */
             fromEditionId?: string | null;
+            /**
+             * Format: uuid
+             * @description Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, its book, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy
+             */
+            requestId?: string | null;
             /** @description The copy fields changed, as `book` */
             copy?: components["schemas"]["DraftCopyDto"];
             /** @description The photos in order, replacing the draft’s: ready uploads of the shop (recent, or held by this draft, or the copy’s own), on no other listing and in no other draft; else 400 PHOTO_NOT_AVAILABLE */
@@ -7651,7 +7674,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyRequestDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
+            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field (story 11-09: a budget too). BOOK_NOT_FOUND: `bookSlug` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7903,95 +7926,6 @@ export interface operations {
             };
             /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-        };
-    };
-    SellerRequestsController_answer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerRequestDto"];
-            };
-        };
-        responses: {
-            /** @description « Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message) */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RequestAnswerDto"];
-                };
-            };
-            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description UNAUTHENTICATED */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description ALREADY_ANSWERED: the shop answered it already */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorDto"];
-                };
-            };
-            /** @description RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`) */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };

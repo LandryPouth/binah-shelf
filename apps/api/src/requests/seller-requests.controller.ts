@@ -1,20 +1,34 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiConflictResponse,
-  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
-  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
-import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
-import { AnswerRequestDto, RequestAnswerDto, SellerRequestsCountDto, SellerRequestsDto, SellerRequestsQueryDto } from './requests.dto.js';
+import {
+  CurrentUser,
+  Roles,
+  type SessionUser,
+} from '../identity/public/index.js';
+import {
+  SellerRequestsCountDto,
+  SellerRequestsDto,
+  SellerRequestsQueryDto,
+} from './requests.dto.js';
 import { SellerRequestsService } from './seller-requests.service.js';
 
 const NOT_APPROVED = 'FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved';
@@ -24,7 +38,11 @@ const requestIdPipe = new ParseUUIDPipe({
   exceptionFactory: () => new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FOUND', 'Cette demande est introuvable.'),
 });
 
-/** « Demandes des lecteurs » (stories 11-01, 11-05): the caller's approved shop only; no shop id anywhere. */
+/**
+ * « Demandes des lecteurs » (stories 11-01, 11-05, 11-09): the caller's approved shop only; no shop id
+ * anywhere. « Je l'ai » is no route here since 11-09: the shop publishes a copy from the studio, on a
+ * draft that names the request (`requestId`), and the publish answers it.
+ */
 @ApiTags('seller')
 @Roles('SELLER')
 @Controller('seller/requests')
@@ -48,22 +66,6 @@ export class SellerRequestsController {
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   async count(@CurrentUser() user: SessionUser): Promise<SellerRequestsCountDto> {
     return { fresh: await this.requests.freshCount(user.id) };
-  }
-
-  @Post(':id/answer')
-  @PerUserLimit('perUserRequestAnswer')
-  @ApiCreatedResponse({ type: RequestAnswerDto, description: '« Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message)' })
-  @ApiBadRequestResponse({
-    type: ApiErrorDto,
-    description: 'VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book',
-  })
-  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
-  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'ALREADY_ANSWERED: the shop answered it already' })
-  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition' })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)' })
-  answer(@CurrentUser() user: SessionUser, @Param('id', requestIdPipe) id: string, @Body() dto: AnswerRequestDto): Promise<RequestAnswerDto> {
-    return this.requests.answer(user.id, id.toLowerCase(), dto);
   }
 
   @Post(':id/report')

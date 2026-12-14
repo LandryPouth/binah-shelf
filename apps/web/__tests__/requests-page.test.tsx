@@ -1,4 +1,4 @@
-import type { MyRequest, PublicRequest, PublicRequests } from "@binah/openapi-client";
+import type { ListingCopy, MyRequest, PublicRequest, PublicRequests } from "@binah/openapi-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
@@ -33,7 +33,6 @@ const row = (over: Partial<PublicRequest>): PublicRequest => ({
   createdAt: "2026-12-12T12:00:00.000Z",
   status: "OPEN",
   acceptedCondition: "USED",
-  budgetXaf: 4000,
   school: false,
   supportCount: 27,
   found: null,
@@ -42,7 +41,7 @@ const row = (over: Partial<PublicRequest>): PublicRequest => ({
 });
 const POPULAR: PublicRequests = {
   items: [
-    row({ id: "00000000-0000-4000-8000-000000000002", title: "Trois prétendants… un mari", author: "Guillaume Oyônô Mbia", city: "YAOUNDE", createdAt: "2026-12-13T10:00:00.000Z", acceptedCondition: "ANY", budgetXaf: 3000, school: true, supportCount: 41 }),
+    row({ id: "00000000-0000-4000-8000-000000000002", title: "Trois prétendants… un mari", author: "Guillaume Oyônô Mbia", city: "YAOUNDE", createdAt: "2026-12-13T10:00:00.000Z", acceptedCondition: "ANY", school: true, supportCount: 41 }),
     row({}),
   ],
   nextCursor: "next-page",
@@ -70,7 +69,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [MINE], ownOpenIds: [MINE.id], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />);
     for (const name of ["Les plus demandés", "Récentes", "Trouvés · 38", "Mes demandes · 1"]) expect(screen.getByRole("tab", { name })).toBeInTheDocument();
 
-    // A row: its status, city and age, title, author, condition, budget, « Programme scolaire », its count.
+    // A row: its status, city and age, title, author, condition, « Programme scolaire », its count; never a budget (11-09).
     const [first] = screen.getAllByRole("listitem");
     const scope = within(first!);
     expect(scope.getByText("En recherche")).toBeInTheDocument();
@@ -78,7 +77,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(scope.getByRole("heading", { name: "Trois prétendants… un mari" })).toBeInTheDocument();
     expect(scope.getByText("Guillaume Oyônô Mbia")).toBeInTheDocument();
     expect(scope.getByText("Peu importe")).toBeInTheDocument();
-    expect(scope.getByText(/^Budget · 3\s000\sF$/)).toBeInTheDocument();
+    expect(scope.queryByText(/Budget/)).toBeNull();
     expect(scope.getByText("Programme scolaire")).toBeInTheDocument();
     expect(scope.getByRole("button", { name: /Moi aussi, je cherche « Trois prétendants… un mari » \(41\)/ })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("Une demande reste ouverte 60 jours. Plus elle a de « moi aussi », plus elle remonte chez les libraires.")).toBeInTheDocument();
@@ -92,10 +91,12 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(screen.getAllByRole("link", { name: /Voir l’offre/ })[0]).toHaveAttribute("href", expect.stringContaining("/books/l-aventure-ambigue"));
     expect(screen.getAllByText("Trouvé")).toHaveLength(2);
 
-    // « Mes demandes »: her own count, never a « moi aussi » button on it.
+    // « Mes demandes »: her own count, never a « moi aussi » button on it. It counts every reader, her
+    // and her 3 « moi aussi », the number the shops read as « Demandé 4 fois » (review 11-09).
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Mes demandes · 1" }));
     expect(await screen.findByRole("heading", { name: "Ville cruelle" })).toBeInTheDocument();
-    expect(screen.getByText("votre demande")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("lecteurs")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Moi aussi/ })).toBeNull();
   });
 
@@ -172,7 +173,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const found = FOUND.items[0]!;
     const own = POPULAR.items[1]!;
     renderWithIntl(
-      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [own.id], supported: [found], supportedIds: [] }} signInHref="/requests" now={NOW} />,
+      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [own.id], supported: [{ ...found, answers: [] }], supportedIds: [] }} signInHref="/requests" now={NOW} />,
     );
     // Her open request, though not among the listed « Mes demandes »: « votre demande », no button.
     expect(screen.queryByRole("button", { name: /« Le Pauvre Christ de Bomba »/ })).toBeNull();
@@ -180,6 +181,54 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
     expect(within(supported).getByRole("heading", { name: "L'Aventure ambiguë" })).toBeInTheDocument();
     expect(within(supported).getByText(/^Trouvé chez Kiosque Mokolo/)).toBeInTheDocument();
+  });
+
+  it("a « moi aussi » sees the book the shops put on sale, as the reader does, without the « Trouvé chez » line it repeats (review 11-09)", async () => {
+    const found = FOUND.items[0]!;
+    const copy: ListingCopy = {
+      listingId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      book: { slug: "l-aventure-ambigue", title: "L’Aventure ambiguë", author: "Cheikh Hamidou Kane" } as ListingCopy["book"],
+      store: null,
+      condition: "GOOD",
+      photoUrl: null,
+      photoIsCover: false,
+      priceXaf: 3500,
+      inStock: true,
+      withdrawn: false,
+    };
+    renderWithIntl(
+      <RequestsBoard
+        popular={POPULAR}
+        mine={{ items: [], ownOpenIds: [], supported: [{ ...found, answers: [{ shopName: "Le Comptoir", priceXaf: 3500, answeredAt: NOW, condition: "GOOD", availability: null, byCopy: true, copy }] }], supportedIds: [] }}
+        signInHref="/requests"
+        now={NOW}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));
+    const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
+    expect(within(supported).getByText(/^Le Comptoir · Bon état · 3\s500\sF$/)).toBeInTheDocument();
+    expect(within(supported).getByRole("link", { name: "Voir le livre" })).toHaveAttribute("href", expect.stringContaining("/books/l-aventure-ambigue?listing="));
+    expect(within(supported).queryByText(/^Trouvé chez/)).toBeNull();
+  });
+
+  it("a found request whose copies are all gone still reads « Trouvé », in « Trouvés » and for a « moi aussi », with no « Trouvé chez » line (review 11-09 round 2)", async () => {
+    const gone = row({ id: "00000000-0000-4000-8000-000000000005", title: "Une vie de boy", status: "FOUND", supportCount: 2, found: null });
+    const fetchPage = vi.fn(async () => ({ items: [gone], nextCursor: null, counts: { found: 1 } }));
+    renderWithIntl(
+      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [], supported: [{ ...gone, answers: [] }], supportedIds: [gone.id] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />,
+    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Trouvés/ }));
+    const heading = await screen.findByRole("heading", { name: "Une vie de boy" });
+    const foundRow = within(heading.closest("li")!);
+    expect(foundRow.getByText("Trouvé")).toBeInTheDocument();
+    expect(foundRow.queryByText("En recherche")).toBeNull();
+    expect(foundRow.queryByText(/^Trouvé chez/)).toBeNull();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));
+    const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
+    expect(within(supported).getByText("Trouvé")).toBeInTheDocument();
+    expect(within(supported).queryByText("En recherche")).toBeNull();
+    expect(within(supported).queryByText(/^Trouvé chez/)).toBeNull();
   });
 
   it("the full form sends what the reader typed; a book on sale is offered, or linked", async () => {
@@ -196,13 +245,9 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     fireEvent.change(screen.getByLabelText("Édition, ISBN ou précision"), { target: { value: "Présence africaine" } });
     fireEvent.click(screen.getByRole("radio", { name: "Occasion" }));
     fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
-    fireEvent.change(screen.getByLabelText("Budget max"), { target: { value: "400" } });
+    // No budget field any more (11-09): the reader asks for the book, the shops put it on sale.
+    expect(screen.queryByLabelText("Budget max")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Programme scolaire" }));
-    fireEvent.click(screen.getByRole("button", { name: "Publier ma demande" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Un budget entre 500\sF et 200\s000\sF\./);
-    expect(send).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText("Budget max"), { target: { value: "6 000" } });
     fireEvent.click(screen.getByRole("button", { name: "Publier ma demande" }));
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({
@@ -212,7 +257,6 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
         school: true,
         author: "Chinua Achebe",
         details: "Présence africaine",
-        budgetXaf: 6000,
         bookSlug: "le-monde-s-effondre",
       }),
     );

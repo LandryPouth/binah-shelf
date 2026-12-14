@@ -45,12 +45,12 @@ export async function startDraft(client: ApiClient): Promise<DraftRead> {
   return readDraft(data, error, response, "POST /v1/seller/drafts");
 }
 
-/** What « Mettre en vente » of a request carries (story 11-05, `putOnSalePrefill`): the book, and the price and condition answered. */
-export type PutOnSale = { book: { title: string; author: string }; copy: { condition?: BookCondition; price?: string } };
+/** What « Je l'ai » of a request carries (stories 11-05, 11-09, `putOnSalePrefill`): the request, the book, a price and a condition to start from. */
+export type PutOnSale = { requestId?: string; book: { title: string; author: string }; copy: { condition?: BookCondition; price?: string } };
 
 /**
- * « Mettre en vente » (story 11-05): the new draft filled with the request's book, price and condition,
- * saved as typed (`PATCH /v1/seller/drafts/{id}`). Only a draft nothing was typed in (revision 1) is
+ * « Je l'ai » (stories 11-05, 11-09): the new draft filled with the request's book, price and condition,
+ * and the request it answers once published, saved as typed (`PATCH /v1/seller/drafts/{id}`). Only a draft nothing was typed in (revision 1) is
  * filled: the seller's own typing always wins. The photo is still asked (rule P4). A save refused
  * leaves the draft empty, as « Ajouter un livre » would.
  */
@@ -62,6 +62,7 @@ export async function prefillDraft(client: ApiClient, draft: ListingDraft, prefi
       params: { path: { id: draft.id } },
       body: {
         revision: draft.revision,
+        ...(prefill.requestId && { requestId: prefill.requestId }),
         book: { title: prefill.book.title, ...(prefill.book.author && { author: prefill.book.author }) },
         copy: { ...(prefill.copy.condition && { condition: prefill.copy.condition }), ...(price !== null && { priceXaf: price }) },
       },

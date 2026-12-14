@@ -426,6 +426,8 @@ model Listing {
   orderItems        OrderItem[]
   /// The other-language titles its seller vouched for (story 15-03); deleted with it.
   titleAliasClaims  BookTitleAliasClaim[]
+  /// Story 11-09: the request answers this copy stands for (« Je l'ai »).
+  requestAnswers    RequestAnswer[]
   /// Its open change in the studio (story 15-06), at most one; deleted with it.
   draft             ListingDraft?
   /// What readers reported about it (story 10-05), written by `moderation` only; deleted with it (a never-published draft).
@@ -1269,8 +1271,6 @@ model BookRequest {
   details           String?
   /// « État accepté »: Neuf seulement / Occasion / Peu importe.
   acceptedCondition RequestCondition  @default(ANY)
-  /// « Budget max FCFA », 500–200 000 (CHECK BookRequest_budget_range); none: any price.
-  budgetXaf         Int?
   /// « Programme scolaire ».
   school            Boolean           @default(false)
   /// The book it asks for, when the reader picked a suggestion (or a shop's answer linked it, 11-05);
@@ -1338,11 +1338,16 @@ model RequestAnswer {
   /// Story 11-05: the book the shop says it is, picked among the suggestions; it links an unlinked request.
   bookId       String?             @db.Uuid
   book         Book?               @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  /// Story 11-09: the copy the shop put on sale with « Je l'ai » (its price and condition are the
+  /// answer); null for an answer of before (price only, still shown) or once the copy is deleted.
+  copyId       String?             @db.Uuid
+  copy         Listing?            @relation(fields: [copyId], references: [id], onDelete: SetNull)
   createdAt    DateTime            @default(now())
 
   @@unique([requestId, storeId])
   @@index([storeId])
   @@index([bookId])
+  @@index([copyId])
 }
 
 /// When a shop last opened « Demandes » (story 11-05): its navigation counts the city's open
@@ -1634,6 +1639,9 @@ model ListingDraft {
   otherTitle      Json?
   /// What the ISBN lookup said (15-07): `{ status, source }`, or null (none kept).
   isbnLookup      Json?
+  /// Story 11-09: the reader's request a shop's « Je l'ai » opened this draft for; publishing a new
+  /// copy answers it (`requests`, through `CopyPublishedHooks`). A hint, no foreign key, as `fromEditionId`.
+  requestId               String?  @db.Uuid
   /// +1 on each save; a save from another revision is 409 DRAFT_CHANGED.
   revision        Int      @default(1)
   createdAt       DateTime @default(now())

@@ -68,9 +68,9 @@ export const CLIENT_NAMESPACES = {
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
-   * contact-details warnings under the description (story 14-02). « L'ISBN d'abord »: the lookup's states, the change-ISBN confirmation and « Signaler une erreur » (story 15-07).
+   * contact-details warnings under the description (story 14-02). « L'ISBN d'abord »: the lookup's states, the change-ISBN confirmation and « Signaler une erreur » (story 15-07). The condition a request accepts, said when the copy will not answer it (story 11-09 review).
    */
-  listingForm: ["isbnFirst", "listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended"],
+  listingForm: ["isbnFirst", "listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended", "requests.form.conditions"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
@@ -90,9 +90,9 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */
-  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "sellerRequests.availabilities", "notificationPrefs.errors"],
-  /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
-  sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions", "book.conditions"],
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "notificationPrefs.errors"],
+  /** /seller/requests (stories 11-01, 11-09): « Demandé N fois », « Je l’ai » (a link to the studio), « Signaler » with its toasts; a refusal’s sentence from `errors`. */
+  sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],

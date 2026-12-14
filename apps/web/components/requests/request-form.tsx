@@ -5,7 +5,6 @@ import { type City, REQUEST_RULES, SEARCH_FILTERS, charLength, suggestQueryText 
 import { Button } from "@binah/ui/components/button";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { FieldLegend, FieldSet } from "@binah/ui/components/field";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@binah/ui/components/input-group";
 import { Label } from "@binah/ui/components/label";
 import { ToggleGroup, ToggleGroupItem } from "@binah/ui/components/toggle-group";
 import { useTranslations } from "next-intl";
@@ -30,7 +29,7 @@ const SUGGEST_DELAY_MS = 300;
 /** The suggestions the form shows: the first few books already on sale. */
 const SUGGESTIONS_MAX = 3;
 
-type Field = "title" | "author" | "details" | "budget";
+type Field = "title" | "author" | "details";
 
 /** The first field a VALIDATION_FAILED names (`details: [{ field, rules }]`), if any. */
 function fieldOf(details: unknown): string | undefined {
@@ -66,11 +65,11 @@ function useBookSuggestions(title: string, paused: boolean): BookCard[] {
 
 /**
  * « Demander un livre » (stories 11-01, 11-04, board Demande): title, author, edition or detail,
- * the condition accepted, the city, a budget and « Programme scolaire ». While the title is typed,
+ * the condition accepted, the city and « Programme scolaire » (no price asked since 11-09: the reader asks
+ * for the book, the shops put it on sale). While the title is typed,
  * a book already on sale is offered: « Il est déjà en vente : voir », or « Le demander quand même »,
  * which links the request to it (it turns « Trouvé » by itself). Signed out, « Publier ma demande »
- * opens the sign-in modal and comes back here. The API decides; lengths and the budget are said
- * here too, before sending. `onDone` closes the mobile drawer. Signed in, a line says whether the
+ * opens the sign-in modal and comes back here. The API decides; lengths are said here too, before sending. `onDone` closes the mobile drawer. Signed in, a line says whether the
  * answers reach the reader on WhatsApp (story 11-03, `whatsapp`: their « Ce qu'on vous envoie »).
  */
 export function RequestForm({
@@ -96,7 +95,6 @@ export function RequestForm({
   const [details, setDetails] = useState("");
   const [condition, setCondition] = useState<RequestCondition>("ANY");
   const [city, setCity] = useState<City>(SEARCH_FILTERS.cities[0]);
-  const [budget, setBudget] = useState("");
   const [school, setSchool] = useState(false);
   const [linked, setLinked] = useState<BookCard | null>(null);
   const [error, setError] = useState<{ field: Field; text: string } | null>(null);
@@ -113,9 +111,6 @@ export function RequestForm({
     if (length > REQUEST_RULES.titleMax) return { field: "title", text: t("tooLong", { max: REQUEST_RULES.titleMax }) };
     if (charLength(author.trim()) > REQUEST_RULES.authorMax) return { field: "author", text: t("tooLongField", { max: REQUEST_RULES.authorMax }) };
     if (charLength(details.trim()) > REQUEST_RULES.detailsMax) return { field: "details", text: t("tooLongField", { max: REQUEST_RULES.detailsMax }) };
-    const amount = budget === "" ? null : Number(budget);
-    if (amount !== null && (amount < REQUEST_RULES.budgetMin || amount > REQUEST_RULES.budgetMax))
-      return { field: "budget", text: t("budgetRange", { min: format.price(REQUEST_RULES.budgetMin), max: format.price(REQUEST_RULES.budgetMax) }) };
     return null;
   }
 
@@ -127,7 +122,6 @@ export function RequestForm({
       school,
       ...(author.trim() ? { author: author.trim() } : {}),
       ...(details.trim() ? { details: details.trim() } : {}),
-      ...(budget ? { budgetXaf: Number(budget) } : {}),
       ...(linked ? { bookSlug: linked.slug } : {}),
       ...(cover.id ? { photoId: cover.id } : {}),
     };
@@ -137,7 +131,6 @@ export function RequestForm({
     setTitle("");
     setAuthor("");
     setDetails("");
-    setBudget("");
     setSchool(false);
     setLinked(null);
     setCoverKey((key) => key + 1);
@@ -168,7 +161,7 @@ export function RequestForm({
     else if (outcome.error === "rateLimited") toast.error(tAll("states.rateLimited"));
     else {
       const field = fieldOf(outcome.failure.details);
-      setError({ field: field === "author" || field === "details" ? field : field === "budgetXaf" ? "budget" : "title", text: errorText(tAll, outcome.failure) });
+      setError({ field: field === "author" || field === "details" ? field : "title", text: errorText(tAll, outcome.failure) });
     }
   }
 
@@ -282,33 +275,11 @@ export function RequestForm({
           ))}
         </ToggleGroup>
       </FieldSet>
-      <div className="grid gap-4 desktop:grid-cols-2 desktop:items-end">
-        <div>
-          <Label htmlFor={`${id}-budget`} className="mb-2 text-[13px] text-ink-2">
-            {t("budget")}
-          </Label>
-          <InputGroup className="h-12 rounded-field border-line bg-surface">
-            <InputGroupInput
-              id={`${id}-budget`}
-              inputMode="numeric"
-              value={budget}
-              onChange={(event) => setBudget(event.target.value.replace(/\D/g, "").slice(0, 7))}
-              aria-invalid={invalid("budget") || undefined}
-              aria-describedby={invalid("budget") ? `${id}-budget-error` : undefined}
-              className="text-[15px] text-ink"
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupText className="font-mono">{t("budgetUnit")}</InputGroupText>
-            </InputGroupAddon>
-          </InputGroup>
-          {message("budget")}
-        </div>
-        <div className="flex h-12 items-center gap-3">
-          <Checkbox id={`${id}-school`} className="size-5" checked={school} onCheckedChange={(next) => setSchool(next === true)} />
-          <Label htmlFor={`${id}-school`} className="text-[14px] text-ink">
-            {t("school")}
-          </Label>
-        </div>
+      <div className="flex h-12 items-center gap-3">
+        <Checkbox id={`${id}-school`} className="size-5" checked={school} onCheckedChange={(next) => setSchool(next === true)} />
+        <Label htmlFor={`${id}-school`} className="text-[14px] text-ink">
+          {t("school")}
+        </Label>
       </div>
       {signedIn ? <RequestCover key={coverKey} onChange={onCover} /> : null}
       <div>

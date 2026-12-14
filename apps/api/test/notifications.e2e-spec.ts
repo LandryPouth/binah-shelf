@@ -91,7 +91,8 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
     await setUp(reader.id);
     const { body } = await http().post('/v1/requests').set('Cookie', reader.cookie).send({ title: 'Le Monde s’effondre', city: 'YAOUNDE' }).expect(201);
     const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
-    await http().post(`/v1/seller/requests/${body.id}/answer`).set('Cookie', page.owner.cookie).send({ priceXaf, condition: 'NEW', availability: 'IN_SHOP' }).expect(201);
+    // An answer of before 11-09 and its queued REQUEST_ANSWERED: the outbox is the same for every kind.
+    await world.legacyAnswer(page.shop.id, body.id, { priceXaf });
     const rows = await eventually(
       () => prisma.notification.findMany({ where: { userId: reader.id } }),
       (found) => found.length > 0 && found.every((n) => n.status !== 'QUEUED' && n.status !== 'SENDING'),

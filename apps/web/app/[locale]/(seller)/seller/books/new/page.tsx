@@ -20,8 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
  * empty one, never typed in, is given again), then the page is the studio's. A shop not approved
  * leads to its application, as before. A suspended shop (story 10-03) reads its
  * suspension, never an offer to apply again (in `DraftUnavailable`).
- * Story 11-05: « Mettre en vente » of a request opens it filled with the book, the price and the
- * condition (`?title=&author=&price=&condition=`, `putOnSalePrefill`): saved into the new draft.
+ * Stories 11-05, 11-09: « Je l'ai » of a request opens it filled with the book, a price and a
+ * condition, and the request it answers (`?request=&title=&author=&price=&condition=`,
+ * `putOnSalePrefill`): saved into the new draft; its publish answers the request.
  */
 export default async function NewBookPage({
   params,

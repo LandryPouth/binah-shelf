@@ -54,6 +54,8 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
   listingId: null,
   listingStatus: null,
+  requestId: null,
+  request: null,
   revision: 1,
   book: {},
   fromEditionId: null,
@@ -103,6 +105,7 @@ function api() {
         copy: { ...server.copy, ...(body.copy as object) },
         ...("fromEditionId" in body && { fromEditionId: body.fromEditionId as string | null }),
         ...("isbnLookup" in body && { isbnLookup: body.isbnLookup as ListingDraft["isbnLookup"] }),
+        ...("requestId" in body && { requestId: null, request: null }),
         ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/x/image/upload/v1/${id}.jpg` })) }),
       };
       server = { ...next, missing: missingOf(next) };
@@ -193,6 +196,28 @@ describe("the studio keeps the old forms' rules (story 15-06, review P2)", () =>
     expect(title()).toHaveValue("Le Pauvre Christ de Bomba");
     expect(screen.getByLabelText("Auteur")).toHaveValue("Mongo Beti");
     expect(screen.queryByText(/Cet ISBN est celui de/)).not.toBeInTheDocument();
+  });
+
+  it("a draft « Je l'ai » opened names its request, says before « Publier » when the copy will be published alone, and « Ne plus lier » drops it (review 11-09)", async () => {
+    const user = userEvent.setup();
+    const request = { id: "66666666-6666-4666-8666-666666666666", title: "L’Aventure ambiguë", acceptedCondition: "NEW_ONLY" as const, readers: 3, mismatch: "CONDITION" as const };
+    studio(readyDraft({ requestId: request.id, request }));
+    const band = document.querySelector('[data-slot="studio-request"]') as HTMLElement;
+    expect(band).toHaveTextContent("Pour la demande « L’Aventure ambiguë » · 3 lecteurs");
+    await user.click(step("Vérifier"));
+    expect(screen.getByText("Le lecteur accepte « Neuf seulement » : dans cet état, l’exemplaire sera mis en vente seul, sans répondre à la demande.")).toBeInTheDocument();
+    await user.click(within(band).getByRole("button", { name: "Ne plus lier" }));
+    expect(document.querySelector('[data-slot="studio-request"]')).toBeNull();
+    expect(document.querySelector('[data-slot="request-mismatch"]')).toBeNull();
+    await waitFor(() => expect(saves().at(-1)?.body).toMatchObject({ requestId: null }), { timeout: 3000 });
+  });
+
+  it("another book than the request's: said before « Publier » (review 11-09)", async () => {
+    const user = userEvent.setup();
+    studio(readyDraft({ requestId: "66666666-6666-4666-8666-666666666666", request: { id: "66666666-6666-4666-8666-666666666666", title: "L’Aventure ambiguë", acceptedCondition: "ANY", readers: 1, mismatch: "BOOK" } }));
+    expect(document.querySelector('[data-slot="studio-request"]')).toHaveTextContent("Pour la demande « L’Aventure ambiguë » · 1 lecteur");
+    await user.click(step("Vérifier"));
+    expect(screen.getByText("Ce livre n’est pas celui de la demande : l’exemplaire sera mis en vente seul, sans y répondre.")).toBeInTheDocument();
   });
 
   it("the price hint describes the price input (my-books, review P3-8)", async () => {

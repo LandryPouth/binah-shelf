@@ -25,9 +25,7 @@ export const PER_USER_LIMITS = {
   perUserListing: { ttl: 60_000, limit: () => limitFrom('LISTING_ACCOUNT_LIMIT', 30) },
   /** « On cherche… » (`POST /v1/requests`, story 11-01): 10 a minute, above a reader asking for a few books at once. */
   perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
-  /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
-  perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
-  /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket, so reporting never uses up a shop's answers. */
+  /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket. */
   perUserRequestReport: { ttl: 60_000, limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
   perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
@@ -109,7 +107,6 @@ export const PER_USER_LIMIT_VARIABLES = [
   'ORDER_ACCOUNT_LIMIT_HOUR',
   'LISTING_ACCOUNT_LIMIT',
   'REQUEST_ACCOUNT_LIMIT',
-  'REQUEST_ANSWER_ACCOUNT_LIMIT',
   'REQUEST_REPORT_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',

@@ -104,6 +104,7 @@ export function ListingStudio({
   const tForm = useTranslations("listingForm");
   const tBooks = useTranslations("myBooks.editor");
   const tAll = useTranslations();
+  const tRequests = useTranslations("requests.form");
   const router = useRouter();
   // The top loading bar around « Publier », « Retirer », « Supprimer » and « Abandonner » (story 16-02); the autosave stays quiet.
   const trackLoading = useTrackLoading();
@@ -344,6 +345,15 @@ export function ListingStudio({
   const otherError = refusal?.otherTitle ?? saved.otherTitle;
 
   const isChange = draft.listingId !== null;
+  // The request this new copy answers (story 11-09): hidden at once on « Ne plus lier », before the save comes back.
+  const [unlinked, setUnlinked] = useState(false);
+  const request = unlinked ? null : draft.request;
+  const unlinkRequest = () => {
+    setUnlinked(true);
+    update({ requestId: null });
+  };
+  // Said before « Publier » (review 11-09): this copy, as saved, will not answer the request.
+  const requestMismatch = request?.mismatch === "BOOK" ? t("request.otherBook") : request?.mismatch === "CONDITION" ? t("request.otherCondition", { accepted: tRequests(`conditions.${request.acceptedCondition}`) }) : null;
   const publishLabel = draft.listingStatus === "PUBLISHED" ? t("publishChange") : t("publishNew");
   const missing = draft.missing;
   const ready = missing.length === 0 && !photosBusy && !photosFailed && !tocBusy && !tocFailed;
@@ -484,6 +494,15 @@ export function ListingStudio({
           · {isChange ? t("crumbChange") : t("crumbNew")}
         </p>
         <h1 className="mt-1.5 font-serif text-[40px] leading-[1.02] font-normal tracking-[-0.01em] text-ink desktop:text-[56px]">{isChange ? t("titleChange") : t("titleNew")}</h1>
+        {/* Story 11-09 review: the request « Je l'ai » opened this draft for, and a way to drop it. */}
+        {request ? (
+          <p data-slot="studio-request" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-2">
+            <span>{t("request.for", { title: request.title, count: request.readers })}</span>
+            <Button type="button" variant="link" className={cn("h-auto p-0 text-[14px]", focusRing)} onClick={unlinkRequest}>
+              {t("request.unlink")}
+            </Button>
+          </p>
+        ) : null}
       </header>
 
       {/* The step bar (390 px) and the indicator, floating at the top while the seller scrolls. */}
@@ -610,6 +629,11 @@ export function ListingStudio({
                   <p className="text-[14.5px] text-ink-2">{photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
                 )}
               </div>
+              {requestMismatch ? (
+                <p data-slot="request-mismatch" className="mt-4 rounded-field bg-mist px-3 py-2.5 text-[14px] text-ink-2">
+                  {requestMismatch}
+                </p>
+              ) : null}
               <div className="mt-6 wide:hidden">
                 <p className="mb-3 font-serif text-xl text-ink">{tForm("preview.title")}</p>
                 {preview}

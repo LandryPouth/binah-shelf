@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-14T22:24:38.490Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-09-request-answered-by-a-copy",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T22:24:38.490Z",
+    "git": {
+      "commit": "59a243c1e465e9f311b48501152e0bf28a179632",
+      "shortCommit": "59a243c",
+      "branch": "story-11-09-request-answered-by-a-copy",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "6ff689b73437ba3fa064b8997e115b9d3f123006"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-09-request-answered-by-a-copy",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "2ade156b8709987da8675f75b3ab74947cb6716a",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261215010000_request_answered_by_a_copy/migration.sql",
+      "apps/api/prisma/migrations/20261215010100_request_answer_by_copy_check/migration.sql",
+      "apps/api/prisma/rollbacks/20261215010000_request_answered_by_a_copy.down.sql",
+      "apps/api/prisma/rollbacks/20261215010100_request_answer_by_copy_check.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/request-answered-by-a-copy.e2e-spec.ts",
+      "apps/api/test/notifications-webhook.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261215010000_request_answered_by_a_copy/migration.sql, apps/api/prisma/migrations/20261215010100_request_answer_by_copy_check/migration.sql, apps/api/prisma/rollbacks/20261215010000_request_answered_by_a_copy.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

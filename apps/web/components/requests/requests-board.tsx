@@ -1,6 +1,6 @@
 "use client";
 
-import type { PublicRequest, PublicRequests } from "@binah/openapi-client";
+import type { PublicRequest, PublicRequests, SupportedRequest } from "@binah/openapi-client";
 import { REQUEST_RULES } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
@@ -15,7 +15,7 @@ import { routes } from "@/lib/navigation";
 import { useOverlays } from "@/lib/overlays";
 import { fetchRequests, type PublicRequestTab, setSupport } from "@/lib/requests";
 import type { MyRequestsBoard } from "@/lib/requests-server";
-import { MyRequests } from "./my-requests";
+import { FoundBook, MyRequests } from "./my-requests";
 import { RequestRow } from "./request-row";
 
 export type RequestsTab = PublicRequestTab | "mine";
@@ -56,7 +56,7 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
     setReadIds(mine?.supportedIds);
     setSupported(new Set(mine?.supportedIds ?? []));
   }
-  const [supportedRows, setSupportedRows] = useState<PublicRequest[]>(() => mine?.supported ?? []);
+  const [supportedRows, setSupportedRows] = useState<SupportedRequest[]>(() => mine?.supported ?? []);
   const [readRows, setReadRows] = useState(mine?.supported);
   if (mine?.supported !== readRows) {
     setReadRows(mine?.supported);
@@ -156,7 +156,22 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
               <section className="mt-8">
                 <h2 className="text-[15px] font-semibold text-ink">{t("supported")}</h2>
                 <ul aria-label={t("supported")} className="m-0 mt-2 list-none p-0">
-                  {supportedRows.map(row)}
+                  {/* Story 11-09 review: a « moi aussi » sees the book the shops put on sale too. */}
+                  {supportedRows.map((request) =>
+                    request.answers.length > 0 ? (
+                      <RequestRow
+                        key={request.id}
+                        request={request}
+                        now={clock}
+                        byCopies
+                        meToo={{ own: ownIds.has(request.id), supported: supported.has(request.id), busy: busy === request.id, onToggle: () => void meToo(request) }}
+                      >
+                        <FoundBook answers={request.answers} />
+                      </RequestRow>
+                    ) : (
+                      row(request)
+                    ),
+                  )}
                 </ul>
               </section>
             ) : null}

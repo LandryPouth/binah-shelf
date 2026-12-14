@@ -1,34 +1,57 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
-import { bookIdOfSlug, inStockOffersOf } from '../catalog/public/index.js';
+import { inStockOffersOf } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { City } from '../generated/prisma/enums.js';
 import { lockActiveAccount } from '../identity/public/index.js';
+import type { City } from '../generated/prisma/enums.js';
+import type { AfterCommit, DraftForRequest, PublishedForRequest, RequestForDraft } from '../listings/public/index.js';
 import { everListedBy } from '../listings/public/index.js';
-import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
+import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
-import { type AcceptedCondition, ANSWER_REF, ANSWER_WORDS, conditionFits, type SellerTab, suggestedPrice } from './request-rules.js';
-import type { AnswerRequestDto, RequestAnswerDto, SellerRequestCountsDto, SellerRequestDto } from './requests.dto.js';
+import {
+  type AcceptedCondition,
+  ANSWER_WORDS,
+  conditionFits,
+  foundShownSince,
+  offerFits,
+  type SellerTab,
+  suggestedPrice,
+} from './request-rules.js';
+import type {
+  SellerRequestCountsDto,
+  SellerRequestDto,
+} from './requests.dto.js';
+import { turnFound } from './request-sweeps.service.js';
 
 /** The most requests a shop's tab shows (most wanted first). */
 const LIST_MAX = 100;
 /** The journal's name for a shop's « Signaler » (story 11-05): the owner reads it in the journal. */
 export const REQUEST_REPORTED = 'REQUEST_REPORTED';
 
-export const requestNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'REQUEST_NOT_FOUND', 'Cette demande est introuvable.');
-const alreadyAnswered = () => new ApiError(HttpStatus.CONFLICT, 'ALREADY_ANSWERED', 'Votre boutique a déjà répondu à cette demande.');
-const conditionNotAccepted = () =>
-  new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'CONDITION_NOT_ACCEPTED', 'Le lecteur n’accepte pas cet état : choisissez l’état d’un exemplaire qu’il accepte.');
-const bookNotFound = () => new ApiError(HttpStatus.BAD_REQUEST, 'BOOK_NOT_FOUND', 'Ce livre est introuvable.');
+export const requestNotFound = () =>
+  new ApiError(
+    HttpStatus.NOT_FOUND,
+    'REQUEST_NOT_FOUND',
+    'Cette demande est introuvable.',
+  );
 
-const isAnswerClash = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-
-/** What a shop may see and answer: its city, open, not past its 60 days, not hidden by the owner. */
+/**
+ * What a shop may see and answer: its city, not hidden by the owner, open and not past its 60 days,
+ * or (story 11-09) found lately, as « Trouvés » shows it: another shop's copy found it, and a second
+ * shop may still put its own on sale for the readers waiting, without a second message.
+ */
 const visibleTo = (city: Prisma.BookRequestWhereInput['city'], now: Date) =>
-  ({ city, status: 'OPEN', expiresAt: { gt: now }, hiddenAt: null }) satisfies Prisma.BookRequestWhereInput;
+  ({
+    city,
+    hiddenAt: null,
+    OR: [
+      { status: 'OPEN', expiresAt: { gt: now } },
+      { status: 'FOUND', foundAt: { gt: foundShownSince(now) } },
+    ],
+  }) satisfies Prisma.BookRequestWhereInput;
 
 /** Each tab's filter over the visible requests (story 11-05). */
 function tabFilter(tab: SellerTab, storeId: string): Prisma.BookRequestWhereInput {
@@ -45,11 +68,10 @@ function tabFilter(tab: SellerTab, storeId: string): Prisma.BookRequestWhereInpu
 }
 
 /**
- * The shop's side (stories 11-01 and 11-05): the open requests of its own city, never the reader,
- * in four tabs, and its one « Je l'ai » per request (condition, price, availability). Keyed on
- * the caller's approved shop (`ownApprovedShop`), never a shop id from the request. The answer and
- * the reader's notification commit together; the message goes out after the commit and never
- * fails the answer.
+ * The shop's side (stories 11-01, 11-05, 11-09): the open requests of its own city, never the
+ * reader, in four tabs, with « Demandé N fois »; its « Je l'ai » is a copy it puts on sale through
+ * the studio (`answerWithCopy`, run by the publish). Keyed on the caller's approved shop, never a
+ * shop id from the request.
  */
 @Injectable()
 export class SellerRequestsService {
@@ -80,13 +102,23 @@ export class SellerRequestsService {
           city: true,
           createdAt: true,
           supportCount: true,
-          budgetXaf: true,
           acceptedCondition: true,
           school: true,
+          status: true,
           book: { select: { id: true, slug: true, title: true, author: true } },
           answers: {
             where: { storeId: shop.id },
-            select: { priceXaf: true, condition: true, availability: true, createdAt: true, book: { select: { id: true, slug: true, title: true, author: true } } },
+            select: {
+              priceXaf: true,
+              condition: true,
+              availability: true,
+              copyId: true,
+              copy: { select: { priceXaf: true } },
+              createdAt: true,
+              book: {
+                select: { id: true, slug: true, title: true, author: true },
+              },
+            },
           },
         },
       }),
@@ -116,16 +148,29 @@ export class SellerRequestsService {
         city: row.city,
         createdAt: row.createdAt.toISOString(),
         readers: row.supportCount + 1,
-        budgetXaf: row.budgetXaf,
         acceptedCondition: row.acceptedCondition,
         school: row.school,
+        found: row.status === 'FOUND',
         onMyShelves: shelved.has(row.id),
-        suggestedPriceXaf: suggestedPrice(row.book ? (offerPrices.get(row.book.id) ?? []) : [], row.budgetXaf),
-        book: book && { slug: book.slug, title: book.title, author: book.author },
+        suggestedPriceXaf: suggestedPrice(
+          row.book ? (offerPrices.get(row.book.id) ?? []) : [],
+        ),
+        book: book && {
+          slug: book.slug,
+          title: book.title,
+          author: book.author,
+        },
         answeredByMe: mine !== null,
         reportedByMe: reported.has(row.id),
         myPriceXaf: mine?.priceXaf ?? null,
-        myAnswer: mine && { priceXaf: mine.priceXaf, condition: mine.condition, availability: mine.availability, answeredAt: mine.createdAt.toISOString() },
+        myAnswer: mine && {
+          // The copy's price as it is now (review 11-09 P3), as the reader sees it; the price recorded once the copy is gone.
+          priceXaf: mine.copy?.priceXaf ?? mine.priceXaf,
+          condition: mine.condition,
+          availability: mine.availability,
+          answeredAt: mine.createdAt.toISOString(),
+          copyId: mine.copyId,
+        },
       };
     });
     return { items, counts: { popular, mineShelves, school, answered }, city: shop.city };
@@ -133,62 +178,132 @@ export class SellerRequestsService {
 
   /**
    * « Demandes » in the seller navigation: the city's open requests posted since the shop last
-   * opened « Demandes » (every open one before its first visit), the ones it answered left out.
+   * opened « Demandes » (every open one before its first visit), the ones it answered left out, and
+   * the ones another shop's copy found already (review 11-09: a found request is no new demand).
    */
   async freshCount(ownerId: string, now = new Date()): Promise<number> {
     const shop = await ownApprovedShop(this.prisma, ownerId);
     const visit = await this.prisma.requestVisit.findUnique({ where: { storeId: shop.id }, select: { seenAt: true } });
     return this.prisma.bookRequest.count({
-      where: { ...visibleTo(shop.city, now), ...(visit && { createdAt: { gt: visit.seenAt } }), answers: { none: { storeId: shop.id } } },
+      where: { ...visibleTo(shop.city, now), status: 'OPEN', ...(visit && { createdAt: { gt: visit.seenAt } }), answers: { none: { storeId: shop.id } } },
     });
   }
 
-  async answer(ownerId: string, requestId: string, dto: AnswerRequestDto, now = new Date()): Promise<RequestAnswerDto> {
-    let answered: { dto: RequestAnswerDto; queued: QueuedNotification };
-    try {
-      answered = await this.prisma.$transaction(async (tx) => {
-        const shop = await ownApprovedShop(tx, ownerId);
-        // The reader's account first, as their deletion locks it before its hooks (review 11-01
-        // round 2): a deletion under way makes the answer wait, then 404; one that starts later
-        // waits for the answer, and its hooks remove the answer and its notification.
-        const owner = await tx.bookRequest.findUnique({ where: { id: requestId }, select: { userId: true } });
-        if (!owner || !(await lockActiveAccount(tx, owner.userId))) throw requestNotFound();
-        // FOR NO KEY UPDATE: the answer may link the request to a book (story 11-05).
-        const [request] = await tx.$queryRaw<Array<{ userId: string; acceptedCondition: AcceptedCondition; budgetXaf: number | null; bookId: string | null }>>(Prisma.sql`
-          SELECT r."userId", r."acceptedCondition"::text AS "acceptedCondition", r."budgetXaf", r."bookId" FROM "BookRequest" r
-          WHERE r."id" = ${requestId}::uuid AND r."city" = ${shop.city}::"City" AND r."status" = 'OPEN'
-            AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC') AND r."hiddenAt" IS NULL
-          FOR NO KEY UPDATE`);
-        if (!request) throw requestNotFound();
-        if (!conditionFits(request.acceptedCondition, dto.condition)) throw conditionNotAccepted();
-        const bookId = dto.bookSlug ? await bookIdOfSlug(tx, dto.bookSlug) : null;
-        if (dto.bookSlug && !bookId) throw bookNotFound();
-        const answer = await tx.requestAnswer.create({
-          data: { requestId, storeId: shop.id, priceXaf: dto.priceXaf, condition: dto.condition, availability: dto.availability, bookId },
-          select: { id: true, createdAt: true },
-        });
-        // An unlinked request takes the shop's book: 11-04's sweep then marks it found once a shop of its city has it in stock.
-        if (bookId && request.bookId === null) await tx.bookRequest.update({ where: { id: requestId }, data: { bookId } });
-        const queued = await this.notifications.notify(tx, { userId: request.userId, kind: 'REQUEST_ANSWERED', ref: { type: ANSWER_REF, id: answer.id } });
-        return {
-          dto: {
-            shopName: shop.name,
-            priceXaf: dto.priceXaf,
-            answeredAt: answer.createdAt.toISOString(),
-            condition: dto.condition,
-            availability: dto.availability,
-            overBudget: request.budgetXaf !== null && dto.priceXaf > request.budgetXaf,
-          },
-          queued,
-        };
+  /**
+   * « Je l'ai » by a copy (story 11-09), the studio's publish hook (`CopyPublishedHooks`), inside the
+   * publish's transaction: the request the draft was opened for gets the shop's answer pointing to
+   * the copy (its price and condition are the answer), takes the copy's book when it named none, and
+   * turns FOUND with one `REQUEST_FOUND` to each waiting reader when it was still open. A request
+   * found meanwhile gets the answer only (the shop joins the reader's row; nobody is told twice).
+   * A request the shop may no longer answer (another city, closed, past its 60 days, hidden, its
+   * reader's account going) answers nothing: the copy is published alone. So is a copy the request
+   * does not ask for (review 11-09): another book than the one it names, or a condition its reader
+   * does not accept. The studio says so before « Publier » (`describeForDraft`).
+   */
+  async answerWithCopy(
+    tx: Prisma.TransactionClient,
+    copy: PublishedForRequest,
+    now = new Date(),
+  ): Promise<AfterCommit[]> {
+    const shop = await ownApprovedShop(tx, copy.userId);
+    if (shop.id !== copy.storeId) return [];
+    // The reader's account first, as their deletion locks it before its hooks (review 11-01 round 2):
+    // a deletion under way makes this wait, then answer nothing.
+    const owner = await tx.bookRequest.findUnique({
+      where: { id: copy.requestId },
+      select: { userId: true },
+    });
+    if (!owner || !(await lockActiveAccount(tx, owner.userId))) return [];
+    // FOR NO KEY UPDATE, as a « moi aussi » or a hiding writes it: one answer and one « found » at a time.
+    const [request] = await tx.$queryRaw<
+      Array<{
+        userId: string;
+        status: string;
+        acceptedCondition: AcceptedCondition;
+        bookId: string | null;
+        city: string;
+      }>
+    >(Prisma.sql`
+      SELECT r."userId", r."status"::text AS "status", r."acceptedCondition"::text AS "acceptedCondition", r."bookId", r."city"::text AS "city" FROM "BookRequest" r
+      WHERE r."id" = ${copy.requestId}::uuid AND r."city" = ${shop.city}::"City" AND r."hiddenAt" IS NULL
+        AND ((r."status" = 'OPEN' AND r."expiresAt" > (${now.toISOString()}::timestamptz AT TIME ZONE 'UTC'))
+          OR (r."status" = 'FOUND' AND r."foundAt" > (${foundShownSince(now).toISOString()}::timestamptz AT TIME ZONE 'UTC')))
+      FOR NO KEY UPDATE`);
+    if (!request) return [];
+    if (request.bookId !== null && request.bookId !== copy.bookId) return [];
+    // A request typed without a catalogue pick (review 11-09 round 2): the copy answers it only when
+    // its book has the title asked for, folded as the catalogue folds it. Else a changed title would
+    // name the wrong book for good and send its link to every waiting reader.
+    if (request.bookId === null && !(await sameTitle(tx, copy.requestId, copy.bookId))) return [];
+    if (!conditionFits(request.acceptedCondition, copy.condition)) return [];
+    // One answer per shop and request: an answer of before (price only) now points to the copy.
+    const answer = {
+      priceXaf: copy.priceXaf,
+      condition: copy.condition,
+      availability: null,
+      bookId: copy.bookId,
+      copyId: copy.listingId,
+    };
+    await tx.requestAnswer.upsert({
+      where: {
+        requestId_storeId: { requestId: copy.requestId, storeId: shop.id },
+      },
+      create: { requestId: copy.requestId, storeId: shop.id, ...answer },
+      update: answer,
+    });
+    if (request.bookId === null)
+      await tx.bookRequest.update({
+        where: { id: copy.requestId },
+        data: { bookId: copy.bookId },
       });
-    } catch (error) {
-      if (isAnswerClash(error)) throw alreadyAnswered();
-      throw error;
+    if (request.status !== 'OPEN') return [];
+    // The offers of the copy's book that fit, this copy among them (published in this transaction).
+    const fitting = (await inStockOffersOf(tx, copy.bookId)).filter((offer) =>
+      offerFits(request, offer),
+    );
+    if (fitting.length === 0) return [];
+    const queued = await turnFound(
+      tx,
+      this.notifications,
+      { id: copy.requestId, userId: request.userId },
+      fitting,
+      now,
+    );
+    return queued.map((notification) => () => void notification.deliver());
+  }
+
+  /**
+   * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
+   * « … » », its accepted condition, and whether the draft as it is would be published alone (the
+   * same rules as `answerWithCopy`: the title folded as the catalogue folds it, `binah_normalise`,
+   * against the book the request names; the condition against what its reader accepts). Null once
+   * the shop may no longer answer it (`visibleTo`).
+   */
+  async describeForDraft(tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest, now = new Date()): Promise<RequestForDraft | null> {
+    const shop = await tx.store.findUnique({ where: { id: storeId }, select: { city: true } });
+    if (!shop) return null;
+    const request = await tx.bookRequest.findFirst({
+      where: { id: requestId, ...visibleTo(shop.city, now) },
+      select: { id: true, title: true, acceptedCondition: true, bookId: true, supportCount: true, book: { select: { title: true } } },
+    });
+    if (!request) return null;
+    let mismatch: RequestForDraft['mismatch'] = null;
+    if (request.bookId && draft.title) {
+      // The fold the catalogue matches works with (`workOf`: `Book.searchTitle` and `searchAuthor`), so
+      // « l'aventure ambigue » is the book, and « Beti » for « Mongo Beti » is another one (review 11-09 round 2).
+      const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+        SELECT public.binah_normalise(${draft.title}) = b."searchTitle"
+          AND public.binah_normalise(${draft.author}::text) IS NOT DISTINCT FROM b."searchAuthor" AS "same"
+        FROM "Book" b WHERE b."id" = ${request.bookId}::uuid`);
+      if (!same?.same) mismatch = 'BOOK';
+    } else if (!request.bookId && draft.title) {
+      // A typed request (review 11-09 round 2): the title asked for, folded, as `answerWithCopy` checks it.
+      const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+        SELECT public.binah_normalise(${draft.title}) = public.binah_normalise(${request.title}) AS "same"`);
+      if (!same?.same) mismatch = 'BOOK';
     }
-    // After the commit, without waiting: the shop's answer never waits on WhatsApp.
-    void answered.queued.deliver();
-    return answered.dto;
+    if (!mismatch && draft.condition && !conditionFits(request.acceptedCondition, draft.condition)) mismatch = 'CONDITION';
+    return { id: request.id, title: request.book?.title ?? request.title, acceptedCondition: request.acceptedCondition, readers: request.supportCount + 1, mismatch };
   }
 
   /**
@@ -235,4 +350,12 @@ export class SellerRequestsService {
       answer.availability ? words.availability[answer.availability] : '—',
     ];
   }
+}
+
+/** Whether the book `bookId` has the title the request `requestId` was typed with, both folded as the catalogue folds titles. */
+async function sameTitle(tx: Prisma.TransactionClient, requestId: string, bookId: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+    SELECT public.binah_normalise(r."title") = b."searchTitle" AS "same"
+    FROM "BookRequest" r, "Book" b WHERE r."id" = ${requestId}::uuid AND b."id" = ${bookId}::uuid`);
+  return row?.same === true;
 }

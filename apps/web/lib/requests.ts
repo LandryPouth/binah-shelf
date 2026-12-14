@@ -1,11 +1,11 @@
-import type { AnswerAvailability, BookCondition, PublicRequests, RequestCondition, RequestSupport } from "@binah/openapi-client";
+import type { BookCondition, PublicRequests, RequestCondition, RequestSupport } from "@binah/openapi-client";
 import type { City } from "@binah/shared";
 import { type ApiFailure, readApiFailure } from "./api-errors";
 import { routes } from "./navigation";
 import { fetchWithSession } from "./session-client";
 
 /**
- * Asking for a book, « moi aussi » and answering a request (stories 11-01, 11-04), from the browser
+ * Asking for a book, « moi aussi » and reporting a request (stories 11-01, 11-04, 11-05), from the browser
  * through the site's own origin. The API decides everything (the reader and the shop are the session's); a refusal comes
  * back as its failure, said by `errorText`.
  */
@@ -47,7 +47,6 @@ export type RequestDraft = {
   author?: string;
   details?: string;
   acceptedCondition?: RequestCondition;
-  budgetXaf?: number;
   school?: boolean;
   /** The suggested book the reader linked it to, by its slug. */
   bookSlug?: string;
@@ -79,51 +78,44 @@ export async function fetchRequests(tab: PublicRequestTab, cursor: string | null
   }
 }
 
-/** « Je l'ai » (story 11-05): the copy's condition, the price, when it can be had, and the book the shop says it is. */
-export type SellerAnswer = { priceXaf: number; condition: BookCondition; availability: AnswerAvailability; bookSlug?: string };
-
-/** « Envoyer aux N lecteurs »: `POST /api/v1/seller/requests/{id}/answer`. */
-export function answerRequest(id: string, answer: SellerAnswer, fetcher: typeof fetch = fetch): Promise<RequestOutcome> {
-  return send(`/api/v1/seller/requests/${encodeURIComponent(id)}/answer`, answer, fetcher);
-}
-
 /** « Signaler » (story 11-05): `POST /api/v1/seller/requests/{id}/report`; the owner reads it, the request stays. */
 export async function reportRequest(id: string, fetcher: typeof fetch = fetch): Promise<RequestOutcome> {
   return send(`/api/v1/seller/requests/${encodeURIComponent(id)}/report`, undefined, fetcher);
 }
 
-/** The conditions a shop may answer with (board Vendeur-demandes), those the request accepts only (the API's rule). */
-export function answerConditions(accepted: RequestCondition): BookCondition[] {
-  if (accepted === "NEW_ONLY") return ["NEW"];
-  if (accepted === "USED") return ["VERY_GOOD", "GOOD"];
-  return ["NEW", "VERY_GOOD", "GOOD"];
-}
-
-/** « Disponible », in the board's order. */
-export const AVAILABILITIES: AnswerAvailability[] = ["IN_SHOP", "ORDER_7_DAYS", "ORDER_15_DAYS"];
-
 /**
- * « Mettre en vente » (story 11-05): the add-book form prefilled with the book (the request's
- * link, else what the reader typed), the price and the condition answered; its photo is still
- * required there (rule P4).
+ * « Je l'ai » (story 11-09): the studio opens on a new draft for this request, filled with the book
+ * (the request's link, else what the reader typed; the studio's own suggestions pick the book), the
+ * price the shop would start from (the median of the offers in stock), and « Neuf » when the reader
+ * wants new only; the photo is still asked (rule P4). Publishing that draft answers the request.
  */
-export function putOnSaleHref(
-  request: { title: string; author: string | null; book: { title: string; author: string } | null },
-  answer: { priceXaf: number; condition: BookCondition | null },
-): string {
-  const query = new URLSearchParams({ title: request.book?.title ?? request.title, price: String(answer.priceXaf) });
+export function putOnSaleHref(request: {
+  id: string;
+  title: string;
+  author: string | null;
+  book: { title: string; author: string } | null;
+  acceptedCondition: RequestCondition;
+  suggestedPriceXaf: number | null;
+}): string {
+  const query = new URLSearchParams({ request: request.id, title: request.book?.title ?? request.title });
   const author = request.book?.author ?? request.author;
   if (author) query.set("author", author);
-  if (answer.condition) query.set("condition", answer.condition);
+  if (request.suggestedPriceXaf !== null) query.set("price", String(request.suggestedPriceXaf));
+  // A condition the reader accepts (review 11-09): « Neuf seulement » new, « Occasion » good, the most common used one; the shop changes it freely.
+  if (request.acceptedCondition === "NEW_ONLY") query.set("condition", "NEW");
+  if (request.acceptedCondition === "USED") query.set("condition", "GOOD");
   return `${routes.sellerBookNew}?${query.toString()}`;
 }
 
-/** The conditions « Mettre en vente » may carry (story 11-05). */
+/** The conditions « Je l'ai » may carry (stories 11-05, 11-09). */
 const CONDITIONS: readonly BookCondition[] = ["NEW", "LIKE_NEW", "VERY_GOOD", "GOOD", "ACCEPTABLE"];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * « Mettre en vente » of a request (story 11-05): `?title=&author=&price=&condition=` prefill the
- * form, each value only when it is one the form takes; nothing else is read. The photo stays required.
+ * « Je l'ai » of a request (stories 11-05, 11-09): `?request=&title=&author=&price=&condition=`
+ * prefill the draft, each value only when it is one the form takes; nothing else is read. The
+ * request is a hint the API checks again at the publish. The photo stays required.
  */
 export function putOnSalePrefill(params: Record<string, string | string[] | undefined>) {
   const one = (key: string) => {
@@ -134,7 +126,9 @@ export function putOnSalePrefill(params: Record<string, string | string[] | unde
   if (!title) return undefined;
   const condition = one("condition");
   const price = one("price");
+  const request = one("request");
   return {
+    ...(UUID.test(request) && { requestId: request.toLowerCase() }),
     book: { title, author: one("author") },
     copy: {
       ...((CONDITIONS as readonly string[]).includes(condition) && { condition: condition as BookCondition }),
