@@ -108,3 +108,18 @@
 - [x] P3 isbn-facts.service.ts:302 correct() — FOR UPDATE locks nothing when no IsbnFacts row exists — fix: upsert/insert-lock the row before reading current — fixed: advisory lock `lockIsbnFacts` (no row needed), see Decisions
 - [x] P3 isbn-facts.service.ts:187 checkTyped — spends the honest asker's share and adds up to 8 s to a CATALOGUE answer — fix: global budget only, or run after answering — fixed: the process's budget only; still within the lookup (Decisions)
 - [x] P3 last verify predates 2db7b6b2/6859f0af — fix: closing verify on HEAD — closing verify run on HEAD after this round
+
+### Round 3 — PASS (tests / spec) — 0 P1 — second consecutive PASS (STRICT met)
+
+- [ ] P2 apps/web/components/seller/studio/listing-studio.tsx:216-225,242-253 — typed title differing from the found one (straight vs curly apostrophe, accents) returns before isbnLookup is set: skeleton forever — fix: settled MISMATCH state mapped to IDLE; compare titles like the server (fold apostrophes/accents); Vitest: typed title then FOUND with another title → no skeleton, nothing locked or overwritten
+- [ ] P2 apps/api/src/catalog/isbn-facts/isbn-facts.service.ts:150-153,192-194 — UNKNOWN never kept, so each catalogue lookup of a SELLER edition re-asks Open Library (up to 8 s before the answer, one unit of the process budget each time) — fix: do not await the check; back off per ISBN after UNKNOWN; e2e: source down, two lookups by another shop → asked once within the back-off, CATALOGUE answer not delayed; fix the Decision's "once per ISBN"
+- [ ] P2 spec.md criteria 6, 8, 14 vs Decisions (10 requests/min per account, 429 when the own share stops the lookup, cover in the share) — fix: amend the criteria with the real figure (≈2 new books/min per seller in the studio); count facts + cover in the e2e or exempt the cover once the facts lookup paid for that ISBN; owner note in « Au retour » (done by the orchestrator)
+- [ ] P3 tasks.md traceability line 15 — test renamed — fix: update the name
+- [ ] P3 tasks.md Result cites old evidence — fix: cite the closing verify, add round-2 fixes
+- [ ] P3 listing-studio.tsx:345 — DRAFT_CHANGED shows the sentence but not the latest draft — fix: apply details.draft like the autosave conflict path; Vitest
+- [ ] P3 untested edge cases: pre-story draft looked up on step 1; correcting an ISBN whose facts were NONE → ADMIN; report on an ISBN whose edition was deleted — fix: tests
+- [ ] P3 FactsCorrectionDto @PlainText untested — fix: PUT with a phone in the title → 400 TEXT_CONTAINS_PHONE
+- [ ] P3 isbn-facts.e2e-spec.ts:759-773 — assert IsbnFacts stays OPEN_LIBRARY after FACTS_SAME_AS_OTHER_BOOK
+- [ ] P3 test at :691 — assert the asker's share still holds 10 after the automatic check
+- [ ] P3 fake source comment claims exact match (404 charges 2 vs 1) — fix: charge 1 or fix the comment
+- [~] P3 175-char commit subject — history not rewritten; noted for next time
