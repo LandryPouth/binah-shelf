@@ -399,7 +399,13 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(out).toHaveTextContent("Plus en stock");
     expect(plain!.querySelector("[data-slot=price-drop-tag]")).toBeNull();
     // Shown once: the page tells the API they were seen, so they are gone at the next visit.
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/v1/shelf/price-drops/seen", expect.objectContaining({ method: "POST" })));
+    // Only the drops it showed: not the sold-out copy's (review 11-06 round 1).
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/shelf/price-drops/seen",
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ listingIds: [dropped.listingId] }) }),
+      ),
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
   });

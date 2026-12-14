@@ -21,9 +21,8 @@ FROM "Listing" l
 JOIN "Store" s ON s."id" = l."storeId"
 WHERE l."id" = si."listingId";
 
-ALTER TABLE "ShelfItem"
-  ALTER COLUMN "seenPriceXaf" SET NOT NULL,
-  ALTER COLUMN "seenInStock" SET NOT NULL;
+-- Both stay nullable: code from before this story keeps copies without them (a deploy window, a
+-- revert), and the sweep then sets them silently from the copy as it is, announcing nothing.
 
 -- The sweep reads each reader's last price-drop message.
 CREATE INDEX "ShelfItem_userId_priceDropNotifiedAt_idx" ON "ShelfItem" ("userId", "priceDropNotifiedAt");

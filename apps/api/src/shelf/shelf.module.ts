@@ -31,6 +31,6 @@ export class ShelfModule implements OnModuleInit {
   onModuleInit(): void {
     this.hooks.register((tx, userId) => this.shelf.forgetReader(tx, userId));
     this.notifications.render('SHELF_PRICE_DROP', (userId, language) => this.alerts.priceDropMessage(userId, language));
-    this.notifications.render('SHELF_BACK_IN_STOCK', (listingId, language) => this.alerts.backInStockMessage(listingId, language));
+    this.notifications.render('SHELF_BACK_IN_STOCK', (listingId, language, userId) => this.alerts.backInStockMessage(listingId, language, userId));
   }
 }

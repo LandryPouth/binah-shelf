@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ArrayMaxSize, IsArray, IsUUID } from 'class-validator';
 import { ListingCopyDto } from '../catalog/catalog-copies.dto.js';
 
 /** At most this many kept copies per reader; one more is `SHELF_FULL`. */
@@ -21,6 +22,15 @@ export class ShelfItemDto extends ListingCopyDto {
       'The price it dropped from (« Prix en baisse », struck through), until the reader has opened their shelf once since (`POST /shelf/price-drops/seen`); null: no drop to show',
   })
   priceDropFromXaf: number | null;
+}
+
+/** The drops the reader's shelf showed (story 11-06): only those are marked seen. */
+export class SeeDropsDto {
+  @ApiProperty({ type: [String], format: 'uuid', maxItems: SHELF_MAX, description: 'The kept copies whose « Prix en baisse » the shelf showed' })
+  @IsArray()
+  @ArrayMaxSize(SHELF_MAX)
+  @IsUUID('all', { each: true })
+  listingIds: string[];
 }
 
 export class ShelfDto {

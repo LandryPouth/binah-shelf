@@ -43,9 +43,10 @@ describe('shelf alert rules (story 11-06)', () => {
     expect(shelfChange({ seenPriceXaf: 5_000, seenInStock: false }, copy(5_000, false))).toEqual({ price: 'none', stock: 'same' });
   });
 
-  it('a drop on a sold-out copy waits for it to be back', () => {
+  it('a drop on a sold-out copy is told by its back-in-stock message, once', () => {
     expect(shelfChange({ seenPriceXaf: 9_000, seenInStock: true }, copy(7_000, false))).toEqual({ price: 'none', stock: 'out' });
-    expect(shelfChange({ seenPriceXaf: 9_000, seenInStock: false }, copy(7_000, true))).toEqual({ price: 'drop', stock: 'back' });
+    // Back cheaper: one message, the back-in-stock one, which gives the price (review 11-06 round 1).
+    expect(shelfChange({ seenPriceXaf: 9_000, seenInStock: false }, copy(7_000, true))).toEqual({ price: 'none', stock: 'back' });
   });
 
   it('a withdrawn copy, or one of a shop not approved, is never announced and changes nothing', () => {

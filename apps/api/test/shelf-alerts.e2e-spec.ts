@@ -66,8 +66,8 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     const { shop } = await world.sellerShop('page', 'Page 237', 'YAOUNDE');
     const americanah = await copy(shop.id, 'Americanah', 9000);
     const other = await copy(shop.id, 'Purple Hibiscus', 6000);
-    await keep(aicha.cookie, americanah.id);
     await keep(aicha.cookie, other.id);
+    await keep(aicha.cookie, americanah.id);
     // The baselines: the price and the stock when kept.
     expect(await item(aicha.id, americanah.id)).toMatchObject({ seenPriceXaf: 9000, seenInStock: true, priceDropNotifiedAt: null });
 
@@ -78,7 +78,8 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await alerts.sweep(t0);
     const [first] = await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
     expect(first).toMatchObject({ refId: aicha.id, status: 'SENT' });
-    expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual([expect.any(String), expect.anything(), '2']);
+    // « Americanah baisse à 7 500 F, et 1 autre »: the latest kept copy, its new price, and how many dropped.
+    expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual(['Americanah', fr('7 500'), '2']);
     expect(await item(aicha.id, americanah.id)).toMatchObject({ seenPriceXaf: 7500, droppedFromXaf: 9000 });
 
     // Another drop two days later: nothing until 7 days have passed since the first.
@@ -91,6 +92,51 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await settled(aicha.id, 'SHELF_PRICE_DROP', 2);
     expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual(['Americanah', fr('6 500'), '1']);
     expect(await alerts.priceDropMessage(aicha.id, 'en')).toEqual(['Americanah', expect.stringMatching(/^6,500\sFCFA$/u), '1']);
+    // The struck price is the highest she has not seen: 9 000 F, not the 7 500 F told in between.
+    expect(await item(aicha.id, americanah.id)).toMatchObject({ seenPriceXaf: 6500, droppedFromXaf: 9000 });
+    // A drop on a copy since sold out is not what the message names.
+    await prisma.listing.update({ where: { id: americanah.id }, data: { quantity: 0 } });
+    expect(await alerts.priceDropMessage(aicha.id, 'fr')).toBeNull();
+  });
+
+  it('the week holds after the copy told about leaves the shelf', async () => {
+    const aicha = await world.reader('week');
+    await world.consentedNumber(aicha.id, '+237677110607');
+    const { shop } = await world.sellerShop('week', 'Page 237', 'YAOUNDE');
+    const first = await copy(shop.id, 'Americanah', 9000);
+    const second = await copy(shop.id, 'Purple Hibiscus', 6000);
+    await keep(aicha.cookie, first.id);
+    await keep(aicha.cookie, second.id);
+    const t0 = new Date();
+    await prisma.listing.update({ where: { id: first.id }, data: { priceXaf: 7500 } });
+    await alerts.sweep(t0);
+    await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
+
+    // She takes the copy told about off her shelf; the other drops two days later: still the same week.
+    await http().delete(`/v1/shelf/${first.id}`).set('Cookie', aicha.cookie).expect(204);
+    await prisma.listing.update({ where: { id: second.id }, data: { priceXaf: 5000 } });
+    await alerts.sweep(new Date(t0.getTime() + 2 * DAY_MS));
+    expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(1);
+    await alerts.sweep(new Date(t0.getTime() + 7 * DAY_MS));
+    await settled(aicha.id, 'SHELF_PRICE_DROP', 2);
+    expect(await alerts.priceDropMessage(aicha.id, 'fr')).toEqual(['Purple Hibiscus', fr('5 000'), '1']);
+  });
+
+  it('a copy kept by code from before the story starts silently from the copy as it is', async () => {
+    const aicha = await world.reader('unknown');
+    await world.consentedNumber(aicha.id, '+237677110608');
+    const { shop } = await world.sellerShop('unknown', 'Page 237', 'YAOUNDE');
+    const listing = await copy(shop.id, 'Americanah', 9000);
+    // As the code before 11-06 kept it (a deploy window, a revert): no baselines.
+    await prisma.shelfItem.create({ data: { userId: aicha.id, listingId: listing.id } });
+    await prisma.listing.update({ where: { id: listing.id }, data: { priceXaf: 7000 } });
+    await alerts.sweep();
+    expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(0);
+    expect(await item(aicha.id, listing.id)).toMatchObject({ seenPriceXaf: 7000, seenInStock: true });
+    // From there, a drop is told.
+    await prisma.listing.update({ where: { id: listing.id }, data: { priceXaf: 6000 } });
+    await alerts.sweep();
+    await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
   });
 
   it('small drop and rise then fall are silent', async () => {
@@ -123,7 +169,9 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
 
     // Page 237 restocks it: one message, naming the shop and the price.
     await prisma.listing.update({ where: { id: listing.id }, data: { reservedQuantity: 0, quantity: 2 } });
-    expect(await alerts.backInStockMessage(listing.id, 'fr')).toEqual(['Half of a Yellow Sun', 'Page 237', fr('4 000')]);
+    expect(await alerts.backInStockMessage(listing.id, 'fr', aicha.id)).toEqual(['Half of a Yellow Sun', 'Page 237', fr('4 000')]);
+    // Only to a reader who still keeps it.
+    expect(await alerts.backInStockMessage(listing.id, 'fr', randomUUID())).toBeNull();
     await alerts.sweep();
     await alerts.sweep();
     const [once] = await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 1);
@@ -135,6 +183,15 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 1 } });
     await alerts.sweep();
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
+
+    // Out, then back cheaper: one message, the one that gives the price; the baseline follows it down.
+    await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 0 } });
+    await alerts.sweep();
+    await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 1, priceXaf: 3000 } });
+    await alerts.sweep();
+    await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 3);
+    expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(0);
+    expect((await item(aicha.id, listing.id)).seenPriceXaf).toBe(3000);
   });
 
   it('kind off moves baseline', async () => {
@@ -156,6 +213,11 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await prisma.notificationPreference.update({ where: { userId_kind: { userId: aicha.id, kind: 'SHELF_PRICE_DROP' } }, data: { enabled: true } });
     await alerts.sweep(new Date(t0.getTime() + 8 * DAY_MS));
     expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(1);
+    // The skipped message told no one: the next drop is told at once, not a week after it.
+    await prisma.listing.update({ where: { id: listing.id }, data: { priceXaf: 6000 } });
+    await alerts.sweep(new Date(t0.getTime() + DAY_MS));
+    const [, sent] = await settled(aicha.id, 'SHELF_PRICE_DROP', 2);
+    expect(sent).toMatchObject({ status: 'SENT' });
 
     // A reader without consent: the baseline moves too, nothing is sent.
     const paul = await world.reader('no-consent');
@@ -200,12 +262,27 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await alerts.sweep();
     expect((await shelf())[0]).toMatchObject({ priceXaf: 7500, priceDropFromXaf: 9000 });
 
-    await http().post('/v1/shelf/price-drops/seen').set('Cookie', aicha.cookie).expect(204);
-    expect((await shelf())[0]).toMatchObject({ priceXaf: 7500, priceDropFromXaf: null });
+    // Another drop, on a copy since sold out: not shown, so not seen when she names it.
+    const soldOut = await copy(shop.id, 'Purple Hibiscus', 6000);
+    await keep(aicha.cookie, soldOut.id);
+    await prisma.listing.update({ where: { id: soldOut.id }, data: { priceXaf: 5000 } });
+    await alerts.sweep(new Date(Date.now() + 8 * DAY_MS));
+    await prisma.listing.update({ where: { id: soldOut.id }, data: { quantity: 0 } });
+
+    const seen = (body: object) => http().post('/v1/shelf/price-drops/seen').set('Cookie', aicha.cookie).send(body);
+    await seen({ listingIds: [listing.id.toUpperCase(), soldOut.id] }).expect(204);
+    expect((await shelf()).find((row) => row.listingId === listing.id)).toMatchObject({ priceXaf: 7500, priceDropFromXaf: null });
     expect((await item(aicha.id, listing.id)).seenPriceXaf).toBe(7500);
-    // Signed out: 401, like every shelf route; a field sent is refused.
-    await http().post('/v1/shelf/price-drops/seen').expect(401);
-    await http().post('/v1/shelf/price-drops/seen?userId=x').set('Cookie', aicha.cookie).expect(400);
+    expect((await item(aicha.id, soldOut.id)).priceDropSeenAt).toBeNull();
+    // Back in stock: its drop shows, as it was never seen.
+    await prisma.listing.update({ where: { id: soldOut.id }, data: { quantity: 1 } });
+    expect((await shelf()).find((row) => row.listingId === soldOut.id)).toMatchObject({ priceDropFromXaf: 6000 });
+    // Signed out: 401, like every shelf route; a field other than the ids, or an id that is not one, is refused.
+    await http().post('/v1/shelf/price-drops/seen').send({ listingIds: [] }).expect(401);
+    await http().post('/v1/shelf/price-drops/seen?userId=x').set('Cookie', aicha.cookie).send({ listingIds: [] }).expect(400);
+    await seen({ listingIds: [], userId: aicha.id }).expect(400);
+    await seen({ listingIds: ['x'] }).expect(400);
+    await seen({}).expect(400);
   });
 
   it('two sweeps at once: one runs, and no reader is told twice', async () => {
@@ -219,12 +296,39 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await prisma.listing.update({ where: { id: dropped.id }, data: { priceXaf: 7000 } });
     await prisma.listing.update({ where: { id: back.id }, data: { quantity: 1 } });
 
-    // Two instances, the same scheduled run: the lock lets one through.
-    const runs = await Promise.all([alerts.run({ minHoldMs: 500 }), alerts.run({ minHoldMs: 500 })]);
-    expect(runs.map((run) => run.status).sort()).toEqual(['ran', 'skipped']);
-    // Even without the lock, the conditional writes tell her once.
+    // Without the lock, two sweeps at once on the same changes: the conditional writes, and the
+    // reader's lock for the week, tell her once of each.
     await Promise.all([alerts.sweep(), alerts.sweep()]);
     await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 1);
+
+    // Two instances, the same scheduled run: the lock lets one through, and nothing is told again.
+    await prisma.listing.update({ where: { id: back.id }, data: { quantity: 0 } });
+    await alerts.sweep();
+    await prisma.listing.update({ where: { id: back.id }, data: { quantity: 1 } });
+    const runs = await Promise.all([alerts.run({ minHoldMs: 500 }), alerts.run({ minHoldMs: 500 })]);
+    expect(runs.map((run) => run.status).sort()).toEqual(['ran', 'skipped']);
+    await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
+    expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(1);
+  });
+
+  it('one reader that fails does not stop the others', async () => {
+    const [broken, aicha] = [await world.reader('broken'), await world.reader('after-broken')];
+    await world.consentedNumber(aicha.id, '+237677110609');
+    const { shop } = await world.sellerShop('broken', 'Page 237', 'YAOUNDE');
+    const listing = await copy(shop.id, 'Americanah', 9000);
+    await keep(broken.cookie, listing.id);
+    await keep(aicha.cookie, listing.id);
+    await prisma.listing.update({ where: { id: listing.id }, data: { priceXaf: 7000 } });
+    const sweeper = alerts as unknown as { reader: (userId: string, ...rest: unknown[]) => Promise<number> };
+    const reader = sweeper.reader.bind(alerts);
+    const spy = vi.spyOn(sweeper, 'reader').mockImplementation((userId, ...rest) => (userId === broken.id ? Promise.reject(new Error('boom')) : reader(userId, ...rest)));
+    try {
+      await alerts.sweep();
+    } finally {
+      spy.mockRestore();
+    }
+    await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
+    expect(await rows(broken.id, 'SHELF_PRICE_DROP')).toHaveLength(0);
   });
 });

@@ -39,7 +39,9 @@ export function isPriceDrop(seenPriceXaf: number, currentPriceXaf: number): bool
 export function shelfChange(baseline: ShelfBaseline, copy: CopyNow | undefined): ShelfChange {
   if (!copy?.announceable) return NOTHING;
   const stock = !baseline.seenInStock && copy.inStock ? 'back' : baseline.seenInStock && !copy.inStock ? 'out' : 'same';
-  const price = copy.inStock && isPriceDrop(baseline.seenPriceXaf, copy.priceXaf) ? 'drop' : 'none';
+  // Back in stock: its message gives the price, so the same copy is not a drop as well (the sweep
+  // lowers its baseline to that price instead).
+  const price = stock !== 'back' && copy.inStock && isPriceDrop(baseline.seenPriceXaf, copy.priceXaf) ? 'drop' : 'none';
   return { price, stock };
 }
 

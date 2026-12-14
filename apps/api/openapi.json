@@ -1469,18 +1469,18 @@
         "operationId": "ShelfController_seeDrops",
         "parameters": [],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoFieldsDto"
+                "$ref": "#/components/schemas/SeeDropsDto"
               }
             }
           }
         },
         "responses": {
           "204": {
-            "description": "The drops shown are seen; the alerts themselves are not changed"
+            "description": "The drops shown are seen (the others stay); the alerts themselves are not changed"
           },
           "400": {
             "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
@@ -9502,6 +9502,23 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "SeeDropsDto": {
+        "type": "object",
+        "properties": {
+          "listingIds": {
+            "maxItems": 500,
+            "description": "The kept copies whose « Prix en baisse » the shelf showed",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "listingIds"
         ]
       },
       "NoFieldsDto": {

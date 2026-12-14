@@ -50,11 +50,15 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
   const heading = useRef<HTMLHeadingElement>(null);
   const empty = useRef<HTMLDivElement>(null);
 
-  // The drops shown on this visit are seen: they are gone at the next one (story 11-06).
-  const hasDrops = initial.some((copy) => copy.priceDropFromXaf !== null);
+  // The drops shown on this visit are seen: they are gone at the next one (story 11-06). Only
+  // those: a drop that comes after this page was read is shown next time.
+  // (`ListingCard` shows a drop on a copy in stock, under its old price.)
+  const shownDrops = initial
+    .flatMap((copy) => (copy.inStock && !copy.withdrawn && copy.priceDropFromXaf !== null && copy.priceDropFromXaf > copy.priceXaf ? [copy.listingId] : []))
+    .join(",");
   useEffect(() => {
-    if (hasDrops) void seeDrops();
-  }, [hasDrops]);
+    if (shownDrops) void seeDrops(shownDrops.split(","));
+  }, [shownDrops]);
 
   useEffect(() => {
     const listed = new Set(initial.map((copy) => copy.listingId));

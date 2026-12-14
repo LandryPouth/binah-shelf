@@ -15,7 +15,7 @@ A reader keeps copies on their shelf because they are not ready to buy yet. When
 
   Existing rows are filled from their listing at migration time.
 - Rules (`shelf`, TDD):
-  - **price drop:** the listing's current price is at least 5 % and at least 200 F under `seenPriceXaf`. At most one `SHELF_PRICE_DROP` message per reader per 7 days, gathering every dropped copy (« Americanah baisse à 7 500 F, et 1 autre »). `seenPriceXaf` then becomes the announced price. A price going up only moves `seenPriceXaf` up, silently;
+  - **price drop:** the listing's current price is at least 5 % and at least 200 F under `seenPriceXaf`. At most one `SHELF_PRICE_DROP` message per reader per 7 days, gathering every dropped copy (« Americanah baisse à 7 500 F, et 1 autre »). `seenPriceXaf` then becomes the announced price. A price going up leaves `seenPriceXaf` where it is (criterion 2: a rise then a fall back near the old price is no deal);
   - **back in stock:** `seenInStock` false and the copy available again (available stock > 0, epic 05's rule) → one `SHELF_BACK_IN_STOCK` per copy, at once, then `seenInStock` true. Going out of stock sets it false silently;
   - a withdrawn or deleted listing is never announced.
 - A sweep every 15 minutes (`@Cron`, job constant next to the shelf). It reads prices and availability through `catalog/public` (`CatalogCopiesService` / `hasStock`), never `listings` or `inventory` internals, and calls `notifications/public` `notify()`. Consent, kinds and opt-out are applied there (11-03).

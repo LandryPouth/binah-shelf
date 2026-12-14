@@ -21,8 +21,12 @@
 ## Human to-do
 
 - [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver les modèles `shelf_price_drop` et `shelf_back_in_stock`, puis renseigner `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` et `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` sur Render. Textes proposés (catégorie Utility, fr ; en à traduire de même) : `shelf_price_drop` « Prix en baisse sur votre étagère : {{1}} passe à {{2}}. Livres en baisse : {{3}}. » ; `shelf_back_in_stock` « {{1}} est de retour en stock chez {{2}} : {{3}}. »
-- [ ] (before: deploy) Appliquer la migration `20261214130000_shelf_alerts` en production avec le déploiement (le remplissage lit chaque exemplaire gardé : rapide, mais à faire hors pointe).
+- [ ] (before: deploy) Appliquer la migration `20261214130000_shelf_alerts` en production avec le déploiement (compatible avec le code en place : aucun ordre imposé entre migration et code ; le remplissage lit chaque exemplaire gardé, rapide, mais à faire hors pointe).
 - [ ] (later) Supprimer la base de test privée `binah29_test` de ce worktree une fois la story fusionnée, et le stash `1106-schema-prisma-format-noise` (bruit de `prisma format`, rien à garder) : `git stash list` puis `git stash drop` sur cette entrée.
+
+## Test Exemption
+
+- `apps/web/__tests__/shelf.test.tsx` (story 06-06's « kept copies, sold-out dimmed, no alerts sentence »): the assertions that the shelf's lead sentence stops at « Les livres que vous gardez de côté. » and mentions no alert are inverted, not weakened. 06-06 left the board's alerts sentence out because the alerts did not exist; this story builds them, so the test now asserts the board's full sentence (see `plan.md` Decisions, « The shelf's lead sentence »).
 
 ## Result
 
@@ -31,7 +35,7 @@
 - Targeted tests run green: rules spec (6), `test/shelf-alerts.e2e-spec.ts` (7), `test/migrations/shelf-alerts.e2e-spec.ts` (2), `test/shelf.e2e-spec.ts` (15), notifications/phone-messages specs, `scripts/lint-deps.test.mjs` (21), web `shelf.test.tsx` + `top-loader.test.tsx` (37); API and web typecheck; `lint:deps`, `api-check`, tokens/messages/native checks.
 - Browser check at 390 and 1440 px left to the dedicated agent.
 - Verify: the first run (`.coding-flow/runs/2026-12-14T09-05-55-736Z-verify.json`) hit the 1200 s limit on `pnpm run test` with no failing test; the limit went to 1800 s (`chore(flow)`, as on develop's chore PR), and the second run passed: typecheck, test (1 123 s), lint, lint:deps (`2026-12-14T09-29-06-112Z-verify.json`). Coverage: evidence only (no lcov emitted).
-- Open risk: `binah-heavy` ran the second verify on the shared `binah2_test`, which now carries this unmerged migration (`seenPriceXaf`/`seenInStock` NOT NULL): another branch's e2e that inserts a `ShelfItem` without them fails there until 11-06 lands or the rollback file is run on that base.
+- Review round 1 fixed: compatible migration (nullable baselines, set silently by the sweep), weekly cap read from the outbox, keyset paging, per-reader failure isolated, back-cheaper is one message, highest unseen struck price, only shown drops marked seen (`{ listingIds }`), render-time checks. Targeted tests green on `binah29_test` (migration replayed through its rollback): rules + notifications unit (27), `test/shelf-alerts.e2e-spec.ts` + `test/migrations/shelf-alerts.e2e-spec.ts` + `test/shelf.e2e-spec.ts` (27), notifications e2e (32), web `shelf.test.tsx` (30); API and web typecheck; `generate:api`.
 
 ### Rollback Notes
 

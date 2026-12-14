@@ -56,11 +56,19 @@ export class ShelfService {
   }
 
   /**
-   * The reader opened their shelf (story 11-06): the « Prix en baisse » badges they saw are gone.
-   * Only the badge: the baselines of the alerts are not touched.
+   * The reader opened their shelf (story 11-06): the « Prix en baisse » badges it showed are gone.
+   * Only those: of `listingIds`, the reader's own copies whose drop the shelf shows now (in stock
+   * under the struck price); a drop not shown (sold out) stays for a later visit. Only the badge:
+   * the baselines of the alerts are not touched.
    */
-  async seeDrops(userId: string, now = new Date()): Promise<void> {
-    await this.prisma.shelfItem.updateMany({ where: { userId, droppedFromXaf: { not: null }, priceDropSeenAt: null }, data: { priceDropSeenAt: now } });
+  async seeDrops(userId: string, listingIds: string[], now = new Date()): Promise<void> {
+    if (listingIds.length === 0) return;
+    const where = { userId, listingId: { in: listingIds }, droppedFromXaf: { not: null }, priceDropSeenAt: null };
+    const rows = await this.prisma.shelfItem.findMany({ where, select: { listingId: true, droppedFromXaf: true, priceDropSeenAt: true } });
+    const byId = new Map(rows.map((row) => [row.listingId, row]));
+    const shown = (await this.catalog.copies(rows.map((row) => row.listingId))).filter((copy) => dropFrom(copy, byId.get(copy.listingId)) !== null);
+    if (shown.length === 0) return;
+    await this.prisma.shelfItem.updateMany({ where: { ...where, listingId: { in: shown.map((copy) => copy.listingId) } }, data: { priceDropSeenAt: now } });
   }
 
   /**

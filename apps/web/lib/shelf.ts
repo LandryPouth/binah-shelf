@@ -69,12 +69,17 @@ export function spineHeight(index: number): number {
 }
 
 /**
- * The reader has seen their shelf (story 11-06): the « Prix en baisse » badges shown go at the next
- * visit (`POST /v1/shelf/price-drops/seen`). Best effort: a failure leaves them for next time.
+ * The reader has seen their shelf (story 11-06): the « Prix en baisse » badges shown, and only
+ * those, go at the next visit (`POST /v1/shelf/price-drops/seen`). Best effort: a failure leaves
+ * them for next time.
  */
-export async function seeDrops(send: typeof fetch = fetch): Promise<void> {
+export async function seeDrops(listingIds: string[], send: typeof fetch = fetch): Promise<void> {
   try {
-    await fetchWithSession("/api/v1/shelf/price-drops/seen", { method: "POST", credentials: "same-origin" }, send);
+    await fetchWithSession(
+      "/api/v1/shelf/price-drops/seen",
+      { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ listingIds }) },
+      send,
+    );
   } catch {
     // The badges stay until a later visit says they were seen.
   }

@@ -2411,6 +2411,10 @@ export interface components {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
             items: components["schemas"]["ShelfItemDto"][];
         };
+        SeeDropsDto: {
+            /** @description The kept copies whose « Prix en baisse » the shelf showed */
+            listingIds: string[];
+        };
         NoFieldsDto: Record<string, never>;
         NotificationPhoneDto: {
             /** @example +237 6•• •• •• 21 */
@@ -5637,13 +5641,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["NoFieldsDto"];
+                "application/json": components["schemas"]["SeeDropsDto"];
             };
         };
         responses: {
-            /** @description The drops shown are seen; the alerts themselves are not changed */
+            /** @description The drops shown are seen (the others stay); the alerts themselves are not changed */
             204: {
                 headers: {
                     [name: string]: unknown;

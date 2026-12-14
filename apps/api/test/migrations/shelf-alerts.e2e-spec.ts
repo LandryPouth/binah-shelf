@@ -6,7 +6,7 @@ import { testDatabaseUrl } from '../test-database-url.js';
 /**
  * Migration 20261214130000_shelf_alerts (story 11-06): the kept copies already there start from
  * their copy as it is (price, and in stock by rule P3 in an approved shop), so nothing that
- * happened before is announced; then its rollback, in one transaction, drops what it added and
+ * happened before is announced, and code from before the story can still keep a copy; then its rollback, in one transaction, drops what it added and
  * forgets the migration, which applies again. On a scratch database of its own, built by
  * replaying every migration before it.
  */
@@ -59,7 +59,7 @@ describe(`migration ${MIGRATION}`, () => {
   }
 
   const baselines = async () =>
-    (await db.query(`SELECT "listingId", "seenPriceXaf", "seenInStock" FROM "ShelfItem" ORDER BY "listingId"`)).rows as { listingId: string; seenPriceXaf: number; seenInStock: boolean }[];
+    (await db.query(`SELECT "listingId", "seenPriceXaf", "seenInStock" FROM "ShelfItem" ORDER BY "listingId"`)).rows as { listingId: string; seenPriceXaf: number | null; seenInStock: boolean | null }[];
   const columns = async () =>
     (await db.query(`SELECT column_name FROM information_schema.columns WHERE table_name = 'ShelfItem' AND column_name IN ('seenPriceXaf', 'seenInStock', 'droppedFromXaf') ORDER BY column_name`)).rows.map(
       (row) => row.column_name,
@@ -102,8 +102,10 @@ describe(`migration ${MIGRATION}`, () => {
       { listingId: WITHDRAWN, seenPriceXaf: 6000, seenInStock: false },
       { listingId: PENDING, seenPriceXaf: 5000, seenInStock: false },
     ]);
-    // Both are required from now on.
-    await expect(db.query(`INSERT INTO "ShelfItem" ("userId", "listingId", "seenInStock") VALUES ('${READER}', '${IN_STOCK}', true)`)).rejects.toThrow(/seenPriceXaf/);
+    // Code from before the story (a deploy window, a revert) still keeps a copy: both stay null, for the sweep to set.
+    await db.query(`DELETE FROM "ShelfItem" WHERE "listingId" = '${HELD}'`);
+    await db.query(`INSERT INTO "ShelfItem" ("userId", "listingId") VALUES ('${READER}', '${HELD}')`);
+    expect((await baselines()).find((row) => row.listingId === HELD)).toEqual({ listingId: HELD, seenPriceXaf: null, seenInStock: null });
   });
 
   it('rolls back in one transaction, and applies again', async () => {
