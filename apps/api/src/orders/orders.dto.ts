@@ -91,6 +91,15 @@ export class OrderDto {
     description: 'The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise',
   })
   contact: OrderContactDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    pattern: '^[0-9]{4}$',
+    example: '0427',
+    description: 'The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route',
+  })
+  handoverCode: string | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
 }
 
 /** `?status=&cursor=` of « Mes commandes » (story 07-05). */

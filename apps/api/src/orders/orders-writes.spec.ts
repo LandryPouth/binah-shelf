@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 /*
  * Epic 07's boundary (approved on 07/12/2026): `Order`, `OrderItem`, `OrderStatusHistory` (and
- * `DeliveryAddress`, story 07-04) are written by `orders` only; `Cart` and `CartItem` by `cart`
+ * `DeliveryAddress`, story 07-04; `HandoverCodeAttempt`, story 09-01) are written by `orders` only; `Cart` and `CartItem` by `cart`
  * only. dependency-cruiser cannot see a Prisma model, so this reads the source of `src/` (as
  * inventory-writes.spec.ts does): each write through the client (`x.order.create(…)`, `update`,
  * `upsert`, `delete`, their `Many`) or in SQL (`INSERT INTO`, `UPDATE`, `DELETE FROM`). A nested
@@ -16,7 +16,7 @@ const WRITE = 'create|createMany|createManyAndReturn|update|updateMany|updateMan
 
 /** The models each module alone writes: their client names and their tables. */
 const OWNERS = [
-  { owner: `orders${sep}`, client: ['order', 'orderItem', 'orderStatusHistory', 'deliveryAddress'], tables: ['Order', 'OrderItem', 'OrderStatusHistory', 'DeliveryAddress'] },
+  { owner: `orders${sep}`, client: ['order', 'orderItem', 'orderStatusHistory', 'deliveryAddress', 'handoverCodeAttempt'], tables: ['Order', 'OrderItem', 'OrderStatusHistory', 'DeliveryAddress', 'HandoverCodeAttempt'] },
   { owner: `cart${sep}`, client: ['cart', 'cartItem'], tables: ['Cart', 'CartItem'] },
 ] as const;
 

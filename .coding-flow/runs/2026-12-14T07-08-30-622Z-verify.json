@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-12-14T07:08:30.622Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code",
+  "provenance": {
+    "capturedAt": "2026-12-14T07:08:28.921Z",
+    "git": {
+      "commit": "9226fda06b49106dc5575625a5c35ffd6a53dbb6",
+      "shortCommit": "9226fda",
+      "branch": "story-09-01-handover-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c0e5c8480a9e8a11d28555c2a7cb85811f7b3735"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-01-handover-code",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "8c364fc810c418cbdac850ead030f3c51bc5d010",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "74299bd5645c9fa4e783434200db43a86fa0f1dc349278beb79911060bc59bd8"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "8040e99bac2d4aae5cc2a30c98f9970b4ea96869",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "Given Aïcha's order `READY_FOR_HANDOVER`, when she opens it, then she sees a 4-digit code; when the order is `ACCEPTED`, or when Page 237 or the owner reads it through any route, then no code is in any answer.",
+      "Given Page 237 types Aïcha's code, when it validates, then the order is `HANDED_OVER` with `handedOverAt`, one `ok` attempt and one `ORDER_HANDED_OVER` line exist, and both pages read « Remise » with the date.",
+      "Given a wrong code, when sent, then 422 with 4 tries left and the order unchanged; given 5 wrong codes in 15 minutes, then the 5th answers 429 `HANDOVER_CODE_LOCKED` and the 6th (even right) answers 429 too, uncounted.",
+      "Given another shop, a reader, or an order not ready, when the route is called, then 404/403/409 and nothing changes.",
+      "Given the right code sent twice (double tap), when both run, then one transition, one journal line, and both answers say handed over.",
+      "Given production without `HANDOVER_CODE_SECRET`, when the API starts, then it refuses to start, naming the variable.",
+      "Given a pickup order and a delivery order, when each is handed over, then the flow is the same and the reader's wording follows the mode (« retrait » / « livraison »).",
+      "Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "8040e99bac2d4aae5cc2a30c98f9970b4ea96869",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 858,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "elf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs 77aa6c7614999729\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: cache hit, replaying logs 13c20e27e9191afe\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:typecheck: cache hit, replaying logs e1721a314881c7e8\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs 8a4db678612861ce\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:build: cache hit, replaying logs b4cf5d8038b9d522\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 3ebeb4474717a8ed\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 043e28119753612b\n@binah/web:typecheck: cache hit, replaying logs 7f49f514a81c0345\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    87ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1200000,
+      "toolError": null,
+      "durationMs": 1200340,
+      "cache": "unknown",
+      "stdoutTail": "mobile) \u001b[2m(8)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m tabs and counts: « Toutes · 25 », « En cours · 23 », « Reçues · 0 », never « Litige »; the eyebrow counts since the first month\u001b[33m 454\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m scrolled to the end, the second page loads and is added; another tab loads its own first page\u001b[33m 394\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/sell.test.tsx \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1458\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /sell \u001b[2m(3)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 10 % and the example follow the constant\u001b[33m 997\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m links to onboarding and from the home\u001b[33m 377\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/cart-one-shop.test.tsx \u001b[2m(\u001b[22m\u001b[2m19 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1944\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the conflict drawer (story 07-02, board Panier-conflit-mobile) \u001b[2m(2)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m conflict: finish, replace, keep on shelf\u001b[33m 396\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/confirm-banner.test.tsx \u001b[2m(\u001b[22m\u001b[2m9 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1360\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the « Confirmez votre adresse email » reminder \u001b[2m(5)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m shows while the address is unconfirmed, and is gone once it is\u001b[33m 438\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/seo-noindex.test.ts \u001b[2m(\u001b[22m\u001b[2m11 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1302\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m noindex on private pages (story 14-06) \u001b[2m(11)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m /fr/account: <meta name=\"robots\" content=\"noindex, nofollow\"> ((reader)/account/layout.tsx)\u001b[33m 922\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/admin-translation.test.tsx \u001b[2m(\u001b[22m\u001b[2m12 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1062\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/search-page.test.tsx \u001b[2m(\u001b[22m\u001b[2m9 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1324\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /search \u001b[2m(9)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m cards link to the book, one per book, with its shops and lowest price (story 04-10)\u001b[33m 515\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/stock-shelf.test.tsx \u001b[2m(\u001b[22m\u001b[2m7 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1068\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m « Mes livres »: the totals and the shelf view (story 05-05) \u001b[2m(7)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the eyebrow reads the summary's totals above the title; no « Scanner »\u001b[33m 362\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 40 books: the shelf scrolls sideways in its own area, the page does not\u001b[33m 319\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/stock-alerts.test.tsx \u001b[2m(\u001b[22m\u001b[2m7 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1155\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m « Stock bas », « Épuisés », « Réservés » on « Mes livres » (story 05-04) \u001b[2m(3)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m chips filter and match the summary\u001b[33m 381\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m « Alerte stock bas à » in « Corriger un stock » (story 05-04) \u001b[2m(3)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m saved on its own: no movement, the page reads the book again\u001b[33m 365\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/no-hardcoded-text.test.ts \u001b[2m(\u001b[22m\u001b[2m11 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1308\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m no hard-coded French in a component (story 12-07) \u001b[2m(11)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m app/, components/, lib/ and packages/ui write no French and no locale of their own\u001b[33m 1202\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/shelf.test.tsx \u001b[2m(\u001b[22m\u001b[2m29 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1529\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/account-emails.test.tsx \u001b[2m(\u001b[22m\u001b[2m16 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1170\u001b[2mms\u001b[22m\u001b[39m\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m in the band: the count, the order, and the filters in force, each removed by its ✕\u001b[33m 395\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/web:test: \u001b[22m\u001b[39m<StockToday> is an async Client Component. Only Server Components can be async at the moment. This error is often caused by accidentally adding `'use client'` to a module that was originally written for the server.",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/storefront.test.tsx\u001b[2m > \u001b[22m\u001b[2m/seller « Ma vitrine » (stories 03-07, 04-11)\u001b[2m > \u001b[22m\u001b[2ma 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 12284,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:533:50]\n@binah/web:lint:  532 |       const original = window.matchMedia;\n@binah/web:lint:  533 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  534 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'send.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:170:30]\n@binah/web:lint:  169 |     );\n@binah/web:lint:  170 |     expect(JSON.parse(String(send.mock.calls[0]![1]!.body))).toMatchObject({ otherTitle: { title: \"The Little Prince\", language: \"en\" } });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  171 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'edit.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:175:30]\n@binah/web:lint:  174 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], edit, null, false, null);\n@binah/web:lint:  175 |     expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty(\"otherTitle\", null);\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  176 |     const keep = vi.fn<typeof fetch>(async () => json({}, 200));\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'keep.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:178:30]\n@binah/web:lint:  177 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], keep);\n@binah/web:lint:  178 |     expect(JSON.parse(String(keep.mock.calls[0]![1]!.body))).not.toHaveProperty(\"otherTitle\");\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  179 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint: Found 13 warnings and 0 errors.\n@binah/web:lint: Finished in 4.2s on 377 files with 171 rules using 8 threads.\n@binah/e2e-tests:lint: cache hit, replaying logs 86264026903a9637\n@binah/e2e-tests:lint: \n@binah/e2e-tests:lint: > @binah/e2e-tests@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:lint: > oxlint --type-aware fixtures tests\n@binah/e2e-tests:lint: \n@binah/e2e-tests:lint: Found 0 warnings and 0 errors.\n@binah/e2e-tests:lint: Finished in 297ms on 13 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    82ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7511,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1439 modules, 5761 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

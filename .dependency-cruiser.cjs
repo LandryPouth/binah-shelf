@@ -311,12 +311,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

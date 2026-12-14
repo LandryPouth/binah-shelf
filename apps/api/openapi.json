@@ -3777,6 +3777,116 @@
         ]
       }
     },
+    "/v1/seller/orders/{ref}/handover": {
+      "post": {
+        "operationId": "SellerOrdersController_handover",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Valider la remise »: HANDED_OVER (or already was, with the same code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/orders/{ref}/accept": {
       "post": {
         "operationId": "SellerOrdersController_accept",
@@ -11595,7 +11705,8 @@
           "CANCELLED",
           "PAID",
           "ACCEPTED",
-          "READY_FOR_HANDOVER"
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
         ]
       },
       "HandoverMode": {
@@ -12242,6 +12353,19 @@
                 "$ref": "#/components/schemas/OrderContactDto"
               }
             ]
+          },
+          "handoverCode": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9]{4}$",
+            "example": "0427",
+            "description": "The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
           }
         },
         "required": [
@@ -12257,7 +12381,9 @@
           "createdAt",
           "handover",
           "history",
-          "contact"
+          "contact",
+          "handoverCode",
+          "handedOverAt"
         ]
       },
       "RestoredLineDto": {
@@ -12325,7 +12451,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID (« À accepter ») or ACCEPTED (« À préparer »)",
+            "description": "PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine »)",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -12406,6 +12532,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the shop accepted it; null while « À accepter »"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
           }
         },
         "required": [
@@ -12421,7 +12553,8 @@
           "delay",
           "pickupWindow",
           "acceptBy",
-          "acceptedAt"
+          "acceptedAt",
+          "handedOverAt"
         ]
       },
       "SellerOrderCountsDto": {
@@ -12438,11 +12571,25 @@
             "example": 2,
             "minimum": 0,
             "description": "« À préparer »: accepted, not yet ready"
+          },
+          "toHandOver": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0,
+            "description": "« À remettre » (story 09-01): ready, waiting for the reader’s code"
+          },
+          "handedOver": {
+            "type": "integer",
+            "example": 3,
+            "minimum": 0,
+            "description": "« Remis cette semaine » (story 09-01): handed over in the last 7 days"
           }
         },
         "required": [
           "toAccept",
-          "toPrepare"
+          "toPrepare",
+          "toHandOver",
+          "handedOver"
         ]
       },
       "SellerOrdersDto": {
@@ -12457,6 +12604,20 @@
           },
           "toPrepare": {
             "description": "ACCEPTED, the earliest accepted first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "toHandOver": {
+            "description": "READY_FOR_HANDOVER (story 09-01), the earliest ready first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "handedOver": {
+            "description": "HANDED_OVER in the last 7 days (story 09-01), the latest first",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SellerOrderRowDto"
@@ -12479,6 +12640,8 @@
         "required": [
           "toAccept",
           "toPrepare",
+          "toHandOver",
+          "handedOver",
           "counts",
           "acceptHours"
         ]
@@ -12645,7 +12808,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID, ACCEPTED or READY_FOR_HANDOVER",
+            "description": "PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -12722,6 +12885,12 @@
             "nullable": true,
             "description": "When « Colis prêt » was tapped"
           },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -12749,6 +12918,7 @@
           "acceptBy",
           "acceptedAt",
           "readyAt",
+          "handedOverAt",
           "items",
           "buyer",
           "money"
@@ -12765,6 +12935,20 @@
         },
         "required": [
           "picked"
+        ]
+      },
+      "HandOverDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "0427",
+            "pattern": "^[0-9]{4}$",
+            "description": "The reader’s handover code, exactly four digits"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "StockReason": {
@@ -16281,6 +16465,7 @@
           "shops",
           "callbacks",
           "moderation",
+          "orders",
           "settings"
         ]
       },
@@ -16318,6 +16503,7 @@
               "shop",
               "account",
               "edition",
+              "order",
               "setting",
               "other"
             ]

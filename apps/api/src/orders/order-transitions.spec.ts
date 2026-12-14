@@ -13,10 +13,10 @@ describe('the order status machine of epic 07 (story 07-01)', () => {
   it('allows exactly the moves of the epic', () => {
     const allowed = Object.values(OrderStatus).flatMap((from) => Object.values(OrderStatus).filter((to) => canMove(from, to)).map((to) => `${from}→${to}`));
     expect(allowed.sort()).toEqual(
-      ['PENDING_PAYMENT→PAYMENT_EXPIRED', 'PENDING_PAYMENT→CANCELLED', 'PENDING_PAYMENT→PAID', 'PAID→ACCEPTED', 'ACCEPTED→READY_FOR_HANDOVER'].sort(),
+      ['PENDING_PAYMENT→PAYMENT_EXPIRED', 'PENDING_PAYMENT→CANCELLED', 'PENDING_PAYMENT→PAID', 'PAID→ACCEPTED', 'ACCEPTED→READY_FOR_HANDOVER', 'READY_FOR_HANDOVER→HANDED_OVER'].sort(),
     );
-    // The ends of this epic move nowhere (epic 09 adds the later steps).
-    for (const end of ['PAYMENT_EXPIRED', 'CANCELLED', 'READY_FOR_HANDOVER'] as const) expect(ORDER_TRANSITIONS[end]).toEqual([]);
+    // The ends move nowhere (story 09-01: the handover is the last step; disputes come later in epic 09).
+    for (const end of ['PAYMENT_EXPIRED', 'CANCELLED', 'HANDED_OVER'] as const) expect(ORDER_TRANSITIONS[end]).toEqual([]);
   });
 
   /** A transaction that records the calls and answers `count` for the conditional update. */

@@ -461,6 +461,10 @@ model User {
   deliveryAddresses       DeliveryAddress[]
   /// The status changes this account made (story 07-01: a cancel, an acceptance).
   orderStatusChanges      OrderStatusHistory[]
+  /// The orders this account handed over, as a shop's owner (story 09-01).
+  ordersHandedOver        Order[]                  @relation("OrderHandedOverBy")
+  /// The handover codes this account typed (story 09-01), right or wrong.
+  handoverCodeAttempts    HandoverCodeAttempt[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements          StockMovement[]
   /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
@@ -880,6 +884,8 @@ enum OrderStatus {
   PAID
   ACCEPTED
   READY_FOR_HANDOVER
+  /// The shop checked the reader's 4-digit code (story 09-01): the books are in the reader's hands.
+  HANDED_OVER
 }
 
 /// How the buyer gets the books (dossier §8.1). Story 07-01 creates CUSTOMER_PICKUP only; 07-04 adds the choice.
@@ -954,8 +960,17 @@ model Order {
   commissionRateBps      Int?
   /// « Colis prêt » (story 07-07): when the shop had every book in hand (ACCEPTED → READY_FOR_HANDOVER).
   readyAt                DateTime?
+  /// The handover (story 09-01): when the shop checked the reader's code (READY_FOR_HANDOVER →
+  /// HANDED_OVER), and which account of the shop did. No CHECK ties them to the status (like readyAt).
+  handedOverAt           DateTime?
+  handedOverBy           String?              @db.Uuid
+  handedOverByUser       User?                @relation("OrderHandedOverBy", fields: [handedOverBy], references: [id], onDelete: SetNull)
+  /// The handover code's generation (story 09-01): the code is HMAC(HANDOVER_CODE_SECRET, id:generation),
+  /// never stored. 1 for every order; a later story may issue a new code by raising it.
+  handoverCodeGeneration Int                  @default(1)
   items                  OrderItem[]
   history                OrderStatusHistory[]
+  handoverCodeAttempts   HandoverCodeAttempt[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
@@ -1005,6 +1020,22 @@ model OrderStatusHistory {
   actor   User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, at])
+}
+
+/// One code typed by the shop at handover (story 09-01), right (`ok`) or wrong. The lock reads the
+/// wrong ones of the last 15 minutes: 5 of them hold the order's handover until the oldest is 15 min old.
+/// Never holds the code itself.
+model HandoverCodeAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The shop's account that typed it; null once that account is gone.
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 /// A reader's saved delivery address (story 07-04), owned by `orders`: saved by the order that

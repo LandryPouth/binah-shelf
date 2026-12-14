@@ -1,4 +1,4 @@
-import { changesOf, cursorOf, readCursor } from './journal.presenter.js';
+import { changesOf, cursorOf, presentLine, readCursor } from './journal.presenter.js';
 
 describe('journal presenter (story 10-02)', () => {
   it('lists each field with both sides, leaves internal ids out, masks a number anywhere', () => {
@@ -27,5 +27,17 @@ describe('journal presenter (story 10-02)', () => {
     expect(readCursor(Buffer.from('2026-12-13T10:00:00.123Z|nope').toString('base64url'))).toBeNull();
     expect(readCursor(Buffer.from(`yesterday|${line.id}`).toString('base64url'))).toBeNull();
     expect(readCursor(Buffer.from(`2026-12-13T10:00:00.123Z|${line.id}|x`).toString('base64url'))).toBeNull();
+  });
+  it('names an order by its ref, and leaves the ref out of the changes (story 09-01, review round 2)', () => {
+    const names = { viewerId: 'v', systemId: 's', accounts: new Map(), shops: new Map() };
+    const line = {
+      id: 'l', actorId: 'a', action: 'ORDER_HANDED_OVER', subjectType: 'Order', subjectId: 'o', reason: null, createdAt: new Date('2026-12-14T09:00:00Z'),
+      before: { status: 'READY_FOR_HANDOVER' },
+      after: { status: 'HANDED_OVER', handedOverAt: '2026-12-14T09:00:00.000Z', orderRef: 'BNH-1412-0007' },
+    };
+    const shown = presentLine(line, names);
+    expect(shown.subject).toEqual({ type: 'order', id: 'o', name: 'BNH-1412-0007', openable: false });
+    expect(shown.changes.map((change) => change.field)).toEqual(['status', 'handedOverAt']);
+    expect(presentLine({ ...line, after: { status: 'HANDED_OVER' } }, names).subject.name).toBeNull();
   });
 });
