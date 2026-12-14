@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setViewport } from "@binah/ui/test/viewport";
 import type { AccountDevice, AccountProfile } from "@/components/account/my-account/types";
+import type { MyNotifications } from "@/lib/notifications-client";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 import enMessages from "../messages/en.json";
@@ -44,8 +45,16 @@ const DEVICES: AccountDevice[] = [
   { id: "s-other", device: null, lastUsed: "il y a 2 semaines", current: false },
 ];
 
+/** « Ce qu'on vous envoie » (story 11-03): a yes for the verified number, every kind on. */
+const NOTIFICATIONS: MyNotifications = {
+  phone: { phoneMasked: "+237 6•• •• •• 12", verifiedAt: "2026-12-01T10:00:00.000Z" },
+  consent: { phoneMasked: "+237 6•• •• •• 12", consentedAt: "2026-12-01T10:01:00.000Z", current: true },
+  optedOut: false,
+  kinds: (["ORDER_TRACKING", "SHELF_PRICE_DROP", "SHELF_BACK_IN_STOCK", "REQUEST_ANSWERED"] as const).map((kind) => ({ kind, enabled: true })),
+};
+
 const show = (profile: Partial<AccountProfile> = {}, devices: AccountDevice[] | null = DEVICES) =>
-  renderWithIntl(<AccountView profile={{ ...PROFILE, ...profile }} devices={devices} sellLabel={messages.onboarding.entry} />);
+  renderWithIntl(<AccountView profile={{ ...PROFILE, ...profile }} devices={devices} sellLabel={messages.onboarding.entry} notifications={NOTIFICATIONS} />);
 const desktop = () => within(document.querySelector<HTMLElement>('[data-slot="account-desktop"]')!);
 const mobile = () => within(document.querySelector<HTMLElement>('[data-slot="account-mobile"]')!);
 
@@ -77,10 +86,11 @@ describe("/account", () => {
     expect(desktop().getByRole("link", { name: "Mes commandes ↗" })).toHaveAttribute("href", "/orders");
   });
 
-  it("shows the three « à venir » sections in their place, each a full state under a section heading like the others", () => {
+  it("shows the two « à venir » sections in their place, each a full state under a section heading like the others", () => {
     show();
     const profileHeading = desktop().getByRole("heading", { level: 2, name: "Profil" });
-    for (const title of ["Adresses de livraison", "Numéros Mobile Money", "Ce qu’on vous envoie"]) {
+    // « Ce qu'on vous envoie » is no longer « à venir » (story 11-03): its own test, account-notifications.
+    for (const title of ["Adresses de livraison", "Numéros Mobile Money"]) {
       const heading = desktop().getByRole("heading", { level: 2, name: title });
       const state = heading.closest("section")!;
       // The heading comes first and has the size of the real sections' (board: every `.grp h2`).
@@ -382,7 +392,7 @@ describe("/account", () => {
   it("on /en the word is « DELETE »: « SUPPRIMER » is refused on the page, « DELETE » is sent (story 12-08)", async () => {
     render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
-        <AccountView profile={PROFILE} devices={DEVICES} sellLabel={enMessages.onboarding.entry} />
+        <AccountView profile={PROFILE} devices={DEVICES} sellLabel={enMessages.onboarding.entry} notifications={NOTIFICATIONS} />
       </NextIntlClientProvider>,
     );
     fireEvent.click(desktop().getByRole("button", { name: "Delete" }));

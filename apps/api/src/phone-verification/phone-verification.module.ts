@@ -8,6 +8,7 @@ import { PhoneVerificationService } from './phone-verification.service.js';
 import { PhoneVerifications } from './phone-verifications.js';
 import { MetaWebhookHandlers, MetaWebhookModule } from '../meta-webhook/public/index.js';
 import { codeStatusOwner, DEV_CODE_ID_PREFIX } from './code-status-owner.js';
+import { PhoneVerifiedHooksModule } from './phone-verified-hooks.js';
 
 /**
  * The account's phone verification by a WhatsApp code (story 03-02). Whether the code arrived
@@ -16,7 +17,7 @@ import { codeStatusOwner, DEV_CODE_ID_PREFIX } from './code-status-owner.js';
  * `PhoneVerifications` (phone-verification/public) only; the sender stays inside.
  */
 @Module({
-  imports: [AuditModule, PhoneMessagesModule, AccountDeletionHooksModule, MetaWebhookModule],
+  imports: [AuditModule, PhoneMessagesModule, AccountDeletionHooksModule, MetaWebhookModule, PhoneVerifiedHooksModule],
   controllers: [PhoneVerificationController],
   providers: [
     PhoneVerificationService,

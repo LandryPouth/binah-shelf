@@ -253,10 +253,11 @@ module.exports = {
       comment: 'Epic 03 : un code n\'est envoyé que par le parcours de vérification ; common/phone-messages ne dépend d\'aucun domaine. Epic 11 (story 11-01) : notifications l\'importe aussi, pour le port WhatsAppMessageSender.',
       severity: 'error',
       // Its own e2e (test/phone-verification/) swaps the sender for the dev one with a captured terminal;
-      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
+      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp;
+      // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.

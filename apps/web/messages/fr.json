@@ -868,13 +868,6 @@
         "hint": "À venir, avec le paiement",
         "description": "Orange Money et MTN Mobile Money, toujours validés sur votre téléphone. Binah Shelf n’enregistre jamais votre code secret.",
         "arrives": "Ils arrivent avec le paiement."
-      },
-      "notifications": {
-        "title": "Ce qu’on vous envoie",
-        "tap": "Ce qu’on vous envoie",
-        "hint": "À venir, avec les alertes",
-        "description": "Suivi de commande par SMS, prix en baisse sur votre étagère, livres de retour en stock.",
-        "arrives": "Elles arrivent avec les alertes."
       }
     },
     "errors": {
@@ -1409,7 +1402,9 @@
       "lead": "Le numéro où l’équipe et vos clients vous joignent, jamais affiché publiquement. On y envoie un code à 6 chiffres sur WhatsApp.",
       "label": "Numéro (+237)",
       "send": "Recevoir le code sur WhatsApp",
-      "emailFirst": "Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp."
+      "emailFirst": "Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.",
+      "readerEyebrow": "Votre numéro",
+      "readerLead": "Le numéro où Binah Shelf vous écrit sur WhatsApp, jamais affiché. On y envoie un code à 6 chiffres."
     },
     "code": {
       "eyebrow": "Vérifier votre numéro",
@@ -2518,7 +2513,8 @@
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
     "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
-    "IDEA_NOT_FOUND": "Cette idée est introuvable."
+    "IDEA_NOT_FOUND": "Cette idée est introuvable.",
+    "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -2714,6 +2710,11 @@
       "published": "Demande publiée. Les boutiques de {city} la voient.",
       "tooShort": "Écrivez au moins {min} caractères.",
       "tooLong": "{max} caractères au plus.",
+      "whatsapp": "Me prévenir sur WhatsApp au <number></number>",
+      "whatsappConfirm": "Confirmer mon numéro",
+      "whatsappConfirmHint": "pour être prévenu sur WhatsApp quand un libraire a le livre.",
+      "whatsappStopped": "Vous avez répondu STOP sur WhatsApp : rien ne part.",
+      "whatsappSettings": "Ce qu’on vous envoie",
       "open": "Demander un livre",
       "author": "Auteur",
       "authorHint": "(si vous le connaissez)",
@@ -3035,6 +3036,75 @@
       "label": "Idées",
       "title": "Pas encore d’idée.",
       "description": "Les idées envoyées depuis la page Aide arrivent ici."
+    }
+  },
+  "notificationPrefs": {
+    "title": "Ce qu’on vous envoie",
+    "summary": "{count, plural, =0 {Aucune alerte active} one {# alerte active sur {total}} other {# alertes actives sur {total}}}",
+    "summaryNoNumber": "Confirmez votre numéro WhatsApp",
+    "summaryStopped": "Arrêtées : vous avez répondu STOP",
+    "number": "Numéro WhatsApp",
+    "change": "Changer",
+    "changeLabel": "Changer le numéro WhatsApp",
+    "confirmNumber": "Confirmer mon numéro",
+    "noNumber": "Aucun numéro confirmé. Tout part sur WhatsApp.",
+    "cancel": "Annuler",
+    "consent": {
+      "ask": "Recevoir ces messages sur WhatsApp au <number></number> ?",
+      "changed": "Nouveau numéro : redites oui pour recevoir ces messages au <number></number>.",
+      "hint": "Le dernier numéro confirmé sur Binah Shelf, y compris pour une boutique. Vous choisissez ensuite, ligne par ligne. Rien ne part sans votre accord.",
+      "accept": "Oui, sur WhatsApp",
+      "accepted": "C’est noté : ces messages arrivent sur WhatsApp."
+    },
+    "stop": {
+      "title": "Vous avez répondu STOP sur WhatsApp",
+      "hint": "Plus rien ne part vers ce numéro.",
+      "reactivate": "Réactiver",
+      "dialogTitle": "Réactiver les messages",
+      "dialogBody": "Envoyez START à Binah Shelf sur WhatsApp, depuis le <number></number>. C’est le seul moyen : vous vous êtes désabonné sur WhatsApp, et seul WhatsApp peut vous réabonner.",
+      "ok": "Compris"
+    },
+    "withdraw": {
+      "action": "Ne plus rien recevoir",
+      "title": "Ne plus rien recevoir ?",
+      "description": "Plus aucun message WhatsApp de Binah Shelf. Vous pourrez redire oui ici.",
+      "keep": "Garder",
+      "done": "Plus aucun message ne vous sera envoyé."
+    },
+    "kinds": {
+      "ORDER_TRACKING": {
+        "title": "Suivi de commande sur WhatsApp",
+        "hint": "Acceptée, en route, code prêt"
+      },
+      "SHELF_PRICE_DROP": {
+        "title": "Prix en baisse sur mon étagère",
+        "hint": "Une fois par semaine au maximum"
+      },
+      "SHELF_BACK_IN_STOCK": {
+        "title": "Livre de retour en stock",
+        "hint": "Dès qu’un libraire le remet en rayon"
+      },
+      "REQUEST_ANSWERED": {
+        "title": "Réponses à mes demandes",
+        "hint": "Quand un libraire a le livre que vous cherchez"
+      }
+    },
+    "later": {
+      "follow": {
+        "title": "Nouveautés de mes libraires",
+        "hint": "Phase 2 · quand vous suivez une boutique"
+      },
+      "events": {
+        "title": "Rencontres et dédicaces près de chez moi",
+        "hint": "Phase 2 · Yaoundé"
+      }
+    },
+    "errors": {
+      "failed": "Le changement n’a pas été enregistré. Réessayez.",
+      "notVerified": "Confirmez d’abord votre numéro : le code part sur WhatsApp.",
+      "changed": "Votre numéro a changé entre-temps : voici celui à accepter.",
+      "load": "Vos préférences n’ont pas pu être lues. Rechargez la page.",
+      "retry": "Réessayer"
     }
   },
   "journal": {

@@ -1591,6 +1591,189 @@
         ]
       }
     },
+    "/v1/me/notifications": {
+      "get": {
+        "operationId": "NotificationPreferencesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "NotificationPreferencesController_set",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNotificationKindDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/me/notifications/consent": {
+      "post": {
+        "operationId": "NotificationPreferencesController_consent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveNotificationConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yes said for the verified number: the four kinds are on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      },
+      "delete": {
+        "operationId": "NotificationPreferencesController_withdraw",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Nothing is sent any more"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/v1/requests": {
       "get": {
         "operationId": "ReaderRequestsController_list",
@@ -9273,6 +9456,145 @@
       "NoFieldsDto": {
         "type": "object",
         "properties": {}
+      },
+      "NotificationPhoneDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "verifiedAt"
+        ]
+      },
+      "NotificationConsentDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "consentedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "false when the reader verified another number since: nothing is sent until a new yes"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "consentedAt",
+          "current"
+        ]
+      },
+      "NotificationPreferenceKind": {
+        "type": "string",
+        "enum": [
+          "ORDER_TRACKING",
+          "SHELF_PRICE_DROP",
+          "SHELF_BACK_IN_STOCK",
+          "REQUEST_ANSWERED"
+        ]
+      },
+      "NotificationKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPreferenceKind"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "No switch saved yet reads as off"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "MyNotificationsDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "nullable": true,
+            "description": "null: no number verified within 30 days (or another account took it since)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPhoneDto"
+              }
+            ]
+          },
+          "consent": {
+            "nullable": true,
+            "description": "null: the reader never said yes, or stopped everything",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationConsentDto"
+              }
+            ]
+          },
+          "optedOut": {
+            "type": "boolean",
+            "description": "The number answered « STOP » on WhatsApp: nothing is sent until the reader sends « START »"
+          },
+          "kinds": {
+            "description": "The four kinds, always in the same order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindDto"
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "consent",
+          "optedOut",
+          "kinds"
+        ]
+      },
+      "SetNotificationKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPreferenceKind"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "GiveNotificationConsentDto": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The shown number’s verifiedAt; the page always sends it"
+          }
+        }
       },
       "BookRequestStatus": {
         "type": "string",

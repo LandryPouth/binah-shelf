@@ -428,6 +428,10 @@ model User {
   /// Their request covers (story 11-04).
   photoUploads         PhotoUpload[]
   notifications        Notification[]
+  /// What the reader lets Binah send them, kind by kind (story 11-03).
+  notificationPreferences NotificationPreference[]
+  /// The number the reader said yes for (story 11-03); none: nothing is sent.
+  notificationConsent  NotificationConsent?
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
   cart                 Cart?
   /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
@@ -1246,6 +1250,10 @@ enum NotificationSkipReason {
   TOO_MANY_ATTEMPTS
   /// The reader's number answered « STOP » (story 11-02): nothing is sent to it until « START ».
   OPTED_OUT
+  /// The reader never said yes for the number messages would go to (story 11-03), or no longer does.
+  NO_CONSENT
+  /// The reader turned this kind of message off (story 11-03).
+  KIND_OFF
 }
 
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
@@ -1277,6 +1285,44 @@ model Notification {
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/**
+ * What a reader may turn on or off in « Ce qu'on vous envoie » (story 11-03). A message kind obeys
+ * one of these (`PREFERENCE_KIND_OF` in `notifications`): ORDER_TRACKING is stored for epic 09.
+ */
+enum NotificationPreferenceKind {
+  ORDER_TRACKING
+  SHELF_PRICE_DROP
+  SHELF_BACK_IN_STOCK
+  REQUEST_ANSWERED
+}
+
+/** One switch of « Ce qu'on vous envoie » (story 11-03). No row: off. Written by `notifications` only. */
+model NotificationPreference {
+  userId    String                     @db.Uuid
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      NotificationPreferenceKind
+  enabled   Boolean
+  updatedAt DateTime                   @updatedAt
+
+  @@id([userId, kind])
+}
+
+/**
+ * When, and for which number, the reader said yes to WhatsApp messages (story 11-03): consent
+ * belongs to the number's holder at that time, so a new number needs a new yes. Written by
+ * `notifications` only.
+ */
+model NotificationConsent {
+  userId      String   @id @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// E.164, Cameroon (CHECK NotificationConsent_phone_e164).
+  phoneE164   String
+  consentedAt DateTime
+
+  /// Each verification ends the other accounts' yes for its number (`supersede`, review 11-03 round 2).
+  @@index([phoneE164])
 }
 
 /// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two
