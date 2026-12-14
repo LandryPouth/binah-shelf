@@ -64,3 +64,12 @@ Risks for the reviewer: the order page's history list is replaced by the timelin
 ### Rollback Notes
 
 - Revert the commits, then run `prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql` (deletes the three kinds' Notification rows and the migration row; Postgres keeps the enum values, which are harmless).
+
+## Review findings
+
+### Round 1 — PASS (security/spec) — 0 P1
+- [ ] P2 apps/api/src/common/phone-messages/meta-constants.ts:29-34 — proposed template texts have fewer placeholders than the parameters sent (shop, ref, link, + ready words) — fix: numbered placeholders {{1}}…{{3}}/{{4}} including the link (as 11-06), or link as URL button; settle before submitting to Meta
+- [ ] P2 story.md Human to-do — the 3 new env vars (WHATSAPP_TEMPLATE_ORDER_ACCEPTED/_READY/_HANDED_OVER) are not named; half-configured templates stop the API at boot (phone-messages.module.ts:56-64) — fix: name them in the to-do, set together with epic 11's; add commented entries (all 7) to apps/api/.env.example
+- [ ] P3 apps/web/__tests__/order-timeline-fixture.ts — fixture re-implements orderTimeline — fix: comment pointing to order-timeline.spec.ts as the rule's source of truth
+- [ ] P3 apps/web/components/orders/order-timeline.tsx — done-without-time vs upcoming differ only by colour/weight for screen readers — fix: visually hidden state word (i18n fr/en) + test
+- [ ] P3 meta-constants.ts order_handed_over text — « Dites-le dans l'application » points to disputes (09-04) not landed — fix: reword without promising the dispute flow
