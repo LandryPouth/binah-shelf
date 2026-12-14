@@ -1672,7 +1672,7 @@
     },
     "removed": {
       "label": "Removed by Binah Shelf",
-      "title": "Binah Shelf took this book off sale.",
+      "title": "Binah Shelf took “{title}” off sale.",
       "reason": "Reason: {reason}",
       "since": "Removed on {date}",
       "after": "It no longer shows on Binah Shelf and can no longer be changed. Orders already paid are still to be prepared. To find out more or to have it put back on sale, contact us.",

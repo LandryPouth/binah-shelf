@@ -9,10 +9,10 @@ import { routes } from "@/lib/navigation";
 
 /**
  * A copy the owner removed (story 10-04), opened from « Mes livres »: « Retiré par Binah Shelf »,
- * when, the owner's reason as he typed it (never translated), and « Nous contacter » to the help
+ * the book's title (a seller may have several copies removed: review 10-04 round 1, browser pass), when, the owner's reason as he typed it (never translated), and « Nous contacter » to the help
  * page's contacts. No form: every write on it answers 409 LISTING_REMOVED.
  */
-export function RemovedState({ removal }: { removal: ListingRemoval | null }) {
+export function RemovedState({ title, removal }: { title: string; removal: ListingRemoval | null }) {
   const t = useTranslations("myBooks.removed");
   const format = useFormat();
   return (
@@ -20,7 +20,7 @@ export function RemovedState({ removal }: { removal: ListingRemoval | null }) {
       linkAs={Link}
       level={1}
       label={t("label")}
-      title={t("title")}
+      title={t("title", { title })}
       description={
         <>
           {removal ? (

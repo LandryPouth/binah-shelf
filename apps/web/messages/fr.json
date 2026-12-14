@@ -1893,7 +1893,7 @@
     },
     "removed": {
       "label": "Retiré par Binah Shelf",
-      "title": "Binah Shelf a retiré ce livre de la vente.",
+      "title": "Binah Shelf a retiré « {title} » de la vente.",
       "reason": "Raison : {reason}",
       "since": "Retiré le {date}",
       "after": "Il n’apparaît plus sur Binah Shelf et ne peut plus être modifié. Les commandes déjà payées restent à préparer. Pour en savoir plus ou le faire remettre en ligne, contactez-nous.",

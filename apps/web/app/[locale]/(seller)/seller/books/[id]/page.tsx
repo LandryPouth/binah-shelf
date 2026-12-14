@@ -56,7 +56,7 @@ export default async function EditBookPage({ params }: { params: Promise<{ id: s
   if (read.listing.state === "REMOVED")
     return (
       <ClientMessages segment="listingForm">
-        <RemovedState removal={read.listing.removal} />
+        <RemovedState title={read.listing.book.title} removal={read.listing.removal} />
       </ClientMessages>
     );
   const [mine, photosAvailable] = await Promise.all([getListingShop(api), getPhotosAvailable(api)]);

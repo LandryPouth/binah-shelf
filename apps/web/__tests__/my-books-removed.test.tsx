@@ -53,8 +53,9 @@ describe("a copy removed by Binah Shelf (story 10-04)", () => {
     expect(chipsOf([REMOVED], "tout").find((chip) => chip.filter === "retires")?.count).toBe(1);
     expect(actionsOf(REMOVED)).toEqual({ withdraw: false, publish: null, remove: null });
 
-    renderWithIntl(<RemovedState removal={REMOVAL} />);
-    expect(screen.getByRole("heading", { name: "Binah Shelf a retiré ce livre de la vente." })).toBeInTheDocument();
+    renderWithIntl(<RemovedState title="Ville cruelle" removal={REMOVAL} />);
+    // The page names the book: a seller may have several copies removed (browser pass, review round 1).
+    expect(screen.getByRole("heading", { name: "Binah Shelf a retiré « Ville cruelle » de la vente." })).toBeInTheDocument();
     expect(screen.getByText("Raison : photos d’un autre exemplaire")).toBeInTheDocument();
     expect(screen.getByText("Retiré le 14 déc.", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", "/help#contact");

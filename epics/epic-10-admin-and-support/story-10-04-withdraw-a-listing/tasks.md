@@ -19,12 +19,11 @@
 ## Validation
 
 - [x] Commands of `plan.md` green, via `heavy`
-- [ ] `cdt` at 390 px and 1440 px with the existing admin and seller test accounts — cdt down (navigation timeout, 14/12); curl check through the web origin done instead, real-browser pass owed (Human to-do)
+- [x] `cdt` at 390 px and 1440 px with the existing admin and seller test accounts (14/12, review round 1): see Result
 
 ## Human to-do
 
-- [ ] (before: merge) Real-browser pass of `/fr/admin/catalogue` and `/fr/seller/books/<removed id>` at 390 px and 1440 px: rows, the reason drawer (phone) and dialog (desktop), the toast, « Retiré par Binah Shelf » with its reason. cdt could not open a page on 14/12; the curl check below covers status codes and texts only.
-- [ ] (before: story 15-06 closes) Criterion 7: route the studio's draft save and publish through `MyListingsService.transaction()` and add its e2e (a removed copy's draft refused with 409 `LISTING_REMOVED`).
+None.
 
 ## Result
 
@@ -36,7 +35,8 @@ Built on `c06eca34` (develop with 10-02 and 10-03).
 - Tests: e2e `listing-removal.e2e-spec.ts` (6), migration e2e, API unit 1101 green; web `admin-catalogue.test.tsx` (6), `my-books-removed.test.tsx`; `admin-ideas` and `admin-journal` tab-order expectations gain « Catalogue ».
 - Verify: `heavy ai-flow verify --story` green on `f8ef10f0` (typecheck, test 1157 s, lint, lint:deps; scan clean). The first run timed out at 1200 s with both heavy slots busy, no failure recorded.
 - Curl check (servers via `binah-heavy binah-serve` on the copy `binah27_browser`, existing admin and seller accounts with a scratch password there): `/fr|en/admin/catalogue` 200 with the expected fr/en texts, a seller sees no catalogue; remove → `REMOVED`, gone from `/v1/books/<slug>`, the storefront search and the `/fr/books/<slug>` HTML; seller `PATCH` → 409 `LISTING_REMOVED`; `/fr/seller/books` shows « Retiré par Binah Shelf », the edit page fr/en shows title, reason, « Nous contacter »; restore → `PUBLISHED`, back on all three. Servers stopped.
-- Not done: criterion 7 (15-06 not on `develop`); real-browser pass (cdt down).
+- Browser pass (review round 1, 14/12; `binah-heavy binah-serve` on `binah27_browser`, one `cdt` tab, closed after): at 1440 the « Catalogue » rows with thumbnails, « Retirer » opens the centred dialog, the copy leaves « En ligne » and shows under « Retirés » with « Retiré le 14 déc. : <reason> »; at 390 the same action opens the bottom drawer, the search « things » narrows the rows, « Remettre » with a reason → toast « « Things Fall Apart » est remis. », copy `PUBLISHED` and back on `/v1/books/<slug>`. Seller side: « Mes livres » at 390 shows « Retiré par Binah Shelf », stock read only; the title opens the removed page, fr and en, at 390 and 1440. Defect found and fixed with a test: that page did not name the book (heading now « Binah Shelf a retiré « <title> » de la vente. » / “Binah Shelf took “<title>” off sale.”).
+- Criterion 7 moved out of this story (review round 1, P2): 15-06 is closed but not yet on `develop`. Whichever of 10-04 and 15-06 lands second carries the e2e « a REMOVED copy's studio draft save and publish answer 409 `LISTING_REMOVED` » (the studio's writes go through `MyListingsService.transaction()`, which already refuses a removed copy); the orchestrator tracks it in the run note. Not a human action.
 
 ### Rollback Notes
 
