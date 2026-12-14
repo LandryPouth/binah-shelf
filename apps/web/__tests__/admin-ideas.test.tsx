@@ -134,12 +134,12 @@ describe("/admin/ideas (story 10-01)", () => {
     expect(screen.getByText("Tout est lu.")).toBeInTheDocument();
   });
 
-  it("signed out refreshes the session; a reader or a seller (403) gets nothing", async () => {
-    answer.status = 401;
+  it("refused by the guichet's gate (404, 403, 401): nothing, the layout shows the 404 or the code screen (story 10-07)", async () => {
     answer.data = undefined;
-    expect(await IdeasPage()).not.toBeNull();
+    for (const status of [404, 403, 401]) {
+      answer.status = status;
+      expect(await IdeasPage()).toBeNull();
+    }
     expect(SessionRefresh).not.toHaveBeenCalled();
-    answer.status = 403;
-    expect(await IdeasPage()).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ const redirect = vi.fn((to: string) => {
 });
 vi.mock("next/navigation", () => ({ redirect }));
 
-const { getSessionUser, requireSession, requireRole, canRefreshSession } = await import("@/lib/session");
+const { getSessionUser, requireSession, requireRole, requireAdmin, canRefreshSession } = await import("@/lib/session");
 
 describe("getSessionUser", () => {
   beforeEach(() => {
@@ -144,5 +144,65 @@ describe("seller and admin spaces (requireRole)", () => {
     await expect(requireRole("/seller", SELLER_SPACE)).rejects.toThrow("redirect:/login?next=%2Fseller%2Fstock");
     jar.set("signed_in", "1");
     expect(await requireRole("/seller", SELLER_SPACE)).toEqual({ kind: "refresh", next: "/seller/stock" });
+  });
+});
+
+describe("the guichet (requireAdmin, story 10-07)", () => {
+  const user = (role: string, emailVerified = true) => ({ id: "u1", name: "Aïcha", email: "a@b.c", role, emailVerified });
+  const me = (role: string, emailVerified = true) => ({ data: user(role, emailVerified), response: new Response(null, { status: 200 }) });
+  const factor = (enrolled: boolean, validUntil: string | null) => ({ data: { enrolled, validUntil }, response: new Response(null, { status: 200 }) });
+
+  beforeEach(() => {
+    GET.mockReset();
+    redirect.mockClear();
+    jar = new Map();
+    requestHeaders = new Headers();
+  });
+
+  it("signed out without the session hint is hidden: the 404, never /login, and the API is not asked", async () => {
+    requestHeaders.set("x-binah-path", "/admin/ideas");
+    expect(await requireAdmin("/admin")).toEqual({ kind: "hidden" });
+    expect(redirect).not.toHaveBeenCalled();
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("signed out with the session hint: one refresh back to the page asked", async () => {
+    jar.set("signed_in", "1");
+    requestHeaders.set("x-binah-path", "/en/admin/ideas");
+    expect(await requireAdmin("/admin")).toEqual({ kind: "refresh", next: "/en/admin/ideas" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("a reader, a seller and an admin whose address is not confirmed are hidden; the second factor is not asked", async () => {
+    jar.set("access_token", "x");
+    for (const [role, verified] of [["READER", true], ["SELLER", true], ["ADMIN", false]] as const) {
+      GET.mockReset();
+      GET.mockResolvedValueOnce(me(role, verified));
+      expect(await requireAdmin("/admin")).toEqual({ kind: "hidden" });
+      expect(GET).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("a confirmed admin without the second factor gets the code screen, set up or not yet", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce(factor(true, null));
+    expect(await requireAdmin("/admin")).toEqual({ kind: "secondFactor", user: user("ADMIN"), enrolled: true });
+    expect(GET).toHaveBeenLastCalledWith("/v1/me/second-factor", { cache: "no-store" });
+    GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce(factor(false, null));
+    expect(await requireAdmin("/admin")).toEqual({ kind: "secondFactor", user: user("ADMIN"), enrolled: false });
+  });
+
+  it("a confirmed admin whose session holds the second factor enters", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce(factor(true, "2026-12-14T20:00:00.000Z"));
+    expect(await requireAdmin("/admin")).toEqual({ kind: "allowed", user: user("ADMIN") });
+  });
+
+  it("the session gone between the two reads is hidden; an API failure is an error, never an open door", async () => {
+    jar.set("access_token", "x");
+    GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 404 }) });
+    expect(await requireAdmin("/admin")).toEqual({ kind: "hidden" });
+    GET.mockResolvedValueOnce(me("ADMIN")).mockResolvedValueOnce({ data: undefined, response: new Response(null, { status: 500 }) });
+    await expect(requireAdmin("/admin")).rejects.toThrow("status 500");
   });
 });

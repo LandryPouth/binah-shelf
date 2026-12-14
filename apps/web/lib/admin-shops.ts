@@ -1,6 +1,6 @@
 import type { ShopApplicationDetail, ShopCheckState } from "@binah/openapi-client";
 import { SHOP_REVIEW_RULES, type ShopCheck } from "@binah/shared";
-import { fetchWithSession } from "./session-client";
+import { fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /**
  * The guichet's calls from the browser (stories 03-01, 03-04), through the site's own origin
@@ -23,7 +23,9 @@ type ApiErrorBody = { error?: { code?: string } };
 
 /** The API's refusal as the desk says it: a decision already taken (or the row gone) refreshes the list. */
 async function refusal(res: Response): Promise<DeskError> {
-  if (res.status === 401) return "signedOut";
+  // The session gone, not an admin any more, or the second factor's 12 hours over (story 10-07):
+  // a refresh brings the gate back.
+  if (await refusedByAdminGate(res)) return "signedOut";
   // Gone (an unknown id): the list is out of date, as for a decision already taken.
   if (res.status === 404) return "notPending";
   const error = ((await res.json().catch(() => ({}))) as ApiErrorBody).error;

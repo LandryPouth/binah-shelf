@@ -3,6 +3,7 @@
 import { fullPageHeight } from "@binah/ui/components/states";
 import { cn } from "@binah/ui/lib/utils";
 import { useRouter } from "@/i18n/navigation";
+import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { loginHref } from "@/lib/safe-next";
@@ -14,13 +15,15 @@ import { refreshSession } from "@/lib/session-client";
  * to `/login?next=…`; without it (a public page), nothing, the page stays signed out.
  * Renewed but the server still answers with this gate once the page came back (it could
  * not use the new cookies): to `/login` too, never a second refresh. However slow the
- * page is to come back, the gate waits for it: no timer.
+ * page is to come back, the gate waits for it: no timer. `hidden` (the guichet, story 10-07): a
+ * refused or useless renewal is the site's 404, never `/login`, so the guichet's address says nothing.
  */
-export function SessionRefresh({ next }: { next?: string }) {
+export function SessionRefresh({ next, hidden = false }: { next?: string; hidden?: boolean }) {
   const router = useRouter();
   const t = useTranslations("auth.session");
   const [, startTransition] = useTransition();
   const [renewed, setRenewed] = useState(false);
+  const [gone, setGone] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -32,6 +35,8 @@ export function SessionRefresh({ next }: { next?: string }) {
           setRenewed(true);
           router.refresh();
         });
+      } else if (hidden) {
+        setGone(true);
       } else if (next) {
         router.replace(loginHref(next));
       }
@@ -39,15 +44,16 @@ export function SessionRefresh({ next }: { next?: string }) {
     return () => {
       live = false;
     };
-  }, [next, router]);
+  }, [hidden, next, router]);
 
   // `renewed` commits with the server's answer (same transition), so this runs only once
   // the renewed page came back and the gate is still here: the server kept it.
   useEffect(() => {
-    if (next && renewed) router.replace(loginHref(next));
-  }, [next, renewed, router]);
+    if (next && renewed && !hidden) router.replace(loginHref(next));
+  }, [hidden, next, renewed, router]);
 
-  if (!next) return null;
+  if (hidden && (gone || renewed)) notFound();
+  if (!next || hidden) return null;
   return (
     <output className={cn("grid place-items-center text-sm text-muted", fullPageHeight)}>{t("restoring")}</output>
   );

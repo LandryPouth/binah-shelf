@@ -163,12 +163,13 @@ describe("/admin/translation (story 12-05, R8)", () => {
     expect(await screen.findByRole("dialog", { name: "Allumer la traduction ?" })).toBeInTheDocument();
   });
 
-  it("signed out: the session is refreshed back to this page; not an admin: nothing", async () => {
-    answer.status = 401;
+  it("refused by the guichet's gate (404, 403, 401): nothing, the layout shows the 404 or the code screen (story 10-07)", async () => {
     answer.data = undefined;
-    expect(((await TranslationPage()) as { props: { next: string } }).props.next).toBe("/admin/translation");
-    answer.status = 403;
-    expect(await TranslationPage()).toBeNull();
+    for (const status of [404, 403, 401]) {
+      answer.status = status;
+      expect(await TranslationPage()).toBeNull();
+    }
+    expect(SessionRefresh).not.toHaveBeenCalled();
   });
 
   it("every word exists in English too", () => {

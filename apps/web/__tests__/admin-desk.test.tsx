@@ -266,15 +266,16 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(screen.getByText("Mercredi 2 décembre · 12 h 00")).toBeInTheDocument();
   });
 
-  it("nothing waiting: a drawn empty state; a lost session renews; a reader gets nothing", async () => {
+  it("nothing waiting: a drawn empty state; refused by the guichet's gate (404, 403, 401), nothing: the layout shows the 404 or the code screen (story 10-07)", async () => {
     queue([]);
     await desk();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : aucune boutique n’attend sa vérification.");
     expect(screen.getByText("Rien à traiter pour l’instant.")).toBeInTheDocument();
-    answers["/v1/admin/shop-applications"] = { status: 401 };
-    expect(((await AdminPage()) as { props: { next: string } }).props.next).toBe("/admin");
-    answers["/v1/admin/shop-applications"] = { status: 403 };
-    await expect(AdminPage()).resolves.toBeNull();
+    for (const status of [404, 403, 401]) {
+      answers["/v1/admin/shop-applications"] = { status };
+      await expect(AdminPage()).resolves.toBeNull();
+    }
+    expect(SessionRefresh).not.toHaveBeenCalled();
   });
 
   it("the admin's own application: marked, no decision (décidé par l’humain le 02/12)", async () => {

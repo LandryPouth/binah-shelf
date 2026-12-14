@@ -104,3 +104,34 @@ export async function requireRole(section: string, roles: readonly Role[]): Prom
     ? { kind: "allowed", user: access.user }
     : { kind: "forbidden", user: access.user };
 }
+
+export type AdminAccess =
+  | { kind: "allowed"; user: SessionUser }
+  | { kind: "secondFactor"; user: SessionUser; enrolled: boolean }
+  | { kind: "refresh"; next: string }
+  | { kind: "hidden" };
+
+/**
+ * The guichet's gate (story 10-07), called by its layout. Anyone but an ADMIN with a confirmed
+ * address, signed out included, is `hidden`: the site's 404, as for an unknown page, with no
+ * `/login` and no « réservé ». Signed out with the session hint: `refresh` once, whose refusal is
+ * the 404 too. An ADMIN whose session has not given its second factor within 12 hours gets
+ * `secondFactor` (the code screen, nothing of the guichet read). UX only: every admin API route
+ * answers the same 404, and 403 `SECOND_FACTOR_REQUIRED`, itself.
+ */
+export async function requireAdmin(section: string): Promise<AdminAccess> {
+  const user = await currentUser();
+  if (!user) {
+    if (!(await canRefreshSession(null))) return { kind: "hidden" };
+    return { kind: "refresh", next: pagePath((await headers()).get(PATH_HEADER), section) };
+  }
+  // As `@Roles('ADMIN')` on the API: an ADMIN whose address is not confirmed holds no role power (story 02-04).
+  if (user.role !== "ADMIN" || !user.emailVerified) return { kind: "hidden" };
+  const { data, response } = await (await visitorApi()).GET("/v1/me/second-factor", { cache: "no-store" });
+  if (!data) {
+    // The session ended between the two reads: as signed out without a hint.
+    if (response.status === 401 || response.status === 404) return { kind: "hidden" };
+    throw new Error(`GET /v1/me/second-factor failed with status ${response.status}`);
+  }
+  return data.validUntil ? { kind: "allowed", user } : { kind: "secondFactor", user, enrolled: data.enrolled };
+}

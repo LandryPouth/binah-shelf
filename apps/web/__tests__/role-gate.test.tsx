@@ -3,20 +3,32 @@ import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
 
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
 vi.mock("next/navigation", () => ({
   usePathname: () => "/seller",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  notFound: () => notFound(),
 }));
 vi.mock("@/components/shell/client-messages", () => ({
   ClientMessages: ({ children }: { children: ReactNode }) => children,
 }));
-const SessionRefresh = vi.fn<(props: { next?: string }) => null>(() => null);
+const SessionRefresh = vi.fn<(props: { next?: string; hidden?: boolean }) => null>(() => null);
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
+// The code screen (story 10-07), proven in second-factor-gate.test.tsx: here, only where it shows.
+const SecondFactorGate = vi.fn<(props: { enrolled: boolean }) => ReactElement>(({ enrolled }) => <p>écran du code {String(enrolled)}</p>);
+vi.mock("@/components/admin/second-factor-gate", () => ({ SecondFactorGate }));
 
 type Access = { kind: string; user?: unknown; next?: string };
 const requireRole = vi.fn<(section: string, roles: readonly string[]) => Promise<Access>>();
-vi.mock("@/lib/session", () => ({ requireRole: (s: string, r: readonly string[]) => requireRole(s, r) }));
+type AdminAccess = { kind: string; user?: unknown; next?: string; enrolled?: boolean };
+const requireAdmin = vi.fn<(section: string) => Promise<AdminAccess>>();
+vi.mock("@/lib/session", () => ({
+  requireRole: (s: string, r: readonly string[]) => requireRole(s, r),
+  requireAdmin: (s: string) => requireAdmin(s),
+}));
 // The « Colis » count the seller layout reads on the server (story 07-06).
 const readParcelCount = vi.fn(async () => 3);
 vi.mock("@/lib/seller-orders-server", () => ({ readParcelCount: () => readParcelCount() }));
@@ -42,13 +54,13 @@ async function renderLayout(Layout: (props: { children: ReactNode }) => ReactEle
   return renderWithIntl(<>{await gate(tree.props)}</>);
 }
 
-describe("seller and admin layouts gate by role on the server", () => {
+describe("the seller layout gates by role on the server", () => {
   beforeEach(() => {
     requireRole.mockReset();
     SessionRefresh.mockClear();
   });
 
-  it("the seller layout asks for SELLER or ADMIN on /seller; the admin layout for ADMIN on /admin", async () => {
+  it("the seller layout asks for SELLER or ADMIN on /seller", async () => {
     const seller = (await SellerLayout({ children: <p /> })) as ReactElement<{
       section: string;
       roles: string[];
@@ -62,11 +74,6 @@ describe("seller and admin layouts gate by role on the server", () => {
     // The live « Colis » count, read once by the layout (story 07-06).
     expect(shell.props.parcels).toBe(3);
     expect(seller.props.children({ ...as("SELLER"), emailVerified: false }).props.emailUnconfirmed).toBe(true);
-    const admin = (await AdminLayout({ children: <p /> })) as ReactElement<{ section: string; roles: string[]; children: (user: unknown) => ReactElement<{ unreadIdeas: number | null }> }>;
-    expect(admin.type).toBe(RoleSection);
-    expect(admin.props).toMatchObject({ section: "/admin", roles: ["ADMIN"], space: "admin" });
-    // The « Idées » tab's unread count, read once by the layout (story 10-01).
-    expect(admin.props.children(as("ADMIN")).props.unreadIdeas).toBe(2);
   });
 
   it("a reader on /seller sees the full-height « réservé aux libraires » state, without the seller navigation", async () => {
@@ -81,35 +88,6 @@ describe("seller and admin layouts gate by role on the server", () => {
     expect(screen.getByText(/L’ouverture des boutiques en ligne arrive bientôt\./)).toBeInTheDocument();
     // The reader keeps their own frame: the reader bar, signed in.
     expect(screen.getByRole("navigation", { name: "Principale" })).toBeInTheDocument();
-  });
-
-  it("a seller on /admin sees « réservé à l’équipe Binah Shelf »", async () => {
-    requireRole.mockResolvedValue({ kind: "forbidden", user: as("SELLER") });
-    await renderLayout(AdminLayout);
-    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
-    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
-  });
-
-  it("a reader on /admin sees « réservé à l’équipe Binah Shelf », without the desk bar", async () => {
-    requireRole.mockResolvedValue({ kind: "forbidden", user: as("READER") });
-    await renderLayout(AdminLayout);
-    expect(screen.getByRole("heading", { level: 1, name: "Cet espace est réservé à l’équipe Binah Shelf." })).toBeInTheDocument();
-    expect(screen.queryByText("Guichet")).not.toBeInTheDocument();
-    // No admin can grant a role from the app: the way in is the technical team (the CLI).
-    expect(
-      screen.getByText(/demandez à l’équipe technique de Binah Shelf de vous l’ouvrir/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/administrateur/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/arrive bientôt/)).not.toBeInTheDocument();
-    expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
-  });
-
-  it("an admin enters the desk: its bar and the page, no « réservé » state", async () => {
-    requireRole.mockResolvedValue({ kind: "allowed", user: as("ADMIN") });
-    await renderLayout(AdminLayout);
-    expect(screen.getByText("Guichet")).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveTextContent("page du vendeur");
-    expect(screen.queryByText(/réservé/)).not.toBeInTheDocument();
   });
 
   it("a seller enters: the seller navigation and the page, no « réservé » state", async () => {
@@ -127,5 +105,67 @@ describe("seller and admin layouts gate by role on the server", () => {
     await renderLayout(SellerLayout);
     expect(SessionRefresh).toHaveBeenCalledWith({ next: "/seller/stock" }, undefined);
     expect(screen.queryByText("page du vendeur")).not.toBeInTheDocument();
+  });
+});
+
+/** The admin layout's tree, rendered as Next would (it is a plain async component). */
+async function renderAdmin(page = <p>page du guichet</p>) {
+  return renderWithIntl((await AdminLayout({ children: page })) as ReactElement);
+}
+
+describe("the guichet hides behind the site's 404 and asks the second factor (story 10-07)", () => {
+  beforeEach(() => {
+    requireAdmin.mockReset();
+    notFound.mockClear();
+    SessionRefresh.mockClear();
+    SecondFactorGate.mockClear();
+    readUnreadIdeaCount.mockClear();
+  });
+
+  it("anyone but a confirmed admin, signed out included, gets the site's 404: no « réservé », no login, nothing of the guichet read", async () => {
+    requireAdmin.mockResolvedValue({ kind: "hidden" });
+    await expect(AdminLayout({ children: <p>page du guichet</p> })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(requireAdmin).toHaveBeenCalledWith("/admin");
+    expect(notFound).toHaveBeenCalledTimes(1);
+    expect(readUnreadIdeaCount).not.toHaveBeenCalled();
+    expect(SessionRefresh).not.toHaveBeenCalled();
+  });
+
+  it("signed out with a session to renew: one quiet refresh whose refusal is the 404 (hidden), nothing of the guichet shown", async () => {
+    requireAdmin.mockResolvedValue({ kind: "refresh", next: "/admin/ideas" });
+    await renderAdmin();
+    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/admin/ideas", hidden: true }, undefined);
+    expect(screen.queryByText("page du guichet")).not.toBeInTheDocument();
+    expect(screen.queryByText("Guichet")).not.toBeInTheDocument();
+    expect(readUnreadIdeaCount).not.toHaveBeenCalled();
+  });
+
+  it("an admin without the second factor: the code screen in the guichet's frame, no menu, no page, nothing of the guichet read", async () => {
+    requireAdmin.mockResolvedValue({ kind: "secondFactor", user: as("ADMIN"), enrolled: true });
+    await renderAdmin();
+    expect(screen.getByText("écran du code true")).toBeInTheDocument();
+    expect(screen.getByText("Guichet")).toBeInTheDocument();
+    expect(screen.getByText("Aïcha Ngono")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByText("page du guichet")).not.toBeInTheDocument();
+    expect(readUnreadIdeaCount).not.toHaveBeenCalled();
+  });
+
+  it("the first time (no app set up), the same screen in setup mode", async () => {
+    requireAdmin.mockResolvedValue({ kind: "secondFactor", user: as("ADMIN"), enrolled: false });
+    await renderAdmin();
+    expect(screen.getByText("écran du code false")).toBeInTheDocument();
+  });
+
+  it("an admin whose session holds the second factor enters the desk: its bar, its menu with the unread ideas, and the page", async () => {
+    requireAdmin.mockResolvedValue({ kind: "allowed", user: as("ADMIN") });
+    await renderAdmin();
+    expect(screen.getByText("Guichet")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent("page du guichet");
+    expect(screen.getAllByRole("navigation").length).toBeGreaterThan(0);
+    // The « Idées » tab's unread count, read once by the layout (story 10-01).
+    expect(readUnreadIdeaCount).toHaveBeenCalledTimes(1);
+    expect(SecondFactorGate).not.toHaveBeenCalled();
+    expect(screen.queryByText(/réservé/)).not.toBeInTheDocument();
   });
 });

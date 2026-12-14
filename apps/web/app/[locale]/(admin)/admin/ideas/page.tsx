@@ -1,11 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { IdeasList } from "@/components/admin/ideas-list";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { getIdeas } from "@/lib/ideas";
-import { routes } from "@/lib/navigation";
 
 /**
  * « Idées » of the desk (story 10-01): what readers and sellers sent from `/help`, unread first.
@@ -13,9 +11,8 @@ import { routes } from "@/lib/navigation";
  */
 export default async function AdminIdeasPage() {
   const read = await getIdeas(await visitorApi());
-  if (read.kind === "signedOut") return <SessionRefresh next={routes.adminIdeas} />;
-  // Not an admin: the layout shows « réservé » in place of this page.
-  if (read.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (read.kind === "refused") return null;
   const t = await getTranslations("adminIdeas");
   return (
     <section aria-labelledby="ideas-title" className="flex flex-col">
