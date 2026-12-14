@@ -350,6 +350,61 @@ describe('a request answered by a copy (story 11-09)', () => {
     expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status: 'FOUND' });
   });
 
+  it('review 11-09 round 2 (P2): a typed request (no catalogue pick) is answered only by a copy of its title; another title is published alone, said beforehand', async () => {
+    const aicha = await world.reader('typed');
+    const page = await world.sellerShop('typed-page', 'Page 237', 'YAOUNDE');
+    const id = await ask(aicha.cookie, { title: 'Une vie de boy' });
+    const other = await world.work('Le Pauvre Christ de Bomba');
+
+    // The shop changed the title « Je l'ai » prefilled: the studio says the copy will not answer.
+    const { draftId } = await world.readyDraft(page, id, { book: other });
+    const draft = (await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+    expect(draft.request.mismatch).toBe('BOOK');
+    expect((await world.publish(page, draftId)).status).toBe(200);
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true, bookId: true } })).toEqual({ status: 'OPEN', bookId: null });
+    expect(await prisma.notification.count({ where: { refId: id } })).toBe(0);
+
+    // The title asked for (folded: case and accents aside) answers it and names its book.
+    const right = await world.work('UNE VIE DE BOY');
+    const second = await world.readyDraft(page, id, { book: right });
+    const ready = (await http().get(`/v1/seller/drafts/${second.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+    expect(ready.request.mismatch).toBeNull();
+    expect((await world.publish(page, second.draftId)).status).toBe(200);
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true, bookId: true } })).toEqual({ status: 'FOUND', bookId: right.id });
+  });
+
+  it('review 11-09 round 2 (P3): the studio checks the author as the publish resolves the work: an author changed is another book', async () => {
+    const aicha = await world.reader('author');
+    const page = await world.sellerShop('author-page', 'Page 237', 'YAOUNDE');
+    const asked = await world.work('Ville cruelle');
+    const id = await ask(aicha.cookie, { title: 'Ville cruelle', bookSlug: asked.slug });
+
+    const { draftId } = await world.readyDraft(page, id, { book: { ...asked, author: 'Beti' }, byTitleOnly: true });
+    const draft = (await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+    expect(draft.request.mismatch).toBe('BOOK');
+    const published = await world.publish(page, draftId);
+    expect(published.status).toBe(200);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: (published.body as { id: string }).id }, select: { bookId: true } })).bookId).not.toBe(asked.id);
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
+  });
+
+  it('review 11-09 round 2 (P3): « Je l\'ai » as the web sends it, the title and author alone, resolves the request\'s book and answers it', async () => {
+    const aicha = await world.reader('prefill');
+    const page = await world.sellerShop('prefill-page', 'Page 237', 'YAOUNDE');
+    // A title no other work of the file has: `workOf` takes the oldest work of a title and author.
+    const asked = await world.work('Le Lys et le Flamboyant');
+    const id = await ask(aicha.cookie, { title: 'Le Lys et le Flamboyant', bookSlug: asked.slug });
+
+    const { draftId } = await world.readyDraft(page, id, { book: asked, byTitleOnly: true });
+    const draft = (await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+    expect(draft.request.mismatch).toBeNull();
+    const published = await world.publish(page, draftId);
+    expect(published.status).toBe(200);
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: (published.body as { id: string }).id }, select: { bookId: true } })).bookId).toBe(asked.id);
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status: 'FOUND' });
+  });
+
   it('review 11-09 P2: a found request reads « found » to the shops and is no new demand in the navigation', async () => {
     const aicha = await world.reader('fresh');
     const page = await world.sellerShop('fresh-page', 'Page 237', 'YAOUNDE');

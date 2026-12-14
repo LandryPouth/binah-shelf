@@ -28,7 +28,7 @@ export type RequestForDraft = {
 };
 
 /** What the draft holds now, to say whether its copy would answer the request. */
-export type DraftForRequest = { title: string | null; condition: BookCondition | null };
+export type DraftForRequest = { title: string | null; author: string | null; condition: BookCondition | null };
 
 /** Reads the request a draft answers, for its shop; null once that shop may no longer answer it. */
 export type RequestDescriber = (tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest) => Promise<RequestForDraft | null>;

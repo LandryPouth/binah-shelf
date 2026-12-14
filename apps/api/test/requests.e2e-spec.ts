@@ -271,6 +271,9 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
     const aicha = await world.reader('aicha-deleting');
     const { body } = await post(aicha.cookie, { title: 'Ville cruelle', city: 'YAOUNDE' }).expect(201);
     const page = await world.sellerShop('page-d', 'Page 237 d', 'YAOUNDE');
+    // The draft is ready before the deletion starts (review 11-09 round 2): only « Publier » meets it,
+    // and it must wait on the reader's account the deletion holds.
+    const { draftId } = await world.readyDraft(page, body.id, { priceXaf: 2500 });
     let answering!: Promise<{ status: number }>;
     await prisma.$transaction(
       async (tx) => {
@@ -279,8 +282,8 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
           where: { id: aicha.id },
           data: { deletedAt: new Date(), name: 'Compte supprimé' },
         });
-        answering = byCopy(page, body.id, 2500).then((res) => res);
-        await world.lockWaitOrTimeout(1_500);
+        answering = world.publish(page, draftId).then((res) => res);
+        expect(await world.lockWaitOrTimeout(5_000)).toBe(true);
         await tx.notification.deleteMany({ where: { userId: aicha.id } });
         await tx.bookRequest.deleteMany({ where: { userId: aicha.id } });
       },

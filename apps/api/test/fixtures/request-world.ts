@@ -112,6 +112,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
       condition?: BookCondition;
       priceXaf?: number;
       book?: Work;
+      byTitleOnly?: boolean;
       status?: number;
     } = {},
   ): Promise<{ published: request.Response; book: Work; draftId: string }> {
@@ -128,9 +129,12 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
   async function readyDraft(
     seller: { owner: { cookie: string }; shop: { id: string } },
     requestId: string,
-    copy: { condition?: BookCondition; priceXaf?: number; book?: Work } = {},
+    copy: { condition?: BookCondition; priceXaf?: number; book?: Work; byTitleOnly?: boolean } = {},
   ) {
-    const book = copy.book ?? (await work('Le Monde s’effondre'));
+    // As « Je l'ai » prefills the studio: the book of the request's title (review 11-09 round 2: a
+    // typed request is answered only by a copy of the title it asks for).
+    const asked = await prisma().bookRequest.findUnique({ where: { id: requestId }, select: { title: true } });
+    const book = copy.book ?? (await work(asked?.title ?? 'Le Monde s’effondre'));
     const upload = await prisma().photoUpload.create({
       data: {
         storeId: seller.shop.id,
@@ -157,7 +161,8 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
         revision: draft.revision,
         requestId,
         book: { title: book.title, author: book.author ?? 'Auteur e2e' },
-        fromEditionId: book.editionId,
+        // `byTitleOnly`: what the web's « Je l'ai » sends, the title and author alone, the studio resolving the work.
+        ...(copy.byTitleOnly ? {} : { fromEditionId: book.editionId }),
         copy: {
           condition: copy.condition ?? 'GOOD',
           priceXaf: copy.priceXaf ?? 5500,
@@ -200,8 +205,12 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     await db.listingDraft.deleteMany({ where: { storeId: { in: storeIds } } });
     await db.listing.deleteMany({ where: { storeId: { in: storeIds } } });
     await db.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
+    // The editions the shops proposed by publishing typed fields (`workOf`), then the prefix's works and
+    // the works those publishes created, once no edition is left on them.
+    const proposed = await db.bookEdition.findMany({ where: { proposedByStoreId: { in: storeIds } }, select: { bookId: true } });
+    await db.bookEdition.deleteMany({ where: { proposedByStoreId: { in: storeIds } } });
     const books = await db.book.findMany({
-      where: { slug: { startsWith: prefix } },
+      where: { OR: [{ slug: { startsWith: prefix } }, { id: { in: proposed.map((e) => e.bookId) }, editions: { none: {} } }] },
       select: { id: true },
     });
     await db.bookEdition.deleteMany({

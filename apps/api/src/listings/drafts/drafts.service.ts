@@ -508,8 +508,9 @@ export class DraftsService {
   private async requestOf(tx: Tx, row: DraftRow, content: DraftContent): Promise<DraftDto['request']> {
     if (!row.requestId || row.listingId !== null) return null;
     const title = typeof content.book.title === 'string' && content.book.title.trim() ? content.book.title : null;
+    const author = typeof content.book.author === 'string' && content.book.author.trim() ? content.book.author : null;
     const condition = (content.copy.condition as DraftForRequest['condition'] | undefined) ?? null;
-    const request = await this.published.describe(tx, row.requestId, row.storeId, { title, condition });
+    const request = await this.published.describe(tx, row.requestId, row.storeId, { title, author, condition });
     return request && { id: request.id, title: request.title, acceptedCondition: request.acceptedCondition, readers: request.readers, mismatch: request.mismatch };
   }
 

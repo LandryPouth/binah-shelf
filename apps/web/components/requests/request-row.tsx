@@ -58,7 +58,9 @@ export function RequestRow({
       ? t("foundOne", { shop: found.shopName, condition: tBook(`conditions.${found.condition}`), price: format.price(found.priceXaf) })
       : t("foundMany", { shops: found.shops, price: format.price(found.priceXaf) })
     : null;
-  const shown = found !== null || answered;
+  // Review 11-09 round 2: the status says found, not the « Trouvé chez » line. That line is gone once
+  // no copy on sale fits any more, but the request stays found (it never reopens).
+  const shown = request.status === "FOUND" || answered;
   const count = (
     <>
       <b className="font-mono text-[22px] leading-none font-medium">{meToo.own ? request.supportCount + 1 : request.supportCount}</b>

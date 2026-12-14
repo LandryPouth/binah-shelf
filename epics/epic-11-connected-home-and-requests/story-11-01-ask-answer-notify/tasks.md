@@ -26,7 +26,7 @@
 - [ ] (before: deploy) Ne pas mettre 11-01 en production sans 11-04 : le plafond de 10 demandes ouvertes par lecteur arrive avec 11-04 ; d'ici là, seule la limite de 10 demandes par minute protège la liste d'une ville (une ville affiche au plus 100 demandes).
 - [ ] (later) Seed de dev : la demande d'Aïcha « Le Monde s'effondre » (spec ligne 47) n'est pas semée, faute de comptes dans le seed (on n'en crée pas) ; à ajouter quand le seed aura un compte lecteur de démo, ou à tester via un compte existant.
 - [ ] (later) Supprimer la base jetable `binah9_browser` (copie de la base de dev avec la migration de 11-01, servie seulement à la vérif navigateur ; le garde-fou refuse `DROP DATABASE` depuis le run).
-- [ ] (before: deploy) Render : `REQUEST_ACCOUNT_LIMIT` et `REQUEST_ANSWER_ACCOUNT_LIMIT` sont facultatifs (10 et 30 par minute par défaut).
+- [ ] (before: deploy) Render : `REQUEST_ACCOUNT_LIMIT` est facultatif (10 par minute par défaut). `REQUEST_ANSWER_ACCOUNT_LIMIT` n'existe plus depuis 11-09 (la réponse passe par la publication d'un exemplaire) : ne pas le renseigner.
 
 ## Result
 

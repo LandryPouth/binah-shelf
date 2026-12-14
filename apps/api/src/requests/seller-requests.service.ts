@@ -231,6 +231,10 @@ export class SellerRequestsService {
       FOR NO KEY UPDATE`);
     if (!request) return [];
     if (request.bookId !== null && request.bookId !== copy.bookId) return [];
+    // A request typed without a catalogue pick (review 11-09 round 2): the copy answers it only when
+    // its book has the title asked for, folded as the catalogue folds it. Else a changed title would
+    // name the wrong book for good and send its link to every waiting reader.
+    if (request.bookId === null && !(await sameTitle(tx, copy.requestId, copy.bookId))) return [];
     if (!conditionFits(request.acceptedCondition, copy.condition)) return [];
     // One answer per shop and request: an answer of before (price only) now points to the copy.
     const answer = {
@@ -285,9 +289,17 @@ export class SellerRequestsService {
     if (!request) return null;
     let mismatch: RequestForDraft['mismatch'] = null;
     if (request.bookId && draft.title) {
-      // The fold the catalogue matches titles with (`Book.searchTitle`), so « l'aventure ambigue » is the book.
+      // The fold the catalogue matches works with (`workOf`: `Book.searchTitle` and `searchAuthor`), so
+      // « l'aventure ambigue » is the book, and « Beti » for « Mongo Beti » is another one (review 11-09 round 2).
       const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
-        SELECT public.binah_normalise(${draft.title}) = b."searchTitle" AS "same" FROM "Book" b WHERE b."id" = ${request.bookId}::uuid`);
+        SELECT public.binah_normalise(${draft.title}) = b."searchTitle"
+          AND public.binah_normalise(${draft.author}::text) IS NOT DISTINCT FROM b."searchAuthor" AS "same"
+        FROM "Book" b WHERE b."id" = ${request.bookId}::uuid`);
+      if (!same?.same) mismatch = 'BOOK';
+    } else if (!request.bookId && draft.title) {
+      // A typed request (review 11-09 round 2): the title asked for, folded, as `answerWithCopy` checks it.
+      const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+        SELECT public.binah_normalise(${draft.title}) = public.binah_normalise(${request.title}) AS "same"`);
       if (!same?.same) mismatch = 'BOOK';
     }
     if (!mismatch && draft.condition && !conditionFits(request.acceptedCondition, draft.condition)) mismatch = 'CONDITION';
@@ -338,4 +350,12 @@ export class SellerRequestsService {
       answer.availability ? words.availability[answer.availability] : '—',
     ];
   }
+}
+
+/** Whether the book `bookId` has the title the request `requestId` was typed with, both folded as the catalogue folds titles. */
+async function sameTitle(tx: Prisma.TransactionClient, requestId: string, bookId: string): Promise<boolean> {
+  const [row] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+    SELECT public.binah_normalise(r."title") = b."searchTitle" AS "same"
+    FROM "BookRequest" r, "Book" b WHERE r."id" = ${requestId}::uuid AND b."id" = ${bookId}::uuid`);
+  return row?.same === true;
 }

@@ -211,6 +211,26 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(within(supported).queryByText(/^Trouvé chez/)).toBeNull();
   });
 
+  it("a found request whose copies are all gone still reads « Trouvé », in « Trouvés » and for a « moi aussi », with no « Trouvé chez » line (review 11-09 round 2)", async () => {
+    const gone = row({ id: "00000000-0000-4000-8000-000000000005", title: "Une vie de boy", status: "FOUND", supportCount: 2, found: null });
+    const fetchPage = vi.fn(async () => ({ items: [gone], nextCursor: null, counts: { found: 1 } }));
+    renderWithIntl(
+      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [], supported: [{ ...gone, answers: [] }], supportedIds: [gone.id] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />,
+    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Trouvés/ }));
+    const heading = await screen.findByRole("heading", { name: "Une vie de boy" });
+    const foundRow = within(heading.closest("li")!);
+    expect(foundRow.getByText("Trouvé")).toBeInTheDocument();
+    expect(foundRow.queryByText("En recherche")).toBeNull();
+    expect(foundRow.queryByText(/^Trouvé chez/)).toBeNull();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));
+    const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
+    expect(within(supported).getByText("Trouvé")).toBeInTheDocument();
+    expect(within(supported).queryByText("En recherche")).toBeNull();
+    expect(within(supported).queryByText(/^Trouvé chez/)).toBeNull();
+  });
+
   it("the full form sends what the reader typed; a book on sale is offered, or linked", async () => {
     suggestListings.mockResolvedValue({ query: "le monde", total: 1, authors: [], items: [{ slug: "le-monde-s-effondre", title: "Le Monde s’effondre", author: "Chinua Achebe", photoUrl: null, shopsCount: 2, minPriceXaf: 5500 }] });
     const send = vi.fn(async () => ({ ok: true }) as const);
