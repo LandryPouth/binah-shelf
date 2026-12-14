@@ -1,196 +1,162 @@
 # Epic 08 — Paiement & argent
 
-## Status: proposed
+## Status: planned
 
-Proposed on 14/12/2026 for the owner's review on Monday 15/12/2026. Nothing here runs before the owner answers the decisions below. The provider study is `docs/plans/payment-mmgate.md`.
+Proposed on 14/12/2026, **decided by the owner the same day** (decisions below, which replace the proposal's recommendations). Provider study, owner decisions in French, the fee formula and the refund-reason research: `docs/plans/payment-mmgate.md` (§9, §10). Run order: last of the MVP epics, with the owner present for the real-money tests (memory: run order 14/12, « paiement en dernier avec le propriétaire »).
 
 ## Intent
 
-- Problem: a reader can place an order (epic 07), but nobody can pay it. `markPaid` (07-06) runs only through the dev script `order:mark-paid`. The shop is never paid, a reader is never refunded, and the commission of rule A1 is a number copied on the order that no money ever follows. *(repo-observed: `apps/api/src/orders/mark-paid.ts` « for epic 08's verified webhook and, until then, the dev script »; `OrderStatus` ends at `HANDED_OVER` in `apps/api/prisma/schema.prisma`; user-stated: `docs/roadmap.md` row 08, `docs/product/business-rules.md` A1–A7)*
-- Provider: **MMGate** (DSS SAS), the only option at launch (owner, 14/12/2026), with **its v2 API** wherever it exists (owner, 14/12/2026). It offers four routes:
-  - collect from a number;
-  - pay out to a number;
-  - read one operation's state;
-  - read our single balance.
+- Problem: a reader can place an order (epic 07) and the shop can hand it over with the code (09-01), but nobody can pay. `markPaid` runs only through the dev script `order:mark-paid`; no shop is ever paid, no reader is ever refunded, and the commission of rule A1 is a number no money follows. *(repo-observed: `apps/api/src/orders/mark-paid.ts` « for epic 08's verified webhook and, until then, the dev script »; `apps/api/src/orders/commission.ts` « the payout is epic 08's »; user-stated: `docs/product/business-rules.md` A1–A12, owner decisions of 14/12/2026)*
+- Actors: a reader paying with MTN MoMo or Orange Money on a phone; a shop owner paid once a day by Mobile Money; the Binah Shelf owner, alone, who sets the rates, sees the money and the alerts, and decides the rare manual cases; MMGate (v2 API: collect, pay out, read an operation, read our balance — no webhook, no escrow, no refund, no sandbox).
+- Success signal: Aïcha pays `BNH-1512-0001` (13 000 F of books, 1 000 F delivery, 1 690 F « Frais de service ») with MTN and the order reads « Payée » within a minute; Page 237 hands it over with her code; 24 h later 14 000 F becomes *available* to Page 237 and leaves at 10:00 the next morning to its verified number; Page 237 reads it in « Relevés »; the nightly reconciliation finds our ledger equal to MMGate's `SOLDE`. Works at 390 px and 1440 px, in `/fr` and `/en`. *(user-stated: owner decisions 3, 6, 8)*
+- Appetite: 10 stories (above the usual 7: one money path cannot ship half-built; see Decisions).
+- No-gos: cards and bank transfers; another provider (the adapter keeps the door open); v1 SMS; MMGate's referral programme; a payout sent from an admin form; immediate payouts (even with the trust option); returns with shipping back (epic 17); points and sanctions (epic 18); invoices and tax documents. Must not change: 07-06's `markPaid` contract (it stays the only way an order becomes `PAID`); 09-01's code and `HANDED_OVER`; 09-04/09-05's dispute module owning the dispute (08 only reads its outcome); the journal's append-only contract.
+- Assumptions: (feasibility, riskiest) polling `GET /v2/transactions/{IDOPER}` confirms a collection fast enough for checkout (G1) — tested by 08-01 with the simulated provider, then in the real-money test plan; (feasibility) a payout outbox absorbs 311/305/307 without losing money — tested by 08-06; (value) a reader accepts paying a visible « Frais de service » — tested in the pilot (abandoned checkouts after the fee line, 08-03).
 
-  It has none of the following, observed on 14/12/2026 in its docs, dashboard and terms, and by a probe of `/v2/refunds` (« Route v2 inconnue »):
-  - webhook, idempotency key or sandbox;
-  - refund, split or sub-account;
-  - **escrow**.
-- Actors:
-  - a reader paying with MTN MoMo or Orange Money on a phone;
-  - a shop owner, paid by Mobile Money once the books are handed over;
-  - the Binah Shelf owner, alone, who sees the money, the alerts and the rare manual cases.
-- Success signal:
-  1. Aïcha taps « Payer 14 000 F » for her order `BNH-1512-0001`, picks MTN, confirms on her phone, and within a minute her order reads « Payée ». Page 237 sees it under « À accepter ».
-  2. With Orange, she ticks « J'ai lu et j'accepte », gets the USSD code with the 3-minute countdown, dials it, and the order turns paid.
-  3. Our ledger shows 14 000 F *held* for the order. The handover code (09-01) moves 12 700 F to *available* for Page 237: books 13 000 less 1 300 commission (10 %), plus the 1 000 delivery fee with no commission. After the release delay, a payout of 12 700 F leaves for the shop's number. Page 237 reads it in « Relevés ».
-  4. Every night, the reconciliation finds *held + available + commission + fees in flight = SOLDE* from `GET /v2/balance`. A gap raises an alert to the owner.
-  - Works at 390 px and 1440 px.
+## Owner decisions (14/12/2026)
+
+They make the rules A1–A3 (amended), A8–A12 and R4 of `docs/product/business-rules.md`.
+
+1. **Legal opinion (CEMAC): after launch, not blocking** (« la plateforme doit d'abord fonctionner, même si on paie des amendes plus tard »). Human to-do `(before: later)`.
+2. **Operators: MTN and Orange.**
+3. **Escrow released 24 h after the handover code** (or 09-03's manual confirmation), never during an open dispute. Without handover: never released automatically; owner alert at 14 days, then refund.
+4. **Trust option (« Confiance à la boutique »)**: a reader may turn it on for a shop after 3 orders handed over there without a dispute lost by the shop; not offered for a shop approved less than 2 months ago. Money released at the code (not 24 h later), paid in the next 10:00 batch (never immediately). The reader turns it off any time; suspended while a dispute with the shop is open; lost if a dispute is decided against the shop. Activation message: the payment leaves at once, a dispute stays possible, a refund then comes from the shop. Admin switch, 3 positions, from launch: Off / Partenaires (shops flagged « partenaire » by the admin) / Toutes (aimed at ~6 months after launch).
+5. **Dispute won after release: the shop's debt**, deducted from its next payouts (negative balance « à rembourser », visible); the reader is refunded when the debt is covered; if the shop no longer sells, the owner decides.
+6. **Payouts: one per shop per day at 10:00, minimum 500 F.**
+7. **Holder's name checked before a shop's first payout** (v1 `INSERIDENTITE`, password server-side only).
+8. **Fees: MMGate's fees added to our 10 % as one global rate; at launch the reader pays all of it** (« Frais de service » in what they pay); rates and the reader/shop split editable in the admin (replaces 10-06).
+9. **Partial refund** at MVP (e.g. 1 damaged book of 3); full returns are epic 17.
+10. **Duplicate (ETAT 600): block 5 min**, ask the reader to retry after, resend with the confirmation header only if they confirm.
+11. **Dedicated MMGate user « binah-api »** with its own token.
+12. **Refund reasons**: a closed list with proportionate proof (study §10): designed in 09-04 (reasons, proofs, window), decided in 09-05, executed here by 08-07.
 
 ## Scope
 
-In:
-- a provider adapter `PaymentProvider` with two implementations:
-  - `MmgateProvider` (v2);
-  - `SimulatedProvider` (dev, tests, E2E: we have no sandbox), chosen by env;
-- collection at checkout (MTN direct, Orange passive USSD), polled to a final state, confirmed only server-side (rule A4) → `markPaid`;
-- payment intents and attempts, keyed by our own reference, with the duplicate (ETAT 600) flow;
-- the double-entry ledger (rule A5, dossier §9.5) and **our own escrow** on top of it;
-- payouts to shops after handover (rule A6, folds story 09-06), with retries;
-- refunds by payout to the payer (cancellation, a dispute decided for the reader, a late or orphan payment);
-- daily reconciliation against `GET /v2/balance` and the operations log, with alerts;
-- the seller's « Relevés » (boards Vendeur-releves*), the reader's payment screen (Checkout-payer-mobile, Paiement*);
-- the commission rate setting (folds story 10-06);
-- a verified payout number per shop (rule A7).
+In: the provider adapter and its simulated twin; collection (MTN direct, Orange passive USSD) polled to a final state; payment intents and attempts with the duplicate flow; the global rate and « Frais de service »; the double-entry ledger and our escrow; the trust option; payouts (daily batch, outbox, debt deduction); refunds, whole or partial, from every cause; the verified payout number; reconciliation and alerts; the owner's money view; the shop's « Relevés ».
 
-Out:
-- cards and bank transfers;
-- another provider (the adapter keeps the door open);
-- v1 SMS (WhatsApp already speaks);
-- MMGate's referral programme;
-- automatic payout by bank;
-- partial refunds per item (one decision per order at launch, see decision 7);
-- invoices and tax documents;
-- any real money before the owner's legal to-do is done.
+Out: see No-gos.
 
 ## Combler les lacunes de l'API
 
-Each gap of MMGate, observed or documented, and what we build. Details and probes: `docs/plans/payment-mmgate.md` §4.
+Each gap of MMGate and what we build (study §4). Story in the last column.
 
-| # | Gap | Our answer |
-|---|---|---|
-| G1 | **No webhook.** A 200 only means « inserted ». | A **polling job**: each open operation is read with `GET /v2/transactions/{IDOPER}` with backoff: every 5 s for the first 2 min, then every 30 s, then every 5 min, up to 24 h. The final state is 400 or 403. A job lock (story 14-04's cron lock) avoids double polling. Rule A4 holds: only the server reading MMGate's state confirms, never the browser. The reader's page polls *our* API, not MMGate. |
-| G2 | **No idempotency.** `partner_ref` is not used to deduplicate. | A **`PaymentIntent`** row per order payment, unique on `(orderId, purpose)`, created before any call. Every call is a `ProviderOperation` row written **before** the HTTP call (state `SENDING`), then updated with its IDOPER. A crash between the two leaves `SENDING`, which the sweep (G9) resolves. We never send a second collection for an intent that has one open or in an unknown state. |
-| G3 | **ETAT 600**: same number, amount and operator within ~10 min. No operation is created. | The reader sees « Un paiement identique a été demandé il y a peu. Le refaire ? » and must confirm. Only then do we resend with `X-MMGate-Confirm-Duplicate: 1`. A payout that gets 600 is re-queued for 10 min, never auto-confirmed: two payouts of the same amount to the same shop are legitimate but rare with daily batches (decision 4). |
-| G4 | **No escrow, one balance for everything.** | **Our escrow, on our ledger** (section below). |
-| G5 | **No refund.** | A refund is a **payout to the payer's number**, of type `REFUND`, with its own ledger entries. It can fail like any payout (G6). Its fee is ours, a ledger line « frais de remboursement ». |
-| G6 | **311 modem liquidity, 305 ceiling, 307 balance.** No IDOPER, nothing debited. | A payout **outbox**: each payout is a row (`QUEUED → SENDING → SENT → SUCCEEDED / FAILED`). 311 splits the amount by `capaciteMaxUneOperation` into several operations, or re-queues for 30 min, never in a loop. A daily cap on attempts stops it. 305 and 307 stop the whole queue and alert the owner (raise the ceiling, top up). The money stays *available* to the shop meanwhile, never lost. |
-| G7 | **Orange passive mode:** the payer dials USSD within 3 min. | Checkout shows the mandatory « J'ai lu et j'accepte » checkbox and the 3-minute warning **before** calling. After the call it shows `MONTANT_A_COMPOSER` and a « Composer » button (`TEL_URI`), plus a countdown. Tracking stays at 402 until the SMS confirms. After 3 min with no 400, « Pas reçu ? Relancer » creates a *new* attempt, which goes through G3. |
-| G8 | **Overlapping codes, HTTP always 200, ETAT maybe a string.** | One `normalise(route, body)` in the adapter returns a typed result such as `{ kind: 'accepted', idoper }`, `{ kind: 'duplicate' }`, `{ kind: 'modem_liquidity', max }`, `{ kind: 'auth' }` or `{ kind: 'unknown', raw }`. It reads the route, `ETAT` or `ETATO` (via `Number()`) and `codeInterpretation`. It is unit-tested against every documented and probed body. The rest of the code never sees a raw ETAT. |
-| G9 | **Timeouts and unknown states:** the first call of the day took 8.8 s; a lost response can hide a created operation. | A 30 s timeout. A collection timeout leaves the attempt `UNKNOWN`: never resent, the reader sees « Vérification en cours ». A **reconciliation sweep** every 10 min resolves `SENDING` and `UNKNOWN` rows: by IDOPER when we have one, otherwise by the balance movement and the owner's manual match from the dashboard, as a `REQUIRES_REVIEW` row. |
-| G10 | **Late payment:** a 400 after the 15-min hold expired (`markPaid` answers `EXPIRED` / `RELEASED` / `CANCELLED` / `SHOP_SUSPENDED`). | The money is in. The ledger books it *held* on the order, and an automatic **refund** (G5) goes out, with « Paiement reçu après expiration, remboursé ». An **orphan** 400, with no intent, raises an alert and is never booked silently. |
-| G11 | **No sandbox.** | `SimulatedProvider` plays every documented answer: 200 then 402 then 400, 403, 600, 311 with capacity, 305, 307, 310, timeout, Orange passive. It is driven by the msisdn suffix in dev and E2E. Real money only through the owner's test plan (`docs/plans/payment-mmgate.md` §8). |
-| G12 | **No reconciliation export.** | A **daily reconciliation** (`ReconciliationRun`) compares the ledger's provider-side total with `GET /v2/balance` and lists every open operation. A drift above 0 F raises an alert to the owner, with the open operations attached. |
-| G13 | **One all-powerful token**, no scopes, no rotation API. | The token lives in env only (`MMGATE_API_TOKEN`), is read by the adapter only, and is never logged: URLs and headers are masked. A dedicated MMGate user for the server, with a ceiling set to our daily payout need. A runbook covers rotation from the dashboard. Payouts happen only from our outbox, never from an admin form. |
-| G14 | **Payout to a wrong number** is irreversible. | Rule A7: the shop's payout number is verified before its first payout, in two steps: a WhatsApp code (epic 03's flow) and, if decision 5 says yes, the holder's name from MMGate's v1 identity route. A change triggers a notification and a **72 h protection delay**. |
+| # | Gap | Our answer | Story |
+|---|---|---|---|
+| G1 | **No webhook.** A 200 only means « inserted ». | A polling job (cron lock 14-04): every 5 s for 2 min, then 30 s, then 5 min, up to 24 h; final states 400 / 403. Only the server reading MMGate confirms (rule A4); the reader's page polls our API. | 08-01 |
+| G2 | **No idempotency.** `partner_ref` does not deduplicate. | `PaymentIntent` unique on `(orderId, purpose)`; every call is a `ProviderOperation` written `SENDING` **before** the HTTP call, then given its IDOPER. Never a second collection while one is open or unknown. | 08-01 |
+| G3 | **ETAT 600** (same number, amount, operator within ~10 min). | The reader is blocked 5 min (« Un paiement identique vient d'être demandé. Réessayez dans 5 min. »), then asked « Le refaire ? »; only a confirmation resends with `X-MMGate-Confirm-Duplicate: 1`. A payout getting 600 is re-queued, never auto-confirmed. | 08-02, 08-06 |
+| G4 | **No escrow**, one balance. | Our escrow, on our ledger (below). | 08-04 |
+| G5 | **No refund.** | A refund is a payout of type `REFUND` to the payer's number, with its ledger entries; its fee is ours. | 08-07 |
+| G6 | **311 modem liquidity, 305 ceiling, 307 balance.** | Payout outbox `QUEUED → SENDING → SENT → SUCCEEDED / FAILED`; 311 splits by `capaciteMaxUneOperation` or re-queues 30 min, capped per day; 305 / 307 stop the queue and alert the owner; the money stays *available*. | 08-06 |
+| G7 | **Orange passive mode** (USSD within 3 min). | « J'ai lu et j'accepte » + 3-minute warning before the call; `MONTANT_A_COMPOSER`, « Composer » (`TEL_URI`), countdown; « Pas reçu ? Relancer » after 3 min = a new attempt through G3. | 08-02 |
+| G8 | **Overlapping codes, HTTP always 200, ETAT maybe a string.** | One `normalise(route, body)` returns a typed result; unit-tested on every documented and probed body; nothing else reads a raw ETAT. | 08-01 |
+| G9 | **Timeouts, unknown states** (8.8 s first call). | 30 s timeout; a timed-out collection is `UNKNOWN`, never resent (« Vérification en cours »); a sweep every 10 min resolves `SENDING` / `UNKNOWN` by IDOPER, else `REQUIRES_REVIEW` for the owner. | 08-01 (sweep by IDOPER), 08-09 (review queue) |
+| G10 | **Late payment** (400 after the 15-min hold; `markPaid` answers `EXPIRED` / `RELEASED` / `CANCELLED` / `SHOP_SUSPENDED`). | Booked to `suspense`, refunded automatically (« Paiement reçu après expiration, remboursé »); an orphan 400 alerts the owner, never booked silently. | 08-07, 08-09 |
+| G11 | **No sandbox.** | `SimulatedProvider` plays every documented answer, driven by the msisdn suffix in dev and E2E; real money only in the owner's test plan (study §8). | 08-01 |
+| G12 | **No export.** | Nightly `ReconciliationRun` against `GET /v2/balance`; any drift alerts the owner. | 08-09 |
+| G13 | **One all-powerful token.** | Dedicated user « binah-api » (decision 11), token in env only (`MMGATE_API_TOKEN`), read by the adapter only, never logged; ceiling = daily payout need; rotation runbook. | 08-01, human to-do |
+| G14 | **Payout to a wrong number** is irreversible. | Verified payout number: WhatsApp code + holder's name (decision 7); 72 h protection delay on change; notification (rule A7). | 08-05 |
 
-### Escrow (G4) — ours, because MMGate has none
+### Escrow (G4) — ours
 
-MMGate keeps one balance per partner. No held funds, delayed settlement, sub-account or wallet per merchant exists (observed 14/12/2026). So **escrow is a ledger state**, not a provider feature. Legally, the money sits on our partner balance: owner to-do 1.
+Integer francs, append-only `LedgerEntry` (double entry, each with an origin: rule A5). Accounts: `provider_cash`, `escrow_held[order]`, `shop_available[shop]` (may go **negative**: the debt of decision 5), `shop_paid_out`, `platform_revenue`, `provider_fees`, `refunds_pending`, `suspense`.
 
-- **Accounts** (double entry, integer francs, append-only `LedgerEntry`):
-  - `provider_cash` (our MMGate balance);
-  - `escrow_held` per order;
-  - `shop_available` per shop;
-  - `shop_paid_out`;
-  - `platform_commission`;
-  - `provider_fees`;
-  - `refunds_pending`;
-  - `suspense`, for orphan or late money.
-- **Life of an order's money:**
-  1. **PAID** (collection 400): `provider_cash` +total, `escrow_held[order]` +total.
-  2. **Released** at `HANDED_OVER` (09-01) or the owner's manual confirmation (09-03), **after the release delay** (decision 3):
-     - `escrow_held` −total;
-     - `shop_available[shop]` +(books − commission + delivery);
-     - `platform_commission` +commission.
-
-     The commission becomes final only here (rule A6).
-  3. **Frozen** while a dispute is open or escalated (09-04, 09-05): the release waits, whatever the delay.
-  4. **Refunded** for a cancellation or a decision for the reader: `escrow_held` → `refunds_pending` → payout to the payer.
-     - A « Partagé » decision splits the order into a refund part and a release part.
-  5. **Paid out**: `shop_available` → `shop_paid_out` when the payout succeeds (400).
-     - A failure (403, 311 given up, 310) **reverses the entry**: the money returns to `shop_available` and the payout is retried or flagged.
-- **Balances:** held and available per order and per shop are sums over entries, never a stored editable number (rule A5).
-- **Invariant**, checked by the daily reconciliation:
-
-  `Σ escrow_held + Σ shop_available + Σ refunds_pending + platform_commission (not withdrawn) + suspense ≤ SOLDE`
-
-  The difference is MMGate's own fees, booked under `provider_fees` as they appear. A drift raises an alert.
-- **Owner's withdrawals** of commission (dashboard « Retrait ») are booked by hand as a `platform_commission → owner` entry, with a reason, journaled under rule D1.
-
-## Owner decisions (to answer on 15/12/2026)
-
-Each has a recommendation; the run will take it if the owner says nothing.
-
-1. **Legal before real money.** Holding shops' money on our MMGate balance is what dossier §9.1 and §16.3 warn about.
-   - *Recommendation:* build and test the whole epic with the simulated provider and small real tests, but sell for real only after a CEMAC legal opinion and MMGate's written terms (owner to-do 1).
-2. **Which operators at launch.**
-   - *Recommendation:* MTN and Orange only, the only two the docs cover. Moov and Airtel are hidden until MMGate confirms them.
-3. **Release delay after handover.**
-   - *Recommendation:* the payout becomes available **48 h after `HANDED_OVER`** if no dispute is open. Disputes on a handed-over order stay possible within 09-04's window. The owner's manual confirmation (09-03) uses the same delay.
-   - *Auto-release:* an order paid but never handed over is **never** auto-released to the shop. After 14 days without handover, the owner is alerted, then the order is cancelled and refunded (decision 6).
-4. **Payout rhythm.**
-   - *Recommendation:* one batched payout per shop per day (at 10:00), for the sum available. This means fewer fees and fewer 311s than one payout per order. A shop sees « Prochain versement demain 10 h ».
-   - Minimum payout 500 F, as on the dashboard. Smaller amounts wait for the next day.
-5. **Holder's name check before the first payout** (v1 `INSERIDENTITE`, password in the URL, cost unknown).
-   - *Recommendation:* yes, once per new payout number, through a dedicated MMGate server user with no withdrawal right, and masked logs. The owner confirms a name mismatch by hand. If MMGate offers a v2 version, switch to it.
-6. **Who pays the fees.**
-   - *Recommendation:* MMGate's collection and payout fees are **ours**, inside the 10 % commission (rule A3: no buyer fee at launch). Refund fees are ours too.
-   - To review once real fees are known: if a collection costs more than about 3 %, the commission rate (decision 8) is the lever.
-7. **Refund shape.**
-   - *Recommendation:* whole order only at launch: a cancellation, or a dispute decided « En faveur du lecteur ». « Partagé » is an amount chosen by the owner in 09-05, refunded in one payout. No per-item refunds.
-   - A shop cancelling a paid order triggers an automatic full refund.
-8. **Commission rate setting (10-06 folded).**
-   - *Recommendation:* as decided on 11/12/2026: one rate, 0–30 % in steps of 0.5 %, a reason, history, copied at `markPaid` (rule A2).
-9. **Duplicate payments (600).**
-   - *Recommendation:* the reader confirms. We never confirm automatically for a collection.
-10. **Dedicated MMGate server user.**
-    - *Recommendation:* create a « binah-api » user with a ceiling equal to the expected daily payouts, separate from the owner's admin login. The owner creates it in the dashboard (to-do 3).
+1. **PAID** (collection 400): `provider_cash` +total, `escrow_held[order]` +total.
+2. **Released** 24 h after `HANDED_OVER` (09-01) or 09-03's manual confirmation — **at the handover** when the trust option is on (08-08) — and never while a dispute is open: `escrow_held` −total; `shop_available` +shop share; `platform_revenue` +service fees (reader part + shop part). The commission is final only here (rule A6).
+3. **Not handed over**: never released; owner alert at 14 days after payment, then refund (08-07).
+4. **Refund** (whole or some books, 08-07): from `escrow_held` while held; after release, `shop_available` is debited (it may go negative) and the reader's refund waits until the debt is covered, or the owner decides.
+5. **Paid out** at 10:00 (08-06): `shop_available` → `shop_paid_out` on 400; a failure reverses the entry.
+- Balances are sums over entries, never an editable number. Invariant (08-09): `Σ escrow_held + Σ max(shop_available, 0) + Σ refunds_pending + platform_revenue (not withdrawn) + suspense − provider_fees ≈ SOLDE`, any drift alerts.
 
 ## Backbone
 
-collect (MTN) → see it paid → Orange's USSD flow → hold the money → pay the shop after handover → refund → reconcile and alert → statements → rate setting
+Backbone: the reader pays (MTN) → Orange and duplicates → the fees are right → the money is held, then released → the shop's number is verified → the shop is paid at 10:00 → refunds, whole or partial, and debts → trust in a shop → the owner reconciles → the shop reads its statements
 
-| # | Story | Risk | Notes |
-|---|---|---|---|
-| 08-01 | **Provider adapter and simulated provider:** `PaymentProvider`, `normalise()` (G8), `SimulatedProvider` (G11), `MmgateProvider` v2 with a 30 s timeout, masked logs, env token (G13). No UI. | STRICT | Walking skeleton of the money path; unit tests on every probed body |
-| 08-02 | **Pay an order (MTN):** `PaymentIntent` and `ProviderOperation` (G2), « Payer avec » on checkout (boards Checkout-payer-mobile, Paiement*), the polling job (G1), `markPaid` on 400, « Payée » on the order page, and the 600 confirmation (G3). | STRICT | Migration; first real money path |
-| 08-03 | **Orange passive mode:** checkbox, warning, `TEL_URI`, 3-minute countdown, « Relancer » (G7). | STANDARD | Same tables as 08-02 |
-| 08-04 | **Ledger and escrow:** accounts, append-only entries, held at PAID, released at `HANDED_OVER` or 09-03 after the delay (decision 3), frozen by a dispute, commission final at release (rule A6). Balances per order and per shop. | STRICT | Migration; the heart of the epic |
-| 08-05 | **Late and orphan payments, unknown states:** the sweep (G9), auto-refund of a late payment (G10), the `suspense` account, `REQUIRES_REVIEW`. | STRICT | Needs 08-04 and 08-06's payout queue for refunds |
-| 08-06 | **Payout outbox to shops:** daily batch (decision 4), 311 split and retry, 305/307 stop and alert, failure reverses the entry (G6). Folds 09-06's payout half. | STRICT | Migration |
-| 08-07 | **Verified payout number:** WhatsApp code, then the holder's name (decision 5), 72 h protection on change, notification (rule A7, G14). | STRICT | Shop-owned sensitive data |
-| 08-08 | **Refunds:** cancellation by the shop or the owner, a dispute decided for the reader or « Partagé » (09-05) → refund payout to the payer, entries, journal (rule D1). Folds 09-06's refund half. | STRICT | Needs 08-04, 08-06 |
-| 08-09 | **Reconciliation and alerts:** nightly `ReconciliationRun` against `GET /v2/balance` (G12), the invariant, open operations, alerts to the owner (email and guichet). | STANDARD | Needs 08-04 |
-| 08-10 | **Seller statements (« Relevés »):** held, available, paid out, per order, next payout (boards Vendeur-releves*). | STANDARD | Read-only on the ledger |
-| 08-11 | **Commission rate setting** (folds 10-06 unchanged: `CommissionRateChange`, guichet « Réglages »). | STANDARD | Spec already written in epic 10 |
-| 08-12 | **Owner's money view:** escrow total, available per shop, commission, last reconciliation, failed payouts with « Relancer », and a manual commission withdrawal entry with a reason. | STANDARD | Guichet tab; D1 journal |
+```text
+s1
+├── s2
+├── s3
+└── s4
+    ├── s5
+    │   └── s6
+    │       ├── s7
+    │       └── s10
+    ├── s8
+    └── s9
+```
 
-- s1 comes first, and everything else uses its simulated provider.
-- s2 → s3.
-- s4 can start after s1, in parallel with s2.
-- s6 needs s4 and s7. s5 and s8 need s6. s9, s10 and s12 need s4.
-- s11 is independent: it only needs 07-06 and 10-01, both landed.
+- s1 is the walking skeleton: « Payer avec MTN » on the order page → `POST /v1/orders/{ref}/payments` → `PaymentIntent` + `ProviderOperation` → `SimulatedProvider` (or MMGate v2) → the polling job → `markPaid` → the order reads « Payée » on both sides.
+- s2 (Orange, 600) and s3 (fees, rate setting) deepen checkout after s1; s3 also writes on `Order` at creation, so it must not run at the same time as another story changing `checkout.service.ts`.
+- s4 (ledger) starts after s1; everything that moves money builds on it.
+- s5 → s6: no payout to an unverified number. s7 (refunds) needs s6's outbox (a refund is a payout). s10 reads paid-out lines.
+- s8 (trust option) needs s4's release rule and epic 09's disputes (09-04, 09-05) landed. s9 (reconciliation) needs s4.
+- Migrations: s1 (`PaymentIntent`, `ProviderOperation`), s3 (`PricingSetting`, order fee columns), s4 (`LedgerEntry`, `EscrowRelease`), s5 (`PayoutNumber`), s6 (`Payout`), s7 (`Refund`, `RefundItem`), s8 (`ShopTrust`, `Store.partner`, switch), s9 (`ReconciliationRun`). Each picks its timestamp when it starts.
 
-## Dependencies
+## Boundaries
 
-- **Epic 07:**
-  - `orders/public` `markPaid` (07-06), the `PENDING_PAYMENT` order and its 15-min holds;
-  - checkout (07-04), whose « Payer » becomes real here;
-  - the cancel flow (07-05).
-- **Epic 09:**
-  - `HANDED_OVER` (09-01, landed) releases the escrow;
-  - the owner's manual confirmation (09-03);
-  - disputes (09-04, 09-05) freeze it and decide refunds;
-  - **09-06 is folded here** (08-06 and 08-08), and its folder will point to them.
-- **Epic 10:** 10-06 is folded into 08-11; the journal (D1) and guichet tabs come from 10-01.
-- **Epic 11:** WhatsApp messages for « Payée », « Versement envoyé » and « Remboursement envoyé » go through the simulated WhatsApp adapter.
-- **Epic 13 (go-live):** real money is gated by owner to-do 1. Epic 13's checklist gains « MMGate token in prod env, server user ceiling set, reconciliation alert wired ».
-- **Epic 14:** the cron lock (14-04) for the polling, sweep and reconciliation jobs, and Sentry for alerts.
+- allowed:
+  - `apps/api/src/payments` (new, s1) → `orders/public` (`markPaid`, an order's amounts, parties, status, `handedOverAt`), `identity/public`, `notifications/public`, `audit/public`, `common` (cron lock, limits, text guard), `prisma`, `packages/shared`. It owns the provider adapter, intents, operations, refunds and payouts.
+  - `apps/api/src/ledger` (new, s4) → `prisma`, `audit/public`; called by `payments` only through `ledger/public` (`post(entries)`, `balanceOf(account)`).
+  - `payments` → `disputes/public` (open dispute on an order, its outcome and refunded items) and `shops/public` (approval date, partner flag, payout number owner).
+  - `apps/api/src/admin` → `payments/public`, `ledger/public` (owner's money view, settings).
+  - `orders` → `payments/public` only for the pricing snapshot at order creation (s3).
+- writes: `PaymentIntent`, `ProviderOperation`, `Payout`, `Refund*`, `PayoutNumber`, `ShopTrust`, `PricingSetting`, `ReconciliationRun` only from `payments`; `LedgerEntry` only from `ledger`; `Order.status` still only from `orders` (`markPaid`).
+- forbidden: `ledger` → anything but `prisma` and `audit`; `orders` → `ledger`; `disputes` → `payments` or `ledger` (08 reads the dispute's outcome, never the reverse); `apps/web` computing an amount, a fee, a release date or eligibility; any route sending a payout from a request body.
+- enforced by dependency-cruiser: `payments-boundaries`, `ledger-only-from-payments`, `payments-public-only` (s1, s4); a spec that only `ledger` writes `LedgerEntry` and that no UPDATE/DELETE touches it.
+- account deletion: `payments` registers an `AccountDeletionHooks` hook that keeps money rows (commercial and accounting record) and anonymises the person, as orders do.
 
-## Human prerequisites (owner to-dos)
+approved by: Assumption (owner absent 14/12): approved as planned — same split as `disputes` (epic 09); the ledger isolated because rule A5 is the one rule nothing may bypass.
 
-1. **(before: real money)** A CEMAC legal opinion on holding shops' money on our MMGate balance (règlement 04/18/CEMAC/UMAC/COBAC, dossier §9.1, §16.3), and MMGate's written terms: fees, ceilings, its status, its liability for errors.
-2. **(before: 08-02 real test)** MMGate raises our user ceiling (it is 0, so every payout would answer 305), and the balance is topped up for the test plan (`docs/plans/payment-mmgate.md` §8).
-3. **(before: 08-06)** Create the dedicated server user « binah-api » in the MMGate dashboard (decision 10), and answer MMGate's questions list (§7 of the study).
-4. **(during: test plan)** Run the 10 real-money tests with your MTN and Orange numbers, about 1 000 F in total.
+## Stories
+
+1. [story-08-01-pay-with-mtn](story-08-01-pay-with-mtn/spec.md) — walking skeleton: « Payer avec MTN », the adapter (v2 + simulated), intents and operations, polling, `markPaid`, « Payée » on both sides *(STRICT)*
+2. [story-08-02-orange-and-duplicates](story-08-02-orange-and-duplicates/spec.md) — Orange's passive USSD flow (checkbox, countdown, « Composer », « Relancer ») and the 5-minute duplicate block with confirmation *(STRICT)*
+3. [story-08-03-service-fees-and-rates](story-08-03-service-fees-and-rates/spec.md) — the global rate (10 % + MMGate fees), « Frais de service » paid by the reader at launch, copied at order creation; the admin's rates and split (folds 10-06) *(STRICT)*
+4. [story-08-04-ledger-and-escrow](story-08-04-ledger-and-escrow/spec.md) — the ledger; money held at payment, released 24 h after the code, frozen by a dispute, never released without handover (alert at 14 days) *(STRICT)*
+5. [story-08-05-verified-payout-number](story-08-05-verified-payout-number/spec.md) — the shop's payout number: WhatsApp code, holder's name through MMGate, 72 h protection on change *(STRICT)*
+6. [story-08-06-daily-payouts](story-08-06-daily-payouts/spec.md) — one payout per shop per day at 10:00 (min 500 F), outbox with 311/305/307 handling, debts deducted *(STRICT)*
+7. [story-08-07-refunds-whole-or-partial](story-08-07-refunds-whole-or-partial/spec.md) — refunds of an order or some of its books, from a cancellation, a dispute (09-04/09-05), 14 days without handover, or a late payment; the shop's debt after release *(STRICT)*
+8. [story-08-08-trust-a-shop](story-08-08-trust-a-shop/spec.md) — « Confiance à la boutique »: eligibility, activation message, release at the code, suspension and loss, admin switch Off / Partenaires / Toutes *(STRICT)*
+9. [story-08-09-reconciliation-and-money-view](story-08-09-reconciliation-and-money-view/spec.md) — nightly reconciliation against MMGate's balance, review queue for unknown and orphan operations, the owner's « Argent » tab and alerts *(STRICT)*
+10. [story-08-10-shop-statements](story-08-10-shop-statements/spec.md) — the shop's « Relevés »: held, available, paid out, « à rembourser », next payout, per order *(STANDARD)*
+
+## Context Strategy
+
+- Default execution mode: `STRICT` for s1–s9 (money, a secret token, another party's money, irreversible payouts); s10 `STANDARD` (read-only on the ledger).
+- Scout pre-step: s1 (every reader and writer of `Order.status` and `markPaid`, checkout 07-04, the order page 07-05) and s4 (every place that reads `commissionRateBps` or `sellerPayoutXaf`).
+- Patterns in the repo: `orders/mark-paid.ts` (the only way to `PAID`), `orders/payment.config.ts` (env refused at start), `orders/commission.ts` + `packages/shared` twin, `common/cron-lock` (14-04), `common/throttler/per-user-limits.ts` (14-03), `phone-verification` (WhatsApp code), `notifications/public` (epic 11), `audit` `AUDIT_KINDS` (10-02), the guichet's tab list (10-01), `AlertOverlay` reason pattern (10-03).
+- Boards: Paiement, Paiement-mobile, Checkout-payer-mobile (s1–s3), Vendeur-releves, Vendeur-releves-mobile (s10), Vendeur-reglages (s5), Admin-guichet (s3, s8, s9). A screen with no board follows the closest one and `docs/design/ui-rules.md`.
+- Bilingual: every text in `fr.json` and `en.json`, codes only from the API, WhatsApp templates per language.
+- Test database: `binah-heavy` (binah_test / binah2_test); heavy operations through `heavy`. The simulated provider is the default everywhere but production.
+
+## Dependencies on other epics
+
+- Epic 07: `markPaid` (07-06), `PENDING_PAYMENT` and its 15-min holds, checkout (07-04), cancel (07-05).
+- Epic 09: `HANDED_OVER` (09-01), manual confirmation (09-03), disputes and decisions (09-04, 09-05 — their reasons, proofs and partial outcomes changed on 14/12 for decision 12). **09-06 is absorbed** by 08-04 (hold), 08-06 (payout) and 08-07 (refund).
+- Epic 10: **10-06 is absorbed** by 08-03; the journal (10-02), guichet tabs (10-01), suspension (10-03: a suspended shop's late payment is refunded, 08-07).
+- Epic 11: WhatsApp messages « Payée », « Versement envoyé », « Remboursement envoyé » through the simulated sender; 11-08's contact rule unchanged.
+- Epic 13: its checklist gains « MMGate token of binah-api in prod env, ceiling raised, reconciliation alert wired ».
+- Epic 14: cron lock (polling, sweep, release, payouts, reconciliation), Sentry with masked URLs.
+- Epics 17 (returns) and 18 (reputation) build on this ledger, refund and trust option after the MVP.
+
+## Human to-do
+
+- [ ] (before: later) CEMAC legal opinion on holding shops' money on our MMGate balance (règlement 04/18/CEMAC/UMAC/COBAC, dossier §9.1, §16.3), and MMGate's written terms — after launch, not blocking (owner, 14/12/2026).
+- [ ] (before: deploy) Ask MMGate to raise the user ceiling (0 today: every payout would answer 305) and top up the balance for the test plan.
+- [ ] (before: deploy) Create the MMGate user « binah-api » (server only, ceiling = daily payouts), put its token in the API host's env as `MMGATE_API_TOKEN` and its v1 login and password as `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD` (08-05); never in the repo.
+- [ ] (before: deploy) Run the real-money test plan with the owner's MTN and Orange numbers, about 1 000 F in total (study §8); read the real fees in the dashboard and set the provider fee rate in « Réglages » (08-03).
+- [ ] (before: deploy) Send MMGate the questions of study §7 (fees, ceilings, webhook, v2 identity, duplicates).
 
 ## Decisions
 
-- MMGate v2 for collections, disbursements, tracking and balance; v1 identity only if decision 5 says yes; v1 SMS, `RECUPSMS` and the old v1 routes are never used (study §4.3).
-- The escrow is a state of our ledger, not of MMGate (observed: no such feature).
+- MMGate v2 for collections, payouts, tracking and balance; v1 `INSERIDENTITE` / `VERIFIDENTITE` only for the holder's name (decision 7); v1 SMS and the old v1 routes never.
+- Escrow is a state of our ledger (observed: MMGate has none).
+- Ten stories in one epic: the money path is one bounded context with one invariant; split into two epics, the first would end with money held that nobody can pay out or refund. The doctor's size warning is accepted for this reason.
+- Assumption (owner absent 14/12): the global rate applies to the books only (rule A1: never on delivery); MMGate's fee on the delivery part is ours. Reading of decision 8 « le client paie tout »: the reader pays the 10 % and the provider fees as « Frais de service », the shop receives its full book price and delivery fee at launch (study §9). To confirm with the owner.
+- Assumption (owner absent 14/12): a full refund returns everything the reader paid, service fees included; a partial refund returns the chosen books and their share of the service fees; refund payout fees are ours (Vinted refunds its protection fee the same way: study §10).
+- Assumption (owner absent 14/12): the dispute window is 24 h after handover, aligned on the escrow release (09-04 changed from 48 h), so an ordinary dispute never creates a debt. To confirm with the owner.
+- Assumption (owner absent 14/12): the trust option is lost for the pair (this reader, this shop) when a dispute between them is decided against the shop; the admin switch covers shop-wide cases until epic 18 ties it to the shop's level. To confirm with the owner.
 
 ## Readiness
 
-proposed — waiting for the owner's answers to decisions 1–10 on 15/12/2026. Story folders are written after that.
+ready — owner decisions of 14/12/2026 recorded; the four readings above taken as assumptions while the owner reviews them (memory: owner absent, never block). Real money waits for the human to-dos marked `before: deploy`.

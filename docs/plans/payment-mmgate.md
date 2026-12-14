@@ -7,7 +7,7 @@ lancement (propriétaire, 14/12/2026). Sources :
 - les pages publiques et les conditions générales ;
 - des appels d'essai sans mouvement d'argent.
 
-Décision du propriétaire : **la v2 de l'API partout où elle existe.**
+Décision du propriétaire : **la v2 de l'API partout où elle existe.** Les décisions du 14/12/2026 sur le paiement (séquestre, versements, frais, confiance à la boutique, raisons de remboursement) sont au §9 ; elles font foi sur tout ce qui suit.
 
 ## 1. Ce qu'est MMGate
 
@@ -134,7 +134,7 @@ Ce qu'on en retient :
 | `GET /v2/transactions/{IDOPER}` | v2 | **Oui** | Seul moyen de connaître le résultat (pas de webhook) |
 | `GET /v2/balance` | v2 | **Oui** | Rapprochement quotidien, garde avant reversement |
 | `PAIEMENTP`, `DEPOTP`, `ETATO`, `SOLDE` | v1 | Non | Remplacées par la v2 ; mot de passe dans l'URL |
-| `INSERIDENTITE` + `VERIFIDENTITE` | v1 seulement | **Plus tard, à décider** | Lit le nom du titulaire d'un numéro Mobile Money : précieux avant le premier reversement à une boutique. Mais le mot de passe passe dans l'URL : à prendre seulement avec un utilisateur MMGate dédié aux appels serveur, sans droit de retrait, et des journaux qui masquent l'URL. Sinon, attendre une v2. |
+| `INSERIDENTITE` + `VERIFIDENTITE` | v1 seulement | **Oui** (propriétaire, 14/12) | Lit le nom du titulaire d'un numéro Mobile Money, **avant le premier versement** d'une boutique (story 08-05). Le mot de passe passe dans l'URL : il reste côté serveur (variable d'environnement de l'utilisateur dédié « binah-api »), l'URL est masquée dans tous les journaux, Sentry compris. Passer à une v2 dès que MMGate en offre une. |
 | `SMS` | v1 seulement | Non | 5 FCFA par SMS, mot de passe dans l'URL, ASCII conseillé ; Binah écrit déjà sur WhatsApp (epic 11) |
 | `RECUPSMS` | interne | Non | Réservée au serveur d'envoi de MMGate |
 | `RETRAIT`, `PAIEMENT`, `IDENTITE` (annexes) | — | Non | Grilles et consultations « sur activation », chemins non garantis |
@@ -157,13 +157,13 @@ Ce qu'on en retient :
 
 ## 6. Risques
 
-1. **Juridique :** Binah détiendrait l'argent des boutiques sur son solde partenaire (règlement CEMAC 04/18, dossier §9.1 et §16.3), et MMGate ne publie ni agrément ni statut. Il faut un avis juridique avant l'argent réel.
+1. **Juridique :** Binah détient l'argent des boutiques sur son solde partenaire (règlement CEMAC 04/18, dossier §9.1 et §16.3), et MMGate ne publie ni agrément ni statut. **Décision du propriétaire (14/12) : l'avis juridique vient après le lancement, non bloquant** (« la plateforme doit d'abord fonctionner, même si on paie des amendes plus tard »). Risque accepté, à faire tôt après le lancement.
 2. **Fiabilité des reversements :** ils dépendent de la liquidité des modems (311), du plafond utilisateur (305) et du solde (307).
 3. **Pas de webhook :** tout repose sur notre suivi par interrogation. Un encaissement réussi peut nous arriver tard, après l'expiration de la réservation de stock de 15 min.
 4. **Pas de remboursement natif :** un remboursement est un dépôt vers le payeur, il coûte vraisemblablement une commission, et il peut échouer (311).
 5. **Doublon 600 :** deux commandes légitimes au même montant depuis le même numéro, en moins de 10 min, sont refusées sans confirmation explicite.
-6. **Pas de bac à sable :** les premiers essais se font en argent réel.
-7. **Token unique, tout-puissant :** sa fuite permet des dépôts depuis notre solde. Il faut le garder côté serveur, prévoir une rotation, et borner le plafond de l'utilisateur serveur.
+6. **Pas de bac à sable :** les premiers essais se font en argent réel (environ 1 000 F en tout, avec le propriétaire).
+7. **Token unique, tout-puissant :** sa fuite permet des dépôts depuis notre solde. Décision : un utilisateur MMGate dédié **« binah-api »** avec son propre jeton, côté serveur seulement, plafond borné au besoin quotidien des versements ; rotation décrite dans un guide.
 8. **Conditions générales vides sur l'argent :** aucun engagement de MMGate sur les délais, les erreurs ou les litiges.
 
 ## 7. Questions à poser à MMGate
@@ -198,3 +198,74 @@ Préalables :
 | 8 | Dépôt vers un numéro invalide | 310 |
 | 9 | Solde avant et après | Les écarts expliquent montants et commissions |
 | 10 | Frais réels | Lire la colonne « Commission » de chaque ligne |
+
+## 9. Décisions du propriétaire (14/12/2026)
+
+Elles remplacent les recommandations de la proposition de l'epic 08.
+
+| # | Sujet | Décision | Story |
+|---|---|---|---|
+| 1 | Avis juridique CEMAC | **Après le lancement, non bloquant.** À faire tôt, listé dans les actions du propriétaire `(before: later)`. | index de l'epic 08 |
+| 2 | Opérateurs | **MTN et Orange.** Moov et Airtel cachés. | 08-01, 08-02 |
+| 3 | Libération du séquestre | **24 h après la saisie du code de remise** (ou la confirmation à la main de 09-03), si aucun litige n'est ouvert. **Sans remise : jamais de libération automatique** ; alerte au propriétaire à 14 jours, puis remboursement. | 08-04, 08-07 |
+| 4 | Confiance à la boutique | Le client l'active pour une boutique après **3 commandes remises chez elle sans litige perdu par la boutique** ; indisponible si la boutique est approuvée depuis **moins de 2 mois**. Effet : argent libéré **dès la remise du code**, versé au **lot de 10 h suivant** (jamais de versement immédiat). Coupée par le client quand il veut, suspendue pendant un litige ouvert avec la boutique, perdue si un litige est tranché contre elle. Message à l'activation : le paiement part tout de suite, un litige reste possible, le remboursement vient alors de la boutique. **Interrupteur admin à 3 positions** dès le lancement : Off / Partenaires (boutiques marquées « partenaire ») / Toutes (visée : environ 6 mois après le lancement). | 08-08 |
+| 5 | Litige gagné après libération | **Dette de la boutique**, déduite de ses versements suivants (solde négatif « à rembourser » visible). Le client est remboursé quand la dette est couverte ; si la boutique ne vend plus, l'admin tranche. | 08-07, 08-06, 08-10 |
+| 6 | Versements | **1 par boutique et par jour à 10 h, minimum 500 F.** | 08-06 |
+| 7 | Nom du titulaire | **Vérifié avant le premier versement** d'une boutique (v1 `INSERIDENTITE`, mot de passe côté serveur seulement). | 08-05 |
+| 8 | Frais MMGate | **Ajoutés à nos 10 % en un taux global.** Au début, **le client paie tout** (frais de service inclus dans ce qu'il paie). Taux et répartition client / boutique **modifiables dans l'admin** (remplace 10-06). | 08-03 |
+| 9 | Remboursement | **Partiel** au MVP (un ou plusieurs livres d'une commande). Le système de retours complet est l'epic 17. | 08-07 |
+| 10 | Doublon 600 | **Bloquer 5 min**, demander au client de réessayer après, et renvoyer avec la confirmation seulement s'il confirme. | 08-02 |
+| 11 | Utilisateur MMGate | **« binah-api »**, dédié au serveur, avec son propre jeton. | index (action humaine) |
+| 12 | Raisons de remboursement | Liste fermée, preuve proportionnée (§10). | 09-04, 09-05, 08-07 |
+
+### Comment se calcule ce que paie le client (décision 8)
+
+- Taux global `G` = commission (10 %) + frais du prestataire (taux réglé par l'admin d'après les frais réels lus dans le tableau de bord MMGate après les essais).
+- `G` s'applique **au prix des livres seulement**, jamais à la livraison (règle A1). Les frais MMGate sur la part « livraison » restent à notre charge.
+- Part du client `p` (0–100 %, **100 % au lancement**) : le client paie `livres + livraison + arrondi(G × livres × p)` en une ligne « Frais de service ». La boutique reçoit `livres + livraison − (arrondi(G × livres) − part du client)`, soit au lancement le prix entier de ses livres et la livraison.
+- Les taux et la part sont **copiés sur la commande à sa création** (le client voit le total avant de payer) ; un changement ne recalcule jamais une commande existante (règle A2).
+
+Exemple, `G` = 13 % (10 % + 3 % supposés), livres 13 000 F, livraison 1 000 F : le client paie 13 000 + 1 000 + 1 690 = **15 690 F** ; la boutique reçoit **14 000 F** ; Binah garde 1 690 F moins ce que MMGate prélève.
+
+## 10. Raisons de remboursement : recherche et conception (décision 12)
+
+### Ce que font les autres (recherche du 14/12/2026)
+
+| Place de marché | Raisons acceptées | Preuve | Fenêtre | Qui tranche |
+|---|---|---|---|---|
+| Vinted | Article non reçu ; **significativement** différent de l'annonce ; une petite différence qui ne change ni l'aspect ni l'usage n'ouvre rien | Preuves des deux côtés | **2 jours** après la livraison prévue, sinon l'argent part au vendeur | Le vendeur d'abord (2 jours pour accepter un retour ou rembourser), Vinted s'il conteste ; le retour est le plus souvent aux frais de l'acheteur |
+| Leboncoin | Non reçu, non conforme | Photos ou vidéos demandées ; paiement bloqué pendant le litige | quelques jours (3 jours cités pour confirmer un non-reçu) | Leboncoin, enquête longue |
+| eBay | Non reçu, non conforme ; le regret n'est couvert que si le vendeur accepte les retours | Photos | 30 jours | Le vendeur a **3 jours ouvrés**, puis l'acheteur peut « demander à eBay d'intervenir » ; retour payé par le vendeur si non conforme |
+| Amazon (A-à-z) | Non reçu, non conforme | — | — | Contacter le vendeur d'abord (48 h), puis Amazon ; un taux de défauts > 1 % menace le vendeur |
+| Jumia (autres pays ; Jumia a quitté le Cameroun) | Mauvais article, endommagé, défectueux, contrefait | — | **7 jours** | Jumia |
+| Back Market | Tout, y compris le changement d'avis (30 jours) | — | 30 jours | Le vendeur rembourse sous 3 jours ouvrés après réception du retour |
+
+Sources : vinted.com/help/1356, vinted.co.uk/help/272, vinted.com/help/465 ; forum.quechoisir.org (Leboncoin, témoignages 2024–2026, pas une page officielle) ; ebay.com/help/policies/ebay-money-back-guarantee-policy (id 4210) ; sellercentral.amazon.com/gp/help/external/G27951 et G200285170 ; vendor.jumia.com (?p=405), standardmedia.co.ke (sortie du Cameroun) ; help.backmarket.com (360026820453). Consultées le 14/12/2026.
+
+Ce qu'on en retient : **tout le monde ferme la liste** (non reçu, non conforme) ; le regret n'est couvert que par le vendeur qui l'accepte (eBay, Back Market, et chez nous l'epic 17) ; **le vendeur répond d'abord**, la plateforme ensuite ; la fenêtre est **courte** (2 jours chez Vinted, qui vend surtout de l'occasion entre particuliers, comme nous) ; et la preuve est **une photo**, pas un dossier.
+
+### La conception retenue pour le MVP
+
+1. **Liste fermée**, six raisons, chacune avec sa preuve :
+
+   | Raison (texte du client) | Quand | Preuve demandée |
+   |---|---|---|
+   | « Je n'ai pas reçu ma commande » | sans code saisi, 3 jours après « Acceptée » ou « Prête » | **aucune** : l'absence de code fait foi |
+   | « Le code a été saisi, mais je n'ai pas eu mes livres » | après la remise | **aucune** ; va droit au propriétaire (rare, signal de fraude) |
+   | « Ce n'est pas le bon livre ou la bonne édition » | après la remise | **une photo** de la couverture ou de la page ISBN |
+   | « L'état est pire que ce qui était décrit » | après la remise | **une à trois photos** du défaut, mises à côté des photos de l'annonce |
+   | « Il est abîmé ou il manque des pages » | après la remise | **une à trois photos** |
+   | « Il manque un livre » | après la remise | **aucune** (on ne photographie pas une absence) ; la boutique voit son propre pointage du colis (07-07) |
+
+   Jamais : « J'ai changé d'avis », « Je l'ai déjà lu », « Trouvé moins cher ». Elles ne sont pas dans la liste ; l'aide (10-01) explique pourquoi en une phrase et renvoie à l'epic 17 quand elle existera (retours acceptés par certaines boutiques).
+2. **Fenêtre : 24 h après la remise**, alignée sur la libération du séquestre (décision 3) : la remise se fait déjà « après avoir vérifié vos livres », 24 h suffisent pour un défaut caché, et l'argent est encore retenu, sans dette. Recommandation à confirmer (alternative : 48 h et libération à 48 h).
+3. **Photo prise d'un geste** : l'appareil photo s'ouvre directement sur le téléphone ; une seule photo suffit ; le texte dit « Une photo aide la boutique à comprendre », jamais « Prouvez ».
+4. **La boutique répond d'abord** (48 h) : « Rembourser » (tout ou les livres choisis), « Proposer autre chose » (sur WhatsApp, 11-08), ou « Je ne suis pas d'accord » avec une raison d'une liste courte. Si elle rembourse, l'argent part sans le propriétaire.
+5. **Le propriétaire en dernier recours** : désaccord, silence de la boutique 48 h, ou demande d'une partie après 24 h. Il voit les photos du client à côté de celles de l'annonce.
+6. **Ton jamais accusateur**, des deux côtés : « Dites-nous ce qui ne va pas », « La boutique vous répond sous 48 h ».
+7. **Garde-fous sans punition** (les points et sanctions sont l'epic 18) :
+   - côté client : un seul litige ouvert par commande ; au-delà de 3 demandes de remboursement en 90 jours, la suivante va directement au propriétaire (jamais refusée) ; les photos sont prises après la remise (date du serveur) ;
+   - côté boutique : silence 48 h = escalade automatique ; un refus exige une raison ; chaque litige perdu est compté (confiance à la boutique, epic 18) ;
+   - le propriétaire voit l'historique des deux parties sur la fiche du litige (nombre de litiges ouverts et perdus sur 12 mois), sans note ni étiquette.
+8. **Pas de retour physique exigé au MVP** pour un défaut avéré : les livres valent peu, et le retour est l'epic 17. La boutique peut proposer de reprendre le livre à ses frais sur WhatsApp.
+

@@ -2,6 +2,8 @@
 
 ## Status: parked
 
+**Absorbed by [08-03](../../epic-08-payment/story-08-03-service-fees-and-rates/spec.md) on 14/12/2026**: the commission becomes one of three settings (commission, provider fee, reader's share), copied at order creation (owner decision 8 of epic 08). Never run.
+
 ## Pre-Implementation
 
 - [ ] The owner confirmed decision 8; epic 07's story 07-06 and story 10-01 landed on `develop`; otherwise stop
