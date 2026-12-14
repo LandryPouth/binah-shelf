@@ -3,6 +3,7 @@ import type { SaveOutcome } from "./draft-autosave";
 import { type BookErrors, type BookValues, bookOf, checkBook, EMPTY_BOOK } from "./book-fields";
 import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice } from "./seller-listings";
 import { type OtherTitleValues, EMPTY_OTHER_TITLE, otherLanguageOf } from "./other-title";
+import type { KeptLookup } from "./isbn-facts";
 import { fetchWithSession } from "./session-client";
 import { readRefusal } from "./seller-listings";
 
@@ -26,6 +27,8 @@ export type StudioValues = {
   tableOfContents: string | null;
   /** « Utiliser cette couverture » (15-01). */
   useEditionCover: boolean;
+  /** What the ISBN lookup said (15-07): CATALOGUE or FOUND lock the facts filled; null: none kept. */
+  isbnLookup: KeptLookup | null;
 };
 
 /** A change typed: only the parts that changed. */
@@ -37,6 +40,7 @@ export type StudioPatch = {
   photos?: { ids: string[]; mainUploadId: string | null };
   tableOfContents?: string | null;
   useEditionCover?: boolean;
+  isbnLookup?: KeptLookup | null;
 };
 
 /** The studio's values from a draft. A number the API keeps is shown as typed digits; one typed in letters, as typed. */
@@ -71,6 +75,7 @@ export function valuesOfDraft(draft: ListingDraft): StudioValues {
     photos: { ids: draft.photos.map((photo) => photo.id), mainUploadId: draft.mainUploadId },
     tableOfContents: draft.tableOfContents?.id ?? null,
     useEditionCover: draft.useEditionCover,
+    isbnLookup: draft.isbnLookup ?? null,
   };
 }
 
@@ -83,6 +88,7 @@ export const EMPTY_STUDIO: StudioValues = {
   photos: { ids: [], mainUploadId: null },
   tableOfContents: null,
   useEditionCover: true,
+  isbnLookup: null,
 };
 
 /** Two changes as one, the later winning field by field. */
@@ -105,6 +111,7 @@ export function applyPatch(values: StudioValues, patch: StudioPatch): StudioValu
     photos: patch.photos ?? values.photos,
     tableOfContents: patch.tableOfContents !== undefined ? patch.tableOfContents : values.tableOfContents,
     useEditionCover: patch.useEditionCover ?? values.useEditionCover,
+    isbnLookup: patch.isbnLookup !== undefined ? patch.isbnLookup : values.isbnLookup,
   };
 }
 
@@ -150,6 +157,7 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     body.book = book;
   }
   if (patch.fromEditionId !== undefined) body.fromEditionId = patch.fromEditionId;
+  if (patch.isbnLookup !== undefined) body.isbnLookup = patch.isbnLookup;
   if (patch.copy) {
     const copy: Record<string, unknown> = {};
     const sent = patch.copy;

@@ -384,3 +384,4 @@ export class EditionCoverDto {
   @ApiProperty({ type: String, nullable: true, description: 'The cover at Cloudinary (never the source\'s own URL); null unless FOUND' })
   url: string | null;
 }
+

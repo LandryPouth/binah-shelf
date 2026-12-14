@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> = {
   REQUEST_ANSWERED: 'request_answered',
   REQUEST_FOUND: 'request_found',
+  SHELF_PRICE_DROP: 'shelf_price_drop',
+  SHELF_BACK_IN_STOCK: 'shelf_back_in_stock',
 };
 
 /**
@@ -21,6 +23,8 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
 export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind>> = {
   REQUEST_ANSWERED: 'REQUEST_ANSWERED',
   REQUEST_FOUND: 'REQUEST_ANSWERED',
+  SHELF_PRICE_DROP: 'SHELF_PRICE_DROP',
+  SHELF_BACK_IN_STOCK: 'SHELF_BACK_IN_STOCK',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
@@ -48,13 +52,14 @@ const utc = (at: Date) => Prisma.sql`(${at.toISOString()}::timestamptz AT TIME Z
 /** What a notification is about, as the domain that asks for it names it. */
 export type NotificationRef = { type: string; id: string };
 
-export type NotifyInput = { userId: string; kind: NotificationKind; ref: NotificationRef };
+/** `at`: when it was asked for, on the caller's clock (a sweep's run time); now by default. */
+export type NotifyInput = { userId: string; kind: NotificationKind; ref: NotificationRef; at?: Date };
 
 /**
  * The template's parameters, rebuilt from the ref in the recipient's language by the domain that
  * registered the kind; null when what it was about is gone.
  */
-export type NotificationRenderer = (refId: string, language: WhatsAppLanguage) => Promise<string[] | null>;
+export type NotificationRenderer = (refId: string, language: WhatsAppLanguage, userId: string) => Promise<string[] | null>;
 
 /** A row written in the caller's transaction: `deliver()` it once that transaction committed. */
 export type QueuedNotification = { id: string; deliver: () => Promise<void> };
@@ -96,9 +101,24 @@ export class NotificationsService {
   }
 
   /** Writes the QUEUED row in `tx`; the caller delivers it once `tx` committed. */
-  async notify(tx: Prisma.TransactionClient, { userId, kind, ref }: NotifyInput): Promise<QueuedNotification> {
-    const { id } = await tx.notification.create({ data: { userId, kind, refType: ref.type, refId: ref.id }, select: { id: true } });
+  async notify(tx: Prisma.TransactionClient, { userId, kind, ref, at }: NotifyInput): Promise<QueuedNotification> {
+    const { id } = await tx.notification.create({ data: { userId, kind, refType: ref.type, refId: ref.id, createdAt: at }, select: { id: true } });
     return { id, deliver: () => this.deliver(id) };
+  }
+
+  /**
+   * When `userId` was last asked a `kind` message that may reach them (queued, sent, or failed at
+   * the provider), on `tx`; null if never. A SKIPPED row (no consent, switch off, « STOP »…) does
+   * not count: it told no one. For a domain's own rate limit (story 11-06), whatever became of
+   * the rows its subject was about.
+   */
+  async lastAskedAt(tx: Prisma.TransactionClient, userId: string, kind: NotificationKind): Promise<Date | null> {
+    const last = await tx.notification.findFirst({
+      where: { userId, kind, status: { not: 'SKIPPED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return last?.createdAt ?? null;
   }
 
   /** Sends a QUEUED row once and records what became of it. Never throws. */
@@ -215,7 +235,7 @@ export class NotificationsService {
     if (!this.sender.configured) return { status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' };
     const language = await this.languageOf(userId);
     const renderer = this.renderers.get(kind);
-    const params = renderer ? await renderer(refId, language) : null;
+    const params = renderer ? await renderer(refId, language, userId) : null;
     if (!params) return { status: 'SKIPPED', skipReason: 'REF_GONE' };
     try {
       const { providerMessageId } = await this.sender.send(phone, TEMPLATE_OF[kind], language, params);

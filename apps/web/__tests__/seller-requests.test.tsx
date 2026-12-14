@@ -42,6 +42,7 @@ const EMPTY_DRAFT: ListingDraft = {
   photos: [],
   mainUploadId: null,
   tableOfContents: null,
+  isbnLookup: null,
   useEditionCover: true,
   otherTitle: null,
   missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES"],

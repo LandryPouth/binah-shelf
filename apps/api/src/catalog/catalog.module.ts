@@ -17,6 +17,7 @@ import { ContentTranslationModule } from '../translation/public/index.js';
 import { TITLE_LINK_SOURCES } from './title-links/title-link-source.js';
 import { createTitleLinkSources } from './title-links/title-links.config.js';
 import { TitleLinksJob } from './title-links/title-links.job.js';
+import { IsbnFactsModule } from './isbn-facts/isbn-facts.module.js';
 
 /**
  * Books, and for now the listings and stores that sell them (split out in epics 03–04). The
@@ -28,7 +29,7 @@ import { TitleLinksJob } from './title-links/title-links.job.js';
 @Module({
   // The shops' stock for the public shop pages (story 03-05), provided to every module.
   // A copy's description in the reader's language on the book page (story 12-04).
-  imports: [ShopStockModule, ContentTranslationModule],
+  imports: [ShopStockModule, ContentTranslationModule, IsbnFactsModule],
   controllers: [BooksController, SearchController, HomeController, DiscoverController, SitemapBooksController],
   providers: [
     BooksService,
@@ -43,8 +44,8 @@ import { TitleLinksJob } from './title-links/title-links.job.js';
     DiscoverService,
     RecentSales,
   ],
-  // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public.
+  // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public; IsbnFactsService (story 15-07).
   // RecentSales: `orders` registers the copies it sold, for « Les plus demandés » (story 16-03).
-  exports: [CatalogCopiesService, SellerEditionsService, RecentSales],
+  exports: [CatalogCopiesService, SellerEditionsService, RecentSales, IsbnFactsModule],
 })
 export class CatalogModule {}

@@ -46,6 +46,8 @@ When the books never came, came damaged, or are not what was announced, the read
 
 Boards: Litige, Litige-mobile (form and thread), Vendeur-commande (banner). `RadioGroup`, `Textarea`, photo picker of the listing form, `Button`, Toast. No amount, no « remboursement » wording (epic 08).
 
+- WhatsApp contact (from 09-01's review): 11-08's « Écrire à la boutique » closes at `HANDED_OVER`. Decide whether an open dispute reopens it.
+
 ## Out of Scope
 
 The owner's view and decision (09-05), any refund or payout hold (09-06 / epic 08), a dispute about a shop or a book sheet (epic 10's reports).

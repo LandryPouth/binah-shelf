@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { claimedTitles, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
+import { claimedTitles, IsbnFactsService, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { invalidFields } from '../../common/errors/validation.js';
 import { ImageHost } from '../../common/images/image-host.js';
@@ -113,6 +113,7 @@ export class DraftsService {
     private readonly images: ImageHost,
     private readonly listings: SellerListingsService,
     private readonly mine: MyListingsService,
+    private readonly facts: IsbnFactsService,
   ) {}
 
   /**
@@ -250,6 +251,7 @@ export class DraftsService {
           tableOfContentsUploadId: toc,
           ...(dto.useEditionCover !== undefined && { useEditionCover: dto.useEditionCover }),
           otherTitle: otherTitle ?? Prisma.DbNull,
+          ...(dto.isbnLookup !== undefined && { isbnLookup: dto.isbnLookup ? { status: dto.isbnLookup.status, source: dto.isbnLookup.source ?? null } : Prisma.DbNull }),
           revision: { increment: 1 },
         },
         include: DRAFT_ROW,
@@ -265,6 +267,13 @@ export class DraftsService {
    * written. Races lost on every run (another shop writing the same book) are 409 `REFERENCE_DECIDED`.
    */
   async publish(user: SessionUser, id: string, acceptLanguage?: string): Promise<MyListingDto> {
+    // The draft's ISBN, never looked up, is looked up first, outside the transaction: the lock reads its facts inside (story 15-07).
+    // Only the shop's own draft (review P1: another shop's id asks no source; the transaction then answers 404).
+    const shop = await this.prisma.$transaction((tx) => ownApprovedShop(tx, user.id));
+    const typed = await this.prisma.listingDraft.findFirst({ where: { id, storeId: shop.id }, select: { book: true } });
+    const isbn = (typed?.book as { isbn?: unknown } | undefined)?.isbn;
+    if (typed) await this.facts.prepare(typeof isbn === 'string' ? isbn : null, { accountId: user.id, storeId: shop.id });
+    const prepared = typeof isbn === 'string' ? isbn13Of(isbn) : null;
     let discarded: string[] = [];
     let listingId: string;
     try {
@@ -273,6 +282,11 @@ export class DraftsService {
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
         const content = await this.liveContent(tx, row);
+        // Review round 2 (P2): the draft saved meanwhile with another ISBN, one the lookup above never
+        // asked about and nothing covers yet, would be written unchecked: 409 DRAFT_CHANGED, the
+        // studio shows the draft as it now is and « Publier » again looks it up first.
+        const now13 = content.book.isbn ? isbn13Of(content.book.isbn) : null;
+        if (now13 && now13 !== prepared && !(await this.coveredIsbn(tx, now13))) throw draftChanged(await this.toDto(tx, row));
         const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
@@ -320,6 +334,12 @@ export class DraftsService {
       return uploads.map((upload) => upload.publicId);
     });
     await this.destroy(freed);
+  }
+
+  /** Whether an edition or a stored answer of the source already covers `isbn13`: the publish's lock reads it, no lookup needed. */
+  private async coveredIsbn(tx: Tx, isbn13: string): Promise<boolean> {
+    if (await tx.bookEdition.findUnique({ where: { isbn: isbn13 }, select: { id: true } })) return true;
+    return (await tx.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { isbn: true } })) !== null;
   }
 
   /** The update body that turns the copy `listingId` into `content`: the book only when it changed, the other title only when it changed. */
@@ -443,6 +463,7 @@ export class DraftsService {
       tableOfContents: toc && urls.has(toc) ? { id: toc, url: urls.get(toc)! } : null,
       useEditionCover: content.useEditionCover,
       otherTitle: content.otherTitle,
+      isbnLookup: (row.isbnLookup as DraftDto['isbnLookup']) ?? null,
       missing: missingFor(content, errors, await this.coverFound(tx, content)),
       errors,
       createdAt: row.createdAt.toISOString(),

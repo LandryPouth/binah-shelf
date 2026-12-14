@@ -62,6 +62,7 @@ model Store {
   photoUploads      PhotoUpload[]
   /// Its open drafts in the studio (story 15-06), 100 at most (`DRAFT_LIMIT`); deleted with it.
   listingDrafts     ListingDraft[]
+  isbnFactsReports  IsbnFactsReport[]
   /// The references this shop proposed (story 04-04).
   proposedEditions  BookEdition[]      @relation("EditionProposer")
   /// Its stock movements (epic 05), written by `inventory` only.
@@ -215,6 +216,10 @@ model BookEdition {
   titleLinksCheckedAt DateTime?
   /// Lookups in a row that could not end (backoff past the second: 2^(attempts - 1) minutes, at most a day; CHECK BookEdition_titleLinks_attempts).
   titleLinksAttempts  Int               @default(0)
+  /// Where its facts come from (story 15-07): SELLER (typed), OPEN_LIBRARY (read by its ISBN), ADMIN (corrected by the owner).
+  factsSource         BookFactsSource   @default(SELLER)
+  /// The source's record (`/books/OL…M`, CHECK BookEdition_factsSourceId_shape), when read from Open Library.
+  factsSourceId       String?
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
@@ -474,12 +479,18 @@ model User {
   deliveryAddresses       DeliveryAddress[]
   /// The status changes this account made (story 07-01: a cancel, an acceptance).
   orderStatusChanges      OrderStatusHistory[]
+  /// The orders this account handed over, as a shop's owner (story 09-01).
+  ordersHandedOver        Order[]                  @relation("OrderHandedOverBy")
+  /// The handover codes this account typed (story 09-01), right or wrong.
+  handoverCodeAttempts    HandoverCodeAttempt[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements          StockMovement[]
   /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
   ideas                   Idea[]
   /// The studio drafts this account opened (story 15-06); deleted with it.
   listingDrafts           ListingDraft[]
+  isbnFactsReported       IsbnFactsReport[] @relation("IsbnFactsReporter")
+  isbnFactsClosed         IsbnFactsReport[] @relation("IsbnFactsCloser")
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -603,14 +614,30 @@ model PhoneVerification {
 /// the book. Read and written only by the `shelf` module, always keyed on the session's
 /// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
 model ShelfItem {
-  userId    String   @db.Uuid
-  listingId String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  userId                String    @db.Uuid
+  listingId             String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing               Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt             DateTime  @default(now())
+  /// Story 11-06: the price when kept, then the last price announced; it never climbs with a rise.
+  /// Null: kept by code from before 11-06 (deploy window, revert); the sweep sets it silently.
+  seenPriceXaf          Int?
+  /// Story 11-06: whether the copy was in stock when last looked at (rule P3, approved shop); a copy
+  /// no one may reach (withdrawn, shop not approved) starts true and stays as it was; null as above.
+  seenInStock           Boolean?
+  /// The last « Prix en baisse » message naming this copy (the weekly limit itself is read from the outbox).
+  priceDropNotifiedAt   DateTime?
+  /// The last « De retour en stock » message for this copy: at most one per copy per 24 hours.
+  backInStockNotifiedAt DateTime?
+  /// The price before the last announced drop: struck through on /shelf until the reader has seen it.
+  droppedFromXaf        Int?
+  /// When the reader saw the last drop on /shelf: the badge is gone, the baseline is not touched.
+  priceDropSeenAt       DateTime?
 
   @@id([userId, listingId])
   @@index([listingId])
+  /// Read only by `priceDropMessage`: the reader's copies of their last price-drop message.
+  @@index([userId, priceDropNotifiedAt])
 }
 
 /// One status event received on the WhatsApp webhook (story 03-06): the replay guard. The same
@@ -877,6 +904,8 @@ enum OrderStatus {
   PAID
   ACCEPTED
   READY_FOR_HANDOVER
+  /// The shop checked the reader's 4-digit code (story 09-01): the books are in the reader's hands.
+  HANDED_OVER
 }
 
 /// How the buyer gets the books (dossier §8.1). Story 07-01 creates CUSTOMER_PICKUP only; 07-04 adds the choice.
@@ -951,8 +980,17 @@ model Order {
   commissionRateBps      Int?
   /// « Colis prêt » (story 07-07): when the shop had every book in hand (ACCEPTED → READY_FOR_HANDOVER).
   readyAt                DateTime?
+  /// The handover (story 09-01): when the shop checked the reader's code (READY_FOR_HANDOVER →
+  /// HANDED_OVER), and which account of the shop did. No CHECK ties them to the status (like readyAt).
+  handedOverAt           DateTime?
+  handedOverBy           String?              @db.Uuid
+  handedOverByUser       User?                @relation("OrderHandedOverBy", fields: [handedOverBy], references: [id], onDelete: SetNull)
+  /// The handover code's generation (story 09-01): the code is HMAC(HANDOVER_CODE_SECRET, id:generation),
+  /// never stored. 1 for every order; a later story may issue a new code by raising it.
+  handoverCodeGeneration Int                  @default(1)
   items                  OrderItem[]
   history                OrderStatusHistory[]
+  handoverCodeAttempts   HandoverCodeAttempt[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
@@ -1002,6 +1040,22 @@ model OrderStatusHistory {
   actor   User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, at])
+}
+
+/// One code typed by the shop at handover (story 09-01), right (`ok`) or wrong. The lock reads the
+/// wrong ones of the last 15 minutes: 5 of them hold the order's handover until the oldest is 15 min old.
+/// Never holds the code itself.
+model HandoverCodeAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The shop's account that typed it; null once that account is gone.
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 /// A reader's saved delivery address (story 07-04), owned by `orders`: saved by the order that
@@ -1282,6 +1336,10 @@ enum NotificationKind {
   REQUEST_ANSWERED
   /// A request of the reader's, or one they support, is FOUND (story 11-04).
   REQUEST_FOUND
+  /// Copies of the reader's shelf got cheaper (story 11-06): one message for them all, once a week at most.
+  SHELF_PRICE_DROP
+  /// A copy of the reader's shelf is back in stock (story 11-06): one message each time.
+  SHELF_BACK_IN_STOCK
 }
 
 enum NotificationChannel {
@@ -1473,6 +1531,8 @@ model ListingDraft {
   useEditionCover Boolean  @default(false)
   /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
   otherTitle      Json?
+  /// What the ISBN lookup said (15-07): `{ status, source }`, or null (none kept).
+  isbnLookup      Json?
   /// +1 on each save; a save from another revision is 409 DRAFT_CHANGED.
   revision        Int      @default(1)
   createdAt       DateTime @default(now())
@@ -1482,4 +1542,69 @@ model ListingDraft {
   @@index([storeId, updatedAt])
   /// The daily photo cleanup asks whether a draft still holds an upload.
   @@index([photoUploadIds], type: Gin)
+}
+
+/// Where a book's facts come from (story 15-07).
+enum BookFactsSource {
+  SELLER
+  OPEN_LIBRARY
+  ADMIN
+}
+
+/// What a source said about an ISBN (story 15-07).
+enum IsbnFactsStatus {
+  /// A title and an author at least: never asked again.
+  FOUND
+  /// Nobody knows it: asked again after 30 days.
+  NONE
+}
+
+enum IsbnFactsReportStatus {
+  OPEN
+  CORRECTED
+  DISMISSED
+}
+
+/// A book's own facts read by ISBN-13 (story 15-07), kept by ISBN like `EditionCover`: the studio reads
+/// them before the edition exists. The lock of every write route reads them; only the owner corrects them.
+/// CHECKs IsbnFacts_found_complete, IsbnFacts_isbn_13, lengths and ranges as Book/BookEdition.
+model IsbnFacts {
+  isbn          String           @id
+  status        IsbnFactsStatus
+  /// OPEN_LIBRARY or ADMIN when FOUND; null when NONE.
+  source        BookFactsSource?
+  /// Open Library's `/books/OL…M` key.
+  sourceId      String?
+  /// Exactly as the source gives it: never translated, never re-cased.
+  title         String?
+  author        String?
+  publisher     String?
+  publishedYear Int?
+  pages         Int?
+  language      String?
+  checkedAt     DateTime
+  updatedAt     DateTime         @default(now()) @updatedAt
+}
+
+/// « Signaler une erreur » (story 15-07): a shop telling the owner which facts of an ISBN are wrong.
+/// One OPEN per shop and ISBN (partial unique index IsbnFactsReport_one_open).
+model IsbnFactsReport {
+  id           String                @id @default(uuid()) @db.Uuid
+  isbn         String
+  storeId      String                @db.Uuid
+  store        Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  reportedById String?               @db.Uuid
+  reportedBy   User?                 @relation("IsbnFactsReporter", fields: [reportedById], references: [id], onDelete: SetNull)
+  /// Among title, author, publisher, publishedYear, pages, language (CHECK IsbnFactsReport_fields_known).
+  fields       String[]
+  note         String?
+  status       IsbnFactsReportStatus @default(OPEN)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @default(now()) @updatedAt
+  closedAt     DateTime?
+  closedById   String?               @db.Uuid
+  closedBy     User?                 @relation("IsbnFactsCloser", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([storeId])
 }

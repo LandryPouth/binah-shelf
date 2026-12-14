@@ -101,13 +101,20 @@ module.exports = {
     },
     {
       name: 'shelf-boundaries',
-      comment: 'Epic 06 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session).',
+      comment: 'Epics 06 et 11 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit) ou catalog/public, notifications/public (story 11-06), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session). Jamais listings ni inventory.',
       severity: 'error',
       from: { path: '^apps/api/src/shelf/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/public/|notifications/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
+    },
+    {
+      name: 'shelf-public-only',
+      comment: 'Epic 11 (story 11-06) : les autres modules de l\'API n\'utilisent que shelf/public (le module, et l\'étagère en bref pour l\'accueil connecté, 11-07).',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/shelf/' },
+      to: { path: '^apps/api/src/shelf/', pathNot: '^apps/api/src/shelf/public/' },
     },
     {
       name: 'support-boundaries',
@@ -193,10 +200,10 @@ module.exports = {
     },
     {
       name: 'admin-no-catalog-listings',
-      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires.',
+      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires. Story 15-07 : seule exception, catalog/public pour corriger une fiche signalée (après coup, rien n\'attend le guichet).',
       severity: 'error',
       from: { path: '^apps/api/src/admin/' },
-      to: { path: '^apps/api/src/(catalog|listings)/' },
+      to: { path: '^apps/api/src/(catalog|listings)/', pathNot: '^apps/api/src/catalog/public/' },
     },
     {
       name: 'shops-public-only',
@@ -304,12 +311,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
