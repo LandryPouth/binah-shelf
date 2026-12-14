@@ -36,6 +36,10 @@ export const AUDIT_KINDS = {
   ORDER_HANDED_OVER_BY_ADMIN: "orders",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
+  REQUEST_REPORTED: "moderation",
+  // A book's facts the owner corrects, or whose reports they set aside (story 15-07).
+  ISBN_FACTS_CORRECTED: "moderation",
+  ISBN_FACTS_REPORT_DISMISSED: "moderation",
   // The owner's settings (story 12-05's translation switch, story 10-06's rate).
   TRANSLATION_SWITCHED: "settings",
   COMMISSION_RATE_CHANGED: "settings",

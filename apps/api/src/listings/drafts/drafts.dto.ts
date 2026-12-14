@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { FACTS_ORIGINS, LOOKUP_STATUSES } from '../../catalog/public/index.js';
 import { BookCondition, ListingStatus, Rayon } from '../../generated/prisma/enums.js';
 import { PHOTOS_MAX } from '../listing-rules.js';
 import { MISSING_CODES, type MissingCode } from './draft-rules.js';
@@ -130,6 +131,18 @@ export class DraftOtherTitleDto {
   language?: string | null;
 }
 
+/** What the ISBN lookup said (story 15-07): reopened elsewhere, the draft shows the same locks without asking again. */
+export class DraftIsbnLookupDto {
+  @ApiProperty({ enum: LOOKUP_STATUSES, enumName: 'IsbnLookupStatus' })
+  @IsIn(LOOKUP_STATUSES)
+  status: (typeof LOOKUP_STATUSES)[number];
+
+  @ApiProperty({ enum: FACTS_ORIGINS, enumName: 'FactsOrigin', nullable: true })
+  @IsOptional()
+  @IsIn(FACTS_ORIGINS)
+  source: (typeof FACTS_ORIGINS)[number] | null;
+}
+
 /** `PATCH /v1/seller/drafts/:id`: the fields changed, and the revision the studio started from. */
 export class SaveDraftDto {
   @ApiProperty({ minimum: 1, description: 'The revision this save starts from; another than the current one is 409 DRAFT_CHANGED' })
@@ -175,6 +188,18 @@ export class SaveDraftDto {
   @IsUUID()
   mainUploadId?: string | null;
 
+  @ApiProperty({
+    required: false,
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      '« Table des matières (si possible) » (story 11-05): one more ready upload, not among `photoUploadIds`, kept as the copy’s last photo; null drops it. A new copy’s only: a change keeps or drops the copy’s own (400 VALIDATION_FAILED otherwise)',
+  })
+  @IsOptional()
+  @IsUUID()
+  tableOfContentsUploadId?: string | null;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsBoolean()
@@ -186,6 +211,13 @@ export class SaveDraftDto {
   @ValidateNested()
   @Type(() => DraftOtherTitleDto)
   otherTitle?: DraftOtherTitleDto | null;
+
+  @ApiProperty({ required: false, type: DraftIsbnLookupDto, nullable: true, description: 'Replaces the draft’s; null: none (the ISBN erased or changed)' })
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => DraftIsbnLookupDto)
+  isbnLookup?: DraftIsbnLookupDto | null;
 }
 
 export class DraftPhotoDto {
@@ -219,8 +251,12 @@ export class DraftDto {
   @ApiProperty({ type: DraftCopyDto }) copy: DraftCopyDto;
   @ApiProperty({ type: [DraftPhotoDto], description: 'In order; a photo no longer available is left out' }) photos: DraftPhotoDto[];
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) mainUploadId: string | null;
+  @ApiProperty({ type: DraftPhotoDto, nullable: true, description: '« Table des matières » (story 11-05), apart from `photos`; null: none, or no longer available' })
+  tableOfContents: DraftPhotoDto | null;
   @ApiProperty() useEditionCover: boolean;
   @ApiProperty({ type: DraftOtherTitleDto, nullable: true }) otherTitle: DraftOtherTitleDto | null;
+  @ApiProperty({ type: DraftIsbnLookupDto, nullable: true, description: 'What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up' })
+  isbnLookup: DraftIsbnLookupDto | null;
 
   @ApiProperty({ enum: MISSING_CODES, enumName: 'DraftMissingCode', isArray: true, description: 'What « Publier » still needs, in the studio’s order; empty: ready' })
   missing: MissingCode[];

@@ -165,6 +165,8 @@ describe('GET /v1/books/:slug', () => {
         quantity: 1,
         photos: [],
         coverIncluded: false,
+        // Story 11-05: no table-of-contents photo.
+        tableOfContentsUrl: null,
         // A French page shows the shop's own words (story 12-04: the description is a localised field).
         description: expect.objectContaining({ value: 'Coin corné.\nToutes les pages.', original: 'Coin corné.\nToutes les pages.', lang: 'fr' }),
         // A shop with no delivery zone (story 07-03): pickup only, orders open.

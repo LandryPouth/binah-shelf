@@ -7,6 +7,7 @@ import { eyebrowClass } from "@/components/home/section-head";
 import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
+import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
@@ -21,6 +22,7 @@ import { doualaTime } from "@/lib/orders";
  * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
  * Payment is epic 08. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
+ * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  */
 export function OrderView({ order, readerName }: { order: Order; readerName: string }) {
   const format = useFormat();
@@ -52,33 +54,36 @@ export function OrderView({ order, readerName }: { order: Order; readerName: str
       </header>
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
-        <section aria-labelledby="order-books" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
-          <h2 id="order-books" className="font-semibold text-ink">
-            {order.store.name} <span className="font-normal text-muted">· {order.store.district}</span>
-          </h2>
-          <ul aria-label={t("books")} className="mt-2 divide-y divide-line">
-            {order.items.map((item, index) => (
-              <li key={`${item.listingId ?? "gone"}-${index}`} className="grid grid-cols-[56px_minmax(0,1fr)_auto] gap-3.5 py-4">
-                <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
-                  <BookCover
-                    title={item.title}
-                    author={item.author}
-                    photo={item.photoUrl ? { src: item.photoUrl, alt: "" } : undefined}
-                    className={item.photoUrl ? "w-full" : "w-[70%]"}
-                  />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-serif text-[20px] leading-[1.1] text-ink">{item.title}</span>
-                  <span className="block text-[13px] text-muted">{item.author}</span>
-                  <span className="mt-1.5 block text-[12.5px] text-ink-2">
-                    {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
+        <div className="grid min-w-0 gap-8">
+          <OrderTimeline timeline={order.timeline} mode={order.mode} handedOverByAdmin={order.handedOverByAdmin} />
+          <section aria-labelledby="order-books" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
+            <h2 id="order-books" className="font-semibold text-ink">
+              {order.store.name} <span className="font-normal text-muted">· {order.store.district}</span>
+            </h2>
+            <ul aria-label={t("books")} className="mt-2 divide-y divide-line">
+              {order.items.map((item, index) => (
+                <li key={`${item.listingId ?? "gone"}-${index}`} className="grid grid-cols-[56px_minmax(0,1fr)_auto] gap-3.5 py-4">
+                  <span className="flex aspect-[3/4] items-center justify-center overflow-hidden rounded-tile bg-mist">
+                    <BookCover
+                      title={item.title}
+                      author={item.author}
+                      photo={item.photoUrl ? { src: item.photoUrl, alt: "" } : undefined}
+                      className={item.photoUrl ? "w-full" : "w-[70%]"}
+                    />
                   </span>
-                </span>
-                <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{format.price(item.unitPriceXaf * item.quantity)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  <span className="min-w-0">
+                    <span className="block font-serif text-[20px] leading-[1.1] text-ink">{item.title}</span>
+                    <span className="block text-[13px] text-muted">{item.author}</span>
+                    <span className="mt-1.5 block text-[12.5px] text-ink-2">
+                      {tBook(`conditions.${item.condition}`)} · {t("quantity", { count: item.quantity })}
+                    </span>
+                  </span>
+                  <span className="self-start font-mono text-[17px] whitespace-nowrap text-ink">{format.price(item.unitPriceXaf * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
 
         <aside aria-labelledby="order-summary" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
           <h2 id="order-summary" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
@@ -90,7 +95,6 @@ export function OrderView({ order, readerName }: { order: Order; readerName: str
             <Line label={t("total")} value={format.price(order.totalXaf)} strong />
           </dl>
           <Handover order={order} />
-          <History order={order} />
         </aside>
       </div>
     </article>
@@ -106,34 +110,6 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-
-/** « Suivi »: the order's statuses, oldest first, each with its day and time in Douala (story 07-05). */
-function History({ order }: { order: Order }) {
-  const t = useTranslations("orders");
-  const format = useFormat();
-  if (order.history.length === 0) return null;
-  return (
-    <section aria-labelledby="order-history" className="mt-5 border-t border-line pt-4">
-      <h2 id="order-history" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-        {t("history.title")}
-      </h2>
-      <ol data-slot="order-history" className="mt-2.5 space-y-2 text-[13.5px]">
-        {order.history.map((step, index) => (
-          <li key={`${step.to}-${index}`} className="flex items-baseline justify-between gap-4">
-            <span className="text-ink-2">{step.from === null
-                ? t("history.created")
-                : step.to === "HANDED_OVER" && order.handedOverByAdmin
-                  ? t("history.handedOverByAdmin")
-                  : t(`history.${step.to}`)}</span>
-            <span className="font-mono text-[12.5px] whitespace-nowrap text-muted">
-              {format.dayMonth(step.at)} · {doualaTime(step.at, format.locale)}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 /** Where the books go: the frozen address or pickup slot (story 07-04), or the shop's address for an order of 07-01. */
 function Handover({ order }: { order: Order }) {

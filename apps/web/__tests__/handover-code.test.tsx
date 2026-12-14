@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -17,7 +18,7 @@ const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages"
 
 /** Aïcha's order BNH-1212-0001 at Page 237, ready for pickup. */
 function order(over: Partial<Order> = {}): Order {
-  return {
+  const merged: Omit<Order, "timeline"> & Partial<Pick<Order, "timeline">> = {
     ref: "BNH-1212-0001",
     status: "READY_FOR_HANDOVER",
     mode: "CUSTOMER_PICKUP",
@@ -41,6 +42,7 @@ function order(over: Partial<Order> = {}): Order {
     handedOverByAdmin: false,
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 function renderOrder(value: Order, locale: "fr" | "en" = "fr") {
@@ -174,14 +176,20 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
     expect(text(screen.getByRole("status"))).toContain("Handover confirmed by Binah Shelf");
   });
 
-  it("the history names Binah Shelf, not a checked code, when the owner confirmed (review 1, P3)", () => {
-    const steps = [
-      { from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" },
-      { from: "READY_FOR_HANDOVER", to: "HANDED_OVER", at: "2026-12-16T14:04:00.000Z" },
-    ] as Order["history"];
-    renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: "2026-12-16T14:04:00.000Z", handedOverByAdmin: true, history: steps }));
-    const history = document.querySelector("[data-slot=order-history]")!;
-    expect(text(history as HTMLElement)).toContain("Remise confirmée par Binah Shelf");
-    expect(text(history as HTMLElement)).not.toContain("code vérifié");
+  const HANDED_AT = "2026-12-16T14:04:00.000Z";
+
+  it("the timeline names Binah Shelf, not the plain « Remise », when the owner confirmed (review 1, P3; review 2, P2 on 09-02's timeline)", () => {
+    renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: HANDED_AT, handedOverByAdmin: true, timeline: timelineOf({ status: "HANDED_OVER", paidAt: "2026-12-12T09:05:00.000Z", acceptedAt: "2026-12-12T10:00:00.000Z", readyAt: "2026-12-13T09:00:00.000Z", handedOverAt: HANDED_AT }) }));
+    const timeline = document.querySelector("[data-slot=order-timeline]") as HTMLElement;
+    const last = [...timeline.querySelectorAll("li")].at(-1) as HTMLElement;
+    expect(text(last)).toContain("Remise confirmée par Binah Shelf");
+    expect(last.getAttribute("data-state")).toBe("done");
+  });
+
+  it("a handover by the shop's code keeps 09-02's plain « Remise » on the timeline", () => {
+    renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: HANDED_AT, handedOverByAdmin: false, timeline: timelineOf({ status: "HANDED_OVER", paidAt: "2026-12-12T09:05:00.000Z", acceptedAt: "2026-12-12T10:00:00.000Z", readyAt: "2026-12-13T09:00:00.000Z", handedOverAt: HANDED_AT }) }));
+    const timeline = document.querySelector("[data-slot=order-timeline]") as HTMLElement;
+    expect(text(timeline)).not.toContain("Binah Shelf");
+    expect(text([...timeline.querySelectorAll("li")].at(-1) as HTMLElement)).toContain("Remise");
   });
 });

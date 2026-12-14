@@ -2,6 +2,8 @@
 
 ## Status: parked
 
+**Absorbed by epic 08 on 14/12/2026** (owner's decisions on the payment): the hold and release → [08-04](../../epic-08-payment/story-08-04-ledger-and-escrow/spec.md); the payout → [08-06](../../epic-08-payment/story-08-06-daily-payouts/spec.md); refunds, whole or partial, and the shop's debt → [08-07](../../epic-08-payment/story-08-07-refunds-whole-or-partial/spec.md). This story is never run; it stays as the record of what was parked.
+
 **Parked until epic 08 (payment) is planned and its provider chosen — owner, 13/12/2026: « l'epic 8 qu'on va faire lundi avec le moyen de paiement ».** To be merged into epic 08's plan on Monday 15/12/2026, or replanned here once epic 08's ledger exists. Not run by the autonomous run.
 
 What it must cover, from the rules (nothing decided yet):

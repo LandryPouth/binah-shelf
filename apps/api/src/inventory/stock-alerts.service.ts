@@ -4,7 +4,7 @@ import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import type { StockSummaryDto, StockThresholdResultDto } from './stock-alerts.dto.js';
-import { listingNotFound } from './stock-movements.service.js';
+import { listingNotFound, listingRemoved } from './stock-movements.service.js';
 import { STOCK_STATE_SQL, stockState } from './stock-state.js';
 
 /**
@@ -26,9 +26,13 @@ export class StockAlertsService {
       // Another shop's copy is not the caller's business: unknown, as an unknown id.
       const [row] = await tx.$queryRaw<Array<{ status: 'DRAFT' | 'PUBLISHED' | 'WITHDRAWN'; quantity: number; reservedQuantity: number; lowStockThreshold: number }>>(Prisma.sql`
         UPDATE "Listing" SET "lowStockThreshold" = ${threshold}
-        WHERE "id" = ${listingId}::uuid AND "storeId" = ${shop.id}::uuid
+        WHERE "id" = ${listingId}::uuid AND "storeId" = ${shop.id}::uuid AND "status" <> 'REMOVED'::"ListingStatus"
         RETURNING "status"::text AS "status", "quantity", "reservedQuantity", "lowStockThreshold"`);
-      if (!row) throw listingNotFound();
+      if (!row) {
+        // A copy of the caller's the owner removed (story 10-04) is 409; anything else unknown.
+        const removed = await tx.listing.count({ where: { id: listingId, storeId: shop.id, status: 'REMOVED' } });
+        throw removed ? listingRemoved() : listingNotFound();
+      }
       return { listingId, lowStockThreshold: row.lowStockThreshold, stockState: stockState(row) };
     });
   }

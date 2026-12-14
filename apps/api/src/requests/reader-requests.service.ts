@@ -43,7 +43,7 @@ const MINE_SELECT = {
   answers: {
     where: { store: { status: 'APPROVED' } },
     orderBy: { createdAt: 'asc' },
-    select: { priceXaf: true, createdAt: true, store: { select: { name: true } } },
+    select: { priceXaf: true, condition: true, availability: true, createdAt: true, store: { select: { name: true } } },
   },
 } satisfies Prisma.BookRequestSelect;
 
@@ -235,6 +235,14 @@ function publicView(row: PublicRow): PublicRequestDto {
 function mineView(row: MineRow): MyRequestDto {
   return Object.assign(publicView(row), {
     expiresAt: row.expiresAt.toISOString(),
-    answers: row.answers.map((answer) => ({ shopName: answer.store.name, priceXaf: answer.priceXaf, answeredAt: answer.createdAt.toISOString() })),
+    // « Page 237 · Neuf · 5 500 F · En rayon » (story 11-05); over the budget, said as such.
+    answers: row.answers.map((answer) => ({
+      shopName: answer.store.name,
+      priceXaf: answer.priceXaf,
+      answeredAt: answer.createdAt.toISOString(),
+      condition: answer.condition,
+      availability: answer.availability,
+      overBudget: row.budgetXaf !== null && answer.priceXaf > row.budgetXaf,
+    })),
   });
 }

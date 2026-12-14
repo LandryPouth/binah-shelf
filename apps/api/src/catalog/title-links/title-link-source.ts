@@ -32,33 +32,5 @@ export const TITLE_LINK_SOURCES = Symbol('TITLE_LINK_SOURCES');
 /** A test's `fetch`: no request ever leaves (a test that needs answers gives the adapters a played one). */
 export const noNetwork: typeof fetch = () => Promise.reject(new Error('No network to the open sources in tests: give the adapters a played fetch'));
 
-/** At most this much of an answer is read (an edition list of 50 is far below). */
-export const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
-
-/**
- * The JSON of `res`, read up to `MAX_ANSWER_BYTES` bytes (its declared length first, then as it
- * comes). Throws when it is larger, empty or not JSON: the source could not answer (`UNKNOWN`),
- * never « no link » (review round 1, P3-8).
- */
-export async function jsonOf(res: Response, max = MAX_ANSWER_BYTES): Promise<unknown> {
-  const declared = Number(res.headers.get('content-length') ?? Number.NaN);
-  if (declared > max) {
-    await res.body?.cancel();
-    throw new Error('Answer too large');
-  }
-  const reader = res.body?.getReader();
-  if (!reader) throw new Error('No answer');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      throw new Error('Answer too large');
-    }
-    chunks.push(value);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-}
+/** Read up to a size, shared with Open Library's reader (story 15-07 moved it to `common/open-library`). */
+export { jsonOf, MAX_ANSWER_BYTES } from '../../common/open-library/open-library-editions.js';

@@ -135,12 +135,12 @@ module.exports = {
     },
     {
       name: 'moderation-boundaries',
-      comment: 'Epic 10 (story 10-03) : moderation n\'utilise que shops/public, identity/public et common ; du client Prisma généré, seulement client et enums.',
+      comment: 'Epic 10 (stories 10-03, 10-04) : moderation n\'utilise que shops/public, listings/public (retirer un exemplaire), identity/public et common ; du client Prisma généré, seulement client et enums.',
       severity: 'error',
       from: { path: '^apps/api/src/moderation/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(moderation/|shops/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(moderation/|shops/public/|listings/public/|identity/public/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
@@ -200,10 +200,10 @@ module.exports = {
     },
     {
       name: 'admin-no-catalog-listings',
-      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires.',
+      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires. Story 15-07 : seule exception, catalog/public pour corriger une fiche signalée (après coup, rien n\'attend le guichet).',
       severity: 'error',
       from: { path: '^apps/api/src/admin/' },
-      to: { path: '^apps/api/src/(catalog|listings)/' },
+      to: { path: '^apps/api/src/(catalog|listings)/', pathNot: '^apps/api/src/catalog/public/' },
     },
     {
       name: 'shops-public-only',
@@ -261,10 +261,11 @@ module.exports = {
       severity: 'error',
       // Its own e2e (test/phone-verification/) swaps the sender for the dev one with a captured terminal;
       // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp;
-      // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent.
+      // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent; the
+      // order tracking e2e (09-02) swaps it for one that fails, to prove the order still moves.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$|test/order-tracking\\.e2e-spec\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.
@@ -311,12 +312,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal).',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal). Story 09-02 : notifications/public (le suivi de commande sur WhatsApp, par l\'outbox d\'epic 11).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|audit/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|notifications/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
@@ -386,12 +387,12 @@ module.exports = {
     },
     {
       name: 'requests-boundaries',
-      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
+      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, audit/public (11-05 : « Signaler » écrit au journal), prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
       severity: 'error',
       from: { path: '^apps/api/src/requests/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

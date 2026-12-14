@@ -52,6 +52,8 @@ export const routes = {
   adminJournal: "/admin/journal",
   /** The desk's « Commandes »: an order by its ref, its handover confirmed by hand (story 09-03). */
   adminOrders: "/admin/orders",
+  /** « Catalogue » of the guichet (story 10-04): remove or restore a copy. */
+  adminCatalogue: "/admin/catalogue",
 } as const;
 
 /**

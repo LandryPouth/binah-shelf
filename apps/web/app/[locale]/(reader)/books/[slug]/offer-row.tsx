@@ -80,6 +80,11 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
   const alt = t("photoAlt", { shop });
   // The last picture is the edition's cover its seller kept (story 15-01, review P2-4): named as the book's cover, never as the copy's photo.
   const coverAlt = offer.coverIncluded ? t("coverAlt", { title }) : undefined;
+  // Story 11-05: the copy's table of contents, shown last in « L'exemplaire », named as such.
+  const pictures = offer.tableOfContentsUrl ? [...offer.photos, offer.tableOfContentsUrl] : offer.photos;
+  const alts = offer.tableOfContentsUrl
+    ? pictures.map((_, index) => (index === pictures.length - 1 ? t("tableOfContentsAlt", { title }) : coverAlt && index === offer.photos.length - 1 ? coverAlt : alt))
+    : undefined;
   const main = offer.photos[0];
   const mainAlt = coverAlt && offer.photos.length === 1 ? coverAlt : alt;
   const last = lastCopy;
@@ -235,11 +240,11 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
       >
         <div data-slot="offer-copy">
           <div className="hidden desktop:block">
-            {open ? <CopyStand key={open.photo} title={title} author={author} photos={offer.photos} alt={alt} coverAlt={coverAlt} initial={open.photo} /> : null}
+            {open ? <CopyStand key={open.photo} title={title} author={author} photos={pictures} alt={alt} coverAlt={coverAlt} alts={alts} initial={open.photo} /> : null}
           </div>
           <div className="desktop:hidden">
-            {offer.photos.length ? (
-              <CopyPhotoList photos={offer.photos} alt={alt} coverAlt={coverAlt} />
+            {pictures.length ? (
+              <CopyPhotoList photos={pictures} alt={alt} coverAlt={coverAlt} alts={alts} />
             ) : (
               <div className="mb-4 flex w-[96px] justify-center">
                 <BookCover title={title} author={author} className="w-full" />

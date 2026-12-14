@@ -1,3 +1,4 @@
+import { IsbnFactsReportsController } from './isbn-facts-reports.controller.js';
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
@@ -30,7 +31,18 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
   // Open Library, copied once to Cloudinary, the takedown journaled.
   imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
-  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, RequestPhotoUploadsController, TitleAliasesController, EditionCoversController, DraftsController],
+  // IsbnFactsReportsController: « Signaler une erreur » on a book's facts (story 15-07).
+  controllers: [
+    SellerListingsController,
+    SellerEditionsController,
+    SellerEditionTitlesController,
+    PhotoUploadsController,
+    RequestPhotoUploadsController,
+    TitleAliasesController,
+    EditionCoversController,
+    DraftsController,
+    IsbnFactsReportsController,
+  ],
   // DraftsController/Service: the studio's drafts (story 15-06), published through the two services above.
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup, DraftsService],
 })

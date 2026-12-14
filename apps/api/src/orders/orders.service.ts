@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup, shopWhatsApp } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
+import { orderTimeline } from './order-timeline.js';
 import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
@@ -55,6 +56,9 @@ const ORDER_SELECT = {
   handoverCodeGeneration: true,
   handoverCodeRenewals: true,
   handoverCodeLocks: true,
+  paidAt: true,
+  acceptedAt: true,
+  readyAt: true,
   handedOverAt: true,
   handedOverByAdmin: true,
   ref: true,
@@ -389,6 +393,7 @@ export class OrdersService {
       handoverBlocked: ready && row.handoverCodeLocks >= HANDOVER_LOCKS_MAX,
       handedOverAt: row.handedOverAt,
       handedOverByAdmin: row.handedOverByAdmin,
+      timeline: orderTimeline(row, row.history),
     };
   }
 }

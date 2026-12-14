@@ -28,6 +28,7 @@ const offer = (priceXaf: number, photos: string[] = []): Offer => ({
   quantity: 1,
   photos,
   coverIncluded: false,
+  tableOfContentsUrl: null,
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });

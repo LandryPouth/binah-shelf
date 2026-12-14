@@ -5,7 +5,9 @@ import { PhoneCallbacksModule } from '../phone-verification/public/index.js';
 import { RequestModerationModule } from '../requests/public/index.js';
 import { ShopReviewModule } from '../shops/public/index.js';
 import { ContentTranslationModule } from '../translation/public/index.js';
+import { IsbnFactsModule } from '../catalog/public/index.js';
 import { CallbackRequestsController } from './callback-requests.controller.js';
+import { IsbnFactsController } from './isbn-facts.controller.js';
 import { AdminRequestsController } from './requests.controller.js';
 import { JournalController } from './journal.controller.js';
 import { JournalService } from './journal.service.js';
@@ -16,8 +18,17 @@ import { TranslationController } from './translation.controller.js';
 
 /** The admin desk (epic 10). Every controller here carries `@Roles('ADMIN')`. */
 @Module({
-  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, OwnerHandoverModule],
-  controllers: [AdminPingController, ShopApplicationsController, CallbackRequestsController, TranslationController, AdminRequestsController, JournalController, AdminOrdersController],
+  imports: [ShopReviewModule, PhoneCallbacksModule, ContentTranslationModule, RequestModerationModule, AuditModule, IsbnFactsModule, OwnerHandoverModule],
+  controllers: [
+    AdminPingController,
+    ShopApplicationsController,
+    CallbackRequestsController,
+    TranslationController,
+    AdminRequestsController,
+    JournalController,
+    IsbnFactsController,
+    AdminOrdersController,
+  ],
   providers: [JournalService],
 })
 export class AdminModule {}

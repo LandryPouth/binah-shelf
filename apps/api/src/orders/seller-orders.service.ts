@@ -2,9 +2,11 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
+import type { QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
+import { OrderTracking } from './order-tracking.js';
 import { pickupWindow } from './pickup-window.js';
 import { orderAcceptHours } from './payment.config.js';
 import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
@@ -88,7 +90,10 @@ export class SellerOrdersService {
   /** Read once, as `OrderPayments` reads it: the hours named by « réponse sous N h » are the ones `acceptBy` was set with. */
   private readonly acceptHours = orderAcceptHours();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tracking: OrderTracking,
+  ) {}
 
   async list(ownerId: string, now: Date = new Date()): Promise<SellerOrdersDto> {
     // Reads stay open while the shop is suspended (story 10-03); « Accepter » still needs it approved.
@@ -121,11 +126,13 @@ export class SellerOrdersService {
    * « Accepter »: `PAID → ACCEPTED` with `acceptedAt` and a history row naming the seller, in one
    * transaction with the order row locked (as `markPaid` and the reader's cancel lock it). Already
    * accepted: the same answer, nothing new. Ready or later: 409 `ORDER_NOT_ACCEPTABLE`. Unknown,
-   * another shop's, or not paid: 404 `ORDER_NOT_FOUND`.
+   * another shop's, or not paid: 404 `ORDER_NOT_FOUND`. Story 09-02: the acceptance queues the
+   * reader's `ORDER_ACCEPTED` message with it, sent once committed; a repeat sends nothing.
    */
   async accept(ownerId: string, ref: string, now: Date = new Date()): Promise<SellerOrderRowDto> {
     if (!REF.test(ref)) throw orderNotFound();
-    return this.prisma.$transaction(async (tx) => {
+    let queued: QueuedNotification | undefined;
+    const row = await this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, ownerId);
       const [order] = await tx.$queryRaw<Array<{ id: string; status: OrderStatus }>>(Prisma.sql`
         SELECT "id", "status"::text AS "status" FROM "Order" WHERE "ref" = ${ref} AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
@@ -133,11 +140,15 @@ export class SellerOrdersService {
       if (order.status === 'PAID') {
         await tx.order.update({ where: { id: order.id }, data: { acceptedAt: now } });
         if (!(await transition(tx, order, 'ACCEPTED', ownerId, now))) throw new Error(`Order ${ref} moved under its lock`);
+        queued = await this.tracking.queue(tx, order.id, 'ORDER_ACCEPTED', now);
       } else if (order.status !== 'ACCEPTED') {
         throw notAcceptable();
       }
       return rowDto(await tx.order.findUniqueOrThrow({ where: { id: order.id }, select: ROW_SELECT }));
     });
+    // After the commit, never awaited: the outbox records a failure, the acceptance stands.
+    if (queued) void queued.deliver();
+    return row;
   }
 
   private async countsOf(storeId: string, now: Date): Promise<SellerOrderCountsDto> {

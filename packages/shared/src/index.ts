@@ -32,7 +32,7 @@ export {
 } from './shops.ts';
 export { SAFE_NEXT_CASES, safeNext } from './safe-next.ts';
 export { PHONE_CODE_RULES, formatCameroonPhone, normalizeCameroonPhone } from './phone.ts';
-export { LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } from './listings.ts';
+export { LISTING_MODERATION_RULES, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, tidyListingText } from './listings.ts';
 export { REQUEST_RULES } from './requests.ts';
 export { charLength } from './text.ts';
 export { SHOP_NAME_GUARD_CASES, TEXT_GUARD_CASES, type TextGuardReason } from './text-guard-cases.ts';

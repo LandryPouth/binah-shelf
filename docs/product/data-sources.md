@@ -51,6 +51,25 @@ seulement ; un titre n'est jamais traduit.
   suivant, puis après 2^(échecs − 1) minutes, un jour au plus.
   Sans contact configuré, aucune requête ne part.
 
+## Open Library : faits d'un livre par ISBN (story 15-07)
+
+- **Ce qu'on lit** : à la saisie d'un ISBN dans le studio, quand le catalogue Binah ne le connaît
+  pas, l'édition (`/isbn/<isbn>.json`) et ses auteurs (`/authors/OL…A.json`, 3 au plus), par le
+  lecteur Open Library commun. Titre, auteur(s), éditeur, année, pages, langue ; sans titre ni
+  auteur, rien n'est retenu. Jamais de recherche par titre, jamais d'autre source (ni ISBNdb, ni
+  Google Books, ni Amazon, ni WorldCat).
+- **Ce qu'on écrit** : la réponse par ISBN dans un cache à part (`IsbnFacts`) : « trouvé » n'est plus
+  redemandé, « inconnu de la source » l'est après 30 jours, une source indisponible n'est pas
+  gardée. Le catalogue (édition, œuvre) n'est écrit qu'à la **publication** d'une annonce, avec la
+  source gardée sur l'édition (`factsSource`, `factsSourceId`) ; le vendeur suivant obtient alors
+  les faits du catalogue, sans appel. Les titres sont copiés tels que publiés, jamais traduits.
+- **Licence** : « no rights claimed » (CC0), sans devoir d'attribution ; le studio dit tout de
+  même « D'après Open Library ».
+- **Limites d'usage** : le budget et l'identité communs ci-dessus ; la recherche se fait pendant la
+  requête du vendeur, avec une échéance de 8 s (« Recherche impossible pour l'instant », puis
+  « Réessayer »), et 10 recherches par minute et par compte. Depuis certaines connexions, Open
+  Library met 30 à 40 s à répondre : la story 15-08 reprend ce délai.
+
 ## Wikidata : titres d'une édition dans d'autres langues (story 15-05)
 
 - **Ce qu'on lit** : une requête SPARQL sur `https://query.wikidata.org/sparql` par édition :

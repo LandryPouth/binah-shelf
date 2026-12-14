@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-14T14:07:24.605Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-05-seller-requests",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T14:07:24.606Z",
+    "git": {
+      "commit": "6a6a5a4a37af0af30582baae088b891b8597b9da",
+      "shortCommit": "6a6a5a4",
+      "branch": "story-11-05-seller-requests",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "65695b2886c3465f1ddf28f6bc772f585a430f3c"
+    },
+    "pr": {
+      "number": 130,
+      "url": "https://github.com/LandryPouth/binah-shelf/pull/130"
+    },
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-05-seller-requests",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "53a3bc67947c0c7f17d46a660f76a238c11660fe",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "password",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214170000_seller_requests/migration.sql",
+      "apps/api/prisma/migrations/20261214170100_listing_draft_table_of_contents/migration.sql",
+      "apps/api/prisma/rollbacks/20261214170000_seller_requests.down.sql",
+      "apps/api/prisma/rollbacks/20261214170100_listing_draft_table_of_contents.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/notifications-webhook.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214170000_seller_requests/migration.sql, apps/api/prisma/migrations/20261214170100_listing_draft_table_of_contents/migration.sql, apps/api/prisma/rollbacks/20261214170000_seller_requests.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- **Browser pass, criterion 7 (14/12, after merging develop, c31f2eca)**: `cdt` on `binah-serve` with the database copy `binah33_browser` (dev data + this branch's migrations), existing accounts `test.reader` (three requests posted in Douala through the API) and `test.seller.0703` / L’Escale, with a scratch password in that copy only. `/fr/seller/requests` at 390 px: eyebrow « On cherche · Douala · cette semaine », the title, the four tabs in a scrolling strip, rows « 1 lecteur », title, author, date, « Budget libre · Peu importe », « Je l’ai » and « Signaler »; the inline answer opens under its row (condition chips, price in FCFA, « Disponible » select, « Envoyer au lecteur ») — the board's words and order; no horizontal scroll (scrollWidth 390). At 1440 px: the same in one row per request, the answer form on one line; answering « Ville cruelle » (Bon état, 4 500) shows « Vous avez répondu » and « Mes réponses · 1 ». `/en/seller/requests` at 390 px: « Wanted · Douala · this week », « I have it », « Report », « You answered · 4,500 FCFA », no console error. Seen in passing, not this story's: the document's native scrollbar at 1440 and the tab rule are story 16-04's fixes, not yet on develop.\n- **Merge review (14/12, PASS, 1 P2 + 4 P3, all fixed)**: the column moved to its own migration (170000 restored as first applied); a change draft refuses the copy's own table of contents among its photos; a table of contents no longer READY is left out of the draft's read, save, list and publish; page test of the prefill chain (`seller-book-new-prefill.test.tsx`); e2e for another shop's / another draft's upload. Targeted: web 2/2 new, drafts unit 7/7, e2e seller-requests + drafts on a fresh private DB `binah_s1105_test` (all migrations applied from scratch). The closing verify caught 11-03's `notification-preferences.e2e-spec.ts` (from develop) answering without the condition this story requires: its answer now sends condition and availability (15/15).",
+  "remainingRisks": []
+}

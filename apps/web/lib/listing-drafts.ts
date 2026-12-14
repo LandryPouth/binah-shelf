@@ -3,6 +3,7 @@ import type { SaveOutcome } from "./draft-autosave";
 import { type BookErrors, type BookValues, bookOf, checkBook, EMPTY_BOOK } from "./book-fields";
 import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice } from "./seller-listings";
 import { type OtherTitleValues, EMPTY_OTHER_TITLE, otherLanguageOf } from "./other-title";
+import type { KeptLookup } from "./isbn-facts";
 import { fetchWithSession } from "./session-client";
 import { readRefusal } from "./seller-listings";
 
@@ -22,8 +23,12 @@ export type StudioValues = {
   other: OtherTitleValues;
   /** The ready photos in order, and the seller's « Photo principale » (15-02, null: the first). */
   photos: { ids: string[]; mainUploadId: string | null };
+  /** « Table des matières (si possible) » (story 11-05): its ready upload, a new copy's only. */
+  tableOfContents: string | null;
   /** « Utiliser cette couverture » (15-01). */
   useEditionCover: boolean;
+  /** What the ISBN lookup said (15-07): CATALOGUE or FOUND lock the facts filled; null: none kept. */
+  isbnLookup: KeptLookup | null;
 };
 
 /** A change typed: only the parts that changed. */
@@ -33,7 +38,9 @@ export type StudioPatch = {
   copy?: Partial<CopyValues>;
   other?: OtherTitleValues;
   photos?: { ids: string[]; mainUploadId: string | null };
+  tableOfContents?: string | null;
   useEditionCover?: boolean;
+  isbnLookup?: KeptLookup | null;
 };
 
 /** The studio's values from a draft. A number the API keeps is shown as typed digits; one typed in letters, as typed. */
@@ -66,7 +73,9 @@ export function valuesOfDraft(draft: ListingDraft): StudioValues {
     },
     other: draft.otherTitle ? { title: draft.otherTitle.title ?? "", language: draft.otherTitle.language ?? null } : EMPTY_OTHER_TITLE,
     photos: { ids: draft.photos.map((photo) => photo.id), mainUploadId: draft.mainUploadId },
+    tableOfContents: draft.tableOfContents?.id ?? null,
     useEditionCover: draft.useEditionCover,
+    isbnLookup: draft.isbnLookup ?? null,
   };
 }
 
@@ -77,7 +86,9 @@ export const EMPTY_STUDIO: StudioValues = {
   copy: { condition: null, description: "", price: "", quantity: 1, sellerRef: "" },
   other: EMPTY_OTHER_TITLE,
   photos: { ids: [], mainUploadId: null },
+  tableOfContents: null,
   useEditionCover: true,
+  isbnLookup: null,
 };
 
 /** Two changes as one, the later winning field by field. */
@@ -98,7 +109,9 @@ export function applyPatch(values: StudioValues, patch: StudioPatch): StudioValu
     copy: { ...values.copy, ...patch.copy },
     other: patch.other ?? values.other,
     photos: patch.photos ?? values.photos,
+    tableOfContents: patch.tableOfContents !== undefined ? patch.tableOfContents : values.tableOfContents,
     useEditionCover: patch.useEditionCover ?? values.useEditionCover,
+    isbnLookup: patch.isbnLookup !== undefined ? patch.isbnLookup : values.isbnLookup,
   };
 }
 
@@ -144,6 +157,7 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     body.book = book;
   }
   if (patch.fromEditionId !== undefined) body.fromEditionId = patch.fromEditionId;
+  if (patch.isbnLookup !== undefined) body.isbnLookup = patch.isbnLookup;
   if (patch.copy) {
     const copy: Record<string, unknown> = {};
     const sent = patch.copy;
@@ -165,6 +179,7 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     body.photoUploadIds = patch.photos.ids;
     body.mainUploadId = patch.photos.mainUploadId;
   }
+  if (patch.tableOfContents !== undefined) body.tableOfContentsUploadId = patch.tableOfContents;
   if (patch.useEditionCover !== undefined) body.useEditionCover = patch.useEditionCover;
   return body;
 }
@@ -239,6 +254,8 @@ export async function saveDraft(id: string, body: Record<string, unknown>, revis
   const error = await failureOf(res);
   // A suspended shop (story 10-03): every save would be refused again, so none is sent any more.
   if (res.status === 403) return { ok: false, stop: "refused" };
+  // The owner removed the copy this draft changes (story 10-04): every save would be refused again.
+  if (res.status === 409 && error.code === "LISTING_REMOVED") return { ok: false, stop: "removed" };
   if (error.code === "DRAFT_CHANGED") {
     const draft = (error.details as { draft?: ListingDraft } | undefined)?.draft;
     if (draft) return { ok: false, conflict: draft, revision: draft.revision };

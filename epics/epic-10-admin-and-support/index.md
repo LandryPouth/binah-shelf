@@ -71,6 +71,7 @@ Two new API modules (proposed, to approve):
 - allowed:
   - `apps/api/src/support` (new: ideas) → `apps/api/src/identity/public` (guard, `@CurrentUser`, `@Roles`, `AccountDeletionHooks`), `prisma`, `common`, the generated Prisma client's `client` and `enums`, `packages/shared`.
   - `apps/api/src/moderation` (new: shop suspension, copy withdrawal, readers' reports, the guichet's « Boutiques » and « Catalogue » search) → `identity/public`, `shops/public` (new `suspendShop` / `reinstateShop` and the shop list), `listings/public` (new `removeListing` / `restoreListing` and the copy lookup), `catalog/public` (a book's title and slug for a row), `audit/public`, `prisma`, `common`, the generated client's `client` and `enums`, `packages/shared`.
+  - Deviation recorded by story 10-04 (review round 1): the « Catalogue » search reads each copy's book title, author and slug and its shop's name with SQL joins on `Book` and `Store` inside `listings` (`ListingModerationService.list`), not through `catalog/public`: `catalog/public` has no per-copy read, `listings` already reads and writes `Book` through `resolveBook`, and one query keeps the search and its cursor in one place. Reads only; the writes below are unchanged. The copy's picture comes from `catalog/public` (`COPY_PICTURE_URL`).
   - `apps/api/src/admin` → `audit/public` (the journal's read, a new `AuditService.page`) and, from story 10-06, `orders/public` (the rate setting). This adds to its existing `shops/public` and `phone-verification/public`.
 - writes:
   - `Idea` only from `support`;
@@ -101,7 +102,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 10)
 3. [story-10-03-suspend-a-shop](story-10-03-suspend-a-shop/spec.md) — « Boutiques »: find any shop, suspend it with a reason or reinstate it; a suspended shop disappears from search, book pages and its storefront, and its owner sees why *(STRICT)*
 4. [story-10-04-withdraw-a-listing](story-10-04-withdraw-a-listing/spec.md) — « Catalogue »: find a shop's copy, withdraw it with a reason or restore it; the seller sees « Retirée par Binah Shelf » with the reason and cannot republish it *(STRICT)*
 5. [story-10-05-report-a-listing](story-10-05-report-a-listing/spec.md) — « Signaler » on a book page's offer: a signed-in reader reports a copy with a reason; reports reach « À traiter » as « Signalement » rows that end in « Retirer » or « Ignorer » *(STRICT)*
-6. [story-10-06-commission-rate](story-10-06-commission-rate/spec.md) — « Réglages » on the guichet: the commission rate, changed with a reason, applied to orders paid afterwards, its history shown *(STRICT)*
+6. [story-10-06-commission-rate](story-10-06-commission-rate/spec.md) — **absorbed by epic 08's 08-03 (14/12/2026)**: « Réglages » with the commission, the provider fee and the reader's share *(STRICT, parked)*
 7. [story-10-07-admin-second-factor](story-10-07-admin-second-factor/spec.md) — `/admin` is a 404 for everyone but a confirmed ADMIN; the guichet asks a TOTP code (authenticator app), 12 h per session, recovery codes and a reset script *(STRICT, added by the owner 14/12)*
 
 ## Context Strategy

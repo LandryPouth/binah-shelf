@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -106,6 +107,7 @@ const checkout: Checkout = {
 };
 
 const order: Order = {
+  timeline: timelineOf({ status: "PENDING_PAYMENT" }),
   ref: "BNH-1212-0001",
   status: "PENDING_PAYMENT",
   mode: "SELLER_DELIVERY",

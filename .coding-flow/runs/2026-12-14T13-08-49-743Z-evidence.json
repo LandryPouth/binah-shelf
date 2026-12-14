@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-14T13:08:41.042Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T13:08:41.043Z",
+    "git": {
+      "commit": "79738851553b4cd40f08f330276db39174542216",
+      "shortCommit": "7973885",
+      "branch": "story-15-07-isbn-first",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "6bcdbff70829936ea6f17fb8a5957dd7ffe39d23"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-07-isbn-first",
+  "diffBase": {
+    "ref": "origin/story-15-06-one-studio-with-autosaved-draft",
+    "mergeBase": "de3f270601cc46a9d5742dd011fce1cea3631f1f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214180000_isbn_facts/migration.sql",
+      "apps/api/prisma/migrations/20261214180100_draft_isbn_lookup/migration.sql",
+      "apps/api/prisma/rollbacks/20261214180000_isbn_facts.down.sql",
+      "apps/api/prisma/rollbacks/20261214180100_draft_isbn_lookup.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/draft-isbn-lookup.e2e-spec.ts",
+      "apps/api/test/migrations/isbn-facts.e2e-spec.ts",
+      "apps/api/test/migrations/no-reference-moderation.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214180000_isbn_facts/migration.sql, apps/api/prisma/migrations/20261214180100_draft_isbn_lookup/migration.sql, apps/api/prisma/rollbacks/20261214180000_isbn_facts.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

@@ -2,10 +2,10 @@ import type { ListingStatus } from '../generated/prisma/enums.js';
 
 /**
  * Where a copy stands for its seller in « Mes livres » (story 04-06), each with its word:
- * « Brouillon », « En ligne », « Épuisé », « Retiré ». No book sheet is reviewed (story 04-08),
- * so no copy waits for one and none is refused.
+ * « Brouillon », « En ligne », « Épuisé », « Retiré », and « Retiré par Binah Shelf » (story
+ * 10-04). No book sheet is reviewed (story 04-08), so no copy waits for one and none is refused.
  */
-export const SHOWN_STATUSES = ['DRAFT', 'ONLINE', 'SOLD_OUT', 'WITHDRAWN'] as const;
+export const SHOWN_STATUSES = ['DRAFT', 'ONLINE', 'SOLD_OUT', 'WITHDRAWN', 'REMOVED'] as const;
 export type ShownStatus = (typeof SHOWN_STATUSES)[number];
 
 /**
@@ -16,6 +16,7 @@ export type ShownStatus = (typeof SHOWN_STATUSES)[number];
  * (it may yet come back, the payment may not). Readers find it sold out until the hold ends.
  */
 export function shownStatus(copy: { status: ListingStatus; quantity: number }): ShownStatus {
+  if (copy.status === 'REMOVED') return 'REMOVED';
   if (copy.status === 'WITHDRAWN') return 'WITHDRAWN';
   if (copy.status === 'DRAFT') return 'DRAFT';
   return copy.quantity > 0 ? 'ONLINE' : 'SOLD_OUT';
@@ -28,3 +29,6 @@ export function shownStatus(copy: { status: ListingStatus; quantity: number }): 
 export function deletable(copy: { status: ListingStatus; publishedAt: Date | null }): boolean {
   return copy.status === 'DRAFT' && copy.publishedAt === null;
 }
+
+/** Every seller write on a copy the owner removed (story 10-04): 409, one definition shared with `inventory`. */
+export { listingRemoved } from '../common/errors/listing-removed.js';
