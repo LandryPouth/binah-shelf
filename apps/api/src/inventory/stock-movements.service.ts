@@ -9,6 +9,9 @@ import type { CreateStockMovementDto, StockCorrectionDto } from './stock-movemen
 import { STOCK_MAX, STOCK_MIN, STOCK_REASONS } from './stock-rules.js';
 
 export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
+/** The owner removed the copy (story 10-04): its seller corrects nothing on it. Same code as `listings`' `listingRemoved`. */
+export const listingRemoved = () =>
+  new ApiError(HttpStatus.CONFLICT, 'LISTING_REMOVED', 'Binah Shelf a retiré ce livre de la vente : il ne peut plus être modifié. Contactez-nous pour en savoir plus.');
 export const stockChanged = () => new ApiError(HttpStatus.CONFLICT, 'STOCK_CHANGED', 'Le stock de ce livre vient de changer.');
 /** The correction would leave fewer copies than a checkout holds (story 05-02, decided by the human on 05/12/2026). */
 export const stockReserved = (reservedQuantity: number) =>
@@ -27,7 +30,8 @@ export const stockReserved = (reservedQuantity: number) =>
  * (`ownApprovedShop`), then one conditional update, then its movement. Any status counts (drafts
  * and withdrawn copies included, decided by the human on 05/12/2026); the status is never touched.
  * From story 05-02 the copy is locked first, its overdue holds expire, and the result may not go
- * below the copies still held (409 `STOCK_RESERVED`).
+ * below the copies still held (409 `STOCK_RESERVED`). A copy the owner removed (story 10-04) is
+ * 409 `LISTING_REMOVED`.
  */
 @Injectable()
 export class StockMovementsService {
@@ -37,10 +41,12 @@ export class StockMovementsService {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       // The copy locked before its holds (the holds' lock order), so an overdue one expires first.
-      const [mine] = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-        SELECT "id" FROM "Listing" WHERE "id" = ${listingId}::uuid AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
+      const [mine] = await tx.$queryRaw<{ id: string; status: string }[]>(Prisma.sql`
+        SELECT "id", "status"::text AS "status" FROM "Listing" WHERE "id" = ${listingId}::uuid AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
       // Another shop's copy is not the caller's business: unknown, as an unknown id.
       if (!mine) throw listingNotFound();
+      // A copy the owner removed (story 10-04): its stock stays as it is, holds included.
+      if (mine.status === 'REMOVED') throw listingRemoved();
       await expireOverdueHolds(tx, [listingId], now);
       // One statement: the stock moves only if it still holds what the seller saw and stays within
       // 0–999. A concurrent identical correction waits for this row's lock, then finds the stock

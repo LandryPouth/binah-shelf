@@ -2524,6 +2524,264 @@
         ]
       }
     },
+    "/v1/admin/listings": {
+      "get": {
+        "operationId": "AdminListingsController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "A part of the title, the author or the shop’s name, without case or accents; empty: the newest",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "description": "One shop’s copies only",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "online: published copies; removed: copies the owner removed",
+            "schema": {
+              "default": "online",
+              "type": "string",
+              "enum": [
+                "online",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 400,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminListingListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_CURSOR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/listings/{id}/remove": {
+      "post": {
+        "operationId": "AdminListingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "REMOVED (or already): out of every public read, its seller’s writes refused, its stock and holds untouched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeratedListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/listings/{id}/restore": {
+      "post": {
+        "operationId": "AdminListingsController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Back to the status it had when removed (or unchanged when not removed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeratedListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -10033,6 +10291,173 @@
           "suspendedAt"
         ]
       },
+      "ModeratedListingStatus": {
+        "type": "string",
+        "enum": [
+          "PUBLISHED",
+          "REMOVED"
+        ]
+      },
+      "AdminListingRemovalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Photos d’un autre exemplaire."
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reason",
+          "removedAt"
+        ]
+      },
+      "AdminListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedListingStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mongo Beti"
+          },
+          "bookSlug": {
+            "type": "string",
+            "example": "ville-cruelle",
+            "description": "The book page’s slug (« Voir sur la fiche »)"
+          },
+          "shopName": {
+            "type": "string",
+            "example": "Feuillets"
+          },
+          "shopSlug": {
+            "type": "string",
+            "example": "feuillets"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 4300
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its main photo"
+          },
+          "removal": {
+            "nullable": true,
+            "description": "Null unless removed",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminListingRemovalDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "author",
+          "bookSlug",
+          "shopName",
+          "shopSlug",
+          "condition",
+          "priceXaf",
+          "photoUrl",
+          "removal"
+        ]
+      },
+      "AdminListingListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminListingDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null on the last"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ListingModerationReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "example": "Photos d’un autre exemplaire."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ListingStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "WITHDRAWN",
+          "REMOVED"
+        ],
+        "description": "REMOVED, or the status it went back to"
+      },
+      "ModeratedListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "REMOVED, or the status it went back to",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
       "CartLineState": {
         "type": "string",
         "enum": [
@@ -13237,15 +13662,6 @@
           "book"
         ]
       },
-      "ListingStatus": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "PUBLISHED",
-          "WITHDRAWN",
-          "REMOVED"
-        ]
-      },
       "SellerListingBookDto": {
         "type": "object",
         "properties": {
@@ -13363,9 +13779,10 @@
           "DRAFT",
           "ONLINE",
           "SOLD_OUT",
-          "WITHDRAWN"
+          "WITHDRAWN",
+          "REMOVED"
         ],
-        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »"
+        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)"
       },
       "MyListingBookDto": {
         "type": "object",
@@ -13470,6 +13887,23 @@
           "isMain"
         ]
       },
+      "ListingRemovalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Photos d’un autre exemplaire."
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reason",
+          "removedAt"
+        ]
+      },
       "MyListingDto": {
         "type": "object",
         "properties": {
@@ -13485,7 +13919,7 @@
             ]
           },
           "state": {
-            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »",
+            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MyListingState"
@@ -13577,6 +14011,16 @@
           "useEditionCover": {
             "type": "boolean",
             "description": "« Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover"
+          },
+          "removal": {
+            "nullable": true,
+            "description": "Why the owner removed it (story 10-04); null unless REMOVED",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingRemovalDto"
+              }
+            ]
           }
         },
         "required": [
@@ -13598,7 +14042,8 @@
           "edition",
           "photos",
           "otherTitle",
-          "useEditionCover"
+          "useEditionCover",
+          "removal"
         ]
       },
       "MyListingsDto": {

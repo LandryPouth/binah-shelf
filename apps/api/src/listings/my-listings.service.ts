@@ -12,7 +12,9 @@ import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
 import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl } from './listing-photos.js';
-import { deletable, shownStatus } from './listing-status.js';
+import { AuditService } from '../audit/public/index.js';
+import { deletable, listingRemoved, shownStatus } from './listing-status.js';
+import { removalsOf, type Removal } from './listing-moderation.service.js';
 import { lostARace } from './seller-listings.service.js';
 import type { MyListingDto, UpdateListingDto } from './seller-listings.dto.js';
 
@@ -64,7 +66,7 @@ type LockedCopy = {
 };
 
 /** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
-function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { title: string; language: string } | null): MyListingDto {
+function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { title: string; language: string } | null, removal: Removal | null): MyListingDto {
   return {
     id: row.id,
     status: row.status,
@@ -92,6 +94,8 @@ function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { tit
     photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain })),
     otherTitle,
     useEditionCover: row.useEditionCover,
+    // Why the owner removed it (story 10-04), shown to its seller only; null unless REMOVED.
+    removal: row.status === 'REMOVED' && removal ? { reason: removal.reason, removedAt: removal.removedAt.toISOString() } : null,
   };
 }
 
@@ -102,7 +106,8 @@ function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { tit
  * it owns whatever its status (`ownShop`: one whose approval was taken away still sees its
  * copies, review P3-2). Another shop's copy answers 404 as an unknown one. Each write locks the copy's row first (`FOR UPDATE`), so two
  * actions on one copy are served one after the other and the second sees what the first did.
- * Quantity is never written here (epic 05's `inventory` owns it).
+ * Quantity is never written here (epic 05's `inventory` owns it). A copy the owner removed (story
+ * 10-04) refuses every write with 409 `LISTING_REMOVED`; its row reads why.
  */
 @Injectable()
 export class MyListingsService {
@@ -111,6 +116,7 @@ export class MyListingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImageHost,
+    private readonly audit: AuditService,
   ) {}
 
   /** Every copy of the caller's shop, newest first, unpaged. */
@@ -121,7 +127,8 @@ export class MyListingsService {
       const ids = rows.map((row) => row.id);
       const kept = await withStockHistory(tx, ids);
       const titles = await claimedTitles(tx, ids);
-      return rows.map((row) => toMyListing(row, kept.has(row.id), titles.get(row.id) ?? null));
+      const removals = await removalsOf(this.audit, tx, rows.filter((row) => row.status === 'REMOVED').map((row) => row.id));
+      return rows.map((row) => toMyListing(row, kept.has(row.id), titles.get(row.id) ?? null, removals.get(row.id) ?? null));
     });
   }
 
@@ -251,6 +258,7 @@ export class MyListingsService {
       await lockLeftEdition(tx, seen.editionId);
       const current = await this.lock(tx, shop.id, id);
       if (current.editionId !== seen.editionId) throw referenceDecided();
+      if (current.status === 'REMOVED') throw listingRemoved();
       if (!deletable(current)) throw notDeletable();
       // Its stock history is kept forever (story 05-01): only a copy with no movement but its opening balance goes.
       if ((await withStockHistory(tx, [id])).size > 0) throw stockHistoryKept();
@@ -317,6 +325,8 @@ export class MyListingsService {
           editionId = seen.editionId;
         }
         const current = await this.lock(tx, shop.id, id);
+        // A copy the owner removed (story 10-04): its seller changes nothing on it; only the owner restores it.
+        if (current.status === 'REMOVED') throw listingRemoved();
         if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
         const discarded = await change(tx, shop.id, current);
         return { listing: await this.read(tx, shop.id, id), discarded };
@@ -350,7 +360,8 @@ export class MyListingsService {
   private async read(tx: Tx, storeId: string, id: string): Promise<MyListingDto> {
     const row = await tx.listing.findFirst({ where: { id, storeId }, select: MY_LISTING });
     if (!row) throw listingNotFound();
-    return toMyListing(row, (await withStockHistory(tx, [id])).has(id), (await claimedTitles(tx, [id])).get(id) ?? null);
+    const removal = row.status === 'REMOVED' ? ((await removalsOf(this.audit, tx, [id])).get(id) ?? null) : null;
+    return toMyListing(row, (await withStockHistory(tx, [id])).has(id), (await claimedTitles(tx, [id])).get(id) ?? null, removal);
   }
 
   /**

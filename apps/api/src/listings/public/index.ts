@@ -14,3 +14,15 @@ export { CoverSource, CoverSourceUnavailable, type FoundCover } from '../covers/
 export { COVER_BUDGET } from '../covers/edition-covers.service.js';
 // The order pages draw the generated cover for a cover taken down since (review P3).
 export { removedCovers } from '../covers/edition-covers.service.js';
+// Story 10-04: the owner removes and restores a copy, from `moderation`'s routes.
+export { ListingModerationModule } from '../listing-moderation.module.js';
+export {
+  ListingModerationService,
+  MODERATION_PAGE,
+  MODERATION_SEARCH_MAX,
+  REMOVAL_REASON_MAX,
+  REMOVAL_REASON_MIN,
+  type ModeratedListing,
+  type ModerationQuery,
+  type ModerationRow,
+} from '../listing-moderation.service.js';

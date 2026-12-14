@@ -34,7 +34,8 @@ const KEEPS: Record<BookFilter, (copy: Filtered) => boolean> = {
   reserves: (copy) => copy.reservedQuantity > 0,
   occasion: (copy) => copy.condition !== "NEW",
   brouillons: (copy) => copy.state === "DRAFT",
-  retires: (copy) => copy.state === "WITHDRAWN",
+  // Withdrawn by its seller, or removed by the owner (story 10-04).
+  retires: (copy) => copy.state === "WITHDRAWN" || copy.state === "REMOVED",
 };
 
 /** The chips whose count is the shop's summary (`GET /v1/seller/stock/summary`) when the page has it. */
@@ -63,7 +64,7 @@ export function chipsOf(items: Filtered[], chosen: BookFilter, summary: StockSum
 /** The href of a chip: « Tout » is the page itself. */
 export const filterHref = (base: string, filter: BookFilter) => (filter === "tout" ? base : `${base}?filtre=${filter}`);
 
-/** What the edit view may do with a copy in each state. */
+/** What the edit view may do with a copy in each state; nothing on a copy the owner removed (story 10-04). */
 export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable">) {
   const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT";
   return {
@@ -128,6 +129,8 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
     case "NOT_PUBLISHED":
     case "ALREADY_PUBLISHED":
     case "REFERENCE_DECIDED":
+    // Removed by the owner meanwhile (story 10-04): read again, the row then says why.
+    case "LISTING_REMOVED":
       return { ok: false, fields: {}, form: "conflict" };
     default: {
       const refusal = readRefusal(error);

@@ -293,7 +293,7 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
   bookId: string;
   priceXaf: number;
   inStock: boolean;
-  /** Its seller withdrew it (story 04-06): « Plus disponible », never in stock. */
+  /** Its seller withdrew it (story 04-06), or the owner removed it (story 10-04): « Plus disponible », never in stock. */
   withdrawn: boolean;
 };
 
@@ -305,14 +305,14 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * shelf row is kept, and is whole again once the shop is approved) but answers
  * `inStock = false` and no shop: such a shop is named nowhere public, so neither its slug, nor
  * its name, nor its district leaves this fragment (see the note on `topShops`). A draft is left
- * out altogether: it was never public. A copy its seller withdrew (story 04-06) stays, with `withdrawn`
- * (« Plus disponible »), never in stock.
+ * out altogether: it was never public. A copy its seller withdrew (story 04-06), or the owner removed
+ * (story 10-04), stays, with `withdrawn` (« Plus disponible »), never in stock.
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
     SELECT c."listingId", l."bookId", l."priceXaf", l."condition", ${COPY_PICTURE},
            (${IN_STOCK} AND ${approvedShop()}) AS "inStock",
-           (l."status" = 'WITHDRAWN'::"ListingStatus") AS "withdrawn",
+           (l."status" IN ('WITHDRAWN'::"ListingStatus", 'REMOVED'::"ListingStatus")) AS "withdrawn",
            CASE WHEN ${approvedShop()} THEN s."slug" END AS "storeSlug",
            CASE WHEN ${approvedShop()} THEN s."name" END AS "storeName",
            CASE WHEN ${approvedShop()} THEN s."district" END AS "district"

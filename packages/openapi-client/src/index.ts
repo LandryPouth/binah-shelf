@@ -139,6 +139,10 @@ export type AdminShop = components['schemas']['AdminShopDto'];
 export type AdminShopList = components['schemas']['AdminShopListDto'];
 export type ShopStanding = components['schemas']['ShopStandingDto'];
 export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
+/** Story 10-04: the guichet's « Catalogue », the owner's removal of a copy, and why its seller reads. */
+export type AdminListing = components['schemas']['AdminListingDto'];
+export type AdminListingList = components['schemas']['AdminListingListDto'];
+export type ListingRemoval = components['schemas']['ListingRemovalDto'];
 /** The owner's « Journal » (story 10-02). */
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];

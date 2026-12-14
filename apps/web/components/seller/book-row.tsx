@@ -9,7 +9,9 @@ import { conditionTone } from "@/components/catalog/listing-card";
 import { StockStepper } from "./stock-correction";
 import { BookTitle } from "./stock-history";
 import { bookRowId } from "./stock-shelf";
+import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
+import { routes } from "@/lib/navigation";
 
 /**
  * The columns of `.srow` (board Vendeur-stock): spine or photo, the book, « État », « Prix »,
@@ -31,6 +33,15 @@ const ATTENTION = new Set<MyListing["stockState"]>(["LOW", "SOLD_OUT"]);
  * nothing else of the row changes.
  */
 export function StockCell({ listing }: { listing: MyListing }) {
+  const t = useTranslations("myBooks");
+  // A copy the owner removed (story 10-04): its stock stays as it is, read only.
+  if (listing.state === "REMOVED")
+    return (
+      <span data-slot="stock-cell" className="justify-self-end font-mono text-[15px] text-ink tabular-nums desktop:justify-self-start">
+        <span aria-hidden="true">{listing.quantity}</span>
+        <span className="sr-only">{t("stockNamed", { count: listing.quantity })}</span>
+      </span>
+    );
   return <StockStepper listing={listing} />;
 }
 
@@ -90,8 +101,22 @@ export function BookRow({ listing }: { listing: MyListing }) {
     >
       <Spine listing={listing} />
       <span className="min-w-0">
-        <BookTitle listing={listing} className="block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong" />
-        <span data-slot="book-note" className={cn("block text-[12.5px]", ATTENTION.has(listing.stockState) ? "text-accent-strong" : "text-muted")}>
+        {listing.state === "REMOVED" ? (
+          // Removed by the owner (story 10-04): the title opens why, with « Nous contacter »; no history, no edit.
+          <Link
+            href={`${routes.sellerBooks}/${listing.id}`}
+            aria-label={t("removed.openNamed", { title: listing.book.title })}
+            className={cn("block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong", focusRing)}
+          >
+            {listing.book.title}
+          </Link>
+        ) : (
+          <BookTitle listing={listing} className="block truncate rounded-sm font-serif text-xl leading-[1.1] text-ink no-underline hover:text-accent-strong" />
+        )}
+        <span
+          data-slot="book-note"
+          className={cn("block text-[12.5px]", listing.state === "REMOVED" ? "text-danger" : ATTENTION.has(listing.stockState) ? "text-accent-strong" : "text-muted")}
+        >
           {note}
           {/* Columns the width hides join the note: the condition on a phone, the price and « Réservé » under 1100 px. */}
           <span className="desktop:hidden"> · {tBook(`conditions.${listing.condition}`)}</span>
