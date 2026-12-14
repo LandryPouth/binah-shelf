@@ -115,6 +115,8 @@ export class AccountService {
         where: { userId: user.id, revokedAt: null, ...(keep && { id: { not: keep } }) },
         data: { revokedAt: now },
       });
+      // The device kept signed in proves the admin's second factor again (story 10-07).
+      if (keep) await tx.session.updateMany({ where: { id: keep, userId: user.id }, data: { secondFactorAt: null } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id, purpose: 'PASSWORD_RESET' } });
       return true;
     });

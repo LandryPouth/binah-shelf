@@ -134,10 +134,15 @@ describe('the sweep helpers', () => {
   });
 });
 
+/** The guichet's routes (story 10-07): the admin space, and the second factor's own routes outside it. */
+const ADMIN_ONLY = new RegExp(`^/${API_PREFIX}/(?:v\\d+/)?(admin(/|$)|me/second-factor(/|$))`);
+
 describe('every served /v1/admin and /v1/seller route refuses the signed-out and readers (rule C3)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let routes: ServedRoute[] = [];
+  let adminOnly: ServedRoute[] = [];
+  let sellerRoutes: ServedRoute[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -146,7 +151,10 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
-    routes = servedRoutes(app).filter((r) => PRIVILEGED.test(concrete(r.path)));
+    const served = servedRoutes(app);
+    routes = served.filter((r) => PRIVILEGED.test(concrete(r.path)));
+    adminOnly = served.filter((r) => ADMIN_ONLY.test(concrete(r.path)));
+    sellerRoutes = routes.filter((r) => !ADMIN_ONLY.test(concrete(r.path)));
   });
 
   afterAll(async () => {
@@ -160,7 +168,7 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
     await app.close();
   });
 
-  it('reads the served routes, the two ping routes among them', () => {
+  it('reads the served routes, the two ping routes and the second factor among them', () => {
     expect(servedRoutes(app).length).toBeGreaterThan(routes.length);
     expect(routes).toEqual(
       expect.arrayContaining([
@@ -168,39 +176,95 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
         { method: 'GET', path: '/v1/seller/ping' },
       ]),
     );
+    expect(adminOnly).toEqual(
+      expect.arrayContaining([
+        { method: 'GET', path: '/v1/admin/ping' },
+        { method: 'GET', path: '/v1/me/second-factor' },
+        { method: 'POST', path: '/v1/me/second-factor/verify' },
+      ]),
+    );
+    expect(sellerRoutes.length).toBeGreaterThan(0);
   });
 
-  async function readerCookie(): Promise<string> {
+  async function cookieAs(role: 'READER' | 'SELLER' | 'ADMIN', verified = true): Promise<string> {
+    const email = `${PREFIX}${randomUUID().slice(0, 8)}@example.com`;
     const register = await request(app.getHttpServer())
       .post(`/${API_PREFIX}/auth/register`)
-      .send({
-        name: 'reader',
-        email: `${PREFIX}${randomUUID().slice(0, 8)}@example.com`,
-        password: 'lecture8',
-      })
+      .send({ name: 'reader', email, password: 'lecture8' })
       .expect(201);
+    // The role is read from the account on every request: no new sign-in needed.
+    await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: verified ? new Date() : null } });
     const raw = register.headers['set-cookie'] as unknown;
     return (Array.isArray(raw) ? (raw as string[]) : [String(raw)])
       .map((c) => c.split(';')[0])
       .join('; ');
   }
+  const readerCookie = () => cookieAs('READER');
 
-  it('answers 401 signed out and 403 to a reader, on every one of them', async () => {
-    const cookie = await readerCookie();
+  /** What an unknown route answers, without its request id. */
+  async function unknownRouteBody(cookie?: string) {
+    const req = request(app.getHttpServer()).get(`/${API_PREFIX}/${randomUUID()}`);
+    const res = await (cookie ? req.set('Cookie', cookie) : req).expect(404);
+    return { code: res.body.error.code, message: res.body.error.message };
+  }
+
+  it('the guichet hides itself: every admin-only route answers the unknown route\'s 404 to the signed-out, a reader, a seller and an unconfirmed ADMIN (story 10-07)', async () => {
+    const callers: [string, string | undefined][] = [
+      ['signed out', undefined],
+      ['reader', await cookieAs('READER')],
+      ['seller', await cookieAs('SELLER')],
+      ['unconfirmed admin', await cookieAs('ADMIN', false)],
+      ['expired cookie', 'access_token=not-a-token'],
+    ];
+    const notFound = await unknownRouteBody();
     const seen: string[] = [];
-    for (const route of routes) {
+    for (const route of adminOnly) {
+      const method = (route.method ?? 'GET').toLowerCase() as 'get';
+      for (const [who, cookie] of callers) {
+        const req = request(app.getHttpServer())[method](concrete(route.path));
+        const res = await (cookie ? req.set('Cookie', cookie) : req);
+        const same = res.status === 404 && res.body.error?.code === notFound.code && res.body.error?.message === notFound.message;
+        seen.push(`${route.method ?? 'ALL'} ${route.path} ${who}: ${same ? '404 as unknown' : `${res.status} ${res.body.error?.code}`}${res.headers['www-authenticate'] ? ' + WWW-Authenticate' : ''}`);
+      }
+    }
+    expect(seen).toEqual(
+      adminOnly.flatMap((r) => callers.map(([who]) => `${r.method ?? 'ALL'} ${r.path} ${who}: 404 as unknown`)),
+    );
+  });
+
+  it('a confirmed ADMIN without the second factor gets 403 SECOND_FACTOR_REQUIRED on every admin-only route but the second factor\'s own (story 10-07)', async () => {
+    const cookie = await cookieAs('ADMIN');
+    const seen: string[] = [];
+    for (const route of adminOnly) {
+      const method = (route.method ?? 'GET').toLowerCase() as 'get';
+      const res = await request(app.getHttpServer())[method](concrete(route.path)).set('Cookie', cookie);
+      seen.push(`${route.method ?? 'ALL'} ${route.path}: ${res.status === 403 ? res.body.error.code : 'not 403'}`);
+    }
+    expect(seen).toEqual(
+      adminOnly.map(
+        (r) => `${r.method ?? 'ALL'} ${r.path}: ${r.path.startsWith(`/${API_PREFIX}/me/second-factor`) ? 'not 403' : 'SECOND_FACTOR_REQUIRED'}`,
+      ),
+    );
+  });
+
+  it('answers 401 signed out and 403 to a reader on every seller route, unchanged; an ADMIN there is never asked the second factor', async () => {
+    const cookie = await readerCookie();
+    const admin = await cookieAs('ADMIN');
+    const seen: string[] = [];
+    for (const route of sellerRoutes) {
       const method = (route.method ?? 'GET').toLowerCase() as 'get';
       const url = concrete(route.path);
       const anonymous = await request(app.getHttpServer())[method](url);
       const reader = await request(app.getHttpServer())
         [method](url)
         .set('Cookie', cookie);
+      const asAdmin = await request(app.getHttpServer())[method](url).set('Cookie', admin);
       seen.push(
-        `${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status}`,
+        `${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status}${asAdmin.body?.error?.code === 'SECOND_FACTOR_REQUIRED' ? ' / factor asked' : ''}`,
       );
     }
     expect(seen).toEqual(
-      routes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`),
+      sellerRoutes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`),
     );
   });
 
@@ -220,9 +284,10 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
       const reader = await request(app.getHttpServer())
         .get(url)
         .set('Cookie', cookie);
-      // 404 when nothing is served there; the guards' 401 / 403 when a route is.
-      expect([401, 404], `${url} signed out`).toContain(anonymous.status);
-      expect([403, 404], `${url} as a reader`).toContain(reader.status);
+      // 404 when nothing is served there; the guards' 401 / 403 when a seller route is.
+      const admin = ADMIN_ONLY.test(url);
+      expect(admin ? [404] : [401, 404], `${url} signed out`).toContain(anonymous.status);
+      expect(admin ? [404] : [403, 404], `${url} as a reader`).toContain(reader.status);
     }
   });
 
@@ -233,6 +298,6 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
         (await request(app.getHttpServer()).get(`/${API_PREFIX}/admin/ping`))
           .status,
       );
-    expect([...statuses]).toEqual([401]);
+    expect([...statuses]).toEqual([404]);
   });
 });

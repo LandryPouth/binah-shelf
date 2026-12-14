@@ -2514,7 +2514,11 @@
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
     "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment.",
-    "IDEA_NOT_FOUND": "This idea cannot be found."
+    "IDEA_NOT_FOUND": "This idea cannot be found.",
+    "SECOND_FACTOR_ENROLLED": "An authenticator app is already set up on this account.",
+    "SECOND_FACTOR_INVALID": "Wrong code: check your phone’s clock.",
+    "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
+    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app."
   },
   "validation": {
     "isNotEmpty": "Required.",

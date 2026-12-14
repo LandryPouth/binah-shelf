@@ -8,6 +8,7 @@ import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createAlias } from '../src/catalog/title-aliases/title-aliases.js';
 import { createWork } from './fixtures/works.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-aliases-';
@@ -81,6 +82,7 @@ describe('a book found by its title in another language (story 15-03)', () => {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() }, select: { id: true } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     if (role === 'ADMIN') {
       // The desk wants a verified phone too (as shop-review.e2e-spec.ts signs its admins in).
       const at = new Date();
@@ -265,9 +267,11 @@ describe('a book found by its title in another language (story 15-03)', () => {
     await list(me, vie, { title: `Houseboy retire ${TOKEN}`, language: 'en' }, 201);
     const alias = await prisma.bookTitleAlias.findFirstOrThrow({ where: { bookId: vie.id } });
 
-    await http().delete(`/v1/admin/title-aliases/${alias.id}`).expect(401);
-    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', (await account('rm-reader')).cookie).expect(403);
-    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', me.cookie).expect(403);
+    // The guichet hides itself (story 10-07): 404 to the signed-out, a reader and a seller.
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).expect(404);
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', (await account('rm-reader')).cookie).expect(404);
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', me.cookie).expect(404);
+    expect(await prisma.bookTitleAlias.count({ where: { id: alias.id } })).toBe(1);
     const admin = await account('rm-admin', 'ADMIN');
     await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
     await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(404);

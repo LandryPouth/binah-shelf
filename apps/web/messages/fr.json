@@ -2437,7 +2437,11 @@
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
     "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
-    "IDEA_NOT_FOUND": "Cette idée est introuvable."
+    "IDEA_NOT_FOUND": "Cette idée est introuvable.",
+    "SECOND_FACTOR_ENROLLED": "Une application d’authentification est déjà enregistrée sur ce compte.",
+    "SECOND_FACTOR_INVALID": "Code incorrect : vérifiez l’heure de votre téléphone.",
+    "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
+    "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
