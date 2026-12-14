@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { FactsCorrectionDto, FactsDismissDto, FactsReportListDto, IsbnFactsService } from '../catalog/public/index.js';
 import { ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
@@ -27,6 +27,7 @@ export class IsbnFactsController {
   @ApiNoContentResponse({ description: 'Corrected in one transaction: the stored facts and the edition become the owner\'s (`ADMIN`), the work\'s title, author and language change for every edition (slug kept), the open reports CORRECTED, one journal line ISBN_FACTS_CORRECTED' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID; VALIDATION_FAILED: a fact out of its rules, or no reason' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'FACTS_REPORT_NOT_FOUND: no open report for this ISBN' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'FACTS_SAME_AS_OTHER_BOOK: the title and author (normalised) are another work\'s; nothing written' })
   async correct(@CurrentUser() admin: SessionUser, @Param('isbn') isbn: string, @Body() body: FactsCorrectionDto): Promise<void> {
     await this.facts.correct(admin.id, isbn, {
       title: body.title,

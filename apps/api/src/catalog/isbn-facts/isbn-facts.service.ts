@@ -60,6 +60,8 @@ const EMPTY: BookFacts = { title: null, author: null, publisher: null, published
 const invalidIsbn = (field = 'isbn') =>
   new ApiError(HttpStatus.BAD_REQUEST, 'ISBN_INVALID', 'Cet ISBN n’est pas valide : vérifiez ses chiffres (ISBN-10 ou ISBN-13).', [{ field, rules: ['isbn'] }]);
 const factsNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'FACTS_NOT_FOUND', 'Binah ne connaît pas encore la fiche de cet ISBN.');
+const sameAsOtherWork = (work: { title: string; author: string }) =>
+  new ApiError(HttpStatus.CONFLICT, 'FACTS_SAME_AS_OTHER_BOOK', `« ${work.title} » de ${work.author} est déjà un autre livre du catalogue : corrigez ce titre ou cet auteur autrement.`);
 const noOpenReport = () => new ApiError(HttpStatus.NOT_FOUND, 'FACTS_REPORT_NOT_FOUND', 'Aucun signalement ouvert pour cet ISBN.');
 
 const lockedOf = (facts: BookFacts): FactName[] => FACT_NAMES.filter((name) => facts[name] !== null);
@@ -305,6 +307,13 @@ export class IsbnFactsService implements OnModuleInit {
         update: { status: 'FOUND', source: 'ADMIN', ...after, checkedAt: now },
       });
       if (before.edition) {
+        // Review P3: a title and author another work already has would make two works of one book. 409, nothing written.
+        const [twin] = await tx.$queryRaw<Array<{ title: string; author: string }>>`
+          SELECT "title", "author" FROM "Book"
+          WHERE "searchTitle" = public.binah_normalise(${after.title}) AND "searchAuthor" = public.binah_normalise(${after.author})
+            AND "id" <> ${before.edition.workId}::uuid
+          LIMIT 1`;
+        if (twin) throw sameAsOtherWork(twin);
         await tx.bookEdition.update({
           where: { id: before.edition.id },
           data: { publisher: after.publisher, publishedYear: after.publishedYear, pages: after.pages, factsSource: 'ADMIN' },

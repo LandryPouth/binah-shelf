@@ -213,8 +213,9 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
 
 /** Whether the edition `editionId` was made by a shop and holds no copy but `listingId`. */
 async function ownedAlone(tx: Tx, editionId: string, listingId: string): Promise<boolean> {
-  const edition = await tx.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { proposedByStoreId: true } });
-  return edition.proposedByStoreId !== null && (await tx.listing.count({ where: { editionId, NOT: { id: listingId } } })) === 0;
+  const edition = await tx.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { proposedByStoreId: true, factsSource: true } });
+  // Facts a source or the owner gave (story 15-07) are not the shop's to give up: only a typed edition (review P3).
+  return edition.proposedByStoreId !== null && edition.factsSource === 'SELLER' && (await tx.listing.count({ where: { editionId, NOT: { id: listingId } } })) === 0;
 }
 
 /** Rule 2: the suggestion `fromEditionId`, when it exists and title, author, publisher, year, ISBN and pages are as it has them. */
@@ -279,7 +280,13 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
     ORDER BY "createdAt", "id"
     LIMIT 1
     FOR KEY SHARE`;
-  if (found) return found.id;
+  // Its facts' provenance (story 15-07): read from a source by its ISBN, or typed.
+  const provenance = facts && { factsSource: facts.source, factsSourceId: facts.source === 'OPEN_LIBRARY' ? facts.sourceId : null };
+  if (found) {
+    // An edition without ISBN, matching the source's facts, takes the ISBN (`fillBlanks`) and so the source's provenance (review P3).
+    if (provenance && isbn) await tx.bookEdition.updateMany({ where: { id: found.id, isbn: null }, data: provenance });
+    return found.id;
+  }
   const created = await tx.bookEdition.create({
     data: {
       bookId,
@@ -288,8 +295,7 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
       publishedYear: year,
       pages,
       proposedByStoreId: storeId,
-      // Its facts' provenance (story 15-07): read from a source by its ISBN, or typed.
-      ...(facts && { factsSource: facts.source, factsSourceId: facts.source === 'OPEN_LIBRARY' ? facts.sourceId : null }),
+      ...provenance,
     },
     select: { id: true },
   });

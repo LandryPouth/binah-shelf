@@ -15,6 +15,7 @@ export type DeskError =
   | "own"
   | "phoneInUse"
   | "closed"
+  | "sameAsOtherBook"
   | "signedOut"
   | "failed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
@@ -38,6 +39,8 @@ async function refusal(res: Response): Promise<DeskError> {
       return "phoneInUse";
     case "CALLBACK_CLOSED":
       return "closed";
+    case "FACTS_SAME_AS_OTHER_BOOK":
+      return "sameAsOtherBook";
     default:
       return res.status === 409 ? "notPending" : "failed";
   }

@@ -6834,6 +6834,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "FACTS_SAME_AS_OTHER_BOOK: the title and author (normalised) are another work's; nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [

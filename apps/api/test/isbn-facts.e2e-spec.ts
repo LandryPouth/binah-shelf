@@ -465,6 +465,8 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     await lookup(me, isbn).expect(200);
     await report(me, isbn, { fields: ['title'] }).expect(201);
     const admin = await account('course-admin', 'ADMIN');
+    // A title no other work of this file has (a correction to another work's is 409).
+    const fixed = `${PREFIX}course ${randomUUID().slice(0, 6)}`;
     let corrected: Promise<request.Response> | undefined;
     let bookId = '';
     // A publish in flight: it read the facts (`withSourceFacts`, FOR SHARE) and writes the edition.
@@ -474,13 +476,13 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
         const work = await tx.book.create({ data: { slug: `${PREFIX}course-${randomUUID().slice(0, 8)}`, title: 'Wrong Title', author: 'David Goggins' } });
         bookId = work.id;
         await tx.bookEdition.create({ data: { bookId: work.id, isbn, factsSource: 'OPEN_LIBRARY', factsSourceId: '/books/OL60000014M', proposedByStoreId: me.store.id } });
-        corrected = http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, author: 'David Goggins', reason: 'Titre lu sur la couverture' }).then((res) => res);
+        corrected = http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, title: fixed, author: 'David Goggins', reason: 'Titre lu sur la couverture' }).then((res) => res);
         await new Promise((resolve) => setTimeout(resolve, 600));
       },
       { timeout: 10_000 },
     );
     expect((await corrected!).status).toBe(204);
-    expect(await prisma.book.findUniqueOrThrow({ where: { id: bookId } })).toMatchObject({ title: GOGGINS.title });
+    expect(await prisma.book.findUniqueOrThrow({ where: { id: bookId } })).toMatchObject({ title: fixed });
     expect(await prisma.bookEdition.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ factsSource: 'ADMIN' });
   });
 
@@ -585,6 +587,56 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     const linked = newIsbn();
     sourceHas(linked, { title: 'Achetez sur www.exemple.com' }, '/books/OL60000013M');
     expect((await lookup(me, linked).expect(200)).body.status).toBe('NONE');
+  });
+
+  it('review P3: the only copy of an OPEN_LIBRARY or ADMIN edition cannot take another title with its ISBN (409, the ISBN stays)', async () => {
+    const me = await seller('seule');
+    for (const source of ['OPEN_LIBRARY', 'ADMIN'] as const) {
+      const isbn = newIsbn();
+      sourceHas(isbn, { title: `Seule ${source}`, author: 'Autrice Source' }, '/books/OL60000015M');
+      await lookup(me, isbn).expect(200);
+      const made = (await create(me, { isbn, title: `Seule ${source}`, author: 'Autrice Source' }).expect(201)).body;
+      const edition = await editionOf(made.id);
+      if (source === 'ADMIN') {
+        await prisma.bookEdition.update({ where: { id: edition.id }, data: { factsSource: 'ADMIN' } });
+        // Not even the stored facts behind it: the edition's provenance alone holds the ISBN.
+        await prisma.isbnFacts.delete({ where: { isbn } });
+      }
+      const refused = await http().patch(`/v1/seller/listings/${made.id}`).set('Cookie', me.cookie).send({ book: { isbn, title: 'Un autre titre', author: 'Autrice Source' } }).expect(409);
+      expect(refused.body.error.code).toBe('ISBN_OTHER_BOOK');
+      expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: edition.id } })).toMatchObject({ isbn, factsSource: source });
+    }
+  });
+
+  it('review P3: an edition without ISBN matching the source\'s facts takes the ISBN and the source\'s provenance', async () => {
+    const me = await seller('reprise');
+    const isbn = newIsbn();
+    const title = `${PREFIX}reprise ${randomUUID().slice(0, 6)}`;
+    const typed = (await create(me, { title, author: 'Auteur Témoin', publisher: 'Clé', pages: 120 }).expect(201)).body;
+    const before = await editionOf(typed.id);
+    expect(before).toMatchObject({ isbn: null, factsSource: 'SELLER' });
+    sourceHas(isbn, { title, author: 'Auteur Témoin', publisher: 'Clé', pages: 120, publishedYear: null, language: null }, '/books/OL60000016M');
+    await lookup(me, isbn).expect(200);
+    const joined = (await create(me, { isbn, title, author: 'Auteur Témoin' }).expect(201)).body;
+    const edition = await editionOf(joined.id);
+    expect(edition.id).toBe(before.id);
+    expect(edition).toMatchObject({ isbn, factsSource: 'OPEN_LIBRARY', factsSourceId: '/books/OL60000016M' });
+  });
+
+  it('review P3: a correction to another work\'s title and author is 409 FACTS_SAME_AS_OTHER_BOOK, nothing written', async () => {
+    const me = await seller('jumeau');
+    const isbn = newIsbn();
+    sourceHas(isbn, { title: 'Titre Jumeau Faux', author: 'Auteur Jumeau' }, '/books/OL60000017M');
+    await lookup(me, isbn).expect(200);
+    const made = (await create(me, { isbn, title: 'Titre Jumeau Faux', author: 'Auteur Jumeau' }).expect(201)).body;
+    const other = await createWork(prisma, { slug: `${PREFIX}jumeau-${randomUUID().slice(0, 8)}`, title: `${PREFIX}Titre Jumeau`, author: 'Auteur Jumeau' }, { publisher: 'Autre' });
+    await report(me, isbn, { fields: ['title'] }).expect(201);
+    const admin = await account('jumeau-admin', 'ADMIN');
+    const res = await http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ ...GOGGINS, title: `${PREFIX}TITRE jumeau`, author: 'auteur jumeau', reason: 'Titre lu' }).expect(409);
+    expect(res.body.error.code).toBe('FACTS_SAME_AS_OTHER_BOOK');
+    expect((await editionOf(made.id)).book.title).toBe('Titre Jumeau Faux');
+    expect(await prisma.isbnFactsReport.count({ where: { isbn, status: 'OPEN' } })).toBe(1);
+    expect(other.editionId).toBeTruthy();
   });
 
   it('criterion 14: roles, shops apart, invalid ISBN, and the 11th lookup in a minute is 429', async () => {

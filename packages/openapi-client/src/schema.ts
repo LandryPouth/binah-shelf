@@ -9772,6 +9772,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description FACTS_SAME_AS_OTHER_BOOK: the title and author (normalised) are another work's; nothing written */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
         };
     };
     IsbnFactsController_dismiss: {

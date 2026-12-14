@@ -1181,6 +1181,7 @@
       "own": "Votre propre demande : un autre admin doit la traiter.",
       "phoneInUse": "Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.",
       "closed": "Ce rappel est déjà traité.",
+      "sameAsOtherBook": "Ce titre et cet auteur sont déjà un autre livre du catalogue : corrigez-les autrement.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "L’action n’a pas abouti. Réessayez."
     },
@@ -2503,6 +2504,7 @@
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
     "FACTS_NOT_FOUND": "Binah ne connaît pas encore la fiche de cet ISBN.",
     "FACTS_REPORT_NOT_FOUND": "Aucun signalement ouvert pour cet ISBN.",
+    "FACTS_SAME_AS_OTHER_BOOK": "Ce titre et cet auteur sont déjà un autre livre du catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",
     "EMAIL_TAKEN": "Un compte existe déjà avec cet email.",
     "FORBIDDEN": "Vous n’avez pas accès à cette ressource.",
