@@ -276,7 +276,7 @@ describe('notifications (story 11-01): a shop’s answer reaches the reader on W
 
   it('a request the owner hid between the answer and the send is not spoken of: SKIPPED · REF_GONE (11-04)', async () => {
     const notifications = app.get(NotificationsService);
-    const { reader, rows } = await answered('hidden', (id) => world.verifiedNumber(id, PHONE));
+    const { reader, rows } = await answered('hidden', (id) => world.consentedNumber(id, PHONE));
     const answer = await prisma.requestAnswer.findUniqueOrThrow({ where: { id: rows[0]!.refId }, select: { requestId: true } });
     await prisma.bookRequest.update({ where: { id: answer.requestId }, data: { hiddenAt: new Date() } });
     const row = await queued(reader.id, rows[0]!.refId);
