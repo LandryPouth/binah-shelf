@@ -38,6 +38,7 @@
 - **Every setup replaces the pending secret (review 4, P1):** a pending secret belongs to no session, so it is never handed back; a password change, a password reset and « Déconnecter les autres » delete an unconfirmed one. A second tab or a reload after scanning needs a new scan (the screen says so).
 - [ ] (before: later) follow-up story « mise en place liée à la session, TTL court »: the pending secret bound to the session that created it, with a short TTL, so a reload keeps the QR already scanned.
 - **GCM additional data = the account id (review 4, P3):** a sealed secret copied onto another account's row never opens.
+- **CI of PR #136 (after develop brought 15-05):** `title-links.e2e-spec.ts` now proves its admins' second factor with `proveSecondFactor` (as the other admin e2e files); `account-emails-logs.e2e-spec.ts` boots in production mode, so it sets a fixed 32-byte `SECOND_FACTOR_KEY` for its boot and restores it after. The production guard is unchanged.
 
 ## Review findings
 
