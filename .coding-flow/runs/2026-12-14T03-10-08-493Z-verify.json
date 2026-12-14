@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-12-14T03:10:08.493Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code",
+  "provenance": {
+    "capturedAt": "2026-12-14T03:10:05.571Z",
+    "git": {
+      "commit": "02e37cd545b7ec35c2386236c5ad1ed5690e4823",
+      "shortCommit": "02e37cd",
+      "branch": "story-09-01-handover-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "a960ec9c49eaa5747a7c760918279220b329570d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-01-handover-code",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "be63049ef1f723731e24121d140ee1213c558273",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "74299bd5645c9fa4e783434200db43a86fa0f1dc349278beb79911060bc59bd8"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "939a4f057a27f4ca7617d4a8b4ae28f0856f0e99",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "Given Aïcha's order `READY_FOR_HANDOVER`, when she opens it, then she sees a 4-digit code; when the order is `ACCEPTED`, or when Page 237 or the owner reads it through any route, then no code is in any answer.",
+      "Given Page 237 types Aïcha's code, when it validates, then the order is `HANDED_OVER` with `handedOverAt`, one `ok` attempt and one `ORDER_HANDED_OVER` line exist, and both pages read « Remise » with the date.",
+      "Given a wrong code, when sent, then 422 with 4 tries left and the order unchanged; given 5 wrong codes in 15 minutes, then the 6th (even right) answers 429 `HANDOVER_CODE_LOCKED`.",
+      "Given another shop, a reader, or an order not ready, when the route is called, then 404/403/409 and nothing changes.",
+      "Given the right code sent twice (double tap), when both run, then one transition, one journal line, and both answers say handed over.",
+      "Given production without `HANDOVER_CODE_SECRET`, when the API starts, then it refuses to start, naming the variable.",
+      "Given a pickup order and a delivery order, when each is handed over, then the flow is the same and the reader's wording follows the mode (« retrait » / « livraison »).",
+      "Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "939a4f057a27f4ca7617d4a8b4ae28f0856f0e99",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 700,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "elf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs c4a923ea3aadedd1\n@binah/shared:typecheck: cache hit, replaying logs bfbb2105aa5915ee\n@binah/openapi-client:build: cache hit, replaying logs e13c6ceede22ed7c\n@binah/openapi-client:typecheck: cache hit, replaying logs fabc76d84483e116\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs b4cf5d8038b9d522\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs e1721a314881c7e8\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/api:typecheck: cache hit, replaying logs ced236f31cda6739\n@binah/web:typecheck: cache hit, replaying logs 0e1a17612708f99f\n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    95ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1044060,
+      "cache": "partial",
+      "cached": 7,
+      "total": 11,
+      "stdoutTail": "m…\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m <instance_members_initializer> src/orders/seller-parcel.service.ts:\u001b[2m80:30\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m new SellerParcelService src/orders/seller-parcel.service.ts:\u001b[2m82:3\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m TestingInjector.instantiateClass ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/injector.js:\u001b[2m671:19\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m callback ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/injector.js:\u001b[2m116:45\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m TestingInjector.resolveConstructorParams ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/injector.js:\u001b[2m267:24\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m TestingInjector.loadInstance ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/injector.js:\u001b[2m124:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m TestingInjector.loadProvider ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/injector.js:\u001b[2m166:9\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/injector/instance-loader.js:\u001b[2m58:13\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/account-emails-logs.e2e-spec.ts\u001b[2m > \u001b[22maccount emails in production mode\n@binah/api:test: \u001b[31m\u001b[1mTypeError\u001b[22m: Cannot read properties of undefined (reading 'user')\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/identity/account-emails-logs.e2e-spec.ts:\u001b[2m53:32\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m 51|\u001b[39m\n@binah/api:test:     \u001b[90m 52|\u001b[39m   \u001b[34mafterAll\u001b[39m(\u001b[35masync\u001b[39m () \u001b[33m=>\u001b[39m {\n@binah/api:test:     \u001b[90m 53|\u001b[39m     \u001b[35mconst\u001b[39m users \u001b[33m=\u001b[39m \u001b[35mawait\u001b[39m prisma\u001b[33m.\u001b[39muser\u001b[33m.\u001b[39m\u001b[34mfindMany\u001b[39m({\n@binah/api:test:     \u001b[90m   |\u001b[39m                                \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m 54|\u001b[39m       where: { email: { startsWith: PREFIX, endsWith: '@example.com' }…\n@binah/api:test:     \u001b[90m 55|\u001b[39m       select\u001b[33m:\u001b[39m { id\u001b[33m:\u001b[39m \u001b[35mtrue\u001b[39m }\u001b[33m,\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m82 passed\u001b[39m\u001b[22m\u001b[90m (83)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m751 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m2 skipped\u001b[39m\u001b[90m (753)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 03:52:58\n@binah/api:test: \u001b[2m   Duration \u001b[22m 1015.45s\u001b[2m (tests 87%, import 12%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m83 workers spawned\u001b[39m\u001b[2m · ~146ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~11.96s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 7c063caec153ba2e\n\n Tasks:    9 successful, 11 total\nCached:    7 cached, 11 total\n  Time:    17m23.359s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/account-emails-logs.e2e-spec.ts\u001b[2m > \u001b[22maccount emails in production mode",
+        "@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: HANDOVER_CODE_SECRET is missing: set it in the API environment (the handover codes need it outside development)\u001b[39m",
+        "@binah/api:test:     \u001b[90m 20|\u001b[39m     throw new Error('HANDOVER_CODE_SECRET is missing: set it in the AP…",
+        "@binah/api:test:     \u001b[90m 22|\u001b[39m   if (raw.length < MIN_LENGTH) throw new Error(`HANDOVER_CODE_SECRET m…",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/account-emails-logs.e2e-spec.ts\u001b[2m > \u001b[22maccount emails in production mode",
+        "@binah/api:test: \u001b[31m\u001b[1mTypeError\u001b[22m: Cannot read properties of undefined (reading 'user')\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m82 passed\u001b[39m\u001b[22m\u001b[90m (83)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 7061,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:533:50]\n@binah/web:lint:  532 |       const original = window.matchMedia;\n@binah/web:lint:  533 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  534 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'send.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:170:30]\n@binah/web:lint:  169 |     );\n@binah/web:lint:  170 |     expect(JSON.parse(String(send.mock.calls[0]![1]!.body))).toMatchObject({ otherTitle: { title: \"The Little Prince\", language: \"en\" } });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  171 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'edit.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:175:30]\n@binah/web:lint:  174 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], edit, null, false, null);\n@binah/web:lint:  175 |     expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty(\"otherTitle\", null);\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  176 |     const keep = vi.fn<typeof fetch>(async () => json({}, 200));\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'keep.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:178:30]\n@binah/web:lint:  177 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], keep);\n@binah/web:lint:  178 |     expect(JSON.parse(String(keep.mock.calls[0]![1]!.body))).not.toHaveProperty(\"otherTitle\");\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  179 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint: Found 12 warnings and 0 errors.\n@binah/web:lint: Finished in 3.5s on 363 files with 171 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    52ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4435,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1377 modules, 5440 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
