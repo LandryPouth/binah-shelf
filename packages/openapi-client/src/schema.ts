@@ -3276,6 +3276,35 @@ export interface components {
              */
             whatsapp: string;
         };
+        /** @enum {string} */
+        OrderTimelineStepKey: "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
+        /**
+         * @description `current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted
+         * @enum {string}
+         */
+        OrderTimelineStepState: "done" | "current" | "upcoming";
+        OrderTimelineStepDto: {
+            key: components["schemas"]["OrderTimelineStepKey"];
+            /** @description `current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted */
+            state: components["schemas"]["OrderTimelineStepState"];
+            /**
+             * Format: date-time
+             * @description When the step was reached; null while upcoming, or on an order older than its column
+             */
+            at: string | null;
+        };
+        /** @enum {string} */
+        OrderTimelineEndStatus: "CANCELLED" | "PAYMENT_EXPIRED";
+        OrderTimelineEndDto: {
+            status: components["schemas"]["OrderTimelineEndStatus"];
+            /** Format: date-time */
+            at: string | null;
+        };
+        OrderTimelineDto: {
+            /** @description Paid, accepted, ready, handed over; empty when the order ended unpaid */
+            steps: components["schemas"]["OrderTimelineStepDto"][];
+            end: components["schemas"]["OrderTimelineEndDto"] | null;
+        };
         OrderDto: {
             /** @example BNH-0712-0001 */
             ref: string;
@@ -3312,6 +3341,7 @@ export interface components {
              * @description When the shop checked the code (story 09-01); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            timeline: components["schemas"]["OrderTimelineDto"];
         };
         RestoredLineDto: {
             /** Format: uuid */
@@ -3550,6 +3580,8 @@ export interface components {
              * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            /** @description The order’s timeline, the same as the reader’s (story 09-02) */
+            timeline: components["schemas"]["OrderTimelineDto"];
             items: components["schemas"]["SellerParcelItemDto"][];
             buyer: components["schemas"]["SellerParcelBuyerDto"];
             money: components["schemas"]["SellerParcelMoneyDto"];

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import fr from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
+import { timelineOf } from "./order-timeline-fixture";
 
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", async () => {
@@ -16,14 +17,14 @@ const toast = { success: vi.fn(), error: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 
 const { ParcelView } = await import("@/components/seller/parcel/parcel-view");
-const { handOver, maskedPhone, markReady, parcelSteps, pickItem } = await import("@/lib/seller-parcel");
+const { handOver, maskedPhone, markReady, pickItem } = await import("@/lib/seller-parcel");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 const ITEM_IDS = ["0b6f3c1e-0000-4000-8000-000000000001", "0b6f3c1e-0000-4000-8000-000000000002", "0b6f3c1e-0000-4000-8000-000000000003"];
 const PICKED_AT = "2026-11-27T09:10:00Z";
 
 function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]): SellerParcel {
-  return {
+  const merged: Omit<SellerParcel, "timeline"> & Partial<Pick<SellerParcel, "timeline">> = {
     ref: "BNH-2611-0469",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
@@ -47,6 +48,7 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     money: { booksXaf: 11800, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 1180, payoutXaf: 12620 },
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -196,19 +198,25 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     expect(screen.getByText("Retrait : Samedi · 9 h – 12 h")).toBeTruthy();
   });
 
-  it("the steps: done with their moment, « maintenant », « ensuite »; English too", () => {
-    expect(parcelSteps(parcel()).map((step) => step.state)).toEqual(["done", "done", "now", "next"]);
-    expect(parcelSteps(parcel({ status: "PAID", acceptedAt: null })).map((step) => step.state)).toEqual(["done", "now", "next", "next"]);
-    expect(parcelSteps(parcel({ status: "READY_FOR_HANDOVER", readyAt: PICKED_AT })).map((step) => step.state)).toEqual(["done", "done", "done", "now"]);
+  it("the timeline (story 09-02): the order's steps as the API sends them, the current one marked; English too", () => {
+    const states = () => within(screen.getByRole("list", { name: "Où en est la commande" })).getAllByRole("listitem").map((step) => step.getAttribute("data-state"));
+    const paid = renderWithIntl(<ParcelView parcel={parcel({ status: "PAID", acceptedAt: null })} />);
+    expect(states()).toEqual(["current", "upcoming", "upcoming", "upcoming"]);
+    paid.unmount();
+    const ready = renderWithIntl(<ParcelView parcel={parcel({ status: "READY_FOR_HANDOVER", readyAt: PICKED_AT }, [true, true, true])} />);
+    expect(states()).toEqual(["done", "done", "current", "upcoming"]);
+    expect(text(screen.getByRole("list", { name: "Où en est la commande" }))).toContain("Prête à être livrée");
+    ready.unmount();
 
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <ParcelView parcel={parcel({}, [true, false, false])} />
       </NextIntlClientProvider>,
     );
-    const steps = screen.getByRole("list", { name: "Progress" });
-    expect(text(steps)).toContain("To prepare");
-    expect(text(steps)).toContain("next");
+    const steps = screen.getByRole("list", { name: "Where the order stands" });
+    expect(text(steps)).toContain("Accepted");
+    expect(text(steps)).toContain("Ready to be delivered");
+    expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Accepted");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Mireille Tchouta’s parcel");
     expect(screen.getByText("Tick each book once you have it in hand. 1 of 3.")).toBeTruthy();
     expect(screen.getByText("Etoa-Meki · 4th order with you")).toBeTruthy();
@@ -228,10 +236,11 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("the steps: handed over, every step done, the handover with its moment", () => {
-    const steps = parcelSteps(ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT }));
-    expect(steps.map((step) => step.state)).toEqual(["done", "done", "done", "done"]);
-    expect(steps[3]).toEqual({ key: "handover", state: "done", at: HANDED_AT });
+  it("the timeline: handed over, every step done, the handover with its day and time in Douala", () => {
+    renderWithIntl(<ParcelView parcel={ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })} />);
+    const steps = within(screen.getByRole("list", { name: "Où en est la commande" })).getAllByRole("listitem");
+    expect(steps.map((step) => step.getAttribute("data-state"))).toEqual(["done", "done", "done", "done"]);
+    expect(text(steps[3]!)).toBe("Remise16 déc. · 15 h 04");
   });
 
   it("handOver: the parcel, the tries left, the lock’s end, and each refusal by its code", async () => {
@@ -281,7 +290,7 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 remis."));
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ code: "0427" });
     expect(text(screen.getByRole("status"))).toContain("Remise · 16 déc. 15 h 04");
-    expect(text(screen.getByRole("list", { name: "Avancement" }))).toContain("Remise · code");
+    expect(text(screen.getByRole("list", { name: "Où en est la commande" }))).toContain("Remise");
     expect(screen.queryByRole("button", { name: "Remettre le colis" })).toBeNull();
     expect(refresh).toHaveBeenCalled();
   });

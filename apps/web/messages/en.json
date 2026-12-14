@@ -861,17 +861,6 @@
       "READY_FOR_HANDOVER_PICKUP": "Ready · to collect",
       "HANDED_OVER": "Handed over"
     },
-    "history": {
-      "title": "Tracking",
-      "created": "Order placed",
-      "PENDING_PAYMENT": "Order placed",
-      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf",
-      "CANCELLED": "Order cancelled",
-      "PAID": "Payment received",
-      "ACCEPTED": "Accepted by the shop",
-      "READY_FOR_HANDOVER": "Ready",
-      "HANDED_OVER": "Handed over · code checked"
-    },
     "cancel": {
       "action": "Cancel the order",
       "title": "Cancel the order?",
@@ -946,6 +935,22 @@
         "pickup": "pickup at the shop",
         "delivery": "delivery"
       }
+    }
+  },
+  "orderTimeline": {
+    "title": "Where the order stands",
+    "steps": {
+      "PAID": "Paid",
+      "ACCEPTED": "Accepted",
+      "READY_FOR_HANDOVER": {
+        "SELLER_DELIVERY": "Ready to be delivered",
+        "CUSTOMER_PICKUP": "Ready for pickup"
+      },
+      "HANDED_OVER": "Handed over"
+    },
+    "ends": {
+      "CANCELLED": "Order cancelled",
+      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf"
     }
   },
   "orderContact": {
@@ -2573,17 +2578,6 @@
     "modes": {
       "pickup": "pickup",
       "delivery": "delivery"
-    },
-    "progress": "Progress",
-    "steps": {
-      "paid": "Paid",
-      "accepted": "Accepted",
-      "prepare": "To prepare",
-      "handover": "Handover · code"
-    },
-    "stepState": {
-      "now": "now",
-      "next": "next"
     },
     "gather": {
       "title": "Gather the books",

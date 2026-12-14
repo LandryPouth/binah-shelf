@@ -3,6 +3,7 @@ import { IsIn, IsOptional, IsString } from 'class-validator';
 import { BookCondition, City, DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
 import { ORDER_CURSOR_MAX } from './order-cursor.js';
 import { ORDER_TABS, type OrderTab } from './order-tabs.js';
+import { TIMELINE_STEPS, type TimelineEndStatus, type TimelineStepKey, type TimelineStepState } from './order-timeline.js';
 
 /**
  * No field: `GET /v1/orders/{ref}` takes nothing but the ref, the buyer comes from the session.
@@ -71,6 +72,29 @@ export class OrderHistoryDto {
   @ApiProperty() at: Date;
 }
 
+/** One step of an order's timeline (story 09-02): « Payée · Acceptée · Prête · Remise ». */
+export class OrderTimelineStepDto {
+  @ApiProperty({ enum: TIMELINE_STEPS, enumName: 'OrderTimelineStepKey' }) key: TimelineStepKey;
+  @ApiProperty({ enum: ['done', 'current', 'upcoming'], enumName: 'OrderTimelineStepState', description: '`current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted' })
+  state: TimelineStepState;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the step was reached; null while upcoming, or on an order older than its column' }) at: Date | null;
+}
+
+/** How an order ended without being bought (story 09-02): only ever before payment. */
+export class OrderTimelineEndDto {
+  @ApiProperty({ enum: ['CANCELLED', 'PAYMENT_EXPIRED'], enumName: 'OrderTimelineEndStatus' }) status: TimelineEndStatus;
+  @ApiProperty({ type: Date, nullable: true }) at: Date | null;
+}
+
+/**
+ * The order's timeline (story 09-02, board Suivi): its four steps with their moments, or, for an
+ * order cancelled or expired, its end and no step. The same on the reader's and the shop's page.
+ */
+export class OrderTimelineDto {
+  @ApiProperty({ type: [OrderTimelineStepDto], description: 'Paid, accepted, ready, handed over; empty when the order ended unpaid' }) steps: OrderTimelineStepDto[];
+  @ApiProperty({ type: OrderTimelineEndDto, nullable: true }) end: OrderTimelineEndDto | null;
+}
+
 /** A reader's order (story 07-01: created awaiting payment; story 07-04: with its handover; 07-05: its history). */
 export class OrderDto {
   @ApiProperty({ example: 'BNH-0712-0001', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
@@ -100,6 +124,7 @@ export class OrderDto {
   })
   handoverCode: string | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ type: OrderTimelineDto }) timeline: OrderTimelineDto;
 }
 
 /** `?status=&cursor=` of « Mes commandes » (story 07-05). */
