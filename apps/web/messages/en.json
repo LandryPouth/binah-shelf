@@ -3693,6 +3693,7 @@
       "LISTING_REMOVED": "Copy withdrawn",
       "LISTING_RESTORED": "Copy restored",
       "REPORT_DISMISSED": "Report dismissed",
+      "REPORT_CLOSED_REMOVED": "Reports closed (copy already removed)",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "ORDER_HANDED_OVER": "Parcel handed over",

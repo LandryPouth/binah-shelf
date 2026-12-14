@@ -458,6 +458,43 @@ describe('report a copy (story 10-05): a reader reports, the owner removes or di
     );
   });
 
+  it('review round 1 (P3): « Retirer » on a copy already REMOVED from « Catalogue » closes its reports with one REPORT_CLOSED_REMOVED line keeping the typed reason', async () => {
+    const { shopId } = await seller('already');
+    const id = await copy(shopId);
+    await report(await account('already1'), id).expect(201);
+    await report(await account('already2'), id).expect(201);
+    // 10-04's « Catalogue » removes it first: its reports stay open.
+    await http()
+      .post(`/v1/admin/listings/${id}/remove`)
+      .set('Cookie', admin.cookie)
+      .send({ reason: 'retiré depuis le catalogue' })
+      .expect(200);
+    expect(await lines(id, 'LISTING_REMOVED')).toHaveLength(1);
+    expect(await rowOf(id)).toMatchObject({ count: 2 });
+
+    expect((await removeReported(admin, id).expect(200)).body).toEqual({
+      listingId: id,
+      outcome: 'REMOVED',
+      closed: 2,
+    });
+    expect(
+      (await prisma.listing.findUniqueOrThrow({ where: { id } })).status,
+    ).toBe('REMOVED');
+    for (const r of await rows(id))
+      expect(r).toMatchObject({ outcome: 'REMOVED', closedById: admin.id });
+    // 10-04 writes no second LISTING_REMOVED; the closure and its reason get their own line.
+    expect(await lines(id, 'LISTING_REMOVED')).toHaveLength(1);
+    expect(await lines(id, 'REPORT_CLOSED_REMOVED')).toEqual([
+      expect.objectContaining({
+        actorId: admin.id,
+        subjectType: 'Listing',
+        reason: REMOVAL_REASON,
+        after: { reports: 2 },
+      }),
+    ]);
+    expect(await rowOf(id)).toBeUndefined();
+  });
+
   it('criterion 5: « Ignorer » closes the reports DISMISSED with one journal line; the copy stays online; a later report opens a new row', async () => {
     const { shopId } = await seller('dismiss');
     const id = await copy(shopId);

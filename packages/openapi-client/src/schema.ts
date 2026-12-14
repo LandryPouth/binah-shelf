@@ -8230,7 +8230,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The copy REMOVED (10-04, journaled with the reason) and its open reports closed REMOVED, together */
+            /** @description The copy REMOVED (10-04, journaled with the reason) and its open reports closed REMOVED, together; a copy already REMOVED stays so, its reports closed with one REPORT_CLOSED_REMOVED line carrying the reason */
             200: {
                 headers: {
                     [name: string]: unknown;

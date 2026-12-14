@@ -52,6 +52,7 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 - [ ] Given 3 open reports on one copy from 3 readers, when the owner opens « À traiter », then he sees one « Signalement » row with « 3 signalements » and the reasons with their counts, and the sentence counts 1 copy.
 - [ ] Given that row, when the owner taps « Retirer » with a reason, then the copy is `REMOVED` (10-04), the 3 reports are closed `REMOVED`, and the row leaves the queue. When he taps « Ignorer » on another copy, then its reports close `DISMISSED` with one journal line, and the copy stays online.
 - [ ] Given a reader or a seller, when they call the admin report routes, then 403.
+  - Update 2026-12-14 (review round 1, contract of story 10-07): a reader, a seller or a signed-out visitor gets 404 on the admin report routes (they do not exist for them); an admin without the second factor gets 403 `SECOND_FACTOR_REQUIRED`. Nothing is closed in either case.
 - [ ] Given the book page and « À traiter » at 390 px and 1440 px, when rendered, then « Signaler », its drawer (phone) or dialog (desktop) and the row match boards Livre, Livre-mobile and Admin-guichet.
 
 ## Edge Cases

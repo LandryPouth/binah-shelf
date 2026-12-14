@@ -3693,6 +3693,7 @@
       "LISTING_REMOVED": "Exemplaire retiré",
       "LISTING_RESTORED": "Exemplaire rétabli",
       "REPORT_DISMISSED": "Signalement classé",
+      "REPORT_CLOSED_REMOVED": "Signalements clos (exemplaire déjà retiré)",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
       "ORDER_HANDED_OVER": "Colis remis",

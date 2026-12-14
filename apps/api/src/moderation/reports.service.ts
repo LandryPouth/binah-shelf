@@ -24,6 +24,8 @@ import type {
 
 /** The journal's code of « Ignorer » (10-02 shows it under « Modération »); « Retirer » writes 10-04's `LISTING_REMOVED`. */
 export const REPORT_DISMISSED = 'REPORT_DISMISSED';
+/** « Retirer » on a copy already REMOVED: its reports closed `REMOVED`, the typed reason kept. */
+export const REPORT_CLOSED_REMOVED = 'REPORT_CLOSED_REMOVED';
 /** Copies with open reports the guichet lists at most (the oldest first): far above a solo owner's day. */
 export const REPORTED_COPIES_SHOWN = 200;
 
@@ -190,6 +192,7 @@ export class ReportsService {
   /**
    * « Retirer »: the copy REMOVED through 10-04 (its journal line `LISTING_REMOVED` with `reason`)
    * and every open report of it closed `REMOVED`, in one transaction, the copy's row locked first.
+   * Copy already REMOVED: its reports closed, one `REPORT_CLOSED_REMOVED` line with `reason`.
    * No open report left (closed meanwhile): 404 `REPORT_NOT_FOUND`, and the copy is left as it is.
    */
   async remove(
@@ -198,8 +201,18 @@ export class ReportsService {
     reason: string,
   ): Promise<ReportsClosedDto> {
     let closed = 0;
-    await this.removal.remove(listingId, admin.id, reason, async (tx) => {
+    await this.removal.remove(listingId, admin.id, reason, async (tx, before) => {
       closed = await this.close(tx, listingId, admin.id, 'REMOVED');
+      // Already REMOVED (10-04's « Catalogue »): 10-04 writes no line, so the closure and its reason get their own.
+      if (before === 'REMOVED')
+        await this.audit.record(tx, {
+          actorId: admin.id,
+          action: REPORT_CLOSED_REMOVED,
+          subjectType: 'Listing',
+          subjectId: listingId,
+          reason,
+          after: { reports: closed },
+        });
     });
     return { listingId, outcome: 'REMOVED', closed };
   }
