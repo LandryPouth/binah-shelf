@@ -41,6 +41,12 @@ export const PER_USER_LIMITS = {
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
+   * The studio asking where a cover stands (`GET /v1/seller/editions/cover/state`) and showing a held
+   * one (`…/cover/preview`, story 15-08): 30 a minute. The studio polls every 4 s while the step is
+   * open (15 a minute); neither route ever calls Open Library nor queues a fetch.
+   */
+  perUserCoverState: { ttl: 60_000, limit: () => limitFrom('COVER_STATE_ACCOUNT_LIMIT', 30) },
+  /**
    * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
    * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
    * against guessing one code, this one against walking many orders.
@@ -76,6 +82,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'COVER_STATE_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
   'ISBN_LOOKUP_ACCOUNT_LIMIT',

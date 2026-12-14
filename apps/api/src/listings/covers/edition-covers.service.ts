@@ -1,37 +1,44 @@
-import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../../audit/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { ImageHostUnavailable } from '../../common/images/cloudinary-client.js';
 import { ImageHost } from '../../common/images/image-host.js';
+import type { CoverCount } from '../listing-photos.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { type Allowance, isbn13Of } from '../../catalog/public/index.js';
-import { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
-import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
+import { COVER_NONE_TTL_MS, CoverCandidates } from './cover-candidates.service.js';
+import { CoverSource } from './cover-source.js';
 
-/** A cover found NONE is looked up again after this long; FOUND and REMOVED never are. */
-export const COVER_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
-/** The whole lookup, the source and the copy to Cloudinary together (the spec's 8 s). */
-export const COVER_LOOKUP_DEADLINE_MS = 8_000;
-/** Cloudinary's `format` of a cover kept: the three types the source checked. */
-const COVER_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+/** The route that serves a held cover's bytes to the studio (story 15-08). */
+export const COVER_PREVIEW_PATH = '/v1/seller/editions/cover/preview';
 
-/** What the seller's form is told (story 15-01): the edition's cover, none, or « unknown, try later ». */
-export type CoverAnswer = { status: 'FOUND'; url: string } | { status: 'NONE' } | { status: 'UNKNOWN' };
+/**
+ * What the seller's form is told (story 15-01, 15-08): the catalogue's cover (`url`), a cover
+ * fetched and held until a copy is published (`previewUrl`, our own route), still on its way
+ * (PENDING), none, or « unknown, try later ».
+ */
+export type CoverAnswer =
+  | { status: 'FOUND'; url: string; previewUrl: null }
+  | { status: 'FOUND'; url: null; previewUrl: string }
+  | { status: 'PENDING' }
+  | { status: 'NONE' }
+  | { status: 'UNKNOWN' };
 
-/** The process's lookups a minute (one budget for the API process, shared with story 15-05 later). */
-export const COVER_BUDGET = Symbol('COVER_BUDGET');
+export { COVER_BUDGET } from './cover-candidates.service.js';
 
 export const isbnInvalid = () => new ApiError(HttpStatus.BAD_REQUEST, 'ISBN_INVALID', 'Cet ISBN n’est pas valide : vérifiez les 13 chiffres.', [{ field: 'isbn', rules: ['isbn13'] }]);
 const editionNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'EDITION_NOT_FOUND', 'Ce livre est introuvable dans le catalogue.');
+const previewNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'COVER_NOT_FOUND', 'Aucune couverture en attente pour cet ISBN.');
 const takedownUnavailable = () =>
   new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'SERVICE_UNAVAILABLE', 'La couverture n’a pas pu être supprimée chez notre hébergeur d’images : réessayez dans un instant.');
 
 /**
- * The editions' covers (story 15-01), keyed by ISBN-13 (`EditionCover`): looked up at the source
- * (`CoverSource`, Open Library) within the process's budget, copied once to Cloudinary, kept.
- * FOUND is never looked up again, NONE after 30 days, REMOVED (an admin's takedown) never.
- * The route never answers the source's URL, only Cloudinary's.
+ * The editions' covers (story 15-01), keyed by ISBN-13 (`EditionCover`, the catalogue): a lookup
+ * never calls the source inside the request (story 15-08). It answers from what is stored, and
+ * queues a background fetch (`CoverCandidates`) for an ISBN nobody fetched. A cover fetched waits as
+ * a candidate; it enters the catalogue (Cloudinary, `EditionCover`) only when a copy is published.
+ * REMOVED (an admin's takedown) is never fetched again. The route never answers the source's URL.
  */
 @Injectable()
 export class EditionCovers implements OnModuleInit {
@@ -42,7 +49,7 @@ export class EditionCovers implements OnModuleInit {
     private readonly source: CoverSource,
     private readonly images: ImageHost,
     private readonly audit: AuditService,
-    @Inject(COVER_BUDGET) private readonly budget: OpenLibraryBudget,
+    private readonly candidates: CoverCandidates,
   ) {}
 
   onModuleInit(): void {
@@ -51,87 +58,49 @@ export class EditionCovers implements OnModuleInit {
 
   /**
    * The cover of the edition typed as `typed` (`GET /v1/seller/editions/cover`): only an ISBN-13
-   * with a valid check digit (an ISBN-10, a wrong digit: 400 `ISBN_INVALID`, nothing sent). The
-   * stored answer when there is one; else one lookup within the budget, copied to Cloudinary.
-   * `allowance`: the asking account's share of Open Library (story 15-07 review round 2, P2), the one
-   * the facts lookups spend too, taken before the process's budget.
+   * with a valid check digit (an ISBN-10, a wrong digit: 400 `ISBN_INVALID`, nothing queued).
+   * Answers at once from what is stored: the catalogue's cover, a held candidate (`previewUrl`), a
+   * fetch on its way (PENDING), none (checked fewer than 30 days ago, or taken down), or UNKNOWN
+   * (the fetch failed twice: this lookup queues it again; no contact set: nothing queued). Anything
+   * else is queued, fetched right after (never awaited here) and PENDING. `allowance`: the asking
+   * account's share of Open Library (story 15-07 review round 2, P2): queuing a fetch spends one;
+   * spent, the answer is UNKNOWN and nothing is queued. `queue: false` (the studio's polling,
+   * `GET /v1/seller/editions/cover/state`): the same answer, but nothing is ever queued (what would
+   * be is UNKNOWN).
    */
-  async cover(typed: string, now = new Date(), allowance?: Allowance): Promise<CoverAnswer> {
+  async cover(typed: string, now = new Date(), allowance?: Allowance, { queue = true }: { queue?: boolean } = {}): Promise<CoverAnswer> {
     const isbn = isbn13OnlyOf(typed);
     if (!isbn) throw isbnInvalid();
     const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { status: true, url: true, checkedAt: true } });
-    if (kept?.status === 'FOUND') return { status: 'FOUND', url: kept.url! };
+    if (kept?.status === 'FOUND') return { status: 'FOUND', url: kept.url!, previewUrl: null };
     if (kept?.status === 'REMOVED') return { status: 'NONE' };
-    if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < COVER_RETRY_AFTER_MS) return { status: 'NONE' };
-    // Not configured: nothing sent, nothing kept (a contact set later looks it up).
-    if (!this.source.configured) return { status: 'NONE' };
-    // Without Cloudinary no cover can be kept: unknown, nothing sent.
-    if (!this.images.available || (allowance && !allowance.take(now.getTime())) || !this.budget.take(now.getTime())) return { status: 'UNKNOWN' };
-    const started = Date.now();
-    let found: FoundCover | null;
-    try {
-      found = await this.source.find(isbn, AbortSignal.timeout(COVER_LOOKUP_DEADLINE_MS));
-    } catch (error) {
-      if (error instanceof CoverSourceUnavailable) return { status: 'UNKNOWN' };
-      throw error;
-    }
-    if (!found) {
-      await this.keep(isbn, { status: 'NONE' }, now);
-      return { status: 'NONE' };
-    }
-    return this.copy(isbn, found, now, COVER_LOOKUP_DEADLINE_MS - (Date.now() - started));
-  }
-
-  /** The cover found, copied once to Cloudinary, checked again on Cloudinary's own report, kept. */
-  private async copy(isbn: string, found: FoundCover, now: Date, timeLeftMs: number): Promise<CoverAnswer> {
-    if (timeLeftMs <= 0) return { status: 'UNKNOWN' };
-    let report;
-    try {
-      report = await this.images.copyCover(found.bytes, found.type, isbn, timeLeftMs);
-    } catch (error) {
-      if (error instanceof ImageHostUnavailable) return { status: 'UNKNOWN' };
-      throw error;
-    }
-    const fits = COVER_FORMATS.has(report.format) && report.bytes >= COVER_MIN_BYTES && report.width >= COVER_MIN_WIDTH && report.height >= COVER_MIN_HEIGHT;
-    if (!fits) {
-      await this.destroy(report.publicId);
-      await this.keep(isbn, { status: 'NONE' }, now);
-      return { status: 'NONE' };
-    }
-    const url = this.images.url(report.publicId, report.version);
-    const kept = await this.keep(
-      isbn,
-      { status: 'FOUND', source: 'OPEN_LIBRARY', sourceId: found.sourceId, url, publicId: report.publicId, width: report.width, height: report.height },
-      now,
-    );
-    // An admin removed it meanwhile: the takedown wins, the copy goes.
-    if (!kept) {
-      await this.destroy(report.publicId);
-      return { status: 'NONE' };
-    }
-    return { status: 'FOUND', url };
+    // A NONE written by 15-01 at lookup time keeps its 30 days.
+    if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < COVER_NONE_TTL_MS) return { status: 'NONE' };
+    const held = await this.prisma.coverCandidate.findUnique({ where: { isbn }, select: { status: true, checkedAt: true, bytesDroppedAt: true } });
+    if (held?.status === 'FOUND' && held.bytesDroppedAt === null) return { status: 'FOUND', url: null, previewUrl: previewUrlOf(isbn) };
+    if (held?.status === 'QUEUED') return { status: 'PENDING' };
+    if (held?.status === 'NONE' && now.getTime() - held.checkedAt.getTime() < COVER_NONE_TTL_MS) return { status: 'NONE' };
+    // Not configured: nothing queued (a contact set later fetches it).
+    if (!this.source.configured || !queue) return { status: 'UNKNOWN' };
+    if (allowance && !allowance.take(now.getTime())) return { status: 'UNKNOWN' };
+    await this.candidates.queue(isbn, now);
+    this.candidates.kick();
+    // Failed twice: said once, and queued again for the next lookup (« Réessayer »).
+    return held?.status === 'FAILED' ? { status: 'UNKNOWN' } : { status: 'PENDING' };
   }
 
   /**
-   * Writes the lookup's answer for `isbn`, unless an admin removed it (REMOVED stays: never looked
-   * up again). Answers whether it was written.
+   * The held cover's image (`GET /v1/seller/editions/cover/preview`): its bytes and type, for the
+   * studio only. An ISBN with no held image (or one taken down): 404.
    */
-  private async keep(
-    isbn: string,
-    cover: { status: 'NONE' } | { status: 'FOUND'; source: 'OPEN_LIBRARY'; sourceId: string; url: string; publicId: string; width: number; height: number },
-    now: Date,
-  ): Promise<boolean> {
-    const found = cover.status === 'FOUND' ? cover : null;
-    const written = await this.prisma.$executeRaw(Prisma.sql`
-      INSERT INTO "EditionCover" ("isbn", "status", "source", "sourceId", "url", "publicId", "width", "height", "checkedAt", "updatedAt")
-      VALUES (${isbn}, ${cover.status}::"CoverStatus", ${found?.source ?? null}::"CoverSource", ${found?.sourceId ?? null}, ${found?.url ?? null},
-              ${found?.publicId ?? null}, ${found?.width ?? null}::int, ${found?.height ?? null}::int, ${now}, ${now})
-      ON CONFLICT ("isbn") DO UPDATE SET
-        "status" = EXCLUDED."status", "source" = EXCLUDED."source", "sourceId" = EXCLUDED."sourceId", "url" = EXCLUDED."url",
-        "publicId" = EXCLUDED."publicId", "width" = EXCLUDED."width", "height" = EXCLUDED."height",
-        "checkedAt" = EXCLUDED."checkedAt", "updatedAt" = EXCLUDED."updatedAt"
-      WHERE "EditionCover"."status" <> 'REMOVED'::"CoverStatus"`);
-    return written === 1;
+  async preview(typed: string): Promise<{ bytes: Buffer; type: string }> {
+    const isbn = isbn13OnlyOf(typed);
+    if (!isbn) throw isbnInvalid();
+    const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { status: true } });
+    if (kept?.status === 'REMOVED') throw previewNotFound();
+    const held = await this.prisma.coverCandidate.findUnique({ where: { isbn }, select: { status: true, bytes: true, type: true } });
+    if (held?.status !== 'FOUND' || !held.bytes || !held.type) throw previewNotFound();
+    return { bytes: Buffer.from(held.bytes), type: held.type };
   }
 
   /**
@@ -213,14 +182,28 @@ export function isbn13OnlyOf(typed: string): string | null {
 }
 
 /**
- * Whether the copy of `editionId` may show, and count, its edition's cover (story 15-01): its
- * edition has an ISBN whose cover is FOUND. Read inside the caller's transaction.
+ * Where the cover of `isbn` stands for a copy's pictures (story 15-08, `checkPictures`): FOUND when
+ * the catalogue has it or a fetched candidate is held, PENDING while its fetch is queued, NONE
+ * otherwise (none found, taken down, failed, never asked). Read inside the caller's transaction.
  */
-export async function editionCoverFound(tx: Prisma.TransactionClient, editionId: string): Promise<boolean> {
-  const rows = await tx.$queryRaw<Array<{ found: boolean }>>(Prisma.sql`
-    SELECT EXISTS (
-      SELECT 1 FROM "BookEdition" e JOIN "EditionCover" c ON c."isbn" = e."isbn" AND c."status" = 'FOUND'::"CoverStatus"
-      WHERE e."id" = ${editionId}::uuid
-    ) AS "found"`);
-  return rows[0]?.found === true;
+export async function coverCountOfIsbn(tx: Prisma.TransactionClient, isbn: string | null): Promise<CoverCount> {
+  if (!isbn) return 'NONE';
+  const kept = await tx.editionCover.findUnique({ where: { isbn }, select: { status: true } });
+  if (kept?.status === 'REMOVED') return 'NONE';
+  if (kept?.status === 'FOUND') return 'FOUND';
+  const held = await tx.coverCandidate.findUnique({ where: { isbn }, select: { status: true, bytesDroppedAt: true } });
+  if (held?.status === 'FOUND' && held.bytesDroppedAt === null) return 'FOUND';
+  return held?.status === 'QUEUED' ? 'PENDING' : 'NONE';
+}
+
+/** `coverCountOfIsbn` of the edition `editionId`'s ISBN, for a copy that keeps the cover (`kept`); not kept: NONE. */
+export async function coverCount(tx: Prisma.TransactionClient, editionId: string, kept: boolean): Promise<CoverCount> {
+  if (!kept) return 'NONE';
+  const edition = await tx.bookEdition.findUnique({ where: { id: editionId }, select: { isbn: true } });
+  return coverCountOfIsbn(tx, edition?.isbn ?? null);
+}
+
+/** The held cover's preview path for `isbn` (under the API's root, as the web client calls it through `/api`). */
+export function previewUrlOf(isbn: string): string {
+  return `${COVER_PREVIEW_PATH}?isbn=${isbn}`;
 }

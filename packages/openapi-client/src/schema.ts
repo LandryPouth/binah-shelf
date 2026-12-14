@@ -1408,6 +1408,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/editions/cover/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_coverState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/editions/cover/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_coverPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/editions": {
         parameters: {
             query?: never;
@@ -4495,15 +4527,17 @@ export interface components {
             locked: components["schemas"]["FactName"][];
         };
         /**
-         * @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later
+         * @description FOUND: a valid cover, in the catalogue (`url`, at Cloudinary) or fetched and held until a copy is published (`previewUrl`); PENDING: fetched in the background, ask again (the studio polls `…/cover/state`); NONE: none valid (photos required); UNKNOWN: not known now (the source failed twice, or none set): photos required, ask again later
          * @enum {string}
          */
-        EditionCoverStatus: "FOUND" | "NONE" | "UNKNOWN";
+        EditionCoverStatus: "FOUND" | "PENDING" | "NONE" | "UNKNOWN";
         EditionCoverDto: {
-            /** @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later */
+            /** @description FOUND: a valid cover, in the catalogue (`url`, at Cloudinary) or fetched and held until a copy is published (`previewUrl`); PENDING: fetched in the background, ask again (the studio polls `…/cover/state`); NONE: none valid (photos required); UNKNOWN: not known now (the source failed twice, or none set): photos required, ask again later */
             status: components["schemas"]["EditionCoverStatus"];
-            /** @description The cover at Cloudinary (never the source's own URL); null unless FOUND */
+            /** @description The catalogue's cover at Cloudinary (never the source's own URL); null unless FOUND and in the catalogue */
             url: string | null;
+            /** @description Story 15-08: the held cover's image, on this API (`/v1/seller/editions/cover/preview?isbn=`, sellers only); null unless FOUND and not yet in the catalogue */
+            previewUrl: string | null;
         };
         SellerEditionsDto: {
             /** @description At most 10, the most relevant first; in stock anywhere or not */
@@ -10059,7 +10093,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary */
+            /** @description « Couverture de l'édition » (story 15-01, 15-08): answered at once from what is stored, never calling Open Library in the request. An ISBN nobody fetched is queued, fetched in the background (60 s, one retry) and PENDING; the cover found is held until a copy of that ISBN is published, then copied to Cloudinary. Queuing spends one of the account's 10 Open Library requests a minute (facts lookups included) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10068,7 +10102,7 @@ export interface operations {
                     "application/json": components["schemas"]["EditionCoverDto"];
                 };
             };
-            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent */
+            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is queued */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -10102,6 +10136,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_coverState: {
+        parameters: {
+            query: {
+                /** @description An ISBN-13 with a valid check digit */
+                isbn: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Story 15-08: where the cover of an ISBN already looked up stands, for the studio's polling while it is PENDING. Never queues a fetch: what the lookup would queue is UNKNOWN */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionCoverDto"];
+                };
+            };
+            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 30 cover states or previews a minute for this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_coverPreview: {
+        parameters: {
+            query: {
+                /** @description An ISBN-13 with a valid check digit */
+                isbn: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Story 15-08: the image of a cover fetched and held until a copy of the ISBN is published, as stored (never Open Library's URL: the browser never calls it); `Cache-Control: private` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ApiErrorDto"];
+                    "image/png": components["schemas"]["ApiErrorDto"];
+                    "image/webp": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ApiErrorDto"];
+                    "image/png": components["schemas"]["ApiErrorDto"];
+                    "image/webp": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description COVER_NOT_FOUND: no cover held for this ISBN (none fetched, already dropped, or taken down) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ApiErrorDto"];
+                    "image/png": components["schemas"]["ApiErrorDto"];
+                    "image/webp": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 30 cover states or previews a minute for this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": components["schemas"]["ApiErrorDto"];
+                    "image/png": components["schemas"]["ApiErrorDto"];
+                    "image/webp": components["schemas"]["ApiErrorDto"];
                 };
             };
         };

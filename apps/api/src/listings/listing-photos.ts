@@ -22,18 +22,31 @@ const picturesTooMany = () =>
   ]);
 
 /**
- * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
- * edition's cover when the seller keeps it and it is FOUND (`coverKept`), at most `PHOTOS_MAX` in
- * all (400 `VALIDATION_FAILED` on `photoUploadIds`, rule `picturesWithCover`), and at least one to
- * publish (400 `PHOTO_REQUIRED`). A draft may have none. `before`, the copy's pictures before
- * the write: past `PHOTOS_MAX` is refused only when the total grows (review P3), so a copy that
- * reached 7 because its kept cover was found after its 6 photos is never stuck: it can still be
- * edited, published and lose a photo.
+ * Where a copy's kept edition cover stands for its pictures (story 15-08): FOUND (in the catalogue,
+ * or fetched and held as a candidate), PENDING (its fetch queued: it may arrive), NONE (not kept,
+ * no ISBN, none found, taken down, or the fetch failed).
  */
-export function checkPictures(publish: boolean, photos: number, coverKept: boolean, before = 0): void {
-  const total = photos + (coverKept ? 1 : 0);
+export type CoverCount = 'FOUND' | 'PENDING' | 'NONE';
+
+/** The pictures a copy counts toward the 6 (story 15-08): its photos, plus a kept cover found or on its way. */
+export function pictureCount(photos: number, cover: CoverCount): number {
+  return photos + (cover === 'NONE' ? 0 : 1);
+}
+
+/**
+ * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
+ * edition's cover when the seller keeps it, at most `PHOTOS_MAX` in all (400 `VALIDATION_FAILED` on
+ * `photoUploadIds`, rule `picturesWithCover`), and at least one to publish (400 `PHOTO_REQUIRED`).
+ * Story 15-08: a kept cover counts toward the minimum only when FOUND, and toward the maximum when
+ * FOUND or PENDING, so the copy never goes past 6 when the cover arrives. A draft may have none.
+ * `before`, the copy's pictures before the write (`pictureCount`): past `PHOTOS_MAX` is refused only
+ * when the total grows (review P3), so a copy that reached 7 because its kept cover was found after
+ * its 6 photos is never stuck: it can still be edited, published and lose a photo.
+ */
+export function checkPictures(publish: boolean, photos: number, cover: CoverCount, before = 0): void {
+  const total = pictureCount(photos, cover);
   if (total > PHOTOS_MAX && total > before) throw picturesTooMany();
-  if (publish && total === 0) throw photoRequired();
+  if (publish && photos + (cover === 'FOUND' ? 1 : 0) === 0) throw photoRequired();
 }
 
 const photosUnavailable = () =>

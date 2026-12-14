@@ -1,0 +1,315 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ImageHostUnavailable } from '../../common/images/cloudinary-client.js';
+import { ImageHost } from '../../common/images/image-host.js';
+import type { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, type FoundCover } from './cover-source.js';
+
+/** One attempt at the source (story 15-08: Open Library answers in 30 to 40 s from Yaoundé). */
+export const COVER_FETCH_DEADLINE_MS = 60_000;
+/** After a failed attempt, the one retry comes this much later; a second failure is FAILED. */
+export const COVER_RETRY_DELAY_MS = 2 * 60_000;
+/** Attempts before FAILED. */
+export const COVER_FETCH_ATTEMPTS = 2;
+/** A claim older than this is a worker that stopped (a restart): the row is free again. */
+export const COVER_CLAIM_TTL_MS = 2 * 60_000;
+/** A held image with no published copy of its ISBN is dropped after this long. */
+export const COVER_CANDIDATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** A cover found NONE is looked up again after this long (15-01's rule). */
+export const COVER_NONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** The copy to Cloudinary at promotion. */
+export const COVER_COPY_DEADLINE_MS = 30_000;
+/** Rows one run fetches at most (one minute's sweep; the budget stops it sooner). */
+const FETCH_BATCH = 10;
+/** Cloudinary's `format` of a cover kept: the three types the source checked. */
+const COVER_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+
+/** The process's lookups a minute (one budget for the API process, shared with story 15-05). */
+export const COVER_BUDGET = Symbol('COVER_BUDGET');
+
+/** What a run of the fetcher did, for the sweep's log and the tests. */
+export type FetchRun = { fetched: number; waiting: boolean };
+
+/** A published copy keeps its edition's cover (« Utiliser cette couverture ») for the ISBN `c."isbn"`. */
+const PUBLISHED_KEEPER = Prisma.sql`EXISTS (
+  SELECT 1 FROM "Listing" l JOIN "BookEdition" e ON e."id" = l."editionId"
+  WHERE e."isbn" = c."isbn" AND l."useEditionCover" AND l."status" = 'PUBLISHED'::"ListingStatus")`;
+
+/**
+ * The covers fetched in the background (story 15-08), one row per ISBN-13 (`CoverCandidate`):
+ * - `queue`: a lookup asks for an ISBN nobody fetched; the fetch runs right after (`kick`, never
+ *   awaited by the request) and in the minute's sweep (a restart, another instance).
+ * - `fetchDue`: claims the due rows (`FOR UPDATE SKIP LOCKED`, `claimedAt`), so two workers never
+ *   fetch one ISBN; each attempt takes one lookup of the process's Open Library budget (spent: the
+ *   row waits, no attempt counted) and has 60 s; one retry after 2 min, then FAILED; a 404 or an
+ *   image too small is NONE.
+ * - A cover found is held here (its bytes, never sent anywhere) until a copy of its ISBN is
+ *   published: `promote` copies it once to Cloudinary and writes `EditionCover` (owner, 13/12:
+ *   only a published copy writes the catalogue), after the publish commits, never inside it.
+ * - `sweep`: the minute's job (fetch, promote, drop what waited 7 days or was taken down).
+ * An admin's takedown (`EditionCover` REMOVED) always wins: nothing of that ISBN is fetched or promoted.
+ */
+@Injectable()
+export class CoverCandidates {
+  private readonly logger = new Logger(CoverCandidates.name);
+  /** The fetches and promotions started outside a request, until they settle (`idle`). */
+  private readonly running = new Set<Promise<unknown>>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly source: CoverSource,
+    private readonly images: ImageHost,
+    @Inject(COVER_BUDGET) private readonly budget: OpenLibraryBudget,
+  ) {}
+
+  /**
+   * Queues `isbn` (a lookup with no usable stored answer): a new row, or the row again from the
+   * start (FAILED, NONE past 30 days, a held image dropped). A row already QUEUED, or a FOUND image
+   * held, stays as it is.
+   */
+  async queue(isbn: string, now: Date): Promise<void> {
+    await this.prisma.$executeRaw(Prisma.sql`
+      INSERT INTO "CoverCandidate" ("isbn", "status", "attempts", "nextAttemptAt", "checkedAt", "updatedAt")
+      VALUES (${isbn}, 'QUEUED'::"CoverFetchStatus", 0, ${now}, ${now}, ${now})
+      ON CONFLICT ("isbn") DO UPDATE SET
+        "status" = 'QUEUED'::"CoverFetchStatus", "attempts" = 0, "nextAttemptAt" = ${now}, "claimedAt" = NULL,
+        "sourceId" = NULL, "bytes" = NULL, "type" = NULL, "width" = NULL, "height" = NULL, "fetchedAt" = NULL,
+        "bytesDroppedAt" = NULL, "updatedAt" = ${now}
+      WHERE "CoverCandidate"."status" IN ('FAILED'::"CoverFetchStatus", 'NONE'::"CoverFetchStatus")
+         OR ("CoverCandidate"."status" = 'FOUND'::"CoverFetchStatus" AND "CoverCandidate"."bytes" IS NULL)`);
+  }
+
+  /** Runs the due fetches now, outside the caller's request (never awaited by it). */
+  kick(): void {
+    this.track(this.fetchDue(new Date()));
+  }
+
+  /**
+   * After a write committed on the copy `listingId` (a create, an edit, « Publier », a draft
+   * published): when the copy is published and keeps its edition's cover, that ISBN's held cover is
+   * promoted to the catalogue, outside the request (never inside the publish's transaction).
+   */
+  afterPublishOf(listingId: string): void {
+    this.track(this.promoteFor(listingId));
+  }
+
+  private async promoteFor(listingId: string): Promise<void> {
+    const copy = await this.prisma.listing.findUnique({ where: { id: listingId }, select: { status: true, useEditionCover: true, edition: { select: { isbn: true } } } });
+    if (copy?.status === 'PUBLISHED' && copy.useEditionCover && copy.edition.isbn) await this.promote(copy.edition.isbn, new Date());
+  }
+
+  /** Settles every fetch and promotion started by `kick` and `afterPublishOf` (tests, shutdown). */
+  async idle(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running]);
+  }
+
+  private track(run: Promise<unknown>): void {
+    const settled = run.catch((error: unknown) => this.logger.error(`Cover work failed: ${error instanceof Error ? error.message : String(error)}`));
+    this.running.add(settled);
+    void settled.finally(() => this.running.delete(settled));
+  }
+
+  /**
+   * Claims the due QUEUED rows and fetches them one after the other. The budget spent: the row's
+   * claim is released, no attempt counted, and the run stops (the next sweep goes on).
+   */
+  async fetchDue(now: Date): Promise<FetchRun> {
+    const claimed = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
+      UPDATE "CoverCandidate" SET "claimedAt" = ${now}
+      WHERE "isbn" IN (
+        SELECT "isbn" FROM "CoverCandidate"
+        WHERE "status" = 'QUEUED'::"CoverFetchStatus" AND "nextAttemptAt" <= ${now}
+          AND ("claimedAt" IS NULL OR "claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})
+        ORDER BY "nextAttemptAt"
+        LIMIT ${FETCH_BATCH}
+        FOR UPDATE SKIP LOCKED)
+      RETURNING "isbn"`);
+    let fetched = 0;
+    for (const [index, { isbn }] of claimed.entries()) {
+      const outcome = await this.fetchOne(isbn, now);
+      if (outcome === 'waiting') {
+        await this.release(claimed.slice(index).map((row) => row.isbn), now);
+        return { fetched, waiting: true };
+      }
+      if (outcome === 'fetched') fetched++;
+    }
+    return { fetched, waiting: false };
+  }
+
+  /** One attempt at `isbn`, claimed at `claim`. */
+  private async fetchOne(isbn: string, claim: Date): Promise<'fetched' | 'skipped' | 'waiting'> {
+    const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { status: true } });
+    // In the catalogue already, or taken down: nothing to fetch.
+    if (kept?.status === 'FOUND' || kept?.status === 'REMOVED') {
+      await this.prisma.coverCandidate.deleteMany({ where: { isbn, claimedAt: claim } });
+      return 'skipped';
+    }
+    if (!this.source.configured) {
+      await this.release([isbn], claim);
+      return 'skipped';
+    }
+    if (!this.budget.take(Date.now())) return 'waiting';
+    let found: FoundCover | null;
+    try {
+      found = await this.source.find(isbn, AbortSignal.timeout(COVER_FETCH_DEADLINE_MS));
+    } catch (error) {
+      this.logger.warn(`Cover fetch failed for ${isbn}: ${error instanceof Error ? error.message : String(error)}`);
+      await this.failed(isbn, claim);
+      return 'fetched';
+    }
+    const done = new Date();
+    if (!found) {
+      await this.settle(isbn, claim, Prisma.sql`"status" = 'NONE'::"CoverFetchStatus", "attempts" = LEAST("attempts" + 1, ${COVER_FETCH_ATTEMPTS}), "checkedAt" = ${done}`, done);
+      return 'fetched';
+    }
+    const held = await this.settle(
+      isbn,
+      claim,
+      Prisma.sql`"status" = 'FOUND'::"CoverFetchStatus", "attempts" = LEAST("attempts" + 1, ${COVER_FETCH_ATTEMPTS}), "sourceId" = ${found.sourceId},
+        "bytes" = ${found.bytes}, "type" = ${found.type}, "width" = ${found.width}::int, "height" = ${found.height}::int,
+        "fetchedAt" = ${done}, "checkedAt" = ${done}`,
+      done,
+    );
+    // A copy already published with the box kept (criterion 7): the cover goes to the catalogue now.
+    if (held && (await this.hasPublishedKeeper(isbn))) await this.promote(isbn, done);
+    return 'fetched';
+  }
+
+  /** A failed attempt: retried once after 2 min, then FAILED (the next lookup queues it again). */
+  private async failed(isbn: string, claim: Date): Promise<void> {
+    const done = new Date();
+    await this.settle(
+      isbn,
+      claim,
+      Prisma.sql`"attempts" = LEAST("attempts" + 1, ${COVER_FETCH_ATTEMPTS}),
+        "status" = CASE WHEN "attempts" + 1 >= ${COVER_FETCH_ATTEMPTS} THEN 'FAILED'::"CoverFetchStatus" ELSE 'QUEUED'::"CoverFetchStatus" END,
+        "nextAttemptAt" = ${new Date(claim.getTime() + COVER_RETRY_DELAY_MS)}, "checkedAt" = ${done}`,
+      done,
+    );
+  }
+
+  /** Writes an attempt's outcome on the row this worker still holds (QUEUED, its claim); answers whether it did. */
+  private async settle(isbn: string, claim: Date, set: Prisma.Sql, now: Date): Promise<boolean> {
+    const written = await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "CoverCandidate" SET ${set}, "claimedAt" = NULL, "updatedAt" = ${now}
+      WHERE "isbn" = ${isbn} AND "status" = 'QUEUED'::"CoverFetchStatus" AND "claimedAt" = ${claim}`);
+    return written === 1;
+  }
+
+  private async release(isbns: string[], claim: Date): Promise<void> {
+    if (isbns.length) await this.prisma.coverCandidate.updateMany({ where: { isbn: { in: isbns }, claimedAt: claim }, data: { claimedAt: null } });
+  }
+
+  private async hasPublishedKeeper(isbn: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ kept: boolean }>>(Prisma.sql`
+      SELECT ${PUBLISHED_KEEPER} AS "kept" FROM (SELECT ${isbn}::text AS "isbn") c`);
+    return rows[0]?.kept === true;
+  }
+
+  /**
+   * Copies `isbn`'s held cover to the catalogue: claimed (one promotion at a time), uploaded once to
+   * Cloudinary (`<folder>/covers/<isbn13>`), checked on Cloudinary's own report as 15-01 does,
+   * written to `EditionCover` FOUND (never over REMOVED: the copy is destroyed then), and its bytes
+   * dropped. Cloudinary unavailable: the claim is released and the sweep tries again. Answers
+   * whether the cover is now in the catalogue.
+   */
+  async promote(isbn: string, now: Date): Promise<boolean> {
+    const [held] = await this.prisma.$queryRaw<Array<{ bytes: Uint8Array; type: string; sourceId: string; claimedAt: Date }>>(Prisma.sql`
+      UPDATE "CoverCandidate" SET "claimedAt" = ${now}
+      WHERE "isbn" = ${isbn} AND "status" = 'FOUND'::"CoverFetchStatus" AND "bytes" IS NOT NULL
+        AND ("claimedAt" IS NULL OR "claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})
+      RETURNING "bytes", "type", "sourceId", "claimedAt"`);
+    if (!held) return false;
+    const claim = held.claimedAt;
+    const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { status: true } });
+    if (kept?.status === 'REMOVED') {
+      await this.prisma.coverCandidate.deleteMany({ where: { isbn, claimedAt: claim } });
+      return false;
+    }
+    if (kept?.status === 'FOUND') {
+      await this.dropBytes(isbn, claim);
+      return true;
+    }
+    if (!this.images.available) {
+      await this.release([isbn], claim);
+      return false;
+    }
+    let report;
+    try {
+      report = await this.images.copyCover(Buffer.from(held.bytes), held.type as FoundCover['type'], isbn, COVER_COPY_DEADLINE_MS);
+    } catch (error) {
+      if (!(error instanceof ImageHostUnavailable)) throw error;
+      this.logger.warn(`Cover of ${isbn} not copied to Cloudinary: the sweep tries again`);
+      await this.release([isbn], claim);
+      return false;
+    }
+    const fits = COVER_FORMATS.has(report.format) && report.bytes >= COVER_MIN_BYTES && report.width >= COVER_MIN_WIDTH && report.height >= COVER_MIN_HEIGHT;
+    if (!fits) {
+      await this.destroy(report.publicId);
+      await this.prisma.coverCandidate.updateMany({
+        where: { isbn, claimedAt: claim },
+        data: { status: 'NONE', bytes: null, type: null, width: null, height: null, sourceId: null, fetchedAt: null, claimedAt: null, checkedAt: new Date() },
+      });
+      return false;
+    }
+    const url = this.images.url(report.publicId, report.version);
+    const written = await this.prisma.$executeRaw(Prisma.sql`
+      INSERT INTO "EditionCover" ("isbn", "status", "source", "sourceId", "url", "publicId", "width", "height", "checkedAt", "updatedAt")
+      VALUES (${isbn}, 'FOUND'::"CoverStatus", 'OPEN_LIBRARY'::"CoverSource", ${held.sourceId}, ${url}, ${report.publicId},
+              ${report.width}::int, ${report.height}::int, ${now}, ${now})
+      ON CONFLICT ("isbn") DO UPDATE SET
+        "status" = EXCLUDED."status", "source" = EXCLUDED."source", "sourceId" = EXCLUDED."sourceId", "url" = EXCLUDED."url",
+        "publicId" = EXCLUDED."publicId", "width" = EXCLUDED."width", "height" = EXCLUDED."height",
+        "checkedAt" = EXCLUDED."checkedAt", "updatedAt" = EXCLUDED."updatedAt"
+      WHERE "EditionCover"."status" <> 'REMOVED'::"CoverStatus"`);
+    // An admin removed it meanwhile: the takedown wins, the copy goes.
+    if (written !== 1) {
+      await this.destroy(report.publicId);
+      await this.prisma.coverCandidate.deleteMany({ where: { isbn, claimedAt: claim } });
+      return false;
+    }
+    await this.dropBytes(isbn, claim);
+    return true;
+  }
+
+  private async dropBytes(isbn: string, claim: Date): Promise<void> {
+    await this.prisma.coverCandidate.updateMany({ where: { isbn, claimedAt: claim }, data: { bytes: null, bytesDroppedAt: new Date(), claimedAt: null } });
+  }
+
+  /**
+   * The minute's sweep: stale claims released (a worker that stopped), the due fetches, the held
+   * covers of ISBNs with a published copy keeping the box promoted (a Cloudinary failure, a cover
+   * fetched after the publish), the images held 7 days with no such copy dropped, the rows of
+   * covers taken down deleted.
+   */
+  async sweep(now: Date): Promise<{ fetched: number; promoted: number; dropped: number }> {
+    await this.prisma.coverCandidate.updateMany({ where: { claimedAt: { lt: new Date(now.getTime() - COVER_CLAIM_TTL_MS) } }, data: { claimedAt: null } });
+    const { fetched } = await this.fetchDue(now);
+    const promotable = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
+      SELECT c."isbn" FROM "CoverCandidate" c
+      WHERE c."status" = 'FOUND'::"CoverFetchStatus" AND c."bytes" IS NOT NULL AND ${PUBLISHED_KEEPER}
+      ORDER BY c."fetchedAt" LIMIT ${FETCH_BATCH}`);
+    let promoted = 0;
+    for (const { isbn } of promotable) if (await this.promote(isbn, now)) promoted++;
+    await this.prisma.$executeRaw(Prisma.sql`
+      DELETE FROM "CoverCandidate" c
+      WHERE EXISTS (SELECT 1 FROM "EditionCover" k WHERE k."isbn" = c."isbn" AND k."status" = 'REMOVED'::"CoverStatus")`);
+    const dropped = await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "CoverCandidate" c SET "bytes" = NULL, "bytesDroppedAt" = ${now}, "updatedAt" = ${now}
+      WHERE c."status" = 'FOUND'::"CoverFetchStatus" AND c."bytes" IS NOT NULL
+        AND c."fetchedAt" < ${new Date(now.getTime() - COVER_CANDIDATE_TTL_MS)} AND NOT ${PUBLISHED_KEEPER}
+        AND (c."claimedAt" IS NULL OR c."claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})`);
+    return { fetched, promoted, dropped };
+  }
+
+  /** Destroys a cover's Cloudinary copy, best effort. */
+  private async destroy(publicId: string): Promise<void> {
+    try {
+      await this.images.destroy(publicId);
+    } catch (error) {
+      if (!(error instanceof ImageHostUnavailable)) throw error;
+      this.logger.warn(`Edition cover not destroyed at Cloudinary: destroy ${publicId} by hand if it matters`);
+    }
+  }
+}

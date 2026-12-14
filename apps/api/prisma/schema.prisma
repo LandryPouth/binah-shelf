@@ -1468,6 +1468,44 @@ model EditionCover {
   updatedAt DateTime     @default(now()) @updatedAt
 }
 
+/// Where an ISBN's background cover fetch stands (story 15-08).
+enum CoverFetchStatus {
+  /// To fetch at `nextAttemptAt`; one worker at a time (`claimedAt`).
+  QUEUED
+  /// Fetched and checked; its image held until a published copy promotes it (or 7 days).
+  FOUND
+  /// Nobody has it (a 404, or too small); asked again after 30 days.
+  NONE
+  /// Two attempts failed; a new lookup queues it again.
+  FAILED
+}
+
+/// A cover fetched in the background (story 15-08), keyed by ISBN-13: the lookup cache of covers.
+/// Nothing here is public: the image enters the catalogue (`EditionCover`, Cloudinary) only when a
+/// copy of that ISBN is published (owner, 13/12). CHECKs in the migration (ISBN-13, sizes, types,
+/// FOUND complete unless its bytes were dropped).
+model CoverCandidate {
+  isbn           String           @id
+  status         CoverFetchStatus @default(QUEUED)
+  attempts       Int              @default(0) @db.SmallInt
+  nextAttemptAt  DateTime         @default(now())
+  claimedAt      DateTime?
+  /// Open Library's cover id.
+  sourceId       String?
+  bytes          Bytes?
+  /// image/jpeg, image/png or image/webp.
+  type           String?
+  width          Int?
+  height         Int?
+  fetchedAt      DateTime?
+  /// When the held image was dropped (promoted, or 7 days without a published copy).
+  bytesDroppedAt DateTime?
+  checkedAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+
+  @@index([status, nextAttemptAt])
+}
+
 /// A copy being written in the studio (story 15-06): a new copy (`listingId` null) or the open change of
 /// an existing one (one at most, partial unique index ListingDraft_one_per_listing). Saved as typed, half
 /// filled allowed: `book` and `copy` hold the create body's shapes with every field optional. Private to

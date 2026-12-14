@@ -1,16 +1,17 @@
-import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Header, HttpStatus, Param, ParseUUIDPipe, Query, StreamableFile } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiProduces,
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { IsbnFactsLookupDto, IsbnFactsService, OPEN_LIBRARY_ACCOUNT_SHARES, SellerEditionsDto } from '../catalog/public/index.js';
-import { EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
+import { type CoverAnswer, EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
@@ -63,17 +64,53 @@ export class SellerEditionsController {
   @ApiOkResponse({
     type: EditionCoverDto,
     description:
-      '« Couverture de l\'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process\'s budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary',
+      '« Couverture de l\'édition » (story 15-01, 15-08): answered at once from what is stored, never calling Open Library in the request. An ISBN nobody fetched is queued, fetched in the background (60 s, one retry) and PENDING; the cover found is held until a copy of that ISBN is published, then copied to Cloudinary. Queuing spends one of the account\'s 10 Open Library requests a minute (facts lookups included)',
   })
-  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is queued' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 cover lookups a minute for this account' })
   async cover(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<EditionCoverDto> {
     await this.listings.shop(user);
     if (typeof isbn !== 'string' || isbn.length > 40) throw isbnInvalid();
     // The account's share of Open Library, the facts lookups' own (story 15-07 review round 2, P2).
-    const answer = await this.covers.cover(isbn, new Date(), OPEN_LIBRARY_ACCOUNT_SHARES.for(user.id));
-    return { status: answer.status, url: answer.status === 'FOUND' ? answer.url : null };
+    return coverDto(await this.covers.cover(isbn, new Date(), OPEN_LIBRARY_ACCOUNT_SHARES.for(user.id)));
+  }
+
+  @Get('cover/state')
+  @PerUserLimit('perUserCoverState')
+  @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-13 with a valid check digit' })
+  @ApiOkResponse({
+    type: EditionCoverDto,
+    description: 'Story 15-08: where the cover of an ISBN already looked up stands, for the studio\'s polling while it is PENDING. Never queues a fetch: what the lookup would queue is UNKNOWN',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 cover states or previews a minute for this account' })
+  async coverState(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<EditionCoverDto> {
+    await this.listings.shop(user);
+    if (typeof isbn !== 'string' || isbn.length > 40) throw isbnInvalid();
+    return coverDto(await this.covers.cover(isbn, new Date(), undefined, { queue: false }));
+  }
+
+  @Get('cover/preview')
+  @PerUserLimit('perUserCoverState')
+  @Header('Cache-Control', 'private, max-age=3600')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-13 with a valid check digit' })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  @ApiOkResponse({
+    schema: { type: 'string', format: 'binary' },
+    description: 'Story 15-08: the image of a cover fetched and held until a copy of the ISBN is published, as stored (never Open Library\'s URL: the browser never calls it); `Cache-Control: private`',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'COVER_NOT_FOUND: no cover held for this ISBN (none fetched, already dropped, or taken down)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 cover states or previews a minute for this account' })
+  async coverPreview(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<StreamableFile> {
+    await this.listings.shop(user);
+    if (typeof isbn !== 'string' || isbn.length > 40) throw isbnInvalid();
+    const held = await this.covers.preview(isbn);
+    return new StreamableFile(held.bytes, { type: held.type, length: held.bytes.length });
   }
 
   @Get()
@@ -94,4 +131,10 @@ export class SellerEditionsController {
   async priceRange(@CurrentUser() user: SessionUser, @Param('id', editionIdPipe) id: string, @Query() query: PriceRangeQueryDto): Promise<PriceRangeDto> {
     return { range: await this.mine.priceRange(user, id, query.condition) };
   }
+}
+
+/** The lookup's answer as the API says it (`EditionCoverDto`). */
+function coverDto(answer: CoverAnswer): EditionCoverDto {
+  if (answer.status === 'FOUND') return { status: 'FOUND', url: answer.url, previewUrl: answer.previewUrl };
+  return { status: answer.status, url: null, previewUrl: null };
 }

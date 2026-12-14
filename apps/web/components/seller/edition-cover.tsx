@@ -6,31 +6,66 @@ import { Label } from "@binah/ui/components/label";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { type CoverLookup, lookUpCover } from "@/lib/edition-covers";
+import { type CoverLookup, coverImageOf, coverState, lookUpCover } from "@/lib/edition-covers";
+
+/** Story 15-08: how often a PENDING cover is asked again, with the photos step open or not, and for how long. */
+export const COVER_POLL_MS = { open: 4_000, closed: 15_000, for: 3 * 60_000 } as const;
 
 /**
  * The edition's cover for the ISBN typed (story 15-01): asked once the ISBN is a valid one (as its
  * 13 digits: `isbn13`), at most once per ISBN; null while there is none to ask. UNKNOWN (the
- * source slow or busy) comes with `retry`, which asks again (review P3).
+ * source failed, or busy) comes with `retry`, which asks again (review P3). PENDING (story 15-08:
+ * fetched in the background) is asked again every 4 s while the photos step is open (`open`),
+ * every 15 s otherwise, never queuing anything; still PENDING after 3 minutes, LATER and no more
+ * asking.
  */
-export function useEditionCover(isbn13: string | null): (CoverLookup & { retry?: () => void }) | null {
+export function useEditionCover(isbn13: string | null, open = false): (CoverLookup & { retry?: () => void }) | null {
   // The last answer, by its ISBN: a newer ISBN reads LOADING until its own answer comes.
-  const [answer, setAnswer] = useState<{ isbn: string; lookup: CoverLookup } | null>(null);
+  const [answer, setAnswer] = useState<{ isbn: string; lookup: CoverLookup; since: number } | null>(null);
   const known = isbn13 !== null && answer?.isbn === isbn13;
   useEffect(() => {
     if (!isbn13 || known) return;
     let current = true;
     void lookUpCover(isbn13).then((lookup) => {
-      if (current) setAnswer({ isbn: isbn13, lookup });
+      if (current) setAnswer({ isbn: isbn13, lookup, since: Date.now() });
     });
     return () => {
       current = false;
     };
   }, [isbn13, known]);
+  const pending = known && answer!.lookup.status === "PENDING";
+  const since = answer?.since ?? 0;
+  useEffect(() => {
+    if (!isbn13 || !pending) return;
+    let current = true;
+    const left = since + COVER_POLL_MS.for - Date.now();
+    const timer = setTimeout(
+      () => {
+        if (left <= 0) {
+          setAnswer({ isbn: isbn13, lookup: { status: "LATER" }, since });
+          return;
+        }
+        void coverState(isbn13).then((lookup) => {
+          // Still PENDING: a new object all the same, so this effect runs again for the next turn.
+          if (current) setAnswer({ isbn: isbn13, lookup, since });
+        });
+      },
+      Math.max(0, Math.min(left, open ? COVER_POLL_MS.open : COVER_POLL_MS.closed)),
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [isbn13, pending, since, open, answer]);
   if (!isbn13) return null;
   if (!known) return { status: "LOADING" };
   // Forgetting the answer asks again: the effect sees the ISBN unknown.
   return answer!.lookup.status === "UNKNOWN" ? { ...answer!.lookup, retry: () => setAnswer(null) } : answer!.lookup;
+}
+
+/** Whether the cover is kept as one of the pictures by the box (story 15-08): FOUND, or on its way (PENDING, LATER). */
+export function coverMayCount(lookup: CoverLookup | null): boolean {
+  return lookup?.status === "FOUND" || lookup?.status === "PENDING" || lookup?.status === "LATER";
 }
 
 /**
@@ -38,7 +73,10 @@ export function useEditionCover(isbn13: string | null): (CoverLookup & { retry?:
  * the cover found for the ISBN, with « Utiliser cette couverture », checked by default. Kept, it
  * counts as one of the 6 pictures and the copy may be published without a photo. While it is
  * asked, a placeholder of its size; no cover: nothing, the photos as before. Not known now
- * (UNKNOWN): a line and « Réessayer », the photos as before meanwhile.
+ * (UNKNOWN): a line and « Réessayer », the photos as before meanwhile. Story 15-08: while it is
+ * fetched in the background (PENDING), the box with a `Skeleton` in its place, « Vous pouvez
+ * continuer », and the box already there (kept, it counts toward the 6, not toward the 1); after 3
+ * minutes (LATER), « ajoutez une photo pour publier maintenant ».
  */
 export function EditionCover({
   id,
@@ -68,14 +106,24 @@ export function EditionCover({
         </Button>
       </div>
     );
-  if (lookup?.status !== "FOUND" || !lookup.url) return null;
+  const waiting = lookup?.status === "PENDING" || lookup?.status === "LATER";
+  const image = lookup && lookup.status !== "LATER" ? coverImageOf(lookup) : null;
+  if (!waiting && !image) return null;
   return (
     <div data-slot="edition-cover" className="mt-4 flex items-center gap-4 rounded-tile bg-mist p-3.5">
-      {/* The edition's cover, copied to our Cloudinary (story 15-01): a small preview, nothing for next/image to resize. */}
-      {/* oxlint-disable-next-line nextjs/no-img-element */}
-      <img src={lookup.url} alt={t("alt")} className="aspect-[2/3] w-20 rounded-check object-cover ring-1 ring-line-strong" />
+      {image ? (
+        // The edition's cover, from our Cloudinary or our own API (story 15-01, 15-08): a small preview, nothing for next/image to resize.
+        // oxlint-disable-next-line nextjs/no-img-element
+        <img src={image} alt={t("alt")} className="aspect-[2/3] w-20 rounded-check object-cover ring-1 ring-line-strong" />
+      ) : (
+        <Skeleton aria-hidden="true" className="aspect-[2/3] w-20 shrink-0 rounded-check" />
+      )}
       <div className="min-w-0">
         <p className="font-sans text-[15px] font-semibold text-ink">{t("title")}</p>
+        {/* Story 15-08: said while the cover is fetched; a screen reader hears it change when it arrives. */}
+        <p aria-live="polite" className="mt-1 text-[13px] text-ink-2">
+          {lookup?.status === "PENDING" ? t("pending") : lookup?.status === "LATER" ? t("later") : null}
+        </p>
         <div className="mt-2.5 flex items-center gap-2.5">
           <Checkbox id={`${id}-use-cover`} checked={use} onCheckedChange={(checked) => onUse(checked === true)} />
           <Label htmlFor={`${id}-use-cover`} className="text-[14.5px] text-ink">

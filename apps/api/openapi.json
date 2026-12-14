@@ -6198,7 +6198,7 @@
         ],
         "responses": {
           "200": {
-            "description": "« Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary",
+            "description": "« Couverture de l'édition » (story 15-01, 15-08): answered at once from what is stored, never calling Open Library in the request. An ISBN nobody fetched is queued, fetched in the background (60 s, one retry) and PENDING; the cover found is held until a copy of that ISBN is published, then copied to Cloudinary. Queuing spends one of the account's 10 Open Library requests a minute (facts lookups included)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6208,7 +6208,7 @@
             }
           },
           "400": {
-            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent",
+            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is queued",
             "content": {
               "application/json": {
                 "schema": {
@@ -6241,6 +6241,207 @@
             "description": "RATE_LIMITED: more than 10 cover lookups a minute for this account",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions/cover/state": {
+      "get": {
+        "operationId": "SellerEditionsController_coverState",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-13 with a valid check digit",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Story 15-08: where the cover of an ISBN already looked up stands, for the studio's polling while it is PENDING. Never queues a fetch: what the lookup would queue is UNKNOWN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionCoverDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 cover states or previews a minute for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions/cover/preview": {
+      "get": {
+        "operationId": "SellerEditionsController_coverPreview",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-13 with a valid check digit",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Story 15-08: the image of a cover fetched and held until a copy of the ISBN is published, as stored (never Open Library's URL: the browser never calls it); `Cache-Control: private`",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "COVER_NOT_FOUND: no cover held for this ISBN (none fetched, already dropped, or taken down)",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 cover states or previews a minute for this account",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              },
+              "image/webp": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiErrorDto"
                 }
@@ -15595,16 +15796,17 @@
         "type": "string",
         "enum": [
           "FOUND",
+          "PENDING",
           "NONE",
           "UNKNOWN"
         ],
-        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+        "description": "FOUND: a valid cover, in the catalogue (`url`, at Cloudinary) or fetched and held until a copy is published (`previewUrl`); PENDING: fetched in the background, ask again (the studio polls `…/cover/state`); NONE: none valid (photos required); UNKNOWN: not known now (the source failed twice, or none set): photos required, ask again later"
       },
       "EditionCoverDto": {
         "type": "object",
         "properties": {
           "status": {
-            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "description": "FOUND: a valid cover, in the catalogue (`url`, at Cloudinary) or fetched and held until a copy is published (`previewUrl`); PENDING: fetched in the background, ask again (the studio polls `…/cover/state`); NONE: none valid (photos required); UNKNOWN: not known now (the source failed twice, or none set): photos required, ask again later",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EditionCoverStatus"
@@ -15614,12 +15816,18 @@
           "url": {
             "type": "string",
             "nullable": true,
-            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+            "description": "The catalogue's cover at Cloudinary (never the source's own URL); null unless FOUND and in the catalogue"
+          },
+          "previewUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Story 15-08: the held cover's image, on this API (`/v1/seller/editions/cover/preview?isbn=`, sellers only); null unless FOUND and not yet in the catalogue"
           }
         },
         "required": [
           "status",
-          "url"
+          "url",
+          "previewUrl"
         ]
       },
       "SellerEditionsDto": {

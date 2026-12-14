@@ -11,7 +11,8 @@ const COVER_ID = /\/(\d{1,12})-L\.jpg$/;
 /** More than any cover: the read stops there. */
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const DEFAULT_TIMEOUT_MS = 8_000;
+/** One attempt (story 15-08: fetched in the background, Open Library answers in 30 to 40 s from Yaoundé). */
+const DEFAULT_TIMEOUT_MS = 60_000;
 /** The archive moves a file between its own servers: a few hops at most. */
 const MAX_HOPS = 3;
 
@@ -22,7 +23,7 @@ export type OpenLibraryConfig = { contact: string | null; version: string };
  * Only an ISBN-13 that passes its check digit is ever sent, and the host is fixed: no URL comes
  * from a user. Open Library answers a redirect to the file at the Internet Archive, whose path
  * ends with the cover id; the file is read (at most 5 MB) to check it is a JPEG, PNG or WebP of
- * at least 250 × 400 and 1 KB, by its own bytes. The whole lookup has 8 s.
+ * at least 250 × 400 and 1 KB, by its own bytes. One attempt has 60 s (story 15-08, in the background; 15-01 had 8 s inside the request).
  * Identified, as Open Library asks: `BinahShelf/<version> (+<OPEN_LIBRARY_CONTACT>)`.
  */
 export class OpenLibraryCovers extends CoverSource {
