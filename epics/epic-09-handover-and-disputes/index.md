@@ -74,7 +74,7 @@ approved by: Assumption (owner absent 13/12): approved as planned — same split
 3. [story-09-03-lost-or-refused-code](story-09-03-lost-or-refused-code/spec.md) — the reader gets a new code (the old one dies); too many wrong tries lock the code for a while; the owner can confirm a handover by hand with a reason when nothing else works *(STRICT)*
 4. [story-09-04-open-a-dispute](story-09-04-open-a-dispute/spec.md) — « Un souci avec cette commande ? »: the reader opens a dispute (reason, text, up to 3 photos) in the window; the shop answers; either marks it resolved, the reader confirms; nothing about money *(STRICT)*
 5. [story-09-05-disputes-for-the-owner](story-09-05-disputes-for-the-owner/story.md) — « Litiges » on the guichet: only disputes escalated by a party or unsettled after 3 days; the owner records a decision with a reason, journaled; the outcome waits for epic 08 to move money *(STRICT)*
-6. [story-09-06-payout-and-refund-after-payment](story-09-06-payout-and-refund-after-payment/story.md) — **parked until epic 08**: payout eligible after handover (A6), held during a dispute, refund executed from a decision *(STRICT, parked)*
+6. [story-09-06-payout-and-refund-after-payment](story-09-06-payout-and-refund-after-payment/story.md) — **absorbed by epic 08 (14/12/2026)**: hold and release 08-04, payout 08-06, refund and debt 08-07 *(STRICT, parked)*
 
 ## Context Strategy
 
@@ -116,6 +116,12 @@ The owner was away on 13/12/2026; each open question took the recommendation, to
 - Assumption (owner absent 13/12): the handover code is never sent on WhatsApp; the message links to the order page — a message can be read by someone else on the phone (q6).
 - Assumption (owner absent 13/12): 5 tries per 15 min, blocked after 3 locks, 3 renewals per order, manual confirmation by the owner only, with a reason — at most ~45 guesses on 10 000 codes, never a shop bypass (q7).
 - Assumption (owner absent 13/12): 4 outcomes (reader, shop, shared, no action), recorded without money; refunds come with epic 08 (09-06 parked) (q8).
+
+## Changes of 14/12/2026 (epic 08 planning)
+
+- 09-04: refund reasons as a closed list with proportionate proof, window 24 h after handover (was 48 h), the shop's « Rembourser » (whole or chosen books) as an outcome, the shop's silence escalating after 48 h, light guards (epic 08 decision 12; `docs/plans/payment-mmgate.md` §10; rule R4).
+- 09-05: decisions are refund outcomes (`REFUND_ALL`, `REFUND_ITEMS`, `NO_REFUND`) with `decidedAgainst`; more system escalations; both parties' counts shown.
+- 09-06: absorbed by epic 08 (08-04, 08-06, 08-07).
 
 ## Readiness
 

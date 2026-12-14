@@ -1,0 +1,41 @@
+# Story 08-07 — Remboursements, entiers ou partiels
+
+## User Value
+
+When a reader is owed money, they get it back on the number they paid with, without the owner touching an amount: a whole order (a shop cancels, 14 days without handover, a late payment) or only some books (owner decision 9: 1 damaged book of 3), as agreed by the shop or decided by the owner in a dispute (09-04, 09-05). If the shop has already been paid, it owes the amount, deducted from its next payouts, and the reader is refunded once the debt is covered (decision 5).
+
+**Must land first:** 08-06 (a refund is a payout); 09-04 and 09-05 (dispute outcomes with refunded books).
+
+## Requirements
+
+- `Refund` (in `payments`): `orderId`, `cause` (`SHOP_CANCELLED | NOT_HANDED_OVER_14D | DISPUTE_AGREED | DISPUTE_DECIDED | LATE_PAYMENT | DOUBLE_PAYMENT | SHOP_SUSPENDED_PAID | OWNER`), `originId` (dispute, operation, order), `amountXaf`, `status` `PENDING_DEBT | QUEUED | SENT | SUCCEEDED | FAILED | OWNER_DECIDES`, `payoutId?`, `createdAt`; `RefundItem`: `refundId`, `orderItemId`, `quantity`, `amountXaf`. Unique per `(originId, cause)` so a cause refunds once.
+- Amounts: whole = what the reader paid (books + delivery + buyer fee); partial = the chosen items' price + their share of the buyer fee (pro rata of books, rounded half up), delivery not refunded unless the whole order is (Decisions); never more than paid minus already refunded (CHECK and service guard).
+- Sources, each through its public interface: `orders/public` (a paid order cancelled by the shop, 07-05's cancel extended to `PAID`/`ACCEPTED`: whole refund, stock back as 07-05 does); 08-04's 14-day alert → the owner's « Rembourser » (`OWNER` / `NOT_HANDED_OVER_14D`, after a 48 h notice to the shop); `disputes/public` outcomes `REFUND_ALL | REFUND_ITEMS{items}` from the shop's agreement (09-04) or the owner's decision (09-05); 08-01's unmatched successes (`LATE_PAYMENT`, `SHOP_SUSPENDED_PAID`) and a double success (`DOUBLE_PAYMENT`, 08-02) from `SUSPENSE`.
+- Ledger: while held, `ESCROW_HELD[order] → REFUNDS_PENDING`; after release, `SHOP_AVAILABLE[store]` (debit, may go negative) and `PLATFORM_REVENUE` (the fee share) `→ REFUNDS_PENDING`; then a `Payout` of kind `REFUND` to the paying number (08-06's sender, outside the 10:00 batch: sent at once).
+- Debt (decision 5): when the release happened and the shop's available balance cannot cover the item amount, the refund is `PENDING_DEBT`; each later payout batch first covers pending debts (oldest first); when covered, the refund is queued. The shop reads « À rembourser : 3 000 F » (08-10). A shop with no sale for 30 days and a pending debt → `OWNER_DECIDES`: the owner refunds from revenue (journaled) or closes it with a reason.
+- Reader sees « Remboursement de 4 690 F en cours » / « Remboursé le … » on the order; WhatsApp notice. Journal `REFUND_CREATED`, `REFUND_SENT`, `REFUND_FAILED`, `REFUND_OWNER_DECIDED`.
+
+## Acceptance Criteria
+
+- [ ] Given Aïcha's order still held and a dispute agreed by the shop for 1 book of 3 (4 000 F of 13 000), When the refund is created, Then she gets 4 000 F plus her share of the fees (520 F at 13 %), the rest of the escrow stays held, and the release later pays the shop for the 2 other books only.
+- [ ] Given an order already released and paid out, When a dispute is decided for the reader on 1 book, Then the shop's available balance goes negative by the shop part, the refund is `PENDING_DEBT`, and when the shop's next earnings cover it, Aïcha is refunded and the shop's payout is reduced.
+- [ ] Given a shop cancelling a paid order, When it confirms, Then a whole refund is sent at once and the stock comes back.
+- [ ] Given a late payment (08-01 `PAYMENT_UNMATCHED`), When processed, Then the money in `SUSPENSE` is refunded to the payer and the reader reads « Paiement reçu après expiration, remboursé ».
+- [ ] Given a second refund request for the same cause and origin, When created, Then 409 and nothing is sent; and no refund ever exceeds what was paid minus already refunded.
+- [ ] Given a refund payout failing (403/310), When read, Then the refund is `FAILED`, the money stays in `REFUNDS_PENDING`, and the owner can retry or set another number with a reason.
+- [ ] Given a shop with a pending debt and no sale for 30 days, When the job runs, Then the debt is `OWNER_DECIDES` in « À traiter ».
+- [ ] Given the reader's order page and the owner's refund screen at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they show the refund state with shadcn components only.
+
+## Edge Cases
+
+- The paying number is no longer valid: `FAILED`, owner decides the number with the reader (journaled, never typed by the reader alone).
+- Partial refund then whole refund on the same order: the second is capped to the remainder.
+- Refund payout fees: ours (`PROVIDER_FEES`), never deducted from the reader.
+
+## UX
+
+Order page line and timeline step; owner « Argent › Remboursements » (08-09's tab). Board Litige for the outcome text.
+
+## Out of Scope
+
+Returns with shipping back and stock back on return (epic 17); points and sanctions (epic 18).
