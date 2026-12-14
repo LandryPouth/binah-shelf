@@ -47,6 +47,7 @@ describe("seller tab by route", () => {
     ["/seller/stock", "stock"],
     ["/seller/orders", "orders"],
     ["/seller/orders/42", "orders"],
+    ["/seller/requests", "requests"],
     ["/seller/money", "money"],
     ["/seller/settings", "settings"],
   ])("%s → %s", (path, tab) => {

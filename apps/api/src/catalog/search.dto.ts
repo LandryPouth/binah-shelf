@@ -107,7 +107,7 @@ export class SearchItemDto {
     type: String,
     nullable: true,
     description:
-      "The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+      "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;
@@ -138,7 +138,7 @@ export class BookCardDto {
     type: String,
     nullable: true,
     description:
-      "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
+      "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
     example: '/seed/listings/open-book-apples.webp',
   })
   photoUrl: string | null;

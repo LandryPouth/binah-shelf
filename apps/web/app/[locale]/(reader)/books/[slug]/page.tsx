@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { EditionLabel } from "@/components/catalog/edition-label";
+import { ShopWords } from "@/components/catalog/shop-words";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { CoverCredit } from "@/components/catalog/cover-credit";
@@ -58,7 +59,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   if (!book) return {};
   const t = await getTranslations({ locale, namespace: "seo" });
   const description = plainDescription(
-    book.summary?.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
+    book.summary?.value.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
   );
   // The header picture (story 15-01: the edition cover first, else the cheapest offer's main photo).
   const image = book.picture ?? book.offers[0]?.photos[0];
@@ -156,7 +157,8 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
           {book.summary ? (
             <div className="mt-6.5 hidden max-w-[640px] desktop:block">
               <p className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">{t("rows.summary")}</p>
-              <p className="mt-2 text-base text-ink-2">{book.summary}</p>
+              {/* The work's summary, in the reader's language when translated (story 12-06). */}
+              <ShopWords field={book.summary} className="mt-2 text-base text-ink-2" />
             </div>
           ) : null}
 
@@ -169,9 +171,14 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
                     {
                       key: "summary",
                       label: t("rows.summary"),
-                      value: teaser(book.summary),
+                      // The teaser is in the language shown: the translation's, else the summary's own (review 2).
+                      value: (
+                        <span lang={(book.summary.status === "translated" ? book.summary.lang : book.summary.sourceLang) ?? undefined}>
+                          {teaser(book.summary.value)}
+                        </span>
+                      ),
                       title: t("rows.summary"),
-                      children: <p className="text-[15px] leading-relaxed text-ink">{book.summary}</p>,
+                      children: <ShopWords field={book.summary} className="text-[15px] leading-relaxed text-ink" />,
                     },
                   ]
                 : []),
@@ -200,18 +207,18 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
   );
 }
 
-/** « 4 boutiques · dès 3 800 F », or « 1 boutique · 7 500 F » for one offer. */
+/** « 4 boutiques · 3 800 – 7 500 F » (story 16-01), or « 1 boutique · 7 500 F » when every offer has one price. */
 function OffersCount({ book, className }: { book: BookPageData; className?: string }) {
   const format = useFormat();
   const t = useTranslations("book.offers");
-  const price = format.price(book.minPriceXaf!);
+  const price = format.priceRange(book.minPriceXaf!, book.maxPriceXaf ?? book.minPriceXaf!);
   return (
     <p data-slot="offers-count" className={cn("flex flex-wrap items-baseline gap-2.5 text-[15px] text-ink desktop:text-base", className)}>
       <span>{t("shops", { count: book.shopsCount })}</span>
       <span aria-hidden="true" className="text-line-strong">
         ·
       </span>
-      <span className="font-mono text-base desktop:text-lg">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+      <span className="whitespace-nowrap font-mono text-base desktop:text-lg">{price}</span>
     </p>
   );
 }
@@ -289,7 +296,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 }
 
 /**
- * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · dès 3 800 F » and a link down
+ * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · 3 800 – 7 500 F » and a link down
  * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
  * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
  * the tab bar, leaving with it when the footer comes; the computer has none, its offers in view.
@@ -299,7 +306,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const t = useTranslations("book.offers");
   const tBook = useTranslations("book");
   const tFilters = useTranslations("search.filters");
-  const price = format.price(book.minPriceXaf!);
+  const price = format.priceRange(book.minPriceXaf!, book.maxPriceXaf ?? book.minPriceXaf!);
   const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
@@ -311,7 +318,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
     >
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-xs text-muted">{t("shops", { count: book.shopsCount })}</span>
-        <span className="font-mono text-lg text-ink">{book.offers.length > 1 ? t("from", { price }) : price}</span>
+        <span className="whitespace-nowrap font-mono text-lg text-ink">{price}</span>
       </span>
       {only ? (
         <ClientMessages segment="addToCart">

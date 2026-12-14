@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T01:43:05.186Z",
+  "story": "epics/epic-12-bilingual-fr-en/story-12-06-shop-texts-and-book-summaries-translated",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T01:43:03.395Z",
+    "git": {
+      "commit": "a22cbb56ac58fedfb2c2aa4303d122ee40dfb435",
+      "shortCommit": "a22cbb5",
+      "branch": "story-12-06-shop-texts-and-book-summaries-translated",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "31a9c92d678fd99205cb9373b12b0337e11807eb"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

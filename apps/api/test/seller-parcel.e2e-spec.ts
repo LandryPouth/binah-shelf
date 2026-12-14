@@ -181,7 +181,7 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     expect(JSON.stringify((await http().get('/v1/seller/orders').set('Cookie', owner.cookie).expect(200)).body)).not.toMatch(/\+237|690123456/);
   });
 
-  it('a delivery order: the district, address and landmark, the delay as its label', async () => {
+  it('a delivery order: the district, then address and landmark once accepted, the delay as its label', async () => {
     const { owner, shop } = await sellerShop('delivery', 'Librairie du Carrefour');
     const order = await paidOrderAt(shop.id, 'delivery-reader', ['Les Impatientes']);
     // A delivery snapshot as 07-04 freezes it, without a carrier since 07-08 (CHECK Order_handover_snapshot).
@@ -200,6 +200,11 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
         totalXaf: 4500 + 1500,
       },
     });
+    // Story 11-08: before « Accepter » the shop reads the name and the district only.
+    const before = await parcel(owner.cookie, order.ref).expect(200);
+    expect(before.body.buyer).toMatchObject({ district: 'Etoa-Meki', addressLine: null, landmark: null, phone: null });
+    expect(before.text).not.toContain('Rue 1.234');
+    expect(before.text).not.toContain('Face à la pharmacie');
     await accept(owner.cookie, order.ref);
     const res = (await parcel(owner.cookie, order.ref).expect(200)).body;
     expect(res).toMatchObject({

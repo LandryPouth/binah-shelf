@@ -1591,6 +1591,449 @@
         ]
       }
     },
+    "/v1/requests": {
+      "post": {
+        "operationId": "ReaderRequestsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published at once, OPEN for 60 days, seen by the approved shops of its city",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 requests a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/requests/mine": {
+      "get": {
+        "operationId": "ReaderRequestsController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRequestsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/v1/seller/requests": {
+      "get": {
+        "operationId": "SellerRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The open requests of the shop’s city: title, city and date, never the reader",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRequestsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/{id}/answer": {
+      "post": {
+        "operationId": "SellerRequestsController_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "« Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestAnswerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_ANSWERED: the shop answered it already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/ideas": {
+      "post": {
+        "operationId": "IdeasController_send",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostIdeaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved; the same text again within a minute answers the same idea",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: text of 10 to 1 000 characters, page a path of the site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 ideas a day per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/v1/admin/ideas": {
+      "get": {
+        "operationId": "AdminIdeasController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "unread",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/unread-count": {
+      "get": {
+        "operationId": "AdminIdeasController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaUnreadCountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/{id}/read": {
+      "post": {
+        "operationId": "AdminIdeasController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Read (again: nothing changes)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IDEA_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -3382,7 +3825,17 @@
       },
       "post": {
         "operationId": "ShopApplicationController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3441,7 +3894,17 @@
       },
       "patch": {
         "operationId": "ShopApplicationController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3669,6 +4132,15 @@
             "schema": {
               "$ref": "#/components/schemas/StockCondition"
             }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): each tagline comes in it when the translation memory holds it",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3706,6 +4178,15 @@
             "name": "slug",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): the tagline and « À propos » come in it when translated",
             "schema": {
               "type": "string"
             }
@@ -3874,7 +4355,17 @@
       },
       "patch": {
         "operationId": "SellerStoreController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4202,7 +4693,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already",
+            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4439,7 +4930,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already",
+            "description": "VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6166,6 +6657,60 @@
           "RELIE"
         ]
       },
+      "TranslationStatus": {
+        "type": "string",
+        "enum": [
+          "original",
+          "translated",
+          "cached",
+          "same-language",
+          "not-configured",
+          "disabled",
+          "failed",
+          "skipped"
+        ],
+        "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label"
+      },
+      "LocalizedDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "What to show: the translation when `status` is translated or cached, else the original"
+          },
+          "original": {
+            "type": "string",
+            "description": "The shop's own words, unchanged"
+          },
+          "sourceLang": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "The language `original` is in (declared or detected); null: unknown"
+          },
+          "lang": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The language of `value` (its lang attribute); null: unknown"
+          },
+          "status": {
+            "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TranslationStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "original",
+          "sourceLang",
+          "lang",
+          "status"
+        ]
+      },
       "CoverCreditDto": {
         "type": "object",
         "properties": {
@@ -6235,60 +6780,6 @@
           "VERY_GOOD",
           "GOOD",
           "ACCEPTABLE"
-        ]
-      },
-      "TranslationStatus": {
-        "type": "string",
-        "enum": [
-          "original",
-          "translated",
-          "cached",
-          "same-language",
-          "not-configured",
-          "disabled",
-          "failed",
-          "skipped"
-        ],
-        "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label"
-      },
-      "LocalizedDto": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string",
-            "description": "What to show: the translation when `status` is translated or cached, else the original"
-          },
-          "original": {
-            "type": "string",
-            "description": "The shop's own words, unchanged"
-          },
-          "sourceLang": {
-            "type": "string",
-            "nullable": true,
-            "example": "fr",
-            "description": "The language `original` is in (declared or detected); null: unknown"
-          },
-          "lang": {
-            "type": "string",
-            "nullable": true,
-            "example": "en",
-            "description": "The language of `value` (its lang attribute); null: unknown"
-          },
-          "status": {
-            "description": "translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TranslationStatus"
-              }
-            ]
-          }
-        },
-        "required": [
-          "value",
-          "original",
-          "sourceLang",
-          "lang",
-          "status"
         ]
       },
       "DeliveryDelay": {
@@ -6637,7 +7128,7 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
+            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
           },
           "photoIsCover": {
@@ -6773,8 +7264,14 @@
             "example": 240
           },
           "summary": {
-            "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The work's summary, in the reader's language when translated (story 12-06); null when it has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "picture": {
             "type": "string",
@@ -6809,6 +7306,12 @@
             "example": 2500,
             "description": "The cheapest offer's price; null with none"
           },
+          "maxPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 7500,
+            "description": "The dearest offer's price (story 16-01: the header's range); null with none"
+          },
           "sameRayon": {
             "maxItems": 8,
             "description": "Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8",
@@ -6842,6 +7345,7 @@
           "offers",
           "shopsCount",
           "minPriceXaf",
+          "maxPriceXaf",
           "sameRayon",
           "otherTitles"
         ]
@@ -7102,7 +7606,7 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
           },
           "photoIsCover": {
@@ -7820,7 +8324,7 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The copy's picture: its seller's main photo, else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
           },
           "photoIsCover": {
@@ -7881,6 +8385,334 @@
       "NoFieldsDto": {
         "type": "object",
         "properties": {}
+      },
+      "CreateRequestDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Le Monde s’effondre",
+            "description": "Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "city"
+        ]
+      },
+      "BookRequestStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "FOUND",
+          "CLOSED"
+        ]
+      },
+      "RequestAnswerDto": {
+        "type": "object",
+        "properties": {
+          "shopName": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 5500
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "shopName",
+          "priceXaf",
+          "answeredAt"
+        ]
+      },
+      "MyRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookRequestStatus"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "answers"
+        ]
+      },
+      "MyRequestsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRequestDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SellerRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answeredByMe": {
+            "type": "boolean",
+            "description": "Whether the caller’s shop answered it already"
+          },
+          "myPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "The price of the caller’s answer, in XAF; null before it answered"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "city",
+          "createdAt",
+          "answeredByMe",
+          "myPriceXaf"
+        ]
+      },
+      "SellerRequestsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The open requests of the shop’s city, newest first, at most 100",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerRequestDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AnswerRequestDto": {
+        "type": "object",
+        "properties": {
+          "priceXaf": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 500000,
+            "example": 5500,
+            "description": "Whole francs CFA"
+          }
+        },
+        "required": [
+          "priceXaf"
+        ]
+      },
+      "PostIdeaDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1000,
+            "example": "Pouvoir réserver un livre pour samedi"
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "/help",
+            "description": "The path of the site it was sent from: no host"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "IdeaSentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "IdeaAuthorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "First name and initial; null when the account is deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "The account was deleted: the guichet shows « Compte supprimé »"
+          }
+        },
+        "required": [
+          "name",
+          "deleted"
+        ]
+      },
+      "IdeaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "Shown as plain text, never as HTML or a link"
+          },
+          "page": {
+            "type": "string",
+            "nullable": true,
+            "example": "/help"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "READER",
+              "SELLER",
+              "ADMIN"
+            ],
+            "description": "The author's role when it was sent"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "nullable": true,
+            "description": "The author's language when it was sent; never translated"
+          },
+          "author": {
+            "$ref": "#/components/schemas/IdeaAuthorDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "page",
+          "role",
+          "locale",
+          "author",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "IdeaListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Unread first, then read; newest first in each",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdeaDto"
+            }
+          },
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "items",
+          "unreadCount"
+        ]
+      },
+      "IdeaUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
       },
       "CartLineState": {
         "type": "string",
@@ -8912,6 +9744,20 @@
           "at"
         ]
       },
+      "OrderContactDto": {
+        "type": "object",
+        "properties": {
+          "whatsapp": {
+            "type": "string",
+            "example": "237699123456",
+            "pattern": "^\\d{8,15}$",
+            "description": "The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`"
+          }
+        },
+        "required": [
+          "whatsapp"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -8980,6 +9826,16 @@
             "items": {
               "$ref": "#/components/schemas/OrderHistoryDto"
             }
+          },
+          "contact": {
+            "nullable": true,
+            "description": "The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8994,7 +9850,8 @@
           "holdExpiresAt",
           "createdAt",
           "handover",
-          "history"
+          "history",
+          "contact"
         ]
       },
       "RestoredLineDto": {
@@ -9375,6 +10232,11 @@
               }
             ]
           },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)"
+          },
           "itemCount": {
             "type": "integer",
             "minimum": 1,
@@ -9431,6 +10293,7 @@
           "ref",
           "status",
           "mode",
+          "shopName",
           "itemCount",
           "handoverLabel",
           "pickupAddress",
@@ -10298,10 +11161,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10399,10 +11266,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10421,9 +11292,14 @@
             "description": "Address and landmark, as the seller writes them"
           },
           "about": {
-            "type": "string",
             "nullable": true,
-            "description": "« À propos »: plain text, paragraphs kept (story 03-07)"
+            "description": "« À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "hours": {
             "type": "string",
@@ -10971,12 +11847,17 @@
           },
           "photoUploadIds": {
             "maxItems": 6,
-            "description": "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6)",
+            "description": "The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6). The main photo is `mainUploadId`, else the first (story 15-02)",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one"
           },
           "useEditionCover": {
             "type": "boolean",
@@ -11237,11 +12118,16 @@
           },
           "url": {
             "type": "string"
+          },
+          "isMain": {
+            "type": "boolean",
+            "description": "Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one"
           }
         },
         "required": [
           "id",
-          "url"
+          "url",
+          "isMain"
         ]
       },
       "MyListingDto": {
@@ -11444,12 +12330,18 @@
           },
           "photoUploadIds": {
             "maxItems": 6,
-            "description": "The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop",
+            "description": "The new list of photos in order: the copy's own (`photos[].id`) and new ready uploads of the shop. The current main photo stays main if it stays, and the choice is cleared if it is removed (story 15-02)",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "« Photo principale » (story 15-02): one of the photos the copy has after this change (`photoUploadIds` when sent, else its current ones), else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`; null: no choice, the first photo is the main one. Left out: the current choice is kept while its photo stays"
           },
           "useEditionCover": {
             "type": "boolean",

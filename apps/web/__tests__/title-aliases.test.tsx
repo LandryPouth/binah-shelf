@@ -163,6 +163,7 @@ describe("the form's other title (criteria 1, 2)", () => {
       false,
       send,
       [],
+      null,
       false,
       { title: "The Little Prince", language: "en" },
     );
@@ -170,7 +171,7 @@ describe("the form's other title (criteria 1, 2)", () => {
 
     const edit = vi.fn<typeof fetch>(async () => json({}, 200));
     const copy = { id: "l1", edition: { id: "e1" }, description: null } as unknown as Pick<MyListing, "id" | "edition">;
-    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], edit, false, null);
+    await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], edit, null, false, null);
     expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty("otherTitle", null);
     const keep = vi.fn<typeof fetch>(async () => json({}, 200));
     await saveListing(copy, null, { condition: "GOOD", description: "", price: "2500", quantity: 1, sellerRef: "" }, ["p1"], keep);

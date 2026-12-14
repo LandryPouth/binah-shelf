@@ -140,6 +140,8 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/requests/request-form.tsx": "requests",
+    "components/seller/requests/seller-requests.tsx": "sellerRequests",
   };
 
   it("each segment whose component calls errorText carries the errors group", () => {

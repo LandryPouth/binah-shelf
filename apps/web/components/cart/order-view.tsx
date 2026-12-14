@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
+import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
@@ -19,7 +20,7 @@ import { doualaTime } from "@/lib/orders";
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
  * Payment is epic 08.
  */
-export function OrderView({ order }: { order: Order }) {
+export function OrderView({ order, readerName }: { order: Order; readerName: string }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -34,6 +35,7 @@ export function OrderView({ order }: { order: Order }) {
         <p className={cn(eyebrowClass, "mt-4")}>{t("eyebrow")}</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">{t("title", { ref: order.ref })}</h1>
         <OrderStatus order={order} className="mt-3" />
+        <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}

@@ -25,6 +25,8 @@ export const CLIENT_NAMESPACES = {
   account: ["myAccount", "auth", "accountEmails", "shell", "language"],
   /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
   stores: ["book", "search", "stores", "catalogEditions", "titleAlias"],
+  /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
+  help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
@@ -33,8 +35,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart", "shelf", "states.rateLimited", "errors"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03). */
-  orders: ["orders", "book", "states.rateLimited"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
+  orders: ["orders", "orderContact", "book", "states.rateLimited"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
   checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
   /**
@@ -51,6 +53,8 @@ export const CLIENT_NAMESPACES = {
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
+  /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
+  adminIdeas: ["adminIdeas"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
@@ -77,8 +81,12 @@ export const CLIENT_NAMESPACES = {
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation"],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels"],
+  /** /requests (story 11-01): « Publier ma demande » with its field errors, toasts and the cities' names; a refusal's sentence from `errors`; « Trop d’essais ». */
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors"],
+  /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
+  sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
 } as const;
 
 /**

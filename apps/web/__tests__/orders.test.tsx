@@ -214,12 +214,13 @@ const order: Order = {
     pickupSlot: null,
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T13:17:00.000Z" }],
+  contact: null,
 };
 
 describe("an order's page (story 07-05)", () => {
   it("pending: reserved until 14 h 32, « Annuler la commande » asks first, then cancels and reads the page again", async () => {
     fetchMock.mockResolvedValueOnce(json({ ...order, status: "CANCELLED" }));
-    const { onError } = renderSegment(<OrderView order={order} />);
+    const { onError } = renderSegment(<OrderView order={order} readerName="Aïcha N." />);
     expect(screen.getByText("En attente de paiement")).toBeInTheDocument();
     expect(screen.getByText("Vos livres sont réservés jusqu’à 14 h 32.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Mes commandes" })).toHaveAttribute("href", "/orders");
@@ -243,7 +244,7 @@ describe("an order's page (story 07-05)", () => {
 
   it("a refused cancel (it expired meanwhile) says why from its code and reads the page again", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: { code: "ORDER_NOT_CANCELLABLE", message: "Cette commande ne peut plus être annulée." } }, 409));
-    renderSegment(<OrderView order={order} />);
+    renderSegment(<OrderView order={order} readerName="Aïcha N." />);
     fireEvent.click(screen.getByRole("button", { name: "Annuler la commande" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Annuler la commande" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Cette commande ne peut plus être annulée."));
@@ -252,7 +253,7 @@ describe("an order's page (story 07-05)", () => {
 
   it("in English, a refusal is said in English (never the API's French), and an unknown code says the action failed", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: { code: "ORDER_NOT_CANCELLABLE", message: "Cette commande ne peut plus être annulée." } }, 409));
-    renderSegment(<OrderView order={order} />, "en");
+    renderSegment(<OrderView order={order} readerName="Aïcha N." />, "en");
     fireEvent.click(screen.getByRole("button", { name: english.orders.cancel.action }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: english.orders.cancel.confirm }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This order can no longer be cancelled."));
@@ -272,7 +273,7 @@ describe("an order's page (story 07-05)", () => {
       history: [...order.history, { from: "PENDING_PAYMENT", to: "PAYMENT_EXPIRED", at: "2026-12-12T13:32:00.000Z" }],
     };
     fetchMock.mockResolvedValueOnce(json({ added: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1 }], unavailable: [{ listingId: "00000000-0000-4000-8000-000000000002", title: "Petit Pays" }] }));
-    renderSegment(<OrderView order={expired} />);
+    renderSegment(<OrderView order={expired} readerName="Aïcha N." />);
     expect(screen.getAllByText("Paiement non reçu · livres remis en rayon")[0]).toBeInTheDocument();
     expect(screen.queryByText(/réservés jusqu’à/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Annuler la commande" })).toBeNull();
@@ -296,7 +297,7 @@ describe("an order's page (story 07-05)", () => {
         ],
       }),
     );
-    renderSegment(<OrderView order={cancelled} />);
+    renderSegment(<OrderView order={cancelled} readerName="Aïcha N." />);
     fireEvent.click(screen.getByRole("button", { name: "Remettre dans le panier" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Plus aucun de ces livres n’est disponible.", { description: "Plus disponible : Les Impatientes, Ville cruelle." }));
 
@@ -306,7 +307,7 @@ describe("an order's page (story 07-05)", () => {
   });
 
   it("a paid order offers neither cancel nor back to cart", () => {
-    renderSegment(<OrderView order={{ ...order, status: "PAID" }} />);
+    renderSegment(<OrderView order={{ ...order, status: "PAID" }} readerName="Aïcha N." />);
     expect(screen.getByText("Payée · en attente de la boutique")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });

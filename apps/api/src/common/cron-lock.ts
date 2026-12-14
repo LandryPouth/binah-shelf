@@ -19,7 +19,7 @@ export const CRON_LOCK = {
   PHOTO_CLEANUP: 3,
   PHONE_VERIFICATION_CLEANUP: 4,
   ORDER_EXPIRY_SWEEP: 5,
-  // 6 is story 11-01's notification sweep (another branch, review round 1 of 15-05, P3-1).
+  NOTIFICATION_SWEEP: 6,
   TITLE_LINKS: 7,
 } as const;
 
