@@ -7,7 +7,7 @@ import { testDatabaseUrl } from '../test-database-url.js';
 /**
  * Migration 20261214150000_listing_removed (story 10-04): the REMOVED status, out of the book stock
  * summary like any copy not PUBLISHED; then its rollback, in one transaction: a removed copy goes back
- * to WITHDRAWN, the value goes, the summary's triggers still work, and the migration applies again.
+ * to WITHDRAWN (a never-published one to DRAFT), the value goes, the summary's triggers still work, and the migration applies again.
  * On a scratch database of its own (`<test db>_removed_migration_test`), built by replaying every
  * migration before it.
  */
@@ -38,6 +38,8 @@ const BOOK = '00000000-0000-4000-8000-000000001042';
 const EDITION = '00000000-0000-4000-8000-000000001043';
 const COPY = '00000000-0000-4000-8000-000000001044';
 const OTHER = '00000000-0000-4000-8000-000000001045';
+/** A draft never published, removed by the owner: the rollback must not make it sellable (review round 2, P3-2). */
+const NEVER_PUBLISHED = '00000000-0000-4000-8000-000000001046';
 
 describe(`migration ${MIGRATION}`, () => {
   const scratch = scratchUrl();
@@ -79,6 +81,10 @@ describe(`migration ${MIGRATION}`, () => {
         `INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "status", "publishedAt", "updatedAt") VALUES ($1, '${BOOK}', '${EDITION}', '${SHOP}', $2, 'GOOD', 2, 'PUBLISHED', now(), now())`,
         [id, price],
       );
+    await db.query(
+      `INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "status", "publishedAt", "updatedAt") VALUES ($1, '${BOOK}', '${EDITION}', '${SHOP}', 3000, 'GOOD', 1, 'DRAFT', NULL, now())`,
+      [NEVER_PUBLISHED],
+    );
   }, 120_000);
 
   afterAll(async () => {
@@ -86,11 +92,11 @@ describe(`migration ${MIGRATION}`, () => {
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
   });
 
-  it('a removed copy leaves the stock summary; the rollback makes it WITHDRAWN, drops the value, and the migration applies again', async () => {
+  it('a removed copy leaves the stock summary; the rollback makes it WITHDRAWN (or DRAFT, never published), drops the value, and the migration applies again', async () => {
     await db.query(migrationSql(MIGRATION));
     expect(await enumValues()).toEqual(['DRAFT', 'PUBLISHED', 'WITHDRAWN', 'REMOVED']);
     expect(await summaryHolds()).toBeGreaterThan(0);
-    await db.query(`UPDATE "Listing" SET "status" = 'REMOVED' WHERE "id" = $1`, [COPY]);
+    await db.query(`UPDATE "Listing" SET "status" = 'REMOVED' WHERE "id" = ANY($1::uuid[])`, [[COPY, NEVER_PUBLISHED]]);
     // Out of the summary like a withdrawn copy, the other copy still counted.
     expect(await summaryHolds()).toBeGreaterThan(0);
     expect((await db.query(`SELECT "minPriceXaf" FROM "BookStockSummary" WHERE "bookId" = $1`, [BOOK])).rows).toEqual([{ minPriceXaf: 5000 }]);
@@ -104,7 +110,8 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query('COMMIT');
     expect((await db.query(`SELECT 1 FROM "_prisma_migrations" WHERE "migration_name" = $1`, [MIGRATION])).rowCount).toBe(0);
     expect(await enumValues()).toEqual(['DRAFT', 'PUBLISHED', 'WITHDRAWN']);
-    expect(await statuses()).toEqual(['WITHDRAWN', 'PUBLISHED']);
+    // A copy once published comes back WITHDRAWN; one never published comes back a DRAFT, never offered to « Remettre en ligne ».
+    expect(await statuses()).toEqual(['WITHDRAWN', 'PUBLISHED', 'DRAFT']);
     expect((await db.query(`SELECT column_default FROM information_schema.columns WHERE table_name = 'Listing' AND column_name = 'status'`)).rows[0].column_default).toMatch(/PUBLISHED/);
     await expect(db.query(`UPDATE "Listing" SET "publishedAt" = NULL WHERE "id" = $1`, [OTHER])).rejects.toThrow(/Listing_published_dated/);
     // The summary's triggers still run on the rebuilt type.
@@ -114,6 +121,6 @@ describe(`migration ${MIGRATION}`, () => {
     // And it applies again.
     await db.query(migrationSql(MIGRATION));
     await db.query(`UPDATE "Listing" SET "status" = 'REMOVED' WHERE "id" = $1`, [COPY]);
-    expect(await statuses()).toEqual(['REMOVED', 'PUBLISHED']);
+    expect(await statuses()).toEqual(['REMOVED', 'PUBLISHED', 'DRAFT']);
   });
 });

@@ -168,18 +168,22 @@ export class MyListingsService {
    * « Publier » a studio draft that changes the copy `id` (story 15-06), inside `tx` (the caller's
    * transaction, which deletes the draft): the change with `update`'s rules, the locks in its order
    * (the edition, then the copy), then a draft or withdrawn copy published with `publish`'s rules; a
-   * published one stays published. `held`: the uploads the draft holds, taken whatever their age.
+   * published one stays published; a copy the owner removed (story 10-04) is 409 `LISTING_REMOVED`. `held`: the uploads the draft holds, taken whatever their age.
    * Answers the public ids of the photos it discarded, to destroy once committed.
    */
   async applyDraft(tx: Tx, user: SessionUser, storeId: string, id: string, dto: UpdateListingDto, acceptLanguage: string | undefined, held: readonly string[]): Promise<string[]> {
     let editionId: string | null = null;
     if (dto.book !== undefined) {
-      const seen = await tx.listing.findFirst({ where: { id, storeId }, select: { editionId: true } });
+      const seen = await tx.listing.findFirst({ where: { id, storeId }, select: { editionId: true, status: true } });
       if (!seen) throw listingNotFound();
+      // A copy the owner removed (story 10-04): refused before its edition is locked (review round 2, P3-5).
+      if (seen.status === 'REMOVED') throw listingRemoved();
       await lockLeftEdition(tx, seen.editionId);
       editionId = seen.editionId;
     }
     const current = await this.lock(tx, storeId, id);
+    // A copy the owner removed (story 10-04): a studio draft never changes nor republishes it; only the owner restores it (review round 2, P1).
+    if (current.status === 'REMOVED') throw listingRemoved();
     if (editionId !== null && current.editionId !== editionId) throw referenceDecided();
     const discarded = await this.applyChange(tx, user, storeId, current, dto, acceptLanguage, held);
     if (current.status !== 'PUBLISHED') {
@@ -368,8 +372,10 @@ export class MyListingsService {
         const shop = await ownApprovedShop(tx, user.id);
         let editionId: string | null = null;
         if (references) {
-          const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
+          const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true, status: true } });
           if (!seen) throw listingNotFound();
+          // A copy the owner removed (story 10-04): 409 `LISTING_REMOVED` before its edition is locked, never another code (review round 2, P3-5).
+          if (seen.status === 'REMOVED') throw listingRemoved();
           await references(tx, shop.id, seen.editionId);
           editionId = seen.editionId;
         }

@@ -96,6 +96,12 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     return { searched, offered, storefront };
   }
 
+  /** Whether the books sitemap lists `c`'s book: the page from just before its slug. */
+  async function inSitemap(c: Copy) {
+    const items = (await http().get('/v1/sitemap/books').query({ cursor: c.bookSlug.slice(0, -1) }).expect(200)).body.items as Array<{ slug: string }>;
+    return items.some((item) => item.slug === c.bookSlug);
+  }
+
   async function cleanUp(): Promise<void> {
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
@@ -104,6 +110,7 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     const books = await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } });
     const listings = await prisma.listing.findMany({ where: { storeId: { in: shopIds } }, select: { id: true } });
     await prisma.auditEntry.deleteMany({ where: { OR: [{ subjectId: { in: listings.map((l) => l.id) } }, { actorId: { in: userIds } }] } });
+    await prisma.listingDraft.deleteMany({ where: { storeId: { in: shopIds } } });
     // Holds and movements go with their copies (cascade).
     await prisma.listing.deleteMany({ where: { storeId: { in: shopIds } } });
     await prisma.bookEdition.deleteMany({ where: { bookId: { in: books.map((b) => b.id) } } });
@@ -136,6 +143,7 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     const misleading = await copy(shop.id);
     const other = await copy(shop.id);
     expect(await visible(shop, misleading)).toEqual({ searched: true, offered: true, storefront: true });
+    expect(await inSitemap(misleading)).toBe(true);
 
     const res = await remove(admin, misleading.id).expect(200);
     expect(res.body).toEqual({ id: misleading.id, status: 'REMOVED' });
@@ -145,6 +153,9 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     expect(removed[0]).toMatchObject({ actorId: admin.id, subjectType: 'Listing', reason: OTHER_COPY_PHOTOS, before: { status: 'PUBLISHED' }, after: { status: 'REMOVED' } });
 
     expect(await visible(shop, misleading)).toEqual({ searched: false, offered: false, storefront: false });
+    // Its book, with no other copy ever published, leaves the sitemap too (review round 2, P3-3).
+    expect(await inSitemap(misleading)).toBe(false);
+    expect(await inSitemap(other)).toBe(true);
     // The shop's other copies still show.
     expect(await visible(shop, other)).toEqual({ searched: true, offered: true, storefront: true });
 
@@ -199,6 +210,8 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     const refusals = [
       http().patch(`/v1/seller/listings/${c.id}`).set('Cookie', who.cookie).send({ priceXaf: 5000 }),
       http().patch(`/v1/seller/listings/${c.id}`).set('Cookie', who.cookie).send({ photoUploadIds: [randomUUID()] }),
+      // A change of its book locks its edition first: still LISTING_REMOVED, never another code (review round 2, P3-5).
+      http().patch(`/v1/seller/listings/${c.id}`).set('Cookie', who.cookie).send({ book: { title: 'Ville cruelle', author: 'Mongo Beti' } }),
       http().post(`/v1/seller/listings/${c.id}/publish`).set('Cookie', who.cookie),
       http().post(`/v1/seller/listings/${c.id}/withdraw`).set('Cookie', who.cookie),
       http().delete(`/v1/seller/listings/${c.id}`).set('Cookie', who.cookie),
@@ -221,6 +234,38 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     // Another shop's seller sees nothing of it.
     const stranger = await seller('stranger');
     expect(code(await http().get(`/v1/seller/listings/${c.id}`).set('Cookie', stranger.who.cookie).expect(404))).toBe('LISTING_NOT_FOUND');
+  });
+
+  it('studio draft of a removed copy refused, draft kept', async () => {
+    // Criterion 7 (story 15-06's studio, review round 2 P1): a change opened before the removal never saves nor republishes it.
+    const { who, shop } = await seller('studio');
+    const c = await copy(shop.id);
+    const draft = (await http().post(`/v1/seller/listings/${c.id}/draft`).set('Cookie', who.cookie).expect(200)).body as { id: string; revision: number };
+    const saved = (await http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', who.cookie).send({ revision: draft.revision, copy: { priceXaf: 5000 } }).expect(200)).body as { revision: number };
+    await remove(admin, c.id).expect(200);
+    const before = await facts(c.id);
+    const kept = await prisma.listingDraft.findUniqueOrThrow({ where: { id: draft.id } });
+
+    const save = await http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', who.cookie).send({ revision: saved.revision, copy: { priceXaf: 6000 } }).expect(409);
+    expect(code(save)).toBe('LISTING_REMOVED');
+    const publish = await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', who.cookie).expect(409);
+    expect(code(publish)).toBe('LISTING_REMOVED');
+    // « Modifier » never opens the studio on it, its open draft or a new one.
+    expect(code(await http().post(`/v1/seller/listings/${c.id}/draft`).set('Cookie', who.cookie).expect(409))).toBe('LISTING_REMOVED');
+
+    expect(await facts(c.id)).toEqual(before);
+    expect(before.status).toBe('REMOVED');
+    // The draft is kept as it was: the owner may restore the copy.
+    expect(await prisma.listingDraft.findUniqueOrThrow({ where: { id: draft.id } })).toEqual(kept);
+    expect(await lines(c.id, 'LISTING_RESTORED')).toHaveLength(0);
+
+    // The apply under the copy's lock refuses it too: src/listings/apply-draft-removed.spec.ts.
+
+    // A copy removed before any change: no draft is created for it.
+    const untouched = await copy(shop.id);
+    await remove(admin, untouched.id).expect(200);
+    expect(code(await http().post(`/v1/seller/listings/${untouched.id}/draft`).set('Cookie', who.cookie).expect(409))).toBe('LISTING_REMOVED');
+    expect(await prisma.listingDraft.count({ where: { listingId: untouched.id } })).toBe(0);
   });
 
   it('restore returns the previous status', async () => {
@@ -257,7 +302,8 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
   it('active hold survives removal', async () => {
     const { shop } = await seller('hold');
     const c = await copy(shop.id, 'PUBLISHED', 3);
-    const held = await app.get(StockHolds).reserve({ holderRef: `checkout-${randomUUID()}`, idempotencyKey: randomUUID(), lines: [{ listingId: c.id, quantity: 1 }] });
+    const holderRef = `checkout-${randomUUID()}`;
+    const held = await app.get(StockHolds).reserve({ holderRef, idempotencyKey: randomUUID(), lines: [{ listingId: c.id, quantity: 1 }] });
     expect(held.ok).toBe(true);
     const before = await facts(c.id);
     expect(before.reservedQuantity).toBe(1);
@@ -269,6 +315,23 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     expect(await prisma.stockReservation.count({ where: { listingId: c.id, status: 'ACTIVE' } })).toBe(1);
     // No stock movement for the removal: stock is not moderation's.
     expect(await prisma.stockMovement.count({ where: { listingId: c.id } })).toBe(movements);
+
+    // The hold keeps working: the paid order's sale completes on the removed copy (review round 2, P3-4).
+    const sold = await prisma.$transaction((tx) => app.get(StockHolds).convertHolderToSaleIn(tx, holderRef));
+    expect(sold.ok).toBe(true);
+    expect(await facts(c.id)).toEqual({ ...after, quantity: after.quantity - 1, reservedQuantity: 0 });
+    expect(await prisma.stockReservation.count({ where: { listingId: c.id, status: 'ACTIVE' } })).toBe(0);
+
+    // A new checkout or a cart never takes a removed copy (review round 2, P3-3).
+    const again = await app.get(StockHolds).reserve({ holderRef: `checkout-${randomUUID()}`, idempotencyKey: randomUUID(), lines: [{ listingId: c.id, quantity: 1 }] });
+    expect(again).toEqual({ ok: false, unavailable: [c.id] });
+    await http().put(`/v1/cart/items/${c.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect((res) => {
+      if (res.status === 200) {
+        const line = (res.body.items as Array<{ copy: { listingId: string }; state: string; available: number }>).find((item) => item.copy.listingId === c.id);
+        expect(line).toMatchObject({ state: 'WITHDRAWN', available: 0 });
+      } else expect([404, 409]).toContain(res.status);
+    });
+    await http().delete('/v1/cart').set('Cookie', reader.cookie);
   });
 
   it('double remove one line, non-admin 403', async () => {

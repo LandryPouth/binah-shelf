@@ -65,7 +65,7 @@ export class DraftsController {
   @ApiOkResponse({ type: DraftDto, description: '« Modifier »: the copy\'s open draft, else a new one filled with the copy; the copy is untouched until « Publier »' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'LISTING_NOT_FOUND: unknown, or another shop\'s copy' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'DRAFT_LIMIT: the shop already holds 100 open drafts' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'DRAFT_LIMIT: the shop already holds 100 open drafts. LISTING_REMOVED: the owner removed the copy (story 10-04)' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: counted with the listing creations (`perUserListing`)' })
   openForListing(@CurrentUser() user: SessionUser, @Param('id', listingIdPipe) id: string): Promise<DraftDto> {
     return this.drafts.openForListing(user, id);
@@ -88,7 +88,7 @@ export class DraftsController {
   })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NO_SHOP })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_YOURS })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto)' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto). LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing saved' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 120 saves a minute from one account (`perUserDraftSave`)' })
   save(@CurrentUser() user: SessionUser, @Param('id', draftIdPipe) id: string, @Body() dto: SaveDraftDto): Promise<DraftDto> {
     return this.drafts.save(user, id, dto);
@@ -103,7 +103,7 @@ export class DraftsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update',
+      'DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept',
   })
   @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the description's, when the account has none (story 12-04)" })
   publish(@CurrentUser() user: SessionUser, @Param('id', draftIdPipe) id: string, @Headers('accept-language') acceptLanguage?: string): Promise<MyListingDto> {

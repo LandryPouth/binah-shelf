@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { claimedTitles, isbn13Of, referenceDecided } from '../../catalog/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
+import { listingRemoved } from '../../common/errors/listing-removed.js';
 import { invalidFields } from '../../common/errors/validation.js';
 import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -138,11 +139,14 @@ export class DraftsService {
       const shop = await ownApprovedShop(tx, user.id);
       await this.lockShopDrafts(tx, shop.id);
       const open = await tx.listingDraft.findFirst({ where: { listingId, storeId: shop.id }, include: DRAFT_ROW });
+      // A copy the owner removed (story 10-04): the studio never opens on it; its open draft is kept as it is.
+      if (open?.listing?.status === 'REMOVED') throw listingRemoved();
       if (open) return this.toDto(tx, open);
       const copy = await tx.listing.findFirst({
         where: { id: listingId, storeId: shop.id },
         select: {
           id: true,
+          status: true,
           editionId: true,
           condition: true,
           priceXaf: true,
@@ -155,6 +159,7 @@ export class DraftsService {
         },
       });
       if (!copy) throw listingNotFound();
+      if (copy.status === 'REMOVED') throw listingRemoved();
       await this.roomFor(tx, shop.id);
       const otherTitle = (await claimedTitles(tx, [copy.id])).get(copy.id) ?? null;
       const row = await tx.listingDraft.create({
@@ -214,6 +219,8 @@ export class DraftsService {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownUnsuspendedShop(tx, user.id);
       const row = await this.lock(tx, shop.id, id);
+      // A change of a copy the owner removed (story 10-04): nothing saved, the draft kept as it was.
+      if (row.listing?.status === 'REMOVED') throw listingRemoved();
       if (row.revision !== dto.revision) throw draftChanged(await this.toDto(tx, row));
       const content = contentOf(row);
       const photoUploadIds = dto.photoUploadIds ?? content.photoUploadIds;
@@ -253,6 +260,8 @@ export class DraftsService {
         discarded = [];
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
+        // A change of a copy the owner removed (story 10-04): never published; `applyDraft` refuses it too, under the copy's lock.
+        if (row.listing?.status === 'REMOVED') throw listingRemoved();
         const content = contentOf(row);
         const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
         if (missing.length) throw draftIncomplete(missing);
