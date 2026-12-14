@@ -16,7 +16,7 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
-- [ ] `cdt` at 390 px and 1440 px with an existing shop test account
+- [ ] `cdt` at 390 px and 1440 px with an existing shop test account — still owed: Chrome did not answer on port 9222 on 14/12 (`cdt open` timed out at 30 s); a curl pass through the web origin was run instead (Result)
 
 ## Human to-do
 
@@ -34,5 +34,14 @@
 8. `apps/api/test/seller-requests.e2e-spec.ts::no 7th picture`
 
 ## Result
+
+Story built from `develop` at 8040e99b.
+
+- **API**: `/v1/seller/requests?tab=` (popular, mine-shelves, school, answered, with the four counts and the shop's city), `GET /v1/seller/requests/count`, `POST :id/answer` (condition, price, availability, optional `bookSlug`; 422 `CONDITION_NOT_ACCEPTED`), `POST :id/report` (journal `REQUEST_REPORTED`). Migration `20261214120000_seller_requests` (answer condition/availability/book, `RequestVisit`, `ListingPhoto.kind`) with its rollback file. Table-of-contents photo on create, shown last on the book page (`tableOfContentsUrl`).
+- **Web**: `/seller/requests` tabs and rows (readers count, green dot, budget, accepted condition, inline form, « Mettre en vente », « Signaler »); « Demandes » count in the seller navigation; `/seller/books/new` prefilled from the link; « Table des matières (si possible) » in the add-book form; the reader's answer line with condition, availability and « Au-dessus de votre budget ». French and English.
+- **Tests**: `apps/api/test/seller-requests.e2e-spec.ts` (7), `apps/web/__tests__/seller-requests.test.tsx` (7); exact-shape expectations of books, listing-photos, my-books, requests and notifications e2e carry the new fields.
+- **Browser check (14/12)**: `cdt` could not reach Chrome (port 9222, timed out), so the real-browser pass at 390 and 1440 px is still owed. A curl pass ran on the web origin (`binah-serve`, database copy `binah26_browser`, existing accounts `test.reader` and `test.seller.0703` / L’Escale Douala with a scratch password in that copy only): two requests posted in Douala; navigation count 2 before the visit, 0 after; `/fr` and `/en/seller/requests` 200 with the eyebrow « On cherche · Douala · cette semaine » / « Wanted · Douala · this week », the four tabs, « Je l’ai », « Signaler », the budget; NEW on « Occasion » 422, GOOD 201, report 204; « Mes réponses · 1 » with « Vous avez répondu · 4 500 F » and « Mettre en vente » to `/seller/books/new?title=Ville+cruelle…`; the add-book form prefilled (title, author, 4500) with the table-of-contents slot in fr and en; a reader on `/fr/seller/requests` gets « Réservé aux libraires. ». It found one bug, fixed: the rows showed the raw key `requests.form.conditions.USED` (the page's client segment lacked it; same for the reader's availability words), now covered by a test.
+- **TDD**: the e2e were written before the code, but their red run was not captured on its own.
+
 
 ### Rollback Notes

@@ -26,6 +26,7 @@ const { SellerTabBar, SellerTopNav } = await import("@/components/shell/seller-n
 const { createListing, EMPTY_COPY } = await import("@/lib/seller-listings");
 const { EMPTY_BOOK } = await import("@/lib/book-fields");
 const { putOnSaleHref } = await import("@/lib/requests");
+const { CLIENT_NAMESPACES } = await import("@/lib/client-messages");
 
 const WANTED: SellerRequest = {
   id: "8f1d2c3b-0000-4000-8000-000000000011",
@@ -160,5 +161,11 @@ describe("seller requests (story 11-05)", () => {
     renderWithIntl(<MyRequests items={[request]} signInHref="/requests" now={new Date("2026-12-13T12:00:00.000Z")} />);
     expect(screen.getByText(/^Page 237 · Bon état · 4\s500\sF · Sur commande · 7 jours/)).toBeInTheDocument();
     expect(screen.getByText(/Au-dessus de votre budget/)).toBeInTheDocument();
+  });
+
+  it("the words of another group reach the browser with their page (browser check 11-05)", () => {
+    // The seller's rows say the accepted condition and their chips; the reader's answer line, the availability.
+    expect(CLIENT_NAMESPACES.sellerRequests).toEqual(expect.arrayContaining(["requests.form.conditions", "book.conditions"]));
+    expect(CLIENT_NAMESPACES.requests).toEqual(expect.arrayContaining(["book.conditions", "sellerRequests.availabilities"]));
   });
 });
