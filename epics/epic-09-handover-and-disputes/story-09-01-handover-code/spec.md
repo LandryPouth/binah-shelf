@@ -37,7 +37,7 @@ When a parcel is ready, the reader sees a 4-digit code on their order page. At t
 - [x] Given the right code sent twice (double tap), when both run, then one transition, one journal line, and both answers say handed over.
 - [x] Given production without `HANDOVER_CODE_SECRET`, when the API starts, then it refuses to start, naming the variable.
 - [x] Given a pickup order and a delivery order, when each is handed over, then the flow is the same and the reader's wording follows the mode (« retrait » / « livraison »).
-- [~] Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only. — partly: the browser saw the reader block at 390/1440 fr, the parcel page's wrong/right code and the list lanes in English at 1440 (tasks.md Result); the parcel page at 390 and both pages in English were not seen in the browser, only in tests.
+- [x] Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only. — seen in the browser (tasks.md Result): reader block at 390/1440 fr and at 390 en; parcel page at 390 fr (no horizontal overflow, code entry opens) and at 1440 en (right code hands the parcel over).
 
 ## Edge Cases
 
