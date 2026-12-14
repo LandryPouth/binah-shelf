@@ -353,6 +353,40 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect(await prisma.listingPhoto.count({ where: { listingId: five.id } })).toBe(5);
   });
 
+  it('story 11-05: the table of contents is never the main photo by default; the kept cover stays the card\'s picture', async () => {
+    const me = await seller('sommaire');
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    await ask(me, isbn).expect(200);
+    const covered = await work('sommaire', isbn);
+    const create = (body: object) => http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
+    const photoUrlOf = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id } })).photoUrl;
+    const card = async (id: string) =>
+      ((await http().get('/v1/search/copies').query({ store: me.store.slug }).expect(200)).body.items as Array<{ listingId: string; photoUrl: string | null; photoIsCover: boolean }>).find(
+        (item) => item.listingId === id,
+      );
+
+    // The kept cover and the table of contents only: no main photo, the card shows the cover.
+    const tocOnly = (await create(copy(covered, { useEditionCover: true, tableOfContentsUploadId: await photo(me) })).expect(201)).body;
+    expect(await photoUrlOf(tocOnly.id)).toBeNull();
+    expect(await card(tocOnly.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
+
+    // An edit that removes the last ordinary photo but keeps the table of contents: likewise.
+    const own = await photo(me);
+    const toc = await photo(me);
+    const edited = (await create(copy(covered, { useEditionCover: true, photoUploadIds: [own], tableOfContentsUploadId: toc })).expect(201)).body;
+    expect(await photoUrlOf(edited.id)).not.toBeNull();
+    await http().patch(`/v1/seller/listings/${edited.id}`).set('Cookie', me.cookie).send({ photoUploadIds: [toc] }).expect(200);
+    expect(await photoUrlOf(edited.id)).toBeNull();
+    expect(await card(edited.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
+
+    // Picked by the seller, it is the main photo.
+    const picked = (await create(copy(covered, { useEditionCover: true, tableOfContentsUploadId: await photo(me) })).expect(201)).body;
+    const tocPhoto = await prisma.listingPhoto.findFirstOrThrow({ where: { listingId: picked.id } });
+    await http().patch(`/v1/seller/listings/${picked.id}`).set('Cookie', me.cookie).send({ mainUploadId: tocPhoto.uploadId }).expect(200);
+    expect(await photoUrlOf(picked.id)).toBe(tocPhoto.url);
+  });
+
   /** A seller's photo URL, as the API writes it (story 04-03). */
   const sellerPhoto = (name: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1796411361/${FOLDER}/listings/${name}`;
   /** A FOUND cover kept for `isbn` (as a lookup leaves it). */

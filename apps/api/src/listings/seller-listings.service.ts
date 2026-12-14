@@ -141,7 +141,7 @@ export class SellerListingsService {
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,
-        photoUrl: mainPhotoUrl(photos, main),
+        photoUrl: mainPhotoUrl(photos, main, toc),
         useEditionCover,
       },
     });

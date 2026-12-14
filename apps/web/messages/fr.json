@@ -2816,10 +2816,15 @@
     "anyBudget": "Budget libre",
     "condition": "État de votre exemplaire",
     "availability": "Disponible",
+    "availabilityOptions": {
+      "IN_SHOP": "En rayon, tout de suite",
+      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
+      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
+    },
     "availabilities": {
       "IN_SHOP": "En rayon",
-      "ORDER_7_DAYS": "Sur commande · 7 jours",
-      "ORDER_15_DAYS": "Sur commande · 15 jours"
+      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
+      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
     },
     "sendTo": "Envoyer {count, plural, one {au lecteur} other {aux # lecteurs}}",
     "formLabel": "Répondre à « {title} »",
@@ -2827,6 +2832,10 @@
     "bookChoice": "{title} · {author}",
     "putOnSale": "Mettre en vente",
     "report": "Signaler",
+    "reportConfirm": {
+      "title": "Signaler « {title} » ?",
+      "description": "L’équipe la lira dans son journal. La demande reste visible tant qu’elle ne la retire pas."
+    },
     "reportDone": "Signalée",
     "reported": "Merci : la demande est signalée à l’équipe."
   },

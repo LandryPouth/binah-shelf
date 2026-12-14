@@ -225,6 +225,10 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     expect(lines[0]).toMatchObject({ actorId: page.owner.id, subjectType: 'BookRequest', after: { title: 'Le Pauvre Christ de Bomba', shopId: page.shop.id, shopName: 'Page 237' } });
     expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: second } })).hiddenAt).toBeNull();
     expect((await rows(page.owner.cookie)).items.map((r) => r.id)).toContain(second);
+    // The list says which requests the shop reported (« Signalée » after a reload); not another shop's.
+    const reportedOf = async (cookie: string) => new Map((await rows(cookie)).items.map((r) => [r.id, (r as { reportedByMe?: boolean }).reportedByMe]));
+    expect((await reportedOf(page.owner.cookie)).get(second)).toBe(true);
+    expect((await reportedOf(page.owner.cookie)).get(first)).toBe(false);
     await prisma.auditEntry.deleteMany({ where: { action: 'REQUEST_REPORTED', subjectId: second } });
   });
 

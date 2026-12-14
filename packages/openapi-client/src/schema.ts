@@ -2510,6 +2510,8 @@ export interface components {
             book: components["schemas"]["SellerRequestBookDto"] | null;
             /** @description Whether the caller’s shop answered it already */
             answeredByMe: boolean;
+            /** @description Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée » */
+            reportedByMe: boolean;
             /** @description The price of the caller’s answer, in XAF; null before it answered */
             myPriceXaf: number | null;
             myAnswer: components["schemas"]["MySellerAnswerDto"] | null;
@@ -6056,7 +6058,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED (`Retry-After`) */
+            /** @description RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`) */
             429: {
                 headers: {
                     [name: string]: unknown;

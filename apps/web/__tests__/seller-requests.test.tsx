@@ -1,6 +1,8 @@
 import type { MyRequest, SellerRequest } from "@binah/openapi-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -9,8 +11,9 @@ vi.mock("@/i18n/navigation", async () => {
   const actual = await vi.importActual<typeof import("@/i18n/navigation")>("@/i18n/navigation");
   return { ...actual, useRouter: () => ({ refresh, push: vi.fn(), replace }) };
 });
+const where = vi.hoisted(() => ({ pathname: "/seller/requests" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/seller/requests",
+  usePathname: () => where.pathname,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh, push: vi.fn(), replace }),
 }));
@@ -25,7 +28,7 @@ const { MyRequests } = await import("@/components/requests/my-requests");
 const { SellerTabBar, SellerTopNav } = await import("@/components/shell/seller-navigation");
 const { createListing, EMPTY_COPY } = await import("@/lib/seller-listings");
 const { EMPTY_BOOK } = await import("@/lib/book-fields");
-const { putOnSaleHref } = await import("@/lib/requests");
+const { putOnSaleHref, putOnSalePrefill } = await import("@/lib/requests");
 const { CLIENT_NAMESPACES } = await import("@/lib/client-messages");
 
 const WANTED: SellerRequest = {
@@ -43,6 +46,7 @@ const WANTED: SellerRequest = {
   suggestedPriceXaf: 4500,
   book: null,
   answeredByMe: false,
+  reportedByMe: false,
   myPriceXaf: null,
   myAnswer: null,
 };
@@ -70,6 +74,8 @@ describe("seller requests (story 11-05)", () => {
     expect(screen.queryByRole("radio", { name: "Neuf" })).toBeNull();
     expect(screen.getByRole("radio", { name: "Très bon état" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByLabelText("Votre prix")).toHaveValue("4500");
+    // « Disponible » in the board's words (review round 1).
+    expect(screen.getByLabelText("Disponible")).toHaveTextContent("En rayon, tout de suite");
     fireEvent.click(screen.getByRole("radio", { name: "Bon état" }));
     fireEvent.click(screen.getByRole("button", { name: "Envoyer aux 3 lecteurs" }));
     await waitFor(() => expect(send).toHaveBeenCalledWith(WANTED.id, { priceXaf: 4500, condition: "GOOD", availability: "IN_SHOP" }));
@@ -94,6 +100,19 @@ describe("seller requests (story 11-05)", () => {
     expect(screen.getByRole("combobox", { name: "Titre" })).toHaveValue("Ville cruelle");
     expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
     expect(screen.getByRole("radio", { name: "Bon état" })).toBeChecked();
+    expect(screen.getByLabelText(/^Prix/)).toHaveValue("4500");
+    // The photo is still required to publish (rule P4).
+    fireEvent.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
+
+    // The page reads each value only when the form takes it.
+    expect(putOnSalePrefill({ title: " Ville cruelle ", author: "Eza Boto", price: "4500", condition: "GOOD" })).toEqual({
+      book: { title: "Ville cruelle", author: "Eza Boto" },
+      copy: { price: "4500", condition: "GOOD" },
+    });
+    expect(putOnSalePrefill({ title: "Ville cruelle", price: "45,00", condition: "MINT" })).toEqual({ book: { title: "Ville cruelle", author: "" }, copy: {} });
+    expect(putOnSalePrefill({ title: ["a", "b"], price: "1234567" })).toBeUndefined();
+    expect(putOnSalePrefill({ title: "x".repeat(300) })?.book.title).toHaveLength(200);
   });
 
   it("add-book form offers table of contents photo", async () => {
@@ -124,20 +143,45 @@ describe("seller requests (story 11-05)", () => {
     const report = vi.fn(async () => ({ ok: true }) as const);
     renderWithIntl(<SellerRequests items={[WANTED]} send={vi.fn()} report={report} />);
     fireEvent.click(screen.getByRole("button", { name: "Signaler" }));
+    // Asked first: nothing sent until confirmed.
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Signaler « Ville cruelle » ?");
+    expect(report).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Signaler" }));
     await waitFor(() => expect(report).toHaveBeenCalledWith(WANTED.id));
-    expect(await screen.findByRole("button", { name: "Signalée" })).toBeDisabled();
+    await waitFor(() => expect(document.querySelector('[role="alertdialog"][data-state="open"]')).toBeNull());
+    expect(await screen.findByRole("button", { name: "Signalée", hidden: true })).toBeDisabled();
     expect(screen.getByText("Ville cruelle")).toBeInTheDocument();
   });
 
+  it("a request reported before stays « Signalée » after a reload", () => {
+    renderWithIntl(<SellerRequests items={[{ ...WANTED, reportedByMe: true }]} send={vi.fn()} report={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Signalée" })).toBeDisabled();
+  });
+
   it("the navigation counts the new requests", () => {
-    renderWithIntl(
-      <>
-        <SellerTopNav requests={4} />
-        <SellerTabBar requests={4} />
-      </>,
+    where.pathname = "/seller";
+    const nav = (requests: number) => (
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <SellerTopNav requests={requests} />
+        <SellerTabBar requests={requests} />
+      </NextIntlClientProvider>
     );
+    const { rerender } = render(nav(4));
     expect(screen.getByRole("link", { name: /Demandes.*4 nouvelles demandes/ })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Demandes.*4/ })).toHaveLength(2);
+
+    // Opening « Demandes » is the visit: 0 there, and still 0 once left, the layout's count unchanged (soft navigation).
+    where.pathname = "/seller/requests";
+    rerender(nav(4));
+    expect(screen.queryAllByRole("link", { name: /Demandes.*4/ })).toHaveLength(0);
+    where.pathname = "/seller";
+    rerender(nav(4));
+    expect(screen.queryAllByRole("link", { name: /Demandes.*4/ })).toHaveLength(0);
+    // A new count read by the layout shows again.
+    rerender(nav(6));
+    expect(screen.getAllByRole("link", { name: /Demandes.*6/ })).toHaveLength(2);
+    where.pathname = "/seller/requests";
   });
 
   it("the reader sees the shop, the condition, the price, when, and over the budget", () => {
@@ -159,7 +203,7 @@ describe("seller requests (story 11-05)", () => {
       answers: [{ shopName: "Page 237", priceXaf: 4500, answeredAt: WANTED.createdAt, condition: "GOOD", availability: "ORDER_7_DAYS", overBudget: true }],
     };
     renderWithIntl(<MyRequests items={[request]} signInHref="/requests" now={new Date("2026-12-13T12:00:00.000Z")} />);
-    expect(screen.getByText(/^Page 237 · Bon état · 4\s500\sF · Sur commande · 7 jours/)).toBeInTheDocument();
+    expect(screen.getByText(/^Page 237 · Bon état · 4\s500\sF · Sur commande, sous 7 jours/)).toBeInTheDocument();
     expect(screen.getByText(/Au-dessus de votre budget/)).toBeInTheDocument();
   });
 

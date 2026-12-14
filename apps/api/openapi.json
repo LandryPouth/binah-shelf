@@ -2162,7 +2162,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (`Retry-After`)",
+            "description": "RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9670,6 +9670,10 @@
             "type": "boolean",
             "description": "Whether the caller’s shop answered it already"
           },
+          "reportedByMe": {
+            "type": "boolean",
+            "description": "Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée »"
+          },
           "myPriceXaf": {
             "type": "number",
             "nullable": true,
@@ -9700,6 +9704,7 @@
           "suggestedPriceXaf",
           "book",
           "answeredByMe",
+          "reportedByMe",
           "myPriceXaf",
           "myAnswer"
         ]

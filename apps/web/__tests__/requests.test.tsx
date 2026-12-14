@@ -51,6 +51,7 @@ const ASKED: SellerRequest = {
   suggestedPriceXaf: null,
   book: null,
   answeredByMe: false,
+  reportedByMe: false,
   myPriceXaf: null,
   myAnswer: null,
 };

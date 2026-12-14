@@ -61,9 +61,14 @@ export function mainChoice(uploadIds: readonly string[], chosen: string | null |
   return chosen;
 }
 
-/** The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position; none: null. */
-export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null): string | null {
-  return (mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId))?.url ?? photos[0]?.url ?? null;
+/**
+ * The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position;
+ * none: null. The table of contents `tableOfContents` (story 11-05) is never the fallback: it is the main
+ * photo only when the seller picks it, so a copy with only its kept cover and its table of contents has none.
+ */
+export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null, tableOfContents: string | null = null): string | null {
+  const chosen = mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId);
+  return chosen?.url ?? photos.find((photo) => photo.uploadId !== tableOfContents)?.url ?? null;
 }
 
 /**

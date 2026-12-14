@@ -68,11 +68,11 @@ export class SellerRequestsController {
 
   @Post(':id/report')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @PerUserLimit('perUserRequestAnswer')
+  @PerUserLimit('perUserRequestReport')
   @ApiNoContentResponse({ description: '« Signaler » (story 11-05): the owner reads it in the journal; the request stays (only the owner hides one). Reported twice: one line' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days' })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED (`Retry-After`)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`)' })
   async report(@CurrentUser() user: SessionUser, @Param('id', requestIdPipe) id: string): Promise<void> {
     await this.requests.report(user.id, id.toLowerCase());
   }

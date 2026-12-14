@@ -44,6 +44,8 @@ Validation focus:
 - **The table-of-contents photo** is `tableOfContentsUploadId` on create, one of the 6 pictures (`checkPictures`), stored as `ListingPhoto.kind = TABLE_OF_CONTENTS` (at most one per copy, partial unique index), always last. It never counts as the photo a public copy needs. The edit path keeps or drops it but cannot add one (no edit form slot: the add-book form only, as the decision says). The book page sends it as the offer's `tableOfContentsUrl`, apart from `photos` (their « cover kept » meaning stays), and shows it last, named « Table des matières de … ».
 - **No seeded requests**: a request needs a reader account and the seed writes none (accounts are never created by the run). The browser check posts its requests with an existing reader test account in its own database copy.
 
+- **Review round 1 (14/12)**: the table of contents is never the main photo by default (`mainPhotoUrl` skips it as the fallback, on publish and edit); the seller may still pick it. « Signaler » has its own per-account bucket `perUserRequestReport` (10 a minute, `REQUEST_REPORT_ACCOUNT_LIMIT`), never the answers'. The report's « one line per shop and request » goes through `AuditService.recordOnce` (audit/public), and the list says `reportedByMe` (`AuditService.recordedBy`), so « Signalée » survives a reload; a confirmation asks first. The « Demandes » badge shows 0 on the page and after leaving it until the layout reads a new count (a soft navigation does not render the layout again): no `router.refresh()`, which would read the list twice per visit. The « Disponible » select says the board's words (`availabilityOptions`); the reader's line and WhatsApp share the short words (`availabilities` = `ANSWER_WORDS`).
+
 ## Test Plan
 
 - TDD: e2e for tabs, green dot, condition rule, link to book, roles and city.
@@ -76,13 +78,15 @@ pnpm run test
 
 Revert the merge, then run the rollback file in one transaction. It drops the added columns, and deletes the migration's `_prisma_migrations` row. Answers keep their price.
 
+## Review findings
+
 ### Round 1 — PASS (fresh reviewer, all angles) — 0 P1
-- [ ] P2 apps/api/src/listings/seller-listings.service.ts:124-142 + listing-photos.ts:65-66 + my-listings.service.ts setPhotos — the table-of-contents photo becomes `Listing.photoUrl` when no other own photo exists (kept edition cover + TOC only, or an edit that removes the last ordinary photo) — fix: compute the main photo from the non-TOC photos only, on publish and edit; e2e « kept cover + TOC only → photoUrl null, card shows the cover »
-- [ ] P2 apps/web/messages/{fr,en}.json sellerRequests.availabilities — the select labels drift from spec/board (« En rayon, tout de suite » / « Sur commande, sous 7 jours » / « Sur commande, sous 15 jours ») and from `request-rules.ts` ANSWER_WORDS — fix: separate form labels (board wording) and short reader-line words, aligned with ANSWER_WORDS, fr and en
-- [ ] P2 criterion 7 — boards at 390 and 1440 px unproven (curl only) — fix: `cdt` pass at both widths (seller page, inline form, tabs ScrollArea, green dot, TOC upload, reader « Mes demandes » line) recorded in Result; if Chrome stays unreachable, say so in Result and keep the line « owed »
-- [ ] P3 seller-requests.controller.ts report — « Signaler » uses the answer budget (`perUserRequestAnswer`) — fix: own limit, or record the choice in Decisions
-- [ ] P3 seller-requests.service.ts:202 — reads `auditEntry` directly to dedupe reports — fix: an « already recorded? » helper in `audit/public`, or record the exception in Decisions
-- [ ] P3 request-writes.spec.ts — boundary guard misses `requestVisit`/`RequestVisit` — fix: add it
-- [ ] P3 seller layout — « Demandes · N » stays stale after soft navigation — fix: `router.refresh()` after the page marks the visit, or say why not
-- [ ] P3 « Signaler » forgets its reported state after reload, no confirmation — fix: return `reported` per request in the list, or record as accepted cosmetic
-- [ ] P3 web test « put on sale prefills the form » — never asserts the price value nor `prefillOf` drops bad condition/price — fix: assert them
+- [x] P2 apps/api/src/listings/seller-listings.service.ts:124-142 + listing-photos.ts:65-66 + my-listings.service.ts setPhotos — the table-of-contents photo becomes `Listing.photoUrl` when no other own photo exists (kept edition cover + TOC only, or an edit that removes the last ordinary photo) — fix: compute the main photo from the non-TOC photos only, on publish and edit; e2e « kept cover + TOC only → photoUrl null, card shows the cover »
+- [x] P2 apps/web/messages/{fr,en}.json sellerRequests.availabilities — the select labels drift from spec/board (« En rayon, tout de suite » / « Sur commande, sous 7 jours » / « Sur commande, sous 15 jours ») and from `request-rules.ts` ANSWER_WORDS — fix: separate form labels (board wording) and short reader-line words, aligned with ANSWER_WORDS, fr and en
+- [~] P2 criterion 7 — boards at 390 and 1440 px unproven (curl only) — fix: `cdt` pass at both widths (seller page, inline form, tabs ScrollArea, green dot, TOC upload, reader « Mes demandes » line) recorded in Result; if Chrome stays unreachable, say so in Result and keep the line « owed » — one more `cdt` try on 14/12 timed out (Chrome on 9222 unreachable from WSL): the browser pass stays owed, written in Result and in the run note « Au retour »
+- [x] P3 seller-requests.controller.ts report — « Signaler » uses the answer budget (`perUserRequestAnswer`) — fix: own limit, or record the choice in Decisions
+- [x] P3 seller-requests.service.ts:202 — reads `auditEntry` directly to dedupe reports — fix: an « already recorded? » helper in `audit/public`, or record the exception in Decisions
+- [x] P3 request-writes.spec.ts — boundary guard misses `requestVisit`/`RequestVisit` — fix: add it
+- [x] P3 seller layout — « Demandes · N » stays stale after soft navigation — fix: `router.refresh()` after the page marks the visit, or say why not
+- [x] P3 « Signaler » forgets its reported state after reload, no confirmation — fix: return `reported` per request in the list, or record as accepted cosmetic
+- [x] P3 web test « put on sale prefills the form » — never asserts the price value nor `prefillOf` drops bad condition/price — fix: assert them

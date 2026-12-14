@@ -189,7 +189,7 @@ export class MyListingsService {
           await tx.listingPhoto.updateMany({ where: { listingId: id, isMain: true }, data: { isMain: false } });
           if (main !== null) await tx.listingPhoto.update({ where: { uploadId: main }, data: { isMain: true } });
         }
-        data.photoUrl = mainPhotoUrl(current.photos, main);
+        data.photoUrl = mainPhotoUrl(current.photos, main, current.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS)?.uploadId ?? null);
       }
       if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
       // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
@@ -392,7 +392,7 @@ export class MyListingsService {
         })),
       });
     const photos = uploadIds.map((uploadId) => ({ uploadId, url: urls.get(uploadId)! }));
-    return { mainUrl: mainPhotoUrl(photos, main), discarded: await this.discard(tx, removed) };
+    return { mainUrl: mainPhotoUrl(photos, main, toc), discarded: await this.discard(tx, removed) };
   }
 
   /** Marks the uploads `uploadIds` DISCARDED (a listing can no longer take them); answers their public ids, to destroy once committed. */

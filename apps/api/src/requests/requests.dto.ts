@@ -268,6 +268,7 @@ export class SellerRequestDto {
   suggestedPriceXaf: number | null;
   @ApiProperty({ type: SellerRequestBookDto, nullable: true }) book: SellerRequestBookDto | null;
   @ApiProperty({ description: 'Whether the caller’s shop answered it already' }) answeredByMe: boolean;
+  @ApiProperty({ description: 'Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée »' }) reportedByMe: boolean;
   @ApiProperty({ type: Number, nullable: true, description: 'The price of the caller’s answer, in XAF; null before it answered' }) myPriceXaf: number | null;
   @ApiProperty({ type: MySellerAnswerDto, nullable: true }) myAnswer: MySellerAnswerDto | null;
 }

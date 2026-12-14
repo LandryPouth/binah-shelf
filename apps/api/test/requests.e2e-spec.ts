@@ -84,6 +84,7 @@ describe('/v1/requests and /v1/seller/requests (story 11-01): ask, answer, see t
       suggestedPriceXaf: null,
       book: null,
       answeredByMe: false,
+      reportedByMe: false,
       myPriceXaf: null,
       myAnswer: null,
     });

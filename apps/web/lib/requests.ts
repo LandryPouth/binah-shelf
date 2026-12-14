@@ -117,3 +117,28 @@ export function putOnSaleHref(
   if (answer.condition) query.set("condition", answer.condition);
   return `${routes.sellerBookNew}?${query.toString()}`;
 }
+
+/** The conditions « Mettre en vente » may carry (story 11-05). */
+const CONDITIONS: readonly BookCondition[] = ["NEW", "LIKE_NEW", "VERY_GOOD", "GOOD", "ACCEPTABLE"];
+
+/**
+ * « Mettre en vente » of a request (story 11-05): `?title=&author=&price=&condition=` prefill the
+ * form, each value only when it is one the form takes; nothing else is read. The photo stays required.
+ */
+export function putOnSalePrefill(params: Record<string, string | string[] | undefined>) {
+  const one = (key: string) => {
+    const value = params[key];
+    return typeof value === "string" ? value.trim().slice(0, 200) : "";
+  };
+  const title = one("title");
+  if (!title) return undefined;
+  const condition = one("condition");
+  const price = one("price");
+  return {
+    book: { title, author: one("author") },
+    copy: {
+      ...((CONDITIONS as readonly string[]).includes(condition) && { condition: condition as BookCondition }),
+      ...(/^\d{1,6}$/.test(price) && { price }),
+    },
+  };
+}

@@ -2,6 +2,7 @@
 
 import { type AnswerAvailability, type BookCard, type BookCondition, createApiClient, type SellerRequest, type SellerRequestCounts } from "@binah/openapi-client";
 import { REQUEST_RULES, suggestQueryText } from "@binah/shared";
+import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button, buttonVariants } from "@binah/ui/components/button";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@binah/ui/components/input-group";
 import { Label } from "@binah/ui/components/label";
@@ -110,7 +111,9 @@ function RequestRow({ request, send, report }: { request: SellerRequest; send: t
   const [sending, setSending] = useState(false);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const [answeredElsewhere, setAnsweredElsewhere] = useState(false);
-  const [reported, setReported] = useState(false);
+  // Reported already (story 11-05 review): the list says so, the button stays « Signalée » after a reload.
+  const [reported, setReported] = useState(request.reportedByMe);
+  const [confirmingReport, setConfirmingReport] = useState(false);
   const firstField = useRef<HTMLButtonElement>(null);
   const books = useBookChoices(request.title, open && request.book === null);
   // « Je l'ai » opens the form: the focus goes to its first field, as the tap asked for it.
@@ -211,10 +214,19 @@ function RequestRow({ request, send, report }: { request: SellerRequest; send: t
             variant="ghost"
             disabled={reported}
             className={cn("h-11 px-3 text-[13px] text-muted", focusRing)}
-            onClick={() => void signal()}
+            onClick={() => setConfirmingReport(true)}
           >
             {reported ? t("reportDone") : t("report")}
           </Button>
+          <AlertOverlay
+            open={confirmingReport}
+            onOpenChange={setConfirmingReport}
+            title={t("reportConfirm.title", { title: request.title })}
+            description={t("reportConfirm.description")}
+            cancelLabel={t("cancel")}
+            confirmLabel={t("report")}
+            onConfirm={() => void signal()}
+          />
         </div>
       </div>
       {open && !done ? (
@@ -273,7 +285,7 @@ function RequestRow({ request, send, report }: { request: SellerRequest; send: t
               <SelectContent>
                 {AVAILABILITIES.map((option) => (
                   <SelectItem key={option} value={option}>
-                    {t(`availabilities.${option}`)}
+                    {t(`availabilityOptions.${option}`)}
                   </SelectItem>
                 ))}
               </SelectContent>

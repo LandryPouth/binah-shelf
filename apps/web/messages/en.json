@@ -2816,10 +2816,15 @@
     "anyBudget": "Any budget",
     "condition": "Condition of your copy",
     "availability": "Available",
+    "availabilityOptions": {
+      "IN_SHOP": "In the shop, right away",
+      "ORDER_7_DAYS": "On order, within 7 days",
+      "ORDER_15_DAYS": "On order, within 15 days"
+    },
     "availabilities": {
       "IN_SHOP": "In the shop",
-      "ORDER_7_DAYS": "To order · 7 days",
-      "ORDER_15_DAYS": "To order · 15 days"
+      "ORDER_7_DAYS": "On order, within 7 days",
+      "ORDER_15_DAYS": "On order, within 15 days"
     },
     "sendTo": "Send to {count, plural, one {the reader} other {the # readers}}",
     "formLabel": "Answer « {title} »",
@@ -2827,6 +2832,10 @@
     "bookChoice": "{title} · {author}",
     "putOnSale": "Put on sale",
     "report": "Report",
+    "reportConfirm": {
+      "title": "Report “{title}”?",
+      "description": "The team reads it in its journal. The request stays visible unless the team removes it."
+    },
     "reportDone": "Reported",
     "reported": "Thank you: the request is reported to the team."
   },

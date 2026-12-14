@@ -5,6 +5,7 @@ import { SellerNav } from "@binah/ui/components/seller-nav";
 import { TabBar } from "@binah/ui/components/tab-bar";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { activeSellerTab, currentPathOf, routes } from "@/lib/navigation";
 
 const SECTIONS = [
@@ -24,9 +25,22 @@ const SECTIONS = [
  */
 type NavProps = { parcels?: number; requests?: number };
 
-export function SellerTopNav({ parcels = 0, requests = 0 }: NavProps) {
+/**
+ * The « Demandes » count as shown (story 11-05 review): opening « Demandes » is the visit, so the
+ * count is 0 there, and stays 0 after the shop leaves it until the layout reads a new one (a soft
+ * navigation does not render the layout again, so its count is the one from before the visit).
+ */
+function useRequestsShown(requests: number, pathname: string): number {
+  const onPage = activeSellerTab(pathname) === "requests";
+  const [seen, setSeen] = useState<number | null>(null);
+  if (onPage && seen !== requests) setSeen(requests);
+  return onPage || seen === requests ? 0 : requests;
+}
+
+export function SellerTopNav({ parcels = 0, requests: read = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
+  const requests = useRequestsShown(read, pathname);
   return (
     <SellerNav
       linkAs={Link}
@@ -50,9 +64,10 @@ export function SellerTopNav({ parcels = 0, requests = 0 }: NavProps) {
   );
 }
 
-export function SellerTabBar({ parcels = 0, requests = 0 }: NavProps) {
+export function SellerTabBar({ parcels = 0, requests: read = 0 }: NavProps) {
   const t = useTranslations("sellerNav");
   const pathname = usePathname();
+  const requests = useRequestsShown(read, pathname);
   return (
     <TabBar
       linkAs={Link}

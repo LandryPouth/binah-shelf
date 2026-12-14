@@ -99,6 +99,7 @@ export class SellerRequestsService {
     const shelved = new Set(
       ids.length ? (await this.prisma.bookRequest.findMany({ where: { id: { in: ids }, book: everListedBy(shop.id) }, select: { id: true } })).map((row) => row.id) : [],
     );
+    const reported = await this.audit.recordedBy(ownerId, REQUEST_REPORTED, 'BookRequest', ids);
     const bookIds = [...new Set(rows.flatMap((row) => (row.book ? [row.book.id] : [])))];
     const offerPrices = new Map(
       await Promise.all(bookIds.map(async (bookId) => [bookId, (await inStockOffersOf(this.prisma, bookId)).map((offer) => offer.priceXaf)] as const)),
@@ -122,6 +123,7 @@ export class SellerRequestsService {
         suggestedPriceXaf: suggestedPrice(row.book ? (offerPrices.get(row.book.id) ?? []) : [], row.budgetXaf),
         book: book && { slug: book.slug, title: book.title, author: book.author },
         answeredByMe: mine !== null,
+        reportedByMe: reported.has(row.id),
         myPriceXaf: mine?.priceXaf ?? null,
         myAnswer: mine && { priceXaf: mine.priceXaf, condition: mine.condition, availability: mine.availability, answeredAt: mine.createdAt.toISOString() },
       };
@@ -199,9 +201,8 @@ export class SellerRequestsService {
       const shop = await ownApprovedShop(tx, ownerId, { lock: 'update' });
       const request = await tx.bookRequest.findFirst({ where: { id: requestId, ...visibleTo(shop.city, now) }, select: { title: true } });
       if (!request) throw requestNotFound();
-      const already = await tx.auditEntry.count({ where: { action: REQUEST_REPORTED, subjectType: 'BookRequest', subjectId: requestId, actorId: ownerId } });
-      if (already > 0) return;
-      await this.audit.record(tx, {
+      // The shop's lock (`ownApprovedShop`, `update`) serializes two taps: one line.
+      await this.audit.recordOnce(tx, {
         actorId: ownerId,
         action: REQUEST_REPORTED,
         subjectType: 'BookRequest',
