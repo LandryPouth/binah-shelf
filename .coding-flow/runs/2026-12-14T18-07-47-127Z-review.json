@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T18:07:47.127Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-07-connected-home",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:07:43.490Z",
+    "git": {
+      "commit": "905c00a7d5e797310861a001e26e0b51073867cd",
+      "shortCommit": "905c00a",
+      "branch": "story-11-07-connected-home",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "83d396300ab73f07ff8c13f5222d44c3971b2836"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
