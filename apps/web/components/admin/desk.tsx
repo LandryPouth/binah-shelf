@@ -57,6 +57,17 @@ export function Desk({
   const open = shops.find((shop) => shop.id === openId) ?? null;
   const listed = rows(shops, filter === "all" ? callbacks : []);
 
+  // `?shop=` naming a shop the queue does not hold (decided meanwhile, or past the queue's cap): said, and
+  // the address drops it, rather than a link that opens nothing (review 1, P3).
+  const missing = linked !== null && !shops.some((shop) => shop.id === linked) ? linked : null;
+  const told = useRef<string | null>(null);
+  useEffect(() => {
+    if (missing === null || told.current === missing) return;
+    told.current = missing;
+    toast.info(t("linkedGone"));
+    router.replace(filter === "all" ? pathname : `${pathname}?kind=${filter}`, { scroll: false });
+  }, [missing, filter, pathname, router, t]);
+
   // The detail is gone (closed or decided): focus goes where `focusNext` says, never to <body>.
   useEffect(() => {
     if (openId !== null || !focusNext.current) return;

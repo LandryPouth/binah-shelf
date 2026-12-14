@@ -117,7 +117,8 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
     await line({ actorId: seller.id, action: 'SHOP_PROFILE_CHANGED', subjectId: shopId, before: { tagline: 'Avant' }, after: { tagline: 'Après' }, createdAt: new Date(base + 2000) });
 
     const res = await journal(admin).expect(200);
-    const top = (res.body.items as Line[]).slice(0, 3);
+    // Only this test's lines: one an interrupted earlier run left in 2099 would tie or interleave (review 1, P3).
+    const top = (res.body.items as Line[]).filter((l) => l.subject.id === shopId || l.subject.id === userSubject).slice(0, 3);
     expect(top.map((l) => l.action)).toEqual(['SHOP_PROFILE_CHANGED', 'PHONE_CALLBACK_DONE', 'SHOP_APPROVED']);
     expect(top.map((l) => l.actor)).toEqual([
       { type: 'account', name: 'Joël T.' },
@@ -136,21 +137,26 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
     const admin = await account('pages', 'ADMIN');
     const shop = subject();
     const start = Date.UTC(2098, 0, 1);
-    // 60 lines, two of them at the very same instant: ties go by id.
+    // 60 lines; i = 9, 10 and 11 at the very same instant, astride the page's end (ranks 49 to 51, newest
+    // first): page 1 stops inside the tie, so page 2 rests on the id tie-break (review 1, P2).
+    const at = (i: number) => (i >= 9 && i <= 11 ? 10 : i);
     for (let i = 0; i < 60; i += 1)
-      await line({ actorId: admin.id, action: 'SHOP_PROFILE_CHANGED', subjectId: shop, after: { tagline: `t${i}` }, createdAt: new Date(start + Math.min(i, 58) * 1000) });
+      await line({ actorId: admin.id, action: 'SHOP_PROFILE_CHANGED', subjectId: shop, after: { tagline: `t${i}` }, createdAt: new Date(start + at(i) * 1000) });
 
     const first = await journal(admin, { subject: shop }).expect(200);
     expect(first.body.items).toHaveLength(50);
     expect(typeof first.body.nextCursor).toBe('string');
+    const tied = Date.parse(new Date(start + 10_000).toISOString());
+    expect((first.body.items as Line[]).filter((l) => Date.parse(l.createdAt) === tied)).toHaveLength(2);
     // A line written between the two pages (the newest) is not on page 2.
     await line({ actorId: admin.id, action: 'SHOP_PROFILE_CHANGED', subjectId: shop, after: { tagline: 'late' }, createdAt: new Date(start + 99_000) });
-    const second = await journal(admin, { subject: shop, cursor: first.body.nextCursor as string }).expect(200);
-    expect(second.body.items).toHaveLength(10);
-    expect(second.body.nextCursor).toBeNull();
-    const ids = [...(first.body.items as Line[]), ...(second.body.items as Line[])].map((l) => l.id);
+    const next = await journal(admin, { subject: shop, cursor: first.body.nextCursor as string }).expect(200);
+    expect(next.body.items).toHaveLength(10);
+    expect((next.body.items as Line[]).filter((l) => Date.parse(l.createdAt) === tied)).toHaveLength(1);
+    expect(next.body.nextCursor).toBeNull();
+    const ids = [...(first.body.items as Line[]), ...(next.body.items as Line[])].map((l) => l.id);
     expect(new Set(ids).size).toBe(60);
-    const times = [...(first.body.items as Line[]), ...(second.body.items as Line[])].map((l) => Date.parse(l.createdAt));
+    const times = [...(first.body.items as Line[]), ...(next.body.items as Line[])].map((l) => Date.parse(l.createdAt));
     expect(times).toEqual([...times].sort((a, b) => b - a));
 
     await journal(admin, { subject: shop, cursor: 'not-a-cursor' }).expect(400);

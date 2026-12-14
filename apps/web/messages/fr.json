@@ -1173,7 +1173,8 @@
       "closed": "Ce rappel est déjà traité.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "L’action n’a pas abouti. Réessayez."
-    }
+    },
+    "linkedGone": "Cette demande n’est plus dans la file : elle a été tranchée, ou elle attend plus loin dans la liste."
   },
   "stores": {
     "label": "Librairie",

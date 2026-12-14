@@ -5,6 +5,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
 
 /**
@@ -18,6 +19,12 @@ import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
  */
 export function AdminNavLinks({ label, items, variant = "inline" }: { label: string; items: readonly AdminNavItem[]; variant?: "inline" | "strip" }) {
   const current = currentAdminTab(items, usePathname(), useSearchParams().get("kind"));
+  const currentLink = useRef<HTMLAnchorElement | null>(null);
+  // On the strip, the current tab is brought into view when it changes, never on a mere re-render (a
+  // swipe stays where the reader left it): « Journal », the last, sits past a phone's edge (story 10-02).
+  useEffect(() => {
+    if (variant === "strip") currentLink.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [current, variant]);
   const links = items.map((item) => {
     const on = item.key === current;
     return (
@@ -25,8 +32,7 @@ export function AdminNavLinks({ label, items, variant = "inline" }: { label: str
         key={item.key}
         href={item.href}
         aria-current={on ? "page" : undefined}
-        // On the strip, the current tab is brought into view: « Journal », the last, sits past a phone's edge (story 10-02).
-        ref={on && variant === "strip" ? (link: HTMLAnchorElement | null) => link?.scrollIntoView?.({ block: "nearest", inline: "nearest" }) : undefined}
+        ref={on ? currentLink : undefined}
         className={cn(
           "inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] text-ink-2 no-underline hover:text-ink",
           variant === "strip" && "shrink-0 whitespace-nowrap",

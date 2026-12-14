@@ -87,9 +87,16 @@ describe("the guichet's « Journal » tab (story 10-02)", () => {
     const scrolled = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrolled;
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
-    renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
+    const view = renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
     expect(scrolled).toHaveBeenCalledTimes(1);
     expect(scrolled.mock.contexts[0]).toHaveTextContent("Journal");
+    // A re-render (an unread count arriving) leaves a swiped strip where it is (review 1, P3).
+    view.rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, 3)} />
+      </NextIntlClientProvider>,
+    );
+    expect(scrolled).toHaveBeenCalledTimes(1);
     Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   });
 });

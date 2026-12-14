@@ -34,6 +34,7 @@ Validation focus: admin only; stable pagination; no unmasked phone number.
 - **Internal fields hidden**: `requestId`, `sourceId` and `publicId` in `before`/`after` are plumbing, never shown as changes; any E.164 number inside a value is masked server-side (`maskPhone` through `phone-verification/public`), not by the screen.
 - **`firstNameAndInitial` moved to `apps/api/src/common`**: ideas (10-01) and the journal name authors the same way; `ideas.service.ts` re-exports it. Epic 07's seller-orders copy is left alone (another bounded context).
 - **The chip style moved next to the row style** (`desk-row.tsx`) so the queue and the journal share one chip.
+- No `(createdAt, id)` index on `AuditEntry` for « Tout » (review 1, P3): at the MVP's volume (hundreds of lines) the sort is instant; add it when the journal passes ~100 000 lines.
 
 ## Test Plan
 
@@ -72,11 +73,21 @@ Revert the merge. No data change.
 
 ### Round 1 — PASS (security / data) — 0 P1
 
-- [ ] P2 `apps/web/messages/{fr,en}.json` `journal.fields`/`journal.values`, `components/admin/journal/journal-list.tsx` — raw fields and values in « Ce qui a changé »: `ownerRole READER → SELLER` on every `SHOP_APPROVED` (`shops/shop-review.service.ts:375`), `city`, `activityType`, `specialities` as raw JSON, `appliedBy`, `status` FOUND/NONE of `EDITION_COVER_REMOVED` — fix: labels for them, `specialities` item by item, `appliedBy` internal or labelled; a test sweeping the known writers' fields and enum values.
-- [ ] P2 `apps/api/test/journal.e2e-spec.ts` « keyset pages never repeat a line » — the equal-`createdAt` lines are not at the page boundary; the `id` tie-break (`audit/audit.service.ts:87`) is untested — fix: same time for i = 9, 10, 11.
-- [ ] P3 historical codes `REFERENCE_*` (04-05) and `SHOP_PROFILE_CHANGE_REFUSED` (03-07) show raw — fix: `journal.actions.*` messages and a tested constant of historical codes.
-- [ ] P3 `apps/web/__tests__/text-checks.ts:295` does not see `action: decision.action` (`shop-review.service.ts:319`) — fix: fail on an unresolvable `action:` expression, or say it in the test's comment.
-- [ ] P3 `desk.tsx` — a PENDING shop beyond the queue cap gives a link that opens nothing — fix: open the detail from `?shop=` even outside the loaded queue (fetch it), or no link.
-- [ ] P3 `components/admin/admin-nav-links.tsx` — inline ref calls `scrollIntoView` on every render, snapping the bar back after a swipe — fix: `useEffect` on `[on]`.
-- [ ] P3 `journal.e2e-spec.ts` test 1 assumes no 2099 lines exist (an interrupted run leaves some) — fix: filter by `subject` or clean 2097–2099 prefixed lines first.
-- [ ] P3 verify predates `96e237f1`/`f3c479da`; no `(createdAt, id)` index — fix: closing verify; index noted in Decisions as not needed at MVP volume (or added).
+- [x] P2 `apps/web/messages/{fr,en}.json` `journal.fields`/`journal.values`, `components/admin/journal/journal-list.tsx` — raw fields and values in « Ce qui a changé »: `ownerRole READER → SELLER` on every `SHOP_APPROVED` (`shops/shop-review.service.ts:375`), `city`, `activityType`, `specialities` as raw JSON, `appliedBy`, `status` FOUND/NONE of `EDITION_COVER_REMOVED` — fix: labels for them, `specialities` item by item, `appliedBy` internal or labelled; a test sweeping the known writers' fields and enum values.
+- [x] P2 `apps/api/test/journal.e2e-spec.ts` « keyset pages never repeat a line » — the equal-`createdAt` lines are not at the page boundary; the `id` tie-break (`audit/audit.service.ts:87`) is untested — fix: same time for i = 9, 10, 11.
+- [x] P3 historical codes `REFERENCE_*` (04-05) and `SHOP_PROFILE_CHANGE_REFUSED` (03-07) show raw — fix: `journal.actions.*` messages and a tested constant of historical codes.
+- [x] P3 `apps/web/__tests__/text-checks.ts:295` does not see `action: decision.action` (`shop-review.service.ts:319`) — fix: fail on an unresolvable `action:` expression, or say it in the test's comment.
+- [x] P3 `desk.tsx` — a PENDING shop beyond the queue cap gives a link that opens nothing — fix: open the detail from `?shop=` even outside the loaded queue (fetch it), or no link.
+- [x] P3 `components/admin/admin-nav-links.tsx` — inline ref calls `scrollIntoView` on every render, snapping the bar back after a swipe — fix: `useEffect` on `[on]`.
+- [x] P3 `journal.e2e-spec.ts` test 1 assumes no 2099 lines exist (an interrupted run leaves some) — fix: filter by `subject` or clean 2097–2099 prefixed lines first.
+- [x] P3 verify predates `96e237f1`/`f3c479da`; no `(createdAt, id)` index — fix: closing verify; index noted in Decisions as not needed at MVP volume (or added).
+
+Fixed (round 1, no new review: no P1):
+- P2-1: `journal.fields` and `journal.values` name `ownerRole`, `city`, `activityType`, `specialities` (item by item, `valueLabel` reads a JSON array), a refused change's `fields`, cover `FOUND`/`NONE`, the 04-05 reference fields; `appliedBy` is internal in the presenter. `audit-actions.test.ts` sweeps the writers' fields and the schema's enum values (read from `schema.prisma`) in both catalogues.
+- P2-2: i = 9, 10, 11 share one instant at the page's end (2 on page 1, 1 on page 2); removing the `id` tie-break makes the test fail (checked by hand).
+- P3-1: `HISTORICAL_AUDIT_ACTIONS` in `packages/shared/src/audit.ts` (REFERENCE_*, SHOP_PROFILE_CHANGE_REFUSED), named in both languages, no kind, written by no code (tested).
+- P3-2: `unresolvedAuditActions` lists every `action:` the scan cannot read; the test accepts only `shops/shop-review.service.ts: decision.action` (its literals are in the same file) and fails naming any other.
+- P3-3: `?shop=` naming a shop the loaded queue does not hold says so (toast) and drops `?shop=`.
+- P3-4: the strip's scroll runs in a `useEffect` on the current tab, not an inline ref; a re-render no longer scrolls (tested).
+- P3-5: test 1 keeps only its own subjects' lines.
+- P3-6: the closing verify covers HEAD; the `(createdAt, id)` index is left out on purpose (Decisions).

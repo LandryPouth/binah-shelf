@@ -2175,7 +2175,8 @@
       "closed": "This call back has already been handled.",
       "signedOut": "Your session has expired: please sign in again.",
       "failed": "The action did not go through. Please try again."
-    }
+    },
+    "linkedGone": "This application is no longer in the queue: it was decided, or it waits further down the list."
   },
   "onboarding": {
     "title": "Open my bookshop",

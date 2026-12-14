@@ -324,11 +324,13 @@ describe("/admin: the guichet (story 03-04)", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false }));
   });
 
-  it("?shop= naming a shop no longer waiting opens nothing (story 10-02)", async () => {
+  it("?shop= naming a shop the queue does not hold opens nothing, says so and drops ?shop= (story 10-02, review 1)", async () => {
     queue([BAOBAB]);
-    url.params = new URLSearchParams("shop=gone");
+    url.params = new URLSearchParams("kind=shops&shop=gone");
     await desk();
     expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Cette demande n’est plus dans la file : elle a été tranchée, ou elle attend plus loin dans la liste."));
+    expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false });
   });
 
   it("a tick is sent and shown with who ticked it", async () => {
