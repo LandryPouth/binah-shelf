@@ -5,7 +5,7 @@
 -- a later `prisma migrate deploy` applies it again.
 -- Lossy, and said so: answers keep their price but lose their condition, availability and book;
 -- a request an answer linked stays linked (11-04's column); a table-of-contents photo becomes an
--- ordinary photo of its copy, or of its draft (it stays among its pictures); the shops' last visit of « Demandes » is dropped.
+-- ordinary photo of its copy (it stays among its pictures); the shops' last visit of « Demandes » is dropped.
 
 ALTER TABLE "RequestAnswer" DROP CONSTRAINT "RequestAnswer_offer_both";
 ALTER TABLE "RequestAnswer" DROP CONSTRAINT "RequestAnswer_bookId_fkey";
@@ -13,7 +13,6 @@ DROP INDEX "RequestAnswer_bookId_idx";
 ALTER TABLE "RequestAnswer" DROP COLUMN "availability", DROP COLUMN "bookId", DROP COLUMN "condition";
 DROP INDEX "ListingPhoto_one_table_of_contents";
 ALTER TABLE "ListingPhoto" DROP COLUMN "kind";
-ALTER TABLE "ListingDraft" DROP COLUMN "tableOfContentsUploadId";
 DROP TABLE "RequestVisit";
 DROP TYPE "AnswerAvailability";
 DROP TYPE "ListingPhotoKind";

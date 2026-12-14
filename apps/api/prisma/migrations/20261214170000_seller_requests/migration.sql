@@ -17,10 +17,6 @@ END $$;
 
 ALTER TABLE "ListingPhoto" ADD COLUMN IF NOT EXISTS "kind" "ListingPhotoKind" NOT NULL DEFAULT 'PHOTO';
 
--- The studio's draft (15-06) holds its table of contents among its photos (so the photo cleanup
--- keeps it) and names it here.
-ALTER TABLE "ListingDraft" ADD COLUMN IF NOT EXISTS "tableOfContentsUploadId" UUID;
-
 ALTER TABLE "RequestAnswer" ADD COLUMN IF NOT EXISTS "availability" "AnswerAvailability",
 ADD COLUMN IF NOT EXISTS "bookId" UUID,
 ADD COLUMN IF NOT EXISTS "condition" "BookCondition";

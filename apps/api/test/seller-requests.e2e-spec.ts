@@ -313,9 +313,51 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       const edit = (body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${change.id}`).set('Cookie', cookie).send({ revision: change.revision, ...body });
       const added = await edit({ tableOfContentsUploadId: other.id }).expect(400);
       expect(added.body.error).toMatchObject({ details: [{ field: 'tableOfContentsUploadId', rules: ['newCopyOnly'] }] });
+      // The copy's own table of contents never moves among a change's photos (it would count as the required one).
+      const moved = await edit({ tableOfContentsUploadId: null, photoUploadIds: [photo.id, toc.id] }).expect(400);
+      expect(moved.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'tableOfContentsUploadId', rules: ['notAmongPhotos'] }] });
       expect((await edit({ tableOfContentsUploadId: null }).expect(200)).body.tableOfContents).toBeNull();
       await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', cookie).expect(200);
       expect((await prisma.listingPhoto.findMany({ where: { listingId: published.id } })).map((p) => p.uploadId)).toEqual([photo.id]);
+    });
+
+    it('studio table of contents: another shop’s or another draft’s upload refused', async () => {
+      const page = await world.sellerShop('page-toc-own', 'Page 237', 'YAOUNDE');
+      const elsewhere = await world.sellerShop('elsewhere-toc', 'Ailleurs', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const open = async () => (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string };
+      const save = (id: string, body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${id}`).set('Cookie', cookie).send({ revision: 1, ...body });
+      const first = await open();
+      const held = await readyUpload(page.shop.id);
+      await save(first.id, { tableOfContentsUploadId: held.id }).expect(200);
+      // The first draft is touched, so « Ajouter un livre » opens a second one.
+      const second = await open();
+      expect(second.id).not.toBe(first.id);
+
+      const theirs = await readyUpload(elsewhere.shop.id);
+      expect((await save(second.id, { tableOfContentsUploadId: theirs.id }).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+      expect((await save(second.id, { tableOfContentsUploadId: held.id }).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+    });
+
+    it('a thrown-away table of contents neither counts nor blocks publishing', async () => {
+      const page = await world.sellerShop('page-toc-gone', 'Page 237', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const photo = await readyUpload(page.shop.id);
+      const toc = await readyUpload(page.shop.id);
+      const draft = (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string };
+      await http()
+        .patch(`/v1/seller/drafts/${draft.id}`)
+        .set('Cookie', cookie)
+        .send({ revision: 1, book: typed, copy: { condition: 'GOOD', priceXaf: 2500 }, photoUploadIds: [photo.id], tableOfContentsUploadId: toc.id })
+        .expect(200);
+      // The studio discarded it, and the seller left before the save that drops it landed.
+      await prisma.photoUpload.update({ where: { id: toc.id }, data: { status: 'DISCARDED', discardedAt: new Date() } });
+
+      const read = (await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', cookie).expect(200)).body;
+      expect(read.tableOfContents).toBeNull();
+      expect(read.missing).toEqual([]);
+      const published = (await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', cookie).expect(200)).body as { id: string };
+      expect((await prisma.listingPhoto.findMany({ where: { listingId: published.id } })).map((p) => [p.uploadId, p.kind])).toEqual([[photo.id, 'PHOTO']]);
     });
   });
 });

@@ -201,7 +201,9 @@ export class DraftsService {
       const photos = await this.photosOf(tx, rows.flatMap((row) => row.photoUploadIds));
       const items: DraftSummaryDto[] = [];
       for (const row of rows) {
-        const content = contentOf(row);
+        const stored = contentOf(row);
+        // As `liveContent`: a table of contents no longer READY is left out (`photos` holds only READY uploads).
+        const content = stored.tableOfContentsUploadId && !photos.has(stored.tableOfContentsUploadId) ? { ...stored, tableOfContentsUploadId: null } : stored;
         const main = content.mainUploadId ?? content.photoUploadIds.find((uploadId) => photos.has(uploadId));
         items.push({
           id: row.id,
@@ -222,12 +224,16 @@ export class DraftsService {
       const shop = await ownUnsuspendedShop(tx, user.id);
       const row = await this.lock(tx, shop.id, id);
       if (row.revision !== dto.revision) throw draftChanged(await this.toDto(tx, row));
-      const content = contentOf(row);
+      const content = await this.liveContent(tx, row);
       const photos = dto.photoUploadIds ?? content.photoUploadIds;
       // Story 11-05: the table of contents, held last among the draft's uploads.
       const toc = dto.tableOfContentsUploadId === undefined ? content.tableOfContentsUploadId : dto.tableOfContentsUploadId;
       if (toc && photos.includes(toc)) throw tableOfContentsRefused('notAmongPhotos');
       if (toc && row.listingId !== null && toc !== content.tableOfContentsUploadId) throw tableOfContentsRefused('newCopyOnly');
+      // A change keeps the copy's own table of contents apart: never among its photos, where it would count as the required one.
+      if (row.listingId !== null && dto.photoUploadIds !== undefined && (await this.ownTableOfContentsAmong(tx, row.listingId, photos))) {
+        throw tableOfContentsRefused('notAmongPhotos');
+      }
       const photoUploadIds = toc ? [...photos, toc] : photos;
       if (dto.photoUploadIds !== undefined || dto.tableOfContentsUploadId !== undefined) await this.checkNewPhotos(tx, shop.id, row, photoUploadIds);
       // The main photo stays while its photo does; a new choice must be one of them (15-02).
@@ -266,7 +272,7 @@ export class DraftsService {
         discarded = [];
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
-        const content = contentOf(row);
+        const content = await this.liveContent(tx, row);
         const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
@@ -387,6 +393,24 @@ export class DraftsService {
   }
 
   /** The URLs of the ready uploads among `uploadIds`. */
+  /**
+   * The draft as it stands: a table of contents whose upload is no longer READY (thrown away before the
+   * save that dropped it landed) is left out, so it neither counts nor blocks publishing unseen.
+   */
+  private async liveContent(tx: Tx, row: DraftRow): Promise<DraftContent> {
+    const content = contentOf(row);
+    const toc = content.tableOfContentsUploadId;
+    if (!toc) return content;
+    const ready = await tx.photoUpload.count({ where: { id: toc, status: 'READY' } });
+    return ready ? content : { ...content, tableOfContentsUploadId: null };
+  }
+
+  /** Whether the copy's own table of contents is among `uploadIds`. */
+  private async ownTableOfContentsAmong(tx: Tx, listingId: string, uploadIds: string[]): Promise<boolean> {
+    if (uploadIds.length === 0) return false;
+    return (await tx.listingPhoto.count({ where: { listingId, kind: TABLE_OF_CONTENTS, uploadId: { in: uploadIds } } })) > 0;
+  }
+
   private async photosOf(tx: Tx, uploadIds: string[]): Promise<Map<string, string>> {
     if (uploadIds.length === 0) return new Map();
     const rows = await tx.photoUpload.findMany({ where: { id: { in: uploadIds }, status: 'READY' }, select: { id: true, publicId: true, version: true } });
@@ -402,7 +426,7 @@ export class DraftsService {
   }
 
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
-    const content = contentOf(row);
+    const content = await this.liveContent(tx, row);
     const errors = errorsOf(row, content);
     const toc = content.tableOfContentsUploadId;
     const urls = await this.photosOf(tx, [...content.photoUploadIds, ...(toc ? [toc] : [])]);
