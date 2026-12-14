@@ -28,10 +28,10 @@
 2. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criteria 1, 2: … the cover found is held, nothing uploaded, then FOUND with a previewUrl
 3. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 3: the held image to a seller only, with its type and Cache-Control: private; 401, 403, 404, 400
 4. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criteria 4, 11: a timeout is retried 2 minutes later, then FAILED and UNKNOWN…
-5. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 5: two sellers asking one new ISBN at once, two workers running together: one row, one call to the source
+5. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 5: two sellers asking one new ISBN at once, two workers running together: one row, one call to the source; apps/api/test/edition-covers.e2e-spec.ts::story 15-08 review round 1 (P1): a batch outliving its 2 min claim never asks the source twice for one ISBN…
 6. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 6: a FOUND candidate enters the catalogue once a copy keeping it is published (create, edit, draft publish)…
 7. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 7: published with a photo while PENDING, the cover fetched later enters the catalogue…
-8. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with…; apps/api/src/listings/listing-pictures.spec.ts::a PENDING cover counts toward the 6, never toward the 1
+8. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with; kept, whatever its state (PENDING, FAILED, NONE), it takes one of the 6 places; apps/api/src/listings/listing-pictures.spec.ts; apps/web/__tests__/listing-studio.test.tsx::story 15-08 review round 1 (P1): a copy never keeps a cover box the seller did not see
 9. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 9: a cover in the catalogue answers at once, nothing queued; REMOVED is NONE…
 10. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criterion 10: an image held 7 days with no published copy is dropped by the sweep…
 11. apps/api/test/edition-covers.e2e-spec.ts::story 15-08 criteria 4, 11: … each attempt has 60 s; apps/api/src/listings/covers/open-library-covers.spec.ts (fixed host, ISBN-13 only)
@@ -64,4 +64,9 @@ Story 15-01 assertions changed because 15-08 moves the fetch out of the request 
   - 390 px en, ISBN 9780141439518: PENDING box with « Looking for the cover… You can carry on. ». Open Library answered a network error twice (retry 2 min later, then FAILED → UNKNOWN), as criterion 4 wants.
   - Found and fixed during the check: the skeleton was invisible (same `bg-mist` as its box → `bg-line`); one poll hit a dev proxy `socket hang up`, and the hook turned that into UNKNOWN and stopped polling — a failed poll now keeps PENDING and asks again (new test), and `/cover/state` answers `Cache-Control: no-store` (e2e asserts it).
   - Console: not read (the `cdt` call timed out on the last page); the API and web logs show no error besides the proxy hang-up above. Servers stopped (`done`), tab closed.
+- Review round 1 recheck (2026-12-14, after the round 1 fixes; cdt, `binah-heavy binah-serve`, private DB `binah_s1508_dev`, real Open Library with a generic `OPEN_LIBRARY_CONTACT` passed in the environment, Cloudinary dev):
+  - 390 px fr, seller A, ISBN 9780061120084 (« To Kill a Mockingbird »): facts « D'après Open Library »; carried on to the copy step, and at Photos the held cover already showed through `/api/.../cover/preview`, box ticked, « Elle compte pour une des 6 photos. ». Condition and price filled, published: `EditionCover` FOUND (332×500, Cloudinary), candidate FOUND with its bytes dropped.
+  - 1440 px en, seller B, same ISBN: « From the Binah catalogue », the Cloudinary cover at once in Photos (« Edition cover », « Use this cover »), no source call; `/en/search?q=mockingbird` card shows that cover.
+  - Console read on both pages: no error; one Chrome issue « A form field element should have an id or name attribute » (2–3 fields of the studio, not from this story), and Next dev preload warnings.
+  - Noted, outside this story: in the 390 px emulation, cdt's click on « Publier sur ma vitrine » did not reach the button (a script click did, and published); `/en/seller/books/new` redirected seller B to `/fr/seller/studio/…`. Servers stopped (`done`), tab closed, no capture kept.
 
