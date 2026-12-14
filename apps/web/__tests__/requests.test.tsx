@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({ toast }));
 const { RequestForm } = await import("@/components/requests/request-form");
 const { MyRequests } = await import("@/components/requests/my-requests");
 const { SellerRequests } = await import("@/components/seller/requests/seller-requests");
-const { answerRequest, postRequest } = await import("@/lib/requests");
+const { postRequest, reportRequest } = await import("@/lib/requests");
 
 const NOW = new Date("2026-12-13T12:00:00.000Z");
 const REQUEST: MyRequest = {
@@ -27,7 +27,6 @@ const REQUEST: MyRequest = {
   city: "YAOUNDE",
   status: "OPEN",
   acceptedCondition: "ANY",
-  budgetXaf: null,
   school: false,
   supportCount: 0,
   found: null,
@@ -44,7 +43,6 @@ const ASKED: SellerRequest = {
   city: "YAOUNDE",
   createdAt: REQUEST.createdAt,
   readers: 1,
-  budgetXaf: null,
   acceptedCondition: "ANY",
   school: false,
   onMyShelves: false,
@@ -62,7 +60,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("ask, answer, see the answer (story 11-01)", () => {
+describe("ask, answer by a copy, see the answer (stories 11-01, 11-09)", () => {
   it("publish and see the answer", async () => {
     const send = vi.fn(async () => ({ ok: true }) as const);
     renderWithIntl(<RequestForm signedIn send={send} />);
@@ -74,14 +72,15 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     expect(toast.success).toHaveBeenCalledWith("Demande publiée. Les boutiques de Yaoundé la voient.");
     expect(screen.getByLabelText("Titre du livre")).toHaveValue("");
 
-    // Before an answer: « En recherche »; after Page 237's: « Trouvé chez Page 237 · 5 500 F ».
+    // Before an answer: « En recherche »; after Page 237's of before 11-09 (a price, no copy): « Trouvé », its price still read.
     const before = renderWithIntl(<MyRequests items={[REQUEST]} signInHref="/requests" now={NOW} />);
     expect(screen.getByText("En recherche")).toBeInTheDocument();
     before.unmount();
     renderWithIntl(
-      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z", condition: null, availability: null, overBudget: false }] }]} signInHref="/requests" now={NOW} />,
+      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z", condition: null, availability: null, copy: null }] }]} signInHref="/requests" now={NOW} />,
     );
-    expect(screen.getByText(/^Trouvé chez Page 237 · 5\s500\sF$/)).toBeInTheDocument();
+    expect(screen.getByText("Trouvé")).toBeInTheDocument();
+    expect(screen.getByText(/^Page 237 · Prix proposé · 5\s500\sF$/)).toBeInTheDocument();
     expect(screen.queryByText("En recherche")).not.toBeInTheDocument();
   });
 
@@ -120,39 +119,17 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     expect(screen.getByText("Aucune demande pour l’instant.")).toBeInTheDocument();
   });
 
-  it("the shop answers « Je l'ai » with a price, once", async () => {
-    const send = vi.fn(async () => ({ ok: true }) as const);
-    renderWithIntl(<SellerRequests items={[ASKED, { ...ASKED, id: "8f1d2c3b-0000-4000-8000-000000000002", title: "Petit Pays", answeredByMe: true }]} send={send} />);
+  it("the shop's « Je l'ai » opens the studio, once: an answered row says so with its price, after a reload too", () => {
+    renderWithIntl(<SellerRequests items={[ASKED, { ...ASKED, id: "8f1d2c3b-0000-4000-8000-000000000002", title: "Petit Pays", answeredByMe: true }]} />);
     expect(screen.getByText("Vous avez répondu")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Je l’ai" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Je l’ai" }));
-    fireEvent.change(screen.getByLabelText("Votre prix"), { target: { value: "50" } });
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer au lecteur" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Un prix entre 100\sF et 500\s000\sF\./);
-    expect(send).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Votre prix"), { target: { value: "5 500" } });
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer au lecteur" }));
-    await waitFor(() => expect(send).toHaveBeenCalledWith(ASKED.id, { priceXaf: 5500, condition: "NEW", availability: "IN_SHOP" }));
-    expect(await screen.findByText(/^Vous avez répondu · 5\s500\sF$/)).toBeInTheDocument();
-    expect(toast.success).toHaveBeenCalledWith("Réponse envoyée : le lecteur la voit dans « Mes demandes ».");
-  });
-
-  it("ALREADY_ANSWERED from the API is said in words", async () => {
-    const send = vi.fn(async () => ({ ok: false, error: "refused", failure: { code: "ALREADY_ANSWERED", status: 409 } }) as const);
-    renderWithIntl(<SellerRequests items={[ASKED]} send={send} />);
-    fireEvent.click(screen.getByRole("button", { name: "Je l’ai" }));
-    fireEvent.change(screen.getByLabelText("Votre prix"), { target: { value: "5500" } });
-    fireEvent.click(screen.getByRole("button", { name: "Envoyer au lecteur" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Votre boutique a déjà répondu à cette demande.");
-    // The row turns answered (review 11-01 round 2): no price form left open, the page reloaded for the price on record.
-    expect(screen.getByText("Vous avez répondu")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Je l’ai" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Je l’ai" })).toHaveLength(1);
+    // No price form any more (11-09): the copy published from the studio is the answer.
     expect(screen.queryByLabelText("Votre prix")).toBeNull();
-    expect(refresh).toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Je l’ai" }).getAttribute("href")).toMatch(/^\/seller\/books\/new\?request=8f1d2c3b-0000-4000-8000-000000000001&/);
   });
 
   it("after a reload, an answered row still shows its price (myPriceXaf)", () => {
-    renderWithIntl(<SellerRequests items={[{ ...ASKED, answeredByMe: true, myPriceXaf: 4200 }]} send={vi.fn()} />);
+    renderWithIntl(<SellerRequests items={[{ ...ASKED, answeredByMe: true, myPriceXaf: 4200 }]} />);
     expect(screen.getByText(/^Vous avez répondu · 4\s200\sF$/)).toBeInTheDocument();
   });
 
@@ -161,9 +138,9 @@ describe("ask, answer, see the answer (story 11-01)", () => {
     expect(await postRequest({ title: "Petit Pays", city: "DOUALA" }, ok)).toEqual({ ok: true });
     expect(ok).toHaveBeenCalledWith("/api/v1/requests", expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "Petit Pays", city: "DOUALA" }) }));
     expect(await postRequest({ title: "Petit Pays", city: "DOUALA" }, answer(429))).toEqual({ ok: false, error: "rateLimited" });
-    const refused = await answerRequest(ASKED.id, { priceXaf: 5500, condition: "NEW", availability: "IN_SHOP" }, answer(409, { error: { code: "ALREADY_ANSWERED" } }));
-    expect(refused).toEqual({ ok: false, error: "refused", failure: { code: "ALREADY_ANSWERED", status: 409 } });
+    const refused = await reportRequest(ASKED.id, answer(404, { error: { code: "REQUEST_NOT_FOUND" } }));
+    expect(refused).toEqual({ ok: false, error: "refused", failure: { code: "REQUEST_NOT_FOUND", status: 404 } });
     const gone = vi.fn(async () => new Response(null, { status: 401 }));
-    expect(await answerRequest(ASKED.id, { priceXaf: 5500, condition: "NEW", availability: "IN_SHOP" }, gone)).toEqual({ ok: false, error: "signedOut" });
+    expect(await reportRequest(ASKED.id, gone)).toEqual({ ok: false, error: "signedOut" });
   });
 });

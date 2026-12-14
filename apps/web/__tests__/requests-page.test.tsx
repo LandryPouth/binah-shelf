@@ -33,7 +33,6 @@ const row = (over: Partial<PublicRequest>): PublicRequest => ({
   createdAt: "2026-12-12T12:00:00.000Z",
   status: "OPEN",
   acceptedCondition: "USED",
-  budgetXaf: 4000,
   school: false,
   supportCount: 27,
   found: null,
@@ -42,7 +41,7 @@ const row = (over: Partial<PublicRequest>): PublicRequest => ({
 });
 const POPULAR: PublicRequests = {
   items: [
-    row({ id: "00000000-0000-4000-8000-000000000002", title: "Trois prétendants… un mari", author: "Guillaume Oyônô Mbia", city: "YAOUNDE", createdAt: "2026-12-13T10:00:00.000Z", acceptedCondition: "ANY", budgetXaf: 3000, school: true, supportCount: 41 }),
+    row({ id: "00000000-0000-4000-8000-000000000002", title: "Trois prétendants… un mari", author: "Guillaume Oyônô Mbia", city: "YAOUNDE", createdAt: "2026-12-13T10:00:00.000Z", acceptedCondition: "ANY", school: true, supportCount: 41 }),
     row({}),
   ],
   nextCursor: "next-page",
@@ -70,7 +69,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [MINE], ownOpenIds: [MINE.id], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} fetchPage={fetchPage} />);
     for (const name of ["Les plus demandés", "Récentes", "Trouvés · 38", "Mes demandes · 1"]) expect(screen.getByRole("tab", { name })).toBeInTheDocument();
 
-    // A row: its status, city and age, title, author, condition, budget, « Programme scolaire », its count.
+    // A row: its status, city and age, title, author, condition, « Programme scolaire », its count; never a budget (11-09).
     const [first] = screen.getAllByRole("listitem");
     const scope = within(first!);
     expect(scope.getByText("En recherche")).toBeInTheDocument();
@@ -78,7 +77,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(scope.getByRole("heading", { name: "Trois prétendants… un mari" })).toBeInTheDocument();
     expect(scope.getByText("Guillaume Oyônô Mbia")).toBeInTheDocument();
     expect(scope.getByText("Peu importe")).toBeInTheDocument();
-    expect(scope.getByText(/^Budget · 3\s000\sF$/)).toBeInTheDocument();
+    expect(scope.queryByText(/Budget/)).toBeNull();
     expect(scope.getByText("Programme scolaire")).toBeInTheDocument();
     expect(scope.getByRole("button", { name: /Moi aussi, je cherche « Trois prétendants… un mari » \(41\)/ })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("Une demande reste ouverte 60 jours. Plus elle a de « moi aussi », plus elle remonte chez les libraires.")).toBeInTheDocument();
@@ -196,13 +195,9 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     fireEvent.change(screen.getByLabelText("Édition, ISBN ou précision"), { target: { value: "Présence africaine" } });
     fireEvent.click(screen.getByRole("radio", { name: "Occasion" }));
     fireEvent.click(screen.getByRole("radio", { name: "Yaoundé" }));
-    fireEvent.change(screen.getByLabelText("Budget max"), { target: { value: "400" } });
+    // No budget field any more (11-09): the reader asks for the book, the shops put it on sale.
+    expect(screen.queryByLabelText("Budget max")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Programme scolaire" }));
-    fireEvent.click(screen.getByRole("button", { name: "Publier ma demande" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Un budget entre 500\sF et 200\s000\sF\./);
-    expect(send).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText("Budget max"), { target: { value: "6 000" } });
     fireEvent.click(screen.getByRole("button", { name: "Publier ma demande" }));
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({
@@ -212,7 +207,6 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
         school: true,
         author: "Chinua Achebe",
         details: "Présence africaine",
-        budgetXaf: 6000,
         bookSlug: "le-monde-s-effondre",
       }),
     );

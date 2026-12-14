@@ -9,7 +9,15 @@ import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { SessionUser } from '../../identity/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
+import {
+  ownApprovedShop,
+  ownShop,
+  ownUnsuspendedShop,
+} from '../../shops/public/index.js';
+import {
+  type AfterCommit,
+  CopyPublishedHooks,
+} from '../copy-published-hooks.js';
 import { editionCoverFound } from '../covers/edition-covers.service.js';
 import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice, TABLE_OF_CONTENTS } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
@@ -115,6 +123,7 @@ export class DraftsService {
     private readonly listings: SellerListingsService,
     private readonly mine: MyListingsService,
     private readonly facts: IsbnFactsService,
+    private readonly published: CopyPublishedHooks,
   ) {}
 
   /**
@@ -252,7 +261,12 @@ export class DraftsService {
         data: {
           book: merged(content.book, dto.book && { ...dto.book }),
           copy: merged(content.copy, dto.copy && { ...dto.copy }),
-          ...(dto.fromEditionId !== undefined && { fromEditionId: dto.fromEditionId }),
+          ...(dto.fromEditionId !== undefined && {
+            fromEditionId: dto.fromEditionId,
+          }),
+          // A change of a copy answers no request (story 11-09): only a new copy's draft keeps one.
+          ...(dto.requestId !== undefined &&
+            row.listingId === null && { requestId: dto.requestId }),
           photoUploadIds,
           mainUploadId,
           tableOfContentsUploadId: toc,
@@ -282,10 +296,12 @@ export class DraftsService {
     if (typed) await this.facts.prepare(typeof isbn === 'string' ? isbn : null, { accountId: user.id, storeId: shop.id });
     const prepared = typeof isbn === 'string' ? isbn13Of(isbn) : null;
     let discarded: string[] = [];
+    let after: AfterCommit[] = [];
     let listingId: string;
     try {
       listingId = await retriedOnRace(this.prisma, async (tx) => {
         discarded = [];
+        after = [];
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
         // A change of a copy the owner removed (story 10-04): never published; `applyDraft` refuses it too, under the copy's lock.
@@ -303,8 +319,34 @@ export class DraftsService {
         const held = [...content.photoUploadIds, ...(content.tableOfContentsUploadId ? [content.tableOfContentsUploadId] : [])];
         let published: string;
         if (row.listingId === null) {
-          const dto = checked(CreateListingDto, createBodyOf({ ...content, fromEditionId: hint }));
-          published = (await this.listings.createCopy(tx, user, dto, acceptLanguage, held)).id;
+          const dto = checked(
+            CreateListingDto,
+            createBodyOf({ ...content, fromEditionId: hint }),
+          );
+          const copy = await this.listings.createCopy(
+            tx,
+            user,
+            dto,
+            acceptLanguage,
+            held,
+          );
+          published = copy.id;
+          // Story 11-09: a draft opened by « Je l'ai » answers its request with this copy, in the same transaction.
+          if (row.requestId) {
+            const { bookId } = await tx.listing.findUniqueOrThrow({
+              where: { id: copy.id },
+              select: { bookId: true },
+            });
+            after = await this.published.run(tx, {
+              requestId: row.requestId,
+              listingId: copy.id,
+              bookId,
+              storeId: shop.id,
+              userId: user.id,
+              condition: dto.condition,
+              priceXaf: dto.priceXaf,
+            });
+          }
         } else {
           const dto = checked(UpdateListingDto, await this.changeOf(tx, row.listingId, { ...content, fromEditionId: hint }, row));
           discarded = await this.mine.applyDraft(tx, user, shop.id, row.listingId, dto, acceptLanguage, held);
@@ -318,6 +360,8 @@ export class DraftsService {
       throw error;
     }
     await this.destroy(discarded);
+    // After the commit, without waiting: what the request's readers are sent never fails the publish.
+    for (const work of after) work();
     return this.mine.one(user, listingId);
   }
 
@@ -466,6 +510,7 @@ export class DraftsService {
       revision: row.revision,
       book: content.book,
       fromEditionId: content.fromEditionId,
+      requestId: row.requestId,
       copy: content.copy,
       photos: content.photoUploadIds.filter((uploadId) => urls.has(uploadId)).map((uploadId) => ({ id: uploadId, url: urls.get(uploadId)! })),
       mainUploadId: content.mainUploadId,

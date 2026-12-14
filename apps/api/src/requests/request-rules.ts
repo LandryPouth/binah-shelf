@@ -5,14 +5,10 @@
  */
 export const TITLE_MIN = 2;
 export const TITLE_MAX = 120;
-export const PRICE_MIN_XAF = 100;
-export const PRICE_MAX_XAF = 500_000;
 export const LIFETIME_DAYS = 60;
-/** Story 11-04: « Auteur », « Édition, ISBN ou précision », « Budget max FCFA ». */
+/** Story 11-04: « Auteur », « Édition, ISBN ou précision » (story 11-09: no budget any more). */
 export const AUTHOR_MAX = 80;
 export const DETAILS_MAX = 160;
-export const BUDGET_MIN_XAF = 500;
-export const BUDGET_MAX_XAF = 200_000;
 /** Open requests a reader may have at once (owner decision 7 of epic 11). */
 export const OPEN_MAX = 10;
 /** A page of the public list. */
@@ -62,12 +58,15 @@ export function conditionFits(accepted: AcceptedCondition, condition: CopyCondit
   return accepted === 'NEW_ONLY' ? condition === 'NEW' : condition !== 'NEW';
 }
 
-/** Whether `offer` answers `request`: its city, a condition it accepts, within its budget (none: any price). */
+/** Whether `offer` answers `request`: its city and a condition it accepts (story 11-09: no budget, any price). */
 export function offerFits(
-  request: { city: string; acceptedCondition: AcceptedCondition; budgetXaf: number | null },
-  offer: { city: string; condition: CopyCondition; priceXaf: number },
+  request: { city: string; acceptedCondition: AcceptedCondition },
+  offer: { city: string; condition: CopyCondition },
 ): boolean {
-  return offer.city === request.city && conditionFits(request.acceptedCondition, offer.condition) && (request.budgetXaf === null || offer.priceXaf <= request.budgetXaf);
+  return (
+    offer.city === request.city &&
+    conditionFits(request.acceptedCondition, offer.condition)
+  );
 }
 
 /** Trimmed, inner spaces collapsed; blank is « not given » (null, so an edit can clear it). */
@@ -80,7 +79,7 @@ export function tidyOptional({ value }: { value: unknown }): unknown {
 export const SELLER_TABS = ['popular', 'mine-shelves', 'school', 'answered'] as const;
 export type SellerTab = (typeof SELLER_TABS)[number];
 
-/** « Disponible » of an answer (story 11-05), as `AnswerAvailability`. */
+/** « Disponible » of an answer of story 11-05, as `AnswerAvailability`: still read on the answers of before (story 11-09 writes none). */
 export type Availability = 'IN_SHOP' | 'ORDER_7_DAYS' | 'ORDER_15_DAYS';
 
 /** What the reader's WhatsApp says of an answer's condition and availability (story 11-05), per language. */
@@ -95,15 +94,21 @@ export const ANSWER_WORDS = {
   },
 } as const satisfies Record<'fr' | 'en', { condition: Record<CopyCondition, string>; availability: Record<Availability, string> }>;
 
+/** The lowest price a suggestion gives (a copy's own lowest price). */
+const SUGGESTED_MIN_XAF = 100;
+
 /**
- * « Votre prix » prefilled (story 11-05): the median of the book's offers in stock (the mean of
- * the two middle ones for an even count), else the reader's budget, rounded down to 100 F; null
- * with neither. A hint only: the shop types its own price.
+ * The price the studio opens with after « Je l'ai » (stories 11-05, 11-09): the median of the
+ * book's offers in stock (the mean of the two middle ones for an even count), rounded down to
+ * 100 F; null with none (an empty field). Never derived from a budget (11-09). A hint only.
  */
-export function suggestedPrice(offerPrices: readonly number[], budgetXaf: number | null): number | null {
+export function suggestedPrice(offerPrices: readonly number[]): number | null {
   const sorted = [...offerPrices].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
-  const median = sorted.length === 0 ? null : sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
-  const base = median ?? budgetXaf;
-  return base === null ? null : Math.max(PRICE_MIN_XAF, Math.floor(base / 100) * 100);
+  if (sorted.length === 0) return null;
+  const median =
+    sorted.length % 2
+      ? sorted[middle]!
+      : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  return Math.max(SUGGESTED_MIN_XAF, Math.floor(median / 100) * 100);
 }

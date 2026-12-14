@@ -1,8 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import type { BookCondition } from '../../src/generated/prisma/enums.js';
+import { NotificationsService } from '../../src/notifications/public/index.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { cookieHeader, READER_PASS } from './cart-world.js';
+import { createWork } from './works.js';
+
+/** A work and its edition, as `createWork` answers it. */
+type Work = {
+  id: string;
+  slug: string;
+  title: string;
+  author: string | null;
+  editionId: string;
+};
 
 /*
  * What the request and notification e2e files share (story 11-01): signed-in readers, approved
@@ -49,6 +61,132 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     });
   }
 
+  /**
+   * An answer as stories 11-01 and 11-05 wrote them (a price, no copy), with its `REQUEST_ANSWERED`
+   * queued in the same transaction and delivered after the commit, as `POST …/answer` did. Since
+   * story 11-09 nothing writes one any more, but the rows of before stay, and so do their queued
+   * messages: the outbox's own tests start from one.
+   */
+  async function legacyAnswer(
+    storeId: string,
+    requestId: string,
+    data: {
+      priceXaf?: number;
+      condition?: BookCondition;
+      availability?: 'IN_SHOP' | 'ORDER_7_DAYS';
+    } = {},
+  ) {
+    const notifications = app().get(NotificationsService);
+    const queued = await prisma().$transaction(async (tx) => {
+      const request = await tx.bookRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        select: { userId: true },
+      });
+      const answer = await tx.requestAnswer.create({
+        data: {
+          requestId,
+          storeId,
+          priceXaf: data.priceXaf ?? 5500,
+          condition: data.condition ?? 'NEW',
+          availability: data.availability ?? 'IN_SHOP',
+        },
+      });
+      return notifications.notify(tx, {
+        userId: request.userId,
+        kind: 'REQUEST_ANSWERED',
+        ref: { type: 'RequestAnswer', id: answer.id },
+      });
+    });
+    await queued.deliver();
+  }
+
+  /**
+   * « Je l'ai » (story 11-09): the shop puts a copy of `book` (a new work of the prefix unless given)
+   * on sale from the studio, on a draft that names the request, and publishes it. Answers the
+   * publish's response (the copy; its status checked, 200 unless `copy.status` says otherwise) and the book.
+   */
+  async function answerByCopy(
+    seller: { owner: { cookie: string }; shop: { id: string } },
+    requestId: string,
+    copy: {
+      condition?: BookCondition;
+      priceXaf?: number;
+      book?: Work;
+      status?: number;
+    } = {},
+  ): Promise<{ published: request.Response; book: Work; draftId: string }> {
+    const { draftId, book } = await readyDraft(seller, requestId, copy);
+    const published = await publish(seller, draftId);
+    if (published.status !== (copy.status ?? 200))
+      throw new Error(
+        `publish answered ${published.status}: ${JSON.stringify(published.body)}`,
+      );
+    return { published, book, draftId };
+  }
+
+  /** The studio's draft « Je l'ai » opens, filled and ready to publish (`answerByCopy` without the publish). */
+  async function readyDraft(
+    seller: { owner: { cookie: string }; shop: { id: string } },
+    requestId: string,
+    copy: { condition?: BookCondition; priceXaf?: number; book?: Work } = {},
+  ) {
+    const book = copy.book ?? (await work('Le Monde s’effondre'));
+    const upload = await prisma().photoUpload.create({
+      data: {
+        storeId: seller.shop.id,
+        publicId: `${process.env.CLOUDINARY_FOLDER}/listings/${randomUUID()}`,
+        status: 'READY',
+        bytes: 1000,
+        format: 'jpg',
+        width: 1500,
+        height: 2000,
+        version: 1796411361n,
+        readyAt: new Date(),
+      },
+    });
+    const draft = (
+      await http()
+        .post('/v1/seller/drafts')
+        .set('Cookie', seller.owner.cookie)
+        .expect(201)
+    ).body as { id: string; revision: number };
+    await http()
+      .patch(`/v1/seller/drafts/${draft.id}`)
+      .set('Cookie', seller.owner.cookie)
+      .send({
+        revision: draft.revision,
+        requestId,
+        book: { title: book.title, author: book.author ?? 'Auteur e2e' },
+        fromEditionId: book.editionId,
+        copy: {
+          condition: copy.condition ?? 'GOOD',
+          priceXaf: copy.priceXaf ?? 5500,
+        },
+        photoUploadIds: [upload.id],
+      })
+      .expect(200);
+    return { draftId: draft.id, book };
+  }
+
+  /** « Publier » the draft `draftId`: the response, whatever its status. */
+  async function publish(
+    seller: { owner: { cookie: string } },
+    draftId: string,
+  ): Promise<request.Response> {
+    return http()
+      .post(`/v1/seller/drafts/${draftId}/publish`)
+      .set('Cookie', seller.owner.cookie);
+  }
+
+  /** A work of the prefix (cleaned up with the rest). */
+  async function work(title: string): Promise<Work> {
+    return createWork(prisma(), {
+      slug: `${prefix}${randomUUID().slice(0, 8)}`,
+      title,
+      author: 'Mongo Beti',
+    });
+  }
+
   async function cleanUp(deletedIds: string[] = []) {
     const db = prisma();
     const users = await db.user.findMany({ where: { email: { startsWith: prefix, endsWith: '@example.com' } }, select: { id: true } });
@@ -58,6 +196,18 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     await db.notification.deleteMany({ where: { userId: { in: userIds } } });
     await db.requestAnswer.deleteMany({ where: { storeId: { in: storeIds } } });
     await db.bookRequest.deleteMany({ where: { userId: { in: userIds } } });
+    // Story 11-09: the copies the shops published, their drafts, uploads, and the prefix's works.
+    await db.listingDraft.deleteMany({ where: { storeId: { in: storeIds } } });
+    await db.listing.deleteMany({ where: { storeId: { in: storeIds } } });
+    await db.photoUpload.deleteMany({ where: { storeId: { in: storeIds } } });
+    const books = await db.book.findMany({
+      where: { slug: { startsWith: prefix } },
+      select: { id: true },
+    });
+    await db.bookEdition.deleteMany({
+      where: { bookId: { in: books.map((b) => b.id) } },
+    });
+    await db.book.deleteMany({ where: { id: { in: books.map((b) => b.id) } } });
     await db.store.deleteMany({ where: { id: { in: storeIds } } });
     await db.phoneVerification.deleteMany({ where: { userId: { in: userIds } } });
     await db.session.deleteMany({ where: { userId: { in: userIds } } });
@@ -80,7 +230,20 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
     return false;
   }
 
-  return { http, reader, sellerShop, verifiedNumber, consentedNumber, lockWaitOrTimeout, cleanUp };
+  return {
+    http,
+    reader,
+    sellerShop,
+    verifiedNumber,
+    consentedNumber,
+    legacyAnswer,
+    answerByCopy,
+    readyDraft,
+    publish,
+    work,
+    lockWaitOrTimeout,
+    cleanUp,
+  };
 }
 
 /** Polls `read` until `done` holds (a notification is delivered after the answer's response). */

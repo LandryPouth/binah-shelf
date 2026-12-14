@@ -2506,116 +2506,6 @@
         ]
       }
     },
-    "/v1/seller/requests/{id}/answer": {
-      "post": {
-        "operationId": "SellerRequestsController_answer",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnswerRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "« Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RequestAnswerDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ALREADY_ANSWERED: the shop answered it already",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "seller"
-        ]
-      }
-    },
     "/v1/seller/requests/{id}/report": {
       "post": {
         "operationId": "SellerRequestsController_report",
@@ -11624,10 +11514,6 @@
               }
             ]
           },
-          "budgetXaf": {
-            "type": "number",
-            "nullable": true
-          },
           "school": {
             "type": "boolean"
           },
@@ -11659,7 +11545,6 @@
           "createdAt",
           "status",
           "acceptedCondition",
-          "budgetXaf",
           "school",
           "supportCount",
           "found",
@@ -11740,13 +11625,6 @@
               }
             ]
           },
-          "budgetXaf": {
-            "type": "number",
-            "minimum": 500,
-            "maximum": 200000,
-            "example": 4000,
-            "description": "« Budget max FCFA », whole francs; none: any price"
-          },
           "school": {
             "type": "boolean",
             "default": false,
@@ -11776,7 +11654,71 @@
           "ORDER_7_DAYS",
           "ORDER_15_DAYS"
         ],
-        "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01"
+        "description": "« En rayon » or on order: answers of 11-05 only; null since 11-09"
+      },
+      "ListingCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          },
+          "store": {
+            "nullable": true,
+            "description": "The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreSummaryDto"
+              }
+            ]
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page"
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "condition",
+          "photoUrl",
+          "photoIsCover",
+          "priceXaf",
+          "store",
+          "inStock",
+          "withdrawn"
+        ]
       },
       "RequestAnswerDto": {
         "type": "object",
@@ -11787,7 +11729,8 @@
           },
           "priceXaf": {
             "type": "number",
-            "example": 5500
+            "example": 5500,
+            "description": "The price answered (the copy’s when it was published)"
           },
           "answeredAt": {
             "type": "string",
@@ -11795,7 +11738,7 @@
           },
           "condition": {
             "nullable": true,
-            "description": "The copy’s condition (story 11-05); null for an answer of 11-01",
+            "description": "The copy’s condition; null for an answer of 11-01",
             "allOf": [
               {
                 "$ref": "#/components/schemas/BookCondition"
@@ -11804,16 +11747,22 @@
           },
           "availability": {
             "nullable": true,
-            "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01",
+            "description": "« En rayon » or on order: answers of 11-05 only; null since 11-09",
             "allOf": [
               {
                 "$ref": "#/components/schemas/AnswerAvailability"
               }
             ]
           },
-          "overBudget": {
-            "type": "boolean",
-            "description": "Over the request’s budget (story 11-05): allowed, and said to the reader"
+          "copy": {
+            "nullable": true,
+            "description": "Story 11-09: the copy the shop put on sale, as it is now (`inStock`, `withdrawn`); null for an answer of before, or once the copy is deleted",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingCopyDto"
+              }
+            ]
           }
         },
         "required": [
@@ -11822,7 +11771,7 @@
           "answeredAt",
           "condition",
           "availability",
-          "overBudget"
+          "copy"
         ]
       },
       "MyRequestDto": {
@@ -11869,10 +11818,6 @@
               }
             ]
           },
-          "budgetXaf": {
-            "type": "number",
-            "nullable": true
-          },
           "school": {
             "type": "boolean"
           },
@@ -11914,7 +11859,6 @@
           "createdAt",
           "status",
           "acceptedCondition",
-          "budgetXaf",
           "school",
           "supportCount",
           "found",
@@ -12021,13 +11965,20 @@
           "answeredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "copyId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Story 11-09: the copy the shop published to answer it; null: an answer of before (« Mettre en vente » still offered)"
           }
         },
         "required": [
           "priceXaf",
           "condition",
           "availability",
-          "answeredAt"
+          "answeredAt",
+          "copyId"
         ]
       },
       "SellerRequestDto": {
@@ -12062,12 +12013,7 @@
           },
           "readers": {
             "type": "number",
-            "description": "The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs »)"
-          },
-          "budgetXaf": {
-            "type": "number",
-            "nullable": true,
-            "description": "« Budget ≤ 5 000 F »; null: any price"
+            "description": "« Demandé N fois » (story 11-09): its reader and every « moi aussi »"
           },
           "acceptedCondition": {
             "allOf": [
@@ -12087,7 +12033,7 @@
           "suggestedPriceXaf": {
             "type": "number",
             "nullable": true,
-            "description": "« Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free"
+            "description": "The price the studio opens with after « Je l’ai » (story 11-09): the median of the book’s offers in stock, rounded down to 100 F; null: none (an empty field). A hint: the shop’s price is free"
           },
           "book": {
             "nullable": true,
@@ -12129,7 +12075,6 @@
           "city",
           "createdAt",
           "readers",
-          "budgetXaf",
           "acceptedCondition",
           "school",
           "onMyShelves",
@@ -12202,45 +12147,6 @@
         },
         "required": [
           "fresh"
-        ]
-      },
-      "AnswerRequestDto": {
-        "type": "object",
-        "properties": {
-          "priceXaf": {
-            "type": "number",
-            "minimum": 100,
-            "maximum": 500000,
-            "example": 5500,
-            "description": "Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)"
-          },
-          "condition": {
-            "description": "« État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED`",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookCondition"
-              }
-            ]
-          },
-          "availability": {
-            "description": "« Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AnswerAvailability"
-              }
-            ]
-          },
-          "bookSlug": {
-            "type": "string",
-            "maxLength": 100,
-            "example": "l-aventure-ambigue",
-            "description": "The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`"
-          }
-        },
-        "required": [
-          "priceXaf",
-          "condition",
-          "availability"
         ]
       },
       "HomePlaceDto": {
@@ -13263,70 +13169,6 @@
         "required": [
           "id",
           "status"
-        ]
-      },
-      "ListingCopyDto": {
-        "type": "object",
-        "properties": {
-          "listingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
-          },
-          "book": {
-            "$ref": "#/components/schemas/SearchBookDto"
-          },
-          "condition": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookCondition"
-              }
-            ]
-          },
-          "photoUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
-            "example": "/seed/listings/open-book-apples.webp"
-          },
-          "photoIsCover": {
-            "type": "boolean",
-            "description": "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo"
-          },
-          "priceXaf": {
-            "type": "number",
-            "description": "Price in whole CFA francs (XAF)",
-            "example": 3000
-          },
-          "store": {
-            "nullable": true,
-            "description": "The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StoreSummaryDto"
-              }
-            ]
-          },
-          "inStock": {
-            "type": "boolean",
-            "description": "At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page"
-          },
-          "withdrawn": {
-            "type": "boolean",
-            "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
-          }
-        },
-        "required": [
-          "listingId",
-          "book",
-          "condition",
-          "photoUrl",
-          "photoIsCover",
-          "priceXaf",
-          "store",
-          "inStock",
-          "withdrawn"
         ]
       },
       "CartLineState": {
@@ -17892,6 +17734,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Story 11-09: the request this new copy answers once published; null: none"
+          },
           "copy": {
             "$ref": "#/components/schemas/DraftCopyDto"
           },
@@ -17967,6 +17815,7 @@
           "revision",
           "book",
           "fromEditionId",
+          "requestId",
           "copy",
           "photos",
           "mainUploadId",
@@ -18082,6 +17931,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "The suggestion tapped, a hint as in a create; null drops it"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy"
           },
           "copy": {
             "description": "The copy fields changed, as `book`",

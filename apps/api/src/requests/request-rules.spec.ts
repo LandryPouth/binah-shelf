@@ -1,15 +1,12 @@
 import {
   AUTHOR_MAX,
-  BUDGET_MAX_XAF,
-  BUDGET_MIN_XAF,
   conditionFits,
   DETAILS_MAX,
   expiryOf,
   LIFETIME_DAYS,
   offerFits,
   OPEN_MAX,
-  PRICE_MAX_XAF,
-  PRICE_MIN_XAF,
+  suggestedPrice,
   TITLE_MAX,
   TITLE_MIN,
 } from './request-rules.js';
@@ -23,13 +20,9 @@ describe('request rules', () => {
     expect(REQUEST_RULES).toEqual({
       titleMin: TITLE_MIN,
       titleMax: TITLE_MAX,
-      priceMin: PRICE_MIN_XAF,
-      priceMax: PRICE_MAX_XAF,
       lifetimeDays: LIFETIME_DAYS,
       authorMax: AUTHOR_MAX,
       detailsMax: DETAILS_MAX,
-      budgetMin: BUDGET_MIN_XAF,
-      budgetMax: BUDGET_MAX_XAF,
       openMax: OPEN_MAX,
     });
   });
@@ -47,13 +40,25 @@ describe('request rules', () => {
     for (const condition of ['NEW', 'LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'] as const) expect(conditionFits('ANY', condition)).toBe(true);
   });
 
-  it('an offer fits in the city, the condition and the budget; no budget is any price', () => {
-    const request = { city: 'YAOUNDE', acceptedCondition: 'USED' as const, budgetXaf: 6000 };
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD', priceXaf: 5500 })).toBe(true);
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD', priceXaf: 6000 })).toBe(true);
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD', priceXaf: 7000 })).toBe(false);
-    expect(offerFits(request, { city: 'DOUALA', condition: 'GOOD', priceXaf: 3000 })).toBe(false);
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'NEW', priceXaf: 4000 })).toBe(false);
-    expect(offerFits({ ...request, budgetXaf: null }, { city: 'YAOUNDE', condition: 'GOOD', priceXaf: 150_000 })).toBe(true);
+  it('an offer fits in the city and the condition, at any price (story 11-09: no budget)', () => {
+    const request = { city: 'YAOUNDE', acceptedCondition: 'USED' as const };
+    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD' })).toBe(
+      true,
+    );
+    expect(offerFits(request, { city: 'DOUALA', condition: 'GOOD' })).toBe(
+      false,
+    );
+    expect(offerFits(request, { city: 'YAOUNDE', condition: 'NEW' })).toBe(
+      false,
+    );
+    expect(offerFits.length).toBe(2);
+  });
+
+  it('the studio’s price after « Je l’ai » is the median of the offers in stock, never a budget (story 11-09)', () => {
+    expect(suggestedPrice([])).toBeNull();
+    expect(suggestedPrice([3000, 5550, 9000])).toBe(5500);
+    expect(suggestedPrice([3000, 4050])).toBe(3500);
+    expect(suggestedPrice([40])).toBe(100);
+    expect(suggestedPrice.length).toBe(1);
   });
 });

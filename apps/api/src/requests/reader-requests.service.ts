@@ -1,6 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
-import { bookIdOfSlug } from '../catalog/public/index.js';
+import {
+  bookIdOfSlug,
+  CatalogCopiesService,
+  type ListingCopyDto,
+} from '../catalog/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { RequestPhotos } from '../listings/public/index.js';
@@ -24,7 +28,6 @@ const PUBLIC_SELECT = {
   createdAt: true,
   status: true,
   acceptedCondition: true,
-  budgetXaf: true,
   school: true,
   supportCount: true,
   foundAt: true,
@@ -43,7 +46,14 @@ const MINE_SELECT = {
   answers: {
     where: { store: { status: 'APPROVED' } },
     orderBy: { createdAt: 'asc' },
-    select: { priceXaf: true, condition: true, availability: true, createdAt: true, store: { select: { name: true } } },
+    select: {
+      priceXaf: true,
+      condition: true,
+      availability: true,
+      copyId: true,
+      createdAt: true,
+      store: { select: { name: true } },
+    },
   },
 } satisfies Prisma.BookRequestSelect;
 
@@ -66,6 +76,7 @@ export class ReaderRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly photos: RequestPhotos,
+    private readonly copies: CatalogCopiesService,
   ) {}
 
   /**
@@ -91,7 +102,6 @@ export class ReaderRequestsService {
           author: dto.author ?? null,
           details: dto.details ?? null,
           acceptedCondition: dto.acceptedCondition ?? 'ANY',
-          budgetXaf: dto.budgetXaf ?? null,
           school: dto.school ?? false,
           bookId,
           photoUploadId: photo?.uploadId ?? null,
@@ -102,7 +112,7 @@ export class ReaderRequestsService {
         select: MINE_SELECT,
       });
     });
-    return mineView(row);
+    return mineView(row, new Map());
   }
 
   /**
@@ -123,9 +133,23 @@ export class ReaderRequestsService {
         select: { request: { select: { ...PUBLIC_SELECT, expiresAt: true } } },
       }),
     ]);
-    const isLive = (request: { status: string; expiresAt: Date }) => request.status === 'OPEN' && request.expiresAt > now;
+    const isLive = (request: { status: string; expiresAt: Date }) =>
+      request.status === 'OPEN' && request.expiresAt > now;
+    // Story 11-09: the copies the shops answered with, as they are now (sold out, withdrawn), read through the catalog.
+    const copyIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          row.answers.flatMap((answer) =>
+            answer.copyId ? [answer.copyId] : [],
+          ),
+        ),
+      ),
+    ];
+    const copies = new Map(
+      (await this.copies.copies(copyIds)).map((copy) => [copy.listingId, copy]),
+    );
     return {
-      items: rows.map(mineView),
+      items: rows.map((row) => mineView(row, copies)),
       ownOpenIds: open.map((request) => request.id),
       supported: supports.map((support) => publicView(support.request)),
       supportedIds: supports.filter((support) => isLive(support.request)).map((support) => support.request.id),
@@ -221,7 +245,6 @@ function publicView(row: PublicRow): PublicRequestDto {
     createdAt: row.createdAt.toISOString(),
     status: row.status,
     acceptedCondition: row.acceptedCondition,
-    budgetXaf: row.budgetXaf,
     school: row.school,
     supportCount: row.supportCount,
     found:
@@ -232,17 +255,22 @@ function publicView(row: PublicRow): PublicRequestDto {
   };
 }
 
-function mineView(row: MineRow): MyRequestDto {
+function mineView(
+  row: MineRow,
+  copies: Map<string, ListingCopyDto>,
+): MyRequestDto {
   return Object.assign(publicView(row), {
     expiresAt: row.expiresAt.toISOString(),
-    // « Page 237 · Neuf · 5 500 F · En rayon » (story 11-05); over the budget, said as such.
+    // Story 11-09: the copy each shop put on sale, as it is now; an answer of before reads « Prix proposé ».
     answers: row.answers.map((answer) => ({
       shopName: answer.store.name,
       priceXaf: answer.priceXaf,
       answeredAt: answer.createdAt.toISOString(),
       condition: answer.condition,
       availability: answer.availability,
-      overBudget: row.budgetXaf !== null && answer.priceXaf > row.budgetXaf,
+      copy: answer.copyId
+        ? (copies.get(answer.copyId.toLowerCase()) ?? null)
+        : null,
     })),
   });
 }

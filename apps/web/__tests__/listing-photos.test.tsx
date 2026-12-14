@@ -401,6 +401,7 @@ const READY: ListingDraft = {
   id: DRAFT_ID,
   listingId: null,
   listingStatus: null,
+  requestId: null,
   revision: 1,
   book: { title: "Ville cruelle", author: "Eza Boto" },
   fromEditionId: null,

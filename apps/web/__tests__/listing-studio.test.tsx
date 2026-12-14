@@ -54,6 +54,7 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
   listingId: null,
   listingStatus: null,
+  requestId: null,
   revision: 1,
   book: {},
   fromEditionId: null,

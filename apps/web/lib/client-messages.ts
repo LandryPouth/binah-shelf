@@ -88,9 +88,9 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */
-  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "sellerRequests.availabilities", "notificationPrefs.errors"],
-  /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
-  sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions", "book.conditions"],
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "notificationPrefs.errors"],
+  /** /seller/requests (stories 11-01, 11-09): « Demandé N fois », « Je l’ai » (a link to the studio), « Signaler » with its toasts; a refusal’s sentence from `errors`. */
+  sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],

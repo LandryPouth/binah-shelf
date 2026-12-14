@@ -112,7 +112,8 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     const before = await prisma.notification.count({ where: { userId: reader.id } });
     const { body } = await http().post('/v1/requests').set('Cookie', reader.cookie).send({ title: `Le Monde s’effondre ${label}`, city: 'YAOUNDE' }).expect(201);
     const page = await world.sellerShop(`page-${label}`, 'Page 237', 'YAOUNDE');
-    await http().post(`/v1/seller/requests/${body.id}/answer`).set('Cookie', page.owner.cookie).send({ priceXaf: 5500, condition: 'NEW', availability: 'IN_SHOP' }).expect(201);
+    // An answer of before 11-09 and its queued REQUEST_ANSWERED (11-09's REQUEST_FOUND counts in the same switch).
+    await world.legacyAnswer(page.shop.id, body.id);
     const rows = await eventually(
       () => prisma.notification.findMany({ where: { userId: reader.id }, orderBy: { createdAt: 'asc' } }),
       (found) => found.length > before && found.every((n) => n.status !== 'QUEUED' && n.status !== 'SENDING'),

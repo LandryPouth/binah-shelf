@@ -30,3 +30,10 @@ export {
 export { everListedBy } from '../shelf-history.js';
 // Story 15-06: the open-drafts ceiling a seller meets (409 DRAFT_LIMIT), for the tests that reach it.
 export { DRAFTS_MAX } from '../drafts/drafts.service.js';
+// Story 11-09: publishing a draft opened by « Je l'ai » answers its request (`requests` registers the hook).
+export {
+  type AfterCommit,
+  CopyPublishedHooks,
+  CopyPublishedHooksModule,
+  type PublishedForRequest,
+} from '../copy-published-hooks.js';

@@ -3111,9 +3111,6 @@
         "USED": "Occasion",
         "ANY": "Peu importe"
       },
-      "budget": "Budget max",
-      "budgetUnit": "FCFA",
-      "budgetRange": "Un budget entre {min} et {max}.",
       "school": "Programme scolaire",
       "onSale": "Il est déjà en vente :",
       "onSaleSee": "voir",
@@ -3142,7 +3139,6 @@
     },
     "mine": {
       "title": "Mes demandes",
-      "found": "Trouvé chez {shop} · {price}",
       "empty": {
         "label": "Mes demandes",
         "title": "Aucune demande pour l’instant.",
@@ -3154,8 +3150,11 @@
         "description": "Vos demandes et les réponses des boutiques s’affichent ici une fois connecté.",
         "action": "Se connecter"
       },
-      "answer": "{shop} · {condition} · {price} · {availability}",
-      "overBudget": "Au-dessus de votre budget"
+      "shopsLabel": "Les boutiques qui l’ont",
+      "offer": "{shop} · {condition} · {price}",
+      "seeBook": "Voir le livre",
+      "gone": "Plus disponible chez {shop}",
+      "proposed": "{shop} · Prix proposé · {price}"
     },
     "list": {
       "tabsLabel": "Filtrer les demandes",
@@ -3168,7 +3167,6 @@
       "searching": "En recherche",
       "foundStatus": "Trouvé",
       "meta": "{city} · {when}",
-      "budget": "Budget · {price}",
       "school": "Programme scolaire",
       "foundOne": "Trouvé chez {shop} · {condition} · {price}",
       "foundMany": "Trouvé chez {shops} boutiques · dès {price}",
@@ -3208,18 +3206,13 @@
     "metaTitle": "Demandes des lecteurs",
     "eyebrow": "On cherche · {city} · cette semaine",
     "title": "Ce que les lecteurs n’ont pas trouvé.",
-    "intro": "Répondez « Je l’ai » : le prix, l’état et quand le livre est là. Les lecteurs voient votre réponse dans « Mes demandes ».",
+    "intro": "Répondez « Je l’ai » : vous mettez votre exemplaire en vente, et les lecteurs le voient dans « Mes demandes ».",
     "listLabel": "Demandes ouvertes",
     "asked": "Demandé le {date}",
     "have": "Je l’ai",
-    "price": "Votre prix",
-    "currency": "FCFA",
-    "sending": "Envoi…",
     "cancel": "Annuler",
     "answered": "Vous avez répondu",
     "answeredAt": "Vous avez répondu · {price}",
-    "sent": "Réponse envoyée : le lecteur la voit dans « Mes demandes ».",
-    "priceInvalid": "Un prix entre {min} et {max}.",
     "empty": {
       "label": "Demandes",
       "popular": {
@@ -3257,27 +3250,9 @@
       "school": "Scolaire · {count}",
       "answered": "Mes réponses · {count}"
     },
-    "readers": "{count, plural, one {lecteur} other {lecteurs}}",
+    "demanded": "Demandé <n>{count}</n> fois",
     "hadIt": "Vous l’avez déjà eu en rayon",
     "school": "Scolaire",
-    "budget": "Budget · {price}",
-    "anyBudget": "Budget libre",
-    "condition": "État de votre exemplaire",
-    "availability": "Disponible",
-    "availabilityOptions": {
-      "IN_SHOP": "En rayon, tout de suite",
-      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
-      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
-    },
-    "availabilities": {
-      "IN_SHOP": "En rayon",
-      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
-      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
-    },
-    "sendTo": "Envoyer {count, plural, one {au lecteur} other {aux # lecteurs}}",
-    "formLabel": "Répondre à « {title} »",
-    "whichBook": "C’est lequel ? (facultatif)",
-    "bookChoice": "{title} · {author}",
     "putOnSale": "Mettre en vente",
     "report": "Signaler",
     "reportConfirm": {

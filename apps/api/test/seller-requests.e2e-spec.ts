@@ -5,7 +5,6 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { RequestSweeps } from '../src/requests/public/index.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
 
@@ -44,12 +43,35 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     await app.close();
   });
 
-  const ask = async (cookie: string, body: Record<string, unknown>) => (await http().post('/v1/requests').set('Cookie', cookie).send({ city: 'YAOUNDE', ...body }).expect(201)).body.id as string;
-  const tab = (cookie: string, name?: string) => http().get(`/v1/seller/requests${name ? `?tab=${name}` : ''}`).set('Cookie', cookie);
-  const rows = async (cookie: string, name?: string) => (await tab(cookie, name).expect(200)).body as { items: Row[]; counts: Record<string, number> };
-  const answer = (cookie: string, id: string, body: Record<string, unknown>) =>
-    http().post(`/v1/seller/requests/${id}/answer`).set('Cookie', cookie).send({ priceXaf: 5500, condition: 'GOOD', availability: 'IN_SHOP', ...body });
-  const book = (title: string, author = 'Cheikh Hamidou Kane') => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author });
+  const ask = async (cookie: string, body: Record<string, unknown>) =>
+    (
+      await http()
+        .post('/v1/requests')
+        .set('Cookie', cookie)
+        .send({ city: 'YAOUNDE', ...body })
+        .expect(201)
+    ).body.id as string;
+  const tab = (cookie: string, name?: string) =>
+    http()
+      .get(`/v1/seller/requests${name ? `?tab=${name}` : ''}`)
+      .set('Cookie', cookie);
+  const rows = async (cookie: string, name?: string) =>
+    (await tab(cookie, name).expect(200)).body as {
+      items: Row[];
+      counts: Record<string, number>;
+    };
+  /** « Je l'ai » (story 11-09): a copy published from a draft naming the request; the publish's response. */
+  const byCopy = async (
+    seller: Parameters<typeof world.answerByCopy>[0],
+    id: string,
+    copy: Parameters<typeof world.answerByCopy>[2] = {},
+  ) => (await world.answerByCopy(seller, id, copy)).published;
+  const book = (title: string, author = 'Cheikh Hamidou Kane') =>
+    createWork(prisma, {
+      slug: `${PREFIX}${randomUUID().slice(0, 8)}`,
+      title,
+      author,
+    });
   /** A copy of `work` at `storeId`: published (in stock unless `quantity` 0), or a draft never published. */
   const listed = (storeId: string, work: { id: string; editionId: string }, priceXaf: number, extra: { quantity?: number; draft?: boolean } = {}) =>
     prisma.listing.create({
@@ -90,66 +112,153 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     // Two copies in stock elsewhere: the suggestion is their median, rounded down to 100 F.
     await listed(other.shop.id, monde, 4000);
     await listed(other.shop.id, monde, 5050);
-    const linked = await ask(reader.cookie, { title: 'Le Monde s’effondre', bookSlug: (await prisma.book.findUniqueOrThrow({ where: { id: monde.id } })).slug });
-    const budget = await ask(reader.cookie, { title: 'Ville cruelle', budgetXaf: 5050, school: true });
+    const linked = await ask(reader.cookie, {
+      title: 'Le Monde s’effondre',
+      bookSlug: (
+        await prisma.book.findUniqueOrThrow({ where: { id: monde.id } })
+      ).slug,
+    });
+    const school = await ask(reader.cookie, {
+      title: 'Ville cruelle',
+      school: true,
+    });
     const bare = await ask(reader.cookie, { title: 'Mission terminée' });
 
     const pageShelves = await rows(page.owner.cookie, 'mine-shelves');
     expect(pageShelves.items.map((r) => r.id)).toContain(linked);
-    expect(pageShelves.items.find((r) => r.id === linked)).toMatchObject({ onMyShelves: true, suggestedPriceXaf: 4500, readers: 1 });
-    expect(pageShelves.items.map((r) => r.id)).not.toContain(budget);
-    expect((await rows(feuillets.owner.cookie, 'mine-shelves')).items.map((r) => r.id)).not.toContain(linked);
+    expect(pageShelves.items.find((r) => r.id === linked)).toMatchObject({
+      onMyShelves: true,
+      suggestedPriceXaf: 4500,
+      readers: 1,
+    });
+    expect(pageShelves.items.map((r) => r.id)).not.toContain(school);
+    expect(
+      (await rows(feuillets.owner.cookie, 'mine-shelves')).items.map(
+        (r) => r.id,
+      ),
+    ).not.toContain(linked);
     // Feuillets sees it among the most wanted, without the dot: never another shop's history.
     const feuilletsAll = await rows(feuillets.owner.cookie);
-    expect(feuilletsAll.items.find((r) => r.id === linked)).toMatchObject({ onMyShelves: false, suggestedPriceXaf: 4500 });
-    expect(feuilletsAll.items.find((r) => r.id === budget)).toMatchObject({ suggestedPriceXaf: 5000 });
-    expect(feuilletsAll.items.find((r) => r.id === bare)).toMatchObject({ suggestedPriceXaf: null });
+    expect(feuilletsAll.items.find((r) => r.id === linked)).toMatchObject({
+      onMyShelves: false,
+      suggestedPriceXaf: 4500,
+    });
+    // No offer of its book, no budget any more (11-09): no suggestion.
+    expect(feuilletsAll.items.find((r) => r.id === school)).toMatchObject({
+      suggestedPriceXaf: null,
+    });
+    expect(feuilletsAll.items.find((r) => r.id === bare)).toMatchObject({
+      suggestedPriceXaf: null,
+    });
 
     // « Scolaire », « Mes réponses », and the counts.
-    expect((await rows(page.owner.cookie, 'school')).items.map((r) => r.id)).toEqual(expect.arrayContaining([budget]));
-    expect((await rows(page.owner.cookie, 'school')).items.map((r) => r.id)).not.toContain(linked);
-    await answer(page.owner.cookie, bare, { priceXaf: 3800 }).expect(201);
+    expect(
+      (await rows(page.owner.cookie, 'school')).items.map((r) => r.id),
+    ).toEqual(expect.arrayContaining([school]));
+    expect(
+      (await rows(page.owner.cookie, 'school')).items.map((r) => r.id),
+    ).not.toContain(linked);
+    const copy = (await byCopy(page, bare, { priceXaf: 3800 })).body as {
+      id: string;
+    };
     const answered = await rows(page.owner.cookie, 'answered');
     expect(answered.items.map((r) => r.id)).toEqual([bare]);
-    expect(answered.items[0]!.myAnswer).toEqual({ priceXaf: 3800, condition: 'GOOD', availability: 'IN_SHOP', answeredAt: expect.any(String) });
-    expect(answered.counts).toMatchObject({ mineShelves: 1, answered: 1 });
+    expect(answered.items[0]!.myAnswer).toEqual({
+      priceXaf: 3800,
+      condition: 'GOOD',
+      availability: null,
+      answeredAt: expect.any(String),
+      copyId: copy.id,
+    });
+    // The copy linked `bare` to its book, now on Page 237's shelves too (11-09).
+    expect(answered.counts).toMatchObject({ mineShelves: 2, answered: 1 });
     expect(answered.counts.school).toBeGreaterThanOrEqual(1);
     expect(answered.counts.popular).toBeGreaterThanOrEqual(3);
-    // A « moi aussi » puts a request first among the most wanted.
+    // « Demandé N fois » (11-09): a « moi aussi » counts, and puts a request first among the most wanted.
     const fan = await world.reader('fan');
-    await http().post(`/v1/requests/${budget}/support`).set('Cookie', fan.cookie).expect((res) => expect([200, 201, 204]).toContain(res.status));
+    await http()
+      .post(`/v1/requests/${school}/support`)
+      .set('Cookie', fan.cookie)
+      .expect((res) => expect([200, 201, 204]).toContain(res.status));
     const popular = await rows(page.owner.cookie, 'popular');
-    expect(popular.items[0]).toMatchObject({ id: budget, readers: 2 });
+    expect(popular.items[0]).toMatchObject({ id: school, readers: 2 });
     await tab(page.owner.cookie, 'everything').expect(400);
   });
 
-  it('condition must be accepted', async () => {
+  it('condition must be accepted: a copy the request refuses is not published (11-09)', async () => {
     const reader = await world.reader('condition');
     const page = await world.sellerShop('page-cond', 'Page 237', 'YAOUNDE');
-    const newOnly = await ask(reader.cookie, { title: 'Une si longue lettre', acceptedCondition: 'NEW_ONLY', budgetXaf: 5000 });
-    const used = await ask(reader.cookie, { title: 'Le Vieux Nègre et la Médaille', acceptedCondition: 'USED' });
+    const newOnly = await ask(reader.cookie, {
+      title: 'Une si longue lettre',
+      acceptedCondition: 'NEW_ONLY',
+    });
+    const used = await ask(reader.cookie, {
+      title: 'Le Vieux Nègre et la Médaille',
+      acceptedCondition: 'USED',
+    });
 
-    expect((await answer(page.owner.cookie, newOnly, { condition: 'GOOD' }).expect(422)).body.error.code).toBe('CONDITION_NOT_ACCEPTED');
-    expect((await answer(page.owner.cookie, used, { condition: 'NEW' }).expect(422)).body.error.code).toBe('CONDITION_NOT_ACCEPTED');
-    for (const body of [{ condition: undefined }, { availability: undefined }, { availability: 'TOMORROW' }, { condition: 'MINT' }])
-      expect((await answer(page.owner.cookie, newOnly, body).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
-    expect(await prisma.requestAnswer.count({ where: { requestId: { in: [newOnly, used] } } })).toBe(0);
+    expect(
+      (await byCopy(page, newOnly, { condition: 'GOOD', status: 422 })).body
+        .error.code,
+    ).toBe('CONDITION_NOT_ACCEPTED');
+    expect(
+      (await byCopy(page, used, { condition: 'NEW', status: 422 })).body.error
+        .code,
+    ).toBe('CONDITION_NOT_ACCEPTED');
+    expect(
+      await prisma.requestAnswer.count({
+        where: { requestId: { in: [newOnly, used] } },
+      }),
+    ).toBe(0);
+    // The publish rolled back whole: no copy, the drafts kept to fix the condition.
+    expect(
+      await prisma.listing.count({ where: { storeId: page.shop.id } }),
+    ).toBe(0);
+    expect(
+      await prisma.listingDraft.count({ where: { storeId: page.shop.id } }),
+    ).toBe(2);
 
-    // Over the budget is allowed, and said to the reader.
-    const created = await answer(page.owner.cookie, newOnly, { condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP' }).expect(201);
-    expect(created.body).toMatchObject({ shopName: 'Page 237', condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP', overBudget: true });
-    await answer(page.owner.cookie, used, { condition: 'VERY_GOOD', priceXaf: 3000, availability: 'ORDER_7_DAYS' }).expect(201);
-    const mine = (await http().get('/v1/requests/mine').set('Cookie', reader.cookie).expect(200)).body.items as Array<{ id: string; answers: unknown[] }>;
-    // « Page 237 · Neuf · 5 500 F · En rayon ».
+    const created = (
+      await byCopy(page, newOnly, { condition: 'NEW', priceXaf: 5500 })
+    ).body as { id: string };
+    const second = (
+      await byCopy(page, used, { condition: 'VERY_GOOD', priceXaf: 3000 })
+    ).body as { id: string };
+    const mine = (
+      await http()
+        .get('/v1/requests/mine')
+        .set('Cookie', reader.cookie)
+        .expect(200)
+    ).body.items as Array<{ id: string; answers: unknown[] }>;
+    // « Page 237 · Neuf · 5 500 F · Voir le livre ».
     expect(mine.find((r) => r.id === newOnly)?.answers).toEqual([
-      { shopName: 'Page 237', condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP', overBudget: true, answeredAt: expect.any(String) },
+      {
+        shopName: 'Page 237',
+        condition: 'NEW',
+        priceXaf: 5500,
+        availability: null,
+        answeredAt: expect.any(String),
+        copy: expect.objectContaining({
+          listingId: created.id,
+          condition: 'NEW',
+          priceXaf: 5500,
+          inStock: true,
+        }),
+      },
     ]);
     expect(mine.find((r) => r.id === used)?.answers).toEqual([
-      { shopName: 'Page 237', condition: 'VERY_GOOD', priceXaf: 3000, availability: 'ORDER_7_DAYS', overBudget: false, answeredAt: expect.any(String) },
+      {
+        shopName: 'Page 237',
+        condition: 'VERY_GOOD',
+        priceXaf: 3000,
+        availability: null,
+        answeredAt: expect.any(String),
+        copy: expect.objectContaining({ listingId: second.id }),
+      },
     ]);
   });
 
-  it('answer links an unlinked request', async () => {
+  it('a copy links an unlinked request to its book, and finds it at once (11-09)', async () => {
     const reader = await world.reader('link');
     const page = await world.sellerShop('page-link', 'Page 237', 'YAOUNDE');
     const feuillets = await world.sellerShop('feuillets-link', 'Feuillets', 'YAOUNDE');
@@ -158,20 +267,37 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     const slugOf = async (id: string) => (await prisma.book.findUniqueOrThrow({ where: { id } })).slug;
     const id = await ask(reader.cookie, { title: 'L’aventure ambigue' });
 
-    expect((await answer(page.owner.cookie, id, { bookSlug: `${PREFIX}nowhere` }).expect(400)).body.error.code).toBe('BOOK_NOT_FOUND');
-    await answer(page.owner.cookie, id, { bookSlug: await slugOf(aventure.id) }).expect(201);
-    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).bookId).toBe(aventure.id);
-    expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(aventure.id);
-    // A later answer naming another book never relinks it.
-    await answer(feuillets.owner.cookie, id, { bookSlug: await slugOf(other.id) }).expect(201);
-    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).bookId).toBe(aventure.id);
-    const row = (await rows(page.owner.cookie, 'answered')).items.find((r) => r.id === id);
-    expect(row?.book).toEqual({ slug: await slugOf(aventure.id), title: 'L’Aventure ambiguë', author: 'Cheikh Hamidou Kane' });
-
-    // Page 237 publishes its copy: 11-04's sweep marks the request found.
-    await listed(page.shop.id, aventure, 5000);
-    await app.get(RequestSweeps).markFound();
-    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('FOUND');
+    await byCopy(page, id, { book: aventure, priceXaf: 5000 });
+    const linked = await prisma.bookRequest.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(linked).toMatchObject({
+      bookId: aventure.id,
+      status: 'FOUND',
+      foundShops: 1,
+      foundPriceXaf: 5000,
+      foundShopName: 'Page 237',
+    });
+    expect(
+      (
+        await prisma.requestAnswer.findFirstOrThrow({
+          where: { requestId: id, storeId: page.shop.id },
+        })
+      ).bookId,
+    ).toBe(aventure.id);
+    // A later copy of another book never relinks it.
+    await byCopy(feuillets, id, { book: other });
+    expect(
+      (await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).bookId,
+    ).toBe(aventure.id);
+    const row = (await rows(page.owner.cookie, 'answered')).items.find(
+      (r) => r.id === id,
+    );
+    expect(row?.book).toEqual({
+      slug: await slugOf(aventure.id),
+      title: 'L’Aventure ambiguë',
+      author: 'Cheikh Hamidou Kane',
+    });
   });
 
   it('roles and other city', async () => {
@@ -183,24 +309,51 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
 
     for (const call of [
       () => tab(reader.cookie),
-      () => http().get('/v1/seller/requests/count').set('Cookie', reader.cookie),
-      () => answer(reader.cookie, id, {}),
-      () => http().post(`/v1/seller/requests/${id}/report`).set('Cookie', reader.cookie),
+      () =>
+        http().get('/v1/seller/requests/count').set('Cookie', reader.cookie),
+      () =>
+        http()
+          .post(`/v1/seller/requests/${id}/report`)
+          .set('Cookie', reader.cookie),
     ])
       expect((await call().expect(403)).body.error.code).toBe('FORBIDDEN');
     for (const call of [
       () => tab(pending.owner.cookie, 'mine-shelves'),
-      () => http().get('/v1/seller/requests/count').set('Cookie', pending.owner.cookie),
-      () => answer(pending.owner.cookie, id, {}),
-      () => http().post(`/v1/seller/requests/${id}/report`).set('Cookie', pending.owner.cookie),
+      () =>
+        http()
+          .get('/v1/seller/requests/count')
+          .set('Cookie', pending.owner.cookie),
+      () =>
+        http()
+          .post(`/v1/seller/requests/${id}/report`)
+          .set('Cookie', pending.owner.cookie),
     ])
-      expect((await call().expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
-    expect((await answer(douala.owner.cookie, id, {}).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
-    expect((await http().post(`/v1/seller/requests/${id}/report`).set('Cookie', douala.owner.cookie).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
-    for (const name of ['popular', 'mine-shelves', 'school', 'answered']) expect((await rows(douala.owner.cookie, name)).items.map((r) => r.id)).not.toContain(id);
+      expect((await call().expect(403)).body.error.code).toBe(
+        'SHOP_NOT_APPROVED',
+      );
+    // A Douala copy is published alone.
+    await byCopy(douala, id);
+    expect(
+      (
+        await http()
+          .post(`/v1/seller/requests/${id}/report`)
+          .set('Cookie', douala.owner.cookie)
+          .expect(404)
+      ).body.error.code,
+    ).toBe('REQUEST_NOT_FOUND');
+    for (const name of ['popular', 'mine-shelves', 'school', 'answered'])
+      expect(
+        (await rows(douala.owner.cookie, name)).items.map((r) => r.id),
+      ).not.toContain(id);
     // Hidden by the owner: 404 to a shop too.
-    await prisma.bookRequest.update({ where: { id }, data: { hiddenAt: new Date() } });
-    expect((await answer(page.owner.cookie, id, {}).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
+    await prisma.bookRequest.update({
+      where: { id },
+      data: { hiddenAt: new Date() },
+    });
+    await byCopy(page, id);
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(
+      0,
+    );
   });
 
   it('navigation count and report', async () => {
@@ -213,7 +366,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     const second = await ask(reader.cookie, { title: 'Le Pauvre Christ de Bomba' });
     expect(await count()).toBe(2);
     // The ones it answered are left out; another tab visited starts the count again.
-    await answer(page.owner.cookie, first, {}).expect(201);
+    await byCopy(page, first);
     expect(await count()).toBe(1);
     await rows(page.owner.cookie, 'school');
     expect(await count()).toBe(0);

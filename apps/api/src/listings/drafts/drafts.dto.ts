@@ -162,7 +162,23 @@ export class SaveDraftDto {
   @IsUUID()
   fromEditionId?: string | null;
 
-  @ApiProperty({ required: false, type: DraftCopyDto, description: 'The copy fields changed, as `book`' })
+  @ApiProperty({
+    required: false,
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy',
+  })
+  @IsOptional()
+  @IsUUID()
+  requestId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    type: DraftCopyDto,
+    description: 'The copy fields changed, as `book`',
+  })
   @IsOptional()
   @IsObject()
   @ValidateNested()
@@ -247,7 +263,16 @@ export class DraftDto {
 
   @ApiProperty({ minimum: 1 }) revision: number;
   @ApiProperty({ type: DraftBookDto }) book: DraftBookDto;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true }) fromEditionId: string | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) fromEditionId:
+    string | null;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Story 11-09: the request this new copy answers once published; null: none',
+  })
+  requestId: string | null;
   @ApiProperty({ type: DraftCopyDto }) copy: DraftCopyDto;
   @ApiProperty({ type: [DraftPhotoDto], description: 'In order; a photo no longer available is left out' }) photos: DraftPhotoDto[];
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) mainUploadId: string | null;

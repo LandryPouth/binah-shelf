@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { CopyPublishedHooksModule } from './copy-published-hooks.js';
 import { CoversModule } from './covers/covers.module.js';
 import { DraftsController } from './drafts/drafts.controller.js';
 import { DraftsService } from './drafts/drafts.service.js';
@@ -29,7 +30,13 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
 @Module({
   // The admin's « Retirer ce titre » journals its removal (story 15-03); the editions' covers (story 15-01):
   // Open Library, copied once to Cloudinary, the takedown journaled.
-  imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
+  imports: [
+    CatalogModule,
+    ImagesModule,
+    AuditModule,
+    CoversModule,
+    CopyPublishedHooksModule,
+  ],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
   // IsbnFactsReportsController: « Signaler une erreur » on a book's facts (story 15-07).
   controllers: [

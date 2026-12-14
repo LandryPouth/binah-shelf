@@ -23,7 +23,7 @@ export type MeToo = {
 /**
  * One request of « On cherche… » (story 11-04, board Demande): « En recherche » or « Trouvé », the
  * city and how long ago, the title as typed (never translated), its author and details, the
- * condition, the budget, « Programme scolaire »; once found, « Trouvé chez Page 237 · Bon état ·
+ * condition, « Programme scolaire » (no price asked since 11-09); once found, « Trouvé chez Page 237 · Bon état ·
  * 5 500 F » or « Trouvé chez 2 boutiques · dès 3 000 F » with « Voir l'offre → »; and the « moi
  * aussi » square, « vous aussi » once tapped. Never the reader's name. `children`: what follows
  * (the shops' answers, under « Mes demandes »); `answered`: a shop said « Je l'ai », so it reads « Trouvé ».
@@ -77,7 +77,6 @@ export function RequestRow({ request, now, meToo, answered = false, children }: 
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <span className={tagClass}>{tForm(`conditions.${request.acceptedCondition}`)}</span>
-          {request.budgetXaf !== null ? <span className={tagClass}>{t("budget", { price: format.price(request.budgetXaf) })}</span> : null}
           {request.school ? <span className={cn(tagClass, "bg-phase2-soft text-phase2")}>{t("school")}</span> : null}
         </div>
         {foundText ? (
