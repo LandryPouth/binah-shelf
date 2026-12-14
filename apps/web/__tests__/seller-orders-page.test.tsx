@@ -28,8 +28,17 @@ describe("/seller/orders, the page (story 07-06, review P3)", () => {
   });
 
   it("no order yet: the empty state names the API's answer time", async () => {
-    mine = { kind: "orders", orders: { toAccept: [], toPrepare: [], counts: { toAccept: 0, toPrepare: 0 }, acceptHours: 4 } };
+    mine = { kind: "orders", orders: { toAccept: [], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 0, toPrepare: 0, toHandOver: 0, handedOver: 0 }, acceptHours: 4 } };
     renderWithIntl(await SellerOrdersPage());
     expect(screen.getByText("Une commande payée arrive ici, à accepter sous 4 h, puis à préparer.")).toBeInTheDocument();
+  });
+
+  it("story 09-01: a shop with only handed-over parcels is not « no order yet »", async () => {
+    mine = { kind: "orders", orders: { toAccept: [], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 0, toPrepare: 0, toHandOver: 0, handedOver: 2 }, acceptHours: 4 } };
+    renderWithIntl(await SellerOrdersPage());
+    expect(screen.queryByText("Aucune commande pour l’instant.")).not.toBeInTheDocument();
+    mine = { kind: "orders", orders: { toAccept: [], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 0, toPrepare: 0, toHandOver: 1, handedOver: 0 }, acceptHours: 4 } };
+    renderWithIntl(await SellerOrdersPage());
+    expect(screen.queryByText("Aucune commande pour l’instant.")).not.toBeInTheDocument();
   });
 });

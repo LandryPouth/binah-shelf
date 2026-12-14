@@ -66,6 +66,11 @@ describe('markPaid (story 07-06): the order side of a payment, all or nothing, i
     for (const hold of holds) expect(await prisma.stockMovement.count({ where: { reservationId: hold.id, type: 'SALE' } })).toBe(1);
     const history = await prisma.orderStatusHistory.findMany({ where: { orderId, to: 'PAID' }, select: { from: true, actorId: true, at: true } });
     expect(history).toEqual([{ from: 'PENDING_PAYMENT', actorId: null, at: now }]);
+
+    // Story 09-01: a late repeat of the payment once the books are handed over still answers paid, nothing new.
+    await prisma.order.update({ where: { id: orderId }, data: { status: 'HANDED_OVER' } });
+    expect(await payments.markPaid(orderId)).toMatchObject({ ok: true, status: 'HANDED_OVER', paidAt: now });
+    expect(await prisma.orderStatusHistory.count({ where: { orderId, to: 'PAID' } })).toBe(1);
   });
 
   it('expired hold: nothing changes', async () => {

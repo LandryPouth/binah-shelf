@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -125,6 +125,22 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     const refused = await from(http().get('/v1/seller/editions/cover?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.111');
     expect(refused.status).toBe(429);
     expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('handover codes across IPs (story 09-01): the 21st in a minute is 429 RATE_LIMITED, refused calls counted too', async () => {
+    const who = await world.reader('handover-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}handover-shop`, name: 'Les Remises', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // An unknown order: each call is « introuvable », and still counts (walking refs is what the limit stops).
+    for (let i = 0; i < 20; i++) {
+      const res = await from(http().post('/v1/seller/orders/BNH-0101-0001/handover').set('Cookie', who.cookie).send({ code: '1234' }), `192.0.2.${i + 121}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post('/v1/seller/orders/BNH-0101-0001/handover').set('Cookie', who.cookie).send({ code: '1234' }), '192.0.2.141');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   it('signed out is 401 before the per-user limiter counts it', async () => {

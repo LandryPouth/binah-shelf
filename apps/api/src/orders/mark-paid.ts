@@ -24,7 +24,8 @@ export type MarkPaidResult =
   | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' | 'PAYMENT_EXPIRED' | 'CANCELLED' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAID_ON: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'];
+/** An order at any of these was paid: a repeat of its payment answers it, nothing new (story 09-01 adds HANDED_OVER). */
+const PAID_ON: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER', 'HANDED_OVER'];
 
 /** Thrown inside the transaction when a hold cannot be sold: rolls every sale of the order back. */
 class HoldNotSold extends Error {

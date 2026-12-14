@@ -58,7 +58,7 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
   const list = (cookie: string) => http().get('/v1/seller/orders').set('Cookie', cookie);
   const accept = (cookie: string, ref: string) => http().post(`/v1/seller/orders/${ref}/accept`).set('Cookie', cookie).send();
 
-  it('paid and accepted only, in lanes', async () => {
+  it('paid, accepted, ready and handed over this week, in lanes', async () => {
     const { owner, shop } = await sellerShop('lanes', 'Page 237');
     const paid = await paidOrderAt(shop.id, 'paid', ['Petit Pays', 'Les Impatientes']);
     const accepted = await paidOrderAt(shop.id, 'accepted');
@@ -68,9 +68,22 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
     await prisma.order.update({ where: { id: expired.id }, data: { status: 'PAYMENT_EXPIRED' } });
     const cancelled = await orderAt(shop.id, 'cancelled');
     await prisma.order.update({ where: { id: cancelled.id }, data: { status: 'CANCELLED' } });
+    // Story 09-01: « À remettre » (ready) and « Remis cette semaine » (handed over in the last 7 days, the latest first).
+    const ready = await paidOrderAt(shop.id, 'ready');
+    await prisma.order.update({ where: { id: ready.id }, data: { status: 'READY_FOR_HANDOVER', readyAt: new Date() } });
+    const day = 86_400_000;
+    const handed = [];
+    for (const [label, ago] of [['handed-1', 1], ['handed-2', 2], ['handed-old', 8]] as const) {
+      const order = await paidOrderAt(shop.id, label);
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'HANDED_OVER', handedOverAt: new Date(Date.now() - ago * day) } });
+      handed.push(order);
+    }
 
     const res = await list(owner.cookie).expect(200);
-    expect(res.body.counts).toEqual({ toAccept: 1, toPrepare: 1 });
+    expect(res.body.counts).toEqual({ toAccept: 1, toPrepare: 1, toHandOver: 1, handedOver: 2 });
+    expect(res.body.toHandOver.map((row: { ref: string }) => row.ref)).toEqual([ready.ref]);
+    expect(res.body.handedOver.map((row: { ref: string }) => row.ref)).toEqual([handed[0]!.ref, handed[1]!.ref]);
+    expect(res.body.handedOver[0]).toMatchObject({ status: 'HANDED_OVER', handedOverAt: expect.any(String) });
     // The hours the lane title names come from the API (`ORDER_ACCEPT_HOURS`, 2 by default), never fixed in the page.
     expect(res.body.acceptHours).toBe(2);
     expect(res.body.toAccept).toEqual([
@@ -87,14 +100,15 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
         handoverLabel: expect.any(String),
         acceptBy: expect.any(String),
         acceptedAt: null,
+        handedOverAt: null,
       },
     ]);
     expect(res.body.toPrepare.map((row: { ref: string }) => row.ref)).toEqual([accepted.ref]);
     const refs = JSON.stringify(res.body);
-    for (const hidden of [pending.ref, expired.ref, cancelled.ref]) expect(refs).not.toContain(hidden);
+    for (const hidden of [pending.ref, expired.ref, cancelled.ref, handed[2]!.ref]) expect(refs).not.toContain(hidden);
     // Nothing more of the buyer than the first name, an initial and a district.
     expect(refs).not.toMatch(/\+237|690123456|Rue de/);
-    expect((await http().get('/v1/seller/orders/count').set('Cookie', owner.cookie).expect(200)).body).toEqual({ toAccept: 1, toPrepare: 1 });
+    expect((await http().get('/v1/seller/orders/count').set('Cookie', owner.cookie).expect(200)).body).toEqual({ toAccept: 1, toPrepare: 1, toHandOver: 1, handedOver: 2 });
   });
 
   it('« À accepter » is sorted by the nearest deadline', async () => {
@@ -114,7 +128,7 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
 
     const other = await list(b.owner.cookie).expect(200);
     expect(JSON.stringify(other.body)).not.toContain(order.ref);
-    expect(other.body.counts).toEqual({ toAccept: 0, toPrepare: 0 });
+    expect(other.body.counts).toEqual({ toAccept: 0, toPrepare: 0, toHandOver: 0, handedOver: 0 });
     expect((await accept(b.owner.cookie, order.ref).expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
 
     // The buyer themselves, a reader: not a seller.
@@ -160,7 +174,7 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
     const history = await prisma.orderStatusHistory.findMany({ where: { orderId: order.id, to: 'ACCEPTED' }, select: { from: true, actorId: true } });
     expect(history).toEqual([{ from: 'PAID', actorId: owner.id }]);
     const res = await list(owner.cookie).expect(200);
-    expect(res.body.counts).toEqual({ toAccept: 0, toPrepare: 1 });
+    expect(res.body.counts).toEqual({ toAccept: 0, toPrepare: 1, toHandOver: 0, handedOver: 0 });
     expect(res.body.toPrepare[0]).toMatchObject({ ref: order.ref, status: 'ACCEPTED' });
 
     // Past « À préparer »: no longer acceptable.

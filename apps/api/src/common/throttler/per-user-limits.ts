@@ -38,6 +38,12 @@ export const PER_USER_LIMITS = {
    * seller, nor fill Cloudinary by walking ISBNs.
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
+  /**
+   * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
+   * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
+   * against guessing one code, this one against walking many orders.
+   */
+  perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -54,6 +60,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_ANSWER_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'HANDOVER_ACCOUNT_LIMIT',
 ] as const;
 
 /**

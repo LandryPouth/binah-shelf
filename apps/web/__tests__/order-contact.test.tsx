@@ -66,6 +66,8 @@ function order(over: Partial<Order> = {}): Order {
       { from: "PAID", to: "ACCEPTED", at: "2026-12-12T09:30:00.000Z" },
     ],
     contact: { whatsapp: SHOP_DIGITS },
+    handoverCode: null,
+    handedOverAt: null,
     ...over,
   };
 }
@@ -84,6 +86,7 @@ function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
     acceptBy: "2026-12-12T11:02:00Z",
     acceptedAt: "2026-12-12T09:30:00Z",
     readyAt: null,
+    handedOverAt: null,
     items: [{ id: "0b6f3c1e-0000-4000-8000-000000000001", title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: null }],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: null, phone: BUYER_PHONE, nthOrder: 1 },
     money: { booksXaf: 3500, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 350, payoutXaf: 5150 },

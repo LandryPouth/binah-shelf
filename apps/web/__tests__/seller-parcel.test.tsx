@@ -15,7 +15,7 @@ const toast = { success: vi.fn(), error: vi.fn() };
 vi.mock("sonner", () => ({ toast }));
 
 const { ParcelView } = await import("@/components/seller/parcel/parcel-view");
-const { maskedPhone, markReady, parcelSteps, pickItem } = await import("@/lib/seller-parcel");
+const { handOver, maskedPhone, markReady, parcelSteps, pickItem } = await import("@/lib/seller-parcel");
 
 const ITEM_IDS = ["0b6f3c1e-0000-4000-8000-000000000001", "0b6f3c1e-0000-4000-8000-000000000002", "0b6f3c1e-0000-4000-8000-000000000003"];
 const PICKED_AT = "2026-11-27T09:10:00Z";
@@ -33,6 +33,7 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     acceptBy: "2026-11-26T17:02:00Z",
     acceptedAt: "2026-11-26T15:40:00Z",
     readyAt: null,
+    handedOverAt: null,
     items: [
       { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
       { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
@@ -150,5 +151,92 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     expect(screen.getByText("Tick each book once you have it in hand. 1 of 3.")).toBeTruthy();
     expect(screen.getByText("Etoa-Meki · 4th order with you")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Call · 6 •• •• •• 34" })).toBeTruthy();
+  });
+});
+
+describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): the shop types the reader’s code", () => {
+  const READY_AT = "2026-11-27T09:20:00Z";
+  const HANDED_AT = "2026-12-16T14:04:00Z";
+  const ready = (over: Partial<SellerParcel> = {}) => parcel({ status: "READY_FOR_HANDOVER", readyAt: READY_AT, ...over }, [true, true, true]);
+
+  beforeEach(() => {
+    refresh.mockClear();
+    toast.success.mockClear();
+    toast.error.mockClear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("the steps: handed over, every step done, the handover with its moment", () => {
+    const steps = parcelSteps(ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT }));
+    expect(steps.map((step) => step.state)).toEqual(["done", "done", "done", "done"]);
+    expect(steps[3]).toEqual({ key: "handover", state: "done", at: HANDED_AT });
+  });
+
+  it("handOver: the parcel, the tries left, the lock’s end, and each refusal by its code", async () => {
+    const answer = (body: unknown, status: number) => vi.fn(async () => json(body, status)) as unknown as typeof fetch;
+    const ok = vi.fn(async () => json(ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })));
+    expect(await handOver("BNH-2611-0469", "0427", ok as unknown as typeof fetch)).toMatchObject({ ok: true, parcel: { status: "HANDED_OVER" } });
+    expect(ok).toHaveBeenCalledWith("/api/v1/seller/orders/BNH-2611-0469/handover", expect.objectContaining({ method: "POST", body: JSON.stringify({ code: "0427" }) }));
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "HANDOVER_CODE_WRONG", details: { triesLeft: 3 } } }, 422))).toEqual({ ok: false, triesLeft: 3 });
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "HANDOVER_CODE_LOCKED", details: { until: "2026-12-16T14:19:00.000Z" } } }, 429))).toEqual({
+      ok: false,
+      lockedUntil: "2026-12-16T14:19:00.000Z",
+    });
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "RATE_LIMITED" } }, 429))).toEqual({ ok: false, form: "rateLimited" });
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "ORDER_ALREADY_HANDED_OVER" } }, 409))).toEqual({ ok: false, form: "alreadyHandedOver" });
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "ORDER_NOT_READY" } }, 409))).toEqual({ ok: false, form: "notReady" });
+    expect(await handOver("BNH-2611-0469", "1111", answer({ error: { code: "ORDER_NOT_FOUND" } }, 404))).toEqual({ ok: false, form: "gone" });
+    expect(await handOver("BNH-2611-0469", "1111", answer({}, 401))).toEqual({ ok: false, signedOut: true });
+    const never = vi.fn();
+    expect(await handOver("../../admin", "1111", never as unknown as typeof fetch)).toEqual({ ok: false, form: "gone" });
+    expect(await handOver("BNH-2611-0469", "12a4", never as unknown as typeof fetch)).toEqual({ ok: false, form: "failed" });
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it("ready: « Remettre le colis » opens the 4 boxes; a wrong code says the tries left, the right one reads « Remise » with its date", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ error: { code: "HANDOVER_CODE_WRONG", details: { triesLeft: 4 } } }, 422))
+      .mockResolvedValueOnce(json(ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithIntl(<ParcelView parcel={ready({ mode: "CUSTOMER_PICKUP", buyer: { ...parcel().buyer, name: "Aïcha Ndongo" } })} />);
+
+    // No code on the shop's page: it asks the reader for it.
+    fireEvent.click(screen.getByRole("button", { name: "Remettre le colis" }));
+    expect(screen.getByRole("heading", { name: "Demandez le code à Aïcha Ndongo" })).toBeTruthy();
+    const submit = screen.getByRole("button", { name: "Valider la remise" });
+    expect(submit.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "1111" } });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Ce n’est pas le bon code. Encore 4 essais."));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ code: "1111" });
+
+    fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "11110427" } });
+    fireEvent.change(screen.getByLabelText("Code de remise à 4 chiffres"), { target: { value: "0427" } });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 remis."));
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ code: "0427" });
+    expect(text(screen.getByRole("status"))).toContain("Remise · 16 déc. 15 h 04");
+    expect(text(screen.getByRole("list", { name: "Avancement" }))).toContain("Remise · code");
+    expect(screen.queryByRole("button", { name: "Remettre le colis" })).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("locked: the lock’s end in Douala, the boxes off; English too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json({ error: { code: "HANDOVER_CODE_LOCKED", details: { until: "2026-12-16T14:19:00.000Z" } } }, 429)));
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView parcel={ready()} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hand over the parcel" }));
+    fireEvent.change(screen.getByLabelText("4-digit handover code"), { target: { value: "9999" } });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Too many wrong codes. Try again at 15:19."));
+    expect(screen.getByRole("button", { name: "Confirm handover" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("handed over: no entry, « Remise » with its date", () => {
+    renderWithIntl(<ParcelView parcel={ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })} />);
+    expect(screen.queryByRole("button", { name: "Remettre le colis" })).toBeNull();
+    expect(text(screen.getByRole("status"))).toContain("Remise · 16 déc. 15 h 04");
   });
 });

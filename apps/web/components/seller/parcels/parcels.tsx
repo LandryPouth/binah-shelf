@@ -3,18 +3,20 @@ import { Badge } from "@binah/ui/components/badge";
 import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { sectionTitleClass } from "@/components/home/section-head";
+import { useFormat } from "@/lib/format";
 import { dueOf } from "@/lib/seller-orders";
-import { AcceptButton, PrepareLink } from "./parcel-actions";
+import { AcceptButton, ParcelLink } from "./parcel-actions";
 
 /**
  * « Vos colis » (story 07-06; boards Vendeur-colis and Vendeur-colis-mobile): the date in Douala,
  * the title, the sentence of counts, then the lanes « À accepter · réponse sous N h » (N: `acceptHours`, from the API) and
- * « À préparer », one row per order, the most urgent first. « En route » and « Remis cette
- * semaine » are epic 09's. `now`: the moment the countdowns are read at (the server's render).
+ * « À préparer », one row per order, the most urgent first. Story 09-01: « À remettre » (ready,
+ * both modes: the board's « En route » is one of them) with « Saisir le code », and « Remis cette
+ * semaine » once a parcel is. `now`: the moment the countdowns are read at (the server's render).
  */
 export function Parcels({ orders, today, now }: { orders: SellerOrders; today: string; now: Date }) {
   const t = useTranslations("sellerParcels");
-  const { toAccept, toPrepare } = orders.counts;
+  const { toAccept, toPrepare, toHandOver, handedOver } = orders.counts;
   return (
     <div data-slot="parcels" className="pb-16">
       <header className="pt-2 pb-2 desktop:pt-6">
@@ -24,6 +26,8 @@ export function Parcels({ orders, today, now }: { orders: SellerOrders; today: s
       </header>
       <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: orders.acceptHours })} rows={orders.toAccept} now={now} />
       <Lane id="a-preparer" title={t("lanes.toPrepare")} hint={String(toPrepare)} rows={orders.toPrepare} now={now} />
+      <Lane id="a-remettre" title={t("lanes.toHandOver")} hint={String(toHandOver)} rows={orders.toHandOver} now={now} />
+      {handedOver > 0 ? <Lane id="remis" title={t("lanes.handedOver")} hint={String(handedOver)} rows={orders.handedOver} now={now} /> : null}
     </div>
   );
 }
@@ -54,7 +58,11 @@ export function ParcelRow({ row, now }: { row: SellerOrderRow; now: Date }) {
   const format = useFormatter();
   const due = row.status === "PAID" ? dueOf(row.acceptBy, now) : null;
   const who = row.district ? `${row.buyer}, ${row.district}` : row.buyer;
-  const mode = [t(`modes.${row.mode}`), row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
+  const dates = useFormat();
+  const handedAt = row.status === "HANDED_OVER" ? row.handedOverAt : null;
+  const mode = handedAt
+    ? t("handedOverAt", { day: dates.dayMonth(handedAt), time: dates.clockAt(handedAt) })
+    : [t(`modes.${row.mode}`), row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
   return (
     <li
       data-slot="parcel"
@@ -82,8 +90,14 @@ export function ParcelRow({ row, now }: { row: SellerOrderRow; now: Date }) {
         {due ? <span className={cn("font-mono text-[13px] font-medium", due.urgent ? "text-accent-strong" : "text-muted")}>{t(`due.${due.key}`, due.values)}</span> : null}
       </span>
       <span className="col-span-full text-right desktop:col-span-1">
-        {row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <PrepareLink orderRef={row.ref} />}
+        {row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <ParcelLink orderRef={row.ref} action={ACTIONS[row.status] ?? "prepare"} />}
       </span>
     </li>
   );
 }
+
+/** The row's link to its parcel: prepare it, type the reader's code, or look at a handed-over one. */
+const ACTIONS: Partial<Record<SellerOrderRow["status"], "prepare" | "enterCode" | "view">> = {
+  READY_FOR_HANDOVER: "enterCode",
+  HANDED_OVER: "view",
+};

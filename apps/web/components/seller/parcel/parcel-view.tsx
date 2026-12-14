@@ -13,8 +13,10 @@ import { toast } from "sonner";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
-import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
+import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
+import { HandoverEntry } from "./handover-entry";
 
 const DOUALA = "Africa/Douala";
 
@@ -22,7 +24,8 @@ const DOUALA = "Africa/Douala";
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
  * the order stands, the books to gather ticked one by one (saved per book by the API), « Colis
  * prêt » once all are in hand, the buyer and the money. A paid order not yet accepted shows
- * « Accepter » instead of the checklist. Every write answers the parcel read again.
+ * « Accepter » instead of the checklist. Every write answers the parcel read again. Story 09-01:
+ * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ».
  */
 export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
@@ -49,6 +52,19 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
     setBusy(item.id);
     settle(await pickItem(parcel.ref, item.id, next));
     setBusy(null);
+  }
+
+  function handedOver(outcome: HandoverOutcome) {
+    if (outcome.ok) {
+      setParcel(outcome.parcel);
+      toast.success(t("handover.done", { ref: outcome.parcel.ref }));
+      router.refresh();
+      return;
+    }
+    // A wrong code or the lock is said under the boxes; any other refusal as the other writes.
+    if ("triesLeft" in outcome || "lockedUntil" in outcome) return;
+    if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
+    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notReady" || outcome.form === "alreadyHandedOver") router.refresh();
   }
 
   async function ready() {
@@ -102,11 +118,16 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
                 <Button type="button" variant="ink" size="lg" className="mt-6 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" disabled={!allPicked || busy !== null} aria-busy={busy === "ready" || undefined} onClick={ready}>
                   {busy === "ready" ? t("ready.busy") : t(`ready.${way}`)}
                 </Button>
+              ) : parcel.status === "HANDED_OVER" ? (
+                <HandedOver parcel={parcel} />
               ) : (
-                <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
-                  <span className="block font-semibold text-ink">{t("isReady.title")}</span>
-                  <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
-                </output>
+                <>
+                  <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
+                    <span className="block font-semibold text-ink">{t("isReady.title")}</span>
+                    <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
+                  </output>
+                  {parcel.status === "READY_FOR_HANDOVER" ? <HandoverEntry parcel={parcel} onOutcome={handedOver} /> : null}
+                </>
               )}
             </>
           )}
@@ -118,6 +139,23 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** « Remise · 16 déc. 15 h 04 »: the code checked, the moment in Douala (story 09-01). */
+function HandedOver({ parcel }: { parcel: SellerParcel }) {
+  const t = useTranslations("sellerParcel.handover");
+  const format = useFormat();
+  const at = parcel.handedOverAt;
+  return (
+    <output className="mt-6 block rounded-dialog border border-line bg-ok-soft p-4.5">
+      <span className="block font-semibold text-ok">
+        {at
+          ? t("handedOver", { day: format.dayMonth(at), time: format.clockAt(at) })
+          : t("handedOverNoDate")}
+      </span>
+      <span className="mt-1 block text-[14.5px] text-ink-2">{t("handedOverHint")}</span>
+    </output>
   );
 }
 

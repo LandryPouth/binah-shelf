@@ -33,11 +33,11 @@ export function AcceptButton({ orderRef }: { orderRef: string }) {
 }
 
 /** « Préparer »: the parcel's page (story 07-07). */
-export function PrepareLink({ orderRef }: { orderRef: string }) {
+export function ParcelLink({ orderRef, action }: { orderRef: string; action: "prepare" | "enterCode" | "view" }) {
   const t = useTranslations("sellerParcels");
   return (
-    <Button asChild variant="ink" size="lg" className="h-10 rounded-full px-5 text-[14px]">
-      <Link href={`${routes.sellerOrders}/${orderRef}`}>{t("prepare")}</Link>
+    <Button asChild variant={action === "view" ? "outline" : "ink"} size="lg" className="h-10 rounded-full px-5 text-[14px]">
+      <Link href={`${routes.sellerOrders}/${orderRef}`}>{action === "enterCode" ? t("enterCode") : action === "view" ? t("view") : t("prepare")}</Link>
     </Button>
   );
 }

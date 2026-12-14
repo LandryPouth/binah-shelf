@@ -800,6 +800,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/orders/{ref}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerOrdersController_handover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/orders/{ref}/accept": {
         parameters: {
             query?: never;
@@ -2732,6 +2748,16 @@ export interface components {
             history: components["schemas"]["OrderHistoryDto"][];
             /** @description The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise */
             contact: components["schemas"]["OrderContactDto"] | null;
+            /**
+             * @description The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route
+             * @example 0427
+             */
+            handoverCode: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
         };
         RestoredLineDto: {
             /** Format: uuid */
@@ -2751,7 +2777,7 @@ export interface components {
         SellerOrderRowDto: {
             /** @example BNH-2711-0501 */
             ref: string;
-            /** @description PAID (« À accepter ») or ACCEPTED (« À préparer ») */
+            /** @description PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine ») */
             status: components["schemas"]["OrderStatus"];
             /**
              * @description Copies in the order (sum of the quantities)
@@ -2793,6 +2819,11 @@ export interface components {
              * @description When the shop accepted it; null while « À accepter »
              */
             acceptedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
         };
         SellerOrderCountsDto: {
             /**
@@ -2805,12 +2836,26 @@ export interface components {
              * @example 2
              */
             toPrepare: number;
+            /**
+             * @description « À remettre » (story 09-01): ready, waiting for the reader’s code
+             * @example 1
+             */
+            toHandOver: number;
+            /**
+             * @description « Remis cette semaine » (story 09-01): handed over in the last 7 days
+             * @example 3
+             */
+            handedOver: number;
         };
         SellerOrdersDto: {
             /** @description PAID, by `acceptBy` (the nearest deadline first) */
             toAccept: components["schemas"]["SellerOrderRowDto"][];
             /** @description ACCEPTED, the earliest accepted first */
             toPrepare: components["schemas"]["SellerOrderRowDto"][];
+            /** @description READY_FOR_HANDOVER (story 09-01), the earliest ready first */
+            toHandOver: components["schemas"]["SellerOrderRowDto"][];
+            /** @description HANDED_OVER in the last 7 days (story 09-01), the latest first */
+            handedOver: components["schemas"]["SellerOrderRowDto"][];
             /** @description The lanes’ full counts (each list shows at most 100) */
             counts: components["schemas"]["SellerOrderCountsDto"];
             /**
@@ -2904,7 +2949,7 @@ export interface components {
         SellerParcelDto: {
             /** @example BNH-2611-0469 */
             ref: string;
-            /** @description PAID, ACCEPTED or READY_FOR_HANDOVER */
+            /** @description PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER */
             status: components["schemas"]["OrderStatus"];
             mode: components["schemas"]["HandoverMode"];
             /**
@@ -2938,6 +2983,11 @@ export interface components {
              * @description When « Colis prêt » was tapped
              */
             readyAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
             items: components["schemas"]["SellerParcelItemDto"][];
             buyer: components["schemas"]["SellerParcelBuyerDto"];
             money: components["schemas"]["SellerParcelMoneyDto"];
@@ -2948,6 +2998,13 @@ export interface components {
              * @example true
              */
             picked: boolean;
+        };
+        HandOverDto: {
+            /**
+             * @description The reader’s handover code, exactly four digits
+             * @example 0427
+             */
+            code: string;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -6444,6 +6501,99 @@ export interface operations {
             };
             /** @description ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_handover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverDto"];
+            };
+        };
+        responses: {
+            /** @description « Valider la remise »: HANDED_OVER (or already was, with the same code) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerParcelDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
