@@ -29,7 +29,7 @@
 - Verify: `heavy ai-flow verify` green (typecheck, test, lint, lint:deps), evidence `.coding-flow/runs/2026-12-13T21-26-49-436Z-verify.json`; no coverage figure printed.
 - Browser (copy `binah17_browser`, existing reader, agents' Chromium): 1440 px `/fr/account` with no number shows « Confirmer mon numéro » and every switch disabled; code step with the dev code, consent prompt, « Oui, sur WhatsApp » turns the four kinds on; one switch off survives a reload; Phase 2 rows disabled; 390 px TapRow « 3 alertes actives sur 4 » opens the drawer; `/en/account` in English; `/fr/requests` checkbox « Me prévenir sur WhatsApp au +237 6•• •• •• 12 » toggles « Réponses à mes demandes » both ways; no console error.
 - Browser, review round 1 fixes (copy `binah17_browser`, same reader, 390 px): drawer « Ne plus rien recevoir » 24 px below the last switch, in danger red, reachable above the drawer's safe-area padding; number row reads « Changer le numéro WhatsApp »; the tab bar never covers a row once scrolled; no console error.
-- Risks: purge window of the residual consent after a number is taken (see `plan.md`); `PREFERENCE_KIND_OF` shape must merge with 11-04; no confirmation on « Ne plus rien recevoir ».
+- Risks: none left on the purge (the hook plus the `lockNumberFacts` serialisation, review round 2, see `plan.md`); `PREFERENCE_KIND_OF` shape must merge with 11-04; no confirmation on « Ne plus rien recevoir ».
 
 ### Rollback Notes
 

@@ -1144,4 +1144,7 @@ model NotificationConsent {
   /// E.164, Cameroon (CHECK NotificationConsent_phone_e164).
   phoneE164   String
   consentedAt DateTime
+
+  /// Each verification ends the other accounts' yes for its number (`supersede`, review 11-03 round 2).
+  @@index([phoneE164])
 }

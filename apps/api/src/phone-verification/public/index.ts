@@ -10,4 +10,4 @@ export { PhoneCallbacksModule } from '../phone-callbacks.module.js';
 export { PhoneCallbacks, CALLBACK_QUEUE_MAX } from '../phone-callbacks.js';
 export { CallbackRequestDto, CallbackRequestListDto } from '../phone-callbacks.dto.js';
 export { VerifiedPhones, VerifiedPhonesModule, type PhoneOfAccount } from '../verified-phones.js';
-export { PhoneVerifiedHooks, PhoneVerifiedHooksModule, type PhoneVerifiedHook } from '../phone-verified-hooks.js';
+export { PhoneVerifiedHooks, PhoneVerifiedHooksModule, lockNumberFacts, type PhoneVerifiedHook } from '../phone-verified-hooks.js';

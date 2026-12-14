@@ -140,5 +140,7 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query(migrationSql(MIGRATION));
     await db.query('COMMIT');
     expect((await db.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'NotificationConsent'`)).rowCount).toBe(1);
+    // Review 11-03 round 2: each verification finds the consents for its number by index.
+    expect((await db.query(`SELECT 1 FROM pg_indexes WHERE tablename = 'NotificationConsent' AND indexname = 'NotificationConsent_phoneE164_idx'`)).rowCount).toBe(1);
   });
 });

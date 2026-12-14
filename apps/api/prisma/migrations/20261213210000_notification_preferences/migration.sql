@@ -23,6 +23,9 @@ CREATE TABLE "NotificationConsent" (
     CONSTRAINT "NotificationConsent_pkey" PRIMARY KEY ("userId")
 );
 
+-- Each verification ends the other accounts' yes for its number (review 11-03 round 2): found by number.
+CREATE INDEX "NotificationConsent_phoneE164_idx" ON "NotificationConsent"("phoneE164");
+
 ALTER TABLE "NotificationPreference" ADD CONSTRAINT "NotificationPreference_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "NotificationConsent" ADD CONSTRAINT "NotificationConsent_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

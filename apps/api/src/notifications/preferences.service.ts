@@ -3,7 +3,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { maskPhone } from '../common/phone-messages/phone-mask.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { NotificationPreferenceKind } from '../generated/prisma/enums.js';
-import { VerifiedPhones } from '../phone-verification/public/index.js';
+import { lockNumberFacts, VerifiedPhones } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { MyNotificationsDto } from './preferences.dto.js';
 
@@ -55,20 +55,24 @@ export class NotificationPreferences {
    * `shownVerifiedAt`, the number the page showed: another number verified since is PHONE_CHANGED.
    */
   async consent(userId: string, shownVerifiedAt?: string, now = new Date()): Promise<void> {
-    const verified = await this.phones.currentOf(userId, now);
-    if (!verified) throw new ApiError(HttpStatus.CONFLICT, 'PHONE_NOT_VERIFIED', 'Confirmez votre numéro avant d’accepter les messages WhatsApp.');
-    if (shownVerifiedAt !== undefined && Date.parse(shownVerifiedAt) !== verified.verifiedAt.getTime())
-      throw new ApiError(HttpStatus.CONFLICT, 'PHONE_CHANGED', 'Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.');
-    await this.prisma.$transaction([
-      this.prisma.notificationConsent.upsert({
+    await this.prisma.$transaction(async (tx) => {
+      // Review round 2: a verification of the same account or number either commits before the read
+      // below (and is seen) or waits for this yes (and its hook ends it): never neither.
+      await lockNumberFacts(tx, userId);
+      const seen = await this.phones.currentOf(userId, now);
+      if (seen) await lockNumberFacts(tx, userId, seen.phone);
+      const verified = seen && (await this.phones.currentOf(userId, now));
+      if (!verified) throw new ApiError(HttpStatus.CONFLICT, 'PHONE_NOT_VERIFIED', 'Confirmez votre numéro avant d’accepter les messages WhatsApp.');
+      const changed = verified.phone !== seen.phone || (shownVerifiedAt !== undefined && Date.parse(shownVerifiedAt) !== verified.verifiedAt.getTime());
+      if (changed) throw new ApiError(HttpStatus.CONFLICT, 'PHONE_CHANGED', 'Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter.');
+      await tx.notificationConsent.upsert({
         where: { userId },
         create: { userId, phoneE164: verified.phone, consentedAt: now },
         update: { phoneE164: verified.phone, consentedAt: now },
-      }),
-      ...PREFERENCE_KINDS.map((kind) =>
-        this.prisma.notificationPreference.upsert({ where: { userId_kind: { userId, kind } }, create: { userId, kind, enabled: true }, update: { enabled: true } }),
-      ),
-    ]);
+      });
+      for (const kind of PREFERENCE_KINDS)
+        await tx.notificationPreference.upsert({ where: { userId_kind: { userId, kind } }, create: { userId, kind, enabled: true }, update: { enabled: true } });
+    });
   }
 
   /**

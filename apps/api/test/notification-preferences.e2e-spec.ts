@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
@@ -7,6 +7,8 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import { DevWhatsAppMessageSender } from '../src/common/phone-messages/dev-whatsapp-message-sender.js';
 import { PhoneCodeSender, type SentCode } from '../src/common/phone-messages/phone-code-sender.js';
 import { type SentMessage, type WhatsAppLanguage, WhatsAppMessageSender, type WhatsAppMessageTemplate } from '../src/common/phone-messages/whatsapp-message-sender.js';
+import { NotificationsService } from '../src/notifications/public/index.js';
+import { lockNumberFacts, PhoneVerifiedHooks } from '../src/phone-verification/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { eventually, requestWorld } from './fixtures/request-world.js';
 
@@ -234,6 +236,100 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     const now = (await http().get('/v1/me/notifications').set('Cookie', reader.cookie).expect(200)).body.phone;
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({ verifiedAt: now.verifiedAt }).expect(200);
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({ verifiedAt: 'yesterday' }).expect(400);
+  });
+
+  // Review 11-03 round 2 (P2): a yes written while another account verifies the same number waits for
+  // the verification, then sees it; it never lands after the hook that would have ended it.
+  it('a yes written while another account verifies the number waits for it, then is refused', async () => {
+    const reader = await readerWithNumber('race-taken');
+    const holder = await world.reader('race-taken-holder');
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let inside!: () => void;
+    const verifying = new Promise<void>((resolve) => (inside = resolve));
+    // The verification as `check()` runs it: the locks, the row turned verified, the hooks; not committed yet.
+    const verification = prisma.$transaction(
+      async (tx) => {
+        await lockNumberFacts(tx, holder.id, reader.phone);
+        const now = new Date();
+        await tx.phoneVerification.create({
+          data: { userId: holder.id, phoneE164: reader.phone, codeHash: 'b'.repeat(64), createdAt: now, expiresAt: now, consumedAt: now, verifiedAt: now },
+        });
+        await app.get(PhoneVerifiedHooks).run(tx, holder.id, reader.phone);
+        inside();
+        await held;
+      },
+      { timeout: 15_000 },
+    );
+    await verifying;
+    let answered = false;
+    const consent = http()
+      .post('/v1/me/notifications/consent')
+      .set('Cookie', reader.cookie)
+      .send({})
+      .then((response) => {
+        answered = true;
+        return response;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(answered).toBe(false);
+
+    release();
+    await verification;
+    const response = await consent;
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('PHONE_NOT_VERIFIED');
+    expect(await prisma.notificationConsent.count({ where: { userId: reader.id } })).toBe(0);
+  });
+
+  // Review 11-03 round 2 (P3): the hooks run inside the verification, so one that fails undoes it all.
+  it('a hook that fails rolls the verification back: nothing verified, no yes ended', async () => {
+    const reader = await readerWithNumber('hook-fails');
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
+    const holder = await world.reader('hook-fails-holder');
+    const failing = reader.phone;
+    app.get(PhoneVerifiedHooks).register((_tx, _userId, phone) => (phone === failing ? Promise.reject(new Error('hook failed')) : Promise.resolve()));
+
+    await prisma.user.update({ where: { id: holder.id }, data: { emailVerifiedAt: new Date() } });
+    await http().post('/v1/phone-verifications').set('Cookie', holder.cookie).send({ phone: failing }).expect(201);
+    await http().post('/v1/phone-verifications/check').set('Cookie', holder.cookie).send({ code: codes.codes.get(failing) }).expect(500);
+    expect(await prisma.phoneVerification.count({ where: { userId: holder.id, verifiedAt: { not: null } } })).toBe(0);
+    expect(await prisma.notificationConsent.findUnique({ where: { userId: reader.id } })).toMatchObject({ phoneE164: reader.phone });
+  });
+
+  // Review 11-03 round 2 (P3): consent and switches are read when the row is sent, not when it was queued.
+  it('checked at send time: a row queued before its kind is turned off, or before the yes is withdrawn, is skipped by the sweep', async () => {
+    const reader = await readerWithNumber('queued-then-off');
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
+    const notifications = app.get(NotificationsService);
+    const queued = () =>
+      prisma.$transaction((tx) => notifications.notify(tx, { userId: reader.id, kind: 'REQUEST_ANSWERED', ref: { type: 'BookRequest', id: randomUUID() } }));
+    const sweep = () => notifications.sweep(new Date(Date.now() + 2 * 60_000));
+
+    const first = await queued();
+    await http().put('/v1/me/notifications').set('Cookie', reader.cookie).send({ kind: 'REQUEST_ANSWERED', enabled: false }).expect(200);
+    await sweep();
+    expect(await prisma.notification.findUnique({ where: { id: first.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'KIND_OFF' });
+
+    await http().put('/v1/me/notifications').set('Cookie', reader.cookie).send({ kind: 'REQUEST_ANSWERED', enabled: true }).expect(200);
+    const second = await queued();
+    await http().delete('/v1/me/notifications/consent').set('Cookie', reader.cookie).expect(204);
+    await sweep();
+    expect(await prisma.notification.findUnique({ where: { id: second.id } })).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_CONSENT' });
+    expect(sender.sentTo).toEqual([]);
+  });
+
+  // Review 11-03 round 2 (P3), decided: one current number per account, a shop's included. Verifying a
+  // shop's number through epic 03 ends the reader's yes for their own; a new yes names the new number.
+  it('verifying a shop’s number ends the yes for the reader’s own number', async () => {
+    const reader = await readerWithNumber('shop-number');
+    await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
+    const shopNumber = newPhone();
+    phones.push(shopNumber);
+    await verifiedByCode(reader, shopNumber);
+    expect(await prisma.notificationConsent.count({ where: { userId: reader.id } })).toBe(0);
+    expect(await answeredFor(reader, 'shop-number')).toMatchObject({ status: 'SKIPPED', skipReason: 'NO_CONSENT' });
+    expect(sender.sentTo).toEqual([]);
   });
 
   // PUT changes the caller's switches only; a user id sent is refused; signed out is 401.

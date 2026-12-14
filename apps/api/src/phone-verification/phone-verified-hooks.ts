@@ -26,6 +26,18 @@ export class PhoneVerifiedHooks {
   }
 }
 
+/**
+ * Serialises a verification with what other modules write about the same account or number (story
+ * 11-03, review round 2): a reader's yes written while another account verifies the number would
+ * miss the hook that ends it, and come back once the verification is purged. Transaction-scoped
+ * advisory locks, always the account's first, then the number's (when given): the verification
+ * takes both before it runs the hooks, a writer takes them before it reads the account's number.
+ */
+export async function lockNumberFacts(tx: Prisma.TransactionClient, userId: string, phoneE164?: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`number-facts-account:${userId}`}))`;
+  if (phoneE164 !== undefined) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`number-facts-number:${phoneE164}`}))`;
+}
+
 /** The one registry, shared by every importer (a Nest module is a singleton). */
 @Module({ providers: [PhoneVerifiedHooks], exports: [PhoneVerifiedHooks] })
 export class PhoneVerifiedHooksModule {}

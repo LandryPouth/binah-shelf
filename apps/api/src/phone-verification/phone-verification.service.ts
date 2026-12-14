@@ -28,7 +28,7 @@ import { MetaWebhookPending } from '../meta-webhook/public/index.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { lockCallbacks, openRequests, PHONE_CALLBACK_DONE, PHONE_CALLBACK_REQUESTED } from './callback-journal.js';
-import { PhoneVerifiedHooks } from './phone-verified-hooks.js';
+import { lockNumberFacts, PhoneVerifiedHooks } from './phone-verified-hooks.js';
 
 /** The window of the send a callback answers: the team calls back « sous 24 h ». */
 const CALLBACK_WINDOW_MS = 24 * HOUR_MS;
@@ -200,6 +200,8 @@ export class PhoneVerificationService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Before the row turns verified: a yes being written for this account or number waits, then sees it (11-03 round 2).
+      await lockNumberFacts(tx, user.id, row.phoneE164);
       const spent = await tx.phoneVerification.updateMany({
         where: { id: row.id, consumedAt: null },
         data: { consumedAt: now, verifiedAt: now },
