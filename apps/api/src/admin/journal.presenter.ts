@@ -7,8 +7,11 @@ import type { ShopLabel } from '../shops/public/index.js';
 import type { JournalActorDto, JournalChangeDto, JournalLineDto, JournalSubjectDto } from './journal.dto.js';
 import { kindOf } from './journal-kinds.js';
 
-/** What the journal holds for the platform's own use (a callback request, a Cloudinary asset, the migration that applied a change, 03-07): never shown as a change. */
-const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId', 'appliedBy']);
+/**
+ * What the journal holds for the platform's own use (a callback request, a Cloudinary asset, the migration that
+ * applied a change, 03-07; the ref naming an order's line, 09-01): never shown as a change.
+ */
+const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId', 'appliedBy', 'orderRef']);
 /** A number in E.164 (`+237…`), wherever it sits in `before` / `after`. */
 const E164 = /^\+\d{8,15}$/;
 
@@ -63,6 +66,11 @@ function subjectOf(line: AuditPageLine, names: JournalNames): JournalSubjectDto 
     case 'BookEdition': {
       const isbn = fields(line.before).isbn ?? fields(line.after).isbn;
       return { type: 'edition', id, name: typeof isbn === 'string' ? isbn : null, openable: false };
+    }
+    case 'Order': {
+      // The order's ref, written on the line itself (story 09-01, review round 2): the owner reads which order.
+      const ref = fields(line.after).orderRef ?? fields(line.before).orderRef;
+      return { type: 'order', id, name: typeof ref === 'string' ? ref : null, openable: false };
     }
     case 'TranslationSwitch':
       return { type: 'setting', id, name: null, openable: false };

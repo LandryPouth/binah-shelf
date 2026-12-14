@@ -27,6 +27,8 @@ export const PER_USER_LIMITS = {
   perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
   /** « Je l'ai » (`POST /v1/seller/requests/{id}/answer`, story 11-01): 30 a minute, above a shop going through its list. */
   perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
+  /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket, so reporting never uses up a shop's answers. */
+  perUserRequestReport: { ttl: 60_000, limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
   perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
   /**
@@ -41,11 +43,24 @@ export const PER_USER_LIMITS = {
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
+   * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
+   * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
+   * against guessing one code, this one against walking many orders.
+   */
+  perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
+  /**
    * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
    * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
    * stays near 75; a script writing in a loop does not.
    */
   perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
+  /**
+   * Lookups by ISBN (`GET /v1/seller/editions/by-isbn`, story 15-07): 10 a minute, as the cover's.
+   * One account cannot drain the process's Open Library budget for every other seller.
+   */
+  perUserIsbnLookup: { ttl: 60_000, limit: () => limitFrom('ISBN_LOOKUP_ACCOUNT_LIMIT', 10) },
+  /** « Signaler une erreur » (`POST /v1/seller/isbn-facts/:isbn/reports`, story 15-07): 10 a day, the guichet stays readable. */
+  perUserFactsReport: { ttl: 86_400_000, limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -60,10 +75,14 @@ export const PER_USER_LIMIT_VARIABLES = [
   'LISTING_ACCOUNT_LIMIT',
   'REQUEST_ACCOUNT_LIMIT',
   'REQUEST_ANSWER_ACCOUNT_LIMIT',
+  'REQUEST_REPORT_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
+  'ISBN_LOOKUP_ACCOUNT_LIMIT',
+  'FACTS_REPORT_ACCOUNT_LIMIT',
 ] as const;
 
 /**

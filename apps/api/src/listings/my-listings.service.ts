@@ -1,17 +1,17 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { editionCoverFound } from './covers/edition-covers.service.js';
-import { claimedTitles, editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
+import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { BookCondition } from '../generated/prisma/enums.js';
+import type { BookCondition, ListingPhotoKind } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
-import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl } from './listing-photos.js';
+import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl, TABLE_OF_CONTENTS } from './listing-photos.js';
 import { AuditService } from '../audit/public/index.js';
 import { deletable, listingRemoved, shownStatus } from './listing-status.js';
 import { removalsOf, type Removal } from './listing-moderation.service.js';
@@ -48,7 +48,7 @@ const MY_LISTING = {
   editionId: true,
   book: { select: { slug: true, title: true, author: true, language: true, rayon: true } },
   edition: { select: { id: true, publisher: true, format: true, publishedYear: true, isbn: true, pages: true } },
-  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
+  photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true, kind: true } },
   useEditionCover: true,
 } satisfies Prisma.ListingSelect;
 
@@ -65,7 +65,7 @@ type LockedCopy = {
   bookId: string;
   useEditionCover: boolean;
   reservedQuantity: number;
-  photos: Array<{ uploadId: string; url: string; isMain: boolean }>;
+  photos: Array<{ uploadId: string; url: string; isMain: boolean; kind: ListingPhotoKind }>;
 };
 
 /** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
@@ -94,7 +94,7 @@ function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { tit
       isbn: row.edition.isbn,
       pages: row.edition.pages,
     },
-    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain })),
+    photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain, tableOfContents: photo.kind === TABLE_OF_CONTENTS })),
     otherTitle,
     useEditionCover: row.useEditionCover,
     // Why the owner removed it (story 10-04), shown to its seller only; null unless REMOVED.
@@ -120,6 +120,7 @@ export class MyListingsService {
     private readonly prisma: PrismaService,
     private readonly images: ImageHost,
     private readonly audit: AuditService,
+    private readonly facts: IsbnFactsService,
   ) {}
 
   /** Every copy of the caller's shop, newest first, unpaged. */
@@ -154,6 +155,13 @@ export class MyListingsService {
    * made them and no copy is left on them (`removeIfOrphan`).
    */
   async update(user: SessionUser, id: string, dto: UpdateListingDto, acceptLanguage?: string): Promise<MyListingDto> {
+    // An ISBN never looked up is looked up first, outside the transaction (story 15-07), and only for the
+    // shop's own copy (review P1: an unknown id asks no source; `write` then answers 403 or 404).
+    if (dto.book) {
+      const shop = await this.prisma.$transaction((tx) => ownApprovedShop(tx, user.id));
+      const own = await this.prisma.listing.findFirst({ where: { id, storeId: shop.id }, select: { id: true } });
+      if (own) await this.facts.prepare(dto.book.isbn, { accountId: user.id, storeId: shop.id });
+    }
     const { listing, discarded } = await this.write(
       user,
       id,
@@ -189,7 +197,8 @@ export class MyListingsService {
     if (current.status !== 'PUBLISHED') {
       const changed = await this.lock(tx, storeId, id);
       const coverKept = changed.useEditionCover && (await editionCoverFound(tx, changed.editionId));
-      checkPictures(true, changed.photos.length, coverKept, changed.photos.length + (coverKept ? 1 : 0));
+      const toc = changed.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
+      checkPictures(true, changed.photos.length - toc, coverKept, changed.photos.length + (coverKept ? 1 : 0), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: changed.publishedAt ?? new Date() } });
     }
     return discarded;
@@ -231,7 +240,10 @@ export class MyListingsService {
     if (dto.sellerRef !== undefined) data.sellerRef = dto.sellerRef;
 
     let discarded: string[] = [];
+    // Story 11-05: the table of contents counts among the pictures, never as the photo a public copy needs.
+    const tocOf = (uploadIds: string[]) => uploadIds.filter((uploadId) => current.photos.some((photo) => photo.uploadId === uploadId && photo.kind === TABLE_OF_CONTENTS)).length;
     let photoCount = current.photos.length;
+    let tocCount = tocOf(current.photos.map((photo) => photo.uploadId));
     // The main photo (story 15-02), checked before any photo is written: a wrong one changes nothing.
     const kept = current.photos.find((photo) => photo.isMain)?.uploadId ?? null;
     if (dto.photoUploadIds !== undefined) {
@@ -239,6 +251,7 @@ export class MyListingsService {
       const result = await this.replacePhotos(tx, storeId, current, dto.photoUploadIds, main, held);
       discarded = result.discarded;
       photoCount = dto.photoUploadIds.length;
+      tocCount = tocOf(dto.photoUploadIds);
       data.photoUrl = result.mainUrl;
     } else if (dto.mainUploadId !== undefined) {
       const main = mainChoice(current.photos.map((photo) => photo.uploadId), dto.mainUploadId);
@@ -247,7 +260,7 @@ export class MyListingsService {
         await tx.listingPhoto.updateMany({ where: { listingId: id, isMain: true }, data: { isMain: false } });
         if (main !== null) await tx.listingPhoto.update({ where: { uploadId: main }, data: { isMain: true } });
       }
-      data.photoUrl = mainPhotoUrl(current.photos, main);
+      data.photoUrl = mainPhotoUrl(current.photos, main, current.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS)?.uploadId ?? null);
     }
     if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
     // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
@@ -255,7 +268,7 @@ export class MyListingsService {
     const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
     const editionId = (data.editionId as string | undefined) ?? current.editionId;
     const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
-    checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
+    checkPictures(current.status === 'PUBLISHED', photoCount - tocCount, useEditionCover && (await editionCoverFound(tx, editionId)), before, tocCount);
     if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
     // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
     // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
@@ -289,7 +302,8 @@ export class MyListingsService {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
       // Publishing adds no picture: the cap is checked where pictures are added, never here (review P3).
       const coverKept = current.useEditionCover && (await editionCoverFound(tx, current.editionId));
-      checkPictures(true, current.photos.length, coverKept, current.photos.length + (coverKept ? 1 : 0));
+      const toc = current.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
+      checkPictures(true, current.photos.length - toc, coverKept, current.photos.length + (coverKept ? 1 : 0), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     });
@@ -407,7 +421,7 @@ export class MyListingsService {
         bookId: true,
         useEditionCover: true,
         reservedQuantity: true,
-        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true } },
+        photos: { orderBy: { position: 'asc' }, select: { uploadId: true, url: true, isMain: true, kind: true } },
       },
     });
   }
@@ -429,11 +443,14 @@ export class MyListingsService {
   private async replacePhotos(
     tx: Tx,
     storeId: string,
-    current: { id: string; photos: Array<{ uploadId: string; url: string }> },
-    uploadIds: string[],
+    current: { id: string; photos: Array<{ uploadId: string; url: string; kind: ListingPhotoKind }> },
+    given: string[],
     main: string | null,
     held: readonly string[] = [],
   ): Promise<{ mainUrl: string | null; discarded: string[] }> {
+    // Story 11-05: the table of contents stays marked while it stays, and stays last.
+    const toc = current.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS && given.includes(photo.uploadId))?.uploadId ?? null;
+    const uploadIds = toc ? [...given.filter((uploadId) => uploadId !== toc), toc] : given;
     const own = new Map(current.photos.map((photo) => [photo.uploadId, photo.url]));
     const added = await attachablePhotos(tx, this.images, storeId, uploadIds.filter((uploadId) => !own.has(uploadId)), new Date(), held);
     const urls = new Map([...own, ...added.map((photo) => [photo.uploadId, photo.url] as const)]);
@@ -441,10 +458,17 @@ export class MyListingsService {
     await tx.listingPhoto.deleteMany({ where: { listingId: current.id } });
     if (uploadIds.length)
       await tx.listingPhoto.createMany({
-        data: uploadIds.map((uploadId, position) => ({ listingId: current.id, uploadId, position, url: urls.get(uploadId)!, isMain: uploadId === main })),
+        data: uploadIds.map((uploadId, position) => ({
+          listingId: current.id,
+          uploadId,
+          position,
+          url: urls.get(uploadId)!,
+          isMain: uploadId === main,
+          kind: uploadId === toc ? TABLE_OF_CONTENTS : 'PHOTO',
+        })),
       });
     const photos = uploadIds.map((uploadId) => ({ uploadId, url: urls.get(uploadId)! }));
-    return { mainUrl: mainPhotoUrl(photos, main), discarded: await this.discard(tx, removed) };
+    return { mainUrl: mainPhotoUrl(photos, main, toc), discarded: await this.discard(tx, removed) };
   }
 
   /** Marks the uploads `uploadIds` DISCARDED (a listing can no longer take them); answers their public ids, to destroy once committed. */

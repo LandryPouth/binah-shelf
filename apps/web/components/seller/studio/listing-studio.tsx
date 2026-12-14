@@ -5,7 +5,7 @@ import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
-import { isbn13Of } from "@binah/shared";
+import { isbn13Of, PHOTO_RULES } from "@binah/shared";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -35,10 +35,13 @@ import { routes } from "@/lib/navigation";
 import { type BookRefusal, type CopyValues, copyRefusalTexts, readPrice, readRefusal } from "@/lib/seller-listings";
 import type { MySuspension } from "@/lib/shops";
 import { readMySuspension } from "@/lib/shops-client";
-import { BookFields } from "../book-fields";
+import { BookFields, type IsbnLookupView } from "../book-fields";
+import { FactsReport } from "../facts-report";
+import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
 import { EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
+import { TableOfContentsPhoto, type TableOfContentsState } from "../table-of-contents-photo";
 import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
 import { SaveIndicator } from "./save-indicator";
@@ -116,6 +119,9 @@ export function ListingStudio({
   const [photosBusy, setPhotosBusy] = useState(false);
   const photosBusyRef = useRef(false);
   const [photosFailed, setPhotosFailed] = useState(false);
+  // Story 11-05: « Table des matières (si possible) », on its way or failed (both stop « Publier »).
+  const [tocBusy, setTocBusy] = useState(false);
+  const [tocFailed, setTocFailed] = useState(false);
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   // A conflict re-reads the photos from the other device's draft.
   const [photosRound, setPhotosRound] = useState(0);
@@ -218,7 +224,85 @@ export function ListingStudio({
   };
   const clearBook = () => {
     setFilled(false);
-    update({ book: EMPTY_BOOK, fromEditionId: null });
+    update({ book: EMPTY_BOOK, fromEditionId: null, isbnLookup: null });
+  };
+
+  // « L'ISBN d'abord » (story 15-07): a complete valid ISBN is looked up, once; what the lookup said
+  // is kept by the draft (`isbnLookup`), so a draft reopened elsewhere shows the same locks without
+  // asking again. UNKNOWN is never kept: « Réessayer » asks again.
+  const isbn13 = isbn13Of(values.book.isbn);
+  const kept = values.isbnLookup;
+  // A book picked from the catalogue's suggestions is already the catalogue's answer: no lookup.
+  const picked = values.fromEditionId !== null;
+  // MISMATCH: the lookup answered another book than the title typed; settled, nothing locked (review round 3 P2-1).
+  const [asked, setAsked] = useState<{ isbn: string; status: "LOADING" | "UNKNOWN" | "MISMATCH" } | null>(null);
+  const [lookupRound, setLookupRound] = useState(0);
+  useEffect(() => {
+    if (!isbn13 || kept || picked) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setAsked({ isbn: isbn13, status: "LOADING" });
+      lookUpIsbn(isbn13, controller.signal).then(
+        (answer) => {
+          setAsked(null);
+          if (answer.status === "NOT_APPROVED") refused();
+          // Not answered (or refused): the seller fills the sheet, « Réessayer » asks again.
+          if (answer.status === "NOT_APPROVED" || answer.status === "INVALID" || answer.status === "UNKNOWN") return setAsked({ isbn: isbn13, status: "UNKNOWN" });
+          const isbnLookup = { status: answer.status, source: answer.source };
+          // A title already typed that is another book's: nothing is overwritten nor locked; the
+          // publish's ISBN_OTHER_BOOK says it, with « C'est ce livre » (the server's lock decides).
+          const typed = sameTitleKey(valuesRef.current.book.title);
+          const found = sameTitleKey(answer.edition?.title ?? answer.facts?.title ?? "");
+          if (typed && found && typed !== found) return setAsked({ isbn: isbn13, status: "MISMATCH" });
+          // The source line says where the facts come from; « Tout reste modifiable » (15-06) would contradict the lock.
+          setFilled(false);
+          if (answer.status === "CATALOGUE" && answer.edition) {
+            update({ book: { ...bookOf(answer.edition), rayon: valuesRef.current.book.rayon ?? answer.edition.rayon }, fromEditionId: answer.edition.id, isbnLookup });
+          } else if (answer.status === "FOUND" && answer.facts) {
+            update({ book: valuesOfFacts(answer.facts), fromEditionId: null, isbnLookup });
+          } else update({ isbnLookup });
+        },
+        () => undefined, // aborted: the ISBN changed meanwhile
+      );
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isbn13, kept, picked, lookupRound, update, tAll]);
+  const lookupView: IsbnLookupView = !isbn13 || (picked && !kept)
+    ? { status: "IDLE" }
+    : kept
+      ? kept.status === "CATALOGUE" || kept.status === "FOUND"
+        ? { status: kept.status, source: kept.source }
+        : { status: kept.status === "NONE" ? "NONE" : "IDLE" }
+      : asked?.isbn === isbn13 && asked.status === "UNKNOWN"
+        ? { status: "UNKNOWN", retry: () => {
+            setAsked(null);
+            setLookupRound((n) => n + 1);
+          } }
+        : asked?.isbn === isbn13 && asked.status === "MISMATCH"
+          ? { status: "IDLE" }
+          : { status: "LOADING" };
+  const locked = lockedFields(kept, values.book);
+  // A locked ISBN is read-only (review 15-07, P3: never an overlay per keystroke). « Changer l'ISBN »
+  // asks first, then erases it with the facts it filled, and the new one typed is looked up.
+  // « Pas d'ISBN ? » erases it alone: the facts unlocked, values kept.
+  const [askingIsbnChange, setAskingIsbnChange] = useState(false);
+  const changeIsbn = (isbn: string) => {
+    const same = isbn13Of(isbn) !== null && isbn13Of(isbn) === isbn13;
+    update({ book: { isbn }, ...(!same && kept && { isbnLookup: null }) });
+  };
+  // The catalogue's hint goes with the ISBN: it names an edition by that ISBN, and a hint would stop the next ISBN's lookup.
+  const eraseIsbn = () => update({ book: { isbn: "" }, fromEditionId: null, isbnLookup: null });
+  const confirmIsbnChange = () => {
+    setAskingIsbnChange(false);
+    setFilled(false);
+    const cleared: Partial<BookValues> = { isbn: "" };
+    for (const field of Object.values(FACT_FIELDS)) if (locked.has(field)) Object.assign(cleared, { [field]: field === "language" ? null : "" });
+    update({ book: cleared, fromEditionId: null, isbnLookup: null });
+    // After the overlay gives the focus back: the ISBN field, now editable.
+    setTimeout(() => document.getElementById(`${id}-book-isbn`)?.focus(), 0);
   };
   const changeCopy = (patch: Partial<CopyValues>) => update({ copy: patch });
   const photosChanged = useCallback(
@@ -229,6 +313,16 @@ export function ListingStudio({
       setMainUrl(state.main);
       const saved = valuesRef.current.photos;
       if (!sameIds(saved.ids, state.ids) || saved.mainUploadId !== state.mainUploadId) update({ photos: { ids: state.ids, mainUploadId: state.mainUploadId } });
+    },
+    [update],
+  );
+  const tableOfContentsChanged = useCallback(
+    (state: TableOfContentsState) => {
+      setTocBusy(state.busy);
+      setTocFailed(state.failed);
+      // On its way or failed: nothing to save yet; ready or removed: saved when it differs.
+      if (state.busy || state.failed) return;
+      if (valuesRef.current.tableOfContents !== state.uploadId) update({ tableOfContents: state.uploadId });
     },
     [update],
   );
@@ -247,7 +341,7 @@ export function ListingStudio({
   const isChange = draft.listingId !== null;
   const publishLabel = draft.listingStatus === "PUBLISHED" ? t("publishChange") : t("publishNew");
   const missing = draft.missing;
-  const ready = missing.length === 0 && !photosBusy && !photosFailed;
+  const ready = missing.length === 0 && !photosBusy && !photosFailed && !tocBusy && !tocFailed;
   const title = values.book.title.trim() || t("untitled");
 
   const goTo = (next: StudioStep, field?: string) => {
@@ -287,6 +381,14 @@ export function ListingStudio({
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;
+    }
+    // Saved meanwhile elsewhere with an ISBN nobody looked up (review 15-07 round 3, P3): the draft
+    // as it now is is shown, so the next « Publier » publishes what the seller sees.
+    const changed = outcome.code === "DRAFT_CHANGED" ? (outcome.details as { draft?: ListingDraft } | undefined)?.draft : undefined;
+    if (changed) {
+      saver.adopt(changed.revision);
+      showCurrent(changed, {});
+      setStep("book");
     }
     const read = readRefusal({ code: outcome.code, details: outcome.details });
     if (read) {
@@ -421,6 +523,12 @@ export function ListingStudio({
                 onChange={changeBook}
                 onPick={pickBook}
                 onNotApproved={() => refused()}
+                lookup={lookupView}
+                locked={locked}
+                onIsbnChange={changeIsbn}
+                onAskIsbnChange={locks(kept) && isbn13 ? () => setAskingIsbnChange(true) : undefined}
+                onEraseIsbn={locks(kept) ? eraseIsbn : undefined}
+                report={isbn13 ? <FactsReport key={isbn13} isbn={isbn13} facts={factsShown(values.book)} /> : null}
                 afterTitle={
                   <OtherTitleField
                     id={`${id}-other-title`}
@@ -465,7 +573,18 @@ export function ListingStudio({
                   shown: cover?.status === "FOUND",
                   kept: coverKept,
                 }}
+                reserved={values.tableOfContents || tocBusy || tocFailed ? 1 : 0}
               />
+              {/* Story 11-05 (owner decision 5): a new copy's; a change keeps or drops the copy's own, never adds one. */}
+              {photosAvailable && (!isChange || values.tableOfContents) ? (
+                <TableOfContentsPhoto
+                  key={`toc-${photosRound}`}
+                  id={`${id}-toc`}
+                  initial={draft.tableOfContents}
+                  room={PHOTO_RULES.max - values.photos.ids.length - (coverKept ? 1 : 0)}
+                  onChange={tableOfContentsChanged}
+                />
+              ) : null}
             </Section>
           </div>
           <div hidden={step !== "publish"}>
@@ -479,7 +598,7 @@ export function ListingStudio({
                     </ul>
                   </>
                 ) : (
-                  <p className="text-[14.5px] text-ink-2">{photosFailed ? tForm("errors.photosFailed") : photosBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
+                  <p className="text-[14.5px] text-ink-2">{photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
                 )}
               </div>
               <div className="mt-6 wide:hidden">
@@ -569,6 +688,16 @@ export function ListingStudio({
       </div>
 
       <AlertOverlay
+        open={askingIsbnChange}
+        onOpenChange={setAskingIsbnChange}
+        title={tAll("isbnFirst.change.title")}
+        description={tAll("isbnFirst.change.description")}
+        cancelLabel={tAll("isbnFirst.change.cancel")}
+        confirmLabel={tAll("isbnFirst.change.confirm")}
+        destructive
+        onConfirm={confirmIsbnChange}
+      />
+      <AlertOverlay
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
         title={t("leaveConfirm.title")}
@@ -626,4 +755,18 @@ export function ListingStudio({
       />
     </div>
   );
+}
+
+/**
+ * A title folded the way the server compares titles (`binah_normalise`): case, accents, apostrophes
+ * and spaces do not make another book (review 15-07 round 3, P2-1: « L'Etranger » is « L’Étranger »).
+ */
+function sameTitleKey(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[’‘ʼ`´]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
 }

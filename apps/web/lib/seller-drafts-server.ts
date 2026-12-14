@@ -1,4 +1,4 @@
-import type { ApiClient, DraftSummary, ListingDraft } from "@binah/openapi-client";
+import type { ApiClient, BookCondition, DraftSummary, ListingDraft } from "@binah/openapi-client";
 
 /**
  * The studio's drafts as the server pages read them (story 15-06), from `@Roles('SELLER')` routes
@@ -43,6 +43,32 @@ export async function getDraft(client: ApiClient, id: string): Promise<DraftRead
 export async function startDraft(client: ApiClient): Promise<DraftRead> {
   const { data, error, response } = await client.POST("/v1/seller/drafts", { cache: "no-store" });
   return readDraft(data, error, response, "POST /v1/seller/drafts");
+}
+
+/** What « Mettre en vente » of a request carries (story 11-05, `putOnSalePrefill`): the book, and the price and condition answered. */
+export type PutOnSale = { book: { title: string; author: string }; copy: { condition?: BookCondition; price?: string } };
+
+/**
+ * « Mettre en vente » (story 11-05): the new draft filled with the request's book, price and condition,
+ * saved as typed (`PATCH /v1/seller/drafts/{id}`). Only a draft nothing was typed in (revision 1) is
+ * filled: the seller's own typing always wins. The photo is still asked (rule P4). A save refused
+ * leaves the draft empty, as « Ajouter un livre » would.
+ */
+export async function prefillDraft(client: ApiClient, draft: ListingDraft, prefill: PutOnSale): Promise<ListingDraft> {
+  if (draft.revision !== 1) return draft;
+  const price = prefill.copy.price ? Number(prefill.copy.price) : null;
+  const { data } = await client
+    .PATCH("/v1/seller/drafts/{id}", {
+      params: { path: { id: draft.id } },
+      body: {
+        revision: draft.revision,
+        book: { title: prefill.book.title, ...(prefill.book.author && { author: prefill.book.author }) },
+        copy: { ...(prefill.copy.condition && { condition: prefill.copy.condition }), ...(price !== null && { priceXaf: price }) },
+      },
+      cache: "no-store",
+    })
+    .catch(() => ({ data: undefined }));
+  return data ?? draft;
 }
 
 /** « Modifier » a copy: its open draft, or a new one filled with the copy. */

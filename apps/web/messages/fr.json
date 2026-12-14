@@ -123,7 +123,8 @@
       "removeConfirm": "Retirer",
       "removed": "Couverture retirée.",
       "removeFailed": "La couverture n'a pas pu être retirée. Réessayez."
-    }
+    },
+    "tableOfContentsAlt": "Table des matières de « {title} »"
   },
   "nav": {
     "main": "Principale",
@@ -175,7 +176,9 @@
       "settings": "Réglages"
     },
     "ordersCount": "{count, plural, one {# commande à traiter} other {# commandes à traiter}}",
-    "ordersCountShort": ", {count, plural, one {# à traiter} other {# à traiter}}"
+    "ordersCountShort": ", {count, plural, one {# à traiter} other {# à traiter}}",
+    "requestsCount": "{count, plural, one {# nouvelle demande} other {# nouvelles demandes}}",
+    "requestsCountShort": ", {count, plural, one {# nouvelle} other {# nouvelles}}"
   },
   "adminNav": {
     "title": "Guichet",
@@ -1059,12 +1062,14 @@
     "brief": {
       "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
-      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints."
+      "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
+      "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques."
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
-      "shops": "Boutiques · {count}"
+      "shops": "Boutiques · {count}",
+      "sheets": "Fiches · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
@@ -1074,6 +1079,11 @@
         "label": "Aucune boutique à vérifier",
         "title": "Aucune boutique n’attend sa vérification.",
         "description": "Les rappels demandés restent dans « Tout »."
+      },
+      "sheets": {
+        "label": "Aucune fiche à corriger",
+        "title": "Aucune fiche n'a été signalée.",
+        "description": "Les erreurs signalées par les boutiques apparaîtront ici."
       }
     },
     "wait": {
@@ -1200,8 +1210,50 @@
       "own": "Votre propre demande : un autre admin doit la traiter.",
       "phoneInUse": "Une boutique validée a déjà ce numéro : demandez-en un autre au vendeur.",
       "closed": "Ce rappel est déjà traité.",
+      "sameAsOtherBook": "Ce titre et cet auteur sont déjà un autre livre du catalogue : corrigez-les autrement.",
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "failed": "L’action n’a pas abouti. Réessayez."
+    },
+    "sheets": {
+      "kind": "Fiche à corriger",
+      "untitled": "Sans titre",
+      "shops": "{count, plural, one {Signalé par # boutique} other {Signalé par # boutiques}}",
+      "fields": {
+        "title": "Titre",
+        "author": "Auteur",
+        "publisher": "Éditeur",
+        "publishedYear": "Année",
+        "pages": "Nombre de pages",
+        "language": "Langue"
+      },
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais",
+        "none": "Non précisée"
+      },
+      "correct": "Corriger",
+      "correctNamed": "Corriger la fiche de {title}",
+      "dismiss": "Ignorer",
+      "dismissNamed": "Ignorer les signalements de {title}",
+      "correctedToast": "Fiche corrigée : « {title} » pour toutes les boutiques.",
+      "dismissedToast": "Signalements ignorés pour « {title} ».",
+      "form": {
+        "title": "Corriger la fiche",
+        "description": "La correction vaut pour toutes les boutiques et reste dans le journal.",
+        "editions": "{count, plural, other {Le titre, l'auteur et la langue changent pour les # éditions de ce livre. Son lien ne change pas.}}",
+        "reason": "Raison (obligatoire)",
+        "save": "Enregistrer la correction",
+        "cancel": "Annuler",
+        "close": "Fermer",
+        "errors": {
+          "title": "Indiquez le titre.",
+          "author": "Indiquez l'auteur.",
+          "year": "Une année entre 1450 et 2100.",
+          "pages": "Un nombre de pages entre 1 et 10 000.",
+          "reason": "Indiquez la raison de la correction."
+        }
+      },
+      "isbn": "ISBN {isbn}"
     },
     "linkedGone": "Cette demande n’est plus dans la file : elle a été tranchée, ou elle attend plus loin dans la liste.",
     "shops": {
@@ -1667,7 +1719,7 @@
       "suggestionCount": "{count, plural, =0 {Aucun livre connu : continuez à taper.} one {Un livre connu : flèches pour le choisir, Entrée pour le prendre.} other {# livres connus : flèches pour choisir, Entrée pour prendre.}}",
       "filled": "Rempli depuis le catalogue de Binah. Tout reste modifiable.",
       "more": "Plus de détails (facultatif)",
-      "moreHint": "éditeur, année, ISBN, langue, genre, pages",
+      "moreHint": "éditeur, année, langue, genre, pages",
       "publisher": "Éditeur",
       "year": "Année",
       "isbn": "ISBN",
@@ -1930,6 +1982,14 @@
       "addOwn": "Ajoutez des photos de votre exemplaire",
       "add": "Ajouter une photo",
       "full": "{max} photos au plus, couverture comprise."
+    },
+    "tableOfContents": {
+      "label": "Table des matières (si possible)",
+      "hint": "Aide les lecteurs à savoir ce que contient le livre.",
+      "add": "Ajouter la table des matières",
+      "remove": "Retirer la table des matières",
+      "ready": "Table des matières ✓",
+      "full": "6 photos déjà : retirez-en une pour ajouter la table des matières."
     }
   },
   "myBooks": {
@@ -2383,7 +2443,8 @@
       "PAID": "Payée · en attente de la boutique",
       "ACCEPTED": "En préparation",
       "READY_FOR_HANDOVER_DELIVERY": "Prête · livraison",
-      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer"
+      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer",
+      "HANDED_OVER": "Remise"
     },
     "history": {
       "title": "Suivi",
@@ -2393,7 +2454,8 @@
       "CANCELLED": "Commande annulée",
       "PAID": "Paiement reçu",
       "ACCEPTED": "Acceptée par la boutique",
-      "READY_FOR_HANDOVER": "Prête"
+      "READY_FOR_HANDOVER": "Prête",
+      "HANDED_OVER": "Remise · code vérifié"
     },
     "cancel": {
       "action": "Annuler la commande",
@@ -2447,6 +2509,28 @@
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
       "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
+    },
+    "handoverCode": {
+      "title": "Votre code de remise",
+      "hint": "Donnez-le seulement après avoir vérifié vos livres.",
+      "checks": {
+        "title": "Avant de le donner, vérifiez :",
+        "books": "{count, plural, one {C’est bien le livre commandé} other {Ce sont bien les # livres commandés}}",
+        "condition": "L’état correspond à l’annonce",
+        "sealed": "Le colis n’a pas été ouvert"
+      },
+      "show": "J’ai vérifié, afficher le code",
+      "hide": "Masquer le code",
+      "digits": "Code {digits}",
+      "say": {
+        "pickup": "Dites ces 4 chiffres au libraire de {shop} au retrait. Dès leur saisie, la commande est close.",
+        "delivery": "Dites ces 4 chiffres à la personne qui vous livre pour {shop}. Dès leur saisie, la commande est close."
+      },
+      "handedOver": "Remise le {day} à {time} · {mode}",
+      "modes": {
+        "pickup": "retrait à la boutique",
+        "delivery": "livraison"
+      }
     }
   },
   "orderContact": {
@@ -2567,7 +2651,9 @@
       "toAccept": "À accepter",
       "toAcceptHint": "{count} · réponse sous {hours} h",
       "toPrepare": "À préparer",
-      "empty": "Rien ici pour l’instant."
+      "empty": "Rien ici pour l’instant.",
+      "toHandOver": "À remettre",
+      "handedOver": "Remis cette semaine"
     },
     "modes": {
       "CUSTOMER_PICKUP": "Retrait à la boutique",
@@ -2603,7 +2689,10 @@
       "label": "Colis",
       "title": "Cette page est réservée aux libraires.",
       "description": "Elle montre les commandes d’une boutique, à son libraire seulement."
-    }
+    },
+    "enterCode": "Saisir le code",
+    "view": "Voir",
+    "handedOverAt": "Remis le {day} à {time}"
   },
   "seo": {
     "bookTitle": "{title}, {author}",
@@ -2633,6 +2722,7 @@
     "CHECK_NOT_APPLICABLE": "Cette vérification ne concerne pas ce type de boutique.",
     "CODE_DEAD": "Ce code ne marche plus : demandez-en un nouveau.",
     "CODE_INVALID": "Ce code ne correspond pas. {attemptsLeft, plural, =0 {Plus d’essai : demandez un nouveau code.} one {Encore # essai.} other {Encore # essais.}}",
+    "CONDITION_NOT_ACCEPTED": "Le lecteur n’accepte pas cet état : choisissez l’état d’un exemplaire qu’il accepte.",
     "CONFIRM_TOKEN_INVALID": "Ce lien n’est plus valable. Demandez-en un nouveau.",
     "CONFLICT": "Cette action entre en conflit avec l’état actuel.",
     "COPIES_UNAVAILABLE": "Un livre de votre panier n’est plus disponible en cette quantité.",
@@ -2640,6 +2730,9 @@
     "DISCOVER_TOO_SLOW": "Les rayons ont pris trop de temps à charger. Réessayez dans un instant.",
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
+    "FACTS_NOT_FOUND": "Binah ne connaît pas encore la fiche de cet ISBN.",
+    "FACTS_REPORT_NOT_FOUND": "Aucun signalement ouvert pour cet ISBN.",
+    "FACTS_SAME_AS_OTHER_BOOK": "Ce titre et cet auteur sont déjà un autre livre du catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",
     "EMAIL_TAKEN": "Un compte existe déjà avec cet email.",
     "FORBIDDEN": "Vous n’avez pas accès à cette ressource.",
@@ -2727,6 +2820,10 @@
     "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
+    "HANDOVER_CODE_LOCKED": "Trop de codes erronés : la remise est bloquée un moment.",
+    "HANDOVER_CODE_WRONG": "Ce n’est pas le bon code.",
+    "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
+    "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
@@ -2840,13 +2937,30 @@
       "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
       "notInPreparation": "Ce colis ne se prépare plus : la page se met à jour.",
       "gone": "Ce colis n’est plus disponible.",
-      "failed": "Impossible d’enregistrer pour l’instant. Réessayez."
+      "failed": "Impossible d’enregistrer pour l’instant. Réessayez.",
+      "notReady": "Ce colis n’est pas prêt à remettre : la page se met à jour.",
+      "alreadyHandedOver": "Ce colis est déjà remis : la page se met à jour.",
+      "rateLimited": "Trop d’essais en peu de temps. Patientez une minute."
     },
     "notFound": {
       "label": "Colis",
       "title": "Ce colis est introuvable",
       "description": "Il n’est pas à votre boutique, ou la commande n’est pas payée.",
       "action": "Vos colis"
+    },
+    "handover": {
+      "open": "Remettre le colis",
+      "title": "Demandez le code à {name}",
+      "hint": "Une fois les livres vérifiés, le code s’affiche sur son téléphone.",
+      "label": "Code de remise à 4 chiffres",
+      "submit": "Valider la remise",
+      "busy": "Vérification…",
+      "wrong": "Ce n’est pas le bon code. {count, plural, one {Encore # essai.} other {Encore # essais.}}",
+      "locked": "Trop de codes faux. Réessayez à {time}.",
+      "done": "Colis {ref} remis.",
+      "handedOver": "Remise · {day} {time}",
+      "handedOverNoDate": "Remise",
+      "handedOverHint": "Code vérifié : la commande est terminée."
     }
   },
   "adminTranslation": {
@@ -2916,6 +3030,51 @@
     "cancel": "Annuler",
     "removed": "Titre retiré.",
     "failed": "Le titre n’a pas pu être retiré. Réessayez."
+  },
+  "isbnFirst": {
+    "hint": "Au dos du livre, au-dessus du code-barres.",
+    "noIsbn": "Pas d'ISBN ?",
+    "changeIsbn": "Changer l'ISBN",
+    "looking": "Recherche de ce livre…",
+    "none": "Nous ne connaissons pas cet ISBN : remplissez la fiche.",
+    "unknown": "Recherche impossible pour l'instant.",
+    "retry": "Réessayer",
+    "locked": "Rempli d'après l'ISBN",
+    "source": {
+      "catalogue": "D'après le catalogue Binah",
+      "openLibrary": "D'après Open Library",
+      "binah": "D'après Binah"
+    },
+    "change": {
+      "title": "Changer d'ISBN efface la fiche remplie",
+      "description": "Le titre, l'auteur et les détails trouvés pour cet ISBN seront effacés, puis le nouvel ISBN sera recherché.",
+      "confirm": "Changer",
+      "cancel": "Annuler"
+    },
+    "report": {
+      "open": "Signaler une erreur",
+      "title": "Signaler une erreur",
+      "description": "Binah corrige la fiche pour toutes les boutiques. En attendant, vous pouvez publier.",
+      "question": "Qu'est-ce qui est faux ?",
+      "fields": {
+        "title": "Titre",
+        "author": "Auteur",
+        "publisher": "Éditeur",
+        "publishedYear": "Année",
+        "pages": "Nombre de pages",
+        "language": "Langue"
+      },
+      "note": "Précisez (facultatif)",
+      "send": "Envoyer",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "sent": "Merci : Binah va vérifier cette fiche.",
+      "errors": {
+        "limit": "Vous avez envoyé beaucoup de signalements aujourd'hui : réessayez demain.",
+        "signedOut": "Votre session a expiré : reconnectez-vous.",
+        "failed": "L'envoi n'a pas abouti : réessayez."
+      }
+    }
   },
   "requests": {
     "metaTitle": "On cherche : demander un livre",
@@ -2993,7 +3152,9 @@
         "title": "Connectez-vous pour suivre vos demandes.",
         "description": "Vos demandes et les réponses des boutiques s’affichent ici une fois connecté.",
         "action": "Se connecter"
-      }
+      },
+      "answer": "{shop} · {condition} · {price} · {availability}",
+      "overBudget": "Au-dessus de votre budget"
     },
     "list": {
       "tabsLabel": "Filtrer les demandes",
@@ -3044,16 +3205,14 @@
   },
   "sellerRequests": {
     "metaTitle": "Demandes des lecteurs",
-    "eyebrow": "On cherche · {city}",
-    "eyebrowNoCity": "On cherche",
+    "eyebrow": "On cherche · {city} · cette semaine",
     "title": "Ce que les lecteurs n’ont pas trouvé.",
-    "intro": "Répondez « Je l’ai » avec un prix : le lecteur voit votre réponse dans « Mes demandes ».",
+    "intro": "Répondez « Je l’ai » : le prix, l’état et quand le livre est là. Les lecteurs voient votre réponse dans « Mes demandes ».",
     "listLabel": "Demandes ouvertes",
     "asked": "Demandé le {date}",
     "have": "Je l’ai",
     "price": "Votre prix",
     "currency": "FCFA",
-    "send": "Envoyer",
     "sending": "Envoi…",
     "cancel": "Annuler",
     "answered": "Vous avez répondu",
@@ -3062,8 +3221,22 @@
     "priceInvalid": "Un prix entre {min} et {max}.",
     "empty": {
       "label": "Demandes",
-      "title": "Aucune demande ouverte dans votre ville.",
-      "description": "Quand un lecteur cherche un livre introuvable, sa demande apparaît ici."
+      "popular": {
+        "title": "Aucune demande ouverte dans votre ville.",
+        "description": "Quand un lecteur cherche un livre introuvable, sa demande apparaît ici."
+      },
+      "mine-shelves": {
+        "title": "Aucune demande pour un livre que vous avez eu.",
+        "description": "Les demandes des livres déjà publiés sur votre vitrine apparaissent ici."
+      },
+      "school": {
+        "title": "Aucune demande scolaire en ce moment.",
+        "description": "Les manuels et livres au programme demandés dans votre ville apparaissent ici."
+      },
+      "answered": {
+        "title": "Vous n’avez répondu à aucune demande ouverte.",
+        "description": "Vos réponses aux demandes encore ouvertes apparaissent ici."
+      }
     },
     "forbidden": {
       "label": "Demandes",
@@ -3075,7 +3248,43 @@
       "title": "Votre boutique n’est pas encore validée.",
       "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
       "action": "Voir ma demande d’ouverture"
-    }
+    },
+    "tabs": {
+      "label": "Demandes",
+      "popular": "Les plus demandés",
+      "mine-shelves": "Dans mes rayons · {count}",
+      "school": "Scolaire · {count}",
+      "answered": "Mes réponses · {count}"
+    },
+    "readers": "{count, plural, one {lecteur} other {lecteurs}}",
+    "hadIt": "Vous l’avez déjà eu en rayon",
+    "school": "Scolaire",
+    "budget": "Budget · {price}",
+    "anyBudget": "Budget libre",
+    "condition": "État de votre exemplaire",
+    "availability": "Disponible",
+    "availabilityOptions": {
+      "IN_SHOP": "En rayon, tout de suite",
+      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
+      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
+    },
+    "availabilities": {
+      "IN_SHOP": "En rayon",
+      "ORDER_7_DAYS": "Sur commande, sous 7 jours",
+      "ORDER_15_DAYS": "Sur commande, sous 15 jours"
+    },
+    "sendTo": "Envoyer {count, plural, one {au lecteur} other {aux # lecteurs}}",
+    "formLabel": "Répondre à « {title} »",
+    "whichBook": "C’est lequel ? (facultatif)",
+    "bookChoice": "{title} · {author}",
+    "putOnSale": "Mettre en vente",
+    "report": "Signaler",
+    "reportConfirm": {
+      "title": "Signaler « {title} » ?",
+      "description": "L’équipe la lira dans son journal. La demande reste visible tant qu’elle ne la retire pas."
+    },
+    "reportDone": "Signalée",
+    "reported": "Merci : la demande est signalée à l’équipe."
   },
   "devWhatsapp": {
     "label": "Développement",
@@ -3155,7 +3364,7 @@
         },
         "code": {
           "q": "À quoi sert le code à 4 chiffres ?",
-          "a": "Bientôt : à la remise, vous donnerez un code à 4 chiffres au livreur ou au libraire, seulement après avoir vérifié vos livres. Il prouve que vous les avez reçus ; la boutique ne le voit jamais avant."
+          "a": "Votre code de remise s’affiche sur la page de votre commande dès que le colis est prêt. À la remise, après avoir vérifié vos livres, vous le donnez au livreur ou au libraire : il prouve que vous les avez reçus. La boutique ne le voit jamais avant."
         },
         "problem": {
           "q": "Le livre reçu ne correspond pas. Que faire ?",
@@ -3340,6 +3549,7 @@
       "all": "Tout",
       "shops": "Boutiques",
       "callbacks": "Rappels",
+      "orders": "Commandes",
       "moderation": "Modération",
       "settings": "Réglages"
     },
@@ -3347,6 +3557,7 @@
       "shops": "Boutique",
       "callbacks": "Rappel",
       "moderation": "Modération",
+      "orders": "Commande",
       "settings": "Réglage",
       "other": "Autre"
     },
@@ -3367,7 +3578,11 @@
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
+      "ORDER_HANDED_OVER": "Colis remis",
       "REQUEST_HIDDEN": "Demande masquée",
+      "REQUEST_REPORTED": "Demande signalée par une boutique",
+      "ISBN_FACTS_CORRECTED": "Fiche corrigée",
+      "ISBN_FACTS_REPORT_DISMISSED": "Signalements de fiche ignorés",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
       "COMMISSION_RATE_CHANGED": "Taux de commission changé",
       "REFERENCE_APPROVED": "Référence validée",
@@ -3385,6 +3600,7 @@
       "deleted": "Compte supprimé",
       "setting": "Réglage de la plateforme",
       "edition": "Édition {isbn}",
+      "order": "Commande {ref}",
       "unknown": "Élément supprimé"
     },
     "byline": "Par {actor} · {date}",
@@ -3425,7 +3641,8 @@
       "format": "Format",
       "rayon": "Rayon",
       "workStatus": "Statut de l’œuvre",
-      "refusedIsbn": "ISBN refusé"
+      "refusedIsbn": "ISBN refusé",
+      "handedOverAt": "Remis le"
     },
     "values": {
       "status": {
@@ -3438,6 +3655,8 @@
         "REMOVED": "Retirée",
         "PENDING_REVIEW": "À valider",
         "FOUND": "Trouvée",
+        "READY_FOR_HANDOVER": "Prêt à remettre",
+        "HANDED_OVER": "Remis",
         "NONE": "Aucune"
       },
       "enabled": {

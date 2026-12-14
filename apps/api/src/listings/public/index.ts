@@ -26,5 +26,7 @@ export {
   type ModerationQuery,
   type ModerationRow,
 } from '../listing-moderation.service.js';
+// Story 11-05: the books a shop has had on its shelves (the green dot of « Demandes »).
+export { everListedBy } from '../shelf-history.js';
 // Story 15-06: the open-drafts ceiling a seller meets (409 DRAFT_LIMIT), for the tests that reach it.
 export { DRAFTS_MAX } from '../drafts/drafts.service.js';

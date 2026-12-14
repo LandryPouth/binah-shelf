@@ -98,6 +98,16 @@ export class ListingCopyDto {
 
   @ApiProperty({
     required: false,
+    format: 'uuid',
+    description:
+      "« Table des matières (si possible) » (story 11-05, owner decision 5): one more ready upload of the shop, not in `photoUploadIds`, stored as the copy's last photo, marked as its table of contents. Optional: a copy publishes without it, and it never stands for the photo `PHOTO_REQUIRED` asks. It counts among the 6 pictures (`VALIDATION_FAILED` `picturesWithCover` past 6). It is the main photo only if `mainUploadId` names it",
+  })
+  @ValidateIf((_: CreateListingDto, value: unknown) => value !== undefined)
+  @IsUUID('all')
+  tableOfContentsUploadId?: string;
+
+  @ApiProperty({
+    required: false,
     description:
       '« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition\'s cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out',
   })
@@ -294,6 +304,8 @@ export class MyListingPhotoDto {
   @ApiProperty() url: string;
   @ApiProperty({ description: 'Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one' })
   isMain: boolean;
+  @ApiProperty({ description: '« Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last' })
+  tableOfContents: boolean;
 }
 
 /** Why the owner removed a copy (story 10-04), as he typed it: shown to its seller only. */
@@ -380,3 +392,4 @@ export class EditionCoverDto {
   @ApiProperty({ type: String, nullable: true, description: 'The cover at Cloudinary (never the source\'s own URL); null unless FOUND' })
   url: string | null;
 }
+

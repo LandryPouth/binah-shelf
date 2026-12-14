@@ -200,10 +200,10 @@ module.exports = {
     },
     {
       name: 'admin-no-catalog-listings',
-      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires.',
+      comment: 'Story 04-08 : plus de vérification des fiches livres ; le guichet ne lit ni le catalogue ni les exemplaires. Story 15-07 : seule exception, catalog/public pour corriger une fiche signalée (après coup, rien n\'attend le guichet).',
       severity: 'error',
       from: { path: '^apps/api/src/admin/' },
-      to: { path: '^apps/api/src/(catalog|listings)/' },
+      to: { path: '^apps/api/src/(catalog|listings)/', pathNot: '^apps/api/src/catalog/public/' },
     },
     {
       name: 'shops-public-only',
@@ -311,12 +311,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
@@ -386,12 +386,12 @@ module.exports = {
     },
     {
       name: 'requests-boundaries',
-      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
+      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, audit/public (11-05 : « Signaler » écrit au journal), prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
       severity: 'error',
       from: { path: '^apps/api/src/requests/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

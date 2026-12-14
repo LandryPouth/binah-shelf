@@ -38,4 +38,14 @@ describe('the main photo choice (story 15-02)', () => {
     expect(mainPhotoUrl(photos, null)).toBe('A');
     expect(mainPhotoUrl([], null)).toBeNull();
   });
+
+  it('the main URL never falls back on the table of contents (story 11-05), unless picked', () => {
+    const photos = [
+      { uploadId: 'a', url: 'A' },
+      { uploadId: 'toc', url: 'TOC' },
+    ];
+    expect(mainPhotoUrl(photos, null, 'toc')).toBe('A');
+    expect(mainPhotoUrl([{ uploadId: 'toc', url: 'TOC' }], null, 'toc')).toBeNull();
+    expect(mainPhotoUrl([{ uploadId: 'toc', url: 'TOC' }], 'toc', 'toc')).toBe('TOC');
+  });
 });

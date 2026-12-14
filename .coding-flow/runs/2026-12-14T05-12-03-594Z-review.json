@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T05:12:03.594Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-07-isbn-first",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 9
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T05:11:58.253Z",
+    "git": {
+      "commit": "d22a84896138e426e9d0bf6d6cc4fd4b11316763",
+      "shortCommit": "d22a848",
+      "branch": "story-15-07-isbn-first",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e3a28f9a8a2847543b71ceaa374524f5dea71501"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

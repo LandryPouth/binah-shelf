@@ -72,10 +72,10 @@ describe('OpenLibraryTitleLinks (story 15-05)', () => {
     expect(await new OpenLibraryTitleLinks(ID, { take: () => true }, down).linksFor(ISBN, BOY)).toBe('UNKNOWN');
   });
 
-  it('a redirect to another host or another path is not followed', async () => {
+  it('a redirect to another host or another path is not followed: UNKNOWN, asked again later (15-07 review P2: never « none »)', async () => {
     for (const location of ['https://evil.example/books/OL1M.json', 'http://openlibrary.org/books/OL1M.json', '/works/OL77W.json']) {
       const { send, calls } = played({ 'https://openlibrary.org/isbn/': () => redirect(location) });
-      expect(await new OpenLibraryTitleLinks(ID, { take: () => true }, send).linksFor(ISBN, BOY)).toEqual([]);
+      expect(await new OpenLibraryTitleLinks(ID, { take: () => true }, send).linksFor(ISBN, BOY)).toBe('UNKNOWN');
       expect(calls).toHaveLength(1);
     }
   });

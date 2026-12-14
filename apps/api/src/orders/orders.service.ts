@@ -18,6 +18,8 @@ import { decideHandover, type HandoverChoice, type Recipient } from './handover-
 import { OrderExpiry } from './order-expiry.service.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto } from './orders.dto.js';
+import { handoverCode } from './handover-code.js';
+import { handoverCodeSecret } from './handover.config.js';
 import { pickupWindow } from './pickup-window.js';
 import { formatCalendarDay, formatPrice } from '../common/format.js';
 import { removedCovers } from '../listings/public/index.js';
@@ -49,6 +51,8 @@ export const MAX_PENDING_ORDERS = 3;
 
 const ORDER_SELECT = {
   id: true,
+  handoverCodeGeneration: true,
+  handedOverAt: true,
   ref: true,
   status: true,
   mode: true,
@@ -135,6 +139,9 @@ type CopyFact = Awaited<ReturnType<CatalogCopiesService['facts']>>[number];
  */
 @Injectable()
 export class OrdersService {
+  /** Read once, as the shop's side reads it (story 09-01). Never logged. */
+  private readonly codeKey = handoverCodeSecret();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cart: CartService,
@@ -368,6 +375,10 @@ export class OrdersService {
         : null,
       history: row.history,
       contact: whatsapp ? { whatsapp } : null,
+      // Story 09-01: every read here is the buyer's own (keyed on the session), so the code only
+      // ever reaches its reader, and only while the parcel waits for them.
+      handoverCode: row.status === 'READY_FOR_HANDOVER' ? handoverCode(this.codeKey, row.id, row.handoverCodeGeneration) : null,
+      handedOverAt: row.handedOverAt,
     };
   }
 }

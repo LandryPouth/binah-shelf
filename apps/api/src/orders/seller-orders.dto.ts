@@ -9,7 +9,7 @@ import { OrderPickupWindowDto } from './orders.dto.js';
  */
 export class SellerOrderRowDto {
   @ApiProperty({ example: 'BNH-2711-0501', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
-  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID (« À accepter ») or ACCEPTED (« À préparer »)' }) status: OrderStatus;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine »)' }) status: OrderStatus;
   @ApiProperty({ type: 'integer', example: 2, minimum: 1, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
   @ApiProperty({ type: [String], example: ['Les Impatientes', 'Petit Pays'] }) titles: string[];
   @ApiProperty({ example: 'Joël T.', description: 'The recipient’s first name and the initial of their last name' }) buyer: string;
@@ -23,18 +23,23 @@ export class SellerOrderRowDto {
   @ApiProperty({ type: Date, nullable: true, description: 'The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`' })
   acceptBy: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When the shop accepted it; null while « À accepter »' }) acceptedAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the reader’s code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
 }
 
-/** How many orders wait in each lane: the « Colis » count of the seller navigation is their sum. */
+/** How many orders sit in each lane; the « Colis » count of the seller navigation is `toAccept + toPrepare`. */
 export class SellerOrderCountsDto {
   @ApiProperty({ type: 'integer', example: 1, minimum: 0, description: '« À accepter »: paid, not yet accepted' }) toAccept: number;
   @ApiProperty({ type: 'integer', example: 2, minimum: 0, description: '« À préparer »: accepted, not yet ready' }) toPrepare: number;
+  @ApiProperty({ type: 'integer', example: 1, minimum: 0, description: '« À remettre » (story 09-01): ready, waiting for the reader’s code' }) toHandOver: number;
+  @ApiProperty({ type: 'integer', example: 3, minimum: 0, description: '« Remis cette semaine » (story 09-01): handed over in the last 7 days' }) handedOver: number;
 }
 
 /** « Vos colis »: the shop's paid orders by lane, the most urgent first. */
 export class SellerOrdersDto {
   @ApiProperty({ type: [SellerOrderRowDto], description: 'PAID, by `acceptBy` (the nearest deadline first)' }) toAccept: SellerOrderRowDto[];
   @ApiProperty({ type: [SellerOrderRowDto], description: 'ACCEPTED, the earliest accepted first' }) toPrepare: SellerOrderRowDto[];
+  @ApiProperty({ type: [SellerOrderRowDto], description: 'READY_FOR_HANDOVER (story 09-01), the earliest ready first' }) toHandOver: SellerOrderRowDto[];
+  @ApiProperty({ type: [SellerOrderRowDto], description: 'HANDED_OVER in the last 7 days (story 09-01), the latest first' }) handedOver: SellerOrderRowDto[];
   @ApiProperty({ type: SellerOrderCountsDto, description: 'The lanes’ full counts (each list shows at most 100)' }) counts: SellerOrderCountsDto;
   @ApiProperty({ type: Number, example: 2, description: 'The hours a shop has to accept a paid order (`ORDER_ACCEPT_HOURS`), the lane title names them' })
   acceptHours: number;

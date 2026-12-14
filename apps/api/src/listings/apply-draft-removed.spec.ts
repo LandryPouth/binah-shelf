@@ -28,7 +28,7 @@ function fakeTx() {
   };
 }
 
-const service = () => new MyListingsService({} as never, {} as never, {} as never);
+const service = () => new MyListingsService({} as never, {} as never, {} as never, {} as never);
 const seller = { id: '00000000-0000-4000-8000-000000000009', role: 'SELLER' } as never;
 
 describe('applyDraft on a copy the owner removed (story 10-04)', () => {

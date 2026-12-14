@@ -1,5 +1,5 @@
 import type { ListingDraft } from "@binah/openapi-client";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,8 +60,10 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
   copy: {},
   photos: [],
   mainUploadId: null,
+  tableOfContents: null,
   useEditionCover: true,
   otherTitle: null,
+  isbnLookup: null,
   missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES"],
   errors: [],
   createdAt: "2026-12-13T10:00:00.000Z",
@@ -100,6 +102,7 @@ function api() {
         book: { ...server.book, ...(body.book as object) },
         copy: { ...server.copy, ...(body.copy as object) },
         ...("fromEditionId" in body && { fromEditionId: body.fromEditionId as string | null }),
+        ...("isbnLookup" in body && { isbnLookup: body.isbnLookup as ListingDraft["isbnLookup"] }),
         ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/x/image/upload/v1/${id}.jpg` })) }),
       };
       server = { ...next, missing: missingOf(next) };
@@ -596,6 +599,28 @@ describe("the one studio (story 15-06)", () => {
   });
 });
 
+describe("« Table des matières (si possible) » in the studio (story 11-05)", () => {
+  it("a new copy's photo step offers it; a change without one does not; a change keeps its own, which can be removed and is saved as null", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    expect(screen.getByText("Table des matières (si possible)")).toBeInTheDocument();
+    cleanup();
+
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED" }));
+    await user.click(step("Photos"));
+    expect(screen.queryByText("Table des matières (si possible)")).not.toBeInTheDocument();
+    cleanup();
+
+    const toc = "55555555-5555-4555-8555-555555555555";
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", tableOfContents: { id: toc, url: `https://res.cloudinary.com/x/image/upload/v1/${toc}.jpg` } }));
+    await user.click(step("Photos"));
+    expect(screen.getByAltText("Table des matières (si possible)")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retirer la table des matières" }));
+    await waitFor(() => expect(saves().some((call) => call.body?.tableOfContentsUploadId === null)).toBe(true));
+  });
+});
+
 describe("the draft as the studio holds it", () => {
   it("reads numbers back as typed digits, and saves only what changed", () => {
     const values = valuesOfDraft(draftOf({ book: { title: "Ville cruelle", publishedYear: 1954 }, copy: { priceXaf: 2500, condition: "GOOD" } }));
@@ -621,5 +646,247 @@ describe("the draft as the studio holds it", () => {
     expect(targetOf("INVALID_FIELDS", refusal)).toEqual({ step: "book", field: "book-title" });
     expect(targetOf("PICTURES", refusal)).toEqual({ step: "photos", field: "photos-section" });
     expect(targetOf("CONTACT_IN_TEXT", { fields: { description: "contact:phone" }, book: {} })).toEqual({ step: "copy", field: "copy-description" });
+  });
+});
+
+/** Story 15-07, « L'ISBN d'abord »: the ISBN comes first; what it finds fills and locks the facts. */
+describe("the ISBN first (story 15-07)", () => {
+  const ISBN = "9781544512280";
+  const OTHER_ISBN = "9782070360024";
+  const FACTS = { title: "Can't Hurt Me", author: "David Goggins", publisher: "Lioncrest Publishing", publishedYear: 2018, pages: 366, language: "en" };
+  const byIsbn = (reply: Record<string, unknown> | Response) => {
+    const asked: string[] = [];
+    answer = (url) => {
+      if (!url.startsWith("/api/v1/seller/editions/by-isbn")) return null;
+      asked.push(url);
+      return reply instanceof Response ? reply.clone() : Response.json(reply);
+    };
+    return asked;
+  };
+  const isbn = () => screen.getByLabelText("ISBN");
+
+  it("criterion 1: the ISBN is the book step's first field, with where to find it; « Pas d'ISBN ? » goes to the title", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const fields = screen.getAllByRole("textbox").concat(screen.getAllByRole("combobox"));
+    const first = fields.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0];
+    expect(first).toBe(isbn());
+    expect(isbn()).toHaveAccessibleDescription(/Au dos du livre, au-dessus du code-barres/);
+    await user.click(screen.getByRole("button", { name: "Pas d'ISBN ?" }));
+    expect(title()).toHaveFocus();
+  });
+
+  it("criterion 2: a catalogue hit fills the book, locked, « D'après le catalogue Binah », kept by the draft", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "CATALOGUE", source: "CATALOGUE", edition: { ...VILLE, isbn: "9782708701236" }, facts: null });
+    await user.type(isbn(), "9782708701236");
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(asked).toEqual(["/api/v1/seller/editions/by-isbn?isbn=9782708701236"]);
+    expect(title()).toHaveValue("Ville cruelle");
+    expect(title()).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Auteur")).toHaveAttribute("readonly");
+    expect(screen.getAllByRole("img", { name: "Rempli d'après l'ISBN" }).length).toBeGreaterThanOrEqual(2);
+    // The lock is said by the source line: never « Tout reste modifiable » (15-06's line for a suggestion picked).
+    expect(screen.queryByText(/Tout reste modifiable/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Suivant" }));
+    await waitFor(() => expect(server.isbnLookup).toEqual({ status: "CATALOGUE", source: "CATALOGUE" }));
+    expect(server.fromEditionId).toBe(VILLE.id);
+  });
+
+  it("criterion 3: an Open Library hit fills title, author and details, locked, « D'après Open Library », titles as given", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(title()).toHaveValue("Can't Hurt Me");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("David Goggins");
+    expect(screen.getByLabelText("Année")).toHaveValue("2018");
+    expect(screen.getByLabelText("Année")).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Signaler une erreur" })).toBeInTheDocument();
+  });
+
+  it("criterion 4: facts without a page count leave pages editable; every fact with a value is locked", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: { ...FACTS, pages: null } });
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nombre de pages|Pages/)).not.toHaveAttribute("readonly");
+    for (const label of ["Auteur", "Éditeur", "Année"]) expect(screen.getByLabelText(label)).toHaveAttribute("readonly");
+  });
+
+  it("criterion 5: an ISBN nobody knows says so; everything stays to fill", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    byIsbn({ status: "NONE", source: null, edition: null, facts: null });
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("Nous ne connaissons pas cet ISBN : remplissez la fiche.")).toBeInTheDocument();
+    expect(title()).not.toHaveAttribute("readonly");
+    await user.type(title(), "Mon livre");
+    expect(title()).toHaveValue("Mon livre");
+  });
+
+  it("criterion 6: while looking up a skeleton shows; a source that cannot answer leaves the sheet free; « Réessayer » asks again", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let release: (reply: Response) => void = () => undefined;
+    const asked: string[] = [];
+    answer = (url) => {
+      if (!url.startsWith("/api/v1/seller/editions/by-isbn")) return null;
+      asked.push(url);
+      return asked.length === 1 ? new Promise<Response>((resolve) => (release = resolve)) : new Response(null, { status: 503 });
+    };
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("Recherche de ce livre…")).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThan(0);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    release(new Response(null, { status: 503 }));
+    expect(await screen.findByText("Recherche impossible pour l'instant.")).toBeInTheDocument();
+    expect(title()).not.toHaveAttribute("readonly");
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+  });
+
+  it("review round 3 P2-1: a title typed first that is another book's: no endless skeleton, nothing locked nor overwritten", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+    await user.type(title(), "Un autre livre");
+    await user.type(isbn(), ISBN);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Recherche de ce livre…")).not.toBeInTheDocument());
+    expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(0);
+    expect(title()).toHaveValue("Un autre livre");
+    expect(title()).not.toHaveAttribute("readonly");
+    expect(screen.queryByText("D'après Open Library")).not.toBeInTheDocument();
+  });
+
+  it("review round 3 P2-1: a title typed first that differs only by apostrophe and accents is the same book: filled and locked", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: { ...FACTS, title: "L’Étranger" } });
+    await user.type(title(), "L'Etranger");
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(title()).toHaveValue("L’Étranger");
+    expect(title()).toHaveAttribute("readonly");
+  });
+
+  it("review round 3 P3: a draft from before this story (an ISBN, no lookup kept) is looked up when step 1 opens; what was typed is kept", async () => {
+    const asked = byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+    studio(draftOf({ book: { isbn: ISBN, title: "Can't hurt me" }, isbnLookup: null }));
+    await waitFor(() => expect(asked).toEqual([`/api/v1/seller/editions/by-isbn?isbn=${ISBN}`]));
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(screen.getByLabelText("Auteur")).toHaveValue("David Goggins");
+    expect(title()).toHaveAttribute("readonly");
+  });
+
+  it("review round 3 P3: « Publier » answered DRAFT_CHANGED shows the draft as it now is; the next save leaves from its revision", async () => {
+    const user = userEvent.setup();
+    const ready = { book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500 }, photos: [{ id: PHOTO, url: `https://res.cloudinary.com/x/image/upload/v1/${PHOTO}.jpg` }], missing: [] } as Partial<ListingDraft>;
+    studio(draftOf(ready));
+    const elsewhere = draftOf({ ...ready, revision: 5, book: { title: "Un autre livre", author: "Quelqu'un", isbn: ISBN } });
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "DRAFT_CHANGED", message: "Ce brouillon a été modifié ailleurs : la dernière version est affichée.", details: { draft: elsewhere } } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(title()).toHaveValue("Un autre livre"));
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    server = elsewhere;
+    answer = () => null;
+    await user.type(screen.getByLabelText("Auteur"), "!");
+    await user.click(step("Photos"));
+    await waitFor(() => expect(saves().at(-1)?.body?.revision).toBe(5));
+  });
+
+  it("criterion 11, review P3: a locked ISBN is read-only; « Changer l'ISBN » asks first; « Changer » clears what it filled and the new ISBN is looked up, « Annuler » keeps all", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));
+    expect(title()).toHaveAttribute("readonly");
+    expect(isbn()).toHaveAttribute("readonly");
+    // A keystroke never opens the overlay nor changes the ISBN.
+    await user.type(isbn(), "1");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(isbn()).toHaveValue(ISBN);
+    await user.click(screen.getByRole("button", { name: "Changer l'ISBN" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Changer d'ISBN efface la fiche remplie");
+    await user.click(within(confirm).getByRole("button", { name: "Annuler" }));
+    expect(isbn()).toHaveValue(ISBN);
+    expect(screen.getByLabelText("Titre")).toHaveValue("Can't Hurt Me");
+    // The drawer's closing animation never ends in jsdom: the page is still marked hidden.
+    await user.click(screen.getByRole("button", { name: "Changer l'ISBN", hidden: true }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Changer" }));
+    expect(isbn()).toHaveValue("");
+    expect(isbn()).not.toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Titre")).toHaveValue("");
+    expect(screen.getByLabelText("Titre")).not.toHaveAttribute("readonly");
+    // Every keystroke of the new ISBN is kept, then it is looked up.
+    const asked: string[] = [];
+    answer = (url) => {
+      if (!url.startsWith("/api/v1/seller/editions/by-isbn")) return null;
+      asked.push(url);
+      return Response.json({ isbn13: OTHER_ISBN, status: "NONE", source: null, edition: null, facts: null, locked: [] });
+    };
+    await user.type(isbn(), OTHER_ISBN);
+    expect(isbn()).toHaveValue(OTHER_ISBN);
+    await waitFor(() => expect(asked.some((url) => url.includes(OTHER_ISBN))).toBe(true));
+  });
+
+  it("criterion 11: « Pas d'ISBN ? » on a locked ISBN erases it and unlocks the facts, values kept", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));
+    await user.click(screen.getByRole("button", { name: "Pas d'ISBN ?" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(isbn()).toHaveValue("");
+    expect(title()).toHaveValue("Can't Hurt Me");
+    expect(title()).not.toHaveAttribute("readonly");
+  });
+
+  it("criterion 11: an ISBN typed again after « Pas d'ISBN ? » on a catalogue hit is looked up again", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "CATALOGUE", source: "CATALOGUE", edition: { ...VILLE, isbn: "9782708701236" }, facts: null });
+    await user.type(isbn(), "9782708701236");
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pas d'ISBN ?" }));
+    expect(title()).not.toHaveAttribute("readonly");
+    await user.type(isbn(), "9782708701236");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(title()).toHaveAttribute("readonly");
+  });
+
+  it("criterion 12: « Signaler une erreur » sends the facts named wrong and a note, then thanks", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));
+    answer = (url) => (url.includes("/isbn-facts/") ? Response.json({ isbn13: ISBN }, { status: 201 }) : null);
+    await user.click(screen.getByRole("button", { name: "Signaler une erreur" }));
+    const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: "Envoyer" });
+    expect(send).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Titre" }));
+    await user.type(within(dialog).getByLabelText("Précisez (facultatif)"), "Il manque l'apostrophe");
+    await user.click(send);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Merci : Binah va vérifier cette fiche."));
+    const report = sent.find((call) => call.url.includes("/isbn-facts/"))!;
+    expect(report.url).toBe(`/api/v1/seller/isbn-facts/${ISBN}/reports`);
+    expect(report.body).toEqual({ fields: ["title"], note: "Il manque l'apostrophe" });
+  });
+
+  it("a book picked from the suggestions is not looked up again", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "CATALOGUE", source: "CATALOGUE", edition: VILLE, facts: null });
+    answer = ((inner) => (url: string, method: string, body?: Record<string, unknown>) =>
+      url.startsWith("/api/v1/seller/editions?") ? Response.json({ items: [VILLE] }) : inner(url, method, body))(answer);
+    await user.type(title(), "Ville cr");
+    await user.click(within(await screen.findByRole("listbox")).getAllByRole("option")[0]!);
+    expect(isbn()).toHaveValue("9782708701236");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(asked).toEqual([]);
+    expect(title()).not.toHaveAttribute("readonly");
   });
 });

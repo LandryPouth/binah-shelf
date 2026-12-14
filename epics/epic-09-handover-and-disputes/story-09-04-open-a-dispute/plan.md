@@ -12,6 +12,8 @@ Avoid: `orders` internals (only `orders/public`), money tables, the transitions.
 
 - The window is computed by the server from `handedOverAt` / `readyAt` (`dispute-window.ts`), never sent by the web.
 - The thread is a record, not a chat (owner, 12/12): no live updates, no typing indicator; WhatsApp stays the conversation.
+- Reasons, proofs, window, the shop's « Rembourser » and the guards changed on 14/12/2026 (epic 08 decision 12; `docs/plans/payment-mmgate.md` §10): the reasons table lives once in `packages/shared/src/dispute-reasons.ts`; `outcome` / `refundItemIds` are the interface 08-07 reads through `disputes/public` (`outcomeOf(orderId)`), so `disputes` never calls `payments`.
+- Assumption (owner absent 14/12): window 24 h after handover, aligned on the escrow release (was 48 h, 13/12 assumption). To confirm with the owner.
 
 ## Security Questions (for the STRICT review)
 

@@ -65,7 +65,7 @@ approved by: Assumption (owner absent 13/12): approved as planned — no new API
 
 ## Human prerequisites
 
-All `before: deploy`, gathered by s6 in `docs/launch-checklist.md`: the accounts (Vercel, Render, the database provider, the backup storage, Sentry EU, UptimeRobot, Resend's sending domain, Meta), the domain, every production secret (including `HANDOVER_CODE_SECRET` of 09-01 and `DEEPL_API_KEY`), the publisher's identity for the legal notice, the lawyer's review, and the go for each production step.
+All `before: deploy`, gathered by s6 in `docs/launch-checklist.md`: the accounts (Vercel, Render, the database provider, the backup storage, Sentry EU, UptimeRobot, Resend's sending domain, Meta), the domain, every production secret (including `HANDOVER_CODE_SECRET` of 09-01 and `DEEPL_API_KEY`), the publisher's identity for the legal notice, story 09-03 landed before production (09-01's code lock alone only slides a 15-minute window), `HANDOVER_CODE_SECRET` set in every non-production environment that runs more than one API instance (otherwise each instance makes its own random key and the codes differ), the lawyer's review, and the go for each production step.
 
 ## Dependencies on other epics
 

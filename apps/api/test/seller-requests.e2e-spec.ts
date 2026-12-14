@@ -1,0 +1,363 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { RequestSweeps } from '../src/requests/public/index.js';
+import { requestWorld } from './fixtures/request-world.js';
+import { createWork } from './fixtures/works.js';
+
+const PREFIX = 'seller-req-';
+
+class SilentMail extends MailSender {
+  send(_message: MailMessage): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+type Row = { id: string; onMyShelves: boolean; suggestedPriceXaf: number | null; readers: number; myAnswer: unknown; book: unknown };
+
+describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, the count, « Signaler », the table of contents', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const world = requestWorld(PREFIX, () => app, () => prisma);
+  const http = () => world.http();
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(MailSender).useValue(new SilentMail()).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  afterAll(async () => {
+    const stores = (await prisma.store.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } })).map((s) => s.id);
+    const books = (await prisma.book.findMany({ where: { slug: { startsWith: PREFIX } }, select: { id: true } })).map((b) => b.id);
+    await prisma.listingDraft.deleteMany({ where: { storeId: { in: stores } } });
+    await prisma.listing.deleteMany({ where: { OR: [{ storeId: { in: stores } }, { bookId: { in: books } }] } });
+    await prisma.photoUpload.deleteMany({ where: { storeId: { in: stores } } });
+    await world.cleanUp();
+    await prisma.bookEdition.deleteMany({ where: { bookId: { in: books } } });
+    await prisma.book.deleteMany({ where: { id: { in: books } } });
+    await app.close();
+  });
+
+  const ask = async (cookie: string, body: Record<string, unknown>) => (await http().post('/v1/requests').set('Cookie', cookie).send({ city: 'YAOUNDE', ...body }).expect(201)).body.id as string;
+  const tab = (cookie: string, name?: string) => http().get(`/v1/seller/requests${name ? `?tab=${name}` : ''}`).set('Cookie', cookie);
+  const rows = async (cookie: string, name?: string) => (await tab(cookie, name).expect(200)).body as { items: Row[]; counts: Record<string, number> };
+  const answer = (cookie: string, id: string, body: Record<string, unknown>) =>
+    http().post(`/v1/seller/requests/${id}/answer`).set('Cookie', cookie).send({ priceXaf: 5500, condition: 'GOOD', availability: 'IN_SHOP', ...body });
+  const book = (title: string, author = 'Cheikh Hamidou Kane') => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author });
+  /** A copy of `work` at `storeId`: published (in stock unless `quantity` 0), or a draft never published. */
+  const listed = (storeId: string, work: { id: string; editionId: string }, priceXaf: number, extra: { quantity?: number; draft?: boolean } = {}) =>
+    prisma.listing.create({
+      data: {
+        storeId,
+        bookId: work.id,
+        editionId: work.editionId,
+        priceXaf,
+        condition: 'GOOD',
+        quantity: extra.quantity ?? 1,
+        ...(extra.draft ? { status: 'DRAFT', publishedAt: null } : {}),
+      },
+    });
+  const readyUpload = (storeId: string) =>
+    prisma.photoUpload.create({
+      data: {
+        storeId,
+        publicId: `${process.env.CLOUDINARY_FOLDER}/listings/${randomUUID()}`,
+        status: 'READY',
+        bytes: 1000,
+        format: 'jpg',
+        width: 1500,
+        height: 2000,
+        version: 1796411361n,
+        readyAt: new Date(),
+      },
+    });
+
+  it('mine-shelves lists books the shop had', async () => {
+    const reader = await world.reader('shelves');
+    const page = await world.sellerShop('page', 'Page 237', 'YAOUNDE');
+    const feuillets = await world.sellerShop('feuillets', 'Feuillets', 'YAOUNDE');
+    const other = await world.sellerShop('other', 'Autre', 'YAOUNDE');
+    const monde = await book('Le Monde s’effondre', 'Chinua Achebe');
+    // Page 237 had it once (sold out since); Feuillets only drafted it, never published.
+    await listed(page.shop.id, monde, 5000, { quantity: 0 });
+    await listed(feuillets.shop.id, monde, 5000, { draft: true });
+    // Two copies in stock elsewhere: the suggestion is their median, rounded down to 100 F.
+    await listed(other.shop.id, monde, 4000);
+    await listed(other.shop.id, monde, 5050);
+    const linked = await ask(reader.cookie, { title: 'Le Monde s’effondre', bookSlug: (await prisma.book.findUniqueOrThrow({ where: { id: monde.id } })).slug });
+    const budget = await ask(reader.cookie, { title: 'Ville cruelle', budgetXaf: 5050, school: true });
+    const bare = await ask(reader.cookie, { title: 'Mission terminée' });
+
+    const pageShelves = await rows(page.owner.cookie, 'mine-shelves');
+    expect(pageShelves.items.map((r) => r.id)).toContain(linked);
+    expect(pageShelves.items.find((r) => r.id === linked)).toMatchObject({ onMyShelves: true, suggestedPriceXaf: 4500, readers: 1 });
+    expect(pageShelves.items.map((r) => r.id)).not.toContain(budget);
+    expect((await rows(feuillets.owner.cookie, 'mine-shelves')).items.map((r) => r.id)).not.toContain(linked);
+    // Feuillets sees it among the most wanted, without the dot: never another shop's history.
+    const feuilletsAll = await rows(feuillets.owner.cookie);
+    expect(feuilletsAll.items.find((r) => r.id === linked)).toMatchObject({ onMyShelves: false, suggestedPriceXaf: 4500 });
+    expect(feuilletsAll.items.find((r) => r.id === budget)).toMatchObject({ suggestedPriceXaf: 5000 });
+    expect(feuilletsAll.items.find((r) => r.id === bare)).toMatchObject({ suggestedPriceXaf: null });
+
+    // « Scolaire », « Mes réponses », and the counts.
+    expect((await rows(page.owner.cookie, 'school')).items.map((r) => r.id)).toEqual(expect.arrayContaining([budget]));
+    expect((await rows(page.owner.cookie, 'school')).items.map((r) => r.id)).not.toContain(linked);
+    await answer(page.owner.cookie, bare, { priceXaf: 3800 }).expect(201);
+    const answered = await rows(page.owner.cookie, 'answered');
+    expect(answered.items.map((r) => r.id)).toEqual([bare]);
+    expect(answered.items[0]!.myAnswer).toEqual({ priceXaf: 3800, condition: 'GOOD', availability: 'IN_SHOP', answeredAt: expect.any(String) });
+    expect(answered.counts).toMatchObject({ mineShelves: 1, answered: 1 });
+    expect(answered.counts.school).toBeGreaterThanOrEqual(1);
+    expect(answered.counts.popular).toBeGreaterThanOrEqual(3);
+    // A « moi aussi » puts a request first among the most wanted.
+    const fan = await world.reader('fan');
+    await http().post(`/v1/requests/${budget}/support`).set('Cookie', fan.cookie).expect((res) => expect([200, 201, 204]).toContain(res.status));
+    const popular = await rows(page.owner.cookie, 'popular');
+    expect(popular.items[0]).toMatchObject({ id: budget, readers: 2 });
+    await tab(page.owner.cookie, 'everything').expect(400);
+  });
+
+  it('condition must be accepted', async () => {
+    const reader = await world.reader('condition');
+    const page = await world.sellerShop('page-cond', 'Page 237', 'YAOUNDE');
+    const newOnly = await ask(reader.cookie, { title: 'Une si longue lettre', acceptedCondition: 'NEW_ONLY', budgetXaf: 5000 });
+    const used = await ask(reader.cookie, { title: 'Le Vieux Nègre et la Médaille', acceptedCondition: 'USED' });
+
+    expect((await answer(page.owner.cookie, newOnly, { condition: 'GOOD' }).expect(422)).body.error.code).toBe('CONDITION_NOT_ACCEPTED');
+    expect((await answer(page.owner.cookie, used, { condition: 'NEW' }).expect(422)).body.error.code).toBe('CONDITION_NOT_ACCEPTED');
+    for (const body of [{ condition: undefined }, { availability: undefined }, { availability: 'TOMORROW' }, { condition: 'MINT' }])
+      expect((await answer(page.owner.cookie, newOnly, body).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
+    expect(await prisma.requestAnswer.count({ where: { requestId: { in: [newOnly, used] } } })).toBe(0);
+
+    // Over the budget is allowed, and said to the reader.
+    const created = await answer(page.owner.cookie, newOnly, { condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP' }).expect(201);
+    expect(created.body).toMatchObject({ shopName: 'Page 237', condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP', overBudget: true });
+    await answer(page.owner.cookie, used, { condition: 'VERY_GOOD', priceXaf: 3000, availability: 'ORDER_7_DAYS' }).expect(201);
+    const mine = (await http().get('/v1/requests/mine').set('Cookie', reader.cookie).expect(200)).body.items as Array<{ id: string; answers: unknown[] }>;
+    // « Page 237 · Neuf · 5 500 F · En rayon ».
+    expect(mine.find((r) => r.id === newOnly)?.answers).toEqual([
+      { shopName: 'Page 237', condition: 'NEW', priceXaf: 5500, availability: 'IN_SHOP', overBudget: true, answeredAt: expect.any(String) },
+    ]);
+    expect(mine.find((r) => r.id === used)?.answers).toEqual([
+      { shopName: 'Page 237', condition: 'VERY_GOOD', priceXaf: 3000, availability: 'ORDER_7_DAYS', overBudget: false, answeredAt: expect.any(String) },
+    ]);
+  });
+
+  it('answer links an unlinked request', async () => {
+    const reader = await world.reader('link');
+    const page = await world.sellerShop('page-link', 'Page 237', 'YAOUNDE');
+    const feuillets = await world.sellerShop('feuillets-link', 'Feuillets', 'YAOUNDE');
+    const aventure = await book('L’Aventure ambiguë');
+    const other = await book('Les Bouts de bois de Dieu', 'Ousmane Sembène');
+    const slugOf = async (id: string) => (await prisma.book.findUniqueOrThrow({ where: { id } })).slug;
+    const id = await ask(reader.cookie, { title: 'L’aventure ambigue' });
+
+    expect((await answer(page.owner.cookie, id, { bookSlug: `${PREFIX}nowhere` }).expect(400)).body.error.code).toBe('BOOK_NOT_FOUND');
+    await answer(page.owner.cookie, id, { bookSlug: await slugOf(aventure.id) }).expect(201);
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).bookId).toBe(aventure.id);
+    expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(aventure.id);
+    // A later answer naming another book never relinks it.
+    await answer(feuillets.owner.cookie, id, { bookSlug: await slugOf(other.id) }).expect(201);
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).bookId).toBe(aventure.id);
+    const row = (await rows(page.owner.cookie, 'answered')).items.find((r) => r.id === id);
+    expect(row?.book).toEqual({ slug: await slugOf(aventure.id), title: 'L’Aventure ambiguë', author: 'Cheikh Hamidou Kane' });
+
+    // Page 237 publishes its copy: 11-04's sweep marks the request found.
+    await listed(page.shop.id, aventure, 5000);
+    await app.get(RequestSweeps).markFound();
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('FOUND');
+  });
+
+  it('roles and other city', async () => {
+    const reader = await world.reader('roles');
+    const id = await ask(reader.cookie, { title: 'Les Soleils des indépendances' });
+    const pending = await world.sellerShop('pending', 'En attente', 'YAOUNDE', 'PENDING');
+    const douala = await world.sellerShop('douala', 'Feuillets Douala', 'DOUALA');
+    const page = await world.sellerShop('page-roles', 'Page 237', 'YAOUNDE');
+
+    for (const call of [
+      () => tab(reader.cookie),
+      () => http().get('/v1/seller/requests/count').set('Cookie', reader.cookie),
+      () => answer(reader.cookie, id, {}),
+      () => http().post(`/v1/seller/requests/${id}/report`).set('Cookie', reader.cookie),
+    ])
+      expect((await call().expect(403)).body.error.code).toBe('FORBIDDEN');
+    for (const call of [
+      () => tab(pending.owner.cookie, 'mine-shelves'),
+      () => http().get('/v1/seller/requests/count').set('Cookie', pending.owner.cookie),
+      () => answer(pending.owner.cookie, id, {}),
+      () => http().post(`/v1/seller/requests/${id}/report`).set('Cookie', pending.owner.cookie),
+    ])
+      expect((await call().expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
+    expect((await answer(douala.owner.cookie, id, {}).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
+    expect((await http().post(`/v1/seller/requests/${id}/report`).set('Cookie', douala.owner.cookie).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
+    for (const name of ['popular', 'mine-shelves', 'school', 'answered']) expect((await rows(douala.owner.cookie, name)).items.map((r) => r.id)).not.toContain(id);
+    // Hidden by the owner: 404 to a shop too.
+    await prisma.bookRequest.update({ where: { id }, data: { hiddenAt: new Date() } });
+    expect((await answer(page.owner.cookie, id, {}).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
+  });
+
+  it('navigation count and report', async () => {
+    const reader = await world.reader('count');
+    const page = await world.sellerShop('page-count', 'Page 237', 'YAOUNDE');
+    const count = async () => (await http().get('/v1/seller/requests/count').set('Cookie', page.owner.cookie).expect(200)).body.fresh as number;
+    await rows(page.owner.cookie);
+    expect(await count()).toBe(0);
+    const first = await ask(reader.cookie, { title: 'Trois prétendants, un mari' });
+    const second = await ask(reader.cookie, { title: 'Le Pauvre Christ de Bomba' });
+    expect(await count()).toBe(2);
+    // The ones it answered are left out; another tab visited starts the count again.
+    await answer(page.owner.cookie, first, {}).expect(201);
+    expect(await count()).toBe(1);
+    await rows(page.owner.cookie, 'school');
+    expect(await count()).toBe(0);
+
+    // « Signaler »: one journal line however often, and the request stays.
+    await http().post(`/v1/seller/requests/${second}/report`).set('Cookie', page.owner.cookie).expect(204);
+    await http().post(`/v1/seller/requests/${second}/report`).set('Cookie', page.owner.cookie).expect(204);
+    const lines = await prisma.auditEntry.findMany({ where: { action: 'REQUEST_REPORTED', subjectId: second } });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ actorId: page.owner.id, subjectType: 'BookRequest', after: { title: 'Le Pauvre Christ de Bomba', shopId: page.shop.id, shopName: 'Page 237' } });
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id: second } })).hiddenAt).toBeNull();
+    expect((await rows(page.owner.cookie)).items.map((r) => r.id)).toContain(second);
+    // The list says which requests the shop reported (« Signalée » after a reload); not another shop's.
+    const reportedOf = async (cookie: string) => new Map((await rows(cookie)).items.map((r) => [r.id, (r as { reportedByMe?: boolean }).reportedByMe]));
+    expect((await reportedOf(page.owner.cookie)).get(second)).toBe(true);
+    expect((await reportedOf(page.owner.cookie)).get(first)).toBe(false);
+    await prisma.auditEntry.deleteMany({ where: { action: 'REQUEST_REPORTED', subjectId: second } });
+  });
+
+  describe('the add-book form’s table of contents (owner decision 5)', () => {
+    const typed = { title: 'Le Ventre de l’Atlantique', author: 'Fatou Diome' };
+    const create = (cookie: string, body: Record<string, unknown>) =>
+      http().post('/v1/seller/listings').set('Cookie', cookie).send({ book: typed, condition: 'GOOD', priceXaf: 2500, publish: true, ...body });
+
+    it('table of contents photo is optional and marked', async () => {
+      const page = await world.sellerShop('page-toc', 'Page 237', 'YAOUNDE');
+      const photo = await readyUpload(page.shop.id);
+      const toc = await readyUpload(page.shop.id);
+      const created = await create(page.owner.cookie, { photoUploadIds: [photo.id], tableOfContentsUploadId: toc.id }).expect(201);
+      const photos = await prisma.listingPhoto.findMany({ where: { listingId: created.body.id }, orderBy: { position: 'asc' } });
+      expect(photos.map((p) => [p.uploadId, p.kind, p.isMain])).toEqual([
+        [photo.id, 'PHOTO', false],
+        [toc.id, 'TABLE_OF_CONTENTS', false],
+      ]);
+      expect((await prisma.listing.findUniqueOrThrow({ where: { id: created.body.id } })).photoUrl).toBe(photos[0]!.url);
+      // The book page shows it apart, last; never among the copy's photos.
+      const offer = ((await http().get(`/v1/books/${created.body.book.slug}`).expect(200)).body.offers as Array<{ listingId: string; photos: string[]; tableOfContentsUrl: string | null }>).find(
+        (o) => o.listingId === created.body.id,
+      );
+      expect(offer?.photos).toEqual([photos[0]!.url]);
+      expect(offer?.tableOfContentsUrl).toBe(photos[1]!.url);
+      // « Mes livres » marks it.
+      const mine = (await http().get(`/v1/seller/listings/${created.body.id}`).set('Cookie', page.owner.cookie).expect(200)).body as { photos: Array<{ id: string; tableOfContents: boolean }> };
+      expect(mine.photos.map((p) => [p.id, p.tableOfContents])).toEqual([
+        [photo.id, false],
+        [toc.id, true],
+      ]);
+
+      // Without it, as before; with it alone, the photo is still required.
+      await create(page.owner.cookie, { photoUploadIds: [(await readyUpload(page.shop.id)).id] }).expect(201);
+      expect((await create(page.owner.cookie, { tableOfContentsUploadId: (await readyUpload(page.shop.id)).id }).expect(400)).body.error.code).toBe('PHOTO_REQUIRED');
+    });
+
+    it('no 7th picture', async () => {
+      const page = await world.sellerShop('page-seven', 'Page 237', 'YAOUNDE');
+      const six = await Promise.all(Array.from({ length: 6 }, () => readyUpload(page.shop.id)));
+      const toc = await readyUpload(page.shop.id);
+      const refused = await create(page.owner.cookie, { photoUploadIds: six.map((u) => u.id), tableOfContentsUploadId: toc.id }).expect(400);
+      expect(refused.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'photoUploadIds', rules: ['picturesWithCover'] }] });
+      await create(page.owner.cookie, { photoUploadIds: six.slice(0, 5).map((u) => u.id), tableOfContentsUploadId: toc.id }).expect(201);
+    });
+
+    // 15-06's studio replaced the form: its draft holds the table of contents, published marked.
+    it('studio draft keeps table of contents', async () => {
+      const page = await world.sellerShop('page-draft-toc', 'Page 237', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const photo = await readyUpload(page.shop.id);
+      const toc = await readyUpload(page.shop.id);
+      const draft = (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string; revision: number };
+      const save = (revision: number, body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', cookie).send({ revision, ...body });
+
+      // Never one of the photos, never the photo a public copy needs.
+      const among = await save(1, { photoUploadIds: [toc.id], tableOfContentsUploadId: toc.id }).expect(400);
+      expect(among.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'tableOfContentsUploadId', rules: ['notAmongPhotos'] }] });
+      const alone = (await save(1, { book: typed, copy: { condition: 'GOOD', priceXaf: 2500 }, tableOfContentsUploadId: toc.id }).expect(200)).body;
+      expect(alone.tableOfContents).toMatchObject({ id: toc.id });
+      expect(alone.photos).toEqual([]);
+      expect(alone.missing).toEqual(['PICTURES']);
+      // Held among the draft's uploads, the last: the photo cleanup keeps it.
+      const saved = (await save(2, { photoUploadIds: [photo.id] }).expect(200)).body;
+      expect(saved.missing).toEqual([]);
+      expect(saved.photos.map((p: { id: string }) => p.id)).toEqual([photo.id]);
+      expect((await prisma.listingDraft.findUniqueOrThrow({ where: { id: draft.id } })).photoUploadIds).toEqual([photo.id, toc.id]);
+
+      const published = (await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', cookie).expect(200)).body as { id: string };
+      const photos = await prisma.listingPhoto.findMany({ where: { listingId: published.id }, orderBy: { position: 'asc' } });
+      expect(photos.map((p) => [p.uploadId, p.kind])).toEqual([
+        [photo.id, 'PHOTO'],
+        [toc.id, 'TABLE_OF_CONTENTS'],
+      ]);
+      expect((await prisma.listing.findUniqueOrThrow({ where: { id: published.id } })).photoUrl).toBe(photos[0]!.url);
+
+      // « Modifier » opens a draft with the copy's own; it can be kept or dropped, never replaced by a new one.
+      const change = (await http().post(`/v1/seller/listings/${published.id}/draft`).set('Cookie', cookie).expect(200)).body as { id: string; revision: number; tableOfContents: { id: string } | null };
+      expect(change.tableOfContents?.id).toBe(toc.id);
+      const other = await readyUpload(page.shop.id);
+      const edit = (body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${change.id}`).set('Cookie', cookie).send({ revision: change.revision, ...body });
+      const added = await edit({ tableOfContentsUploadId: other.id }).expect(400);
+      expect(added.body.error).toMatchObject({ details: [{ field: 'tableOfContentsUploadId', rules: ['newCopyOnly'] }] });
+      // The copy's own table of contents never moves among a change's photos (it would count as the required one).
+      const moved = await edit({ tableOfContentsUploadId: null, photoUploadIds: [photo.id, toc.id] }).expect(400);
+      expect(moved.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'tableOfContentsUploadId', rules: ['notAmongPhotos'] }] });
+      expect((await edit({ tableOfContentsUploadId: null }).expect(200)).body.tableOfContents).toBeNull();
+      await http().post(`/v1/seller/drafts/${change.id}/publish`).set('Cookie', cookie).expect(200);
+      expect((await prisma.listingPhoto.findMany({ where: { listingId: published.id } })).map((p) => p.uploadId)).toEqual([photo.id]);
+    });
+
+    it('studio table of contents: another shop’s or another draft’s upload refused', async () => {
+      const page = await world.sellerShop('page-toc-own', 'Page 237', 'YAOUNDE');
+      const elsewhere = await world.sellerShop('elsewhere-toc', 'Ailleurs', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const open = async () => (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string };
+      const save = (id: string, body: Record<string, unknown>) => http().patch(`/v1/seller/drafts/${id}`).set('Cookie', cookie).send({ revision: 1, ...body });
+      const first = await open();
+      const held = await readyUpload(page.shop.id);
+      await save(first.id, { tableOfContentsUploadId: held.id }).expect(200);
+      // The first draft is touched, so « Ajouter un livre » opens a second one.
+      const second = await open();
+      expect(second.id).not.toBe(first.id);
+
+      const theirs = await readyUpload(elsewhere.shop.id);
+      expect((await save(second.id, { tableOfContentsUploadId: theirs.id }).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+      expect((await save(second.id, { tableOfContentsUploadId: held.id }).expect(400)).body.error.code).toBe('PHOTO_NOT_AVAILABLE');
+    });
+
+    it('a thrown-away table of contents neither counts nor blocks publishing', async () => {
+      const page = await world.sellerShop('page-toc-gone', 'Page 237', 'YAOUNDE');
+      const cookie = page.owner.cookie;
+      const photo = await readyUpload(page.shop.id);
+      const toc = await readyUpload(page.shop.id);
+      const draft = (await http().post('/v1/seller/drafts').set('Cookie', cookie).expect(201)).body as { id: string };
+      await http()
+        .patch(`/v1/seller/drafts/${draft.id}`)
+        .set('Cookie', cookie)
+        .send({ revision: 1, book: typed, copy: { condition: 'GOOD', priceXaf: 2500 }, photoUploadIds: [photo.id], tableOfContentsUploadId: toc.id })
+        .expect(200);
+      // The studio discarded it, and the seller left before the save that drops it landed.
+      await prisma.photoUpload.update({ where: { id: toc.id }, data: { status: 'DISCARDED', discardedAt: new Date() } });
+
+      const read = (await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', cookie).expect(200)).body;
+      expect(read.tableOfContents).toBeNull();
+      expect(read.missing).toEqual([]);
+      const published = (await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', cookie).expect(200)).body as { id: string };
+      expect((await prisma.listingPhoto.findMany({ where: { listingId: published.id } })).map((p) => [p.uploadId, p.kind])).toEqual([[photo.id, 'PHOTO']]);
+    });
+  });
+});

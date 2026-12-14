@@ -1,5 +1,5 @@
 import type { Order, OrderList, OrderSummary } from "@binah/openapi-client";
-import { ORDER_TABS } from "@binah/shared";
+import { ORDER_STATUSES, ORDER_TABS } from "@binah/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
@@ -211,8 +211,10 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     // On /en, British day-month through the shared module, never « Nov 9 » (story 12-03 met 07-05).
     expect(orderDay("2026-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov");
     expect(orderDay("2025-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov 2025");
-    // Every status but the received ones (epic 09) is in « Toutes ».
-    expect(ORDER_TABS.all).toHaveLength(6);
+    // Every status is in « Toutes »; « Reçues » holds the handed-over orders (story 09-01), never an active one.
+    expect([...ORDER_TABS.all].sort()).toEqual([...ORDER_STATUSES].sort());
+    expect(ORDER_TABS.received).toEqual(["HANDED_OVER"]);
+    expect(ORDER_TABS.active).not.toContain("HANDED_OVER");
   });
 });
 
@@ -243,6 +245,8 @@ const order: Order = {
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T13:17:00.000Z" }],
   contact: null,
+  handoverCode: null,
+  handedOverAt: null,
 };
 
 describe("an order's page (story 07-05)", () => {

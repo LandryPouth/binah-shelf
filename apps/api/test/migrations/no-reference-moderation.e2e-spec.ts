@@ -218,8 +218,8 @@ describe(`migration ${MIGRATION}`, () => {
 
   it('drops every moderation column, index, CHECK and the enum, and keeps the provenance', async () => {
     expect(await columns('BookEdition')).toEqual(
-      // titleLinks*: added by a later migration (story 15-05), applied in `beforeAll`.
-      ['bookId', 'createdAt', 'format', 'id', 'isbn', 'pages', 'proposedByStoreId', 'publishedYear', 'publisher', 'titleLinksAttempts', 'titleLinksCheckedAt', 'titleLinksStatus', 'updatedAt'].sort(),
+      // titleLinks*: added by a later migration (story 15-05), applied in `beforeAll`; factsSource*: story 15-07's.
+      ['bookId', 'createdAt', 'factsSource', 'factsSourceId', 'format', 'id', 'isbn', 'pages', 'proposedByStoreId', 'publishedYear', 'publisher', 'titleLinksAttempts', 'titleLinksCheckedAt', 'titleLinksStatus', 'updatedAt'].sort(),
     );
     const indexes = await db.query(`SELECT indexname FROM pg_indexes WHERE tablename IN ('Book', 'BookEdition') ORDER BY indexname`);
     expect(indexes.rows.map((row) => row.indexname)).toEqual(

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T11:15:19.922Z",
+  "story": "epics/epic-09-handover-and-disputes/story-09-01-handover-code",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T11:15:17.419Z",
+    "git": {
+      "commit": "dcebd4fd900f82d859c94c97a3e33cc7a9ec9bc2",
+      "shortCommit": "dcebd4f",
+      "branch": "story-09-01-handover-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c0e5c8480a9e8a11d28555c2a7cb85811f7b3735"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

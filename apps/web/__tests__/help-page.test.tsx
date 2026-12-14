@@ -61,7 +61,9 @@ describe("/help (story 10-01)", () => {
     expect(question).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(question);
     expect(question).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/^Bientôt : à la remise, vous donnerez un code à 4 chiffres/)).toBeVisible();
+    expect(screen.getByText(/^Votre code de remise s’affiche sur la page de votre commande dès que le colis est prêt/)).toBeVisible();
+    // Story 09-01: the code exists, the answer no longer says « bientôt ».
+    expect(document.body.textContent).not.toMatch(/Bientôt : à la remise/);
     const whatsapp = screen.getByRole("link", { name: /Écrire à l’équipe sur WhatsApp/ });
     expect(whatsapp).toHaveAttribute("href", "https://wa.me/237699000000");
     expect(whatsapp).toHaveTextContent("Écrire sur WhatsApp");
@@ -167,7 +169,7 @@ describe("/help (story 10-01)", () => {
     const { container } = await show({ locale: "en", signedIn: true });
     for (const question of container.querySelectorAll('[aria-expanded="false"]')) fireEvent.click(question);
     const text = container.textContent ?? "";
-    expect(text).toContain("Soon: at handover, you will give a 4-digit code");
+    expect(text).toContain("Your handover code shows on your order page once the parcel is ready.");
     for (const namespace of ["help", "ideas"] as const) {
       const french = fr[namespace] as unknown as MessageTree;
       const english = en[namespace] as unknown as MessageTree;
@@ -190,8 +192,10 @@ describe("help messages (story 10-01)", () => {
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
   });
 
-  it("the FAQ says « bientôt » for what a later epic brings: payment, the 4-digit code, a dispute", () => {
-    for (const item of ["pay", "code", "problem"] as const) expect(fr.help.faq.items[item].a).toMatch(/^Bientôt/);
+  it("the FAQ says « bientôt » for what a later epic brings: payment, a dispute; the 4-digit code is here (story 09-01)", () => {
+    for (const item of ["pay", "problem"] as const) expect(fr.help.faq.items[item].a).toMatch(/^Bientôt/);
+    expect(fr.help.faq.items.code.a).not.toMatch(/bientôt/i);
+    expect(en.help.faq.items.code.a).not.toMatch(/soon/i);
     const t = createTranslator({ locale: "fr", messages: fr, namespace: "help" });
     expect(t("sellers.items.commission.a")).toContain("jamais sur la livraison");
   });

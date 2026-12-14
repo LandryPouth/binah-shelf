@@ -103,8 +103,9 @@ export class DraftsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept',
+      'DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept',
   })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: the ISBN never looked up could not be, the account\'s own Open Library share spent this minute (story 15-07): retry in a minute, nothing written' })
   @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the description's, when the account has none (story 12-04)" })
   publish(@CurrentUser() user: SessionUser, @Param('id', draftIdPipe) id: string, @Headers('accept-language') acceptLanguage?: string): Promise<MyListingDto> {
     return this.drafts.publish(user, id, acceptLanguage);
