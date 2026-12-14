@@ -19,6 +19,7 @@ import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { CoverCredit } from "@/components/catalog/cover-credit";
 import { BookCard } from "@/components/catalog/book-card";
+import { BookTitles } from "@/components/catalog/book-titles";
 import { SectionHead } from "@/components/home/section-head";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -85,16 +86,17 @@ export default async function BookPage({ params, searchParams }: Props) {
   const book = await bookOf(slug, localeOf(locale));
   if (!book) notFound();
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
-  // An admin also sees « Retirer cette couverture » under an edition cover (story 15-01).
-  const user = book.offers.length || book.coverCredit ? await getSessionUser() : null;
+  // An admin sees « Retirer ce titre » under the book's other titles (story 15-03) and « Retirer cette
+  // couverture » under an edition cover (story 15-01).
+  const user = book.offers.length || book.otherTitles.length || book.coverCredit ? await getSessionUser() : null;
   const admin = user?.role === "ADMIN" && user.emailVerified;
-  const kept = user ? await readKeptIds(await visitorApi()) : new Set<string>();
+  const kept = user && book.offers.length ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).
-  const inCart = user ? await readCartListingIds(await visitorApi()) : new Set<string>();
+  const inCart = user && book.offers.length ? await readCartListingIds(await visitorApi()) : new Set<string>();
   return (
     <>
       {/* Structured data from the offers the page shows (story 14-06, rule P5). */}
-      <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)))} />
+      <JsonLd data={bookJsonLd(book, localeUrl(bookHref(book.slug), localeOf(locale)), (other) => localeUrl(bookHref(other), localeOf(locale)))} />
       <BookView book={book} marked={markedOffer(query.listing, book.offers)} hearts={{ userId: user?.id ?? null, kept, inCart }} admin={admin} />
     </>
   );
@@ -149,6 +151,7 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
             {book.title}
           </h1>
           <p className="mt-1.5 text-muted desktop:mt-2.5 desktop:text-lg desktop:text-ink">{book.author}</p>
+          <BookTitles titles={book.otherTitles} admin={admin} />
           {cheapest ? <OffersCount book={book} className="mt-3 desktop:mt-4.5" /> : null}
 
           {book.summary ? (

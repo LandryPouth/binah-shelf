@@ -77,15 +77,20 @@ model Store {
   /// CHECK Store_ordersPaused_range, note ≤ 120).
   deliveryZones     DeliveryZone[]
   pickupHours       PickupHours[]
+  requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?      @db.Date
-  ordersPausedUntil DateTime?      @db.Date
+  ordersPausedFrom  DateTime?       @db.Date
+  ordersPausedUntil DateTime?       @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   /// A suspended shop keeps its number (story 10-03), so reinstating it never clashes.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("status = ANY (ARRAY['APPROVED'::\"StoreStatus\", 'SUSPENDED'::\"StoreStatus\"])"))
   @@index([status, submittedAt])
+  /// The other-language titles its copies vouched for (story 15-03).
+  titleAliasClaims  BookTitleAliasClaim[]
+  /// Every title it ever vouched for (review round 3 of 15-03), kept when its claims go.
+  aliasVouchers     BookTitleAliasVoucher[]
 }
 
 /// Where a shop stands in its review (story 03-01; refusal and changes in 03-04).
@@ -169,6 +174,9 @@ model Book {
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
+  /// Its titles in other languages (story 15-03), and those of other books that name it.
+  titleAliases   BookTitleAlias[]   @relation("AliasOfBook")
+  linkedAliases  BookTitleAlias[]   @relation("AliasLinkedBook")
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -365,6 +373,8 @@ model Listing {
   cartItems         CartItem[]
   /// The order lines that bought it (story 07-01); their snapshot stays, `listingId` set to null, if it goes.
   orderItems        OrderItem[]
+  /// The other-language titles its seller vouched for (story 15-03); deleted with it.
+  titleAliasClaims  BookTitleAliasClaim[]
 
   @@index([bookId])
   @@index([editionId])
@@ -403,6 +413,8 @@ model User {
   phoneVerifications   PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
+  bookRequests         BookRequest[]
+  notifications        Notification[]
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
   cart                 Cart?
   /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
@@ -564,11 +576,27 @@ model WhatsAppEvent {
   errorCode     Int?
   /// What was done: APPLIED, NOT_FORWARD, UNKNOWN, STALE, FUTURE or IGNORED (CHECK WhatsAppEvent_outcome).
   outcome       String
+  /// The length of an inbound text (story 11-02): never the text itself.
+  textLength    Int?
   receivedAt    DateTime @default(now())
 
   @@unique([wamid, status, metaTimestamp])
+  /// An inbound message is recorded once by its id (story 11-02), whatever time Meta's retry carries.
+  @@unique([wamid], map: "WhatsAppEvent_inbound_wamid_key", where: raw("\"status\" = 'inbound'"))
   /// The daily cleanup.
   @@index([receivedAt])
+}
+
+/// A number that answered « STOP » (or « ARRÊT ») on WhatsApp (story 11-02): no notification goes to
+/// it until it answers « START ». Never blocks epic 03's codes, which the person asks for. Written by
+/// `notifications` only. Kept indefinitely, account deletion included: the person's instruction about
+/// a number, not account data (story 11-02, privacy decision).
+model WhatsAppOptOut {
+  phoneE164 String   @id
+  /// True after « STOP »; false after « START » (the row stays, so a late older word changes nothing).
+  optedOut  Boolean  @default(true)
+  /// When the person sent the last word (Meta's time).
+  at        DateTime @default(now())
 }
 
 /// What moved a copy's stock (epic 05): brief §6.2's types plus RESTOCK. Story 05-01 writes the first five.
@@ -998,6 +1026,188 @@ model TranslationSwitch {
   changedAt   DateTime?
   /// The admin who last changed it (no foreign key: the journal keeps who, even after an account is gone).
   changedById String?   @db.Uuid
+}
+
+/// What a title alias is to its book (story 15-03).
+enum BookTitleAliasKind {
+  ORIGINAL
+  TRANSLATION
+  VARIANT
+}
+
+/// Where a title alias comes from (story 15-03); it sets the alias's weight in search.
+enum BookTitleAliasSource {
+  OPEN_LIBRARY
+  WIKIDATA
+  BNF
+  SELLER
+  CATALOGUE_MATCH
+}
+
+/// A book's title as published in another language (story 15-03), never machine-translated.
+/// Live while `removedAt` is null; a removed one is a tombstone, never matched or created again.
+model BookTitleAlias {
+  id           String                @id @default(uuid()) @db.Uuid
+  bookId       String                @db.Uuid
+  book         Book                  @relation("AliasOfBook", fields: [bookId], references: [id], onDelete: Cascade)
+  title        String
+  /// ISO 639-1 (CHECK BookTitleAlias_language_iso).
+  language     String
+  kind         BookTitleAliasKind    @default(TRANSLATION)
+  source       BookTitleAliasSource
+  /// The open source's record; required for OPEN_LIBRARY, WIKIDATA, BNF (CHECK).
+  sourceRef    String?
+  /// `binah_normalise(title)`, generated by the database (GIN trigram index).
+  searchTitle  String?               @default(dbgenerated("binah_normalise(title)")) @ignore
+  /// The catalogue book this title names, linked both ways (null when it is deleted).
+  linkedBookId String?               @db.Uuid
+  linkedBook   Book?                 @relation("AliasLinkedBook", fields: [linkedBookId], references: [id], onDelete: SetNull)
+  removedAt    DateTime?
+  removedBy    String?               @db.Uuid
+  createdAt    DateTime              @default(now())
+  claims       BookTitleAliasClaim[]
+  vouchers     BookTitleAliasVoucher[]
+
+  @@unique([bookId, language, searchTitle])
+  @@index([searchTitle(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookTitleAlias_searchTitle_idx")
+  @@index([linkedBookId])
+}
+
+/// A shop vouching for an alias through one of its copies (story 15-03); goes with the copy.
+model BookTitleAliasClaim {
+  aliasId   String         @db.Uuid
+  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  listingId String         @db.Uuid
+  listing   Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  storeId   String         @db.Uuid
+  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([aliasId, listingId])
+  @@index([listingId])
+  @@index([storeId])
+}
+
+/// Every shop that ever vouched for an alias (review round 3 of 15-03): written with each claim, kept
+/// when the claim goes. A shop that took part in a link never makes it hold on its own.
+model BookTitleAliasVoucher {
+  aliasId   String         @db.Uuid
+  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  storeId   String         @db.Uuid
+  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([aliasId, storeId])
+  @@index([storeId])
+}
+
+/// Where a reader's request stands (story 11-01). OPEN until a shop publishes the book (FOUND,
+/// story 11-04) or the reader or the 60 days close it (CLOSED).
+enum BookRequestStatus {
+  OPEN
+  FOUND
+  CLOSED
+}
+
+/// « On cherche… » (story 11-01): a book a signed-in reader could not find, shown to the approved
+/// shops of its city without the reader's name or id. Written by `requests` only.
+model BookRequest {
+  id        String            @id @default(uuid()) @db.Uuid
+  /// The reader; their account's deletion removes the request (the `requests` deletion hook).
+  userId    String            @db.Uuid
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 2–120 characters, trimmed (CHECK BookRequest_title_length).
+  title     String
+  city      City
+  status    BookRequestStatus @default(OPEN)
+  createdAt DateTime          @default(now())
+  /// `createdAt` + 60 days (CHECK BookRequest_expires_after_created).
+  expiresAt DateTime
+  answers   RequestAnswer[]
+
+  @@index([city, status, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
+model RequestAnswer {
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storeId   String      @db.Uuid
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// Whole francs, 100–500 000 (CHECK RequestAnswer_price_range).
+  priceXaf  Int
+  createdAt DateTime    @default(now())
+
+  @@unique([requestId, storeId])
+  @@index([storeId])
+}
+
+/// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
+enum NotificationKind {
+  REQUEST_ANSWERED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+}
+
+/// QUEUED when written (in the transaction of what caused it), SENDING once a delivery claimed it,
+/// then once SENT, SKIPPED or FAILED. Meta's statuses (story 11-02) move a SENT row forward only:
+/// SENT → DELIVERED → READ, and FAILED from SENT.
+enum NotificationStatus {
+  QUEUED
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+  DELIVERED
+  READ
+}
+
+/// Why a notification was not sent: SKIPPED for the first three, FAILED for the last two.
+enum NotificationSkipReason {
+  NO_VERIFIED_NUMBER
+  NOT_CONFIGURED
+  /// What it was about is gone (e.g. the answer was removed) before it was sent.
+  REF_GONE
+  PROVIDER_ERROR
+  /// Its sending threw before any outcome (a read or the renderer), MAX_ATTEMPTS times.
+  TOO_MANY_ATTEMPTS
+  /// The reader's number answered « STOP » (story 11-02): nothing is sent to it until « START ».
+  OPTED_OUT
+}
+
+/// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
+/// phone number and no message text: both are rebuilt from `refType` / `refId` when sending.
+/// Written by `notifications` only.
+model Notification {
+  id                String                  @id @default(uuid()) @db.Uuid
+  userId            String                  @db.Uuid
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind              NotificationKind
+  channel           NotificationChannel     @default(WHATSAPP)
+  status            NotificationStatus      @default(QUEUED)
+  /// Set exactly when SKIPPED or FAILED (CHECK Notification_reason_with_status).
+  skipReason        NotificationSkipReason?
+  /// Meta's `wamid` (or `wamid.dev-…` from the dev sender), for the delivery statuses of story 11-02.
+  providerMessageId String?                 @unique
+  /// What it is about, as the domain that asked for it names it (e.g. `RequestAnswer`).
+  refType           String
+  refId             String                  @db.Uuid
+  createdAt         DateTime                @default(now())
+  /// Set exactly when SENT (CHECK Notification_sent_at_with_status).
+  sentAt            DateTime?
+  /// When a delivery claimed it (QUEUED → SENDING); the sweep takes a claim older than ten minutes again.
+  claimedAt         DateTime?
+  /// How many times a delivery claimed it.
+  attempts          Int                     @default(0)
+  /// Meta's numeric error code when Meta said the sent message failed (story 11-02); a constant, never personal.
+  failedCode        Int?
+
+  @@index([status, createdAt])
+  @@index([userId])
 }
 
 /// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two

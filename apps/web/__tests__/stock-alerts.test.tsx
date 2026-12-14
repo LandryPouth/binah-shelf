@@ -31,6 +31,7 @@ function listing(title: string, quantity: number, stockState: MyListing["stockSt
     lowStockThreshold: 1,
     stockState,
     description: null,
+    otherTitle: null,
     sellerRef: null,
     publishedAt: status === "DRAFT" ? null : "2026-12-02T10:00:00.000Z",
     createdAt: "2026-12-02T10:00:00.000Z",

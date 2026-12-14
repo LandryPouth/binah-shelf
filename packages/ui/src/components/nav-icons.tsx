@@ -85,6 +85,13 @@ export const MoneyIcon = (p: IconProps) => (
     <circle cx="12" cy="12" r="2.5" />
   </Icon>
 );
+/** « Demandes » of the seller navigation (story 11-01): a reader's question. */
+export const RequestIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 5h16v11H9l-5 4Z" />
+    <path d="M10 9.2a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9M12 13.6v.2" />
+  </Icon>
+);
 export const SettingsIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="12" r="3" />

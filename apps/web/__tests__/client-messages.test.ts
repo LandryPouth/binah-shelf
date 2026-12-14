@@ -47,7 +47,8 @@ describe("English messages (stories 12-01, 12-03)", () => {
 describe("messages sent to the browser", () => {
   it("every page gets the reader bar and its live search, the shell, the states, the auth modal and the emailed-link copy, never the seller's or admin's", () => {
     const root = pickMessages(messages, CLIENT_NAMESPACES.root);
-    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states", "translation"]);
+    // Story 15-03: the live search says which title matched, and the book page lists the other titles.
+    expect(Object.keys(root).sort()).toEqual(["accountEmails", "app", "auth", "book", "language", "liveSearch", "nav", "shell", "states", "titleAlias", "translation"]);
     expect(root).not.toHaveProperty("sellerNav");
     expect(root).not.toHaveProperty("adminNav");
     expect(root).not.toHaveProperty("pages");
@@ -87,6 +88,11 @@ describe("messages sent to the browser", () => {
     expect(search).toHaveProperty("catalogEditions", messages.catalogEditions);
     // A shop's « Le rayon » searches too, with the same cards.
     expect(pickMessages(messages, CLIENT_NAMESPACES.stores)).toHaveProperty("catalogEditions", messages.catalogEditions);
+  });
+
+  it("/search and a shop's « Le rayon » get the line under a card found by another title (story 15-03)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.search)).toHaveProperty("titleAlias", messages.titleAlias);
+    expect(pickMessages(messages, CLIENT_NAMESPACES.stores)).toHaveProperty("titleAlias", messages.titleAlias);
   });
 
   it("/shelf gets its own copy and what its cards read (condition names, « Plus en stock »)", () => {
@@ -145,6 +151,8 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/requests/request-form.tsx": "requests",
+    "components/seller/requests/seller-requests.tsx": "sellerRequests",
   };
 
   it("each segment whose component calls errorText carries the errors group", () => {

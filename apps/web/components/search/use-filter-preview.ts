@@ -1,8 +1,9 @@
 "use client";
 
 import { createApiClient, type SearchFacets } from "@binah/openapi-client";
+import { useLocale } from "next-intl";
 import { useEffect, useState } from "react";
-import { hasSearchFilter, type SearchAddress, searchAddressHref, searchListings } from "@/lib/search";
+import { hasSearchFilter, type PageLanguage, type SearchAddress, searchAddressHref, searchListings } from "@/lib/search";
 
 /** Quiet time after the last change before the count is asked: a reader ticking three boxes asks once. */
 export const PREVIEW_DELAY_MS = 250;
@@ -33,13 +34,15 @@ export function useFilterPreview(
   const key = searchAddressHref(staged);
   const same = key === searchAddressHref(applied);
   const askable = staged.q !== null || hasSearchFilter(staged);
+  // The page's language, as the results themselves ask (story 15-03): the same question, the same count.
+  const lang = useLocale() as PageLanguage;
   const [asked, setAsked] = useState<{ key: string; preview: FilterPreview } | null>(null);
 
   useEffect(() => {
     if (!active || same || !askable) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      searchListings(staged.q, 1, createApiClient("/api"), { filters: staged, signal: controller.signal })
+      searchListings(staged.q, 1, createApiClient("/api"), { filters: staged, lang, signal: controller.signal })
         .then((results) => setAsked({ key, preview: { total: results.total, facets: results.facets, failed: false } }))
         .catch(() => {
           if (!controller.signal.aborted) setAsked({ key, preview: { total: null, facets: null, failed: true } });
@@ -51,7 +54,7 @@ export function useFilterPreview(
     };
     // `key` stands for `staged`: the same address is the same question.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, same, active, askable]);
+  }, [key, same, active, askable, lang]);
 
   if (same) return { total: current.total, facets: current.facets, failed: false };
   // Nothing to count: the drawer offers « Voir les exemplaires » (the search's start).

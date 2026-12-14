@@ -26,6 +26,7 @@ function listing(title: string, quantity: number): MyListing {
     lowStockThreshold: 0,
     stockState: quantity === 0 ? "SOLD_OUT" : "IN_STOCK",
     description: null,
+    otherTitle: null,
     sellerRef: null,
     publishedAt: "2026-12-02T10:00:00.000Z",
     createdAt: "2026-12-02T10:00:00.000Z",

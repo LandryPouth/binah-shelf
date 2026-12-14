@@ -1,4 +1,4 @@
-import type { BookCondition, MyListing, StockSummary } from "@binah/openapi-client";
+import type { BookCondition, MyListing, OtherTitle, StockSummary } from "@binah/openapi-client";
 import { tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, bookOf, checkBook } from "./book-fields";
 import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice, readRefusal } from "./seller-listings";
@@ -154,6 +154,8 @@ export async function saveListing(
   send: typeof fetch = fetch,
   mainUploadId: string | null = null,
   useEditionCover = false,
+  /** Story 15-03: the copy's other title when it changed (null: removed); undefined: left as it is. */
+  otherTitle?: OtherTitle | null,
 ): Promise<EditOutcome> {
   const fields = checkCopy(values);
   const bookErrors: BookErrors = book ? checkBook(book.values) : {};
@@ -170,6 +172,7 @@ export async function saveListing(
     mainUploadId,
     // Story 15-01: « Utiliser cette couverture », as the box stands (false when no cover was found).
     useEditionCover,
+    ...(otherTitle !== undefined && { otherTitle }),
   };
   return call(copy.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, send);
 }

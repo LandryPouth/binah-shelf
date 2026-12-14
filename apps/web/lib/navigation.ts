@@ -7,7 +7,7 @@
 export type ReaderTab = "home" | "search" | "stores" | "cart" | "me";
 /** The desktop bar: its two main links, and the shelf, bag and account icons. */
 export type ReaderLink = "books" | "stores" | "shelf" | "cart" | "account";
-export type SellerTab = "storefront" | "stock" | "orders" | "money" | "settings";
+export type SellerTab = "storefront" | "stock" | "orders" | "requests" | "money" | "settings";
 
 export const routes = {
   home: "/",
@@ -19,6 +19,8 @@ export const routes = {
   checkout: "/checkout",
   /** « Mes commandes » (story 07-05) and an order's page `/orders/BNH-…` (story 07-01). */
   orders: "/orders",
+  /** « On cherche… », ask for a book and « Mes demandes » (story 11-01). */
+  requests: "/requests",
   account: "/account",
   login: "/login",
   signup: "/signup",
@@ -35,6 +37,8 @@ export const routes = {
   sellerBooks: "/seller/books",
   sellerBookNew: "/seller/books/new",
   sellerOrders: "/seller/orders",
+  /** « Ce que les lecteurs n'ont pas trouvé » (story 11-01). */
+  sellerRequests: "/seller/requests",
   sellerMoney: "/seller/money",
   sellerSettings: "/seller/settings",
   admin: "/admin",
@@ -80,7 +84,7 @@ const READER_TABS: Rule<ReaderTab>[] = [
   { key: "search", prefixes: [routes.search, "/books"] },
   { key: "stores", prefixes: [routes.stores] },
   { key: "cart", prefixes: [routes.cart, routes.checkout] },
-  { key: "me", prefixes: [routes.account, routes.orders, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
+  { key: "me", prefixes: [routes.account, routes.orders, routes.requests, routes.shelf, routes.help, routes.forgotPassword, routes.resetPassword, routes.confirmEmail] },
 ];
 
 const READER_LINKS: Rule<ReaderLink>[] = [
@@ -95,6 +99,7 @@ const SELLER_TABS: Rule<SellerTab>[] = [
   { key: "storefront", exact: [routes.seller] },
   { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks] },
   { key: "orders", prefixes: [routes.sellerOrders] },
+  { key: "requests", prefixes: [routes.sellerRequests] },
   { key: "money", prefixes: [routes.sellerMoney] },
   { key: "settings", prefixes: [routes.sellerSettings] },
 ];
