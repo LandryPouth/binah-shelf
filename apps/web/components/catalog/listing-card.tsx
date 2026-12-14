@@ -96,28 +96,30 @@ export function ListingCard({
       <div className="relative">
         <BookCover
           title={item.book.title}
-          author={item.book.author}
+          // A tag over the cover's foot (« Plus en stock », « Prix en baisse ») hides the drawn
+          // cover's author line, named right under the cover anyway: no half-covered letters.
+          author={soldOut || droppedFrom !== null ? undefined : item.book.author}
           photo={photo}
           className={cn("transition-transform duration-200 group-hover:-translate-y-0.5", soldOut && "opacity-55 grayscale")}
         />
         {soldOut ? (
           <span
             data-slot="sold-out-tag"
-            className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-paper glass-dark ${l.tileOnly}`}
+            className={`absolute inset-x-2 bottom-2 z-10 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-paper glass-dark ${l.tileOnly}`}
           >
             {outLabel}
           </span>
         ) : droppedFrom !== null ? (
           <span
             data-slot="price-drop-tag"
-            className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink glass-panel ${l.tileOnly}`}
+            className={`absolute inset-x-2 bottom-2 z-10 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink glass-panel ${l.tileOnly}`}
           >
             {tCard("priceDropBy", { amount: format.price(droppedFrom - item.priceXaf) })}
           </span>
         ) : copyPhoto ? (
           <span
             data-slot="photo-tag"
-            className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}
+            className={`absolute bottom-2 left-2 z-10 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}
           >
             {tCard("photoTag")}
           </span>

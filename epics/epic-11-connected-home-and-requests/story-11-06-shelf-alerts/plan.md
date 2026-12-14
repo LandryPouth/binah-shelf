@@ -92,7 +92,7 @@ Run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one tran
 - [x] P3 spec.md — « A price going up only moves seenPriceXaf up » contredit le critère 2 — fix: aligner la spec sur le critère.
 - [x] P3 apps/web/__tests__/shelf.test.tsx:344 — assertion 06-06 inversée (légitime) — fix: ligne `## Test Exemption` avec la raison.
 - [x] P3 apps/api/src/shelf/shelf-alerts.sweep.ts:83-86 — une erreur sur un lecteur arrête tout le balayage — fix: try par lecteur, journaliser, continuer ; test.
-- [ ] Reste dû : vérif navigateur du critère 6 (390/1440, fr/en) — faite par l'agent navigateur dédié après les corrections.
+- [x] Reste dû : vérif navigateur du critère 6 (390/1440, fr/en) — faite après les corrections du tour 2, constats dans tasks.md → Result.
 
 ### Round 2 — PASS (re-revue complète)
 
@@ -103,3 +103,4 @@ Run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one tran
 - [x] P3 .coding-flow/config.json — délai de verify relevé sans ligne DOGFOODING — fix: ligne ajoutée dans docs/DOGFOODING.md.
 - [x] P3 migration.sql:27-28, schema.prisma — commentaire d'index périmé — fix: seul `priceDropMessage` lit l'index ; commentaires de `seenInStock`, `priceDropNotifiedAt`, `backInStockNotifiedAt` alignés.
 - [x] P3 apps/web/components/shelf/shelf-view.tsx:53-61 — un `router.refresh()` (cœur retiré) pendant la visite fait disparaître le badge — fix: les baisses lues à l'ouverture restent dans l'état de la visite ; test web « a refresh in the same visit keeps the drop shown » (rouge sans le correctif).
+- [x] P3 (vérif navigateur) apps/web/components/catalog/listing-card.tsx:96-124 — sur une couverture dessinée, la ligne d'auteur (`relative z-1`) passait par-dessus la pastille « Prix en baisse » / « Plus en stock » — fix: pastilles en `z-10`, ligne d'auteur omise sous une pastille (l'auteur est nommé sous la couverture) ; tests `listing-card-cover.test.tsx` (rouges sans le correctif).

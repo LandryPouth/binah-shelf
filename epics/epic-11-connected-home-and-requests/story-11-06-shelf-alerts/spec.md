@@ -35,7 +35,7 @@ A reader keeps copies on their shelf because they are not ready to buy yet. When
 - [ ] Given a shelf copy whose available stock went to 0, when Page 237 restocks it, then one `SHELF_BACK_IN_STOCK` is queued; given it runs out and comes back twice, then one message each time it comes back.
 - [ ] Given Aïcha turned « Prix en baisse » off (11-03), when a drop happens, then the row is `SKIPPED · KIND_OFF` and `seenPriceXaf` still moves, so no backlog is sent when she turns it on.
 - [ ] Given `pnpm run lint:deps`, when `shelf` imports `listings` or `inventory` internals, then it fails.
-- [ ] Given `/shelf` at 390 px and 1440 px with a dropped copy, when rendered, then it shows the struck-through price and « Prix en baisse ».
+- [x] Given `/shelf` at 390 px and 1440 px with a dropped copy, when rendered, then it shows the struck-through price and « Prix en baisse ».
 - [ ] Given two instances running the sweep at the same moment, when both start, then one sends and the other skips, and no reader gets the same alert twice.
 
 ## Edge Cases
