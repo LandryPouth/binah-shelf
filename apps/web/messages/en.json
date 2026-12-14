@@ -1427,7 +1427,9 @@
       "title": "Your shop has been suspended since {date}",
       "reason": "Reason given by Binah Shelf: {reason}",
       "after": "Your books are not visible and cannot be changed during the suspension; they stay saved.",
-      "action": "Contact us"
+      "action": "Contact us",
+      "notice": "Shop suspended since {date}: read only",
+      "noticeBody": "You can look at your books and orders; nothing can be changed during the suspension."
     }
   },
   "cart": {

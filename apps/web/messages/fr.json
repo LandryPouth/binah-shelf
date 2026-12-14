@@ -1551,7 +1551,9 @@
       "title": "Votre boutique est suspendue depuis le {date}",
       "reason": "Raison donnée par Binah Shelf : {reason}",
       "after": "Vos livres ne sont plus visibles et ne peuvent pas être modifiés pendant la suspension ; ils restent enregistrés.",
-      "action": "Nous contacter"
+      "action": "Nous contacter",
+      "notice": "Boutique suspendue depuis le {date} : lecture seule",
+      "noticeBody": "Vous pouvez consulter vos livres et vos commandes ; rien ne peut être modifié pendant la suspension."
     }
   },
   "catalogEditions": {

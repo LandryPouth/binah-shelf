@@ -61,7 +61,14 @@ describe("messages sent to the browser", () => {
   });
 
   it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »; story 05-04, « Stock bas » and « Alerte stock bas à »)", () => {
-    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"]);
+    const myBooks = pickMessages(messages, CLIENT_NAMESPACES.myBooks);
+    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront"]);
+    // Story 10-03: the suspension's band only, never the rest of « Ma boutique ».
+    expect(myBooks.storefront).toEqual({ suspended: messages.storefront.suspended });
+  });
+
+  it("« Vos colis » gets its copy and the suspension's band only (story 10-03)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcels)).toEqual({ sellerParcels: messages.sellerParcels, storefront: { suspended: messages.storefront.suspended } });
   });
 
   it("seller pages get the seller bar instead of the reader's", () => {

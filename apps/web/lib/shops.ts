@@ -90,9 +90,13 @@ export type MySuspension = { since: string; reason: string } | null;
 
 /**
  * Why the seller's shop is suspended and since when (story 10-03), from `@Roles('SELLER', 'ADMIN')`
- * with the visitor's cookies; null when it is not (404 `NOT_SUSPENDED`), or on any other answer.
+ * with the visitor's cookies; null when it is not (404 `NOT_SUSPENDED`), and on 401/403 (the page's
+ * own read already answers the session and the role). Any other answer is a failure, thrown: an API
+ * outage never passes for « no shop yet » (review 10-03 P3).
  */
 export async function getMySuspension(client: ApiClient): Promise<MySuspension> {
-  const { data } = await client.GET("/v1/seller/store/suspension", { cache: "no-store" });
-  return data ?? null;
+  const { data, response } = await client.GET("/v1/seller/store/suspension", { cache: "no-store" });
+  if (response.status === 404 || response.status === 401 || response.status === 403) return null;
+  if (!data) throw new Error(`GET /v1/seller/store/suspension failed with status ${response.status}`);
+  return data;
 }

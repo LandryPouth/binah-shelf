@@ -45,10 +45,16 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
   const [more, setMore] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const searchId = useId();
+  // Each read of the list (a new filter, a page more) takes the next number; an answer whose number
+  // is no longer the latest is dropped, so a slow older answer never replaces a newer one (review 10-03 P3).
+  const latest = useRef(0);
 
   const read = useCallback(async (next: ShopListFilter) => {
+    const asked = ++latest.current;
+    setMore(false);
     setLoad({ kind: "loading" });
     const outcome = await fetchAdminShops(next);
+    if (asked !== latest.current) return;
     setLoad(outcome.ok ? { kind: "ready", items: outcome.list.items, nextCursor: outcome.list.nextCursor } : { kind: "failed" });
   }, []);
 
@@ -64,8 +70,11 @@ export function AllShops({ cityNames }: { cityNames: Record<string, string> }) {
 
   async function readMore() {
     if (load.kind !== "ready" || !load.nextCursor || more) return;
+    const asked = ++latest.current;
     setMore(true);
     const outcome = await fetchAdminShops(filter, load.nextCursor);
+    // The filter changed meanwhile: this page belongs to the old list.
+    if (asked !== latest.current) return;
     setMore(false);
     if (outcome.ok) setLoad({ kind: "ready", items: [...load.items, ...outcome.list.items], nextCursor: outcome.list.nextCursor });
     else toast.error(t("errors.failed"));

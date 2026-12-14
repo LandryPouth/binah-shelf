@@ -142,6 +142,29 @@ describe("« Toutes les boutiques » (story 10-03)", () => {
     expect(within(container).queryByRole("heading", { name: "Toutes les boutiques" })).toBeNull();
   });
 
+  it("a slow older answer never replaces a newer one (review P3)", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    let releaseFirst: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => {
+        calls.push({ url: input, method: "GET", body: undefined });
+        // The first read (no filter) answers late, after the « Suspendues » one.
+        if (input === "/api/v1/admin/shops") return new Promise<Response>((resolve) => (releaseFirst = resolve));
+        return Promise.resolve(Response.json({ items: [PAGE], nextCursor: null }));
+      }),
+    );
+    await page();
+    await waitFor(() => expect(lists()).toEqual(["/api/v1/admin/shops"]));
+    await user.click(screen.getByRole("radio", { name: "Suspendues" }));
+    expect(await screen.findByText("Page 237")).toBeInTheDocument();
+    releaseFirst(Response.json({ items: [BAOBAB], nextCursor: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Librairie Le Baobab")).toBeNull();
+    expect(screen.getByText("Page 237")).toBeInTheDocument();
+  });
+
   it("the reason's bounds are counted as the API counts them", () => {
     expect(suspensionReasonFits("abcd")).toBe(false);
     expect(suspensionReasonFits("  ab   c  ")).toBe(false);

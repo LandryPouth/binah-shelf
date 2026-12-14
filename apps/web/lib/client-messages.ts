@@ -68,7 +68,7 @@ export const CLIENT_NAMESPACES = {
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
    * the row note « Stock bas » and « Alerte stock bas à » with its toasts (story 05-04).
    */
-  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"],
+  myBooks: ["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront.suspended"],
   /** /seller/*: the seller bar replaces the reader's; the « confirmez » reminder stays. */
   seller: ["app", "shell", "sellerNav", "states", "accountEmails"],
   /**
@@ -80,7 +80,7 @@ export const CLIENT_NAMESPACES = {
   /** /seller/settings (story 07-03): the zones, the pickup hours and the pause, with the delays' names the book page shows too; a refused field’s rule from `validation` (story 12-02). */
   sellerSettings: ["sellerSettings", "book.receive", "contactGuard", "errors", "validation"],
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
-  sellerParcels: ["sellerParcels"],
+  sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
 } as const;
