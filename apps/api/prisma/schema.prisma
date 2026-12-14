@@ -203,6 +203,13 @@ model BookEdition {
   /// No review (story 04-08): every reference is public and visible to every seller at once.
   proposedByStoreId String?     @db.Uuid
   proposedByStore   Store?      @relation("EditionProposer", fields: [proposedByStoreId], references: [id], onDelete: Restrict)
+  /// Its titles in other languages looked up by ISBN (story 15-05): null never queued, UNKNOWN to look up.
+  /// CHECKs BookEdition_titleLinks_isbn, BookEdition_titleLinks_dated; partial index BookEdition_titleLinks_due_idx.
+  titleLinksStatus  TitleLinksStatus?
+  /// The last lookup's end (none while only queued).
+  titleLinksCheckedAt DateTime?
+  /// Lookups in a row that could not end (backoff past the second: 2^(attempts - 1) minutes, at most a day; CHECK BookEdition_titleLinks_attempts).
+  titleLinksAttempts Int         @default(0)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
@@ -210,6 +217,16 @@ model BookEdition {
   @@unique([id, bookId])
   @@index([bookId])
   @@index([proposedByStoreId])
+}
+
+/// Where an edition's title lookup stands (story 15-05).
+enum TitleLinksStatus {
+  /// A sure link written: never looked up again.
+  FOUND
+  /// No sure link: looked up again after 30 days.
+  NONE
+  /// To look up at the next run (queued, or the last lookup could not end).
+  UNKNOWN
 }
 
 /// The rayons of board Recherche (decision of 01/12/2026). « En anglais » is the language filter, not a rayon.

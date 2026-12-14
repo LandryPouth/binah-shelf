@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../../audit/public/index.js';
 import { ImagesModule } from '../../common/images/images.module.js';
-import { CoverBudget } from './cover-budget.js';
+import { OPEN_LIBRARY_BUDGET } from '../../common/open-library/open-library-budget.js';
 import { CoverSource } from './cover-source.js';
 import { createCoverSource } from './covers.config.js';
 import { COVER_BUDGET, EditionCovers } from './edition-covers.service.js';
@@ -16,7 +16,8 @@ import { COVER_BUDGET, EditionCovers } from './edition-covers.service.js';
   providers: [
     EditionCovers,
     { provide: CoverSource, useFactory: () => createCoverSource() },
-    { provide: COVER_BUDGET, useValue: new CoverBudget() },
+    // One Open Library budget for the process, shared with the title links of story 15-05.
+    { provide: COVER_BUDGET, useValue: OPEN_LIBRARY_BUDGET },
   ],
   exports: [EditionCovers],
 })

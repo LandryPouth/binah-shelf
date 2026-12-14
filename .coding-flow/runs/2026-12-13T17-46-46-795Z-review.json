@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T17:46:46.795Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 10
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T17:46:43.901Z",
+    "git": {
+      "commit": "2d3fa7e49f7908c1a4359a012d47710cf88b6312",
+      "shortCommit": "2d3fa7e",
+      "branch": "story-15-05-titles-from-open-data",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "49826b664e43d3574fd287258b6a25712ba3c754"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

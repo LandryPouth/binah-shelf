@@ -14,6 +14,9 @@ import { SitemapBooksController } from './sitemap-books.controller.js';
 import { SitemapBooksService } from './sitemap-books.service.js';
 import { ShopStockModule } from './shop-stock.service.js';
 import { ContentTranslationModule } from '../translation/public/index.js';
+import { TITLE_LINK_SOURCES } from './title-links/title-link-source.js';
+import { createTitleLinkSources } from './title-links/title-links.config.js';
+import { TitleLinksJob } from './title-links/title-links.job.js';
 
 /**
  * Books, and for now the listings and stores that sell them (split out in epics 03–04). The
@@ -34,6 +37,9 @@ import { ContentTranslationModule } from '../translation/public/index.js';
     CatalogCopiesService,
     SellerEditionsService,
     SitemapBooksService,
+    // The titles found in the open sources (story 15-05): the job and its sources.
+    { provide: TITLE_LINK_SOURCES, useFactory: () => createTitleLinkSources() },
+    TitleLinksJob,
     DiscoverService,
     RecentSales,
   ],
