@@ -30,6 +30,7 @@
 - Browser check (cdt, one tab, `binah-heavy binah-serve` against `binah40_browser`, a `pg_dump` of `binah` with this migration; account `test.reader`, existing): 1440 and 390 px in fr, 390 px in en. Hello, picks, « En route » (`/orders/BNH-1212-0006`), « Demande exaucée », city tile, action tile, similar rail, « Ce qu'on retient », « Vos libraires ». Tastes saved (PUT 200): the sentence and the picks changed at once. Book page: `POST /v1/me/views` 204, one row. No horizontal overflow at 390, no console error. Data edited in the copy only: test.reader's password, one order set ACCEPTED, one FOUND request.
 - Fixed from the browser: bento rows grow with their content (the picks' price line was cut at 1440); the taste chip class moved out of the `"use client"` module (a server component got a client reference, so the chips lost their style); the order tile wraps on a phone; no-break spaces before `? : !` in the `connectedHome` messages.
 - No seed change (the seed has no users).
+- Review round 4 (PASS, P3 only), fixed: no picks nor similar books when the reader's own copies could not be read (e2e, 12 cases now); the shelf's reads take the home's bounded transaction; views capped at 300 an account a day; develop merged, migrations renamed `20261214230000_connected_home` and `20261214230100_reader_week_picks` (sorted after develop's), rollback then redeploy checked on a private test database.
 
 ### Rollback Notes
 
