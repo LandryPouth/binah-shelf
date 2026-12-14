@@ -27,6 +27,8 @@ export const AUDIT_KINDS = {
   LISTING_RESTORED: "moderation",
   REPORT_DISMISSED: "moderation",
   EDITION_COVER_REMOVED: "moderation",
+  // A wrong title link the owner takes down (story 15-03).
+  TITLE_ALIAS_REMOVED: "moderation",
   // The owner's settings (story 12-05's translation switch, story 10-06's rate).
   TRANSLATION_SWITCHED: "settings",
   COMMISSION_RATE_CHANGED: "settings",

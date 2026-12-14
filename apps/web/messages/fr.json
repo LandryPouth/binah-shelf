@@ -2879,6 +2879,7 @@
       "LISTING_RESTORED": "Exemplaire remis en ligne",
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
+      "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
       "COMMISSION_RATE_CHANGED": "Taux de commission changé",
       "REFERENCE_APPROVED": "Référence validée",
