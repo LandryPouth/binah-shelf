@@ -55,3 +55,12 @@ pnpm run test
 ## Rollback
 
 Revert the code, then run `apps/api/prisma/rollbacks/20261214230000_handover_code_recovery.down.sql` in one transaction (lossy: renewal and lock counts, the owner's mark and the attempts' generation go; orders and attempts stay). The columns are NOT NULL with defaults, so the old code runs on the new schema too.
+
+## Review findings
+
+### Round 1 — FAIL (sécurité/contournement) — 1 P1
+- [ ] P1 apps/api/src/orders/handover-lock.ts:8-9,31-47 + seller-parcel.service.ts (handover) — une boutique qui garde 4 mauvais codes par fenêtre de 15 min n'est jamais verrouillée (simulation : 384 essais/jour, 0 verrou, 0 blocage, ~25 %/semaine de deviner le code) ; la borne « 60 au plus par commande » de plan.md:17 est fausse — fix: bloquer aussi sur le total des mauvais codes de la génération courante (15 par génération, `count where generation = current and ok = false`, index (orderId, generation, createdAt)), en plus du verrou 5/15 min ; test unitaire + e2e du goutte-à-goutte ; corriger le commentaire et plan.md:17 (15 par génération, 60 par commande).
+- [ ] P2 apps/api/src/orders/handover-lock.ts:26, plan.md:16 — « plus long à chaque fois » non construit (chaque verrou dure 15 min) — fix: une fois le total plafonné, le noter comme écart assumé dans `## Decisions` (ou construire la durée croissante si simple : 15 min, 1 h, puis blocage).
+- [ ] P3 apps/web/lib/admin-orders.ts (confirmHandover) — un 403 (rôle perdu entre le chargement et le clic) tombe dans le message générique — fix: cas `forbidden` avec son texte fr/en (ou rafraîchir la page).
+- [ ] P3 page commande lecteur, code bloqué après 3 renouvellements — la page dit que seul Binah Shelf peut confirmer sans donner de moyen de le joindre — fix: lien vers le contact/support existant s'il y en a un dans le code ; sinon `[~]` avec raison et je crée une carte Idée.
+- [ ] P3 libellé d'étape boutique « Remise · code » gardé après une remise par le propriétaire — fix: libellé distinct (« Remise confirmée par Binah Shelf ») sur l'étape quand `handedOverByAdmin`.
