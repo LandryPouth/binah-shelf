@@ -44,7 +44,7 @@ export class SellerListingsController {
 
   @Post()
   @PerUserLimit('perUserListing')
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`); or the ISBN never looked up could not be, the account\'s own Open Library share spent this minute (story 15-07): retry in a minute, nothing written' })
   @ApiCreatedResponse({ type: SellerListingDto, description: 'PUBLISHED (public at once) or DRAFT' })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
@@ -87,6 +87,7 @@ export class SellerListingsController {
 
   @Patch(':id')
   @ApiOkResponse({ type: MyListingDto, description: 'Changed; a published copy\'s change is public at once' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: the ISBN never looked up could not be, the account\'s own Open Library share spent this minute (story 15-07): retry in a minute, nothing written' })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
     description:
@@ -97,7 +98,7 @@ export class SellerListingsController {
   @ApiConflictResponse({
     type: ApiErrorDto,
     description:
-      'ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)',
+      'ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them, except a language a source or the owner gave (kept, story 15-07). REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)',
   })
   @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the description's, when the account has none (story 12-04)" })
   update(

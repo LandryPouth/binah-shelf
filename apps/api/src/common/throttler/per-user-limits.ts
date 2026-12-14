@@ -52,6 +52,13 @@ export const PER_USER_LIMITS = {
    * stays near 75; a script writing in a loop does not.
    */
   perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
+  /**
+   * Lookups by ISBN (`GET /v1/seller/editions/by-isbn`, story 15-07): 10 a minute, as the cover's.
+   * One account cannot drain the process's Open Library budget for every other seller.
+   */
+  perUserIsbnLookup: { ttl: 60_000, limit: () => limitFrom('ISBN_LOOKUP_ACCOUNT_LIMIT', 10) },
+  /** « Signaler une erreur » (`POST /v1/seller/isbn-facts/:isbn/reports`, story 15-07): 10 a day, the guichet stays readable. */
+  perUserFactsReport: { ttl: 86_400_000, limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -71,6 +78,8 @@ export const PER_USER_LIMIT_VARIABLES = [
   'COVER_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
+  'ISBN_LOOKUP_ACCOUNT_LIMIT',
+  'FACTS_REPORT_ACCOUNT_LIMIT',
 ] as const;
 
 /**

@@ -408,6 +408,7 @@ const READY: ListingDraft = {
   mainUploadId: null,
   useEditionCover: false,
   otherTitle: null,
+  isbnLookup: null,
   missing: ["PICTURES"],
   errors: [],
   createdAt: "2026-12-13T10:00:00.000Z",

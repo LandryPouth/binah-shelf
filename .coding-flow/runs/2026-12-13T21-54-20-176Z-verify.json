@@ -1,0 +1,235 @@
+{
+  "generatedAt": "2026-12-13T21:54:20.176Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first",
+  "provenance": {
+    "capturedAt": "2026-12-13T21:54:18.890Z",
+    "git": {
+      "commit": "419e423e1c62beb9acc48b8ec5cc607a11181309",
+      "shortCommit": "419e423",
+      "branch": "story-15-07-isbn-first",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2495f7e1246bed1c396ed0adbec26ad51602f69c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-07-isbn-first",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "e04951df8ee5b50dbf894d9cd7323ce774ed2af4",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "origin/story-15-06-one-studio-with-autosaved-draft",
+    "mergeBase": "2488a3d44cc23407b33c784b4cf273a2d89f72c6",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 16,
+    "unchecked": [
+      "1. Given the studio's step 1, at 390 and 1440 px, then the ISBN field is the first field in reading and tab order, with its hint and « Pas d'ISBN ? » that moves the focus to the title.",
+      "2. Given an ISBN of an edition Binah knows, when the seller types it, then the title, author, publisher, year, pages and language of that edition fill the fields, each one with a value read-only with « D'après le catalogue Binah », and Open Library is not asked (the fake source records 0 calls).",
+      "3. Given an ISBN unknown to Binah that the fake Open Library knows (with 2 authors), when the seller types it, then the facts fill the fields with « D'après Open Library », the author reads « A, B », an `IsbnFacts` row is FOUND with its `/books/OL…M` key and `checkedAt`, and a second lookup of that ISBN makes no new call.",
+      "4. Given source facts with no page count, then pages stays editable and every fact with a value is locked (`locked` lists exactly those).",
+      "5. Given an ISBN the fake source does not know (404), or knows without an author, then `NONE`, « Nous ne connaissons pas cet ISBN : remplissez la fiche. », every field editable; the row is NONE and asked again only after 30 days.",
+      "6. Given the budget spent, a source slower than 8 s, or a source error, then `UNKNOWN`, nothing stored, « Recherche impossible pour l'instant. » with « Réessayer », every field editable; while looking up, a skeleton shows (never an empty box).",
+      "7. Given `IsbnFacts` FOUND for an ISBN, when a crafted body publishes that ISBN with another title (or author), then 409 `ISBN_OTHER_BOOK` naming the source's title and author, nothing written; with another publisher, year, pages or language, then the copy's edition holds the source's values — on the draft publish, `POST /v1/seller/listings` and `PATCH /v1/seller/listings/:id` alike.",
+      "8. Given a publish with an ISBN never looked up, then the server looks it up first (fake source) and applies criterion 7; given `UNKNOWN`, the body is used as typed.",
+      "9. Given a copy published from source facts, then its new edition has `factsSource` `OPEN_LIBRARY` and `factsSourceId`; a French title found on `/en` is stored and shown as the source gave it (not translated); a second seller of that ISBN joins the same edition and work.",
+      "10. Given no ISBN, then manual entry and publishing work as today and the edition is `SELLER`.",
+      "11. Given facts filled from an ISBN, when the seller changes the ISBN, then « Changer d'ISBN efface la fiche remplie » asks first; « Changer » clears the locked facts and looks the new ISBN up; « Annuler » keeps everything. Erasing the ISBN unlocks the fields, keeping their values.",
+      "12. Given locked facts, when the seller sends « Signaler une erreur » with « Titre » checked and a note, then 201, a row « Fiche à corriger » appears in « À traiter » with the title, ISBN, « Titre », 1 shop and the note; sending again from that shop answers 200 and keeps one report; a phone number in the note is refused with the 14-02 sentence; the 11th report of the day is 429; the seller still publishes meanwhile.",
+      "13. Given open reports on an ISBN with an edition, when the admin corrects the title with a reason, then the work's title changes for every edition (its slug unchanged), the edition is `ADMIN`, the stored facts are `ADMIN` and never asked again, every open report is `CORRECTED`, and one `ISBN_FACTS_CORRECTED` journal entry holds before, after and reason, all in one transaction; the next seller typing that ISBN sees the corrected title « D'après Binah ». Without an edition, only the stored facts change. « Ignorer » makes them `DISMISSED` with `ISBN_FACTS_REPORT_DISMISSED`.",
+      "14. Given the lookup and report routes, then signed out 401, a reader 403, another shop cannot read or change another shop's report; the admin routes answer 403 to a seller and a reader (roles coverage passes); an invalid ISBN is 400 `ISBN_INVALID`; the 11th lookup in a minute by one account is 429.",
+      "15. Given the Open Library facts adapter, then only a valid ISBN-13 is ever put in a URL, only `openlibrary.org` is asked, a redirect to another host or path is refused (`UNKNOWN`), an author key not matching `OL\\d+A` is never fetched, and no test reaches the network.",
+      "16. Every new text in fr and en (12-07's checks), shadcn only (read-only `Input` with a lock icon, `Checkbox`, `Overlay`, `AlertOverlay`, no `title` tooltip, no native element); browser check at 390 and 1440 px, fr and en: an ISBN known by the catalogue, one found at Open Library (running app), one unknown, a report, then its correction on the guichet."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "2488a3d44cc23407b33c784b4cf273a2d89f72c6",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 367,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs 22186cf407eb33f9\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: cache hit, replaying logs eea83800b82dd8b7\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: cache hit, replaying logs 0fdf086c09f7f306\n@binah/openapi-client:build: cache hit, replaying logs 0e73c6d7abfd923e\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: cache hit, replaying logs d2c88d949f600d69\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs d255979e54ffa189\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs fe5e145b29195aa4\n@binah/web:typecheck: cache hit, replaying logs 664558dc0b665715\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    35ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 748566,
+      "cache": "partial",
+      "cached": 6,
+      "total": 10,
+      "stdoutTail": "atus: \u001b[33m503\u001b[39m }\n@binah/api:test: ServiceUnavailableException: Service Unavailable Exception\n@binah/api:test:     at HealthCheckService.check (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/node_modules/.pnpm/@nestjs+terminus@12.2.0_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0_4a36c466fa00f081d613109f63504211/node_modules/@nestjs/terminus/dist/health-check/health-check.service.js:57:23)\n@binah/api:test:     at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\n@binah/api:test:     at async file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/router/router-execution-context.js:88:48\n@binah/api:test:  \u001b[32m✓\u001b[39m test/health.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1398\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m GET /v1/health \u001b[2m(2)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 503 when db down: the database is unreachable (a closed port, the shared container is never stopped)\u001b[33m 1144\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/identity/session-store.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 410\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'bookId', 'createdAt', …(13) ] to deeply equal [ 'bookId', 'createdAt', …(11) ]\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -1,8 +1,10 @@\u001b[39m\n@binah/api:test: \u001b[2m  [\u001b[22m\n@binah/api:test: \u001b[2m    \"bookId\",\u001b[22m\n@binah/api:test: \u001b[2m    \"createdAt\",\u001b[22m\n@binah/api:test: \u001b[31m+   \"factsSource\",\u001b[39m\n@binah/api:test: \u001b[31m+   \"factsSourceId\",\u001b[39m\n@binah/api:test: \u001b[2m    \"format\",\u001b[22m\n@binah/api:test: \u001b[2m    \"id\",\u001b[22m\n@binah/api:test: \u001b[2m    \"isbn\",\u001b[22m\n@binah/api:test: \u001b[2m    \"pages\",\u001b[22m\n@binah/api:test: \u001b[2m    \"proposedByStoreId\",\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/migrations/no-reference-moderation.e2e-spec.ts:\u001b[2m220:42\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m218|\u001b[39m\n@binah/api:test:     \u001b[90m219|\u001b[39m   it('drops every moderation column, index, CHECK and the enum, and ke…\n@binah/api:test:     \u001b[90m220|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m \u001b[34mcolumns\u001b[39m(\u001b[32m'BookEdition'\u001b[39m))\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(\n@binah/api:test:     \u001b[90m   |\u001b[39m                                          \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m221|\u001b[39m       // titleLinks*: added by a later migration (story 15-05), applie…\n@binah/api:test:     \u001b[90m222|\u001b[39m       ['bookId', 'createdAt', 'format', 'id', 'isbn', 'pages', 'propos…\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m79 passed\u001b[39m\u001b[22m\u001b[90m (80)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m735 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (737)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 22:42:06\n@binah/api:test: \u001b[2m   Duration \u001b[22m 725.75s\u001b[2m (tests 89%, import 10%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 5e8598159bf039e0\n\n Tasks:    8 successful, 10 total\nCached:    6 cached, 10 total\n  Time:    12m28.255s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception",
+        "@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'bookId', 'createdAt', …(13) ] to deeply equal [ 'bookId', 'createdAt', …(11) ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m79 passed\u001b[39m\u001b[22m\u001b[90m (80)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m735 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (737)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3831,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "ion.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 27 warnings and 0 errors.\n@binah/api:lint: Finished in 1.5s on 500 files with 111 rules using 8 threads.\n@binah/translation:lint: cache hit, replaying logs 33cb6c8d92dec978\n@binah/translation:lint: \n@binah/translation:lint: > @binah/translation@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:lint: > oxlint --type-aware src\n@binah/translation:lint: \n@binah/translation:lint: \n@binah/translation:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/translation:lint:      ,-[src/server/server.test.ts:154:48]\n@binah/translation:lint:  153 |     const results = await new DeepLProvider({ authKey: \"test-only\", client: fake }).translate(['Appelez le <x id=\"0\"/> 😀'], { sourceLang: \"fr\", targetLang: \"en\" });\n@binah/translation:lint:  154 |     expect(results[0]!.billedCharacters).toBe([...'Appelez le <x id=\"0\"/> 😀'].length);\n@binah/translation:lint:      :                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/translation:lint:  155 |   });\n@binah/translation:lint:      `----\n@binah/translation:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/translation:lint: \n@binah/translation:lint: Found 1 warning and 0 errors.\n@binah/translation:lint: Finished in 1.0s on 30 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 5b0b23257803fd74\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-03-titles-across-languages/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.\n@binah/ui:lint:      ,-[src/components/overlay.test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 2.8s on 72 files with 111 rules using 8 threads.\n@binah/shared:lint: cache hit, replaying logs ef122534eefb6556\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 1.1s on 28 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    42ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2582,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-07-isbn-first\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1321 modules, 5233 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
