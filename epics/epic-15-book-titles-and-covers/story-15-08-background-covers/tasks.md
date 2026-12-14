@@ -1,6 +1,6 @@
 # Tasks — Story 15-08
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -71,3 +71,5 @@ Story 15-01 assertions changed because 15-08 moves the fetch out of the request 
   - Console read on both pages: no error; one Chrome issue « A form field element should have an id or name attribute » (2–3 fields of the studio, not from this story), and Next dev preload warnings.
   - Noted, outside this story: in the 390 px emulation, cdt's click on « Publier sur ma vitrine » did not reach the button (a script click did, and published); `/en/seller/books/new` redirected seller B to `/fr/seller/studio/…`. Servers stopped (`done`), tab closed, no capture kept.
 
+- Review round 2 (PASS, 0 P1): the P2 and four P3 fixed (plan.md Decisions, Review findings). New tests: studio, a change keeping its cover through a 429/500 lookup (red without the fix); draft-rules, a kept cover not found takes one of the 6 places; e2e, kick fetches only its ISBN, a queued row without contact answers UNKNOWN, the sweep's later steps read its run clock (red without the fix). develop merged (11-05 table of contents counted with `CoverCount` in `checkPictures` and `missingFor`; 10-04/10-07 auto-merged); migration `20261214235500_cover_candidates` still sorts last. Targeted e2e edition-covers, listing-photos, drafts, seller-listings, listing-removal green; final verify green (evidence `2026-12-14T18-32-41-499Z`).
+- Rollback notes: revert the PR, then run the migration's rollback (`apps/api/prisma/rollbacks/20261214235500_cover_candidates.down.sql`: drops `CoverCandidate` and `CoverFetchStatus`; held images are lost, catalogue `EditionCover` rows stay). Lossy and safe: a lookup only queues again.
