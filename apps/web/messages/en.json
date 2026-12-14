@@ -2842,7 +2842,7 @@
     }
   },
   "secondFactor": {
-    "eyebrow": "Guichet · two-step verification",
+    "eyebrow": "Desk · two-step verification",
     "copy": "Copy",
     "copied": "Copied.",
     "copyFailed": "Copying failed: select the text.",
@@ -2861,7 +2861,7 @@
     },
     "setup": {
       "loading": "Preparing…",
-      "title": "Protect the guichet",
+      "title": "Protect the desk",
       "lead": "Scan this QR code with an authenticator app (Google Authenticator, Aegis, 1Password…).",
       "qr": "QR code to scan with your authenticator app",
       "secretLabel": "Or type this key into the app:",

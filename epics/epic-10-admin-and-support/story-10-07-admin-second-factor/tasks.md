@@ -33,9 +33,23 @@
 8. apps/api/src/identity/second-factor/second-factor-secrets.spec.ts::reads SECOND_FACTOR_KEY: 32 bytes in base64; production refuses to start without it or with a short one
 9. apps/api/test/identity/second-factor.e2e-spec.ts::sign-out, a password change and « Déconnecter tous les appareils » end the second factor
 10. apps/api/src/identity/scripts/reset-second-factor.spec.ts::removes the factor and the recovery codes, ends the second factor of every session, and journals it, in one transaction
-11. Browser check (cdt), recorded in `## Result`.
+11. Browser check (cdt, 390 and 1440 px, fr and en, 14/12), recorded in `## Result`.
 
 ## Human to-do
 
 - [ ] (before: deploy) Generate `SECOND_FACTOR_KEY` (`openssl rand -base64 32`), set it in the production API's environment, keep a copy in the password manager: the API refuses to start in production without it.
 - [ ] (after: deploy) Open `/admin` once, enrol the authenticator app, store the 10 recovery codes offline.
+
+## Result
+
+- **API:** admin-only routes (`@Roles('ADMIN')` alone) answer the unknown route's 404 to anyone but a confirmed ADMIN, then 403 `SECOND_FACTOR_REQUIRED`; `/v1/me/second-factor` (status, setup, confirm, verify), TOTP ±1 step with replay refused, 10 hashed single-use recovery codes, 5 wrong codes / 15 min → 429, journal codes `SECOND_FACTOR_ENROLLED|VERIFIED|FAILED|RECOVERY_USED|RESET`, secret sealed with AES-256-GCM under `SECOND_FACTOR_KEY` (production refuses to start without it), password change / sign-out / revoke-others end the factor, `admin:reset-second-factor` script. OpenAPI regenerated (404 instead of 401/403 on admin-only routes).
+- **Web:** `requireAdmin` + layout `notFound()`; code screen, setup (QR code from `lib/qr-code.ts`, secret, first code), recovery codes once, « Il vous reste N codes de secours »; browser calls refresh once on a guichet 404; the admin « réservé » state removed.
+- **Tests run (targeted):** API e2e second-factor, privileged-routes, roles, ideas, edition-covers, shop-review, shops, title-aliases, admin-switch, account, sessions (161 passed) and the migration e2e; API unit roles-coverage, totp, secrets, attempts, session-facts, reset script; web session, session-client, session-refresh, role-gate, second-factor-gate, qr-code, admin-desk/ideas/translation, admin-nav, page-height, confirm-banner.
+- **Browser check (cdt, 14/12, `binah24_browser` migrated, scratch password on the existing admin and a reader, TOTP computed in the shell):**
+  - Signed out: `/fr/admin`, `/en/admin`, `/fr/admin/ideas`, `/en/admin/translation` → status 404, the site's 404 page; `GET /v1/admin/ideas` → 404 `NOT_FOUND`, same body as an unknown route, no `WWW-Authenticate`.
+  - Reader: `/fr/admin` at 390 px and `/en/admin/ideas` at 1440 px → the 404 page.
+  - Admin, 390 px fr: setup screen (QR code, key, six boxes), only `POST /me/second-factor/setup` fetched; a wrong code → « Code incorrect… »; the right one → the 10 codes, « J'ai noté mes codes » → the guichet.
+  - New session, 1440 px en, deep link `/en/admin/ideas`: « Code from your app », the code → « Ideas » page.
+  - New session, 390 px fr: a recovery code → « Il vous reste 9 codes de secours » → « Continuer » → guichet; the same recovery code in another new session → « Code incorrect ». No console error.
+  - Found and fixed: the English eyebrow and setup title said « Guichet » while the bar says « Desk ».
+- **Remaining risks:** a leftover `signed_in` hint whose renewal is refused shows the 404 client-side (status 200 in that one case); the attempt lock is in memory (one API process); anonymising an account keeps its `SecondFactor`/`RecoveryCode` rows (cascade only on a hard delete).
