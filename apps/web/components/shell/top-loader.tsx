@@ -39,9 +39,19 @@ export function leavesBarDark(event: MouseEvent): boolean {
   return to.origin === here.origin && to.pathname === here.pathname && to.search === here.search;
 }
 
-/** Stops those clicks before the library's own document listener, added after this one. */
+/**
+ * Stops those clicks before the library's own document listener, added after this one. A
+ * `target="_self"` link is an ordinary link, but the library takes any non-empty `target` for a
+ * new tab (a flash instead of a bar): the attribute is dropped, which changes nothing else since
+ * `_self` is the default (review round 2, P3).
+ */
 function holdDarkClicks(event: MouseEvent) {
-  if (leavesBarDark(event)) event.stopImmediatePropagation();
+  if (leavesBarDark(event)) {
+    event.stopImmediatePropagation();
+    return;
+  }
+  const anchor = event.target instanceof Element ? event.target.closest("a") : null;
+  if (anchor?.getAttribute("target") === "_self") anchor.removeAttribute("target");
 }
 
 function onReducedMotionChange(changed: () => void): () => void {

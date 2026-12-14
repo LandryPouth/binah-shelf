@@ -10,14 +10,14 @@
 ## Implementation
 
 - [x] Add `nextjs-toploader`, mount it in the root layout with the accent token (`components/shell/top-loader.tsx`)
-- [x] ~~`useNavigate`~~ the app router `useRouter` of `i18n/navigation.tsx` starts the bar; `useTrackLoading` (`lib/loading.ts`); ~~`stopClick`~~ not needed (plan Decisions)
-- [x] Every `router.push|replace` already goes through the app router; the two raw ones (language switcher, locale sync) moved to it; the lint restriction (`apps/web/.oxlintrc.json`)
-- [x] Inert clicks inside links: none exist (the heart is laid over the card, outside its link); proven by `top-loader.test.tsx`
+- [x] ~~`useNavigate`~~ the app router `useRouter` of `i18n/navigation.tsx` starts the bar; `useTrackLoading` (`lib/loading.ts`); `stopClick` (`packages/ui/src/lib/stop-click.ts`, added at review round 1, plan Decisions)
+- [x] Every `router.push|replace` already goes through the app router; the two raw ones (language switcher, locale sync) moved to it; the lint restriction (`apps/web/.oxlintrc.json`: `next/navigation`, `next/dist/client/components/navigation`, `next/router`, `next/compat/router`)
+- [x] Inert clicks inside links: the heart needs none (laid over the card, outside its link); the phone's search entries (dock, hero pill, magnifier) hold their click with `stopClick`; new tab, modified click, download, hash, same address and `target="_self"` handled in `top-loader.tsx`; all proven by `top-loader.test.tsx` with the real library
 - [x] Wrap the shared submit paths with `trackLoading`
 
 ## Validation
 
-- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story` (re-run at closure, after review round 2)
 - [x] Browser at 390 px (Slow 3G) and 1440 px via `binah-heavy binah-serve` and `cdt`
 
 ## Human to-do

@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
-import { loader, wrapped } from "./top-loader-mock";
+import { answered, loader, wrapped } from "./top-loader-mock";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -141,7 +141,7 @@ describe("« Ajouter au panier » on a copy (story 07-01)", () => {
   it("signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart", async () => {
     loader.start.mockClear();
     loader.done.mockClear();
-    fetchMock.mockResolvedValue(json(200, cart));
+    fetchMock.mockImplementation(() => answered(json(200, cart)));
     renderSegment("addToCart", <AddToCart listingId={LISTING} userId="reader-a" label={LABEL} copy={COPY} />);
     fireEvent.click(screen.getByRole("button", { name: LABEL }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));

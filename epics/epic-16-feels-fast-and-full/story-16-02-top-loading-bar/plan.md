@@ -59,8 +59,8 @@
 
 ### Round 2 — PASS (full diff, round 1 re-check) — 0 P1
 
-- [ ] P3 tasks.md:13-15 — stale lines (stopClick not needed, no inert clicks) and old verify — fix: rewrite, verify at closure
-- [ ] P3 apps/web/__tests__/top-loader-mock.ts:17-22 — wrapped() cannot catch a late start — fix: hold the fake fetch pending, assert start called and done not, then resolve and assert done
-- [ ] P3 apps/web/.oxlintrc.json — `next/dist/client/components/navigation` and `next/compat/router` pass the raw-router rule — fix: add both paths
-- [ ] P3 apps/web/components/shell/top-loader.tsx:35 — target="_self" flashes — fix: treat _self like no target, with a test
-- [ ] P3 spec.md:36 — browser criterion: search entries at full speed, magnifier by direct click in dev — fix: say so in the criterion or Decisions
+- [x] P3 tasks.md:13-15 — stale lines (stopClick not needed, no inert clicks) and old verify — fix: rewrite, verify at closure
+- [x] P3 apps/web/__tests__/top-loader-mock.ts:17-22 — wrapped() cannot catch a late start — fix: hold the fake fetch pending, assert start called and done not, then resolve and assert done — done: `answered()` holds the answer one microtask and records whether the bar runs; a late-start mutant of « Publier » fails
+- [x] P3 apps/web/.oxlintrc.json — `next/dist/client/components/navigation` and `next/compat/router` pass the raw-router rule — fix: add both paths
+- [x] P3 apps/web/components/shell/top-loader.tsx:35 — target="_self" flashes — fix: treat _self like no target, with a test — done: the click drops `target="_self"` before the library reads it; test red then green
+- [x] P3 spec.md:36 — browser criterion: search entries at full speed, magnifier by direct click in dev — fix: say so in the criterion or Decisions — done: noted in the criterion

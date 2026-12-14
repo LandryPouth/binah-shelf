@@ -166,6 +166,20 @@ describe("the top loading bar (story 16-02)", () => {
     }
   });
 
+  it("a link with target=\"_self\" lights the bar like any link, not a flash (review round 2, P3)", () => {
+    render(
+      <>
+        <TopLoader />
+        <a href={`${window.location.origin}/fr/books/livre-1`} target="_self" data-testid="self">
+          self
+        </a>
+      </>,
+    );
+    fireEvent.click(screen.getByTestId("self"));
+    // Started and left running until the navigation finishes it, as a plain link does.
+    expect(useTopLoader().isStarted()).toBe(true);
+  });
+
   it("with reduced motion, the bar has no glow, no crawl and no slide", async () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) =>

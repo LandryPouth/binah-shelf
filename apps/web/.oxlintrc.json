@@ -14,6 +14,15 @@
             "message": "Use useRouter from @/i18n/navigation: it keeps the page's language and lights the top loading bar (story 16-02)."
           },
           {
+            "name": "next/dist/client/components/navigation",
+            "importNames": ["useRouter"],
+            "message": "Use useRouter from @/i18n/navigation: it keeps the page's language and lights the top loading bar (story 16-02)."
+          },
+          {
+            "name": "next/compat/router",
+            "message": "Pages Router API: use useRouter from @/i18n/navigation (story 16-02)."
+          },
+          {
             "name": "next/router",
             "message": "Pages Router API: use useRouter from @/i18n/navigation (story 16-02)."
           }

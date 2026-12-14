@@ -37,8 +37,9 @@ if (typeof window !== "undefined") {
   }
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  (await import("./top-loader-mock")).forgetAnswers();
 });
 
 // jsdom has no pointer capture; vaul calls it when a press starts inside a drawer (the search drawer).
