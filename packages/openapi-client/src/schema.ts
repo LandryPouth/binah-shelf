@@ -864,6 +864,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminReportsController_queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports/{listingId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminReportsController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/reports/{listingId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminReportsController_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/listings/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReportsController_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cart": {
         parameters: {
             query?: never;
@@ -3239,6 +3303,86 @@ export interface components {
             id: string;
             /** @description REMOVED, or the status it went back to */
             status: components["schemas"]["ListingStatus"];
+        };
+        /** @enum {string} */
+        ListingReportReason: "OTHER_COPY_PHOTOS" | "MISLEADING_CONDITION" | "PIRATED" | "OTHER";
+        ReportReasonCountDto: {
+            reason: components["schemas"]["ListingReportReason"];
+            /** @example 2 */
+            count: number;
+        };
+        ReportNoteDto: {
+            reason: components["schemas"]["ListingReportReason"];
+            /** @description As the reader typed it: plain text, never HTML */
+            note: string;
+            /**
+             * @description First name and initial; null when the account is deleted. Never shown to the seller
+             * @example Aïcha N.
+             */
+            reporter: string | null;
+        };
+        ReportedCopyDto: {
+            /** Format: uuid */
+            listingId: string;
+            /** @description Its status now: WITHDRAWN once its shop withdrew it (« retiré par la boutique »), REMOVED if the owner already did */
+            status: components["schemas"]["ListingStatus"];
+            title: string;
+            author: string | null;
+            bookSlug: string;
+            shopName: string;
+            shopSlug: string;
+            condition: components["schemas"]["BookCondition"];
+            /** @example 4300 */
+            priceXaf: number;
+            /** @description Its main photo, else the edition’s cover its seller kept */
+            photoUrl: string | null;
+            /** @description Its photos in order, for the thumbnails */
+            photos: string[];
+            /**
+             * @description Open reports on the copy
+             * @example 3
+             */
+            count: number;
+            /** @description Each reason given, with how many readers gave it, the most given first */
+            reasons: components["schemas"]["ReportReasonCountDto"][];
+            /** @description The notes readers added, oldest first */
+            notes: components["schemas"]["ReportNoteDto"][];
+            /**
+             * Format: date-time
+             * @description The first open report
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description The last open report
+             */
+            lastAt: string;
+        };
+        ReportedCopyListDto: {
+            /** @description One row per copy with open reports, the oldest first */
+            items: components["schemas"]["ReportedCopyDto"][];
+        };
+        /** @enum {string} */
+        ListingReportOutcome: "REMOVED" | "DISMISSED";
+        ReportsClosedDto: {
+            /** Format: uuid */
+            listingId: string;
+            outcome: components["schemas"]["ListingReportOutcome"];
+            /** @example 3 */
+            closed: number;
+        };
+        PostListingReportDto: {
+            /** @example OTHER_COPY_PHOTOS */
+            reason: components["schemas"]["ListingReportReason"];
+            /**
+             * @description Plain text, trimmed; required (1 to 300 characters) for OTHER, optional otherwise
+             * @example La couverture n’est pas celle de cette édition
+             */
+            note?: string;
+        };
+        ListingReportSentDto: {
+            /** Format: uuid */
+            id: string;
         };
         ListingCopyDto: {
             /**
@@ -8025,6 +8169,216 @@ export interface operations {
             };
             /** @description LISTING_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminReportsController_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportedCopyListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminReportsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListingModerationReasonDto"];
+            };
+        };
+        responses: {
+            /** @description The copy REMOVED (10-04, journaled with the reason) and its open reports closed REMOVED, together */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsClosedDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of 5 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy (nothing changed) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminReportsController_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                listingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its open reports closed DISMISSED, one REPORT_DISMISSED journal line; the copy stays as it is */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsClosedDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ReportsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostListingReportDto"];
+            };
+        };
+        responses: {
+            /** @description The reader’s open report of this copy: no second row */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingReportSentDto"];
+                };
+            };
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingReportSentDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a reason of the list; a note of 1 to 300 characters, required for OTHER */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or not on sale (draft, withdrawn, removed, shop not approved) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description OWN_LISTING: a copy of the reader’s own shop */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: 10 reports a day per account */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3375,6 +3375,270 @@
         ]
       }
     },
+    "/v1/admin/reports": {
+      "get": {
+        "operationId": "AdminReportsController_queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportedCopyListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{listingId}/remove": {
+      "post": {
+        "operationId": "AdminReportsController_remove",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The copy REMOVED (10-04, journaled with the reason) and its open reports closed REMOVED, together",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportsClosedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy (nothing changed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{listingId}/dismiss": {
+      "post": {
+        "operationId": "AdminReportsController_dismiss",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its open reports closed DISMISSED, one REPORT_DISMISSED journal line; the copy stays as it is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportsClosedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/listings/{id}/reports": {
+      "post": {
+        "operationId": "ReportsController_report",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostListingReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reader’s open report of this copy: no second row",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReportSentDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReportSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of the list; a note of 1 to 300 characters, required for OTHER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or not on sale (draft, withdrawn, removed, shop not approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "OWN_LISTING: a copy of the reader’s own shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 10 reports a day per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -12522,6 +12786,246 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "ListingReportReason": {
+        "type": "string",
+        "enum": [
+          "OTHER_COPY_PHOTOS",
+          "MISLEADING_CONDITION",
+          "PIRATED",
+          "OTHER"
+        ]
+      },
+      "ReportReasonCountDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ]
+      },
+      "ReportNoteDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "As the reader typed it: plain text, never HTML"
+          },
+          "reporter": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "First name and initial; null when the account is deleted. Never shown to the seller"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "reporter"
+        ]
+      },
+      "ReportedCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Its status now: WITHDRAWN once its shop withdrew it (« retiré par la boutique »), REMOVED if the owner already did",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookSlug": {
+            "type": "string"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "shopSlug": {
+            "type": "string"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 4300
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its main photo, else the edition’s cover its seller kept"
+          },
+          "photos": {
+            "description": "Its photos in order, for the thumbnails",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "Open reports on the copy"
+          },
+          "reasons": {
+            "description": "Each reason given, with how many readers gave it, the most given first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReasonCountDto"
+            }
+          },
+          "notes": {
+            "description": "The notes readers added, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportNoteDto"
+            }
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The first open report"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last open report"
+          }
+        },
+        "required": [
+          "listingId",
+          "status",
+          "title",
+          "author",
+          "bookSlug",
+          "shopName",
+          "shopSlug",
+          "condition",
+          "priceXaf",
+          "photoUrl",
+          "photos",
+          "count",
+          "reasons",
+          "notes",
+          "since",
+          "lastAt"
+        ]
+      },
+      "ReportedCopyListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One row per copy with open reports, the oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedCopyDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ListingReportOutcome": {
+        "type": "string",
+        "enum": [
+          "REMOVED",
+          "DISMISSED"
+        ]
+      },
+      "ReportsClosedDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportOutcome"
+              }
+            ]
+          },
+          "closed": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "listingId",
+          "outcome",
+          "closed"
+        ]
+      },
+      "PostListingReportDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "example": "OTHER_COPY_PHOTOS",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "example": "La couverture n’est pas celle de cette édition",
+            "description": "Plain text, trimmed; required (1 to 300 characters) for OTHER, optional otherwise"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ListingReportSentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "ListingCopyDto": {
