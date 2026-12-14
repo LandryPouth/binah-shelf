@@ -1,6 +1,6 @@
 # Tasks — Story 16-02
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -40,3 +40,13 @@
 - P1 fixed: the phone's search entries hold their click with `stopClick` (`packages/ui/src/lib/stop-click.ts`), so the bar's document listener never sees it; P2 fixed: new tabs, modified clicks, downloads, hash links and the page's own address stay dark (`leavesBarDark` in `top-loader.tsx`, ahead of the library's listener). `useRefreshWithLoading` keeps the bar until the refreshed page after « Accepter » / « Colis prêt »; the loader mounts once hydrated (no remount at hydration).
 - Browser check (cdt, 390 px, binah19_browser, no sign-in needed): on `/fr`, the hero pill and the dock's « Chercher » open the search drawer, no bar just after nor 2 s later, URL unchanged; on `/fr/stores`, the bar's magnifier opens the drawer with no bar. In dev, Next's dev-tools portal covers the magnifier's corner, so cdt's coordinate tap hit the portal: the magnifier was checked with a direct click on the element (dev only, not the app). Control: a book link (« Ville cruelle ») lights the bar and it finishes on arrival. Slow 3G made cdt navigations time out on this machine, so the entries were checked at full speed (the test with the real library covers the timing). No console errors; servers stopped, ports free.
 - `apps/web/__tests__/live-search.test.tsx` read `defaultPrevented` from a document bubble listener, which the click no longer reaches by design: it now reads the event captured on its way down (same assertion) and also asserts the click never reaches the document.
+
+### Review round 2 fixes (14/12)
+
+- PASS with 5 P3, all fixed: `answered()` in `top-loader-mock.ts` holds a fake request's answer one microtask and records whether the bar runs then, so `wrapped()` now fails a bar started after the request (a late-start mutant of « Publier » fails); `target="_self"` links light the bar like any link (test red then green); lint also refuses `next/dist/client/components/navigation` and `next/compat/router` (probe file flagged twice); tasks lines and the browser criterion rewritten.
+- Merged `origin/develop` twice (15-03, 11-02, 11-04, 15-05, 10-02 …): `listing-form.tsx` and `listing-editor.tsx` conflicts resolved by wrapping develop's new `createListing` / `saveListing` calls in `trackLoading`; the shelf fixture gained `photoIsCover`.
+- Verify at closure: see the last `verify` evidence (all four commands ok). A first run timed out at 1200 s under slot contention with every task green (web 89 files, 1316 tests).
+
+### Rollback
+
+- Front only, no migration, no API change, no data: revert the story's merge commit. Removing `<TopLoader />` from `app/[locale]/layout.tsx` alone switches the bar off (`trackLoading` and the app router then start and finish a bar nobody draws: harmless); the lint rule and `stopClick` can stay.
