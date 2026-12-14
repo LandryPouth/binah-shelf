@@ -71,6 +71,10 @@ describe("messages sent to the browser", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcels)).toEqual({ sellerParcels: messages.sellerParcels, storefront: { suspended: messages.storefront.suspended } });
   });
 
+  it("« Préparer un colis » gets the suspension's band too: a suspended shop reads its parcel under it (story 10-03, review 2)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).storefront).toEqual({ suspended: messages.storefront.suspended });
+  });
+
   it("seller pages get the seller bar instead of the reader's", () => {
     const seller = pickMessages(messages, CLIENT_NAMESPACES.seller);
     expect(seller).toHaveProperty("sellerNav", messages.sellerNav);

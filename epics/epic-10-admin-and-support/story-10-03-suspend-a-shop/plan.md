@@ -117,3 +117,5 @@ Run the `.down.sql` files right after the revert is deployed, newest first, in a
 - [x] P3 second suspension's reason — suspend, reinstate, suspend with a new reason → GET /v1/seller/store/suspension returns the new one — done in « reinstated shop shows again »
 - [~] P3 plan promised unit tests for transitions — add them or drop the promise — promise dropped: the transitions are SQL under a row lock, proven end to end; Test Plan says so
 - [x] P3 other seller writes — add POST /v1/seller/listings to "owner writes refused" — done: a draft create answers 403 SHOP_NOT_APPROVED, no row written
+
+- **Browser check after review round 2 (14/12, binah23_browser, L’Escale suspended)**: 390 px fr `/fr/seller/orders/BNH-1212-0007` (accepted): band with the reason, the book's tick disabled, no « Colis prêt »; `/fr/seller/orders/BNH-1212-0009` (paid): band, « Acceptez d’abord la commande », no « Accepter ». No horizontal scroll. It caught a missing `storefront.suspended` in the page's client messages (console i18n error), fixed with a test in `client-messages.test.ts`; no console error after.
