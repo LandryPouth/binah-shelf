@@ -1,21 +1,24 @@
 import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
 import { Badge } from "@binah/ui/components/badge";
 import { cn } from "@binah/ui/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { sectionTitleClass } from "@/components/home/section-head";
+import { useHandoverWords } from "@/components/orders/handover-words";
+import { useFormat } from "@/lib/format";
 import { dueOf } from "@/lib/seller-orders";
-import { AcceptButton, PrepareLink } from "./parcel-actions";
+import { AcceptButton, ParcelLink } from "./parcel-actions";
 
 /**
  * « Vos colis » (story 07-06; boards Vendeur-colis and Vendeur-colis-mobile): the date in Douala,
  * the title, the sentence of counts, then the lanes « À accepter · réponse sous N h » (N: `acceptHours`, from the API) and
- * « À préparer », one row per order, the most urgent first. « En route » and « Remis cette
- * semaine » are epic 09's. `now`: the moment the countdowns are read at (the server's render).
- * `readOnly` (a suspended shop, story 10-03): the rows without « Accepter » nor « Préparer ».
+ * « À préparer », one row per order, the most urgent first. Story 09-01: « À remettre » (ready,
+ * both modes: the board's « En route » is one of them) with « Saisir le code », and « Remis cette
+ * semaine » once a parcel is. `now`: the moment the countdowns are read at (the server's render).
+ * `readOnly` (a suspended shop, story 10-03): the rows without « Accepter » nor their action link.
  */
 export function Parcels({ orders, today, now, readOnly = false }: { orders: SellerOrders; today: string; now: Date; readOnly?: boolean }) {
   const t = useTranslations("sellerParcels");
-  const { toAccept, toPrepare } = orders.counts;
+  const { toAccept, toPrepare, toHandOver, handedOver } = orders.counts;
   return (
     <div data-slot="parcels" className="pb-16">
       <header className="pt-2 pb-2 desktop:pt-6">
@@ -25,6 +28,8 @@ export function Parcels({ orders, today, now, readOnly = false }: { orders: Sell
       </header>
       <Lane id="a-accepter" title={t("lanes.toAccept")} hint={t("lanes.toAcceptHint", { count: toAccept, hours: orders.acceptHours })} rows={orders.toAccept} now={now} readOnly={readOnly} />
       <Lane id="a-preparer" title={t("lanes.toPrepare")} hint={String(toPrepare)} rows={orders.toPrepare} now={now} readOnly={readOnly} />
+      <Lane id="a-remettre" title={t("lanes.toHandOver")} hint={String(toHandOver)} rows={orders.toHandOver} now={now} readOnly={readOnly} />
+      {handedOver > 0 ? <Lane id="remis" title={t("lanes.handedOver")} hint={String(handedOver)} rows={orders.handedOver} now={now} readOnly={readOnly} /> : null}
     </div>
   );
 }
@@ -52,10 +57,14 @@ function Lane({ id, title, hint, rows, now, readOnly }: { id: string; title: str
 /** One order (`.parcel`): the box with its count, the titles, who, ref and total, the mode and when, the action. */
 export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow; now: Date; readOnly?: boolean }) {
   const t = useTranslations("sellerParcels");
-  const format = useFormatter();
+  const format = useFormat();
+  const words = useHandoverWords();
   const due = row.status === "PAID" ? dueOf(row.acceptBy, now) : null;
   const who = row.district ? `${row.buyer}, ${row.district}` : row.buyer;
-  const mode = [t(`modes.${row.mode}`), row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
+  const handedAt = row.status === "HANDED_OVER" ? row.handedOverAt : null;
+  const mode = handedAt
+    ? t("handedOverAt", { day: format.dayMonth(handedAt), time: format.clockAt(handedAt) })
+    : handoverOf(row, t(`modes.${row.mode}`), words, format.locale);
   return (
     <li
       data-slot="parcel"
@@ -70,7 +79,7 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
         <span className="block truncate font-serif text-[22px] leading-[1.1] text-ink">{row.titles.join(", ")}</span>
         <span className="mt-1 block text-[13px] text-muted">
           <span className="sr-only">{t("copies", { count: row.itemCount })} · </span>
-          {who} · <span className="font-mono">{row.ref}</span> · <span>{format.number(row.totalXaf, { maximumFractionDigits: 0 })} F</span>
+          {who} · <span className="font-mono">{row.ref}</span> · <span>{format.price(row.totalXaf)}</span>
         </span>
         {/* Under the wide layout the board drops the mode column; its words stay, under the row's line. */}
         <span className="mt-1 block text-[13px] text-ink-2 desktop:hidden">
@@ -83,8 +92,28 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
         {due ? <span className={cn("font-mono text-[13px] font-medium", due.urgent ? "text-accent-strong" : "text-muted")}>{t(`due.${due.key}`, due.values)}</span> : null}
       </span>
       <span className="col-span-full text-right desktop:col-span-1">
-        {readOnly ? null : row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <PrepareLink orderRef={row.ref} />}
+        {readOnly ? null : row.status === "PAID" ? <AcceptButton orderRef={row.ref} /> : <ParcelLink orderRef={row.ref} action={ACTIONS[row.status] ?? "prepare"} />}
       </span>
     </li>
   );
+}
+
+/** The row's link to its parcel: prepare it, type the reader's code, or look at a handed-over one. */
+const ACTIONS: Partial<Record<SellerOrderRow["status"], "prepare" | "enterCode" | "view">> = {
+  READY_FOR_HANDOVER: "enterCode",
+  HANDED_OVER: "view",
+};
+/**
+ * « Retrait à la boutique · lundi 14 déc. · 9 h – 12 h » / « Pickup at the shop · Monday 14 Dec · 9:00–12:00 », or the
+ * delivery's delay (« Next-day delivery »): written in the page's language from the order's facts (story 16-04);
+ * the label frozen in French at the checkout only when they are missing (an old order).
+ */
+function handoverOf(row: SellerOrderRow, modeWords: string, words: ReturnType<typeof useHandoverWords>, locale: string): string {
+  if (row.mode === "CUSTOMER_PICKUP") {
+    const slot = words.slot({ pickupWindow: row.pickupWindow, pickupSlot: row.handoverLabel });
+    // French sets a weekday in lower case inside a line; English keeps its capital.
+    return [modeWords, locale === "fr" ? slot.charAt(0).toLocaleLowerCase("fr") + slot.slice(1) : slot].filter(Boolean).join(" · ");
+  }
+  if (row.delay) return words.delay({ delay: row.delay, delayLabel: null });
+  return [modeWords, row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
 }

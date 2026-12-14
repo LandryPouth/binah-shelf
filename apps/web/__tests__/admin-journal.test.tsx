@@ -121,7 +121,7 @@ describe("/admin/journal (story 10-02)", () => {
   it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
     await show();
     const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Réglages", "Sécurité"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages", "Sécurité"]);
     expect(chips[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.click(chips[1]!);
     expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
@@ -169,6 +169,22 @@ describe("/admin/journal (story 10-02)", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Modification de la page refusée" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Champs : vide → Nom, Horaires");
+  });
+
+  it("a handed-over order: named by its ref, the time shown as a date and an hour, never raw (09-01, review round 2)", async () => {
+    await show([
+      line("h", {
+        action: "ORDER_HANDED_OVER",
+        kind: "orders",
+        subject: { type: "order", id: "o1", name: "BNH-1412-0007", openable: false },
+        changes: [{ field: "status", before: "READY_FOR_HANDOVER", after: "HANDED_OVER" }, { field: "handedOverAt", before: null, after: "2026-12-14T09:05:00.000Z" }],
+      }),
+    ]);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Colis remis · Commande BNH-1412-0007");
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Colis remis" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent("2026-12-14T09:05");
+    expect(dialog).toHaveTextContent(/Remis le : vide → .*10:05/);
   });
 
   it("a line with no before / after says so", async () => {
@@ -241,7 +257,7 @@ describe("/en/admin/journal (story 10-02)", () => {
       </NextIntlClientProvider>,
     );
     const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Settings", "Security"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings", "Security"]);
     const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
     expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
     expect(rows[2]).toHaveTextContent("By You");

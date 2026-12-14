@@ -532,6 +532,37 @@
         ]
       }
     },
+    "/v1/discover": {
+      "get": {
+        "operationId": "DiscoverController_shelves",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Cached for 60 s (Cache-Control, shared caches included). Not rate-limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`DISCOVER_TOO_SLOW`: the database stopped the shelves at their time limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "discover"
+        ]
+      }
+    },
     "/v1/sitemap/books": {
       "get": {
         "operationId": "SitemapBooksController_list",
@@ -1708,6 +1739,50 @@
         ]
       }
     },
+    "/v1/shelf/price-drops/seen": {
+      "post": {
+        "operationId": "ShelfController_seeDrops",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeeDropsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The drops shown are seen (the others stay); the alerts themselves are not changed"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field was sent (the reader comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shelf"
+        ]
+      }
+    },
     "/v1/shelf/{listingId}": {
       "put": {
         "operationId": "ShelfController_keep",
@@ -1832,6 +1907,189 @@
         },
         "tags": [
           "shelf"
+        ]
+      }
+    },
+    "/v1/me/notifications": {
+      "get": {
+        "operationId": "NotificationPreferencesController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "NotificationPreferencesController_set",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNotificationKindDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/me/notifications/consent": {
+      "post": {
+        "operationId": "NotificationPreferencesController_consent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveNotificationConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yes said for the verified number: the four kinds are on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyNotificationsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PHONE_NOT_VERIFIED: no number verified within 30 days; PHONE_CHANGED: not the number the page showed (verifiedAt)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      },
+      "delete": {
+        "operationId": "NotificationPreferencesController_withdraw",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Nothing is sent any more"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -3719,6 +3977,116 @@
           },
           "409": {
             "description": "ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/handover": {
+      "post": {
+        "operationId": "SellerOrdersController_handover",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Valider la remise »: HANDED_OVER (or already was, with the same code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -6786,6 +7154,484 @@
         ]
       }
     },
+    "/v1/seller/drafts": {
+      "post": {
+        "operationId": "DraftsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "« Ajouter un livre »: an empty draft of a new copy, private to the shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DRAFT_LIMIT: the shop already holds 100 open drafts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: counted with the listing creations (`perUserListing`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "get": {
+        "operationId": "DraftsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "« À compléter »: the shop's open drafts, last saved first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/listings/{id}/draft": {
+      "post": {
+        "operationId": "DraftsController_openForListing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Modifier »: the copy's open draft, else a new one filled with the copy; the copy is untouched until « Publier »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or another shop's copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DRAFT_LIMIT: the shop already holds 100 open drafts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: counted with the listing creations (`perUserListing`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/drafts/{id}": {
+      "get": {
+        "operationId": "DraftsController_one",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "patch": {
+        "operationId": "DraftsController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved, half filled allowed: the next revision, `missing` and the fields' `errors`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a field of another type or past what a draft stores (an unknown field too). PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready, old, on a listing or in another draft. MAIN_PHOTO_NOT_IN_PHOTOS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 120 saves a minute from one account (`perUserDraftSave`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      },
+      "delete": {
+        "operationId": "DraftsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "« Abandonner les modifications » (the copy is untouched) or « Supprimer le brouillon »: gone, the photos it alone held destroyed"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/drafts/{id}/publish": {
+      "post": {
+        "operationId": "DraftsController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the description's, when the account has none (story 12-04)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published: a new copy created, or the copy changed (and published when it was a draft or withdrawn); the draft is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The create or update refusals (ISBN_INVALID, PHOTO_NOT_AVAILABLE, ALIAS_SAME_AS_TITLE…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/admin/ping": {
       "get": {
         "operationId": "AdminPingController_ping",
@@ -8856,6 +9702,130 @@
           "stores"
         ]
       },
+      "DiscoverBadge": {
+        "type": "string",
+        "enum": [
+          "MUCH_ASKED",
+          "NEW",
+          "MANY_SHOPS"
+        ],
+        "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds"
+      },
+      "DiscoverBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "ville-cruelle"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+            "example": false
+          },
+          "shopsCount": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Distinct shops with a copy counted",
+            "example": 3
+          },
+          "minPriceXaf": {
+            "type": "number",
+            "description": "The lowest price of the copies counted, whole CFA francs (XAF)",
+            "example": 2500
+          },
+          "matchedAlias": {
+            "nullable": true,
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchedAliasDto"
+              }
+            ]
+          },
+          "badge": {
+            "nullable": true,
+            "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscoverBadge"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "photoUrl",
+          "photoIsCover",
+          "shopsCount",
+          "minPriceXaf",
+          "matchedAlias",
+          "badge"
+        ]
+      },
+      "DiscoverRayonDto": {
+        "type": "object",
+        "properties": {
+          "rayon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "books": {
+            "description": "At most 6, by shops in stock, then the most recent arrival",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverBookDto"
+            }
+          }
+        },
+        "required": [
+          "rayon",
+          "books"
+        ]
+      },
+      "DiscoverDto": {
+        "type": "object",
+        "properties": {
+          "popular": {
+            "description": "« Les plus demandés »: at most 12 books in stock, by distinct buyers over 30 days, then shops in stock, then the newest first copy",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverBookDto"
+            }
+          },
+          "rayons": {
+            "description": "One shelf per rayon with books in stock, in the chips’ order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoverRayonDto"
+            }
+          }
+        },
+        "required": [
+          "popular",
+          "rayons"
+        ]
+      },
       "SitemapEntryDto": {
         "type": "object",
         "properties": {
@@ -9415,7 +10385,7 @@
           "recoveryCodesLeft"
         ]
       },
-      "ListingCopyDto": {
+      "ShelfItemDto": {
         "type": "object",
         "properties": {
           "listingId": {
@@ -9465,6 +10435,12 @@
           "withdrawn": {
             "type": "boolean",
             "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
+          },
+          "priceDropFromXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 9000,
+            "description": "The price it dropped from (« Prix en baisse », struck through), until the reader has opened their shelf once since (`POST /shelf/price-drops/seen`); null: no drop to show"
           }
         },
         "required": [
@@ -9476,7 +10452,8 @@
           "priceXaf",
           "store",
           "inStock",
-          "withdrawn"
+          "withdrawn",
+          "priceDropFromXaf"
         ]
       },
       "ShelfDto": {
@@ -9486,7 +10463,7 @@
             "description": "The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`)",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ListingCopyDto"
+              "$ref": "#/components/schemas/ShelfItemDto"
             }
           }
         },
@@ -9494,9 +10471,165 @@
           "items"
         ]
       },
+      "SeeDropsDto": {
+        "type": "object",
+        "properties": {
+          "listingIds": {
+            "maxItems": 500,
+            "description": "The kept copies whose « Prix en baisse » the shelf showed",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "listingIds"
+        ]
+      },
       "NoFieldsDto": {
         "type": "object",
         "properties": {}
+      },
+      "NotificationPhoneDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "verifiedAt"
+        ]
+      },
+      "NotificationConsentDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "consentedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "false when the reader verified another number since: nothing is sent until a new yes"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "consentedAt",
+          "current"
+        ]
+      },
+      "NotificationPreferenceKind": {
+        "type": "string",
+        "enum": [
+          "ORDER_TRACKING",
+          "SHELF_PRICE_DROP",
+          "SHELF_BACK_IN_STOCK",
+          "REQUEST_ANSWERED"
+        ]
+      },
+      "NotificationKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPreferenceKind"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "No switch saved yet reads as off"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "MyNotificationsDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "nullable": true,
+            "description": "null: no number verified within 30 days (or another account took it since)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPhoneDto"
+              }
+            ]
+          },
+          "consent": {
+            "nullable": true,
+            "description": "null: the reader never said yes, or stopped everything",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationConsentDto"
+              }
+            ]
+          },
+          "optedOut": {
+            "type": "boolean",
+            "description": "The number answered « STOP » on WhatsApp: nothing is sent until the reader sends « START »"
+          },
+          "kinds": {
+            "description": "The four kinds, always in the same order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindDto"
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "consent",
+          "optedOut",
+          "kinds"
+        ]
+      },
+      "SetNotificationKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPreferenceKind"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "GiveNotificationConsentDto": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The shown number’s verifiedAt; the page always sends it"
+          }
+        }
       },
       "BookRequestStatus": {
         "type": "string",
@@ -10257,6 +11390,70 @@
           "suspendedAt"
         ]
       },
+      "ListingCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The listing: `/books/{slug}?listing={listingId}` opens this copy"
+          },
+          "book": {
+            "$ref": "#/components/schemas/SearchBookDto"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo"
+          },
+          "priceXaf": {
+            "type": "number",
+            "description": "Price in whole CFA francs (XAF)",
+            "example": 3000
+          },
+          "store": {
+            "nullable": true,
+            "description": "The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StoreSummaryDto"
+              }
+            ]
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page"
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
+          }
+        },
+        "required": [
+          "listingId",
+          "book",
+          "condition",
+          "photoUrl",
+          "photoIsCover",
+          "priceXaf",
+          "store",
+          "inStock",
+          "withdrawn"
+        ]
+      },
       "CartLineState": {
         "type": "string",
         "enum": [
@@ -10732,7 +11929,8 @@
           "CANCELLED",
           "PAID",
           "ACCEPTED",
-          "READY_FOR_HANDOVER"
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
         ]
       },
       "HandoverMode": {
@@ -11379,6 +12577,19 @@
                 "$ref": "#/components/schemas/OrderContactDto"
               }
             ]
+          },
+          "handoverCode": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9]{4}$",
+            "example": "0427",
+            "description": "The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
           }
         },
         "required": [
@@ -11394,7 +12605,9 @@
           "createdAt",
           "handover",
           "history",
-          "contact"
+          "contact",
+          "handoverCode",
+          "handedOverAt"
         ]
       },
       "RestoredLineDto": {
@@ -11462,7 +12675,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID (« À accepter ») or ACCEPTED (« À préparer »)",
+            "description": "PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine »)",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -11513,6 +12726,25 @@
             "example": "Demain",
             "description": "Delivery: the delay promised; pickup: the half-day chosen"
           },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
+          },
           "acceptBy": {
             "format": "date-time",
             "type": "string",
@@ -11524,6 +12756,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the shop accepted it; null while « À accepter »"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
           }
         },
         "required": [
@@ -11536,8 +12774,11 @@
           "totalXaf",
           "mode",
           "handoverLabel",
+          "delay",
+          "pickupWindow",
           "acceptBy",
-          "acceptedAt"
+          "acceptedAt",
+          "handedOverAt"
         ]
       },
       "SellerOrderCountsDto": {
@@ -11554,11 +12795,25 @@
             "example": 2,
             "minimum": 0,
             "description": "« À préparer »: accepted, not yet ready"
+          },
+          "toHandOver": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0,
+            "description": "« À remettre » (story 09-01): ready, waiting for the reader’s code"
+          },
+          "handedOver": {
+            "type": "integer",
+            "example": 3,
+            "minimum": 0,
+            "description": "« Remis cette semaine » (story 09-01): handed over in the last 7 days"
           }
         },
         "required": [
           "toAccept",
-          "toPrepare"
+          "toPrepare",
+          "toHandOver",
+          "handedOver"
         ]
       },
       "SellerOrdersDto": {
@@ -11573,6 +12828,20 @@
           },
           "toPrepare": {
             "description": "ACCEPTED, the earliest accepted first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "toHandOver": {
+            "description": "READY_FOR_HANDOVER (story 09-01), the earliest ready first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "handedOver": {
+            "description": "HANDED_OVER in the last 7 days (story 09-01), the latest first",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SellerOrderRowDto"
@@ -11595,6 +12864,8 @@
         "required": [
           "toAccept",
           "toPrepare",
+          "toHandOver",
+          "handedOver",
           "counts",
           "acceptHours"
         ]
@@ -11761,7 +13032,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID, ACCEPTED or READY_FOR_HANDOVER",
+            "description": "PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -11792,6 +13063,25 @@
             "example": "Demain",
             "description": "Delivery: the delay promised; pickup: the half-day chosen"
           },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
+          },
           "pickupAddress": {
             "type": "string",
             "nullable": true,
@@ -11819,6 +13109,12 @@
             "nullable": true,
             "description": "When « Colis prêt » was tapped"
           },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -11839,11 +13135,14 @@
           "shopName",
           "itemCount",
           "handoverLabel",
+          "delay",
+          "pickupWindow",
           "pickupAddress",
           "paidAt",
           "acceptBy",
           "acceptedAt",
           "readyAt",
+          "handedOverAt",
           "items",
           "buyer",
           "money"
@@ -11860,6 +13159,20 @@
         },
         "required": [
           "picked"
+        ]
+      },
+      "HandOverDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "0427",
+            "pattern": "^[0-9]{4}$",
+            "description": "The reader’s handover code, exactly four digits"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "StockReason": {
@@ -14253,6 +15566,411 @@
           "height"
         ]
       },
+      "DraftBookDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true
+          },
+          "publishedYearText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The year as typed when it is no number (« mille neuf cent… »): kept, named in `errors`, `publishedYear` null"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          },
+          "rayon": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Rayon"
+              }
+            ]
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true
+          },
+          "pagesText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The pages as typed when they are no number: kept, named in `errors`, `pages` null"
+          }
+        }
+      },
+      "DraftCopyDto": {
+        "type": "object",
+        "properties": {
+          "condition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole francs CFA; 100–500 000 to publish"
+          },
+          "priceText": {
+            "type": "string",
+            "nullable": true,
+            "description": "The price as typed when it is no number (« deux mille »): kept, named in `errors`, `priceXaf` null"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "A new copy only (its opening stock, 1 when left out); a change keeps the stock panel’s"
+          }
+        }
+      },
+      "DraftPhotoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
+      "DraftOtherTitleDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DraftMissingCode": {
+        "type": "string",
+        "enum": [
+          "TITLE",
+          "AUTHOR",
+          "CONDITION",
+          "PRICE",
+          "PICTURES",
+          "CONTACT_IN_TEXT",
+          "INVALID_FIELDS"
+        ],
+        "description": "What « Publier » still needs, in the studio’s order; empty: ready"
+      },
+      "DraftFieldErrorDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "book.title",
+            "description": "As a 400 would name it: `book.title`, `priceXaf`, `description`, `otherTitle.title`…"
+          },
+          "rules": {
+            "example": [
+              "maxLength"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "example": {
+              "max": 200
+            }
+          }
+        },
+        "required": [
+          "field",
+          "rules"
+        ]
+      },
+      "DraftDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The copy this draft changes; null: a new copy"
+          },
+          "listingStatus": {
+            "nullable": true,
+            "description": "The changed copy’s status: « Publier les modifications » for PUBLISHED, « Publier sur ma vitrine » otherwise",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 1
+          },
+          "book": {
+            "$ref": "#/components/schemas/DraftBookDto"
+          },
+          "fromEditionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "copy": {
+            "$ref": "#/components/schemas/DraftCopyDto"
+          },
+          "photos": {
+            "description": "In order; a photo no longer available is left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftPhotoDto"
+            }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "useEditionCover": {
+            "type": "boolean"
+          },
+          "otherTitle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftOtherTitleDto"
+              }
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "description": "What « Publier » still needs, in the studio’s order; empty: ready",
+            "items": {
+              "$ref": "#/components/schemas/DraftMissingCode"
+            }
+          },
+          "errors": {
+            "description": "Fields kept in the draft that break the create’s rules, each with its rules and limits",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftFieldErrorDto"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "listingStatus",
+          "revision",
+          "book",
+          "fromEditionId",
+          "copy",
+          "photos",
+          "mainUploadId",
+          "useEditionCover",
+          "otherTitle",
+          "missing",
+          "errors",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DraftChangedDetailsDto": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftDto"
+          }
+        },
+        "required": [
+          "draft"
+        ]
+      },
+      "DraftIncompleteDetailsDto": {
+        "type": "object",
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftMissingCode"
+            }
+          }
+        },
+        "required": [
+          "missing"
+        ]
+      },
+      "DraftSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "As typed; null: « Sans titre »"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main photo, else the first"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftMissingCode"
+            }
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "listingId",
+          "title",
+          "photoUrl",
+          "missing",
+          "updatedAt"
+        ]
+      },
+      "DraftsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "The shop’s open drafts, last saved first: new copies and changes alike",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "SaveDraftDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The revision this save starts from; another than the current one is 409 DRAFT_CHANGED"
+          },
+          "book": {
+            "description": "The book fields changed: each one sent replaces the draft’s (null clears it), the others stay",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftBookDto"
+              }
+            ]
+          },
+          "fromEditionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The suggestion tapped, a hint as in a create; null drops it"
+          },
+          "copy": {
+            "description": "The copy fields changed, as `book`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftCopyDto"
+              }
+            ]
+          },
+          "photoUploadIds": {
+            "maxItems": 6,
+            "description": "The photos in order, replacing the draft’s: ready uploads of the shop (recent, or held by this draft, or the copy’s own), on no other listing and in no other draft; else 400 PHOTO_NOT_AVAILABLE",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "One of the photos (else 400 MAIN_PHOTO_NOT_IN_PHOTOS); null: none chosen"
+          },
+          "useEditionCover": {
+            "type": "boolean"
+          },
+          "otherTitle": {
+            "nullable": true,
+            "description": "Replaces the draft’s; null: none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftOtherTitleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "revision"
+        ]
+      },
       "ApplicantDto": {
         "type": "object",
         "properties": {
@@ -14971,6 +16689,7 @@
           "shops",
           "callbacks",
           "moderation",
+          "orders",
           "settings",
           "security"
         ]
@@ -15009,6 +16728,7 @@
               "shop",
               "account",
               "edition",
+              "order",
               "setting",
               "other"
             ]

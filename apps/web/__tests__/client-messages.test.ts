@@ -56,14 +56,15 @@ describe("messages sent to the browser", () => {
 
   it("/account gets its own copy, the password fields and the « Renvoyer le lien » messages, never the seller's or admin's", () => {
     const account = pickMessages(messages, CLIENT_NAMESPACES.account);
-    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "language", "myAccount", "shell"]);
+    // Story 11-03: « Ce qu'on vous envoie » and its WhatsApp code step.
+    expect(Object.keys(account).sort()).toEqual(["accountEmails", "auth", "language", "myAccount", "notificationPrefs", "phoneCode", "shell"]);
     expect(account).not.toHaveProperty("sellerNav");
     expect(account).not.toHaveProperty("adminNav");
   });
 
   it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »; story 05-04, « Stock bas » and « Alerte stock bas à »)", () => {
     const myBooks = pickMessages(messages, CLIENT_NAMESPACES.myBooks);
-    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront"]);
+    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "studio", "storefront"]);
     // Story 10-03: the suspension's band only, never the rest of « Ma boutique ».
     expect(myBooks.storefront).toEqual({ suspended: messages.storefront.suspended });
   });
@@ -74,6 +75,10 @@ describe("messages sent to the browser", () => {
 
   it("« Préparer un colis » gets the suspension's band too: a suspended shop reads its parcel under it (story 10-03, review 2)", () => {
     expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).storefront).toEqual({ suspended: messages.storefront.suspended });
+  });
+
+  it("« Préparer un colis » gets the handover's words only, not the reader's orders copy (browser pass 16-04)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).orders).toEqual({ slot: messages.orders.slot, weekdays: messages.orders.weekdays, delays: messages.orders.delays });
   });
 
   it("seller pages get the seller bar instead of the reader's", () => {
@@ -151,6 +156,7 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/seller/studio/listing-studio.tsx": "listingForm",
     "components/requests/request-form.tsx": "requests",
     "components/requests/requests-board.tsx": "requests",
     "components/seller/requests/seller-requests.tsx": "sellerRequests",
@@ -180,8 +186,8 @@ describe("a refused field's rule reaches the browser (review 12-02 round 1, P1-1
   const SAYS_RULES: Record<string, keyof typeof CLIENT_NAMESPACES> = {
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
-    "components/seller/listing-form.tsx": "listingForm",
-    "components/seller/listing-editor.tsx": "listingForm",
+    // Story 15-06: « Ajouter un livre » and « Modifier » are one studio.
+    "components/seller/studio/listing-studio.tsx": "listingForm",
   };
 
   it("each segment whose component calls validationText carries the validation group", () => {

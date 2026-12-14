@@ -101,7 +101,7 @@ export function DeliverySettings({ delivery: initial, eyebrow, cityNames }: Deli
         <TabsList
           aria-label={t("sections")}
           variant="line"
-          className="w-full justify-start desktop:w-55 desktop:shrink-0 desktop:items-stretch desktop:group-data-horizontal/tabs:h-fit desktop:group-data-horizontal/tabs:flex-col"
+          className="w-full justify-start group-data-horizontal/tabs:h-8 desktop:w-55 desktop:shrink-0 desktop:items-stretch desktop:group-data-horizontal/tabs:h-fit desktop:group-data-horizontal/tabs:flex-col"
         >
           <TabsTrigger value="delivery" className="desktop:justify-start">
             {t("tabs.delivery")}

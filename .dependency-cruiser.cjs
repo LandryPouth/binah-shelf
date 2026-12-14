@@ -101,13 +101,20 @@ module.exports = {
     },
     {
       name: 'shelf-boundaries',
-      comment: 'Epic 06 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session).',
+      comment: 'Epics 06 et 11 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit) ou catalog/public, notifications/public (story 11-06), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session). Jamais listings ni inventory.',
       severity: 'error',
       from: { path: '^apps/api/src/shelf/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/public/|notifications/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
+    },
+    {
+      name: 'shelf-public-only',
+      comment: 'Epic 11 (story 11-06) : les autres modules de l\'API n\'utilisent que shelf/public (le module, et l\'étagère en bref pour l\'accueil connecté, 11-07).',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/shelf/' },
+      to: { path: '^apps/api/src/shelf/', pathNot: '^apps/api/src/shelf/public/' },
     },
     {
       name: 'support-boundaries',
@@ -253,10 +260,11 @@ module.exports = {
       comment: 'Epic 03 : un code n\'est envoyé que par le parcours de vérification ; common/phone-messages ne dépend d\'aucun domaine. Epic 11 (story 11-01) : notifications l\'importe aussi, pour le port WhatsAppMessageSender.',
       severity: 'error',
       // Its own e2e (test/phone-verification/) swaps the sender for the dev one with a captured terminal;
-      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp.
+      // the production-mode mail e2e swaps it for a stub, as production refuses to start without WhatsApp;
+      // the notifications e2e (11-01, 11-02, 11-03's preferences) record what the dev sender sent.
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/((src/(phone-verification|common/phone-messages|notifications)|test/(phone-verification|meta-webhook))/|test/identity/account-emails-logs\\.e2e-spec\\.ts$|test/notifications(-webhook)?\\.e2e-spec\\.ts$|test/notification-preferences\\.e2e-spec\\.ts$)',
       },
       // Meta's facts (the message id's shape, which variables mean the Cloud API) belong to no sender:
       // the shared webhook (story 11-02) reads them too.
@@ -270,11 +278,11 @@ module.exports = {
     },
     {
       name: 'images-via-listings-only',
-      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux.',
+      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux. Story 15-06 : l\'e2e des brouillons remplace le client réseau de même (photos détruites avec le brouillon).',
       severity: 'error',
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers)\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers|drafts)\\.e2e-spec\\.ts$)',
       },
       to: { path: '^apps/api/src/common/images/' },
     },
@@ -303,12 +311,12 @@ module.exports = {
     },
     {
       name: 'orders-boundaries',
-      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      comment: 'Epic 07 (approuvé le 07/12) : orders n\'utilise que identity/public, cart/public, inventory/public (StockHolds), catalog/public (le snapshot), listings/public, shops/public, prisma, common et, du client Prisma généré, client et enums. Story 09-01 : audit/public (la ligne ORDER_HANDED_OVER du journal).',
       severity: 'error',
       from: { path: '^apps/api/src/orders/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(orders/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(orders/|audit/public/|identity/public/|cart/public/|inventory/public/|catalog/public/|listings/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

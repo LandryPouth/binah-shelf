@@ -5,6 +5,7 @@ import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
+import { pickupWindow } from './pickup-window.js';
 import { orderAcceptHours } from './payment.config.js';
 import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
 
@@ -12,7 +13,9 @@ import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from '.
 export const SELLER_LANE_MAX = 100;
 const REF = /^BNH-\d{4}-\d{4}$/;
 /** What a shop ever sees: an order from its payment on (decided by the owner on 07/12/2026). */
-const SHOP_VISIBLE: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'];
+const SHOP_VISIBLE: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER', 'HANDED_OVER'];
+/** « Remis cette semaine » (story 09-01): the orders handed over in the last 7 days. */
+export const HANDED_OVER_DAYS = 7;
 
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const notAcceptable = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_ACCEPTABLE', 'Cette commande ne peut plus être acceptée.');
@@ -38,9 +41,14 @@ const ROW_SELECT = {
   recipientName: true,
   district: true,
   delayLabel: true,
+  delay: true,
   pickupSlot: true,
+  pickupDay: true,
+  pickupFrom: true,
+  pickupTo: true,
   acceptBy: true,
   acceptedAt: true,
+  handedOverAt: true,
   buyer: { select: { name: true } },
   items: { select: { quantity: true, title: true }, orderBy: { title: 'asc' } },
 } satisfies Prisma.OrderSelect;
@@ -58,11 +66,16 @@ function rowDto(row: Row): SellerOrderRowDto {
     totalXaf: row.totalXaf,
     mode: row.mode,
     handoverLabel: row.mode === 'CUSTOMER_PICKUP' ? row.pickupSlot : row.delayLabel,
+    delay: row.mode === 'CUSTOMER_PICKUP' ? null : row.delay,
+    pickupWindow: row.mode === 'CUSTOMER_PICKUP' ? pickupWindow(row) : null,
     // Null only for an order set PAID by hand (never through `markPaid`): no countdown then.
     acceptBy: row.acceptBy,
     acceptedAt: row.acceptedAt,
+    handedOverAt: row.handedOverAt,
   };
 }
+
+const handedOverSince = (now: Date) => new Date(now.getTime() - HANDED_OVER_DAYS * 86_400_000);
 
 /**
  * « Vos colis » (story 07-06): the seller's own approved shop's orders from their payment on, and
@@ -77,20 +90,31 @@ export class SellerOrdersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(ownerId: string): Promise<SellerOrdersDto> {
+  async list(ownerId: string, now: Date = new Date()): Promise<SellerOrdersDto> {
     // Reads stay open while the shop is suspended (story 10-03); « Accepter » still needs it approved.
     const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
-    const [toAccept, toPrepare, counts] = await Promise.all([
-      this.prisma.order.findMany({ where: { storeId: shop.id, status: 'PAID' }, select: ROW_SELECT, orderBy: [{ acceptBy: 'asc' }, { ref: 'asc' }], take: SELLER_LANE_MAX }),
-      this.prisma.order.findMany({ where: { storeId: shop.id, status: 'ACCEPTED' }, select: ROW_SELECT, orderBy: [{ acceptedAt: 'asc' }, { ref: 'asc' }], take: SELLER_LANE_MAX }),
-      this.countsOf(shop.id),
+    const lane = (where: Prisma.OrderWhereInput, orderBy: Prisma.OrderOrderByWithRelationInput[]) =>
+      this.prisma.order.findMany({ where: { storeId: shop.id, ...where }, select: ROW_SELECT, orderBy, take: SELLER_LANE_MAX });
+    const [toAccept, toPrepare, toHandOver, handedOver, counts] = await Promise.all([
+      lane({ status: 'PAID' }, [{ acceptBy: 'asc' }, { ref: 'asc' }]),
+      lane({ status: 'ACCEPTED' }, [{ acceptedAt: 'asc' }, { ref: 'asc' }]),
+      lane({ status: 'READY_FOR_HANDOVER' }, [{ readyAt: 'asc' }, { ref: 'asc' }]),
+      lane({ status: 'HANDED_OVER', handedOverAt: { gte: handedOverSince(now) } }, [{ handedOverAt: 'desc' }, { ref: 'asc' }]),
+      this.countsOf(shop.id, now),
     ]);
-    return { toAccept: toAccept.map(rowDto), toPrepare: toPrepare.map(rowDto), counts, acceptHours: this.acceptHours };
+    return {
+      toAccept: toAccept.map(rowDto),
+      toPrepare: toPrepare.map(rowDto),
+      toHandOver: toHandOver.map(rowDto),
+      handedOver: handedOver.map(rowDto),
+      counts,
+      acceptHours: this.acceptHours,
+    };
   }
 
-  async count(ownerId: string): Promise<SellerOrderCountsDto> {
+  async count(ownerId: string, now: Date = new Date()): Promise<SellerOrderCountsDto> {
     const shop = await ownApprovedOrSuspendedShop(this.prisma, ownerId);
-    return this.countsOf(shop.id);
+    return this.countsOf(shop.id, now);
   }
 
   /**
@@ -116,9 +140,12 @@ export class SellerOrdersService {
     });
   }
 
-  private async countsOf(storeId: string): Promise<SellerOrderCountsDto> {
-    const groups = await this.prisma.order.groupBy({ by: ['status'], where: { storeId, status: { in: ['PAID', 'ACCEPTED'] } }, _count: { _all: true } });
+  private async countsOf(storeId: string, now: Date): Promise<SellerOrderCountsDto> {
+    const [groups, handedOver] = await Promise.all([
+      this.prisma.order.groupBy({ by: ['status'], where: { storeId, status: { in: ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'] } }, _count: { _all: true } }),
+      this.prisma.order.count({ where: { storeId, status: 'HANDED_OVER', handedOverAt: { gte: handedOverSince(now) } } }),
+    ]);
     const of = (status: OrderStatus) => groups.find((group) => group.status === status)?._count._all ?? 0;
-    return { toAccept: of('PAID'), toPrepare: of('ACCEPTED') };
+    return { toAccept: of('PAID'), toPrepare: of('ACCEPTED'), toHandOver: of('READY_FOR_HANDOVER'), handedOver };
   }
 }

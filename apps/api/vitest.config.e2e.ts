@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 import { testDatabaseUrl } from './test/test-database-url.js';
 
@@ -14,6 +15,9 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl(),
       // Tests name their client as the web server does: x-binah-client-ip with this proof.
       EDGE_PROXY_SECRET: 'test-only-edge-proof',
+      // A random handover-code key per run (story 09-01): production-mode tests boot the API, which
+      // refuses to start without one; never a literal key in the source.
+      HANDOVER_CODE_SECRET: randomBytes(32).toString('hex'),
       // The suite signs in many times from one address within a minute.
       LOGIN_IP_LIMIT: '1000',
       // The suite places many orders from one address (the per-reader cap of pending orders still applies).
@@ -28,6 +32,8 @@ export default defineConfig({
       REQUEST_ANSWER_ACCOUNT_LIMIT: '1000',
       REQUEST_SUPPORT_ACCOUNT_LIMIT: '1000',
       COVER_ACCOUNT_LIMIT: '1000',
+      HANDOVER_ACCOUNT_LIMIT: '1000',
+      DRAFT_SAVE_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
@@ -52,6 +58,8 @@ export default defineConfig({
       // Nor a real message template (story 11-01): the dev message sender, or a fake.
       WHATSAPP_TEMPLATE_REQUEST_ANSWERED: '',
       WHATSAPP_TEMPLATE_REQUEST_FOUND: '',
+      WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: '',
+      WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

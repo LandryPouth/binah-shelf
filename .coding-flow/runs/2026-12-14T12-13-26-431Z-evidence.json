@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-14T12:13:15.679Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T12:13:15.679Z",
+    "git": {
+      "commit": "9cbfbf840e6df26f3d2460090927d64316e65b31",
+      "shortCommit": "9cbfbf8",
+      "branch": "story-11-06-shelf-alerts",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1393b473319a9f4a18406f93c7e02f6a422ea8b9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-06-shelf-alerts",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "252b4b465352aa3d17b20da26f12fb17511712db",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "password",
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214130000_shelf_alerts/migration.sql",
+      "apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/shelf-alerts.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214130000_shelf_alerts/migration.sql, apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-11-connected-home-and-requests/story-11-06-shelf-alerts/spec.md",
+    "epics/epic-11-connected-home-and-requests/story-11-06-shelf-alerts/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one transaction right before the reverted code starts, as the reverted release's pre-deploy step, never after it is up (see `plan.md` → Rollback); proven by `apps/api/test/migrations/shelf-alerts.e2e-spec.ts::rolls back in one transaction, and applies again`.",
+  "remainingRisks": []
+}

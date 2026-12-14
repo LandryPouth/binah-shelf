@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -111,6 +111,23 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     expect(refused.body.error.code).toBe('RATE_LIMITED');
   });
 
+  it("a copy's draft (« Modifier ») counts with the listing creations (story 15-06 review round 3): the 31st in a minute is 429", async () => {
+    const who = await world.reader('draft-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}draft-shop`, name: 'Les Brouillons', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    // The limiter runs before the handler: an unknown copy (404) counts too.
+    for (let i = 0; i < 30; i++) {
+      const res = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), `192.0.2.${i + 151}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post(`/v1/seller/listings/${unknown}/draft`).set('Cookie', who.cookie), '192.0.2.200');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
   it('cover lookups across IPs (story 15-01 review P2-2): the 11th in a minute is 429 RATE_LIMITED', async () => {
     const who = await world.reader('cover-seller');
     await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
@@ -125,6 +142,22 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
     const refused = await from(http().get('/v1/seller/editions/cover?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.111');
     expect(refused.status).toBe(429);
     expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('handover codes across IPs (story 09-01): the 21st in a minute is 429 RATE_LIMITED, refused calls counted too', async () => {
+    const who = await world.reader('handover-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}handover-shop`, name: 'Les Remises', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // An unknown order: each call is « introuvable », and still counts (walking refs is what the limit stops).
+    for (let i = 0; i < 20; i++) {
+      const res = await from(http().post('/v1/seller/orders/BNH-0101-0001/handover').set('Cookie', who.cookie).send({ code: '1234' }), `192.0.2.${i + 121}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post('/v1/seller/orders/BNH-0101-0001/handover').set('Cookie', who.cookie).send({ code: '1234' }), '192.0.2.141');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   it('signed out is 401 before the per-user limiter counts it', async () => {

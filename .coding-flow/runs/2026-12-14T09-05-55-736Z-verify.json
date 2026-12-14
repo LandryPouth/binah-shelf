@@ -1,0 +1,226 @@
+{
+  "generatedAt": "2026-12-14T09:05:55.736Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts",
+  "provenance": {
+    "capturedAt": "2026-12-14T09:05:46.763Z",
+    "git": {
+      "commit": "7afe923f0e1f8975ed0d75afe5205f3256cde2cf",
+      "shortCommit": "7afe923",
+      "branch": "story-11-06-shelf-alerts",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "bdfbeeeb4b481e59ad9fcf1b81c2030f218b995b"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-06-shelf-alerts",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "c4fab579dda68b4dde74529ae513cd2c932de4b2",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "252b4b465352aa3d17b20da26f12fb17511712db",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given Aïcha's shelf holds « Americanah » at 9 000 F, when Page 237 lowers it to 7 500 F and the sweep runs, then one `SHELF_PRICE_DROP` is queued for her naming 7 500 F; given another drop two days later, then nothing is sent until 7 days have passed since the first.",
+      "Given a drop of 100 F on 9 000 F, then nothing is sent; given a rise to 10 000 F then a fall to 9 500 F, then nothing is sent (no drop below 9 000 F minus the threshold).",
+      "Given a shelf copy whose available stock went to 0, when Page 237 restocks it, then one `SHELF_BACK_IN_STOCK` is queued; given it runs out and comes back twice, then one message each time it comes back.",
+      "Given Aïcha turned « Prix en baisse » off (11-03), when a drop happens, then the row is `SKIPPED · KIND_OFF` and `seenPriceXaf` still moves, so no backlog is sent when she turns it on.",
+      "Given `pnpm run lint:deps`, when `shelf` imports `listings` or `inventory` internals, then it fails.",
+      "Given `/shelf` at 390 px and 1440 px with a dropped copy, when rendered, then it shows the struck-through price and « Prix en baisse ».",
+      "Given two instances running the sweep at the same moment, when both start, then one sends and the other skips, and no reader gets the same alert twice."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "252b4b465352aa3d17b20da26f12fb17511712db",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 855,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs d630802bc2b41e08\n@binah/shared:build: cache hit, replaying logs 63a2fb7327ec1169\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 3761bd44492f1dac\n@binah/ui:typecheck: cache hit, replaying logs 50656bf2fa9a22bf\n@binah/ui:build: cache hit, replaying logs 0bf02039de0e8973\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache hit, replaying logs b430d764611891ec\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs 4d52b8a8a6443115\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: cache hit, replaying logs edbe2d4d9609110b\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    115ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1200000,
+      "toolError": null,
+      "durationMs": 1200265,
+      "cache": "unknown",
+      "stdoutTail": "m 1713\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /forgot-password \u001b[2m(4)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m sends the address and answers the same « regardez votre boîte mail » for any of them\u001b[33m 641\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/seller-settings.test.tsx \u001b[2m(\u001b[22m\u001b[2m17 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 17921\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /seller/settings « Réglages » (story 07-03, board Vendeur-reglages) \u001b[2m(14)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the header, « Vos prix de livraison par quartier » in order: districts, delay and fee, never who delivers (story 07-08)\u001b[33m 388\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m zone editor: districts, delay, fee, no « Qui livre »\u001b[33m 556\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m adds a zone: the whole ordered list is sent; the list shown is the API's\u001b[33m 1560\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a district already priced is refused before sending; the API's refusal shows too\u001b[33m 1493\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a zone the API refuses (400 districtsMissing) says its rule in the page's words, with only the segment's messages (review 12-02 round 1, P1-1)\u001b[33m 907\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a bare bound the API refuses (400 max) gives the code's sentence, never « … au plus. » with no field name (review 12-02 round 2, P2-3)\u001b[33m 849\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a district holding a phone warns while typing; the API's refusal of a zone's districts says why (14-02, review round 2)\u001b[33m 2942\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m deletes a zone from its editor\u001b[33m 352\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the pickup editor sends the note and the open days only\u001b[33m 1641\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the pickup note, shown on every book page, warns of a phone while typing; the API's refusal says why (14-02)\u001b[33m 5888\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a pause is lifted from its editor\u001b[33m 1049\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/order-contact.test.tsx \u001b[2m(\u001b[22m\u001b[2m7 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2057\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m WhatsApp after the confirmation (story 11-08) \u001b[2m(7)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m reader page: paid shows the wait line and no wa.me; accepted shows the button\u001b[33m 740\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m href decodes to the fr / en message, delivery and pickup, both directions\u001b[33m 539\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/account-notifications.test.tsx \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4847\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /account « Ce qu’on vous envoie » (story 11-03) \u001b[2m(13)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m section and switches\u001b[33m 964\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a verified number without a yes: switches off and disabled until « Oui, sur WhatsApp », which turns the four on\u001b[33m 525\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the yes prompt says the number is the last one confirmed, a shop's included\u001b[33m 319\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a new number since the yes: say yes again, nothing is switchable meanwhile\u001b[33m 395\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m « Ne plus rien recevoir » withdraws the yes\u001b[33m 320\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m at 390 px: « Ce qu’on vous envoie » under Préférences says how many alerts are on, and opens the drawer of board Compte-notifs-mobile\u001b[33m 463\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m /requests: « Me prévenir sur WhatsApp au … » ticked with a yes, unticking turns off the answers only; otherwise « Confirmer mon numéro »\u001b[33m 587\u001b[2mms\u001b[22m\u001b[39m\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: \u001b[22m\u001b[39m<StockToday> is an async Client Component. Only Server Components can be async at the moment. This error is often caused by accidentally adding `'use client'` to a module that was originally written for the server.",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/storefront.test.tsx\u001b[2m > \u001b[22m\u001b[2m/seller « Ma vitrine » (stories 03-07, 04-11)\u001b[2m > \u001b[22m\u001b[2ma 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)",
+        "@binah/web:test: /* assert on the output */"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 13056,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "k.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:634:16]\n@binah/api:lint:  633 | function isbn13(prefix12: string): string {\n@binah/api:lint:  634 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  635 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint: Found 29 warnings and 0 errors.\n@binah/api:lint: Finished in 4.8s on 565 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 462f6aedd37f891a\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.\n@binah/ui:lint:      ,-[src/components/overlay.test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 2.7s on 74 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    66ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 12230,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-06-shelf-alerts\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1476 modules, 5965 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

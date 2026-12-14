@@ -3,7 +3,7 @@
  * `OrderStatus` has the same values; its moves are written once, in
  * `apps/api/src/orders/order-transitions.ts`.
  */
-export const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'] as const;
+export const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER', 'HANDED_OVER'] as const;
 export type OrderStatusName = (typeof ORDER_STATUSES)[number];
 
 /** « Commande BNH-2611-0482 · en attente de paiement » (boards Commandes and Vendeur-colis). */
@@ -14,6 +14,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatusName, string> = {
   PAID: 'payée',
   ACCEPTED: 'acceptée',
   READY_FOR_HANDOVER: 'prête à remettre',
+  HANDED_OVER: 'remise',
 };
 
 /** « BNH-DDMM-NNNN »: an order's reference as the API writes it. */
@@ -21,13 +22,13 @@ export const ORDER_REF_PATTERN = /^BNH-\d{4}-\d{4}$/;
 
 /**
  * The tabs of « Mes commandes » (story 07-05) and the statuses each holds: « Toutes », « En cours »
- * (unpaid, paid, in preparation, ready), « Reçues » (epic 09 writes its statuses; empty until then).
+ * (unpaid, paid, in preparation, ready), « Reçues » (handed over, story 09-01).
  * The API's `ORDER_TABS` (apps/api/src/orders/order-tabs.ts) is the same.
  */
 export const ORDER_TABS = {
-  all: ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'],
+  all: ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER', 'HANDED_OVER'],
   active: ['PENDING_PAYMENT', 'PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'],
-  received: [],
+  received: ['HANDED_OVER'],
 } as const satisfies Record<string, readonly OrderStatusName[]>;
 export type OrderTab = keyof typeof ORDER_TABS;
 export const ORDER_TAB_NAMES = ['all', 'active', 'received'] as const satisfies readonly OrderTab[];

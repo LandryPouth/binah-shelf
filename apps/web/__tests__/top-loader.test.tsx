@@ -35,6 +35,7 @@ const copy: ShelfCopy = {
   priceXaf: 1000,
   inStock: true,
   withdrawn: false,
+  priceDropFromXaf: null,
 };
 
 // jsdom cannot follow a link: the click is held after the loader's listener has seen it.

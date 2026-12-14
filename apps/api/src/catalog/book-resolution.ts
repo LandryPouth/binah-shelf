@@ -7,6 +7,7 @@ import { isbn13Of } from './isbn.js';
 import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.js';
 import type { SellerEditionDto } from './seller-editions.dto.js';
 import { linkNewBook } from './title-aliases/title-aliases.js';
+import { queueTitleLinks } from './title-links/title-links-queue.js';
 
 /*
  * Which book a shop's copy is (story 04-07, decided by the owner on 05/12/2026: no review of book
@@ -149,7 +150,8 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
   )
     return held;
   if (leaving && held.id === leaving.editionId && (await ownedAlone(tx, held.id, leaving.listingId))) {
-    await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null } });
+    // Its lookup state goes with the ISBN (CHECK BookEdition_titleLinks_isbn): a new one is looked up afresh (story 15-05).
+    await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null, titleLinksStatus: null, titleLinksCheckedAt: null, titleLinksAttempts: 0 } });
     return null;
   }
   throw isbnOtherBook(held);
@@ -286,6 +288,8 @@ export async function resolveBook(tx: Tx, storeId: string, book: BookFields, fro
   }
   if (leaving && bookId === leaving.bookId) await setOwnWork(tx, bookId, leaving.listingId, book);
   await fillBlanks(tx, bookId, editionId, book, isbn);
+  // Its titles in other languages looked up later by the job, never in this request (story 15-05).
+  await queueTitleLinks(tx, editionId);
   const edition = await tx.bookEdition.findUniqueOrThrow({
     where: { id: editionId },
     select: { id: true, bookId: true, book: { select: { slug: true, title: true } } },

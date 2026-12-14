@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-12-14T11:52:01.917Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T11:52:01.918Z",
+    "git": {
+      "commit": "be837163a5c2afdc0a9a1d18a237a18a2fa768a1",
+      "shortCommit": "be83716",
+      "branch": "story-16-04-browser-defects-1412",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "494fb76a4e449457538b611537a0844b921db4b1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-16-feels-fast-and-full/story-16-04-browser-defects-1412/story.md",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "8d7c422396ce1852a73b22d596d8a3ee77e68d55",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "token",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [
+    "epics/epic-16-feels-fast-and-full/story-16-04-browser-defects-1412/story.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

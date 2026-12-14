@@ -86,7 +86,7 @@ export function ReaderTabBar({ user = null, cartCount = null }: BarProps) {
     <TabBar
       linkAs={Link}
       label={t("mobile")}
-      active={activeReaderTab(pathname)}
+      active={activeReaderTab(pathname, user !== null)}
       currentPath={currentPathOf(pathname)}
       items={[
         { key: "home", href: routes.home, label: t("tabs.home"), icon: <HomeIcon /> },

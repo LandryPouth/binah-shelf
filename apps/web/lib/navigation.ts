@@ -36,6 +36,8 @@ export const routes = {
   /** « Mes livres » (story 04-06); `new`: « Ajouter un livre » (story 04-02). */
   sellerBooks: "/seller/books",
   sellerBookNew: "/seller/books/new",
+  /** The studio (story 15-06): `/seller/studio/{draftId}`, see `studioHref`. */
+  sellerStudio: "/seller/studio",
   sellerOrders: "/seller/orders",
   /** « Ce que les lecteurs n'ont pas trouvé » (story 11-01). */
   sellerRequests: "/seller/requests",
@@ -99,14 +101,21 @@ const READER_LINKS: Rule<ReaderLink>[] = [
 
 const SELLER_TABS: Rule<SellerTab>[] = [
   { key: "storefront", exact: [routes.seller] },
-  { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks] },
+  { key: "stock", prefixes: [routes.sellerStock, routes.sellerBooks, routes.sellerStudio] },
   { key: "orders", prefixes: [routes.sellerOrders] },
   { key: "requests", prefixes: [routes.sellerRequests] },
   { key: "money", prefixes: [routes.sellerMoney] },
   { key: "settings", prefixes: [routes.sellerSettings] },
 ];
 
-export const activeReaderTab = (url: string) => match(READER_TABS, url);
+/**
+ * The current tab. Signed out, « Moi » opens the sign-in, not the page under it: a public page of
+ * its group (`/requests`) marks no tab rather than « Moi » (story 16-04).
+ */
+export const activeReaderTab = (url: string, signedIn = true) => {
+  const tab = match(READER_TABS, url);
+  return tab === "me" && !signedIn ? undefined : tab;
+};
 export const activeReaderLink = (url: string) => match(READER_LINKS, url);
 export const activeSellerTab = (url: string) => match(SELLER_TABS, url);
 
@@ -115,3 +124,6 @@ export const currentPathOf = pathOf;
 
 /** The home page draws its hero under a transparent top bar. */
 export const isHome = (url: string) => pathOf(url) === routes.home;
+
+/** A draft in the studio (story 15-06). */
+export const studioHref = (draftId: string) => `${routes.sellerStudio}/${encodeURIComponent(draftId)}`;

@@ -1,11 +1,11 @@
 /**
  * The owner's « Journal » (story 10-02): which kind each action code of the audit table belongs
- * to, for the chips « Boutiques · Rappels · Modération · Réglages · Sécurité ». One table: a later story that
+ * to, for the chips « Boutiques · Rappels · Modération · Commandes · Réglages · Sécurité ». One table: a later story that
  * writes a new code adds it here (and its `journal.actions.<CODE>` message), and the journal shows
  * it with no other change. `apps/web/__tests__/audit-actions.test.ts` fails naming any code written
  * in `apps/api/src` that is missing here or has no message.
  */
-export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "settings", "security"] as const;
+export const AUDIT_KIND_NAMES = ["shops", "callbacks", "moderation", "orders", "settings", "security"] as const;
 export type AuditKind = (typeof AUDIT_KIND_NAMES)[number];
 
 export const AUDIT_KINDS = {
@@ -29,6 +29,8 @@ export const AUDIT_KINDS = {
   EDITION_COVER_REMOVED: "moderation",
   // A wrong title link the owner takes down (story 15-03).
   TITLE_ALIAS_REMOVED: "moderation",
+  // A parcel handed over with the reader's code (story 09-01).
+  ORDER_HANDED_OVER: "orders",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   // The owner's settings (story 12-05's translation switch, story 10-06's rate).

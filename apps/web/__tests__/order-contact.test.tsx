@@ -66,6 +66,8 @@ function order(over: Partial<Order> = {}): Order {
       { from: "PAID", to: "ACCEPTED", at: "2026-12-12T09:30:00.000Z" },
     ],
     contact: { whatsapp: SHOP_DIGITS },
+    handoverCode: null,
+    handedOverAt: null,
     ...over,
   };
 }
@@ -79,11 +81,14 @@ function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
     shopName: "Page 237",
     itemCount: 1,
     handoverLabel: "Demain",
+    delay: null,
+    pickupWindow: null,
     pickupAddress: null,
     paidAt: "2026-12-12T09:02:00Z",
     acceptBy: "2026-12-12T11:02:00Z",
     acceptedAt: "2026-12-12T09:30:00Z",
     readyAt: null,
+    handedOverAt: null,
     items: [{ id: "0b6f3c1e-0000-4000-8000-000000000001", title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: null }],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: null, phone: BUYER_PHONE, nthOrder: 1 },
     money: { booksXaf: 3500, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 350, payoutXaf: 5150 },
@@ -114,11 +119,18 @@ describe("WhatsApp after the confirmation (story 11-08)", () => {
     expect(button.getAttribute("target")).toBe("_blank");
     expect(button.getAttribute("rel")).toBe("noopener noreferrer");
     expect(waLink(button.getAttribute("href")).digits).toBe(SHOP_DIGITS);
-    expect(screen.getByText("Convenez du lieu de livraison ou demandez votre chemin.")).toBeInTheDocument();
+    expect(screen.getByText("Convenez du lieu et de l’heure de la livraison.")).toBeInTheDocument();
     expect(screen.queryByText(/dès qu’elle aura accepté/)).toBeNull();
     // The number itself is never written out as text on the reader's side.
     expect(document.body.textContent).not.toContain("699123456");
     expect(accepted.onError).not.toHaveBeenCalled();
+    accepted.unmount();
+
+    // Story 16-04: a pickup order's line speaks of the pickup, never of a delivery place.
+    const pickup = renderSegment("orders", <OrderView order={order({ mode: "CUSTOMER_PICKUP" })} readerName="Aïcha N." />);
+    expect(screen.getByText("Confirmez votre passage ou demandez votre chemin.")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="order-whatsapp"]')?.textContent).not.toMatch(/livraison/i);
+    expect(pickup.onError).not.toHaveBeenCalled();
   });
 
   it("reader page: nothing at all for a status that is neither paid nor open", () => {

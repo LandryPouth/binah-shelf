@@ -96,6 +96,8 @@ const order: Order = {
   handover: null,
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-07T13:17:00.000Z" }],
   contact: null,
+  handoverCode: null,
+  handedOverAt: null,
 };
 
 beforeEach(() => {

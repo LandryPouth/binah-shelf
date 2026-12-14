@@ -7,6 +7,7 @@ import { RequestsBoard } from "@/components/requests/requests-board";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
+import { readMyNotifications } from "@/lib/notifications-server";
 import { readMyRequests, readPopularRequests } from "@/lib/requests-server";
 import { NOINDEX_METADATA } from "@/lib/seo";
 import { canRefreshSession, getSessionUser } from "@/lib/session";
@@ -26,7 +27,12 @@ export default async function RequestsPage() {
   const user = await getSessionUser();
   if (await canRefreshSession(user)) return <SessionRefresh next={routes.requests} />;
   const api = await visitorApi();
-  const [mine, popular] = await Promise.all([user ? readMyRequests(api) : Promise.resolve({ signedOut: true } as const), readPopularRequests(api)]);
+  // « Me prévenir sur WhatsApp » (story 11-03): unreadable, the line is simply not shown.
+  const [mine, popular, whatsapp] = await Promise.all([
+    user ? readMyRequests(api) : Promise.resolve({ signedOut: true } as const),
+    readPopularRequests(api),
+    user ? readMyNotifications(api) : Promise.resolve(null),
+  ]);
   const t = await getTranslations("requests");
   return (
     <ClientMessages segment="requests">
@@ -37,7 +43,7 @@ export default async function RequestsPage() {
           <p className="mt-3.5 max-w-[640px] text-base text-ink-2 desktop:text-[16.5px]">{t("intro")}</p>
         </header>
         <div className="mt-8 grid items-start gap-8 desktop:mt-10 desktop:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] desktop:gap-12">
-          <RequestComposer signedIn={!mine.signedOut} />
+          <RequestComposer signedIn={!mine.signedOut} whatsapp={whatsapp} />
           <RequestsBoard
             popular={popular}
             mine={mine.signedOut ? null : { items: mine.items, ownOpenIds: mine.ownOpenIds, supported: mine.supported, supportedIds: mine.supportedIds }}

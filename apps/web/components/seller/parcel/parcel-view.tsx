@@ -1,7 +1,6 @@
 "use client";
 
 import type { SellerParcel, SellerParcelItem } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Checkbox } from "@binah/ui/components/checkbox";
@@ -10,12 +9,15 @@ import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useHandoverWords } from "@/components/orders/handover-words";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
+import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
-import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
+import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
+import { HandoverEntry } from "./handover-entry";
 
 const DOUALA = "Africa/Douala";
 
@@ -23,8 +25,9 @@ const DOUALA = "Africa/Douala";
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
  * the order stands, the books to gather ticked one by one (saved per book by the API), « Colis
  * prêt » once all are in hand, the buyer and the money. A paid order not yet accepted shows
- * « Accepter » instead of the checklist. Every write answers the parcel read again. `readOnly` (a
- * suspended shop, story 10-03): the parcel without « Accepter », ticks nor « Colis prêt ».
+ * « Accepter » instead of the checklist. Every write answers the parcel read again. Story 09-01:
+ * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». `readOnly` (a
+ * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
  */
 export function ParcelView({ parcel: initial, readOnly = false }: { parcel: SellerParcel; readOnly?: boolean }) {
   const t = useTranslations("sellerParcel");
@@ -52,6 +55,19 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
     setBusy(item.id);
     settle(await pickItem(parcel.ref, item.id, next));
     setBusy(null);
+  }
+
+  function handedOver(outcome: HandoverOutcome) {
+    if (outcome.ok) {
+      setParcel(outcome.parcel);
+      toast.success(t("handover.done", { ref: outcome.parcel.ref }));
+      refresh();
+      return;
+    }
+    // A wrong code or the lock is said under the boxes; any other refusal as the other writes.
+    if ("triesLeft" in outcome || "lockedUntil" in outcome) return;
+    if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
+    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notReady" || outcome.form === "alreadyHandedOver") refresh();
   }
 
   async function ready() {
@@ -107,11 +123,16 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
                 <Button type="button" variant="ink" size="lg" className="mt-6 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" disabled={!allPicked || busy !== null} aria-busy={busy === "ready" || undefined} onClick={ready}>
                   {busy === "ready" ? t("ready.busy") : t(`ready.${way}`)}
                 </Button>
+              ) : parcel.status === "HANDED_OVER" ? (
+                <HandedOver parcel={parcel} />
               ) : (
-                <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
-                  <span className="block font-semibold text-ink">{t("isReady.title")}</span>
-                  <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
-                </output>
+                <>
+                  <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
+                    <span className="block font-semibold text-ink">{t("isReady.title")}</span>
+                    <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
+                  </output>
+                  {!readOnly && parcel.status === "READY_FOR_HANDOVER" ? <HandoverEntry parcel={parcel} onOutcome={handedOver} /> : null}
+                </>
               )}
             </>
           )}
@@ -123,6 +144,23 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
         </aside>
       </div>
     </div>
+  );
+}
+
+/** « Remise · 16 déc. 15 h 04 »: the code checked, the moment in Douala (story 09-01). */
+function HandedOver({ parcel }: { parcel: SellerParcel }) {
+  const t = useTranslations("sellerParcel.handover");
+  const format = useFormat();
+  const at = parcel.handedOverAt;
+  return (
+    <output className="mt-6 block rounded-dialog border border-line bg-ok-soft p-4.5">
+      <span className="block font-semibold text-ok">
+        {at
+          ? t("handedOver", { day: format.dayMonth(at), time: format.clockAt(at) })
+          : t("handedOverNoDate")}
+      </span>
+      <span className="mt-1 block text-[14.5px] text-ink-2">{t("handedOverHint")}</span>
+    </output>
   );
 }
 
@@ -148,6 +186,7 @@ function Steps({ parcel }: { parcel: SellerParcel }) {
 function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disabled: boolean; onToggle: (next: boolean) => void }) {
   const t = useTranslations("sellerParcel");
   const tBook = useTranslations("book");
+  const price = useFormat().price;
   const id = `pick-${item.id}`;
   const condition = tBook(`conditions.${item.condition}`);
   return (
@@ -162,7 +201,7 @@ function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disable
       </Label>
       <span className="self-start font-mono text-[15px] whitespace-nowrap text-ink">
         {item.quantity > 1 ? `${item.quantity} × ` : ""}
-        {formatXaf(item.unitPriceXaf)}
+        {price(item.unitPriceXaf)}
       </span>
     </li>
   );
@@ -170,6 +209,7 @@ function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disable
 
 function Buyer({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
+  const words = useHandoverWords();
   const { buyer } = parcel;
   const nth = t("buyer.nth", { count: buyer.nthOrder });
   return (
@@ -181,7 +221,12 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
       <p className="mt-1 text-[14px] text-ink-2">{buyer.district ? t("buyer.place", { district: buyer.district, nth }) : nth}</p>
       {buyer.addressLine ? <p className="mt-2 text-[14px] text-ink-2">{t("buyer.address", { address: buyer.addressLine })}</p> : null}
       {buyer.landmark ? <p className="mt-1 text-[14px] text-ink-2">{t("buyer.landmark", { landmark: buyer.landmark })}</p> : null}
-      {parcel.mode === "CUSTOMER_PICKUP" && parcel.handoverLabel ? <p className="mt-2 text-[14px] text-ink-2">{t("buyer.pickupAt", { slot: parcel.handoverLabel })}</p> : null}
+      {parcel.mode === "SELLER_DELIVERY" && (parcel.delay || parcel.handoverLabel) ? (
+        <p className="mt-2 text-[14px] text-ink-2">{words.delay({ delay: parcel.delay, delayLabel: parcel.handoverLabel })}</p>
+      ) : null}
+      {parcel.mode === "CUSTOMER_PICKUP" && (parcel.pickupWindow || parcel.handoverLabel) ? (
+        <p className="mt-2 text-[14px] text-ink-2">{t("buyer.pickupAt", { slot: words.slot({ pickupWindow: parcel.pickupWindow, pickupSlot: parcel.handoverLabel }) })}</p>
+      ) : null}
       {buyer.phone ? (
         <div className="mt-4 grid gap-2">
           <Button asChild variant="ink" className="h-11 rounded-full text-[14px]">
@@ -199,6 +244,7 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
 function Money({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
   const format = useFormatter();
+  const price = useFormat().price;
   const { booksXaf, deliveryFeeXaf, commissionRateBps, commissionXaf, payoutXaf } = parcel.money;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
   return (
@@ -208,17 +254,17 @@ function Money({ parcel }: { parcel: SellerParcel }) {
       </h2>
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[14.5px]">
         <dt className="text-ink-2">{t("money.books")}</dt>
-        <dd className="text-right font-mono text-ink">{formatXaf(booksXaf)}</dd>
+        <dd className="text-right font-mono text-ink">{price(booksXaf)}</dd>
         <dt className="text-ink-2">{t(`money.${pickup ? "pickup" : "delivery"}`)}</dt>
-        <dd className="text-right font-mono text-ink">{formatXaf(deliveryFeeXaf)}</dd>
+        <dd className="text-right font-mono text-ink">{price(deliveryFeeXaf)}</dd>
         {commissionRateBps === null || commissionXaf === null || payoutXaf === null ? (
           <dt className="col-span-2 text-muted">{t("money.noRate")}</dt>
         ) : (
           <>
             <dt className="text-ink-2">{t("money.commission", { rate: format.number(commissionRateBps / 10_000, { style: "percent", maximumFractionDigits: 2 }) })}</dt>
-            <dd className="text-right font-mono text-ink">− {formatXaf(commissionXaf)}</dd>
+            <dd className="text-right font-mono text-ink">− {price(commissionXaf)}</dd>
             <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
-            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{formatXaf(payoutXaf)}</dd>
+            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
           </>
         )}
       </dl>

@@ -22,7 +22,10 @@ export type SearchFacetStore = components['schemas']['SearchFacetStoreDto'];
 export type SuggestResults = components['schemas']['SuggestResultsDto'];
 /** `GET /v1/shelf`: the signed-in reader's kept copies (story 06-06), sold out or not. */
 export type Shelf = components['schemas']['ShelfDto'];
-export type ShelfCopy = components['schemas']['ListingCopyDto'];
+/** A kept copy, with the price it dropped from while its reader has not seen the drop (story 11-06). */
+export type ShelfCopy = components['schemas']['ShelfItemDto'];
+/** A copy as the catalog shows it (shop, price, stock): the cart's suggestions (story 07-01). */
+export type ListingCopy = components['schemas']['ListingCopyDto'];
 export type Cart = components['schemas']['CartDto'];
 export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];
@@ -41,6 +44,10 @@ export type SavedAddress = components['schemas']['SavedAddressDto'];
 export type PlaceOrder = components['schemas']['PlaceOrderDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
+/** The idle search page's shelves (story 16-03): « Les plus demandés » and one per rayon, each book with its badge. */
+export type DiscoverData = components['schemas']['DiscoverDto'];
+export type DiscoverBook = components['schemas']['DiscoverBookDto'];
+export type DiscoverBadge = components['schemas']['DiscoverBadge'];
 export type HomeBook = components['schemas']['HomeBookDto'];
 export type HomeStore = components['schemas']['HomeStoreDto'];
 /** The signed-in user (`/v1/auth/me`, sign-up, sign-in). */
@@ -134,6 +141,12 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** The studio's draft (story 15-06): a copy being written, new or changed, saved as typed. */
+export type ListingDraft = components['schemas']['DraftDto'];
+export type DraftSummary = components['schemas']['DraftSummaryDto'];
+export type DraftMissingCode = components['schemas']['DraftMissingCode'];
+export type DraftFieldError = components['schemas']['DraftFieldErrorDto'];
+export type SaveDraft = components['schemas']['SaveDraftDto'];
 /** Story 10-03: « Toutes les boutiques » of the guichet, and the owner's suspension. */
 export type AdminShop = components['schemas']['AdminShopDto'];
 export type AdminShopList = components['schemas']['AdminShopListDto'];
