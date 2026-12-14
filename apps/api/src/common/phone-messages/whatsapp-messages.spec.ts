@@ -10,6 +10,8 @@ const META = {
   WHATSAPP_TEMPLATE_NAME: 'binah_code',
   WHATSAPP_TEMPLATE_REQUEST_ANSWERED: 'binah_request_answered',
   WHATSAPP_TEMPLATE_REQUEST_FOUND: 'binah_request_found',
+  WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: 'binah_shelf_price_drop',
+  WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: 'binah_shelf_back_in_stock',
 };
 
 const created = (env: NodeJS.ProcessEnv, warn: (m: string) => void = () => {}) => createWhatsAppMessageSender(env, warn);
@@ -32,12 +34,12 @@ describe('message sender by environment (story 11-01)', () => {
   it('none of the message templates in development and tests: the dev sender, even with the code sender set up', () => {
     expect(created({ NODE_ENV: 'development' })).toBeInstanceOf(DevWhatsAppMessageSender);
     expect(created({ NODE_ENV: 'test', WHATSAPP_TEMPLATE_REQUEST_ANSWERED: ' ' })).toBeInstanceOf(DevWhatsAppMessageSender);
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, ...codeOnly } = META;
     expect(created({ NODE_ENV: 'development', ...codeOnly })).toBeInstanceOf(DevWhatsAppMessageSender);
   });
 
   it('production without them never picks the dev sender: every send is skipped, with one warning at start', () => {
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, ...codeOnly } = META;
     for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: 'production', ...codeOnly }]) {
       const warnings: string[] = [];
       const sender = created(env, (m) => warnings.push(m));
@@ -91,7 +93,7 @@ describe('DevWhatsAppMessageSender', () => {
 });
 
 describe('WhatsAppCloudMessageSender', () => {
-  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found' } };
+  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found', shelf_price_drop: 'binah_shelf_price_drop', shelf_back_in_stock: 'binah_shelf_back_in_stock' } };
 
   it('sends the kind’s template in the recipient’s language with its parameters, and keeps a well-formed wamid', async () => {
     let body: unknown;

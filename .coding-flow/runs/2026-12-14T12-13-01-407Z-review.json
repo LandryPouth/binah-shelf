@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T12:13:01.407Z",
+  "story": "epics/epic-11-connected-home-and-requests/story-11-06-shelf-alerts",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T12:12:53.697Z",
+    "git": {
+      "commit": "9cbfbf840e6df26f3d2460090927d64316e65b31",
+      "shortCommit": "9cbfbf8",
+      "branch": "story-11-06-shelf-alerts",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1393b473319a9f4a18406f93c7e02f6a422ea8b9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

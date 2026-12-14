@@ -101,13 +101,20 @@ module.exports = {
     },
     {
       name: 'shelf-boundaries',
-      comment: 'Epic 06 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session).',
+      comment: 'Epics 06 et 11 : shelf n\'utilise que identity/public, le service exporté du catalogue (CatalogCopiesService, son DTO, et CatalogModule qui le fournit) ou catalog/public, notifications/public (story 11-06), prisma et common ; du client Prisma généré, seulement client et enums (jamais les modèles User ou Session). Jamais listings ni inventory.',
       severity: 'error',
       from: { path: '^apps/api/src/shelf/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(shelf/|identity/public/|catalog/public/|notifications/public/|catalog/(catalog-copies\\.(service|dto)|catalog\\.module)\\.ts$|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
+    },
+    {
+      name: 'shelf-public-only',
+      comment: 'Epic 11 (story 11-06) : les autres modules de l\'API n\'utilisent que shelf/public (le module, et l\'étagère en bref pour l\'accueil connecté, 11-07).',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/shelf/' },
+      to: { path: '^apps/api/src/shelf/', pathNot: '^apps/api/src/shelf/public/' },
     },
     {
       name: 'support-boundaries',

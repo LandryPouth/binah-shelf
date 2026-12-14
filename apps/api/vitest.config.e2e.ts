@@ -53,6 +53,8 @@ export default defineConfig({
       // Nor a real message template (story 11-01): the dev message sender, or a fake.
       WHATSAPP_TEMPLATE_REQUEST_ANSWERED: '',
       WHATSAPP_TEMPLATE_REQUEST_FOUND: '',
+      WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: '',
+      WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

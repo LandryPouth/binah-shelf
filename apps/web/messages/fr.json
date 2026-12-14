@@ -350,7 +350,10 @@
       "unavailable": "Plus disponible",
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
       "from": "dès",
-      "coverAlt": "Couverture de « {title} »"
+      "coverAlt": "Couverture de « {title} »",
+      "priceDrop": "Prix en baisse",
+      "priceDropBy": "Prix en baisse · −{amount}",
+      "was": "au lieu de"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -755,7 +758,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",
     "title": "Mon étagère",
-    "lead": "Les livres que vous gardez de côté.",
+    "lead": "Les livres que vous gardez de côté. On vous prévient quand un prix baisse ou qu’un livre revient en stock.",
     "books": "Livres · {count}",
     "keep": "Garder sur mon étagère",
     "removeNamed": "Retirer « {title} » de mon étagère",
