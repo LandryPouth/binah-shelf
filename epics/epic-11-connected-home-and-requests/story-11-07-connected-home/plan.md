@@ -107,3 +107,10 @@ Revert the merge, then run `apps/api/prisma/rollbacks/20261214210100_reader_week
 - [x] P3 connected-home.service.ts:71-76,135 — un bloc d'entrée tombé sur son repli (délai) au premier calcul de la semaine fige une liste dégradée 7 jours — fix: ne pas écrire la liste si un bloc d'entrée (tastes, shelf, bought, views, candidates, cards) a renvoyé son repli ; test.
 - [x] P3 picks.rules.ts:153-156 — un choix réservé un instant par le checkout d'un autre sort et ne revient pas — fix: l'écrire noir sur blanc dans Decisions comme cas accepté (ou garder les ids sortis pour qu'ils reviennent).
 - [x] P3 tasks.md — « seed » coché alors que Result dit « No seed change » ; `### Rollback Notes` vide — fix: reformuler, renvoyer au rollback de plan.md.
+
+### Round 4 — PASS (adversarial, relecteur neuf) — 0 P1, P3 seulement
+
+- [ ] P3 apps/api/src/home/connected-home.service.ts:76-92,142 — un bloc shelf/bought/copy books en échec vide `excluded` : un livre gardé ou acheté peut entrer dans les choix du jour — fix: si l'un de ces blocs est dans `failed`, `picks: []` et `similar: null` ; e2e qui fait rejeter `keptCopies`
+- [ ] P3 connected-home.service.ts:76,243 — `shelf.keptCopies` et `shelf.summary` ignorent `tx`, donc hors `HOME_STATEMENT_TIMEOUT_MS` contrairement aux Decisions — fix: passer `tx`/`db` à ces méthodes de ShelfService (sinon consigner l'exception)
+- [ ] P3 migrations `20261214210000_connected_home`, `20261214210100_reader_week_picks` — triées avant `20261214220000_order_tracking_notifications` de develop — fix: à la fusion de develop, les renommer après 220000 ; fichiers de rollback, plan Rollback, tasks Rollback Notes, ligne Human to-do, OpenAPI régénéré
+- [ ] P3 apps/api/src/common/throttler/per-user-limits.ts (`perUserView` 120/min) — ~170k lignes ProductView par compte et par jour — fix: limite plus basse ou plafond quotidien par lecteur
