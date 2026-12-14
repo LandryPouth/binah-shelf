@@ -122,3 +122,16 @@
 |---|---|---|
 | 1–12 | | see `tasks.md` |
 | 13 | browser check | see `tasks.md` |
+
+## Review findings
+
+### Round 1 — FAIL (sécurité/spec) — 2 P1
+- [ ] P1 apps/api/src/listings/covers/cover-candidates.service.ts:118-137,123,287 — réservation de 2 min plus courte qu'un lot de 10 récupérations (jusqu'à 60 s chacune) : la réservation expire en plein lot, le cron (`sweep`) ou un `kick` reprend la ligne et Open Library est appelée deux fois pour le même ISBN (critère 5, « two workers never fetch the same ISBN ») — fix: re-réserver chaque ligne juste avant `fetchOne` (`UPDATE … SET "claimedAt"=$fresh WHERE "isbn"=$1 AND "claimedAt"=$claim RETURNING`, sauter si 0 ligne, passer `$fresh` à `settle`) ; e2e de régression : `fetchDue` sur 3 lignes, la première bloquée (`holdNext`), second `fetchDue` à T0+2 min+1 s → un seul appel par ISBN.
+- [ ] P1 apps/api/src/listings/listing-photos.ts (`pictureCount`), edition-covers.service.ts:196, apps/web/lib/listing-drafts.ts:85 — critère 8 non tenu : une couverture gardée en NONE/FAILED ne compte pas dans le maximum de 6, et le studio envoie `useEditionCover: true` même boîte cachée ; une couverture trouvée plus tard est promue sur un exemplaire à 6 photos (7 images, couverture jamais vue par le vendeur) — fix: côté web, `useEditionCover=false` quand la boîte n'est pas affichée (NONE/UNKNOWN au moment d'écrire) ; côté serveur, la couverture gardée compte dans le maximum quel que soit l'état (spec) ; ne jamais promouvoir sur un exemplaire dont le vendeur n'a pas vu la boîte ; test du critère 8 étendu à FAILED et NONE avec 6 photos ; Decisions corrigé (la prémisse « jamais cochée » était fausse).
+- [ ] P3 cover-candidates.service.ts:187 — `nextAttemptAt = claim + 2 min` : le réessai part 1 min après l'échec si la tentative a duré 60 s — fix: `done + COVER_RETRY_DELAY_MS`, test.
+- [ ] P3 cover-candidates.service.ts:239-246 (`promote`) — toute erreur Cloudinary (4xx compris) est `ImageHostUnavailable` : une image refusée pour de bon est ré-uploadée à chaque cron sans fin — fix: distinguer les 4xx (refus définitif → NONE, image gardée détruite) ou borner les tentatives ; test.
+- [ ] P3 cover-candidates.service.ts:247-254 — exemplaire publié avec la seule couverture en attente, que Cloudinary juge ensuite trop petite : il finit sans image (couverture générée) — fix: documenter dans Decisions et ajouter un test du cas.
+- [ ] P3 cron d'effacement à 7 jours pendant une publication pas encore validée (course qui se répare au balayage suivant) — fix: le noter dans Decisions (ou relire `PUBLISHED_KEEPER` dans la même transaction si simple).
+- [ ] P3 apps/api/test/per-account-limits.e2e-spec.ts — `COVER_STATE_ACCOUNT_LIMIT` absent de `LIMIT_VARIABLES` : aucun e2e ne fait jouer la vraie limite 30/min — fix: l'ajouter (31e = 429), comme les autres limites.
+- [ ] P3 apps/api/prisma/migrations/20261214240000_* — l'heure 24 n'existe pas — fix: renommer en `20261214235500_…` (migration jamais appliquée hors des bases privées de la story ; mettre à jour toute référence, rollback compris).
+- [ ] P3 critère 13 (navigateur) — vérif faite en 1440 fr et 390 en seulement, console non lue, corrections de 836805f1 non revérifiées — fix: revérifier via `binah-heavy binah-serve` + cdt en 390 fr et 1440 en, console lue, après les corrections ; consigner dans `## Result`.
