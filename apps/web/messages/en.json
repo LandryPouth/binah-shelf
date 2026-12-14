@@ -3771,6 +3771,7 @@
     "handedOver": "Handed over on {day} at {time}",
     "byAdmin": "Handover confirmed by Binah Shelf",
     "blocked": "Code blocked after too many wrong codes: the reader can ask for a new one.",
+    "blockedNoRenewal": "Code blocked after too many wrong codes, and the reader has used all 3 new codes: only your confirmation can close the handover.",
     "notReady": "Only a ready order can be confirmed handed over.",
     "confirm": {
       "lead": "If the code cannot work (reader without their phone, suspended shop), confirm the handover yourself. The reason goes to the journal.",

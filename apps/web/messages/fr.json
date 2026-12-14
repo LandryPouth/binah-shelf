@@ -3771,6 +3771,7 @@
     "handedOver": "Remise le {day} à {time}",
     "byAdmin": "Remise confirmée par Binah Shelf",
     "blocked": "Code bloqué après trop de codes faux : le lecteur peut en demander un nouveau.",
+    "blockedNoRenewal": "Code bloqué après trop de codes faux, et le lecteur a déjà demandé ses 3 nouveaux codes : seule votre confirmation peut clore la remise.",
     "notReady": "Seule une commande prête peut être confirmée remise.",
     "confirm": {
       "lead": "Si le code ne peut pas servir (lecteur sans téléphone, boutique suspendue), confirmez la remise vous-même. Le motif va au journal.",

@@ -40,6 +40,7 @@ const READY = {
   handedOverAt: null,
   handedOverByAdmin: false,
   handoverBlocked: false,
+  renewalsLeft: 3,
 };
 const gets: string[] = [];
 let getReply: { status: number; body?: unknown } = { status: 200, body: READY };
@@ -156,6 +157,14 @@ describe("the owner’s order page (story 09-03)", () => {
     getReply = { status: 200, body: { ...READY, handoverBlocked: true } };
     await page();
     expect(screen.getByText("Code bloqué après trop de codes faux : le lecteur peut en demander un nouveau.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirmer la remise" })).toBeTruthy();
+  });
+
+  it("blocked with no new code left: the owner reads that only their confirmation closes it (review 2, P3)", async () => {
+    getReply = { status: 200, body: { ...READY, handoverBlocked: true, renewalsLeft: 0 } };
+    await page();
+    expect(screen.getByText("Code bloqué après trop de codes faux, et le lecteur a déjà demandé ses 3 nouveaux codes : seule votre confirmation peut clore la remise.")).toBeTruthy();
+    expect(screen.queryByText("Code bloqué après trop de codes faux : le lecteur peut en demander un nouveau.")).toBeNull();
     expect(screen.getByRole("button", { name: "Confirmer la remise" })).toBeTruthy();
   });
 

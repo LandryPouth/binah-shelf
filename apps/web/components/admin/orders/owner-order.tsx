@@ -59,7 +59,7 @@ export function OwnerOrderView({ order }: { order: OwnerOrder }) {
       ) : null}
       {ready ? (
         <div className="mt-5">
-          {order.handoverBlocked ? <p className="text-[14.5px] text-danger">{t("blocked")}</p> : null}
+          {order.handoverBlocked ? <p className="text-[14.5px] text-danger">{order.renewalsLeft === 0 ? t("blockedNoRenewal") : t("blocked")}</p> : null}
           <p className="mt-1 text-[14.5px] text-ink-2">{t("confirm.lead")}</p>
           <Button type="button" variant="ink" size="lg" className="mt-4 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" onClick={() => setAsking(true)}>
             {t("confirm.action")}

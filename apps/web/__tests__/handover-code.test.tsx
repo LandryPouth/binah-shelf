@@ -6,8 +6,9 @@ import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { timelineOf } from "./order-timeline-fixture";
 
+const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
   usePathname: () => "/orders/BNH-1212-0001",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -113,6 +114,7 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
   const calls: { url: string; method: string }[] = [];
   let reply: () => Response = () => Response.json(order({ handoverCode: "8812", handoverCodeRenewalsLeft: 2 }));
   beforeEach(() => {
+    refresh.mockReset();
     calls.length = 0;
     reply = () => Response.json(order({ handoverCode: "8812", handoverCodeRenewalsLeft: 2 }));
     vi.stubGlobal(
@@ -133,6 +135,8 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Nouveau code prêt. L’ancien ne marche plus."));
     expect(calls).toEqual([{ url: "/api/v1/orders/BNH-1212-0001/handover-code/renew", method: "POST" }]);
     expect(onError).not.toHaveBeenCalled();
+    // The page is read again, so the new code shows (review 2, P3).
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("the 4th refused (409 HANDOVER_CODE_RENEW_LIMIT): the API's refusal in the page's words", async () => {
