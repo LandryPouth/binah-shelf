@@ -12,6 +12,7 @@ import { PhoneCallbacks } from '../src/phone-verification/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ShopReviewService } from '../src/shops/public/index.js';
 import { cookieHeader, FakeMailSender } from './identity/account-email-helpers.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: users and shops it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-review-';
@@ -43,6 +44,7 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     const name = `${PREFIX}${label}`;
     const res = await http().post('/v1/auth/register').send({ name, email: address, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { role, emailVerifiedAt: new Date() } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     const phone = freshPhone();
     const at = new Date();
     await prisma.phoneVerification.create({
@@ -344,7 +346,7 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     expect(await prisma.auditEntry.count({ where: { subjectId: seed.id } })).toBe(0);
   });
 
-  it('review routes answer 401 and 403', async () => {
+  it('review routes answer 404 to anyone but an admin (story 10-07)', async () => {
     const reader = await account('outsider');
     const seller = await account('seller', 'SELLER');
     const owner = await account('owner');
@@ -361,8 +363,9 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
       () => http().post(`/v1/admin/callback-requests/${callback.id}/done`),
     ];
     for (const route of routes) {
-      expect((await route().expect(401)).body.error.code).toBe('UNAUTHENTICATED');
-      for (const who of [reader, seller, owner]) expect((await route().set('Cookie', who.cookie).expect(403)).body.error.code).toBe('FORBIDDEN');
+      // The guichet hides itself (story 10-07): 404 to the signed-out and to every other role.
+      expect((await route().expect(404)).body.error.code).toBe('NOT_FOUND');
+      for (const who of [reader, seller, owner]) expect((await route().set('Cookie', who.cookie).expect(404)).body.error.code).toBe('NOT_FOUND');
     }
     expect(await status(id)).toBe('PENDING');
     expect(await prisma.auditEntry.count({ where: { subjectId: { in: [id, owner.id] }, action: { not: 'PHONE_CALLBACK_REQUESTED' } } })).toBe(0);
@@ -400,8 +403,9 @@ describe('the guichet (story 03-04): refuse, ask for a change, checks, callbacks
     await http().get(desk('')).set('Cookie', admin.cookie).expect(200);
     await http().post('/v1/auth/logout').set('Cookie', admin.cookie).expect(204);
     // The old access cookie, still within its 15 minutes: its session is revoked (02-06's guard).
-    expect((await http().get(desk('')).set('Cookie', admin.cookie).expect(401)).body.error.code).toBe('UNAUTHENTICATED');
-    await refuse(id, admin.cookie, REASON).expect(401);
+    // The guichet answers it as it answers anyone signed out: 404 (story 10-07).
+    expect((await http().get(desk('')).set('Cookie', admin.cookie).expect(404)).body.error.code).toBe('NOT_FOUND');
+    await refuse(id, admin.cookie, REASON).expect(404);
     expect(await status(id)).toBe('PENDING');
   });
 

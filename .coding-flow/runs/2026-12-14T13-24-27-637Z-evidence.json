@@ -1,0 +1,106 @@
+{
+  "generatedAt": "2026-12-14T13:24:22.046Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-07-admin-second-factor",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T13:24:22.047Z",
+    "git": {
+      "commit": "bbf95451ff6f5afe99147d2e12b6e91a9ffd485f",
+      "shortCommit": "bbf9545",
+      "branch": "story-10-07-admin-second-factor",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "b1f034bc4fd0fc9b2a6cdfc87dbca90302d28cce"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-07-admin-second-factor",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "e6d7043f33b92551097e40eb6d517c53111da8dd",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "authorization",
+      "role",
+      "admin",
+      "secret",
+      "token",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214150100_admin_second_factor/migration.sql",
+      "apps/api/prisma/rollbacks/20261214150100_admin_second_factor.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts",
+      "apps/api/src/identity/second-factor/second-factor-secrets.ts",
+      "apps/api/src/identity/session-facts.spec.ts",
+      "apps/api/src/identity/session-facts.ts",
+      "apps/api/test/migrations/admin-second-factor.e2e-spec.ts",
+      "apps/web/__tests__/admin-session-renewal.test.tsx",
+      "apps/web/__tests__/session-client.test.ts",
+      "apps/web/__tests__/session.test.ts",
+      "apps/web/components/auth/admin-session-renewal.tsx",
+      "apps/web/components/auth/role-section.tsx",
+      "apps/web/lib/session-client.ts",
+      "apps/web/lib/session.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214150100_admin_second_factor/migration.sql, apps/api/prisma/rollbacks/20261214150100_admin_second_factor.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-10-admin-and-support/story-10-07-admin-second-factor/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

@@ -12,7 +12,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useFormat } from "@/lib/format";
+import { type Format, useFormat } from "@/lib/format";
 import { getOlderJournal, type JournalFilter } from "@/lib/journal";
 import { routes } from "@/lib/navigation";
 import { actionClass, chipClass, kindClass, rowClass } from "../desk-row";
@@ -37,6 +37,8 @@ function subjectLabel(t: Translate, subject: JournalLine["subject"]): string | n
       return subject.name ?? t("subjects.deleted");
     case "edition":
       return subject.name ? t("subjects.edition", { isbn: subject.name }) : t("subjects.unknown");
+    case "order":
+      return subject.name ? t("subjects.order", { ref: subject.name }) : t("subjects.unknown");
     case "setting":
       return t("subjects.setting");
     default:
@@ -61,13 +63,17 @@ function listItems(value: string): string[] | null {
   }
 }
 
+/** A time as the API writes it (`2026-12-14T09:00:00.000Z`): shown as a date and an hour, never raw (09-01, review round 2). */
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
 /**
- * One side of « avant → après »: « vide » for nothing; a list item by item (a speciality by its
+ * One side of « avant → après »: « vide » for nothing; a time as a date and an hour; a list item by item (a speciality by its
  * name; `fields`, the names of the fields a refused change held, each by its label); else the
  * value by its name, or as written.
  */
-export function valueLabel(t: Translate, field: string, value: string | null): string {
+export function valueLabel(t: Translate, field: string, value: string | null, format?: Format): string {
   if (value === null || value === "") return t("overlay.empty");
+  if (format && ISO_TIME.test(value)) return format.dateTime(value);
   const items = listItems(value);
   if (items === null) return oneValue(t, field, value);
   if (items.length === 0) return t("overlay.empty");
@@ -199,8 +205,8 @@ export function JournalList({ filter, initial }: { filter: JournalFilter; initia
               <li key={change.field} className="text-[15px] break-words text-ink">
                 {t("overlay.change", {
                   field: fieldLabel(t, change.field),
-                  before: valueLabel(t, change.field, change.before),
-                  after: valueLabel(t, change.field, change.after),
+                  before: valueLabel(t, change.field, change.before, format),
+                  after: valueLabel(t, change.field, change.after, format),
                 })}
               </li>
             ))}

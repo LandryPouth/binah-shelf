@@ -10,22 +10,24 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
+import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
-import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
-
-const DOUALA = "Africa/Douala";
+import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, pickItem } from "@/lib/seller-parcel";
+import { HandoverEntry } from "./handover-entry";
 
 /**
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
  * the order stands, the books to gather ticked one by one (saved per book by the API), « Colis
  * prêt » once all are in hand, the buyer and the money. A paid order not yet accepted shows
- * « Accepter » instead of the checklist. Every write answers the parcel read again. `readOnly` (a
- * suspended shop, story 10-03): the parcel without « Accepter », ticks nor « Colis prêt ».
+ * « Accepter » instead of the checklist. Every write answers the parcel read again. Story 09-01:
+ * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». Story 09-02:
+ * the progress bar is the order's timeline, the same as the reader's (`OrderTimeline`). `readOnly` (a
+ * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
  */
 export function ParcelView({ parcel: initial, readOnly = false }: { parcel: SellerParcel; readOnly?: boolean }) {
   const t = useTranslations("sellerParcel");
@@ -55,6 +57,19 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
     setBusy(null);
   }
 
+  function handedOver(outcome: HandoverOutcome) {
+    if (outcome.ok) {
+      setParcel(outcome.parcel);
+      toast.success(t("handover.done", { ref: outcome.parcel.ref }));
+      refresh();
+      return;
+    }
+    // A wrong code or the lock is said under the boxes; any other refusal as the other writes.
+    if ("triesLeft" in outcome || "lockedUntil" in outcome) return;
+    if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
+    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notReady" || outcome.form === "alreadyHandedOver") refresh();
+  }
+
   async function ready() {
     setBusy("ready");
     if (settle(await trackLoading(markReady(parcel.ref)))) {
@@ -77,7 +92,7 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
         <p className="mt-3 text-[16px] text-ink-2">{t("summary", { count: parcel.itemCount, mode: t(`modes.${way}`) })}</p>
       </header>
 
-      <Steps parcel={parcel} />
+      <OrderTimeline timeline={parcel.timeline} mode={parcel.mode} layout="bar" className="mt-7" />
 
       <div className="mt-8 grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <section aria-labelledby="parcel-books" className="min-w-0">
@@ -108,11 +123,16 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
                 <Button type="button" variant="ink" size="lg" className="mt-6 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" disabled={!allPicked || busy !== null} aria-busy={busy === "ready" || undefined} onClick={ready}>
                   {busy === "ready" ? t("ready.busy") : t(`ready.${way}`)}
                 </Button>
+              ) : parcel.status === "HANDED_OVER" ? (
+                <HandedOver parcel={parcel} />
               ) : (
-                <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
-                  <span className="block font-semibold text-ink">{t("isReady.title")}</span>
-                  <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
-                </output>
+                <>
+                  <output className="mt-6 block rounded-dialog border border-line bg-mist p-4.5">
+                    <span className="block font-semibold text-ink">{t("isReady.title")}</span>
+                    <span className="mt-1 block text-[14.5px] text-ink-2">{t(`isReady.${way}`)}</span>
+                  </output>
+                  {!readOnly && parcel.status === "READY_FOR_HANDOVER" ? <HandoverEntry parcel={parcel} onOutcome={handedOver} /> : null}
+                </>
               )}
             </>
           )}
@@ -127,22 +147,20 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
   );
 }
 
-function Steps({ parcel }: { parcel: SellerParcel }) {
-  const t = useTranslations("sellerParcel");
-  const format = useFormatter();
-  const steps = parcelSteps(parcel);
+/** « Remise · 16 déc. 15 h 04 »: the code checked, the moment in Douala (story 09-01). */
+function HandedOver({ parcel }: { parcel: SellerParcel }) {
+  const t = useTranslations("sellerParcel.handover");
+  const format = useFormat();
+  const at = parcel.handedOverAt;
   return (
-    <ol aria-label={t("progress")} className="mt-7 grid grid-cols-4 gap-2 border-t-2 border-ink pt-3">
-      {steps.map((step) => (
-        <li key={step.key} aria-current={step.state === "now" ? "step" : undefined} className="min-w-0">
-          <span className={cn("block h-1 rounded-full", step.state === "done" ? "bg-ink" : step.state === "now" ? "bg-accent" : "bg-line")} />
-          <span className={cn("mt-2 block text-[13px] font-semibold", step.state === "next" ? "text-muted" : "text-ink")}>{t(`steps.${step.key}`)}</span>
-          <span className="block text-[12px] text-muted">
-            {step.at ? format.dateTime(new Date(step.at), { timeZone: DOUALA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : step.state === "done" ? "" : t(`stepState.${step.state}`)}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <output className="mt-6 block rounded-dialog border border-line bg-ok-soft p-4.5">
+      <span className="block font-semibold text-ok">
+        {at
+          ? t("handedOver", { day: format.dayMonth(at), time: format.clockAt(at) })
+          : t("handedOverNoDate")}
+      </span>
+      <span className="mt-1 block text-[14.5px] text-ink-2">{t("handedOverHint")}</span>
+    </output>
   );
 }
 

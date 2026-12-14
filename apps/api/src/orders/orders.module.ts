@@ -1,9 +1,11 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { AuditModule } from '../audit/public/index.js';
 import { CartModule } from '../cart/public/index.js';
 import { CatalogModule, RecentSales } from '../catalog/public/index.js';
 import { recentSalesSql } from './recent-sales.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { InventoryModule } from '../inventory/public/index.js';
+import { NotificationsModule } from '../notifications/public/index.js';
 import { CheckoutController } from './checkout.controller.js';
 import { CheckoutService } from './checkout.service.js';
 import { forgetAddresses } from './delivery-addresses.js';
@@ -11,6 +13,7 @@ import { OrdersController } from './orders.controller.js';
 import { OrderPayments } from './mark-paid.js';
 import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
+import { OrderTracking } from './order-tracking.js';
 import { SellerOrdersController } from './seller-orders.controller.js';
 import { SellerParcelService } from './seller-parcel.service.js';
 import { SellerOrdersService } from './seller-orders.service.js';
@@ -24,12 +27,14 @@ import { ReaderOrdersService } from './reader-orders.service.js';
  * writer of `Order`, `OrderItem`, `OrderStatusHistory` and `DeliveryAddress`
  * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`. Story 07-05:
  * « Mes commandes », the cancel and « Remettre dans le panier » (`cart/public`), the expiry of an
- * unpaid order on read and by the sweep `ORDER_EXPIRY_SWEEP_JOB`.
+ * unpaid order on read and by the sweep `ORDER_EXPIRY_SWEEP_JOB`. Story 09-01: the handover by
+ * code, written in the journal (`audit/public`). Story 09-02: the reader's order tracking on
+ * WhatsApp, through epic 11's outbox (`notifications/public`).
  */
 @Module({
-  imports: [CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule],
+  imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule],
   controllers: [CheckoutController, OrdersController, SellerOrdersController],
-  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments],
+  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments, OrderTracking],
   // Epic 08's payment webhook calls `OrderPayments.markPaid` (story 07-06).
   exports: [OrderPayments],
 })
@@ -37,6 +42,7 @@ export class OrdersModule implements OnModuleInit {
   constructor(
     private readonly hooks: AccountDeletionHooks,
     private readonly sales: RecentSales,
+    private readonly tracking: OrderTracking,
   ) {}
 
   /** A deleted account is anonymised, never removed (02-06): its saved addresses go; its orders keep their snapshot. */
@@ -44,5 +50,7 @@ export class OrdersModule implements OnModuleInit {
     this.hooks.register((tx, userId) => forgetAddresses(tx, userId));
     // « Les plus demandés » counts the distinct buyers of paid orders (story 16-03).
     this.sales.register(recentSalesSql);
+    // What each order step's WhatsApp message says (story 09-02).
+    this.tracking.register();
   }
 }

@@ -2,14 +2,12 @@ import { doualaMinutes, SHOP_RULES } from "@binah/shared";
 import { getTranslations } from "next-intl/server";
 import { Desk } from "@/components/admin/desk";
 import { AllShops } from "@/components/admin/shops/all-shops";
-import { SessionRefresh } from "@/components/auth/session-refresh";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
-import { routes } from "@/lib/navigation";
-import { cityNames, getCallbackRequests, getPendingShops } from "@/lib/shops";
+import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from "@/lib/shops";
 
 /**
  * The guichet (story 03-01: the shops waiting; story 03-04: boards Admin-guichet and
@@ -23,10 +21,11 @@ import { cityNames, getCallbackRequests, getPendingShops } from "@/lib/shops";
 export default async function AdminPage() {
   const client = await visitorApi();
   const pending = await getPendingShops(client);
-  if (pending.kind === "signedOut") return <SessionRefresh next={routes.admin} />;
-  // Not an admin: the layout shows « réservé » in place of this page; nothing to render.
-  if (pending.kind === "forbidden") return null;
+  // Refused: the layout shows the 404 or the code screen in place of this page (story 10-07).
+  if (pending.kind === "refused") return null;
   const callbacks = (await getCallbackRequests(client)) ?? [];
+  // Story 15-07: « Fiche à corriger », the facts shops reported wrong.
+  const sheets = (await getFactsReports(client)) ?? [];
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
@@ -49,9 +48,10 @@ export default async function AdminPage() {
           {isMorning(now) ? t.rich("brief.morning", brief) : t.rich("brief.today", brief)}
         </h1>
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
+        {sheets.length ? <p className="mt-1 text-muted">{t("brief.sheets", { count: sheets.length })}</p> : null}
       </div>
       <ClientMessages segment="admin">
-        <Desk shops={shops} callbacks={callbacks} now={now.toISOString()} cityNames={cities} />
+        <Desk shops={shops} callbacks={callbacks} sheets={sheets} now={now.toISOString()} cityNames={cities} />
         {/* Story 10-03: under the queue of « Boutiques », every approved or suspended shop (read by itself on `?kind=shops`). */}
         <AllShops cityNames={cities} />
       </ClientMessages>

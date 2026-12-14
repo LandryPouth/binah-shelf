@@ -75,3 +75,35 @@ export function tidyOptional({ value }: { value: unknown }): unknown {
   const tidy = value === null ? '' : tidyTitle({ value });
   return tidy === '' ? undefined : tidy;
 }
+
+/** The shop's tabs on « Demandes » (story 11-05). */
+export const SELLER_TABS = ['popular', 'mine-shelves', 'school', 'answered'] as const;
+export type SellerTab = (typeof SELLER_TABS)[number];
+
+/** « Disponible » of an answer (story 11-05), as `AnswerAvailability`. */
+export type Availability = 'IN_SHOP' | 'ORDER_7_DAYS' | 'ORDER_15_DAYS';
+
+/** What the reader's WhatsApp says of an answer's condition and availability (story 11-05), per language. */
+export const ANSWER_WORDS = {
+  fr: {
+    condition: { NEW: 'Neuf', LIKE_NEW: 'Comme neuf', VERY_GOOD: 'Très bon état', GOOD: 'Bon état', ACCEPTABLE: 'Acceptable' },
+    availability: { IN_SHOP: 'En rayon', ORDER_7_DAYS: 'Sur commande, sous 7 jours', ORDER_15_DAYS: 'Sur commande, sous 15 jours' },
+  },
+  en: {
+    condition: { NEW: 'New', LIKE_NEW: 'Like new', VERY_GOOD: 'Very good', GOOD: 'Good', ACCEPTABLE: 'Acceptable' },
+    availability: { IN_SHOP: 'In the shop', ORDER_7_DAYS: 'On order, within 7 days', ORDER_15_DAYS: 'On order, within 15 days' },
+  },
+} as const satisfies Record<'fr' | 'en', { condition: Record<CopyCondition, string>; availability: Record<Availability, string> }>;
+
+/**
+ * « Votre prix » prefilled (story 11-05): the median of the book's offers in stock (the mean of
+ * the two middle ones for an even count), else the reader's budget, rounded down to 100 F; null
+ * with neither. A hint only: the shop types its own price.
+ */
+export function suggestedPrice(offerPrices: readonly number[], budgetXaf: number | null): number | null {
+  const sorted = [...offerPrices].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const median = sorted.length === 0 ? null : sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  const base = median ?? budgetXaf;
+  return base === null ? null : Math.max(PRICE_MIN_XAF, Math.floor(base / 100) * 100);
+}

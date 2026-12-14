@@ -10,17 +10,20 @@
  * 07-02 adds the shop's « Aussi chez » (`shopSuggestions`) and its city (`CopyStoreDto`).
  * Story 15-01: an ISBN-13 checked (`isbn13Of`), for the editions' covers, which live in `listings/covers`
  * (the one module that talks to Cloudinary).
+ * Story 15-07: a book's facts by ISBN (`IsbnFactsService`: the studio's lookup, the lock's
+ * preparation before a write, the shops' reports, the owner's correction) and its source port.
  * Story 16-03: `RecentSales`, where `orders` registers the copies of its paid orders (counts only).
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
+export { IsbnFactsModule } from '../isbn-facts/isbn-facts.module.js';
 export { editionOfWork, type EditionOfWork, referenceDecided, SellerEditionsService } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
 export { readSearchQuery } from '../search-query.js';
 export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
-export { hasStock } from '../in-stock-copies.js';
+export { COPY_PICTURE_URL, hasStock } from '../in-stock-copies.js';
 export { bookIdOfSlug, type InStockOffer, inStockOffersOf } from '../book-offers-read.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
@@ -29,6 +32,20 @@ export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
 export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
+export { IsbnFactsService, type FactsCorrection, type FactsReportRow, type IsbnLookup } from '../isbn-facts/isbn-facts.service.js';
+export { OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE, type Allowance } from '../isbn-facts/account-allowance.js';
+export { AccountShareSpent, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type BookFacts, type FactName, type FoundFacts } from '../isbn-facts/book-facts-source.js';
+export {
+  BookFactsDto,
+  FactsCorrectionDto,
+  FactsDismissDto,
+  FactsReportBodyDto,
+  FactsReportListDto,
+  FactsReportRowDto,
+  IsbnFactsLookupDto,
+  FACTS_ORIGINS,
+  LOOKUP_STATUSES,
+} from '../isbn-facts/isbn-facts.dto.js';
 export { RecentSales, type RecentSalesSource } from '../recent-sales.js';
 // The connected home (story 11-07): the books behind the reader's copies and views, the books in stock its rules choose from, their cards, the new copies of the reader's shops.
 export {

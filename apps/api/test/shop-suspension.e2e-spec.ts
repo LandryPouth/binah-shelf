@@ -9,6 +9,7 @@ import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js'
 import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cookieHeader } from './identity/account-email-helpers.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
@@ -56,6 +57,8 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     await prisma.phoneVerification.create({
       data: { userId: user.id, phoneE164: phone, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at },
     });
+    // An ADMIN here has given the second factor (story 10-07): this file tests suspension, not the gate.
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res), phone };
   }
 
@@ -315,17 +318,14 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id }, select: { suspendedAt: true } })).suspendedAt).toEqual(suspendedAt);
   });
 
-  it('reader and seller get 403', async () => {
+  it('reader, seller and signed out get 404: the guichet is not there for them (story 10-07)', async () => {
     const { who: sellerAccount, shop } = await seller('roles');
     const reader = await account('reader');
-    for (const who of [reader, sellerAccount]) {
-      expect((await list(who).expect(403)).body.error.code).toBe('FORBIDDEN');
-      expect((await suspend(who, shop.id).expect(403)).body.error.code).toBe('FORBIDDEN');
-      expect((await reinstate(who, shop.id).expect(403)).body.error.code).toBe('FORBIDDEN');
+    for (const who of [reader, sellerAccount, null]) {
+      expect((await list(who).expect(404)).body.error.code).toBe('NOT_FOUND');
+      expect((await suspend(who, shop.id).expect(404)).body.error.code).toBe('NOT_FOUND');
+      expect((await reinstate(who, shop.id).expect(404)).body.error.code).toBe('NOT_FOUND');
     }
-    await list(null).expect(401);
-    await suspend(null, shop.id).expect(401);
-    await reinstate(null, shop.id).expect(401);
     expect(await statusOf(shop.id)).toBe('APPROVED');
     expect(await prisma.auditEntry.count({ where: { subjectId: shop.id, action: { in: ['SHOP_SUSPENDED', 'SHOP_REINSTATED'] } } })).toBe(0);
   });

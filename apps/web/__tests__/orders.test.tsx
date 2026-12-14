@@ -1,11 +1,12 @@
 import type { Order, OrderList, OrderSummary } from "@binah/openapi-client";
-import { ORDER_TABS } from "@binah/shared";
+import { ORDER_STATUSES, ORDER_TABS } from "@binah/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -211,12 +212,15 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     // On /en, British day-month through the shared module, never « Nov 9 » (story 12-03 met 07-05).
     expect(orderDay("2026-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov");
     expect(orderDay("2025-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov 2025");
-    // Every status but the received ones (epic 09) is in « Toutes ».
-    expect(ORDER_TABS.all).toHaveLength(6);
+    // Every status is in « Toutes »; « Reçues » holds the handed-over orders (story 09-01), never an active one.
+    expect([...ORDER_TABS.all].sort()).toEqual([...ORDER_STATUSES].sort());
+    expect(ORDER_TABS.received).toEqual(["HANDED_OVER"]);
+    expect(ORDER_TABS.active).not.toContain("HANDED_OVER");
   });
 });
 
 const order: Order = {
+  timeline: timelineOf({ status: "PENDING_PAYMENT" }),
   ref: "BNH-1212-0006",
   status: "PENDING_PAYMENT",
   mode: "SELLER_DELIVERY",
@@ -243,6 +247,8 @@ const order: Order = {
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T13:17:00.000Z" }],
   contact: null,
+  handoverCode: null,
+  handedOverAt: null,
 };
 
 describe("an order's page (story 07-05)", () => {
@@ -255,7 +261,8 @@ describe("an order's page (story 07-05)", () => {
     const summary = screen.getByRole("complementary");
     expect(summary).toHaveTextContent("Livraison");
     expect(summary).not.toHaveTextContent(/coursier|livreur/i);
-    expect(within(summary).getByRole("list")).toHaveTextContent("Commande passée");
+    // Story 09-02: « Où en est la commande » replaces 07-05's history; nothing reached yet while it awaits payment.
+    expect(screen.queryByRole("region", { name: "Où en est la commande" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remettre dans le panier" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Annuler la commande" }));
@@ -299,13 +306,18 @@ describe("an order's page (story 07-05)", () => {
       ...order,
       status: "PAYMENT_EXPIRED",
       history: [...order.history, { from: "PENDING_PAYMENT", to: "PAYMENT_EXPIRED", at: "2026-12-12T13:32:00.000Z" }],
+      timeline: { steps: [], end: { status: "PAYMENT_EXPIRED", at: "2026-12-12T13:32:00.000Z" } },
     };
     fetchMock.mockResolvedValueOnce(json({ added: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1 }], unavailable: [{ listingId: "00000000-0000-4000-8000-000000000002", title: "Petit Pays" }] }));
     renderSegment(<OrderView order={expired} readerName="Aïcha N." />);
     expect(screen.getAllByText("Paiement non reçu · livres remis en rayon")[0]).toBeInTheDocument();
     expect(screen.queryByText(/réservés jusqu’à/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Annuler la commande" })).toBeNull();
-    expect(within(screen.getByRole("complementary")).getByRole("list")).toHaveTextContent("Paiement non reçu : livres remis en rayon");
+    // Its end in « Où en est la commande » (story 09-02), with its time in Douala, and no step.
+    const timeline = screen.getByRole("region", { name: "Où en est la commande" });
+    expect(timeline).toHaveTextContent("Paiement non reçu : livres remis en rayon");
+    expect(timeline).toHaveTextContent("12 déc. · 14 h 32");
+    expect(within(timeline).queryByRole("listitem")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Remettre dans le panier" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());

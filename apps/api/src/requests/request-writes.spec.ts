@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
- * Epic 11's boundary (approved on 11/12/2026, story 11-01): reader requests and shop answers are written by `requests` only.
+ * Epic 11's boundary (approved on 11/12/2026, story 11-01): reader requests, shop answers and shop visits (story 11-05) are written by `requests` only.
  * dependency-cruiser cannot see a Prisma model, so this reads the source of `src/` (as
  * orders-writes.spec.ts does): each write through the client or in SQL. The seed and the e2e tests
  * live outside `src/`.
@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WRITE = 'create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany';
 const OWNER = `requests${sep}`;
-const CLIENT = ['bookRequest', 'requestAnswer'];
-const TABLES = ['BookRequest', 'RequestAnswer'];
+const CLIENT = ['bookRequest', 'requestAnswer', 'requestVisit'];
+const TABLES = ['BookRequest', 'RequestAnswer', 'RequestVisit'];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -35,7 +36,7 @@ const BUYER_PHONE = "+237690123434";
 
 /** Aïcha's accepted delivery order BNH-1212-0001 at Page 237 (criterion 5). */
 function order(over: Partial<Order> = {}): Order {
-  return {
+  const merged: Omit<Order, "timeline"> & Partial<Pick<Order, "timeline">> = {
     ref: "BNH-1212-0001",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
@@ -66,13 +67,16 @@ function order(over: Partial<Order> = {}): Order {
       { from: "PAID", to: "ACCEPTED", at: "2026-12-12T09:30:00.000Z" },
     ],
     contact: { whatsapp: SHOP_DIGITS },
+    handoverCode: null,
+    handedOverAt: null,
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 /** Page 237's parcel of Mireille's order, accepted. */
 function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
-  return {
+  const merged: Omit<SellerParcel, "timeline"> & Partial<Pick<SellerParcel, "timeline">> = {
     ref: "BNH-1212-0002",
     status: "ACCEPTED",
     mode: "SELLER_DELIVERY",
@@ -86,11 +90,13 @@ function parcel(over: Partial<SellerParcel> = {}): SellerParcel {
     acceptBy: "2026-12-12T11:02:00Z",
     acceptedAt: "2026-12-12T09:30:00Z",
     readyAt: null,
+    handedOverAt: null,
     items: [{ id: "0b6f3c1e-0000-4000-8000-000000000001", title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: null }],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: null, phone: BUYER_PHONE, nthOrder: 1 },
     money: { booksXaf: 3500, deliveryFeeXaf: 2000, commissionRateBps: 1000, commissionXaf: 350, payoutXaf: 5150 },
     ...over,
   };
+  return { timeline: timelineOf(merged), ...merged };
 }
 
 /** The `href` of a wa.me link, split into its number and its decoded text. */

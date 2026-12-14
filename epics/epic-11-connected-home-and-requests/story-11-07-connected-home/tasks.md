@@ -20,7 +20,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Apply migrations `20261214210000_connected_home` then `20261214210100_reader_week_picks` with the release (rollback files next to them, to run in the reverse order); nothing else to do by hand.
+- [ ] (before: deploy) Apply migrations `20261214230000_connected_home` then `20261214230100_reader_week_picks` with the release (rollback files next to them, to run in the reverse order); nothing else to do by hand.
 
 ## Result
 
@@ -33,4 +33,4 @@
 
 ### Rollback Notes
 
-See `plan.md` → Rollback: revert the merge, then the two rollback files in reverse order (`20261214210100_reader_week_picks.down.sql`, then `20261214210000_connected_home.down.sql`).
+See `plan.md` → Rollback: revert the merge, then the two rollback files in reverse order (`20261214230100_reader_week_picks.down.sql`, then `20261214230000_connected_home.down.sql`).

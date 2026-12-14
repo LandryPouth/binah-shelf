@@ -4,7 +4,7 @@ import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, 
 import { SLUG_MAX } from '../common/slug.js';
 import { PlainText } from '../common/text-guard/plain-text.decorator.js';
 import { CharLength } from '../common/validation/char-length.js';
-import { BookCondition, BookRequestStatus, City, RequestCondition } from '../generated/prisma/enums.js';
+import { AnswerAvailability, BookCondition, BookRequestStatus, City, RequestCondition } from '../generated/prisma/enums.js';
 import { REQUEST_CURSOR_MAX } from './request-cursor.js';
 import {
   AUTHOR_MAX,
@@ -16,6 +16,8 @@ import {
   PRICE_MAX_XAF,
   PRICE_MIN_XAF,
   REQUEST_PAGE_MAX,
+  SELLER_TABS,
+  type SellerTab,
   TITLE_MAX,
   TITLE_MIN,
   tidyOptional,
@@ -173,17 +175,46 @@ export class RequestSupportDto {
 
 /** « Je l'ai » (story 11-01): the shop's price; the shop comes from the session. */
 export class AnswerRequestDto {
-  @ApiProperty({ minimum: PRICE_MIN_XAF, maximum: PRICE_MAX_XAF, example: 5500, description: 'Whole francs CFA' })
+  @ApiProperty({ minimum: PRICE_MIN_XAF, maximum: PRICE_MAX_XAF, example: 5500, description: 'Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)' })
   @IsInt()
   @Min(PRICE_MIN_XAF)
   @Max(PRICE_MAX_XAF)
   priceXaf: number;
+
+  @ApiProperty({
+    enum: BookCondition,
+    enumName: 'BookCondition',
+    description: '« État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED`',
+  })
+  @IsEnum(BookCondition)
+  condition: BookCondition;
+
+  @ApiProperty({ enum: AnswerAvailability, enumName: 'AnswerAvailability', description: '« Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days' })
+  @IsEnum(AnswerAvailability)
+  availability: AnswerAvailability;
+
+  @ApiPropertyOptional({
+    maxLength: SLUG_MAX,
+    example: 'l-aventure-ambigue',
+    description:
+      'The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SLUG_MAX)
+  @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, { message: '$property must be a book slug' })
+  bookSlug?: string;
 }
 
 export class RequestAnswerDto {
   @ApiProperty({ example: 'Page 237' }) shopName: string;
   @ApiProperty({ example: 5500 }) priceXaf: number;
   @ApiProperty({ format: 'date-time' }) answeredAt: string;
+  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition', nullable: true, description: 'The copy’s condition (story 11-05); null for an answer of 11-01' })
+  condition: BookCondition | null;
+  @ApiProperty({ enum: AnswerAvailability, enumName: 'AnswerAvailability', nullable: true, description: '« En rayon » or on order (story 11-05); null for an answer of 11-01' })
+  availability: AnswerAvailability | null;
+  @ApiProperty({ description: 'Over the request’s budget (story 11-05): allowed, and said to the reader' }) overBudget: boolean;
 }
 
 /** One of the reader's own requests: what anyone sees, its end date, and the answers of approved shops, oldest first. */
@@ -200,16 +231,70 @@ export class MyRequestsDto {
   @ApiProperty({ type: [String], description: 'The requests still open the reader said « moi aussi » to (« vous aussi »)' }) supportedIds: string[];
 }
 
+/** The caller's shop's answer, as « Vous avez répondu · 3 800 F » says it (story 11-05). */
+export class MySellerAnswerDto {
+  @ApiProperty() priceXaf: number;
+  @ApiProperty({ enum: BookCondition, enumName: 'BookCondition', nullable: true }) condition: BookCondition | null;
+  @ApiProperty({ enum: AnswerAvailability, enumName: 'AnswerAvailability', nullable: true }) availability: AnswerAvailability | null;
+  @ApiProperty({ format: 'date-time' }) answeredAt: string;
+}
+
+/** The book a request names (the reader's link, else the one the caller's answer named), for « Mettre en vente ». */
+export class SellerRequestBookDto {
+  @ApiProperty() slug: string;
+  @ApiProperty() title: string;
+  @ApiProperty() author: string;
+}
+
 /** A request as a shop sees it: never the reader's name or id (the board's privacy line). */
 export class SellerRequestDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty() title: string;
+  @ApiProperty({ type: String, nullable: true }) author: string | null;
+  @ApiProperty({ type: String, nullable: true, description: '« Édition, ISBN ou précision », shown as typed' }) details: string | null;
   @ApiProperty({ enum: City, enumName: 'City' }) city: City;
   @ApiProperty({ format: 'date-time' }) createdAt: string;
+  @ApiProperty({ description: 'The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs »)' }) readers: number;
+  @ApiProperty({ type: Number, nullable: true, description: '« Budget ≤ 5 000 F »; null: any price' }) budgetXaf: number | null;
+  @ApiProperty({ enum: RequestCondition, enumName: 'RequestCondition' }) acceptedCondition: RequestCondition;
+  @ApiProperty({ description: '« Programme scolaire »' }) school: boolean;
+  @ApiProperty({ description: 'The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history' })
+  onMyShelves: boolean;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: '« Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free',
+  })
+  suggestedPriceXaf: number | null;
+  @ApiProperty({ type: SellerRequestBookDto, nullable: true }) book: SellerRequestBookDto | null;
   @ApiProperty({ description: 'Whether the caller’s shop answered it already' }) answeredByMe: boolean;
+  @ApiProperty({ description: 'Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée »' }) reportedByMe: boolean;
   @ApiProperty({ type: Number, nullable: true, description: 'The price of the caller’s answer, in XAF; null before it answered' }) myPriceXaf: number | null;
+  @ApiProperty({ type: MySellerAnswerDto, nullable: true }) myAnswer: MySellerAnswerDto | null;
+}
+
+/** « Les plus demandés », « Dans mes rayons · N », « Scolaire », « Mes réponses · N ». */
+export class SellerRequestCountsDto {
+  @ApiProperty() popular: number;
+  @ApiProperty() mineShelves: number;
+  @ApiProperty() school: number;
+  @ApiProperty() answered: number;
 }
 
 export class SellerRequestsDto {
-  @ApiProperty({ type: [SellerRequestDto], description: 'The open requests of the shop’s city, newest first, at most 100' }) items: SellerRequestDto[];
+  @ApiProperty({ type: [SellerRequestDto], description: 'The open requests of the shop’s city in the tab, most wanted first (then newest), at most 100' }) items: SellerRequestDto[];
+  @ApiProperty({ type: SellerRequestCountsDto }) counts: SellerRequestCountsDto;
+  @ApiProperty({ enum: City, enumName: 'City', description: 'The shop’s city: « On cherche · Yaoundé »' }) city: City;
+}
+
+export class SellerRequestsQueryDto {
+  @ApiPropertyOptional({ enum: SELLER_TABS, default: 'popular', description: 'popular: every open request; mine-shelves: the green dot; school; answered: « Mes réponses »' })
+  @IsOptional()
+  @IsIn(SELLER_TABS)
+  tab?: SellerTab;
+}
+
+/** « Demandes » in the seller navigation (story 11-05). */
+export class SellerRequestsCountDto {
+  @ApiProperty({ description: 'Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out' }) fresh: number;
 }

@@ -43,7 +43,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: AdminPage } = await import("@/app/[locale]/(admin)/admin/page");
-const { approveShop, refuseShop, markCallbackDone, reasonFits } = await import("@/lib/admin-shops");
+const { approveShop, refuseShop, markCallbackDone, reasonFits, correctFacts } = await import("@/lib/admin-shops");
 
 const NOW = new Date("2026-12-02T10:05:00.000Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -203,11 +203,13 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : 2 boutiques attendent leur vérification.");
     expect(screen.getByRole("link", { name: "2 boutiques" })).toHaveAttribute("href", "#queue");
     expect(screen.getByText("Mercredi 2 décembre · 11 h 05")).toBeInTheDocument();
-    // Only the kinds that exist: no litiges or versements, and no « Fiches livres » (story 04-08: no review of book sheets).
+    // Only the kinds that exist: no litiges or versements, and no « Fiches livres » (story 04-08: no review of
+    // book sheets); « Fiches » is the facts shops reported wrong (story 15-07), none here.
     expect(screen.getByRole("radio", { name: "Tout · 3" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Boutiques · 2" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Fiches livres/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByRole("radio", { name: "Fiches · 0" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
     expect(document.body).not.toHaveTextContent(/fiches? livres?/i);
 
     const rows = within(document.getElementById("queue")!).getAllByRole("listitem");
@@ -268,15 +270,16 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(screen.getByText("Mercredi 2 décembre · 12 h 00")).toBeInTheDocument();
   });
 
-  it("nothing waiting: a drawn empty state; a lost session renews; a reader gets nothing", async () => {
+  it("nothing waiting: a drawn empty state; refused by the guichet's gate (404, 403, 401), nothing: the layout shows the 404 or the code screen (story 10-07)", async () => {
     queue([]);
     await desk();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ce matin : aucune boutique n’attend sa vérification.");
     expect(screen.getByText("Rien à traiter pour l’instant.")).toBeInTheDocument();
-    answers["/v1/admin/shop-applications"] = { status: 401 };
-    expect(((await AdminPage()) as { props: { next: string } }).props.next).toBe("/admin");
-    answers["/v1/admin/shop-applications"] = { status: 403 };
-    await expect(AdminPage()).resolves.toBeNull();
+    for (const status of [404, 403, 401]) {
+      answers["/v1/admin/shop-applications"] = { status };
+      await expect(AdminPage()).resolves.toBeNull();
+    }
+    expect(SessionRefresh).not.toHaveBeenCalled();
   });
 
   it("the admin's own application: marked, no decision (décidé par l’humain le 02/12)", async () => {
@@ -558,6 +561,8 @@ describe("the guichet's calls, in the browser", () => {
     expect(await approveShop("s-1", refusing(404))).toEqual({ ok: false, error: "notPending" });
     expect(await refuseShop("s-1", "Une raison assez longue.", refusing(403, "OWN_APPLICATION"))).toEqual({ ok: false, error: "own" });
     expect(await markCallbackDone("c-1", refusing(409, "CALLBACK_CLOSED"))).toEqual({ ok: false, error: "closed" });
+    // Review 15-07 P3: a correction to another work's title and author.
+    expect(await correctFacts("9781544512280", { title: "T", author: "A", publisher: null, publishedYear: null, pages: null, language: null, reason: "r" }, refusing(409, "FACTS_SAME_AS_OTHER_BOOK"))).toEqual({ ok: false, error: "sameAsOtherBook" });
     expect(await refuseShop("s-1", "x", refusing(500))).toEqual({ ok: false, error: "failed" });
   });
 
@@ -586,5 +591,91 @@ describe("/admin: storefront changes go online at once (story 04-11)", () => {
     expect(screen.queryByText(/Modification|modification de vitrine/)).toBeNull();
     // The removed route is never read.
     expect(get.mock.calls.map(([path]) => path)).not.toContain("/v1/admin/store-change-requests");
+  });
+});
+
+/** Story 15-07: « Fiche à corriger », the facts of an ISBN shops reported wrong, corrected once for every shop. */
+describe("/admin: « Fiche à corriger » (story 15-07)", () => {
+  const SHEET = {
+    isbn13: "9781544512280",
+    facts: { title: "Cant Hurt Me", author: "David Goggins", publisher: "Lioncrest Publishing", publishedYear: 2018, pages: 366, language: "en" },
+    source: "OPEN_LIBRARY",
+    editionsOfWork: 2,
+    fields: [
+      { field: "title", shops: 2 },
+      { field: "pages", shops: 1 },
+    ],
+    shops: 2,
+    notes: ["Il manque l'apostrophe"],
+    since: hoursAgo(3),
+  };
+  const sheets = (items: unknown[]) => {
+    answers["/v1/admin/isbn-facts/reports"] = { status: 200, data: { items } };
+  };
+
+  it("criterion 13: the row says the book, its ISBN, the facts named wrong, by how many shops, and the notes", async () => {
+    queue([], []);
+    sheets([SHEET]);
+    await desk();
+    expect(screen.getByRole("radio", { name: "Fiches · 1" })).toBeInTheDocument();
+    expect(screen.getByText("1 fiche signalée par des boutiques.")).toBeInTheDocument();
+    const row = rowOf("Cant Hurt Me");
+    expect(row).toHaveTextContent("Fiche à corriger");
+    expect(row).toHaveTextContent("ISBN 9781544512280");
+    expect(row).toHaveTextContent("Titre · Nombre de pages");
+    expect(row).toHaveTextContent("Signalé par 2 boutiques");
+    expect(row).toHaveTextContent("« Il manque l'apostrophe »");
+  });
+
+  it("criterion 13: « Corriger » asks a reason, then sends the facts for every shop and refreshes", async () => {
+    queue([], []);
+    sheets([SHEET]);
+    const fetch = browser(() => new Response(null, { status: 204 }));
+    await desk();
+    fireEvent.click(screen.getByRole("button", { name: "Corriger la fiche de Cant Hurt Me" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Le titre, l'auteur et la langue changent pour les 2 éditions de ce livre. Son lien ne change pas.")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Titre"), { target: { value: "Can't Hurt Me" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer la correction" }));
+    expect(await within(dialog).findByText("Indiquez la raison de la correction.")).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText("Raison (obligatoire)"), { target: { value: "  Titre de la couverture  " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Enregistrer la correction" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    const [path, init] = fetch.mock.calls[0]!;
+    expect(path).toBe("/api/v1/admin/isbn-facts/9781544512280");
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(init?.body as string)).toEqual({
+      title: "Can't Hurt Me",
+      author: "David Goggins",
+      publisher: "Lioncrest Publishing",
+      publishedYear: 2018,
+      pages: 366,
+      language: "en",
+      reason: "Titre de la couverture",
+    });
+  });
+
+  it("criterion 13: « Ignorer » closes the reports; one already closed says so", async () => {
+    queue([], []);
+    sheets([SHEET]);
+    const fetch = browser(() => Response.json({ error: { code: "FACTS_REPORT_NOT_FOUND" } }, { status: 404 }));
+    await desk();
+    fireEvent.click(screen.getByRole("button", { name: "Ignorer les signalements de Cant Hurt Me" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(fetch.mock.calls[0]![0]).toBe("/api/v1/admin/isbn-facts/9781544512280/dismiss");
+    expect(fetch.mock.calls[0]![1]?.method).toBe("POST");
+  });
+
+  it("« Fiches » shows the sheets only; none says so", async () => {
+    queue([BAOBAB], [CALLBACK]);
+    sheets([SHEET]);
+    url.params = new URLSearchParams("kind=sheets");
+    await desk();
+    const rows = within(document.getElementById("queue")!).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Cant Hurt Me")]);
+    sheets([]);
+    await desk();
+    expect(screen.getByText("Aucune fiche n'a été signalée.")).toBeInTheDocument();
   });
 });

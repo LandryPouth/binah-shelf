@@ -79,7 +79,7 @@ describe("the guichet's « Journal » tab (story 10-02)", () => {
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
     renderWithIntl(<AdminNavLinks label="Guichet, rubriques" items={adminNavItems(t, null)} />);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/translation", "/admin/journal"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/translation", "/admin/journal"]);
     expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -121,7 +121,7 @@ describe("/admin/journal (story 10-02)", () => {
   it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
     await show();
     const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Réglages"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages", "Sécurité"]);
     expect(chips[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.click(chips[1]!);
     expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
@@ -171,6 +171,22 @@ describe("/admin/journal (story 10-02)", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("Champs : vide → Nom, Horaires");
   });
 
+  it("a handed-over order: named by its ref, the time shown as a date and an hour, never raw (09-01, review round 2)", async () => {
+    await show([
+      line("h", {
+        action: "ORDER_HANDED_OVER",
+        kind: "orders",
+        subject: { type: "order", id: "o1", name: "BNH-1412-0007", openable: false },
+        changes: [{ field: "status", before: "READY_FOR_HANDOVER", after: "HANDED_OVER" }, { field: "handedOverAt", before: null, after: "2026-12-14T09:05:00.000Z" }],
+      }),
+    ]);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Colis remis · Commande BNH-1412-0007");
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Colis remis" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent("2026-12-14T09:05");
+    expect(dialog).toHaveTextContent(/Remis le : vide → .*10:05/);
+  });
+
   it("a line with no before / after says so", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Rappel fait" }));
@@ -215,13 +231,21 @@ describe("/admin/journal (story 10-02)", () => {
     expect(row).toHaveTextContent("Autre");
   });
 
-  it("signed out refreshes the session; not an admin renders nothing", async () => {
-    answer.status = 401;
+  it("refused by the gate (404 to anyone but an admin, 403 without the second factor, 401): the page renders nothing, the layout shows the 404 or the code screen (story 10-07)", async () => {
     answer.data = undefined;
-    renderWithIntl(await JournalPage({ searchParams: Promise.resolve({}) }));
-    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/admin/journal" }, undefined);
-    answer.status = 403;
-    expect(await JournalPage({ searchParams: Promise.resolve({}) })).toBeNull();
+    for (const status of [404, 403, 401]) {
+      answer.status = status;
+      expect(await JournalPage({ searchParams: Promise.resolve({}) })).toBeNull();
+    }
+    expect(SessionRefresh).not.toHaveBeenCalled();
+  });
+
+  it("« Plus ancien » refused by the gate (the second factor's 12 hours over) refreshes, so the layout brings the code screen back (story 10-07)", async () => {
+    await show(LINES, "cursor-1");
+    fetchMock.mockResolvedValueOnce(Response.json({ error: { code: "SECOND_FACTOR_REQUIRED" } }, { status: 403 }));
+    fireEvent.click(screen.getByRole("button", { name: "Plus ancien" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -233,7 +257,7 @@ describe("/en/admin/journal (story 10-02)", () => {
       </NextIntlClientProvider>,
     );
     const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Settings"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings", "Security"]);
     const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
     expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
     expect(rows[2]).toHaveTextContent("By You");

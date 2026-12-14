@@ -44,12 +44,12 @@ export default async function SellerOrdersPage() {
     );
   const now = new Date();
   const today = doualaWeekday(now, await getLocale());
-  const { toAccept, toPrepare } = mine.orders.counts;
+  const { toAccept, toPrepare, toHandOver, handedOver } = mine.orders.counts;
   return (
     <ClientMessages segment="sellerParcels">
       {suspension ? <SuspendedNotice since={suspension.since} reason={suspension.reason} /> : null}
       <Parcels orders={mine.orders} today={today} now={now} readOnly={suspension !== null} />
-      {toAccept + toPrepare === 0 ? (
+      {toAccept + toPrepare + toHandOver + handedOver === 0 ? (
         <EmptyState linkAs={Link} level={2} art="empty" label={t("empty.label")} title={t("empty.title")} description={t("empty.description", { hours: mine.orders.acceptHours })} />
       ) : null}
     </ClientMessages>

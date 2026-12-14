@@ -36,7 +36,7 @@ export const CLIENT_NAMESPACES = {
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
   /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
-  orders: ["orders", "orderContact", "book", "states.rateLimited"],
+  orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
   checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
   /**
@@ -55,16 +55,20 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
+  /** /admin before the second factor (story 10-07): the code screen, the setup, the recovery codes and their toasts. */
+  secondFactor: ["secondFactor"],
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
+  /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
+  adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**
    * /seller/studio/<draft> (story 15-06, the one studio of /seller/books/new and /seller/books/<id>): its steps, save indicator, missing list and actions (`studio`), a publish refusal's sentence (`errors`); the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
    * rayons' names its chips show (story 04-04). /seller/books/{id} (story 04-06): the same form in
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
-   * contact-details warnings under the description (story 14-02).
+   * contact-details warnings under the description (story 14-02). « L'ISBN d'abord »: the lookup's states, the change-ISBN confirmation and « Signaler une erreur » (story 15-07).
    */
-  listingForm: ["listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended"],
+  listingForm: ["isbnFirst", "listingForm", "studio", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "errors", "titleAlias.languages", "storefront.suspended"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
@@ -84,12 +88,12 @@ export const CLIENT_NAMESPACES = {
   /** /seller/orders (story 07-06): « Accepter », its toasts and errors. */
   sellerParcels: ["sellerParcels", "storefront.suspended"],
   /** /requests (stories 11-01, 11-04): the form with its field errors, toasts and the cities' names; the tabs and rows, a found copy's condition from `book`; the drawer's « Fermer »; a refusal's sentence from `errors`; « Trop d’essais ». */
-  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "notificationPrefs.errors"],
+  requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "sellerRequests.availabilities", "notificationPrefs.errors"],
   /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
-  sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
+  sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions", "book.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
-   * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04). */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays"],
+   * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],
   /** / signed in (story 11-07): « Vos goûts », its chips, « Plus tard », « Mettre à jour » and its errors. */
   connectedHome: ["connectedHome.tastes"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */

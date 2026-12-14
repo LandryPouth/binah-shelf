@@ -1,0 +1,107 @@
+import type { Order } from "@binah/openapi-client";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import messages from "../messages/fr.json";
+import { timelineOf } from "./order-timeline-fixture";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/orders/BNH-1212-0001",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+
+const { OrderView } = await import("@/components/cart/order-view");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
+
+/** Aïcha's order BNH-1212-0001 at Page 237, ready for pickup. */
+function order(over: Partial<Order> = {}): Order {
+  const merged: Omit<Order, "timeline"> & Partial<Pick<Order, "timeline">> = {
+    ref: "BNH-1212-0001",
+    status: "READY_FOR_HANDOVER",
+    mode: "CUSTOMER_PICKUP",
+    store: { slug: "page-237", name: "Page 237", district: "Bastos", address: "Rue 1.839, Bastos" },
+    items: [
+      { listingId: null, quantity: 1, unitPriceXaf: 6500, title: "Les Impatientes", author: "Djaïli Amadou Amal", editionLabel: null, isbn: null, condition: "GOOD", photoUrl: null },
+      { listingId: null, quantity: 1, unitPriceXaf: 4000, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, isbn: null, condition: "NEW", photoUrl: null },
+    ],
+    booksXaf: 10500,
+    deliveryFeeXaf: 0,
+    totalXaf: 10500,
+    holdExpiresAt: "2026-12-12T09:15:00.000Z",
+    createdAt: "2026-12-12T09:00:00.000Z",
+    handover: null,
+    history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" }],
+    contact: null,
+    handoverCode: "0427",
+    handedOverAt: null,
+    ...over,
+  };
+  return { timeline: timelineOf(merged), ...merged };
+}
+
+function renderOrder(value: Order, locale: "fr" | "en" = "fr") {
+  const all = locale === "fr" ? messages : (english as unknown as typeof messages);
+  const onError = vi.fn();
+  render(
+    <NextIntlClientProvider locale={locale} messages={pickMessages(all, CLIENT_NAMESPACES.orders)} onError={onError} timeZone="Africa/Douala">
+      <OrderView order={value} readerName="Aïcha N." />
+    </NextIntlClientProvider>,
+  );
+  return { onError };
+}
+
+const codeBlock = () => screen.getByRole("region", { name: "Votre code de remise" });
+const text = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ");
+
+describe("« Votre code de remise » (story 09-01, board Suivi-mobile): the reader's side", () => {
+  it("ready: the 4 digits, hidden until « J’ai vérifié », spaced; the checks first; the leading zero kept", () => {
+    const { onError } = renderOrder(order());
+    const block = codeBlock();
+    expect(text(block)).toContain("Donnez-le seulement après avoir vérifié vos livres.");
+    expect(text(block)).toContain("Ce sont bien les 2 livres commandés");
+    // Hidden at first: no digit on the screen until the reader asks.
+    expect(block.querySelector("[data-digit]")).toBeNull();
+    expect(screen.queryByText("0")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "J’ai vérifié, afficher le code" }));
+    const digits = screen.getByRole("group", { name: "Code 0 4 2 7" });
+    expect([...digits.querySelectorAll("[data-digit]")].map((digit) => digit.textContent)).toEqual(["0", "4", "2", "7"]);
+    expect(text(block)).toContain("Dites ces 4 chiffres au libraire de Page 237 au retrait.");
+    fireEvent.click(screen.getByRole("button", { name: "Masquer le code" }));
+    expect(screen.queryByRole("group", { name: "Code 0 4 2 7" })).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("delivery: the words follow the mode (« livraison »)", () => {
+    renderOrder(order({ mode: "SELLER_DELIVERY" }));
+    fireEvent.click(screen.getByRole("button", { name: "J’ai vérifié, afficher le code" }));
+    expect(text(codeBlock())).toContain("Dites ces 4 chiffres à la personne qui vous livre pour Page 237.");
+  });
+
+  it("no code from the API (not ready, or someone else’s order): no block", () => {
+    renderOrder(order({ status: "ACCEPTED", handoverCode: null }));
+    expect(screen.queryByRole("region", { name: "Votre code de remise" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /afficher le code/ })).toBeNull();
+  });
+
+  it("handed over: « Remise le 16 déc. à 15 h 04 » with the mode, no code; English too", () => {
+    renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: "2026-12-16T14:04:00.000Z" }));
+    expect(screen.queryByRole("region", { name: "Votre code de remise" })).toBeNull();
+    expect(text(screen.getByRole("status"))).toContain("Remise le 16 déc. à 15 h 04 · retrait à la boutique");
+  });
+
+  it("English: the block and the handover line", () => {
+    const { onError } = renderOrder(order({ mode: "SELLER_DELIVERY" }), "en");
+    expect(screen.getByRole("region", { name: "Your handover code" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I’ve checked, show the code" }));
+    expect(screen.getByRole("group", { name: "Code 0 4 2 7" })).toBeTruthy();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("English: handed over by delivery", () => {
+    renderOrder(order({ mode: "SELLER_DELIVERY", status: "HANDED_OVER", handoverCode: null, handedOverAt: "2026-12-16T14:04:00.000Z" }), "en");
+    expect(text(screen.getByRole("status"))).toContain("Handed over on 16 Dec at 15:04 · delivery");
+  });
+});

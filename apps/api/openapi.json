@@ -1454,6 +1454,250 @@
         ]
       }
     },
+    "/v1/me/second-factor": {
+      "get": {
+        "operationId": "SecondFactorController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/setup": {
+      "post": {
+        "operationId": "SecondFactorController_setup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A new secret, pending until its first code; replaces an unconfirmed one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorSetupDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 setups in 15 minutes per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/confirm": {
+      "post": {
+        "operationId": "SecondFactorController_confirm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Enrolled; this session holds the second factor; the recovery codes, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorEnrolledDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_NOT_ENROLLED (no setup) or SECOND_FACTOR_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/second-factor/verify": {
+      "post": {
+        "operationId": "SecondFactorController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This session holds the second factor for 12 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorVerifiedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID, or VALIDATION_FAILED (neither or both of code and recoveryCode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: an access token naming no session; renew it first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECOND_FACTOR_NOT_ENROLLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/shelf": {
       "get": {
         "operationId": "ShelfController_list",
@@ -2156,14 +2400,82 @@
     "/v1/seller/requests": {
       "get": {
         "operationId": "SellerRequestsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "description": "popular: every open request; mine-shelves: the green dot; school; answered: « Mes réponses »",
+            "schema": {
+              "default": "popular",
+              "type": "string",
+              "enum": [
+                "popular",
+                "mine-shelves",
+                "school",
+                "answered"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The open requests of the shop’s city: title, city and date, never the reader",
+            "description": "The open requests of the shop’s city in the tab (story 11-05), most wanted first, with the four tabs’ counts; never the reader. Opening it is the shop’s visit: the navigation’s count starts again",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SellerRequestsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown tab",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/count": {
+      "get": {
+        "operationId": "SellerRequestsController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "« Demandes » in the navigation (story 11-05): new open requests of the city since the shop’s last visit, not answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerRequestsCountDto"
                 }
               }
             }
@@ -2229,7 +2541,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field",
+            "description": "VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book",
             "content": {
               "application/json": {
                 "schema": {
@@ -2259,7 +2571,7 @@
             }
           },
           "404": {
-            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days",
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days",
             "content": {
               "application/json": {
                 "schema": {
@@ -2278,8 +2590,81 @@
               }
             }
           },
+          "422": {
+            "description": "CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
           "429": {
             "description": "RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/requests/{id}/report": {
+      "post": {
+        "operationId": "SellerRequestsController_report",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "« Signaler » (story 11-05): the owner reads it in the journal; the request stays (only the owner hides one). Reported twice: one line"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2540,8 +2925,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2550,8 +2935,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2581,8 +2966,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2591,8 +2976,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2624,18 +3009,8 @@
           "204": {
             "description": "Read (again: nothing changes)"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2730,8 +3105,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2740,8 +3115,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2801,18 +3176,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2892,18 +3257,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2924,6 +3279,244 @@
           },
           "409": {
             "description": "SHOP_NOT_SUSPENDABLE: the shop is pending, refused, a draft or awaiting changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/listings": {
+      "get": {
+        "operationId": "AdminListingsController_list",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "A part of the title, the author or the shop’s name, without case or accents; empty: the newest",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "shop",
+            "required": false,
+            "in": "query",
+            "description": "One shop’s copies only",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "online: published copies; removed: copies the owner removed",
+            "schema": {
+              "default": "online",
+              "type": "string",
+              "enum": [
+                "online",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The `nextCursor` of the previous page",
+            "schema": {
+              "maxLength": 400,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminListingListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED; INVALID_CURSOR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/listings/{id}/remove": {
+      "post": {
+        "operationId": "AdminListingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "REMOVED (or already): out of every public read, its seller’s writes refused, its stock and holds untouched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeratedListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/listings/{id}/restore": {
+      "post": {
+        "operationId": "AdminListingsController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Back to the status it had when removed (or unchanged when not removed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeratedListingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND",
             "content": {
               "application/json": {
                 "schema": {
@@ -3919,6 +4512,116 @@
           },
           "409": {
             "description": "ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/orders/{ref}/handover": {
+      "post": {
+        "operationId": "SellerOrdersController_handover",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Valider la remise »: HANDED_OVER (or already was, with the same code)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerParcelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved\n\nFORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, another shop’s, or not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -5688,7 +6391,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`)",
+            "description": "RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`); or the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written",
             "content": {
               "application/json": {
                 "schema": {
@@ -5925,7 +6628,17 @@
             }
           },
           "409": {
-            "description": "ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)",
+            "description": "ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them, except a language a source or the owner gave (kept, story 15-07). REFERENCE_DECIDED: the copy changed meanwhile (another edit of it)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written",
             "content": {
               "application/json": {
                 "schema": {
@@ -6151,6 +6864,75 @@
         ]
       }
     },
+    "/v1/seller/editions/by-isbn": {
+      "get": {
+        "operationId": "SellerEditionsController_byIsbn",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-10 or ISBN-13 with a valid check digit (hyphens and spaces allowed)",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« L'ISBN d'abord » (story 15-07): the catalogue edition, else the facts kept, else one lookup at Open Library within 8 s and the process's budget; the facts found are locked (`locked`), and held by the server on every write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsbnFactsLookupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not a valid ISBN-10 or ISBN-13; nothing is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 ISBN lookups a minute for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/editions/cover": {
       "get": {
         "operationId": "SellerEditionsController_cover",
@@ -6165,7 +6947,7 @@
         ],
         "responses": {
           "200": {
-            "description": "« Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary",
+            "description": "« Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary",
             "content": {
               "application/json": {
                 "schema": {
@@ -6917,18 +7699,8 @@
           "204": {
             "description": "Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -6970,18 +7742,8 @@
           "204": {
             "description": "The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7161,7 +7923,7 @@
             }
           },
           "409": {
-            "description": "DRAFT_LIMIT: the shop already holds 100 open drafts",
+            "description": "DRAFT_LIMIT: the shop already holds 100 open drafts. LISTING_REMOVED: the owner removed the copy (story 10-04)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7319,7 +8081,7 @@
             }
           },
           "409": {
-            "description": "DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto)",
+            "description": "DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto). LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing saved",
             "content": {
               "application/json": {
                 "schema": {
@@ -7469,7 +8231,103 @@
             }
           },
           "409": {
-            "description": "DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update",
+            "description": "DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update. LISTING_REMOVED: a change of a copy the owner removed (story 10-04), nothing written, the draft kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/isbn-facts/{isbn}/reports": {
+      "post": {
+        "operationId": "IsbnFactsReportsController_report",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsReportBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent again: the shop's open report of this ISBN updated, still one"
+          },
+          "201": {
+            "description": "The shop's first open report of this ISBN"
+          },
+          "400": {
+            "description": "ISBN_INVALID; VALIDATION_FAILED: no fact named, an unknown one, a note over 300 characters or holding a phone, link, email or HTML",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_NOT_FOUND: Binah shows no facts for this ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 reports a day for this account",
             "content": {
               "application/json": {
                 "schema": {
@@ -7499,8 +8357,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7509,8 +8367,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7564,8 +8422,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7574,8 +8432,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7614,18 +8472,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7686,16 +8534,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: a note too long or with a hidden character",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7784,16 +8622,6 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
             "description": "OWN_APPLICATION: the admin’s own application, another admin decides it",
             "content": {
@@ -7866,16 +8694,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: no note, or not 10 to 500 characters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -7972,16 +8790,6 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
             "description": "OWN_APPLICATION: the admin’s own application, another admin decides it",
             "content": {
@@ -8033,8 +8841,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8043,8 +8851,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8076,18 +8884,8 @@
           "204": {
             "description": "Closed, the admin journaled"
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8137,8 +8935,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8147,8 +8945,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8186,8 +8984,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8196,8 +8994,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8241,16 +9039,6 @@
           },
           "400": {
             "description": "VALIDATION_FAILED: no reason, or not 3 to 500 characters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "UNAUTHENTICATED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8339,8 +9127,102 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "FORBIDDEN: not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/reports": {
+      "get": {
+        "operationId": "IsbnFactsController_reports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactsReportListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/{isbn}": {
+      "put": {
+        "operationId": "IsbnFactsController_correct",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Corrected in one transaction: the stored facts and the edition become the owner's (`ADMIN`), the work's title, author and language change for every edition (slug kept), the open reports CORRECTED, one journal line ISBN_FACTS_CORRECTED"
+          },
+          "400": {
+            "description": "ISBN_INVALID; VALIDATION_FAILED: a fact out of its rules, or no reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -8350,7 +9232,90 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN: not an admin",
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_REPORT_NOT_FOUND: no open report for this ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "FACTS_SAME_AS_OTHER_BOOK: the title and author (normalised) are another work's; nothing written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/isbn-facts/{isbn}/dismiss": {
+      "post": {
+        "operationId": "IsbnFactsController_dismiss",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsDismissDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Every open report of the ISBN DISMISSED, journaled ISBN_FACTS_REPORT_DISMISSED"
+          },
+          "400": {
+            "description": "ISBN_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FACTS_REPORT_NOT_FOUND: no open report for this ISBN",
             "content": {
               "application/json": {
                 "schema": {
@@ -8837,6 +9802,11 @@
             "type": "boolean",
             "description": "Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » »"
           },
+          "tableOfContentsUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Table des matières » (story 11-05): the copy's photo of its table of contents, under the rules of `SearchItemDto.photoUrl`, never in `photos`; the page shows it last. null: none"
+          },
           "description": {
             "nullable": true,
             "description": "The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description",
@@ -8867,6 +9837,7 @@
           "quantity",
           "photos",
           "coverIncluded",
+          "tableOfContentsUrl",
           "description",
           "handover"
         ]
@@ -10207,6 +11178,106 @@
           "next"
         ]
       },
+      "SecondFactorStatusDto": {
+        "type": "object",
+        "properties": {
+          "enrolled": {
+            "type": "boolean",
+            "description": "An authenticator app is set up and confirmed"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when this session opens the guichet: 12 hours after the code, never beyond the session"
+          }
+        },
+        "required": [
+          "enrolled",
+          "validUntil"
+        ]
+      },
+      "SecondFactorSetupDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The new secret in base32, for typing into the app"
+          },
+          "otpauthUri": {
+            "type": "string",
+            "example": "otpauth://totp/Binah%20Shelf:owner%40example.com?secret=…&issuer=Binah%20Shelf&algorithm=SHA1&digits=6&period=30"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUri"
+        ]
+      },
+      "SecondFactorCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456",
+            "description": "The 6 digits the app shows"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "SecondFactorEnrolledDto": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "description": "Shown once: never readable again",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "recoveryCodes",
+          "validUntil"
+        ]
+      },
+      "SecondFactorVerifyDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456"
+          },
+          "recoveryCode": {
+            "type": "string",
+            "example": "K7PQ-M3XZ9R",
+            "description": "One of the 10 recovery codes; spaces, dashes and case ignored"
+          }
+        }
+      },
+      "SecondFactorVerifiedDto": {
+        "type": "object",
+        "properties": {
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recoveryCodesLeft": {
+            "type": "number",
+            "description": "Recovery codes not used yet"
+          }
+        },
+        "required": [
+          "validUntil",
+          "recoveryCodesLeft"
+        ]
+      },
       "ShelfItemDto": {
         "type": "object",
         "properties": {
@@ -10698,6 +11769,15 @@
           "city"
         ]
       },
+      "AnswerAvailability": {
+        "type": "string",
+        "enum": [
+          "IN_SHOP",
+          "ORDER_7_DAYS",
+          "ORDER_15_DAYS"
+        ],
+        "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01"
+      },
       "RequestAnswerDto": {
         "type": "object",
         "properties": {
@@ -10712,12 +11792,37 @@
           "answeredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "condition": {
+            "nullable": true,
+            "description": "The copy’s condition (story 11-05); null for an answer of 11-01",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "nullable": true,
+            "description": "« En rayon » or on order (story 11-05); null for an answer of 11-01",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "overBudget": {
+            "type": "boolean",
+            "description": "Over the request’s budget (story 11-05): allowed, and said to the reader"
           }
         },
         "required": [
           "shopName",
           "priceXaf",
-          "answeredAt"
+          "answeredAt",
+          "condition",
+          "availability",
+          "overBudget"
         ]
       },
       "MyRequestDto": {
@@ -10872,6 +11977,59 @@
           "supportedByMe"
         ]
       },
+      "SellerRequestBookDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author"
+        ]
+      },
+      "MySellerAnswerDto": {
+        "type": "object",
+        "properties": {
+          "priceXaf": {
+            "type": "number"
+          },
+          "condition": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "priceXaf",
+          "condition",
+          "availability",
+          "answeredAt"
+        ]
+      },
       "SellerRequestDto": {
         "type": "object",
         "properties": {
@@ -10881,6 +12039,15 @@
           },
           "title": {
             "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "« Édition, ISBN ou précision », shown as typed"
           },
           "city": {
             "allOf": [
@@ -10893,38 +12060,148 @@
             "type": "string",
             "format": "date-time"
           },
+          "readers": {
+            "type": "number",
+            "description": "The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs »)"
+          },
+          "budgetXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "« Budget ≤ 5 000 F »; null: any price"
+          },
+          "acceptedCondition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "school": {
+            "type": "boolean",
+            "description": "« Programme scolaire »"
+          },
+          "onMyShelves": {
+            "type": "boolean",
+            "description": "The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history"
+          },
+          "suggestedPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "description": "« Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free"
+          },
+          "book": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerRequestBookDto"
+              }
+            ]
+          },
           "answeredByMe": {
             "type": "boolean",
             "description": "Whether the caller’s shop answered it already"
+          },
+          "reportedByMe": {
+            "type": "boolean",
+            "description": "Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée »"
           },
           "myPriceXaf": {
             "type": "number",
             "nullable": true,
             "description": "The price of the caller’s answer, in XAF; null before it answered"
+          },
+          "myAnswer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MySellerAnswerDto"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "title",
+          "author",
+          "details",
           "city",
           "createdAt",
+          "readers",
+          "budgetXaf",
+          "acceptedCondition",
+          "school",
+          "onMyShelves",
+          "suggestedPriceXaf",
+          "book",
           "answeredByMe",
-          "myPriceXaf"
+          "reportedByMe",
+          "myPriceXaf",
+          "myAnswer"
+        ]
+      },
+      "SellerRequestCountsDto": {
+        "type": "object",
+        "properties": {
+          "popular": {
+            "type": "number"
+          },
+          "mineShelves": {
+            "type": "number"
+          },
+          "school": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "popular",
+          "mineShelves",
+          "school",
+          "answered"
         ]
       },
       "SellerRequestsDto": {
         "type": "object",
         "properties": {
           "items": {
-            "description": "The open requests of the shop’s city, newest first, at most 100",
+            "description": "The open requests of the shop’s city in the tab, most wanted first (then newest), at most 100",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SellerRequestDto"
             }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SellerRequestCountsDto"
+          },
+          "city": {
+            "description": "The shop’s city: « On cherche · Yaoundé »",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
           }
         },
         "required": [
-          "items"
+          "items",
+          "counts",
+          "city"
+        ]
+      },
+      "SellerRequestsCountDto": {
+        "type": "object",
+        "properties": {
+          "fresh": {
+            "type": "number",
+            "description": "Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out"
+          }
+        },
+        "required": [
+          "fresh"
         ]
       },
       "AnswerRequestDto": {
@@ -10935,11 +12212,35 @@
             "minimum": 100,
             "maximum": 500000,
             "example": 5500,
-            "description": "Whole francs CFA"
+            "description": "Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)"
+          },
+          "condition": {
+            "description": "« État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED`",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "availability": {
+            "description": "« Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerAvailability"
+              }
+            ]
+          },
+          "bookSlug": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "l-aventure-ambigue",
+            "description": "The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`"
           }
         },
         "required": [
-          "priceXaf"
+          "priceXaf",
+          "condition",
+          "availability"
         ]
       },
       "HomePlaceDto": {
@@ -11069,7 +12370,8 @@
           "CANCELLED",
           "PAID",
           "ACCEPTED",
-          "READY_FOR_HANDOVER"
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
         ]
       },
       "HandoverMode": {
@@ -11794,6 +13096,173 @@
           "id",
           "status",
           "suspendedAt"
+        ]
+      },
+      "ModeratedListingStatus": {
+        "type": "string",
+        "enum": [
+          "PUBLISHED",
+          "REMOVED"
+        ]
+      },
+      "AdminListingRemovalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Photos d’un autre exemplaire."
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reason",
+          "removedAt"
+        ]
+      },
+      "AdminListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModeratedListingStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mongo Beti"
+          },
+          "bookSlug": {
+            "type": "string",
+            "example": "ville-cruelle",
+            "description": "The book page’s slug (« Voir sur la fiche »)"
+          },
+          "shopName": {
+            "type": "string",
+            "example": "Feuillets"
+          },
+          "shopSlug": {
+            "type": "string",
+            "example": "feuillets"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 4300
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its main photo"
+          },
+          "removal": {
+            "nullable": true,
+            "description": "Null unless removed",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminListingRemovalDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "author",
+          "bookSlug",
+          "shopName",
+          "shopSlug",
+          "condition",
+          "priceXaf",
+          "photoUrl",
+          "removal"
+        ]
+      },
+      "AdminListingListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminListingDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass it as `cursor` for the next page; null on the last"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ListingModerationReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "example": "Photos d’un autre exemplaire."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ListingStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED",
+          "WITHDRAWN",
+          "REMOVED"
+        ],
+        "description": "REMOVED, or the status it went back to"
+      },
+      "ModeratedListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "REMOVED, or the status it went back to",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
         ]
       },
       "ListingCopyDto": {
@@ -12853,6 +14322,108 @@
           "whatsapp"
         ]
       },
+      "OrderTimelineStepKey": {
+        "type": "string",
+        "enum": [
+          "PAID",
+          "ACCEPTED",
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
+        ]
+      },
+      "OrderTimelineStepState": {
+        "type": "string",
+        "enum": [
+          "done",
+          "current",
+          "upcoming"
+        ],
+        "description": "`current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted"
+      },
+      "OrderTimelineStepDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineStepKey"
+              }
+            ]
+          },
+          "state": {
+            "description": "`current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineStepState"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the step was reached; null while upcoming, or on an order older than its column"
+          }
+        },
+        "required": [
+          "key",
+          "state",
+          "at"
+        ]
+      },
+      "OrderTimelineEndStatus": {
+        "type": "string",
+        "enum": [
+          "CANCELLED",
+          "PAYMENT_EXPIRED"
+        ]
+      },
+      "OrderTimelineEndDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineEndStatus"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "at"
+        ]
+      },
+      "OrderTimelineDto": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "description": "Paid, accepted, ready, handed over; empty when the order ended unpaid",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTimelineStepDto"
+            }
+          },
+          "end": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineEndDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "steps",
+          "end"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -12931,6 +14502,22 @@
                 "$ref": "#/components/schemas/OrderContactDto"
               }
             ]
+          },
+          "handoverCode": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9]{4}$",
+            "example": "0427",
+            "description": "The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/OrderTimelineDto"
           }
         },
         "required": [
@@ -12946,7 +14533,10 @@
           "createdAt",
           "handover",
           "history",
-          "contact"
+          "contact",
+          "handoverCode",
+          "handedOverAt",
+          "timeline"
         ]
       },
       "RestoredLineDto": {
@@ -13014,7 +14604,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID (« À accepter ») or ACCEPTED (« À préparer »)",
+            "description": "PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine »)",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -13095,6 +14685,12 @@
             "type": "string",
             "nullable": true,
             "description": "When the shop accepted it; null while « À accepter »"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
           }
         },
         "required": [
@@ -13110,7 +14706,8 @@
           "delay",
           "pickupWindow",
           "acceptBy",
-          "acceptedAt"
+          "acceptedAt",
+          "handedOverAt"
         ]
       },
       "SellerOrderCountsDto": {
@@ -13127,11 +14724,25 @@
             "example": 2,
             "minimum": 0,
             "description": "« À préparer »: accepted, not yet ready"
+          },
+          "toHandOver": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0,
+            "description": "« À remettre » (story 09-01): ready, waiting for the reader’s code"
+          },
+          "handedOver": {
+            "type": "integer",
+            "example": 3,
+            "minimum": 0,
+            "description": "« Remis cette semaine » (story 09-01): handed over in the last 7 days"
           }
         },
         "required": [
           "toAccept",
-          "toPrepare"
+          "toPrepare",
+          "toHandOver",
+          "handedOver"
         ]
       },
       "SellerOrdersDto": {
@@ -13146,6 +14757,20 @@
           },
           "toPrepare": {
             "description": "ACCEPTED, the earliest accepted first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "toHandOver": {
+            "description": "READY_FOR_HANDOVER (story 09-01), the earliest ready first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerOrderRowDto"
+            }
+          },
+          "handedOver": {
+            "description": "HANDED_OVER in the last 7 days (story 09-01), the latest first",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SellerOrderRowDto"
@@ -13168,6 +14793,8 @@
         "required": [
           "toAccept",
           "toPrepare",
+          "toHandOver",
+          "handedOver",
           "counts",
           "acceptHours"
         ]
@@ -13334,7 +14961,7 @@
             "pattern": "^BNH-\\d{4}-\\d{4}$"
           },
           "status": {
-            "description": "PAID, ACCEPTED or READY_FOR_HANDOVER",
+            "description": "PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER",
             "allOf": [
               {
                 "$ref": "#/components/schemas/OrderStatus"
@@ -13411,6 +15038,20 @@
             "nullable": true,
             "description": "When « Colis prêt » was tapped"
           },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
+          },
+          "timeline": {
+            "description": "The order’s timeline, the same as the reader’s (story 09-02)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineDto"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -13438,6 +15079,8 @@
           "acceptBy",
           "acceptedAt",
           "readyAt",
+          "handedOverAt",
+          "timeline",
           "items",
           "buyer",
           "money"
@@ -13454,6 +15097,20 @@
         },
         "required": [
           "picked"
+        ]
+      },
+      "HandOverDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "0427",
+            "pattern": "^[0-9]{4}$",
+            "description": "The reader’s handover code, exactly four digits"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "StockReason": {
@@ -15016,6 +16673,11 @@
             "format": "uuid",
             "description": "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one"
           },
+          "tableOfContentsUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Table des matières (si possible) » (story 11-05, owner decision 5): one more ready upload of the shop, not in `photoUploadIds`, stored as the copy's last photo, marked as its table of contents. Optional: a copy publishes without it, and it never stands for the photo `PHOTO_REQUIRED` asks. It counts among the 6 pictures (`VALIDATION_FAILED` `picturesWithCover` past 6). It is the main photo only if `mainUploadId` names it"
+          },
           "useEditionCover": {
             "type": "boolean",
             "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out"
@@ -15053,14 +16715,6 @@
           "priceXaf",
           "publish",
           "book"
-        ]
-      },
-      "ListingStatus": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "PUBLISHED",
-          "WITHDRAWN"
         ]
       },
       "SellerListingBookDto": {
@@ -15180,9 +16834,10 @@
           "DRAFT",
           "ONLINE",
           "SOLD_OUT",
-          "WITHDRAWN"
+          "WITHDRAWN",
+          "REMOVED"
         ],
-        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »"
+        "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)"
       },
       "MyListingBookDto": {
         "type": "object",
@@ -15279,12 +16934,34 @@
           "isMain": {
             "type": "boolean",
             "description": "Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one"
+          },
+          "tableOfContents": {
+            "type": "boolean",
+            "description": "« Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last"
           }
         },
         "required": [
           "id",
           "url",
-          "isMain"
+          "isMain",
+          "tableOfContents"
+        ]
+      },
+      "ListingRemovalDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Photos d’un autre exemplaire."
+          },
+          "removedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "reason",
+          "removedAt"
         ]
       },
       "MyListingDto": {
@@ -15302,7 +16979,7 @@
             ]
           },
           "state": {
-            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »",
+            "description": "DRAFT « Brouillon »; ONLINE « En ligne »; SOLD_OUT « Épuisé » (published, nothing available: on hand 0, or every copy held for a checkout, story 05-02); WITHDRAWN « Retiré »; REMOVED « Retiré par Binah Shelf » (story 10-04: every seller write is 409 LISTING_REMOVED)",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MyListingState"
@@ -15394,6 +17071,16 @@
           "useEditionCover": {
             "type": "boolean",
             "description": "« Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover"
+          },
+          "removal": {
+            "nullable": true,
+            "description": "Why the owner removed it (story 10-04); null unless REMOVED",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingRemovalDto"
+              }
+            ]
           }
         },
         "required": [
@@ -15415,7 +17102,8 @@
           "edition",
           "photos",
           "otherTitle",
-          "useEditionCover"
+          "useEditionCover",
+          "removal"
         ]
       },
       "MyListingsDto": {
@@ -15506,36 +17194,24 @@
           }
         }
       },
-      "EditionCoverStatus": {
+      "IsbnLookupStatus": {
         "type": "string",
         "enum": [
+          "CATALOGUE",
           "FOUND",
           "NONE",
           "UNKNOWN"
         ],
-        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+        "description": "CATALOGUE: an edition Binah knows; FOUND: read at Open Library or corrected by the owner; NONE: nobody knows it (manual entry); UNKNOWN: could not ask now (manual entry, « Réessayer »)"
       },
-      "EditionCoverDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/EditionCoverStatus"
-              }
-            ]
-          },
-          "url": {
-            "type": "string",
-            "nullable": true,
-            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
-          }
-        },
-        "required": [
-          "status",
-          "url"
-        ]
+      "FactsOrigin": {
+        "type": "string",
+        "enum": [
+          "CATALOGUE",
+          "OPEN_LIBRARY",
+          "ADMIN"
+        ],
+        "description": "Whose facts: « D’après le catalogue Binah », « D’après Open Library », « D’après Binah » (the owner's correction)"
       },
       "SellerEditionDto": {
         "type": "object",
@@ -15615,6 +17291,156 @@
           "language",
           "rayon",
           "pages"
+        ]
+      },
+      "BookFactsDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "Can't Hurt Me",
+            "description": "As the source gives it: never translated nor re-cased"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true,
+            "example": "David Goggins",
+            "description": "Several authors joined « A, B » (3 at most)"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Lioncrest Publishing"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 2018
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "example": 366
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "ISO 639-1"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language"
+        ]
+      },
+      "FactName": {
+        "type": "string",
+        "enum": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language"
+        ],
+        "description": "The facts with a value: read-only in the studio, held by the server on every write"
+      },
+      "IsbnFactsLookupDto": {
+        "type": "object",
+        "properties": {
+          "isbn13": {
+            "type": "string",
+            "example": "9781544512280",
+            "description": "The ISBN-13 of what was typed (an ISBN-10 is turned into it)"
+          },
+          "status": {
+            "description": "CATALOGUE: an edition Binah knows; FOUND: read at Open Library or corrected by the owner; NONE: nobody knows it (manual entry); UNKNOWN: could not ask now (manual entry, « Réessayer »)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsbnLookupStatus"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "description": "Whose facts: « D’après le catalogue Binah », « D’après Open Library », « D’après Binah » (the owner's correction)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          },
+          "edition": {
+            "nullable": true,
+            "description": "The catalogue edition when CATALOGUE (`fromEditionId` once used)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SellerEditionDto"
+              }
+            ]
+          },
+          "facts": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFactsDto"
+              }
+            ]
+          },
+          "locked": {
+            "type": "array",
+            "description": "The facts with a value: read-only in the studio, held by the server on every write",
+            "items": {
+              "$ref": "#/components/schemas/FactName"
+            }
+          }
+        },
+        "required": [
+          "isbn13",
+          "status",
+          "source",
+          "edition",
+          "facts",
+          "locked"
+        ]
+      },
+      "EditionCoverStatus": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+      },
+      "EditionCoverDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+          }
+        },
+        "required": [
+          "status",
+          "url"
         ]
       },
       "SellerEditionsDto": {
@@ -15963,6 +17789,30 @@
           }
         }
       },
+      "DraftIsbnLookupDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IsbnLookupStatus"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "source"
+        ]
+      },
       "DraftMissingCode": {
         "type": "string",
         "enum": [
@@ -16057,6 +17907,16 @@
             "format": "uuid",
             "nullable": true
           },
+          "tableOfContents": {
+            "nullable": true,
+            "description": "« Table des matières » (story 11-05), apart from `photos`; null: none, or no longer available",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftPhotoDto"
+              }
+            ]
+          },
           "useEditionCover": {
             "type": "boolean"
           },
@@ -16066,6 +17926,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/DraftOtherTitleDto"
+              }
+            ]
+          },
+          "isbnLookup": {
+            "nullable": true,
+            "description": "What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftIsbnLookupDto"
               }
             ]
           },
@@ -16100,8 +17970,10 @@
           "copy",
           "photos",
           "mainUploadId",
+          "tableOfContents",
           "useEditionCover",
           "otherTitle",
+          "isbnLookup",
           "missing",
           "errors",
           "createdAt",
@@ -16234,6 +18106,12 @@
             "nullable": true,
             "description": "One of the photos (else 400 MAIN_PHOTO_NOT_IN_PHOTOS); null: none chosen"
           },
+          "tableOfContentsUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "« Table des matières (si possible) » (story 11-05): one more ready upload, not among `photoUploadIds`, kept as the copy’s last photo; null drops it. A new copy’s only: a change keeps or drops the copy’s own (400 VALIDATION_FAILED otherwise)"
+          },
           "useEditionCover": {
             "type": "boolean"
           },
@@ -16246,10 +18124,42 @@
                 "$ref": "#/components/schemas/DraftOtherTitleDto"
               }
             ]
+          },
+          "isbnLookup": {
+            "nullable": true,
+            "description": "Replaces the draft’s; null: none (the ISBN erased or changed)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftIsbnLookupDto"
+              }
+            ]
           }
         },
         "required": [
           "revision"
+        ]
+      },
+      "FactsReportBodyDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The facts the shop finds wrong, one at least",
+            "items": {
+              "$ref": "#/components/schemas/FactName"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Optional; no phone, link, email or HTML (story 14-02)"
+          }
+        },
+        "required": [
+          "fields"
         ]
       },
       "ApplicantDto": {
@@ -16970,7 +18880,9 @@
           "shops",
           "callbacks",
           "moderation",
-          "settings"
+          "orders",
+          "settings",
+          "security"
         ]
       },
       "JournalActorDto": {
@@ -17007,6 +18919,7 @@
               "shop",
               "account",
               "edition",
+              "order",
               "setting",
               "other"
             ]
@@ -17129,6 +19042,161 @@
           "items",
           "nextCursor"
         ]
+      },
+      "FactsReportFieldDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactName"
+              }
+            ]
+          },
+          "shops": {
+            "type": "number",
+            "description": "How many shops named it"
+          }
+        },
+        "required": [
+          "field",
+          "shops"
+        ]
+      },
+      "FactsReportRowDto": {
+        "type": "object",
+        "properties": {
+          "isbn13": {
+            "type": "string",
+            "example": "9781544512280"
+          },
+          "facts": {
+            "description": "What sellers see today (the edition's, else the stored facts)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookFactsDto"
+              }
+            ]
+          },
+          "source": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FactsOrigin"
+              }
+            ]
+          },
+          "editionsOfWork": {
+            "type": "number",
+            "description": "The editions of its work (a title corrected changes them all); 0 without an edition"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactsReportFieldDto"
+            }
+          },
+          "shops": {
+            "type": "number",
+            "description": "Shops with an open report"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The oldest open report"
+          }
+        },
+        "required": [
+          "isbn13",
+          "facts",
+          "source",
+          "editionsOfWork",
+          "fields",
+          "shops",
+          "notes",
+          "since"
+        ]
+      },
+      "FactsReportListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One per ISBN with open reports, the oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FactsReportRowDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FactsCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1450,
+            "maximum": 2100
+          },
+          "pages": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "ISO 639-1"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required: why (journaled)"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "pages",
+          "language",
+          "reason"
+        ]
+      },
+      "FactsDismissDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        }
       }
     }
   }

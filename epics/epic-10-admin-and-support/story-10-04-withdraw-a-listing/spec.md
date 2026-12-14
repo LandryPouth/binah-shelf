@@ -41,13 +41,13 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 
 ## Acceptance Criteria
 
-- [ ] Given Feuillets' published copy of « Ville cruelle », when the owner removes it with « photos d'un autre exemplaire », then its status is `REMOVED`, one `LISTING_REMOVED` line holds the reason and the previous status, and search, the book page and Feuillets' storefront no longer show it. Feuillets' other copies still show.
-- [ ] Given that removed copy, when its seller edits, publishes, corrects its stock or adds a photo, then 409 `LISTING_REMOVED` and nothing changes. « Mes livres » shows « Retiré par Binah Shelf » with the reason.
-- [ ] Given a removed copy that was `PUBLISHED`, when the owner restores it, then it is `PUBLISHED` again and visible if in stock. One that was `WITHDRAWN` by its seller goes back to `WITHDRAWN`.
-- [ ] Given a copy with an active 15-min hold, when it is removed, then the hold stays active and its quantity and held count are unchanged.
-- [ ] Given remove sent twice, then one change and one line. Given a reader or a seller, when they call the admin listing routes, then 403.
-- [ ] Given « Catalogue » at 390 px and 1440 px, when the owner searches « ville » and removes a copy, then rows, the reason drawer (phone) or dialog (desktop) and the toast match the guichet.
-- [ ] Given a removed copy with an open draft in the studio (15-06), when its seller saves or publishes the draft, then 409 `LISTING_REMOVED` and the copy stays removed.
+- [x] Given Feuillets' published copy of « Ville cruelle », when the owner removes it with « photos d'un autre exemplaire », then its status is `REMOVED`, one `LISTING_REMOVED` line holds the reason and the previous status, and search, the book page and Feuillets' storefront no longer show it. Feuillets' other copies still show.
+- [x] Given that removed copy, when its seller edits, publishes, corrects its stock or adds a photo, then 409 `LISTING_REMOVED` and nothing changes. « Mes livres » shows « Retiré par Binah Shelf » with the reason.
+- [x] Given a removed copy that was `PUBLISHED`, when the owner restores it, then it is `PUBLISHED` again and visible if in stock. One that was `WITHDRAWN` by its seller goes back to `WITHDRAWN`.
+- [x] Given a copy with an active 15-min hold, when it is removed, then the hold stays active and its quantity and held count are unchanged.
+- [x] Given remove sent twice, then one change and one line. Given a reader or a seller, when they call the admin listing routes, then 403.
+- [x] Given « Catalogue » at 390 px and 1440 px, when the owner searches « ville » and removes a copy, then rows, the reason drawer (phone) or dialog (desktop) and the toast match the guichet.
+- [x] Given a removed copy with an open draft in the studio (15-06), when its seller saves or publishes the draft, then 409 `LISTING_REMOVED` and the copy stays removed.
 
 ## Edge Cases
 

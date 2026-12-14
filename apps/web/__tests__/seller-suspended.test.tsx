@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
+import { timelineOf } from "./order-timeline-fixture";
 
 /** Story 10-03: « Ma boutique » of a suspended shop says since when, why (as typed), and how to reach the team. */
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/seller", useSearchParams: () => new URLSearchParams() }));
@@ -116,6 +117,7 @@ const PARCEL = {
   items: [{ id: "0b6f3c1e-0000-4000-8000-000000000009", title: "Ville cruelle", author: "Mongo Beti", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 2500, photoUrl: null, shelfRef: null, pickedAt: null }],
   buyer: { name: "Aïcha Ndongo", district: "Bastos", addressLine: null, landmark: null, phone: "+237690123434", nthOrder: 1 },
   money: { booksXaf: 2500, deliveryFeeXaf: 0, commissionRateBps: 1000, commissionXaf: 250, payoutXaf: 2250 },
+  timeline: timelineOf({ status: "ACCEPTED", paidAt: "2026-12-23T15:02:00.000Z", acceptedAt: "2026-12-23T15:40:00.000Z" }),
 };
 const ROW = {
   ref: "BNH-2412-0001",
@@ -156,7 +158,7 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
   });
 
   it("« Vos colis »: the paid order is listed, without « Accepter »", async () => {
-    answers["/v1/seller/orders"] = { status: 200, data: { toAccept: [ROW], toPrepare: [], counts: { toAccept: 1, toPrepare: 0 }, acceptHours: 4 } };
+    answers["/v1/seller/orders"] = { status: 200, data: { toAccept: [ROW], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 1, toPrepare: 0, toHandOver: 0, handedOver: 0 }, acceptHours: 4 } };
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
     renderWithIntl(await SellerOrdersPage());
     expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
@@ -174,9 +176,17 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     expect(screen.queryByRole("button", { name: messages.sellerParcel.ready.pickup })).toBeNull();
   });
 
+  it("« Préparer un colis » of a ready parcel: readable, no code entry (story 09-01 with 10-03)", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
+    answers["/v1/seller/orders/{ref}"] = { status: 200, data: { ...PARCEL, status: "READY_FOR_HANDOVER", readyAt: "2026-12-10T10:00:00.000Z", timeline: timelineOf({ ...PARCEL, status: "READY_FOR_HANDOVER", readyAt: "2026-12-10T10:00:00.000Z" }), items: PARCEL.items.map((item) => ({ ...item, pickedAt: "2026-12-10T09:00:00.000Z" })) } };
+    renderWithIntl(await SellerParcelPage({ params: Promise.resolve({ ref: PARCEL.ref }) }));
+    expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.sellerParcel.handover.open })).toBeNull();
+  });
+
   it("« Préparer un colis » of a paid order: readable, no « Accepter » (review 2)", async () => {
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
-    answers["/v1/seller/orders/{ref}"] = { status: 200, data: { ...PARCEL, status: "PAID", acceptedAt: null } };
+    answers["/v1/seller/orders/{ref}"] = { status: 200, data: { ...PARCEL, status: "PAID", acceptedAt: null, timeline: timelineOf({ ...PARCEL, status: "PAID", acceptedAt: null }) } };
     renderWithIntl(await SellerParcelPage({ params: Promise.resolve({ ref: PARCEL.ref }) }));
     expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: messages.sellerParcels.accept })).toBeNull();
@@ -186,7 +196,7 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     // The studio's entry (story 15-06): the draft is refused like any write of a suspended shop.
     answers["/v1/seller/drafts"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
-    const page = await NewBookPage({ params: Promise.resolve({ locale: "fr" }) });
+    const page = await NewBookPage({ params: Promise.resolve({ locale: "fr" }), searchParams: Promise.resolve({}) });
     expect(page.type).toBe(DraftUnavailable);
     renderWithIntl(await DraftUnavailable(page.props));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre boutique est suspendue depuis le 24 déc.");

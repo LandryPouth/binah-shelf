@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 import { SYSTEM_ACTOR_ID } from '../src/audit/public/index.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'journal-e2e-';
@@ -47,6 +48,8 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
+    // An ADMIN here has given the second factor (story 10-07): this file tests the journal, not the gate.
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -179,12 +182,12 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
     expect(refused.body.error.code).toBe('VALIDATION_FAILED');
   });
 
-  it('reader and seller get 403, signed out 401', async () => {
+  it('reader, seller and signed out get 404: the guichet is not there for them (story 10-07)', async () => {
     const reader = await account('reader');
     const seller = await account('seller2', 'SELLER');
-    await journal(reader).expect(403);
-    await journal(seller).expect(403);
-    await http().get('/v1/admin/journal').expect(401);
+    expect((await journal(reader).expect(404)).body.error.code).toBe('NOT_FOUND');
+    await journal(seller).expect(404);
+    await http().get('/v1/admin/journal').expect(404);
   });
 
   it('masks a phone number and names a deleted account « Compte supprimé »', async () => {

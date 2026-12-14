@@ -1,0 +1,42 @@
+# Story 08-06 — Les versements de 10 h
+
+## User Value
+
+Every morning at 10:00, each shop with at least 500 F available receives one Mobile Money payout to its verified number (owner decision 6). A shop owing money after a refund (decision 5) sees it deducted before anything is paid. MMGate's modem limits, ceiling and balance errors never lose money: the payout is retried or held, and the owner is told.
+
+**Must land first:** 08-04 (available balances), 08-05 (verified numbers).
+
+## Requirements
+
+- `Payout` outbox (in `payments`): `storeId`, `amountXaf`, `kind` (`SHOP` | `REFUND` for 08-07), `status` `QUEUED → SENDING → SENT → SUCCEEDED | FAILED | HELD`, `operations` (one or more `ProviderOperation` of kind `DISBURSE`, written `SENDING` before each call), `scheduledFor`, `attempts`, `lastError`.
+- Batch job at 10:00 Africa/Douala (cron lock; `PAYOUT_HOUR`, default 10): for each store with an active payout number and `SHOP_AVAILABLE ≥ 500` (`PAYOUT_MIN_XAF`): one `Payout` of the whole available amount; entries `SHOP_AVAILABLE → REFUNDS_PENDING`-style transit account `PAYOUT_IN_FLIGHT` at queueing; `→ SHOP_PAID_OUT` on 400; reversed on failure. Below 500 F, or no number: nothing, the shop reads why (08-10).
+- A negative `SHOP_AVAILABLE` (debt, 08-07) is netted by construction (the balance is the sum); no payout while it is ≤ 500.
+- Disbursement results (08-01's `normalise`): `accepted` → poll as 08-01; `modem_liquidity{max}` (311) → split into operations of at most `max`, or re-queue in 30 min, max 6 tries a day, then `HELD` + owner alert; `ceiling` (305) / `balance` (307) → stop the whole batch, `HELD` for all, owner alert « Plafond MMGate atteint » / « Solde MMGate insuffisant »; `bad_number` (310) → `FAILED`, number marked `NEEDS_OWNER`, shop told; `duplicate` (600) → re-queue 10 min, never auto-confirmed; `unknown` → `UNKNOWN`, resolved by 08-09, never resent.
+- Guard: before the batch, `GET /v2/balance` ≥ the batch total, else the batch is held and the owner alerted.
+- Owner: « Relancer » on a `HELD` or `FAILED` payout (re-queues the same `Payout`, journaled); a shop can be put on « Versements suspendus » (10-03's suspension does it automatically) — its money stays available.
+- WhatsApp « Versement envoyé : 14 000 F vers 6•• •• •4 32 » to the shop; journal `PAYOUT_SENT`, `PAYOUT_FAILED`, `PAYOUT_HELD`, `PAYOUT_RETRIED`.
+
+## Acceptance Criteria
+
+- [ ] Given Page 237 with 14 000 F available and a verified number, When the 10:00 batch runs, Then one payout of 14 000 F is sent, and on 400 its available balance is 0 and paid out 14 000, with one WhatsApp notice.
+- [ ] Given a shop with 400 F available, or without a verified number, When the batch runs, Then no payout is created.
+- [ ] Given a 311 with capacity 5 000 for 14 000 F, When sent, Then three operations (5 000, 5 000, 4 000) are created, each written before its call, and the payout succeeds when all three do.
+- [ ] Given a 305 or a 307, When the batch meets it, Then every remaining payout is `HELD`, money stays available, and the owner gets one alert.
+- [ ] Given a failure (403 or 310), When read, Then the in-flight entries are reversed, the money is available again, and the payout is `FAILED` with the reason.
+- [ ] Given a shop owing 3 000 F after a refund and 10 000 F earned since, When the batch runs, Then the payout is 7 000 F.
+- [ ] Given two batch instances, When both start at 10:00, Then each shop is paid once.
+- [ ] Given the owner's « Relancer » on a held payout, When used, Then it is re-queued once and journaled; a reader or shop calling it gets 403.
+
+## Edge Cases
+
+- A batch spanning a release: amounts are read in one snapshot transaction at batch start.
+- A shop suspended (10-03): its payouts are held, money kept available; the owner decides.
+- Same amount to the same shop two days in a row: no 600 in practice (daily); if it comes, re-queued.
+
+## UX
+
+Owner: payouts list in « Argent » (08-09 view) with « Relancer »; shop: lines in « Relevés » (08-10). WhatsApp template per language.
+
+## Out of Scope
+
+Immediate payouts; bank payouts; the trust option's release (08-08).

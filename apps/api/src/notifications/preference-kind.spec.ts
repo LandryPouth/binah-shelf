@@ -11,4 +11,10 @@ describe('PREFERENCE_KIND_OF', () => {
     expect(PREFERENCE_KIND_OF.SHELF_PRICE_DROP).toBe('SHELF_PRICE_DROP');
     expect(PREFERENCE_KIND_OF.SHELF_BACK_IN_STOCK).toBe('SHELF_BACK_IN_STOCK');
   });
+
+  it('every order step follows « Suivi de commande sur WhatsApp » (story 09-02)', () => {
+    expect(PREFERENCE_KIND_OF.ORDER_ACCEPTED).toBe('ORDER_TRACKING');
+    expect(PREFERENCE_KIND_OF.ORDER_READY).toBe('ORDER_TRACKING');
+    expect(PREFERENCE_KIND_OF.ORDER_HANDED_OVER).toBe('ORDER_TRACKING');
+  });
 });

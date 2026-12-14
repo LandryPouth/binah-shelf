@@ -1,6 +1,6 @@
 import type { AdminShopList, ShopApplicationDetail, ShopCheckState } from "@binah/openapi-client";
 import { SHOP_REVIEW_RULES, SHOP_SUSPENSION_RULES, type ShopCheck } from "@binah/shared";
-import { fetchWithSession } from "./session-client";
+import { fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /**
  * The guichet's calls from the browser (stories 03-01, 03-04), through the site's own origin
@@ -15,6 +15,7 @@ export type DeskError =
   | "own"
   | "phoneInUse"
   | "closed"
+  | "sameAsOtherBook"
   | "signedOut"
   | "failed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
@@ -23,7 +24,9 @@ type ApiErrorBody = { error?: { code?: string } };
 
 /** The API's refusal as the desk says it: a decision already taken (or the row gone) refreshes the list. */
 async function refusal(res: Response): Promise<DeskError> {
-  if (res.status === 401) return "signedOut";
+  // The session gone, not an admin any more, or the second factor's 12 hours over (story 10-07):
+  // a refresh brings the gate back.
+  if (await refusedByAdminGate(res)) return "signedOut";
   // Gone (an unknown id): the list is out of date, as for a decision already taken.
   if (res.status === 404) return "notPending";
   const error = ((await res.json().catch(() => ({}))) as ApiErrorBody).error;
@@ -38,6 +41,8 @@ async function refusal(res: Response): Promise<DeskError> {
       return "phoneInUse";
     case "CALLBACK_CLOSED":
       return "closed";
+    case "FACTS_SAME_AS_OTHER_BOOK":
+      return "sameAsOtherBook";
     default:
       return res.status === 409 ? "notPending" : "failed";
   }
@@ -119,6 +124,27 @@ export async function markCallbackDone(id: string, send: typeof fetch = fetch): 
   return outcome(await call(`callback-requests/${encodeURIComponent(id)}/done`, "POST", undefined, send));
 }
 
+/** The facts of a book the owner sets (story 15-07: « Corriger » a « Fiche à corriger »), with the reason. */
+export type FactsCorrection = {
+  title: string;
+  author: string;
+  publisher: string | null;
+  publishedYear: number | null;
+  pages: number | null;
+  language: string | null;
+  reason: string;
+};
+
+/** « Corriger » (`PUT /v1/admin/isbn-facts/:isbn`): for every edition of the work, journaled. 404: already closed. */
+export async function correctFacts(isbn: string, correction: FactsCorrection, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(`isbn-facts/${encodeURIComponent(isbn)}`, "PUT", correction, send));
+}
+
+/** « Ignorer » (`POST /v1/admin/isbn-facts/:isbn/dismiss`): the reports closed, journaled. */
+export async function dismissFacts(isbn: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(`isbn-facts/${encodeURIComponent(isbn)}/dismiss`, "POST", {}, send));
+}
+
 /** Keys of `adminDesk.shops.errors`: why a suspension or a reinstatement did not go through (story 10-03). */
 export type ModerationError = "notSuspendable" | "notFound" | "signedOut" | "failed";
 export type ModerationOutcome = { ok: true } | { ok: false; error: ModerationError };
@@ -142,14 +168,15 @@ export async function fetchAdminShops(filter: ShopListFilter, cursor: string | n
   const query = params.toString();
   const res = await call(`shops${query ? `?${query}` : ""}`, "GET", undefined, send);
   if (!res) return { ok: false, error: "failed" };
-  if (!res.ok) return { ok: false, error: res.status === 401 ? "signedOut" : "failed" };
+  // The gate refused (session gone, not an admin, or the second factor's 12 hours over, story 10-07): a refresh brings it back.
+  if (!res.ok) return { ok: false, error: (await refusedByAdminGate(res)) ? "signedOut" : "failed" };
   return { ok: true, list: (await res.json()) as AdminShopList };
 }
 
 async function moderation(res: Response | null): Promise<ModerationOutcome> {
   if (!res) return { ok: false, error: "failed" };
   if (res.ok) return { ok: true };
-  if (res.status === 401) return { ok: false, error: "signedOut" };
+  if (await refusedByAdminGate(res)) return { ok: false, error: "signedOut" };
   const code = ((await res.json().catch(() => ({}))) as ApiErrorBody).error?.code;
   if (code === "SHOP_NOT_SUSPENDABLE") return { ok: false, error: "notSuspendable" };
   if (code === "SHOP_NOT_FOUND") return { ok: false, error: "notFound" };

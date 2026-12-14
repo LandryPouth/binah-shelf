@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../messages/fr.json";
 import { answered, loader, wrapped } from "./top-loader-mock";
+import { timelineOf } from "./order-timeline-fixture";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -69,6 +70,7 @@ const cart: Cart = {
 const COPY = { title: "Les Impatientes", seller: { name: "Page 237", city: "Yaoundé" } };
 
 const order: Order = {
+  timeline: timelineOf({ status: "PENDING_PAYMENT" }),
   ref: "BNH-0712-0001",
   status: "PENDING_PAYMENT",
   mode: "CUSTOMER_PICKUP",
@@ -96,6 +98,8 @@ const order: Order = {
   handover: null,
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-07T13:17:00.000Z" }],
   contact: null,
+  handoverCode: null,
+  handedOverAt: null,
 };
 
 beforeEach(() => {

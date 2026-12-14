@@ -1,0 +1,37 @@
+# Story 08-09 — Rapprochement et vue de l'argent
+
+## User Value
+
+The owner, alone, must know every night that the money is where the ledger says: our MMGate balance against the sum of what we hold, owe and earned. He sees in one tab what is held, available per shop, owed by shops, refunds pending, payouts failed or held, and the few operations nobody could confirm — and he acts on each with a reason.
+
+**Must land first:** 08-04 (ledger); 08-06 and 08-07 make it complete but are not required to start.
+
+## Requirements
+
+- `ReconciliationRun` nightly (02:00 Douala, cron lock): reads `GET /v2/balance` (`SOLDE`), computes the ledger's provider-side total, stores both, the drift and the list of open operations; drift ≠ 0 beyond the operations in flight → alert (guichet « À traiter », email, Sentry), journal `RECONCILIATION_DRIFT`.
+- Review queue (G9, G10): operations `UNKNOWN` > 1 h, `REQUIRES_REVIEW`, orphan successes (an IDOPER we never sent, seen through the owner's entry) → « À vérifier »: the owner reads MMGate's dashboard and records the outcome (`SUCCEEDED` / `CANCELLED`) with a reason; a `SUCCEEDED` then follows the normal path (`markPaid` or `SUSPENSE` + refund). Journal `OPERATION_RESOLVED_BY_OWNER`.
+- Provider fees: the owner books MMGate's commissions read in the dashboard per period (amount, reason) → `PROVIDER_FEES` entry (journaled); a commission withdrawal (dashboard « Retrait ») → `PLATFORM_REVENUE → OWNER_WITHDRAWN` entry with a reason (rule D1).
+- « Argent » tab (`@Roles('ADMIN')`): totals (held, available, owed by shops, refunds pending, revenue, withdrawn), last reconciliation and drift, payouts held/failed with « Relancer » (08-06), refunds `OWNER_DECIDES` (08-07), « À vérifier », per-shop drill-down.
+
+## Acceptance Criteria
+
+- [ ] Given a ledger matching `SOLDE`, When the nightly run happens, Then one run is stored with drift 0 and no alert.
+- [ ] Given `SOLDE` 2 000 F lower than the ledger with no operation in flight, When the run happens, Then the owner gets one alert and the run lists the open operations.
+- [ ] Given an operation `UNKNOWN` for 2 h, When the owner records « réussie » with a reason after checking the dashboard, Then the order is paid (or the money goes to `SUSPENSE` and is refunded) and one journal line exists.
+- [ ] Given the owner booking a 3 000 F commission withdrawal with a reason, When saved, Then revenue decreases by 3 000 through one balanced entry and the journal holds it.
+- [ ] Given two run instances, When both start, Then one run is stored.
+- [ ] Given a reader or a shop, When they call any « Argent » route, Then 403.
+- [ ] Given « Argent » at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then it follows board Admin-guichet with shadcn components only.
+
+## Edge Cases
+
+- MMGate unreachable at 02:00: the run is stored `FAILED`, retried hourly until 08:00, then alerts.
+- `SOLDE` with decimals: compared in whole francs after rounding down, the remainder logged.
+
+## UX
+
+Board Admin-guichet (tabs, rows). Amounts in tabular figures.
+
+## Out of Scope
+
+Accounting exports; tax documents.

@@ -8,10 +8,11 @@ import { routes } from "@/lib/navigation";
 import type { SessionUser } from "@binah/openapi-client";
 import { type Role, requireRole } from "@/lib/session";
 
-export type RestrictedSpace = "seller" | "admin";
+/** The guichet is not one: it answers the site's 404 to anyone else (story 10-07). */
+export type RestrictedSpace = "seller";
 
 /**
- * The layout gate of a space kept for some roles (`/seller`, `/admin`): its shell for
+ * The layout gate of a space kept for some roles (`/seller`): its shell for
  * those roles; for anyone else signed in, the full-height « réservé » state inside the
  * reader's frame, so the space's own navigation is not shown; signed out, a quiet
  * refresh or `/login?next=…` (`requireRole`).
@@ -57,18 +58,14 @@ export function SpaceForbidden({
 }) {
   const t = useTranslations("states");
   return (
-    // An ADMIN whose address is not confirmed lands here: the reminder is the way back in.
+    // An ADMIN whose address is not confirmed lands here on `/seller`: the reminder is the way back in.
     <ReaderShell user={{ name: user.name }} emailUnconfirmed={!user.emailVerified} cartCount={cartCount}>
       <EmptyState
         level={1}
         linkAs={Link}
         label={t("forbidden.label")}
         title={t(`forbidden.${space}.title`)}
-        description={
-          space === "seller"
-            ? `${t("forbidden.seller.description")} ${t("forbidden.seller.soon")}`
-            : t("forbidden.admin.description")
-        }
+        description={`${t(`forbidden.${space}.description`)} ${t(`forbidden.${space}.soon`)}`}
         actions={[{ href: routes.home, label: t("backHome"), variant: "ink" }]}
       />
     </ReaderShell>

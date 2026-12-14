@@ -1,16 +1,18 @@
 import type { ApiClient, TranslationOverview } from "@binah/openapi-client";
-import { fetchWithSession } from "./session-client";
+import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
 
 /** The reason of a change of the switch, as the API takes it (story 12-05): 10 to 500 characters. */
 export const SWITCH_REASON = { min: 10, max: 500 } as const;
 
-export type TranslationOverviewRead = { kind: "signedOut" } | { kind: "forbidden" } | { kind: "ready"; overview: TranslationOverview };
+export type TranslationOverviewRead = { kind: "refused" } | { kind: "ready"; overview: TranslationOverview };
 
-/** « Traduction » of the desk, from `@Roles('ADMIN')` with the visitor's cookies (server side). */
+/**
+ * « Traduction » of the desk, from `@Roles('ADMIN')` with the visitor's cookies (server side). Refused
+ * (404 to anyone but an admin, 403 without the second factor, story 10-07): the layout's gate shows the 404 or the code screen.
+ */
 export async function getTranslationOverview(client: ApiClient): Promise<TranslationOverviewRead> {
   const { data, response } = await client.GET("/v1/admin/translation", { cache: "no-store" });
-  if (response.status === 401) return { kind: "signedOut" };
-  if (response.status === 403) return { kind: "forbidden" };
+  if (ADMIN_REFUSALS.has(response.status)) return { kind: "refused" };
   if (!data) throw new Error(`GET /v1/admin/translation failed with status ${response.status}`);
   return { kind: "ready", overview: data };
 }
@@ -34,8 +36,7 @@ export async function setTranslationSwitch(enabled: boolean, reason: string, sen
       { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled, reason: tidySwitchReason(reason) }) },
       send,
     );
-    if (res.status === 401) return { ok: false, error: "signedOut" };
-    if (!res.ok) return { ok: false, error: "failed" };
+    if (!res.ok) return { ok: false, error: (await refusedByAdminGate(res)) ? "signedOut" : "failed" };
     return { ok: true, overview: (await res.json()) as TranslationOverview };
   } catch {
     return { ok: false, error: "failed" };

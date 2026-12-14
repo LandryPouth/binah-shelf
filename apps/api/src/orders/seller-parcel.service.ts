@@ -1,24 +1,40 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
+import type { QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
 import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
+import { handoverCodeMatches } from './handover-code.js';
+import { handoverCodeSecret } from './handover.config.js';
+import { orderTimeline } from './order-timeline.js';
+import { OrderTracking } from './order-tracking.js';
 import { transition } from './order-transitions.js';
 import { pickupWindow } from './pickup-window.js';
 import type { SellerParcelDto } from './seller-parcel.dto.js';
 
 const REF = /^BNH-\d{4}-\d{4}$/;
 /** What a shop ever sees of an order: from its payment on (as « Vos colis », story 07-06). */
-const SHOP_VISIBLE: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER'];
+const SHOP_VISIBLE: readonly OrderStatus[] = ['PAID', 'ACCEPTED', 'READY_FOR_HANDOVER', 'HANDED_OVER'];
 
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 export const itemNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_ITEM_NOT_FOUND', 'Ce livre ne fait pas partie de la commande.');
 const notInPreparation = () => new ApiError(HttpStatus.CONFLICT, 'PARCEL_NOT_IN_PREPARATION', 'Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.');
 const itemsNotPicked = () => new ApiError(HttpStatus.CONFLICT, 'ITEMS_NOT_PICKED', 'Cochez chaque livre avant de dire le colis prêt.');
+const notReady = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_READY', 'Ce colis n’est pas encore prêt : dites-le prêt avant de le remettre.');
+const alreadyHandedOver = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_ALREADY_HANDED_OVER', 'Ce colis est déjà remis.');
+const wrongCode = (triesLeft: number) =>
+  new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'HANDOVER_CODE_WRONG', `Ce n’est pas le bon code. Encore ${triesLeft} essai(s).`, { triesLeft });
+const codeLocked = (until: Date) =>
+  new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'HANDOVER_CODE_LOCKED', 'Trop de codes erronés : la remise est bloquée un moment.', { until: until.toISOString() });
+
+/** The lock of the handover (story 09-01): this many wrong codes within the window hold it, until the oldest leaves the window. */
+export const HANDOVER_WRONG_MAX = 5;
+export const HANDOVER_WINDOW_MS = 15 * 60_000;
 
 const PARCEL_SELECT = {
   id: true,
@@ -47,6 +63,7 @@ const PARCEL_SELECT = {
   acceptBy: true,
   acceptedAt: true,
   readyAt: true,
+  handedOverAt: true,
   buyer: { select: { name: true } },
   items: {
     select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
@@ -55,7 +72,7 @@ const PARCEL_SELECT = {
 } satisfies Prisma.OrderSelect;
 type ParcelRow = Prisma.OrderGetPayload<{ select: typeof PARCEL_SELECT }>;
 
-type Locked = { id: string; status: OrderStatus };
+type Locked = { id: string; status: OrderStatus; handoverCodeGeneration: number };
 
 /**
  * « Préparer un colis » (story 07-07): one order of the caller's own approved shop, from its
@@ -69,7 +86,14 @@ type Locked = { id: string; status: OrderStatus };
  */
 @Injectable()
 export class SellerParcelService {
-  constructor(private readonly prisma: PrismaService) {}
+  /** Read once: production refuses to start without `HANDOVER_CODE_SECRET` (story 09-01). Never logged. */
+  private readonly codeKey = handoverCodeSecret();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly tracking: OrderTracking,
+  ) {}
 
   async parcel(ownerId: string, ref: string): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
@@ -101,24 +125,88 @@ export class SellerParcelService {
    */
   async ready(ownerId: string, ref: string, now: Date = new Date()): Promise<SellerParcelDto> {
     if (!REF.test(ref)) throw orderNotFound();
-    return this.prisma.$transaction(async (tx) => {
+    let queued: QueuedNotification | undefined;
+    const parcel = await this.prisma.$transaction(async (tx) => {
       const order = await this.lock(tx, ownerId, ref);
       if (order.status === 'ACCEPTED') {
         if ((await tx.orderItem.count({ where: { orderId: order.id, pickedAt: null } })) > 0) throw itemsNotPicked();
         await tx.order.update({ where: { id: order.id }, data: { readyAt: now } });
         if (!(await transition(tx, order, 'READY_FOR_HANDOVER', ownerId, now))) throw new Error(`Order ${ref} moved under its lock`);
+        queued = await this.tracking.queue(tx, order.id, 'ORDER_READY', now);
       } else if (order.status !== 'READY_FOR_HANDOVER') {
         throw notInPreparation();
       }
       return this.dto(tx, await tx.order.findUniqueOrThrow({ where: { id: order.id }, select: PARCEL_SELECT }));
     });
+    // Story 09-02: the reader's `ORDER_READY`, after the commit and never awaited (a failure stays in the outbox).
+    if (queued) void queued.deliver();
+    return parcel;
+  }
+
+  /**
+   * « Valider la remise » (story 09-01): the shop types the reader's code. READY_FOR_HANDOVER and
+   * the right code: HANDED_OVER with `handedOverAt` and `handedOverBy`, an `ok` attempt, the history
+   * row and the journal line `ORDER_HANDED_OVER`, in one transaction under the order's lock (a double
+   * tap waits, then reads it handed over). A wrong code: an attempt row, 422 `HANDOVER_CODE_WRONG`
+   * with the tries left; the 5th wrong in 15 minutes, and every call after it while 5 are in the
+   * window, 429 `HANDOVER_CODE_LOCKED` until the oldest leaves it (the right code too, uncounted).
+   * The refusals are thrown after the commit, so the wrong attempts stay. Already HANDED_OVER: the
+   * same code answers the parcel, another 409 `ORDER_ALREADY_HANDED_OVER`, neither counted. PAID or
+   * ACCEPTED: 409 `ORDER_NOT_READY`. The code itself is never stored nor written in any answer.
+   * Story 09-02: the handover queues the reader's `ORDER_HANDED_OVER`, sent once committed.
+   */
+  async handover(ownerId: string, ref: string, code: string, at?: Date): Promise<SellerParcelDto> {
+    if (!REF.test(ref)) throw orderNotFound();
+    let queued: QueuedNotification | undefined;
+    const outcome = await this.prisma.$transaction(async (tx): Promise<{ refused: ApiError } | { parcel: SellerParcelDto }> => {
+      const order = await this.lock(tx, ownerId, ref);
+      // Read the clock once the lock is held (review 1, P3): an attempt's time follows its commit order.
+      const now = at ?? new Date();
+      const matches = () => handoverCodeMatches(this.codeKey, order.id, order.handoverCodeGeneration, code);
+      if (order.status === 'HANDED_OVER') return matches() ? { parcel: await this.read(tx, order.id) } : { refused: alreadyHandedOver() };
+      if (order.status !== 'READY_FOR_HANDOVER') return { refused: notReady() };
+
+      const wrong = await tx.handoverCodeAttempt.findMany({
+        where: { orderId: order.id, ok: false, createdAt: { gt: new Date(now.getTime() - HANDOVER_WINDOW_MS) } },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      });
+      const lockedUntil = (oldest: Date) => new Date(oldest.getTime() + HANDOVER_WINDOW_MS);
+      if (wrong.length >= HANDOVER_WRONG_MAX) return { refused: codeLocked(lockedUntil(wrong[0]!.createdAt)) };
+
+      const ok = matches();
+      await tx.handoverCodeAttempt.create({ data: { orderId: order.id, actorId: ownerId, ok, createdAt: now } });
+      if (!ok) {
+        const left = HANDOVER_WRONG_MAX - wrong.length - 1;
+        return { refused: left > 0 ? wrongCode(left) : codeLocked(lockedUntil(wrong[0]?.createdAt ?? now)) };
+      }
+      await tx.order.update({ where: { id: order.id }, data: { handedOverAt: now, handedOverBy: ownerId } });
+      if (!(await transition(tx, order, 'HANDED_OVER', ownerId, now))) throw new Error(`Order ${ref} moved under its lock`);
+      await this.audit.record(tx, {
+        actorId: ownerId,
+        action: 'ORDER_HANDED_OVER',
+        subjectType: 'Order',
+        subjectId: order.id,
+        before: { status: 'READY_FOR_HANDOVER' },
+        after: { status: 'HANDED_OVER', handedOverAt: now.toISOString(), orderRef: ref },
+      });
+      queued = await this.tracking.queue(tx, order.id, 'ORDER_HANDED_OVER', now);
+      return { parcel: await this.read(tx, order.id) };
+    });
+    if (queued) void queued.deliver();
+    if ('refused' in outcome) throw outcome.refused;
+    return outcome.parcel;
+  }
+
+  private async read(tx: Prisma.TransactionClient, orderId: string): Promise<SellerParcelDto> {
+    return this.dto(tx, await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: PARCEL_SELECT }));
   }
 
   /** The order `ref` of the caller's shop, from its payment on, its row locked until the transaction ends. */
   private async lock(tx: Prisma.TransactionClient, ownerId: string, ref: string): Promise<Locked> {
     const shop = await ownApprovedShop(tx, ownerId);
     const [order] = await tx.$queryRaw<Locked[]>(Prisma.sql`
-      SELECT "id", "status"::text AS "status" FROM "Order" WHERE "ref" = ${ref} AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
+      SELECT "id", "status"::text AS "status", "handoverCodeGeneration" FROM "Order" WHERE "ref" = ${ref} AND "storeId" = ${shop.id}::uuid FOR UPDATE`);
     if (!order || !SHOP_VISIBLE.includes(order.status)) throw orderNotFound();
     return order;
   }
@@ -148,6 +236,9 @@ export class SellerParcelService {
       acceptBy: row.acceptBy,
       acceptedAt: row.acceptedAt,
       readyAt: row.readyAt,
+      handedOverAt: row.handedOverAt,
+      // A shop sees an order from its payment on: never one ended unpaid, so no history is needed.
+      timeline: orderTimeline(row, []),
       items: row.items.map((item) => ({
         id: item.id,
         title: item.title,

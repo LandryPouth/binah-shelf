@@ -50,6 +50,8 @@ export const routes = {
   adminTranslation: "/admin/translation",
   /** The desk's « Journal » (story 10-02). */
   adminJournal: "/admin/journal",
+  /** « Catalogue » of the guichet (story 10-04): remove or restore a copy. */
+  adminCatalogue: "/admin/catalogue",
 } as const;
 
 /**

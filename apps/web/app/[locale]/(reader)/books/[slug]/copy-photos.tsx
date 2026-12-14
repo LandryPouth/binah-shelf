@@ -25,6 +25,7 @@ export function CopyStand({
   photos,
   alt,
   coverAlt,
+  alts,
   initial = 0,
   children,
 }: {
@@ -33,6 +34,8 @@ export function CopyStand({
   photos: string[];
   alt: string;
   coverAlt?: string;
+  /** Each picture's name when they differ (story 11-05: the kept cover, then the table of contents, last). */
+  alts?: string[];
   /** The photo shown first (a thumbnail tapped on an offer's row). */
   initial?: number;
   children?: ReactNode;
@@ -41,7 +44,7 @@ export function CopyStand({
   const [shown, setShown] = useState(initial);
   const shownIndex = Math.min(shown, photos.length - 1);
   const current = photos[shownIndex];
-  const currentAlt = coverAlt && shownIndex === photos.length - 1 ? coverAlt : alt;
+  const currentAlt = alts?.[shownIndex] ?? (coverAlt && shownIndex === photos.length - 1 ? coverAlt : alt);
   return (
     <>
       <div
@@ -85,9 +88,10 @@ export function CopyStand({
  * « L'exemplaire » on a phone (its drawer): the main photo large (story 15-02: the API sends it
  * first), then the others as thumbnails that scroll sideways (swipe); one photo alone, no strip.
  * A tapped thumbnail takes the large place (review round 1, P3); the strip keeps the others in order.
- * `coverAlt`: the last picture is the edition's cover its seller kept (story 15-01).
+ * `coverAlt`: the last picture is the edition's cover its seller kept (story 15-01); `alts`: each
+ * picture's name when they differ (story 11-05).
  */
-export function CopyPhotoList({ photos, alt, coverAlt }: { photos: string[]; alt: string; coverAlt?: string }) {
+export function CopyPhotoList({ photos, alt, coverAlt, alts }: { photos: string[]; alt: string; coverAlt?: string; alts?: string[] }) {
   const t = useTranslations("book.copyPhotos");
   const [shown, setShown] = useState(0);
   const large = useRef<HTMLImageElement>(null);
@@ -101,7 +105,7 @@ export function CopyPhotoList({ photos, alt, coverAlt }: { photos: string[]; alt
   }, [shown]);
   if (photos.length === 0) return null;
   const current = Math.min(shown, photos.length - 1);
-  const altOf = (index: number) => (coverAlt && index === photos.length - 1 ? coverAlt : alt);
+  const altOf = (index: number) => alts?.[index] ?? (coverAlt && index === photos.length - 1 ? coverAlt : alt);
   const label = (index: number) => (photos.length > 1 ? `${altOf(index)} (${t("count", { n: index + 1, total: photos.length })})` : altOf(index));
   const others = photos.flatMap((photo, index) => (index === current ? [] : [{ photo, index }]));
   return (

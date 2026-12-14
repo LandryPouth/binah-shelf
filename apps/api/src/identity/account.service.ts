@@ -115,6 +115,10 @@ export class AccountService {
         where: { userId: user.id, revokedAt: null, ...(keep && { id: { not: keep } }) },
         data: { revokedAt: now },
       });
+      // The device kept signed in proves the admin's second factor again (story 10-07).
+      if (keep) await tx.session.updateMany({ where: { id: keep, userId: user.id }, data: { secondFactorAt: null } });
+      // A secret set up but never confirmed may have been fetched with the old password (review 4, P1): gone.
+      await tx.secondFactor.deleteMany({ where: { userId: user.id, confirmedAt: null } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id, purpose: 'PASSWORD_RESET' } });
       return true;
     });
@@ -221,16 +225,20 @@ export class AccountService {
 
   /** « Déconnecter les autres »: every session but this one. */
   async signOutOthers(userId: string, sid: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null, id: { not: sid } },
-      data: { revokedAt: new Date() },
-    });
+    await this.prisma.$transaction([
+      this.prisma.session.updateMany({
+        where: { userId, revokedAt: null, id: { not: sid } },
+        data: { revokedAt: new Date() },
+      }),
+      // A secret set up but never confirmed may have been fetched by a device just signed out (review 4, P1): gone.
+      this.prisma.secondFactor.deleteMany({ where: { userId, confirmedAt: null } }),
+    ]);
   }
 
   /**
    * Deletes the account by anonymising it, once the reader proved who they are (as for a
    * password change). Name and email replaced (the email is free for a new sign-up),
-   * password, social links and emailed links removed, `deletedAt` set and every session
+   * password, social links, emailed links and the second factor (story 10-07) removed, `deletedAt` set and every session
    * deleted (its refresh tokens with it; the guard and refresh refuse a missing session).
    * The row stays, so the orders and ledger rows of later epics keep pointing at it with
    * their own snapshots. The rows other modules keep per reader go through their
@@ -262,6 +270,9 @@ export class AccountService {
       await tx.socialAccount.deleteMany({ where: { userId: user.id } });
       await tx.oneTimeToken.deleteMany({ where: { userId: user.id } });
       await tx.session.deleteMany({ where: { userId: user.id } });
+      // The admin's second factor (story 10-07, review 1): its sealed secret and recovery codes go too.
+      await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
+      await tx.secondFactor.deleteMany({ where: { userId: user.id } });
       // What other modules keep per reader (the shelf, …): removed in this same transaction.
       await this.deletionHooks.run(tx, user.id);
     });
