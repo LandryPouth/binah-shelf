@@ -12370,6 +12370,25 @@
             "example": "Demain",
             "description": "Delivery: the delay promised; pickup: the half-day chosen"
           },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
+          },
           "acceptBy": {
             "format": "date-time",
             "type": "string",
@@ -12399,6 +12418,8 @@
           "totalXaf",
           "mode",
           "handoverLabel",
+          "delay",
+          "pickupWindow",
           "acceptBy",
           "acceptedAt",
           "handedOverAt"
@@ -12686,6 +12707,25 @@
             "example": "Demain",
             "description": "Delivery: the delay promised; pickup: the half-day chosen"
           },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay promised, as data",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
+          },
           "pickupAddress": {
             "type": "string",
             "nullable": true,
@@ -12739,6 +12779,8 @@
           "shopName",
           "itemCount",
           "handoverLabel",
+          "delay",
+          "pickupWindow",
           "pickupAddress",
           "paidAt",
           "acceptBy",

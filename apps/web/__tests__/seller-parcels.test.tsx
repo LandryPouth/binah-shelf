@@ -1,6 +1,8 @@
 import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 import { answered, loader, wrapped } from "./top-loader-mock";
 
@@ -30,6 +32,8 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
   totalXaf: 9000,
   mode: "SELLER_DELIVERY",
   handoverLabel: "Demain",
+  delay: null,
+  pickupWindow: null,
   acceptBy: later(100),
   acceptedAt: null,
   handedOverAt: null,
@@ -144,6 +148,29 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(dueOf(later(12), NOW)).toEqual({ key: "leftMinutes", values: { minutes: 12 }, urgent: true });
     expect(dueOf(later(-5), NOW)).toEqual({ key: "overdue", values: {}, urgent: true });
     expect(dueOf(null, NOW)).toBeNull();
+  });
+
+  it("in English, the half-day, the delay and the total are English; French from the facts too (story 16-04)", () => {
+    const orders: SellerOrders = {
+      ...ORDERS,
+      toAccept: [row({ delay: "NEXT_DAY" })],
+      toPrepare: [row({ ref: "BNH-2611-0477", status: "ACCEPTED", district: null, totalXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", pickupWindow: { day: "2026-11-28", weekday: 6, from: 540, to: 720 }, acceptedAt: later(-30) })],
+    };
+    const { unmount } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Parcels orders={orders} today="" now={NOW} />
+      </NextIntlClientProvider>,
+    );
+    const [paid] = screen.getAllByRole("listitem").filter((item) => item.getAttribute("data-slot") === "parcel");
+    expect(paid).toHaveTextContent("Joël T., Nlongkak · BNH-2711-0501 · 9,000 FCFA");
+    expect(paid).toHaveTextContent("Next-day delivery");
+    expect(document.body.textContent).toContain("Pickup at the shop · Saturday 28 Nov · 09:00 – 12:00");
+    expect(document.body.textContent).not.toMatch(/Samedi|Demain| F\b/);
+    unmount();
+
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    expect(document.body.textContent).toContain("Livraison le lendemain");
+    expect(document.body.textContent).toMatch(/Retrait à la boutique · samedi 28 nov/);
   });
 
   it("no order yet: each lane says so", () => {

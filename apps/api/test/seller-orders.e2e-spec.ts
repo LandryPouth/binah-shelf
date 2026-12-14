@@ -98,6 +98,9 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
         totalXaf: 9000,
         mode: 'CUSTOMER_PICKUP',
         handoverLabel: expect.any(String),
+        // The half-day as data (story 16-04): the seller's page writes it in its own language.
+        delay: null,
+        pickupWindow: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), weekday: expect.any(Number), from: expect.any(Number), to: expect.any(Number) },
         acceptBy: expect.any(String),
         acceptedAt: null,
         handedOverAt: null,

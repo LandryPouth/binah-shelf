@@ -115,7 +115,7 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
   const cover = book.picture ?? cheapest?.photos[0];
   const details = hasDetails(book);
   return (
-    <article data-slot="book-page" className={cn(book.offers.length && "pb-24 desktop:pb-0")}>
+    <article data-slot="book-page" className={cn(book.offers.length && offersBarRoom)}>
       <Breadcrumb book={book} rayonHref={rayonHref} />
       <div className="desktop:mt-7 desktop:grid desktop:grid-cols-[340px_minmax(0,1fr)] desktop:items-start desktop:gap-16">
         <div className="desktop:sticky desktop:top-24">
@@ -296,6 +296,13 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
 }
 
 /**
+ * Room under the last offer on a phone, so the bar never sits on it at the end of the page (story 16-04):
+ * the bar's top is 160 px above the screen's edge (tab bar 68 + 1rem + 10 px gap + its own ~66 px), the
+ * page frame gives 64 px, this the rest and a 1rem breath.
+ */
+const offersBarRoom = "pb-[calc(7rem+env(safe-area-inset-bottom))] desktop:pb-0";
+
+/**
  * The phone's bar (`GlassBar`, board Livre-mobile): « 4 boutiques · 3 800 – 7 500 F » and a link down
  * to « Où l'acheter », where each offer has its « Ajouter au panier » (story 07-01). With one
  * offer, the bar's own « Ajouter au panier » replaces « Voir l'offre » (story 07-02). Floating above
@@ -310,6 +317,7 @@ function OffersBar({ book, hearts }: { book: BookPageData; hearts: Hearts }) {
   const only = book.offers.length === 1 ? book.offers[0]! : null;
   return (
     <GlassBar
+      floating
       className={cn(
         "inset-x-4 bottom-[calc(68px+1rem+10px+env(safe-area-inset-bottom))] mx-auto max-w-[420px] rounded-dialog pb-2.5 pl-4.5",
         "transition-[translate] duration-300 motion-reduce:transition-none [html[data-footer-on]_&]:translate-y-[calc(100%+68px+3rem+env(safe-area-inset-bottom))]",

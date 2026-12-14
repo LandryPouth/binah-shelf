@@ -3311,6 +3311,10 @@ export interface components {
              * @example Demain
              */
             handoverLabel: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
             /**
              * Format: date-time
              * @description The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`
@@ -3469,6 +3473,10 @@ export interface components {
              * @example Demain
              */
             handoverLabel: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
             /** @description Pickup: the shop’s address as the order froze it */
             pickupAddress: string | null;
             /** Format: date-time */

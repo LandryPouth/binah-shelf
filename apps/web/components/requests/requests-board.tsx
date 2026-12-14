@@ -126,11 +126,21 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
   return (
     <div className="min-w-0">
       <Tabs value={tab} onValueChange={choose}>
-        {/* Four tabs overflow a phone: they scroll sideways, the bar flush on the list's edge. */}
-        <ScrollArea orientation="horizontal" className="w-full border-b border-line">
-          <TabsList variant="line" aria-label={t("tabsLabel")} className="h-auto w-max justify-start gap-1 p-0">
+        {/* Four tabs overflow a phone: they scroll sideways, the bar flush on the list's edge. The grey rule is
+            the list's own border and the current tab's black line lies on it, never a second rule beside it
+            (story 16-04: the line sat 5 px under the rule, the ScrollArea's border another rule again). */}
+        <ScrollArea orientation="horizontal" className="w-full">
+          <TabsList
+            variant="line"
+            aria-label={t("tabsLabel")}
+            className="w-max min-w-full justify-start gap-1 border-b border-line p-0"
+          >
             {TABS.map((name) => (
-              <TabsTrigger key={name} value={name} className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink">
+              <TabsTrigger
+                key={name}
+                value={name}
+                className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink"
+              >
                 {name === "found" || name === "mine" ? t(`tabs.${name}`, { count: counts[name] }) : t(`tabs.${name}`)}
               </TabsTrigger>
             ))}
@@ -156,7 +166,8 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
         ) : !current ? (
           <p className="py-10 text-[15px] text-muted">{t("loading")}</p>
         ) : current.items.length === 0 ? (
-          <EmptyState linkAs={Link} level={2} art="empty" label={t(`empty.${tab}.label`)} title={t(`empty.${tab}.title`)} description={t(`empty.${tab}.description`)} />
+          // The empty state opens on its own ink rule: kept clear of the tab bar's rule, never a second line under the tabs (16-04).
+          <EmptyState linkAs={Link} level={2} art="empty" className="mt-8" label={t(`empty.${tab}.label`)} title={t(`empty.${tab}.title`)} description={t(`empty.${tab}.description`)} />
         ) : (
           <>
             <ul aria-label={t(`tabs.${tab}`, { count: foundCount })} className="m-0 list-none p-0">

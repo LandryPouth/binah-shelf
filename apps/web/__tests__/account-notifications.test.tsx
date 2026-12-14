@@ -59,6 +59,19 @@ describe("/account « Ce qu’on vous envoie » (story 11-03)", () => {
     setViewport(1440);
   });
 
+  it("an approved seller's link goes to the seller space, at both widths (story 16-04)", () => {
+    for (const width of [1440, 390]) {
+      setViewport(width);
+      const { unmount } = renderWithIntl(
+        <AccountView profile={PROFILE} devices={[]} sellLabel={messages.myAccount.sellerSpace} sellHref="/seller" notifications={CONSENTED} />,
+      );
+      const links = screen.getAllByRole("link", { name: "Aller à mon espace vendeur" });
+      expect(links.map((link) => new URL(link.getAttribute("href") ?? "", "http://x").pathname)).toEqual(links.map(() => expect.stringMatching(/\/seller$/)));
+      expect(screen.queryByRole("link", { name: /Ouvrir ma boutique/ })).toBeNull();
+      unmount();
+    }
+  });
+
   // The four kinds of board Compte, the Phase 2 lines off and disabled; a switch saves the caller's own kind.
   it("section and switches", async () => {
     show(CONSENTED);

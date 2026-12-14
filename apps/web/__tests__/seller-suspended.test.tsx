@@ -106,6 +106,8 @@ const PARCEL = {
   shopName: "L’Escale",
   itemCount: 1,
   handoverLabel: "Samedi · 9 h – 12 h",
+  delay: null,
+  pickupWindow: null,
   pickupAddress: "Rue 1.839",
   paidAt: "2026-12-23T15:02:00.000Z",
   acceptBy: "2026-12-23T19:02:00.000Z",
@@ -125,6 +127,8 @@ const ROW = {
   totalXaf: 2500,
   mode: "CUSTOMER_PICKUP",
   handoverLabel: "Samedi · 9 h – 12 h",
+  delay: null,
+  pickupWindow: null,
   acceptBy: "2026-12-24T12:00:00.000Z",
   acceptedAt: null,
 };

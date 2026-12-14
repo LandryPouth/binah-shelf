@@ -11,6 +11,7 @@ import { orderCommissionXaf, sellerPayoutXaf } from './commission.js';
 import { handoverCodeMatches } from './handover-code.js';
 import { handoverCodeSecret } from './handover.config.js';
 import { transition } from './order-transitions.js';
+import { pickupWindow } from './pickup-window.js';
 import type { SellerParcelDto } from './seller-parcel.dto.js';
 
 const REF = /^BNH-\d{4}-\d{4}$/;
@@ -50,6 +51,10 @@ const PARCEL_SELECT = {
   landmark: true,
   delayLabel: true,
   pickupSlot: true,
+  pickupDay: true,
+  pickupFrom: true,
+  pickupTo: true,
+  delay: true,
   pickupAddress: true,
   paidAt: true,
   acceptBy: true,
@@ -211,6 +216,8 @@ export class SellerParcelService {
       shopName: row.items[0]?.storeName ?? '',
       itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
       handoverLabel: pickup ? row.pickupSlot : row.delayLabel,
+      delay: pickup ? null : row.delay,
+      pickupWindow: pickup ? pickupWindow(row) : null,
       pickupAddress: pickup ? row.pickupAddress : null,
       paidAt: row.paidAt,
       acceptBy: row.acceptBy,

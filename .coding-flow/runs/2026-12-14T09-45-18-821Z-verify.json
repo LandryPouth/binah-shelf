@@ -1,0 +1,229 @@
+{
+  "generatedAt": "2026-12-14T09:45:18.821Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412",
+  "provenance": {
+    "capturedAt": "2026-12-14T09:45:15.895Z",
+    "git": {
+      "commit": "a4d2300cf720142d963e9e8c6939b0824ccf6af8",
+      "shortCommit": "a4d2300",
+      "branch": "story-16-04-browser-defects-1412",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "f966da4d7295f681b3321b47ebce1061635f4468"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-16-feels-fast-and-full/story-16-04-browser-defects-1412",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "0c6f361be5b91f2215b09a37445b84d39fd99a14",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "8d7c422396ce1852a73b22d596d8a3ee77e68d55",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 10,
+    "unchecked": [
+      "1. Given the shared `Input` with `className=\"sr-only\"` (a hidden file input), When rendered, Then it has none of its own box classes (`w-full`, `h-8`, padding, border), so it stays 1 px and no page scrolls sideways (`/seller/books/new` at 390 and 1440, the request cover).",
+      "2. Given a seller's order (list and parcel page) in English, When shown, Then the pickup half-day and the delivery delay are written in English from `pickupWindow` / `delay` (the French label only when they are null), and every amount reads as the page's locale writes it (« 8,500 FCFA »).",
+      "3. Given a reader's order in pickup, When its contact help line shows, Then it speaks of the pickup (where and when), never of a delivery place; a delivery order keeps its own line.",
+      "4. Given the seller's parcel page in French, When it names the buyer, Then the words do not assume a gender (« le client »/« la cliente » replaced by a neutral wording).",
+      "5. Given « Mes commandes » at 390 px in French, When a status is long (« Payée · en attente de la boutique »), Then it is shown whole (wraps), never cut by an ellipsis.",
+      "6. Given the English messages, When read, Then no text uses French guillemets « »; English quotes instead.",
+      "7. Given a signed-in seller whose shop is approved (or suspended), When `/account` shows, Then it links to their shop space instead of « Ouvrir ma boutique » → `/sell/onboarding`.",
+      "8. Given `/requests` signed out, When the bottom tab bar shows, Then « Moi » (which opens the sign-in) is not marked current; and the sort tabs show one line under them, not a grey rule stacked on the black one.",
+      "9. Given a book page at 390 px, When the fixed buy bar shows, Then it is in `.glass`, carries no stray line, and the page leaves room under the last offer so the bar never covers it.",
+      "10. Given any page at 1440 px, When it scrolls, Then the document's scrollbar follows the project's rule (no native bar) unless hiding it breaks keyboard or screen-reader scrolling, in which case the choice and its reason are in Decisions."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "8d7c422396ce1852a73b22d596d8a3ee77e68d55",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 370,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "nah-shelf-worktrees/story-16-04-browser-defects-1412\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs 0bb843cab4dc2f2a\n@binah/ui:typecheck: cache hit, replaying logs aaadacaf8a2802fd\n@binah/openapi-client:build: cache hit, replaying logs 4ddcb95aa9e88078\n@binah/ui:build: cache hit, replaying logs 22db54f2fba99523\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:build: cache hit, replaying logs 7f1bd5883c947b14\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs c38ebd2b534c4c51\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs aaac687c8dab79d8\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 20a2b8bcff1e921c\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    45ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 957835,
+      "cache": "partial",
+      "cached": 6,
+      "total": 11,
+      "stdoutTail": "test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 201, 401 ] to include 500\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/shelf.e2e-spec.ts:\u001b[2m418:24\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m416|\u001b[39m\n@binah/api:test:     \u001b[90m417|\u001b[39m     // Kept first (201, then removed by the deletion) or after it (401…\n@binah/api:test:     \u001b[90m418|\u001b[39m     \u001b[34mexpect\u001b[39m([\u001b[34m201\u001b[39m\u001b[33m,\u001b[39m \u001b[34m401\u001b[39m])\u001b[33m.\u001b[39m\u001b[34mtoContain\u001b[39m(\u001b[35mawait\u001b[39m keep)\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m   |\u001b[39m                        \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m419|\u001b[39m     \u001b[34mexpect\u001b[39m(\u001b[35mawait\u001b[39m deletion)\u001b[33m.\u001b[39m\u001b[34mtoBe\u001b[39m(\u001b[34m204\u001b[39m)\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m420|\u001b[39m     expect(await prisma.shelfItem.count({ where: { userId: reader.id }…\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/identity/account-deletion-hooks.e2e-spec.ts\u001b[2m > \u001b[22mDELETE /v1/me with AccountDeletionHooks\u001b[2m > \u001b[22ma failing hook rolls the whole deletion back: account, sessions and kept copies unchanged\n@binah/api:test: \u001b[31m\u001b[1mError\u001b[22m: expected 201 \"Created\", got 500 \"Internal Server Error\"\u001b[39m\n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/identity/account-deletion-hooks.e2e-spec.ts:\u001b[2m70:70\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m 68|\u001b[39m     const cookie = setCookies(res).map((c) => c.split(';')[0]).join(';…\n@binah/api:test:     \u001b[90m 69|\u001b[39m     const user = await prisma.user.findUniqueOrThrow({ where: { email …\n@binah/api:test:     \u001b[90m 70|\u001b[39m     await http().put(`/v1/shelf/${listingId}`).set('Cookie', cookie).e…\n@binah/api:test:     \u001b[90m   |\u001b[39m                                                                      \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m 71|\u001b[39m     const sessions = await prisma.session.count({ where: { userId: use…\n@binah/api:test:     \u001b[90m 72|\u001b[39m     failFor \u001b[33m=\u001b[39m user\u001b[33m.\u001b[39mid\u001b[33m;\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m591:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m\n@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Server.<anonymous> ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m126:7\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m88 passed\u001b[39m\u001b[22m\u001b[90m (91)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m16 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m806 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (823)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 10:29:46\n@binah/api:test: \u001b[2m   Duration \u001b[22m 919.25s\u001b[2m (tests 87%, import 12%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m91 workers spawned\u001b[39m\u001b[2m · ~139ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~12.48s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing ce3db9ed1d078465\n\n Tasks:    9 successful, 11 total\nCached:    6 cached, 11 total\n  Time:    15m57.512s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test:     \u001b[90m 72|\u001b[39m     failFor \u001b[33m=\u001b[39m user\u001b[33m.\u001b[39mid\u001b[33m;\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertStatus ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m535:14\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test._assertFunction ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m568:13\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m Test.assert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m432:23\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[90m \u001b[2m❯\u001b[22m localAssert ../../node_modules/.pnpm/supertest@7.3.2/node_modules/supertest/lib/test.js:\u001b[2m382:38\u001b[22m\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m88 passed\u001b[39m\u001b[22m\u001b[90m (91)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m16 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m806 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (823)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6629,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "nder(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:533:50]\n@binah/web:lint:  532 |       const original = window.matchMedia;\n@binah/web:lint:  533 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  534 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'send.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:170:30]\n@binah/web:lint:  169 |     );\n@binah/web:lint:  170 |     expect(JSON.parse(String(send.mock.calls[0]![1]!.body))).toMatchObject({ otherTitle: { title: \"The Little Prince\", language: \"en\" } });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  171 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'edit.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:175:30]\n@binah/web:lint:  174 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], edit, null, false, null);\n@binah/web:lint:  175 |     expect(JSON.parse(String(edit.mock.calls[0]![1]!.body))).toHaveProperty(\"otherTitle\", null);\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  176 |     const keep = vi.fn<typeof fetch>(async () => json({}, 200));\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'keep.mock.calls[0]![1]!.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/title-aliases.test.tsx:178:30]\n@binah/web:lint:  177 |     await saveListing(copy, null, { condition: \"GOOD\", description: \"\", price: \"2500\", quantity: 1, sellerRef: \"\" }, [\"p1\"], keep);\n@binah/web:lint:  178 |     expect(JSON.parse(String(keep.mock.calls[0]![1]!.body))).not.toHaveProperty(\"otherTitle\");\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  179 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint: Found 15 warnings and 0 errors.\n@binah/web:lint: Finished in 3.3s on 394 files with 172 rules using 8 threads.\n@binah/shared:lint: cache hit, replaying logs bd492f87eb6d7dab\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-05-titles-from-open-data/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 849ms on 33 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    56ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3412,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1495 modules, 6056 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
