@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-14T11:15:23.592Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T11:15:23.592Z",
+    "git": {
+      "commit": "dcebd4fd900f82d859c94c97a3e33cc7a9ec9bc2",
+      "shortCommit": "dcebd4f",
+      "branch": "story-09-01-handover-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c0e5c8480a9e8a11d28555c2a7cb85811f7b3735"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-01-handover-code",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "8040e99bac2d4aae5cc2a30c98f9970b4ea96869",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "payment",
+      "secret",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214120000_order_handover/migration.sql",
+      "apps/api/prisma/rollbacks/20261214120000_order_handover.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/order-handover.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214120000_order_handover/migration.sql, apps/api/prisma/rollbacks/20261214120000_order_handover.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-09-handover-and-disputes/story-09-01-handover-code/spec.md",
+    "epics/epic-09-handover-and-disputes/story-09-01-handover-code/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

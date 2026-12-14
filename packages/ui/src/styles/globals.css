@@ -109,7 +109,8 @@
 
   /* The scrollbar: a thin rounded thumb over no track, the ink barely there; darker
      under the mouse. Firefox gets the same through `scrollbar-color` (Chrome would
-     ignore the `::-webkit-scrollbar` rules if it were set for it too). */
+     ignore the `::-webkit-scrollbar` rules if it were set for it too). Only a stray
+     container still scrolling natively wears it: every scroll of the app is a ScrollArea. */
   ::-webkit-scrollbar {
     width: 5px;
     height: 5px;
@@ -129,6 +130,17 @@
       scrollbar-width: thin;
       scrollbar-color: color-mix(in oklab, var(--color-ink) 22%, transparent) transparent;
     }
+  }
+
+  /* The document shows no bar either, at any width (story 16-04, rule « no native bar »): the page
+     still scrolls the window (keyboard, screen reader, wheel, sticky and scroll-driven bars all
+     unchanged); hiding the bar removes only its drawing. Wrapping the page in a ScrollArea would
+     move the scroll off the window and break those, so it is not done. */
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   /* A phone or a touch screen scrolls with the finger: no scrollbar at all. */

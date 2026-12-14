@@ -87,8 +87,9 @@ export const CLIENT_NAMESPACES = {
   requests: ["requests", "search.filters.cities", "states.rateLimited", "errors", "book.conditions", "shell.close", "notificationPrefs.errors"],
   /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
-  /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended"],
+  /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
+   * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04). */
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
   devWhatsapp: ["devWhatsapp"],
 } as const;

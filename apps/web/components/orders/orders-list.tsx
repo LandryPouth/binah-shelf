@@ -125,7 +125,7 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
       </header>
 
       <Tabs value={tab} onValueChange={choose}>
-        <TabsList variant="line" aria-label={t("tabsLabel")} className="h-auto w-full justify-start gap-1 border-b border-line p-0">
+        <TabsList variant="line" aria-label={t("tabsLabel")} className="w-full justify-start gap-1 border-b border-line p-0">
           {ORDER_LIST_TABS.map((name) => (
             <TabsTrigger key={name} value={name} className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink">
               {t(`tabs.${name}`, { count: counts[name] })}
@@ -136,7 +136,8 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
 
       <div className="mt-2.5" aria-busy={loading}>
         {current && current.items.length === 0 && !loading ? <p className="py-10 text-[15px] text-muted">{t(`emptyTab.${tab}`)}</p> : null}
-        <ul aria-label={t("title")}>
+        {/* The tab bar's border is the rule above the first row: it draws no second one (16-04). */}
+        <ul aria-label={t("title")} className="[&>li:first-child>*]:border-t-0">
           {current?.items.map((order) => (
             <li key={order.ref}>
               <OrderRow order={order} day={orderDay(order.createdAt, locale, today)} />

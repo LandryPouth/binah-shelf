@@ -350,7 +350,10 @@
       "unavailable": "Plus disponible",
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
       "from": "dès",
-      "coverAlt": "Couverture de « {title} »"
+      "coverAlt": "Couverture de « {title} »",
+      "priceDrop": "Prix en baisse",
+      "priceDropBy": "Prix en baisse · −{amount}",
+      "was": "au lieu de"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -755,7 +758,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",
     "title": "Mon étagère",
-    "lead": "Les livres que vous gardez de côté.",
+    "lead": "Les livres que vous gardez de côté. On vous prévient quand un prix baisse ou qu’un livre revient en stock.",
     "books": "Livres · {count}",
     "keep": "Garder sur mon étagère",
     "removeNamed": "Retirer « {title} » de mon étagère",
@@ -913,7 +916,8 @@
     "orders": {
       "tap": "Mes commandes",
       "hint": "Suivre, annuler ou remettre dans le panier"
-    }
+    },
+    "sellerSpace": "Aller à mon espace vendeur"
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
@@ -2350,7 +2354,8 @@
       "PAID": "Payée · en attente de la boutique",
       "ACCEPTED": "En préparation",
       "READY_FOR_HANDOVER_DELIVERY": "Prête · livraison",
-      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer"
+      "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer",
+      "HANDED_OVER": "Remise"
     },
     "history": {
       "title": "Suivi",
@@ -2360,7 +2365,8 @@
       "CANCELLED": "Commande annulée",
       "PAID": "Paiement reçu",
       "ACCEPTED": "Acceptée par la boutique",
-      "READY_FOR_HANDOVER": "Prête"
+      "READY_FOR_HANDOVER": "Prête",
+      "HANDED_OVER": "Remise · code vérifié"
     },
     "cancel": {
       "action": "Annuler la commande",
@@ -2414,11 +2420,34 @@
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
       "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant."
+    },
+    "handoverCode": {
+      "title": "Votre code de remise",
+      "hint": "Donnez-le seulement après avoir vérifié vos livres.",
+      "checks": {
+        "title": "Avant de le donner, vérifiez :",
+        "books": "{count, plural, one {C’est bien le livre commandé} other {Ce sont bien les # livres commandés}}",
+        "condition": "L’état correspond à l’annonce",
+        "sealed": "Le colis n’a pas été ouvert"
+      },
+      "show": "J’ai vérifié, afficher le code",
+      "hide": "Masquer le code",
+      "digits": "Code {digits}",
+      "say": {
+        "pickup": "Dites ces 4 chiffres au libraire de {shop} au retrait. Dès leur saisie, la commande est close.",
+        "delivery": "Dites ces 4 chiffres à la personne qui vous livre pour {shop}. Dès leur saisie, la commande est close."
+      },
+      "handedOver": "Remise le {day} à {time} · {mode}",
+      "modes": {
+        "pickup": "retrait à la boutique",
+        "delivery": "livraison"
+      }
     }
   },
   "orderContact": {
     "readerButton": "Écrire à {shop} sur WhatsApp",
-    "readerHint": "Convenez du lieu de livraison ou demandez votre chemin.",
+    "readerHintDelivery": "Convenez du lieu et de l’heure de la livraison.",
+    "readerHintPickup": "Confirmez votre passage ou demandez votre chemin.",
     "readerWait": "Vous pourrez écrire à la boutique sur WhatsApp dès qu’elle aura accepté la commande.",
     "readerDelivery": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l’heure de la livraison ?",
     "readerPickup": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. Je passe la retirer : comment trouver la boutique ?",
@@ -2533,7 +2562,9 @@
       "toAccept": "À accepter",
       "toAcceptHint": "{count} · réponse sous {hours} h",
       "toPrepare": "À préparer",
-      "empty": "Rien ici pour l’instant."
+      "empty": "Rien ici pour l’instant.",
+      "toHandOver": "À remettre",
+      "handedOver": "Remis cette semaine"
     },
     "modes": {
       "CUSTOMER_PICKUP": "Retrait à la boutique",
@@ -2569,7 +2600,10 @@
       "label": "Colis",
       "title": "Cette page est réservée aux libraires.",
       "description": "Elle montre les commandes d’une boutique, à son libraire seulement."
-    }
+    },
+    "enterCode": "Saisir le code",
+    "view": "Voir",
+    "handedOverAt": "Remis le {day} à {time}"
   },
   "seo": {
     "bookTitle": "{title}, {author}",
@@ -2695,6 +2729,10 @@
     "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
+    "HANDOVER_CODE_LOCKED": "Trop de codes erronés : la remise est bloquée un moment.",
+    "HANDOVER_CODE_WRONG": "Ce n’est pas le bon code.",
+    "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
+    "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
@@ -2775,11 +2813,11 @@
       "pickup": "Colis prêt pour le retrait",
       "delivery": "Colis prêt pour la livraison",
       "busy": "Un instant…",
-      "done": "Colis {ref} prêt : la cliente le voit."
+      "done": "Colis {ref} prêt : c’est affiché dans sa commande."
     },
     "isReady": {
       "title": "Colis prêt",
-      "pickup": "Il attend la cliente à la boutique.",
+      "pickup": "Il attend son retrait à la boutique.",
       "delivery": "Il attend la livraison."
     },
     "toAccept": {
@@ -2787,7 +2825,7 @@
       "description": "La liste des livres à rassembler s’ouvre une fois la commande acceptée."
     },
     "buyer": {
-      "title": "La cliente",
+      "title": "Destinataire",
       "place": "{district} · {nth}",
       "nth": "{count, selectordinal, one {#re commande chez vous} other {#e commande chez vous}}",
       "landmark": "Repère : {landmark}",
@@ -2808,13 +2846,30 @@
       "notPicked": "Cochez chaque livre avant de dire le colis prêt.",
       "notInPreparation": "Ce colis ne se prépare plus : la page se met à jour.",
       "gone": "Ce colis n’est plus disponible.",
-      "failed": "Impossible d’enregistrer pour l’instant. Réessayez."
+      "failed": "Impossible d’enregistrer pour l’instant. Réessayez.",
+      "notReady": "Ce colis n’est pas prêt à remettre : la page se met à jour.",
+      "alreadyHandedOver": "Ce colis est déjà remis : la page se met à jour.",
+      "rateLimited": "Trop d’essais en peu de temps. Patientez une minute."
     },
     "notFound": {
       "label": "Colis",
       "title": "Ce colis est introuvable",
       "description": "Il n’est pas à votre boutique, ou la commande n’est pas payée.",
       "action": "Vos colis"
+    },
+    "handover": {
+      "open": "Remettre le colis",
+      "title": "Demandez le code à {name}",
+      "hint": "Une fois les livres vérifiés, le code s’affiche sur son téléphone.",
+      "label": "Code de remise à 4 chiffres",
+      "submit": "Valider la remise",
+      "busy": "Vérification…",
+      "wrong": "Ce n’est pas le bon code. {count, plural, one {Encore # essai.} other {Encore # essais.}}",
+      "locked": "Trop de codes faux. Réessayez à {time}.",
+      "done": "Colis {ref} remis.",
+      "handedOver": "Remise · {day} {time}",
+      "handedOverNoDate": "Remise",
+      "handedOverHint": "Code vérifié : la commande est terminée."
     }
   },
   "adminTranslation": {
@@ -3168,7 +3223,7 @@
         },
         "code": {
           "q": "À quoi sert le code à 4 chiffres ?",
-          "a": "Bientôt : à la remise, vous donnerez un code à 4 chiffres au livreur ou au libraire, seulement après avoir vérifié vos livres. Il prouve que vous les avez reçus ; la boutique ne le voit jamais avant."
+          "a": "Votre code de remise s’affiche sur la page de votre commande dès que le colis est prêt. À la remise, après avoir vérifié vos livres, vous le donnez au livreur ou au libraire : il prouve que vous les avez reçus. La boutique ne le voit jamais avant."
         },
         "problem": {
           "q": "Le livre reçu ne correspond pas. Que faire ?",
@@ -3353,6 +3408,7 @@
       "all": "Tout",
       "shops": "Boutiques",
       "callbacks": "Rappels",
+      "orders": "Commandes",
       "moderation": "Modération",
       "settings": "Réglages"
     },
@@ -3360,6 +3416,7 @@
       "shops": "Boutique",
       "callbacks": "Rappel",
       "moderation": "Modération",
+      "orders": "Commande",
       "settings": "Réglage",
       "other": "Autre"
     },
@@ -3380,6 +3437,7 @@
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
+      "ORDER_HANDED_OVER": "Colis remis",
       "REQUEST_HIDDEN": "Demande masquée",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
       "ISBN_FACTS_REPORT_DISMISSED": "Signalements de fiche ignorés",
@@ -3400,6 +3458,7 @@
       "deleted": "Compte supprimé",
       "setting": "Réglage de la plateforme",
       "edition": "Édition {isbn}",
+      "order": "Commande {ref}",
       "unknown": "Élément supprimé"
     },
     "byline": "Par {actor} · {date}",
@@ -3440,7 +3499,8 @@
       "format": "Format",
       "rayon": "Rayon",
       "workStatus": "Statut de l’œuvre",
-      "refusedIsbn": "ISBN refusé"
+      "refusedIsbn": "ISBN refusé",
+      "handedOverAt": "Remis le"
     },
     "values": {
       "status": {
@@ -3453,6 +3513,8 @@
         "REMOVED": "Retirée",
         "PENDING_REVIEW": "À valider",
         "FOUND": "Trouvée",
+        "READY_FOR_HANDOVER": "Prêt à remettre",
+        "HANDED_OVER": "Remis",
         "NONE": "Aucune"
       },
       "enabled": {

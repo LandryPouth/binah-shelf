@@ -1,6 +1,8 @@
 import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 import { answered, loader, wrapped } from "./top-loader-mock";
 
@@ -30,8 +32,11 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
   totalXaf: 9000,
   mode: "SELLER_DELIVERY",
   handoverLabel: "Demain",
+  delay: null,
+  pickupWindow: null,
   acceptBy: later(100),
   acceptedAt: null,
+  handedOverAt: null,
   ...over,
 });
 
@@ -41,7 +46,9 @@ const ORDERS: SellerOrders = {
     row({ ref: "BNH-2611-0477", status: "ACCEPTED", titles: ["Une vie de boy"], buyer: "Carine E.", district: null, totalXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", acceptedAt: later(-30) }),
     row({ ref: "BNH-2611-0469", status: "ACCEPTED", itemCount: 3, titles: ["Contes et légendes", "Kirikou", "Mon cahier CE1"], buyer: "Mireille T.", district: "Etoa-Meki", totalXaf: 12800, mode: "SELLER_DELIVERY", handoverLabel: "Sous 48 h", acceptedAt: later(-20) }),
   ],
-  counts: { toAccept: 1, toPrepare: 2 },
+  toHandOver: [],
+  handedOver: [],
+  counts: { toAccept: 1, toPrepare: 2, toHandOver: 0, handedOver: 0 },
   acceptHours: 2,
 };
 
@@ -77,10 +84,32 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(toPrepare[0]).toHaveTextContent("Retrait à la boutique · samedi 28 nov. · 9 h – 12 h");
     expect(toPrepare[1]).toHaveTextContent("Contes et légendes, Kirikou, Mon cahier CE1");
     expect(within(toPrepare[1]!).getByRole("link", { name: "Préparer" })).toHaveAttribute("href", "/seller/orders/BNH-2611-0469");
-    // Epic 09's lanes are not drawn.
+    // « En route » is not drawn (story 09-01: one « À remettre » lane for both modes); « Remis cette semaine » only once one is.
     expect(screen.queryByText(/En route|Remis cette semaine/)).not.toBeInTheDocument();
     // No buyer data beyond a first name, an initial and a district.
     expect(document.body.textContent).not.toMatch(/\+237|Rue/);
+  });
+
+  it("story 09-01: « À remettre » with « Saisir le code », then « Remis cette semaine » with its moment", () => {
+    const orders: SellerOrders = {
+      ...ORDERS,
+      toHandOver: [row({ ref: "BNH-2611-0480", status: "READY_FOR_HANDOVER", titles: ["Mission terminée"], buyer: "Aïcha N.", mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", acceptedAt: later(-60) })],
+      handedOver: [row({ ref: "BNH-2611-0470", status: "HANDED_OVER", titles: ["Le Monde s’effondre"], buyer: "Paul M.", acceptedAt: later(-600), handedOverAt: "2026-11-26T14:04:00Z" })],
+      counts: { toAccept: 1, toPrepare: 2, toHandOver: 1, handedOver: 1 },
+    };
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    expect(screen.getByRole("heading", { level: 2, name: /À remettre/ })).toHaveTextContent("À remettre 1");
+    const ready = within(screen.getByRole("list", { name: "À remettre" })).getByRole("listitem");
+    expect(ready).toHaveTextContent("Mission terminée");
+    expect(within(ready).getByRole("link", { name: "Saisir le code" })).toHaveAttribute("href", "/seller/orders/BNH-2611-0480");
+
+    expect(screen.getByRole("heading", { level: 2, name: /Remis cette semaine/ })).toHaveTextContent("Remis cette semaine 1");
+    const done = within(screen.getByRole("list", { name: "Remis cette semaine" })).getByRole("listitem");
+    expect(done).toHaveTextContent("Le Monde s’effondre");
+    expect(done).toHaveTextContent("Remis le 26 nov. à 15 h 04");
+    expect(within(done).getByRole("link", { name: "Voir" })).toHaveAttribute("href", "/seller/orders/BNH-2611-0470");
+    // No code anywhere on the shop's list.
+    expect(within(done).queryByRole("link", { name: "Saisir le code" })).toBeNull();
   });
 
   it("the lane names the API's answer time, never a fixed 2 h; the box's count is a shadcn Badge", () => {
@@ -121,10 +150,35 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(dueOf(null, NOW)).toBeNull();
   });
 
-  it("no order yet: both lanes say so", () => {
-    renderWithIntl(<Parcels orders={{ toAccept: [], toPrepare: [], counts: { toAccept: 0, toPrepare: 0 }, acceptHours: 2 }} today="" now={NOW} />);
+  it("in English, the half-day, the delay and the total are English; French from the facts too (story 16-04)", () => {
+    const orders: SellerOrders = {
+      ...ORDERS,
+      toAccept: [row({ delay: "NEXT_DAY" })],
+      toPrepare: [row({ ref: "BNH-2611-0477", status: "ACCEPTED", district: null, totalXaf: 3500, mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi 28 nov. · 9 h – 12 h", pickupWindow: { day: "2026-11-28", weekday: 6, from: 540, to: 720 }, acceptedAt: later(-30) })],
+    };
+    const { unmount } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Parcels orders={orders} today="" now={NOW} />
+      </NextIntlClientProvider>,
+    );
+    const [paid] = screen.getAllByRole("listitem").filter((item) => item.getAttribute("data-slot") === "parcel");
+    expect(paid).toHaveTextContent("Joël T., Nlongkak · BNH-2711-0501 · 9,000 FCFA");
+    expect(paid).toHaveTextContent("Next-day delivery");
+    expect(document.body.textContent).toContain("Pickup at the shop · Saturday 28 Nov · 09:00 – 12:00");
+    expect(document.body.textContent).not.toMatch(/Samedi|Demain| F\b/);
+    unmount();
+
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    expect(document.body.textContent).toContain("Livraison le lendemain");
+    expect(document.body.textContent).toMatch(/Retrait à la boutique · samedi 28 nov/);
+  });
+
+  it("no order yet: each lane says so", () => {
+    renderWithIntl(<Parcels orders={{ toAccept: [], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 0, toPrepare: 0, toHandOver: 0, handedOver: 0 }, acceptHours: 2 }} today="" now={NOW} />);
     expect(screen.getByText("Aucune commande à accepter, aucune à préparer. Le plus urgent en haut.")).toBeInTheDocument();
-    expect(screen.getAllByText("Rien ici pour l’instant.")).toHaveLength(2);
+    // « À accepter », « À préparer », « À remettre »; « Remis cette semaine » is not drawn empty.
+    expect(screen.getAllByText("Rien ici pour l’instant.")).toHaveLength(3);
+    expect(screen.queryByText("Remis cette semaine")).not.toBeInTheDocument();
   });
 
   it("Colis count: 1 to accept and 2 to prepare read 3, in the top bar and the tab bar", () => {

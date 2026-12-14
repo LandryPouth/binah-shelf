@@ -4,16 +4,16 @@ import { PHONE_CODE_RULES } from "@binah/shared";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@binah/ui/components/input-otp";
 import { Label } from "@binah/ui/components/label";
 import { cn } from "@binah/ui/lib/utils";
-import { useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
-
-const LENGTH = PHONE_CODE_RULES.codeLength;
+import { Fragment, useRef, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 
 type CodeBoxesProps = {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Called once the sixth digit is typed or pasted, and with Entrée on six digits not yet refused. */
+  /** How many digits: the phone code's six by default; the handover code's four (story 09-01). */
+  length?: number;
+  /** Called once the last digit is typed or pasted, and with Entrée on a whole code not yet refused. */
   onComplete: (code: string) => void;
   /** The boxes hold a refused code: drawn in red, emptied at the next digit. */
   invalid?: boolean;
@@ -28,7 +28,8 @@ type CodeBoxesProps = {
  * one field for a screen reader. After a wrong code the boxes empty at the next digit typed; a
  * whole code pasted (or autofilled) replaces what they hold.
  */
-export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, disabled, describedBy, ref }: CodeBoxesProps) {
+export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, disabled, describedBy, ref, length = PHONE_CODE_RULES.codeLength }: CodeBoxesProps) {
+  const LENGTH = length;
   // The digits of a paste in progress (set in the capture phase, before InputOTP's own paste
   // handler inserts them at the caret and calls `change`).
   const pasted = useRef<string | null>(null);
@@ -120,14 +121,24 @@ export function CodeBoxes({ id, label, value, onChange, onComplete, invalid, dis
         containerClassName="gap-2 has-disabled:opacity-45"
         className="cursor-text disabled:cursor-default"
       >
-        <InputOTPGroup aria-hidden="true" className="gap-2 rounded-none">
-          {[0, 1, 2].map(slot)}
-        </InputOTPGroup>
-        <span aria-hidden="true" className="w-2" />
-        <InputOTPGroup aria-hidden="true" className="gap-2 rounded-none">
-          {[3, 4, 5].map(slot)}
-        </InputOTPGroup>
+        {/* Six boxes read as two groups of three; four as one group. */}
+        {groupsOf(LENGTH).map((group, index) => (
+          <Fragment key={group[0]}>
+            {index > 0 ? <span aria-hidden="true" className="w-2" /> : null}
+            <InputOTPGroup aria-hidden="true" className="gap-2 rounded-none">
+              {group.map(slot)}
+            </InputOTPGroup>
+          </Fragment>
+        ))}
       </InputOTP>
     </div>
   );
+}
+
+/** The slots' indexes by group: halves past four digits, one group otherwise. */
+function groupsOf(length: number): number[][] {
+  const all = Array.from({ length }, (_, index) => index);
+  if (length <= 4) return [all];
+  const half = Math.ceil(length / 2);
+  return [all.slice(0, half), all.slice(half)];
 }

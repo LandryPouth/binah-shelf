@@ -466,6 +466,10 @@ model User {
   deliveryAddresses       DeliveryAddress[]
   /// The status changes this account made (story 07-01: a cancel, an acceptance).
   orderStatusChanges      OrderStatusHistory[]
+  /// The orders this account handed over, as a shop's owner (story 09-01).
+  ordersHandedOver        Order[]                  @relation("OrderHandedOverBy")
+  /// The handover codes this account typed (story 09-01), right or wrong.
+  handoverCodeAttempts    HandoverCodeAttempt[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements          StockMovement[]
   /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
@@ -597,14 +601,30 @@ model PhoneVerification {
 /// the book. Read and written only by the `shelf` module, always keyed on the session's
 /// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
 model ShelfItem {
-  userId    String   @db.Uuid
-  listingId String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  userId                String    @db.Uuid
+  listingId             String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing               Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt             DateTime  @default(now())
+  /// Story 11-06: the price when kept, then the last price announced; it never climbs with a rise.
+  /// Null: kept by code from before 11-06 (deploy window, revert); the sweep sets it silently.
+  seenPriceXaf          Int?
+  /// Story 11-06: whether the copy was in stock when last looked at (rule P3, approved shop); a copy
+  /// no one may reach (withdrawn, shop not approved) starts true and stays as it was; null as above.
+  seenInStock           Boolean?
+  /// The last « Prix en baisse » message naming this copy (the weekly limit itself is read from the outbox).
+  priceDropNotifiedAt   DateTime?
+  /// The last « De retour en stock » message for this copy: at most one per copy per 24 hours.
+  backInStockNotifiedAt DateTime?
+  /// The price before the last announced drop: struck through on /shelf until the reader has seen it.
+  droppedFromXaf        Int?
+  /// When the reader saw the last drop on /shelf: the badge is gone, the baseline is not touched.
+  priceDropSeenAt       DateTime?
 
   @@id([userId, listingId])
   @@index([listingId])
+  /// Read only by `priceDropMessage`: the reader's copies of their last price-drop message.
+  @@index([userId, priceDropNotifiedAt])
 }
 
 /// One status event received on the WhatsApp webhook (story 03-06): the replay guard. The same
@@ -871,6 +891,8 @@ enum OrderStatus {
   PAID
   ACCEPTED
   READY_FOR_HANDOVER
+  /// The shop checked the reader's 4-digit code (story 09-01): the books are in the reader's hands.
+  HANDED_OVER
 }
 
 /// How the buyer gets the books (dossier §8.1). Story 07-01 creates CUSTOMER_PICKUP only; 07-04 adds the choice.
@@ -945,8 +967,17 @@ model Order {
   commissionRateBps      Int?
   /// « Colis prêt » (story 07-07): when the shop had every book in hand (ACCEPTED → READY_FOR_HANDOVER).
   readyAt                DateTime?
+  /// The handover (story 09-01): when the shop checked the reader's code (READY_FOR_HANDOVER →
+  /// HANDED_OVER), and which account of the shop did. No CHECK ties them to the status (like readyAt).
+  handedOverAt           DateTime?
+  handedOverBy           String?              @db.Uuid
+  handedOverByUser       User?                @relation("OrderHandedOverBy", fields: [handedOverBy], references: [id], onDelete: SetNull)
+  /// The handover code's generation (story 09-01): the code is HMAC(HANDOVER_CODE_SECRET, id:generation),
+  /// never stored. 1 for every order; a later story may issue a new code by raising it.
+  handoverCodeGeneration Int                  @default(1)
   items                  OrderItem[]
   history                OrderStatusHistory[]
+  handoverCodeAttempts   HandoverCodeAttempt[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
@@ -996,6 +1027,22 @@ model OrderStatusHistory {
   actor   User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([orderId, at])
+}
+
+/// One code typed by the shop at handover (story 09-01), right (`ok`) or wrong. The lock reads the
+/// wrong ones of the last 15 minutes: 5 of them hold the order's handover until the oldest is 15 min old.
+/// Never holds the code itself.
+model HandoverCodeAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The shop's account that typed it; null once that account is gone.
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  ok        Boolean
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 /// A reader's saved delivery address (story 07-04), owned by `orders`: saved by the order that
@@ -1252,6 +1299,10 @@ enum NotificationKind {
   REQUEST_ANSWERED
   /// A request of the reader's, or one they support, is FOUND (story 11-04).
   REQUEST_FOUND
+  /// Copies of the reader's shelf got cheaper (story 11-06): one message for them all, once a week at most.
+  SHELF_PRICE_DROP
+  /// A copy of the reader's shelf is back in stock (story 11-06): one message each time.
+  SHELF_BACK_IN_STOCK
 }
 
 enum NotificationChannel {

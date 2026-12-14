@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
-import { BookCondition, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { IsBoolean, IsString, Matches } from 'class-validator';
+import { BookCondition, DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { OrderPickupWindowDto } from './orders.dto.js';
 
 /** One book of the parcel (story 07-07): the order's snapshot, the seller's own shelf note, and whether it is in hand. */
 export class SellerParcelItemDto {
@@ -48,19 +49,32 @@ export class SellerParcelMoneyDto {
 /** The parcel's page (story 07-07): where it stands, the books, the buyer, the money. */
 export class SellerParcelDto {
   @ApiProperty({ example: 'BNH-2611-0469', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
-  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID, ACCEPTED or READY_FOR_HANDOVER' }) status: OrderStatus;
+  @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER' }) status: OrderStatus;
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
   @ApiProperty({ example: 'Page 237', description: 'The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)' }) shopName: string;
   @ApiProperty({ type: 'integer', minimum: 1, example: 3, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
   @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
+  // The same facts as data (story 16-04, as 12-08 did for the reader): the page writes them in its own
+  // language, and shows the French label above only when these are null (an old label never read).
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay', nullable: true, description: 'Delivery: the delay promised, as data' }) delay: DeliveryDelay | null;
+  @ApiProperty({ type: OrderPickupWindowDto, nullable: true, description: 'Pickup: the half-day chosen, as data' }) pickupWindow: OrderPickupWindowDto | null;
   @ApiProperty({ type: String, nullable: true, description: 'Pickup: the shop’s address as the order froze it' }) pickupAddress: string | null;
   @ApiProperty({ type: Date, nullable: true }) paidAt: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'The answer deadline while PAID' }) acceptBy: Date | null;
   @ApiProperty({ type: Date, nullable: true }) acceptedAt: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When « Colis prêt » was tapped' }) readyAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the reader’s code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
   @ApiProperty({ type: [SellerParcelItemDto] }) items: SellerParcelItemDto[];
   @ApiProperty({ type: SellerParcelBuyerDto }) buyer: SellerParcelBuyerDto;
   @ApiProperty({ type: SellerParcelMoneyDto }) money: SellerParcelMoneyDto;
+}
+
+/** « Valider la remise » (story 09-01): the 4 digits the reader gives, leading zeros kept. */
+export class HandOverDto {
+  @ApiProperty({ example: '0427', pattern: '^[0-9]{4}$', description: 'The reader’s handover code, exactly four digits' })
+  @IsString()
+  @Matches(/^[0-9]{4}$/)
+  code: string;
 }
 
 /** Ticks or unticks one book of the parcel. */

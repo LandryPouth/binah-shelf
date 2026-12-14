@@ -99,6 +99,18 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(screen.queryByRole("button", { name: /Moi aussi/ })).toBeNull();
   });
 
+  it("one rule under the tabs: the list's border, the current tab's line laid on it (story 16-04)", () => {
+    renderWithIntl(<RequestsBoard popular={POPULAR} mine={null} signInHref="/requests" now={NOW} />);
+    const list = screen.getByRole("tablist");
+    expect(list.className.split(/\s+/)).toEqual(expect.arrayContaining(["border-b", "border-line"]));
+    expect(list.closest('[data-slot="scroll-area"]')?.className).not.toMatch(/\bborder/);
+    for (const tab of screen.getAllByRole("tab")) {
+      const classes = tab.className.split(/\s+/);
+      expect(classes).toContain("group-data-horizontal/tabs:after:-bottom-px");
+      expect(classes).not.toContain("group-data-horizontal/tabs:after:bottom-[-5px]");
+    }
+  });
+
   it("« moi aussi » turns « vous aussi », counted once; signed out it opens the sign-in", async () => {
     const toggle = vi.fn(async (_id: string, on: boolean) => ok({ supportCount: on ? 28 : 27, supportedByMe: on }));
     const { unmount } = renderWithIntl(<RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [], supported: [], supportedIds: [] }} signInHref="/requests" now={NOW} toggle={toggle} />);
@@ -132,6 +144,8 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const empty = vi.fn(async () => ({ items: [], nextCursor: null, counts: { found: 0 } }));
     const { unmount } = renderWithIntl(<RequestsBoard popular={{ ...POPULAR, items: [], nextCursor: null }} mine={null} signInHref="/requests" now={NOW} fetchPage={empty} />);
     expect(screen.getByText("Aucune demande ouverte pour l’instant.")).toBeInTheDocument();
+    // Its own ink rule stands clear of the tab bar's, never a second line under the tabs (browser pass 16-04).
+    expect(screen.getByText("Aucune demande ouverte pour l’instant.").closest("section")?.className.split(/\s+/)).toContain("mt-8");
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Trouvés/ }));
     expect(await screen.findByText("Aucune demande trouvée pour l’instant.")).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));

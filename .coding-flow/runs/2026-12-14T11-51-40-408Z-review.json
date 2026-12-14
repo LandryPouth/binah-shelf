@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T11:51:40.408Z",
+  "story": "epics/epic-16-feels-fast-and-full/story-16-04-browser-defects-1412",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "quick",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 1,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T11:51:15.980Z",
+    "git": {
+      "commit": "be837163a5c2afdc0a9a1d18a237a18a2fa768a1",
+      "shortCommit": "be83716",
+      "branch": "story-16-04-browser-defects-1412",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "494fb76a4e449457538b611537a0844b921db4b1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

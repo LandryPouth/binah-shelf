@@ -107,6 +107,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
           store: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' },
           condition: 'GOOD',
           photoUrl: null,
+          priceDropFromXaf: null,
           photoIsCover: false,
           priceXaf: 3500,
           inStock: true,
@@ -196,7 +197,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       data: Array.from({ length: SHELF_MAX }, (_, i) => ({ bookId, editionId, storeId, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
       select: { id: true },
     });
-    await prisma.shelfItem.createMany({ data: extra.map((l) => ({ userId: reader.id, listingId: l.id })) });
+    await prisma.shelfItem.createMany({ data: extra.map((l) => ({ userId: reader.id, listingId: l.id, seenPriceXaf: 1000, seenInStock: true })) });
 
     const res = await http().put(`/v1/shelf/${inStock}`).set('Cookie', reader.cookie).expect(409);
     expect(res.body.error).toMatchObject({ code: 'SHELF_FULL' });
@@ -224,6 +225,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
           store: null,
           condition: 'GOOD',
           photoUrl: null,
+          priceDropFromXaf: null,
           photoIsCover: false,
           priceXaf: 4200,
           inStock: false,
@@ -265,6 +267,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
           store: { slug: SLUG, name: 'Étagère e2e', district: 'Akwa' },
           condition: 'GOOD',
           photoUrl: null,
+          priceDropFromXaf: null,
           photoIsCover: false,
           priceXaf: 3500,
           inStock: false,
@@ -331,7 +334,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
       select: { id: true },
     });
     const [first, second, ...rest] = fill.map((l) => l.id);
-    await prisma.shelfItem.createMany({ data: rest.slice(0, SHELF_MAX - 1).map((listingId) => ({ userId: reader.id, listingId })) });
+    await prisma.shelfItem.createMany({ data: rest.slice(0, SHELF_MAX - 1).map((listingId) => ({ userId: reader.id, listingId, seenPriceXaf: 2000, seenInStock: true })) });
 
     // 499 kept: two different copies at once, only one fits.
     const statuses = (

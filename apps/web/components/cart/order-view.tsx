@@ -4,11 +4,13 @@ import { cn } from "@binah/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { eyebrowClass } from "@/components/home/section-head";
+import { HandedOverLine, HandoverCode } from "@/components/orders/handover-code";
 import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
 import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
+import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 
@@ -18,7 +20,7 @@ import { doualaTime } from "@/lib/orders";
  * it is handed over as frozen at the checkout (story 07-04: delivery or pickup, never who delivers
  * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
- * Payment is epic 08.
+ * Payment is epic 08. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  */
 export function OrderView({ order, readerName }: { order: Order; readerName: string }) {
   const format = useFormat();
@@ -35,7 +37,9 @@ export function OrderView({ order, readerName }: { order: Order; readerName: str
         <p className={cn(eyebrowClass, "mt-4")}>{t("eyebrow")}</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">{t("title", { ref: order.ref })}</h1>
         <OrderStatus order={order} className="mt-3" />
+        <HandedOverLine order={order} day={order.handedOverAt ? format.dayMonth(order.handedOverAt) : ""} time={order.handedOverAt ? doualaTime(order.handedOverAt, format.locale) : ""} />
         <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
+        <HandoverCode order={order} />
         {pending ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
@@ -102,31 +106,6 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-type OrderHandover = NonNullable<Order["handover"]>;
-
-/**
- * The handover's words in the page's language (story 12-08), from the facts the order keeps: the
- * zone (districts are proper nouns; « Rest of Yaoundé » for a city's rest, as it was sold), the
- * delay (worded for an order read later: « Next-day delivery », never « Tomorrow »), the
- * pickup half-day. A fact the migration could not read from an old label is null: that label,
- * frozen in French at the checkout, is shown as it is.
- */
-function useHandoverWords() {
-  const t = useTranslations("orders");
-  const format = useFormat();
-  return {
-    zone: (h: OrderHandover) => (h.restOfCity ? t("restOf", { city: t(`cities.${h.restOfCity}`) }) : (h.zoneLabel ?? "")),
-    delay: (h: OrderHandover) => (h.delay ? t(`delays.${h.delay}`) : (h.delayLabel ?? "")),
-    slot: (h: OrderHandover) =>
-      h.pickupWindow
-        ? t("slot", {
-            day: t(`weekdays.${String(h.pickupWindow.weekday) as "1"}`),
-            date: format.calendarDay(h.pickupWindow.day),
-            hours: format.clockRange(h.pickupWindow.from, h.pickupWindow.to),
-          })
-        : (h.pickupSlot ?? ""),
-  };
-}
 
 /** « Suivi »: the order's statuses, oldest first, each with its day and time in Douala (story 07-05). */
 function History({ order }: { order: Order }) {

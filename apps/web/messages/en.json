@@ -578,7 +578,10 @@
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
       "from": "from",
-      "coverAlt": "Cover of “{title}”"
+      "coverAlt": "Cover of “{title}”",
+      "priceDrop": "Price drop",
+      "priceDropBy": "Price drop · −{amount}",
+      "was": "instead of"
     },
     "title": "Results for <q>“{query}”</q>",
     "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
@@ -726,7 +729,9 @@
       "toAccept": "To accept",
       "toAcceptHint": "{count} · answer within {hours} h",
       "toPrepare": "To prepare",
-      "empty": "Nothing here yet."
+      "empty": "Nothing here yet.",
+      "toHandOver": "To hand over",
+      "handedOver": "Handed over this week"
     },
     "modes": {
       "CUSTOMER_PICKUP": "Pickup at the shop",
@@ -762,7 +767,10 @@
       "label": "Parcels",
       "title": "This page is for booksellers.",
       "description": "It shows a shop’s orders, to its bookseller only."
-    }
+    },
+    "enterCode": "Enter the code",
+    "view": "View",
+    "handedOverAt": "Handed over on {day} at {time}"
   },
   "sellerNav": {
     "label": "Seller space",
@@ -850,7 +858,8 @@
       "PAID": "Paid · waiting for the shop",
       "ACCEPTED": "Being prepared",
       "READY_FOR_HANDOVER_DELIVERY": "Ready · delivery",
-      "READY_FOR_HANDOVER_PICKUP": "Ready · to collect"
+      "READY_FOR_HANDOVER_PICKUP": "Ready · to collect",
+      "HANDED_OVER": "Handed over"
     },
     "history": {
       "title": "Tracking",
@@ -860,7 +869,8 @@
       "CANCELLED": "Order cancelled",
       "PAID": "Payment received",
       "ACCEPTED": "Accepted by the shop",
-      "READY_FOR_HANDOVER": "Ready"
+      "READY_FOR_HANDOVER": "Ready",
+      "HANDED_OVER": "Handed over · code checked"
     },
     "cancel": {
       "action": "Cancel the order",
@@ -914,11 +924,34 @@
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
+    },
+    "handoverCode": {
+      "title": "Your handover code",
+      "hint": "Only give it once you have checked your books.",
+      "checks": {
+        "title": "Before giving it, check:",
+        "books": "{count, plural, one {It is the book you ordered} other {These are the # books you ordered}}",
+        "condition": "The condition matches the listing",
+        "sealed": "The parcel has not been opened"
+      },
+      "show": "I’ve checked, show the code",
+      "hide": "Hide the code",
+      "digits": "Code {digits}",
+      "say": {
+        "pickup": "Say these 4 digits to the bookseller at {shop} when you collect. Once they are entered, the order is closed.",
+        "delivery": "Say these 4 digits to the person delivering for {shop}. Once they are entered, the order is closed."
+      },
+      "handedOver": "Handed over on {day} at {time} · {mode}",
+      "modes": {
+        "pickup": "pickup at the shop",
+        "delivery": "delivery"
+      }
     }
   },
   "orderContact": {
     "readerButton": "Message {shop} on WhatsApp",
-    "readerHint": "Agree on where to deliver, or ask the way.",
+    "readerHintDelivery": "Agree on where and when to deliver.",
+    "readerHintPickup": "Confirm when you’ll come by, or ask the way.",
     "readerWait": "You can message the shop on WhatsApp as soon as it accepts the order.",
     "readerDelivery": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. Shall we agree on a place and time for the delivery?",
     "readerPickup": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. I’m coming to collect it: how do I find the shop?",
@@ -952,7 +985,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
     "title": "My shelf",
-    "lead": "The books you are keeping aside.",
+    "lead": "The books you are keeping aside. We let you know when a price drops or a book is back in stock.",
     "books": "Books · {count}",
     "keep": "Keep on my shelf",
     "removeNamed": "Remove “{title}” from my shelf",
@@ -2181,7 +2214,8 @@
     "orders": {
       "tap": "My orders",
       "hint": "Track, cancel or put back in the cart"
-    }
+    },
+    "sellerSpace": "Go to my seller space"
   },
   "adminDesk": {
     "brief": {
@@ -2643,13 +2677,30 @@
       "notPicked": "Tick every book before marking the parcel ready.",
       "notInPreparation": "This parcel is no longer being prepared: the page is updating.",
       "gone": "This parcel is no longer available.",
-      "failed": "Could not save right now. Try again."
+      "failed": "Could not save right now. Try again.",
+      "notReady": "This parcel isn’t ready to hand over: the page is updating.",
+      "alreadyHandedOver": "This parcel is already handed over: the page is updating.",
+      "rateLimited": "Too many tries in a short time. Wait a minute."
     },
     "notFound": {
       "label": "Parcel",
       "title": "This parcel cannot be found",
       "description": "It is not your shop’s, or the order is not paid.",
       "action": "Your parcels"
+    },
+    "handover": {
+      "open": "Hand over the parcel",
+      "title": "Ask {name} for the code",
+      "hint": "Once the books are checked, the code shows on their phone.",
+      "label": "4-digit handover code",
+      "submit": "Confirm handover",
+      "busy": "Checking…",
+      "wrong": "That’s not the right code. {count, plural, one {# try left.} other {# tries left.}}",
+      "locked": "Too many wrong codes. Try again at {time}.",
+      "done": "Parcel {ref} handed over.",
+      "handedOver": "Handed over · {day} {time}",
+      "handedOverNoDate": "Handed over",
+      "handedOverHint": "Code checked: the order is complete."
     }
   },
   "errors": {
@@ -2772,6 +2823,10 @@
     "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
+    "HANDOVER_CODE_LOCKED": "Too many wrong codes: the handover is on hold for a while.",
+    "HANDOVER_CODE_WRONG": "That is not the right code.",
+    "ORDER_ALREADY_HANDED_OVER": "This parcel has already been handed over.",
+    "ORDER_NOT_READY": "This parcel is not ready yet.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
@@ -3060,7 +3115,7 @@
     "eyebrow": "Wanted · {city}",
     "eyebrowNoCity": "Wanted",
     "title": "What readers couldn’t find.",
-    "intro": "Answer « I have it » with a price: the reader sees your answer in « My requests ».",
+    "intro": "Answer “I have it” with a price: the reader sees your answer in “My requests”.",
     "listLabel": "Open requests",
     "asked": "Asked on {date}",
     "have": "I have it",
@@ -3071,7 +3126,7 @@
     "cancel": "Cancel",
     "answered": "You answered",
     "answeredAt": "You answered · {price}",
-    "sent": "Answer sent: the reader sees it in « My requests ».",
+    "sent": "Answer sent: the reader sees it in “My requests”.",
     "priceInvalid": "A price between {min} and {max}.",
     "empty": {
       "label": "Requests",
@@ -3168,7 +3223,7 @@
         },
         "code": {
           "q": "What is the 4-digit code for?",
-          "a": "Soon: at handover, you will give a 4-digit code to the courier or the bookseller, only after checking your books. It proves you received them; the shop never sees it before."
+          "a": "Your handover code shows on your order page once the parcel is ready. At handover, after checking your books, you give it to the courier or the bookseller: it proves you received them. The shop never sees it before."
         },
         "problem": {
           "q": "The book I received is not as described. What do I do?",
@@ -3353,6 +3408,7 @@
       "all": "All",
       "shops": "Shops",
       "callbacks": "Callbacks",
+      "orders": "Orders",
       "moderation": "Moderation",
       "settings": "Settings"
     },
@@ -3360,6 +3416,7 @@
       "shops": "Shop",
       "callbacks": "Callback",
       "moderation": "Moderation",
+      "orders": "Order",
       "settings": "Setting",
       "other": "Other"
     },
@@ -3380,6 +3437,7 @@
       "REPORT_DISMISSED": "Report dismissed",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
+      "ORDER_HANDED_OVER": "Parcel handed over",
       "REQUEST_HIDDEN": "Request hidden",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
       "ISBN_FACTS_REPORT_DISMISSED": "Book sheet reports dismissed",
@@ -3400,6 +3458,7 @@
       "deleted": "Deleted account",
       "setting": "Platform setting",
       "edition": "Edition {isbn}",
+      "order": "Order {ref}",
       "unknown": "Deleted item"
     },
     "byline": "By {actor} · {date}",
@@ -3440,7 +3499,8 @@
       "format": "Format",
       "rayon": "Shelf",
       "workStatus": "Work status",
-      "refusedIsbn": "Refused ISBN"
+      "refusedIsbn": "Refused ISBN",
+      "handedOverAt": "Handed over on"
     },
     "values": {
       "status": {
@@ -3453,6 +3513,8 @@
         "REMOVED": "Withdrawn",
         "PENDING_REVIEW": "Awaiting review",
         "FOUND": "Found",
+        "READY_FOR_HANDOVER": "Ready to hand over",
+        "HANDED_OVER": "Handed over",
         "NONE": "None"
       },
       "enabled": {

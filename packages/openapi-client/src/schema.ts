@@ -464,6 +464,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shelf/price-drops/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShelfController_seeDrops"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shelf/{listingId}": {
         parameters: {
             query?: never;
@@ -906,6 +922,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SellerOrdersController_ready"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/orders/{ref}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerOrdersController_handover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2567,7 +2599,7 @@ export interface components {
             /** @example /books/le-ventre-de-l-atlantique */
             next: string;
         };
-        ListingCopyDto: {
+        ShelfItemDto: {
             /**
              * Format: uuid
              * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
@@ -2593,10 +2625,19 @@ export interface components {
             inStock: boolean;
             /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
             withdrawn: boolean;
+            /**
+             * @description The price it dropped from (« Prix en baisse », struck through), until the reader has opened their shelf once since (`POST /shelf/price-drops/seen`); null: no drop to show
+             * @example 9000
+             */
+            priceDropFromXaf: number | null;
         };
         ShelfDto: {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
-            items: components["schemas"]["ListingCopyDto"][];
+            items: components["schemas"]["ShelfItemDto"][];
+        };
+        SeeDropsDto: {
+            /** @description The kept copies whose « Prix en baisse » the shelf showed */
+            listingIds: string[];
         };
         NoFieldsDto: Record<string, never>;
         NotificationPhoneDto: {
@@ -2893,6 +2934,33 @@ export interface components {
             /** Format: date-time */
             suspendedAt: string | null;
         };
+        ListingCopyDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
+            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
+            inStock: boolean;
+            /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
+            withdrawn: boolean;
+        };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
         CartLineDto: {
@@ -3044,7 +3112,7 @@ export interface components {
             addresses: components["schemas"]["SavedAddressDto"][];
         };
         /** @enum {string} */
-        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER";
+        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
         /** @enum {string} */
         HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY";
         OrderShopDto: {
@@ -3314,6 +3382,16 @@ export interface components {
             history: components["schemas"]["OrderHistoryDto"][];
             /** @description The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise */
             contact: components["schemas"]["OrderContactDto"] | null;
+            /**
+             * @description The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route
+             * @example 0427
+             */
+            handoverCode: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
         };
         RestoredLineDto: {
             /** Format: uuid */
@@ -3333,7 +3411,7 @@ export interface components {
         SellerOrderRowDto: {
             /** @example BNH-2711-0501 */
             ref: string;
-            /** @description PAID (« À accepter ») or ACCEPTED (« À préparer ») */
+            /** @description PAID (« À accepter »), ACCEPTED (« À préparer »), READY_FOR_HANDOVER (« À remettre ») or HANDED_OVER (« Remis cette semaine ») */
             status: components["schemas"]["OrderStatus"];
             /**
              * @description Copies in the order (sum of the quantities)
@@ -3365,6 +3443,10 @@ export interface components {
              * @example Demain
              */
             handoverLabel: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
             /**
              * Format: date-time
              * @description The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`
@@ -3375,6 +3457,11 @@ export interface components {
              * @description When the shop accepted it; null while « À accepter »
              */
             acceptedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
         };
         SellerOrderCountsDto: {
             /**
@@ -3387,12 +3474,26 @@ export interface components {
              * @example 2
              */
             toPrepare: number;
+            /**
+             * @description « À remettre » (story 09-01): ready, waiting for the reader’s code
+             * @example 1
+             */
+            toHandOver: number;
+            /**
+             * @description « Remis cette semaine » (story 09-01): handed over in the last 7 days
+             * @example 3
+             */
+            handedOver: number;
         };
         SellerOrdersDto: {
             /** @description PAID, by `acceptBy` (the nearest deadline first) */
             toAccept: components["schemas"]["SellerOrderRowDto"][];
             /** @description ACCEPTED, the earliest accepted first */
             toPrepare: components["schemas"]["SellerOrderRowDto"][];
+            /** @description READY_FOR_HANDOVER (story 09-01), the earliest ready first */
+            toHandOver: components["schemas"]["SellerOrderRowDto"][];
+            /** @description HANDED_OVER in the last 7 days (story 09-01), the latest first */
+            handedOver: components["schemas"]["SellerOrderRowDto"][];
             /** @description The lanes’ full counts (each list shows at most 100) */
             counts: components["schemas"]["SellerOrderCountsDto"];
             /**
@@ -3486,7 +3587,7 @@ export interface components {
         SellerParcelDto: {
             /** @example BNH-2611-0469 */
             ref: string;
-            /** @description PAID, ACCEPTED or READY_FOR_HANDOVER */
+            /** @description PAID, ACCEPTED, READY_FOR_HANDOVER or HANDED_OVER */
             status: components["schemas"]["OrderStatus"];
             mode: components["schemas"]["HandoverMode"];
             /**
@@ -3504,6 +3605,10 @@ export interface components {
              * @example Demain
              */
             handoverLabel: string | null;
+            /** @description Delivery: the delay promised, as data */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
             /** @description Pickup: the shop’s address as the order froze it */
             pickupAddress: string | null;
             /** Format: date-time */
@@ -3520,6 +3625,11 @@ export interface components {
              * @description When « Colis prêt » was tapped
              */
             readyAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
+             */
+            handedOverAt: string | null;
             items: components["schemas"]["SellerParcelItemDto"][];
             buyer: components["schemas"]["SellerParcelBuyerDto"];
             money: components["schemas"]["SellerParcelMoneyDto"];
@@ -3530,6 +3640,13 @@ export interface components {
              * @example true
              */
             picked: boolean;
+        };
+        HandOverDto: {
+            /**
+             * @description The reader’s handover code, exactly four digits
+             * @example 0427
+             */
+            code: string;
         };
         /**
          * @description Why. « + »: RESTOCK_RECEIVED « Réassort reçu », COUNT_ERROR « Erreur de comptage ». « − »: SOLD_IN_SHOP « Vendu en boutique », DAMAGED « Abîmé, retiré de la vente », LOST « Perdu », COUNT_ERROR. A reason of the other sign is refused
@@ -4856,7 +4973,7 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        JournalKind: "shops" | "callbacks" | "moderation" | "settings";
+        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "settings";
         JournalActorDto: {
             /**
              * @description « Vous », « Système », a name, or « Compte supprimé »
@@ -4871,7 +4988,7 @@ export interface components {
         };
         JournalSubjectDto: {
             /** @enum {string} */
-            type: "shop" | "account" | "edition" | "setting" | "other";
+            type: "shop" | "account" | "edition" | "order" | "setting" | "other";
             /** Format: uuid */
             id: string;
             /**
@@ -6043,6 +6160,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShelfDto"];
                 };
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShelfController_seeDrops: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeeDropsDto"];
+            };
+        };
+        responses: {
+            /** @description The drops shown are seen (the others stay); the alerts themselves are not changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
             400: {
@@ -7884,6 +8041,99 @@ export interface operations {
             };
             /** @description ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerOrdersController_handover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverDto"];
+            };
+        };
+        responses: {
+            /** @description « Valider la remise »: HANDED_OVER (or already was, with the same code) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerParcelDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /**
+             * @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved
+             *
+             *     FORBIDDEN
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, another shop’s, or not paid */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

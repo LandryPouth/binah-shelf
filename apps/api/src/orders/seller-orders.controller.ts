@@ -1,9 +1,19 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiTooManyRequestsResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
+import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 import { NoFieldsDto } from './orders.dto.js';
-import { PickItemDto, SellerParcelDto } from './seller-parcel.dto.js';
+import { HandOverDto, PickItemDto, SellerParcelDto } from './seller-parcel.dto.js';
 import { itemNotFound, SellerParcelService } from './seller-parcel.service.js';
 import { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
 import { SellerOrdersService } from './seller-orders.service.js';
@@ -13,7 +23,8 @@ const itemId = new ParseUUIDPipe({ exceptionFactory: itemNotFound });
 
 /**
  * « Vos colis » (story 07-06): the caller's own approved shop's paid orders, and « Accepter »; one
- * parcel, its checklist and « Colis prêt » (story 07-07). The parcel's `GET :ref` comes after
+ * parcel, its checklist and « Colis prêt » (story 07-07); « Valider la remise » with the reader's
+ * code (story 09-01), the only way an order is HANDED_OVER. No route here carries the code. The parcel's `GET :ref` comes after
  * `count` so that path stays the count's.
  * No shop id anywhere: the shop comes from the session. No route here, nor anywhere, marks an
  * order paid (rule A4: only the payment provider does, epic 08).
@@ -63,6 +74,22 @@ export class SellerOrdersController {
   @ApiConflictResponse({ type: ApiErrorDto, description: 'ITEMS_NOT_PICKED: a book is not ticked; PARCEL_NOT_IN_PREPARATION: not yet accepted' })
   ready(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto): Promise<SellerParcelDto> {
     return this.parcels.ready(user.id, ref.toUpperCase());
+  }
+
+  @Post(':ref/handover')
+  @HttpCode(HttpStatus.OK)
+  @PerUserLimit('perUserHandover')
+  @ApiOkResponse({ type: SellerParcelDto, description: '« Valider la remise »: HANDED_OVER (or already was, with the same code)' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED: `code` is not exactly four digits (never counted as a try)' })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: 'ORDER_NOT_FOUND: unknown, another shop’s, or not paid' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER: handed over, and this is not its code' })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock' })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorDto,
+    description: 'HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit',
+  })
+  handover(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Body() body: HandOverDto): Promise<SellerParcelDto> {
+    return this.parcels.handover(user.id, ref.toUpperCase(), body.code);
   }
 
   @Post(':ref/accept')

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
+import type { Cart, ListingCopy } from "@binah/openapi-client";
 import { errorText } from "@/lib/api-errors";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";

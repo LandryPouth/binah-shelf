@@ -41,6 +41,12 @@ export const PER_USER_LIMITS = {
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
+   * Handover codes typed (`POST /v1/seller/orders/{ref}/handover`, story 09-01): 20 a minute. A shop
+   * handing parcels over stays far below; the order's own lock (5 wrong in 15 min) is the guard
+   * against guessing one code, this one against walking many orders.
+   */
+  perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
+  /**
    * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
    * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
    * stays near 75; a script writing in a loop does not.
@@ -70,6 +76,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'HANDOVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
   'ISBN_LOOKUP_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',

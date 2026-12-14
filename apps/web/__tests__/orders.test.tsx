@@ -1,5 +1,5 @@
 import type { Order, OrderList, OrderSummary } from "@binah/openapi-client";
-import { ORDER_TABS } from "@binah/shared";
+import { ORDER_STATUSES, ORDER_TABS } from "@binah/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
@@ -19,6 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 
 const { OrdersList, orderDay, sinceMonth } = await import("@/components/orders/orders-list");
 const { OrderView } = await import("@/components/cart/order-view");
+const { OrderStatus } = await import("@/components/orders/order-status");
 const { orderTabOf, receiveKey, statusKey } = await import("@/lib/orders");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
@@ -159,6 +160,33 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
   });
 
+  it("a long status wraps, never cut (story 16-04: « Payée · en attente de la bout… » at 390 px)", () => {
+    renderSegment(<OrderStatus order={{ status: "PAID", mode: "SELLER_DELIVERY" }} />);
+    const pill = document.querySelector('[data-slot="order-status"]')!;
+    expect(pill.textContent).toBe("Payée · en attente de la boutique");
+    for (const node of [pill, ...pill.querySelectorAll("*")]) {
+      expect(node.className.split(/\s+/)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(truncate|text-ellipsis|whitespace-nowrap|line-clamp-\d|h-6\.5)$/)]));
+    }
+    // Two lines never turn the pill into an oval: a fixed radius token, not rounded-full (review 16-04).
+    expect(pill.className.split(/\s+/)).toContain("rounded-field");
+    expect(pill.className.split(/\s+/)).not.toContain("rounded-full");
+  });
+
+  it("one rule under the tabs, as on « Demandes »: the list sizes to its tabs and the active line lies on its border (review 16-04)", () => {
+    renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />);
+    const list = screen.getByRole("tablist", { name: "Filtrer les commandes" });
+    const listClasses = list.className.split(/\s+/);
+    expect(listClasses).toEqual(expect.arrayContaining(["border-b", "border-line", "group-data-horizontal/tabs:h-auto"]));
+    expect(listClasses).not.toContain("group-data-horizontal/tabs:h-8");
+    for (const tab of within(list).getAllByRole("tab")) {
+      const classes = tab.className.split(/\s+/);
+      expect(classes).toContain("group-data-horizontal/tabs:after:-bottom-px");
+      expect(classes).not.toContain("group-data-horizontal/tabs:after:bottom-[-5px]");
+    }
+    // The first row draws no top rule of its own under the tab bar's (browser pass 16-04).
+    expect(screen.getByRole("list", { name: "Mes commandes" }).className.split(/\s+/)).toContain("[&>li:first-child>*]:border-t-0");
+  });
+
   it("in English: the tabs, the statuses and the eyebrow", () => {
     const { onError } = renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />, "en");
     expect(screen.getByText("Aïcha · 25 orders since March")).toBeInTheDocument();
@@ -183,8 +211,10 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     // On /en, British day-month through the shared module, never « Nov 9 » (story 12-03 met 07-05).
     expect(orderDay("2026-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov");
     expect(orderDay("2025-11-09T09:00:00.000Z", "en", "Today", now)).toBe("9 Nov 2025");
-    // Every status but the received ones (epic 09) is in « Toutes ».
-    expect(ORDER_TABS.all).toHaveLength(6);
+    // Every status is in « Toutes »; « Reçues » holds the handed-over orders (story 09-01), never an active one.
+    expect([...ORDER_TABS.all].sort()).toEqual([...ORDER_STATUSES].sort());
+    expect(ORDER_TABS.received).toEqual(["HANDED_OVER"]);
+    expect(ORDER_TABS.active).not.toContain("HANDED_OVER");
   });
 });
 
@@ -215,6 +245,8 @@ const order: Order = {
   },
   history: [{ from: null, to: "PENDING_PAYMENT", at: "2026-12-12T13:17:00.000Z" }],
   contact: null,
+  handoverCode: null,
+  handedOverAt: null,
 };
 
 describe("an order's page (story 07-05)", () => {

@@ -106,6 +106,8 @@ const PARCEL = {
   shopName: "L’Escale",
   itemCount: 1,
   handoverLabel: "Samedi · 9 h – 12 h",
+  delay: null,
+  pickupWindow: null,
   pickupAddress: "Rue 1.839",
   paidAt: "2026-12-23T15:02:00.000Z",
   acceptBy: "2026-12-23T19:02:00.000Z",
@@ -125,6 +127,8 @@ const ROW = {
   totalXaf: 2500,
   mode: "CUSTOMER_PICKUP",
   handoverLabel: "Samedi · 9 h – 12 h",
+  delay: null,
+  pickupWindow: null,
   acceptBy: "2026-12-24T12:00:00.000Z",
   acceptedAt: null,
 };
@@ -152,7 +156,7 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
   });
 
   it("« Vos colis »: the paid order is listed, without « Accepter »", async () => {
-    answers["/v1/seller/orders"] = { status: 200, data: { toAccept: [ROW], toPrepare: [], counts: { toAccept: 1, toPrepare: 0 }, acceptHours: 4 } };
+    answers["/v1/seller/orders"] = { status: 200, data: { toAccept: [ROW], toPrepare: [], toHandOver: [], handedOver: [], counts: { toAccept: 1, toPrepare: 0, toHandOver: 0, handedOver: 0 }, acceptHours: 4 } };
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
     renderWithIntl(await SellerOrdersPage());
     expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
@@ -168,6 +172,14 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     expect(screen.getAllByText("Ville cruelle").length).toBeGreaterThan(0);
     expect(screen.getByRole("checkbox", { name: "Ville cruelle, en main" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: messages.sellerParcel.ready.pickup })).toBeNull();
+  });
+
+  it("« Préparer un colis » of a ready parcel: readable, no code entry (story 09-01 with 10-03)", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
+    answers["/v1/seller/orders/{ref}"] = { status: 200, data: { ...PARCEL, status: "READY_FOR_HANDOVER", readyAt: "2026-12-10T10:00:00.000Z", items: PARCEL.items.map((item) => ({ ...item, pickedAt: "2026-12-10T09:00:00.000Z" })) } };
+    renderWithIntl(await SellerParcelPage({ params: Promise.resolve({ ref: PARCEL.ref }) }));
+    expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.sellerParcel.handover.open })).toBeNull();
   });
 
   it("« Préparer un colis » of a paid order: readable, no « Accepter » (review 2)", async () => {

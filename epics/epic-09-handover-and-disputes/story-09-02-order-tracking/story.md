@@ -10,6 +10,8 @@ Files: `apps/api/src/orders/order-timeline.ts` (+ spec: the steps from the statu
 Anchors: `notify(`, `NotificationPreference`, `ORDER_STATUS` labels in `packages/shared/src/orders.ts`, 12-08's handover facts.
 Avoid: the transitions themselves (`order-transitions.ts`), the code (09-01), money.
 
+WhatsApp contact (from 09-01's review): 11-08's « Écrire à la boutique » closes at `HANDED_OVER`. Decide whether the timeline keeps it after the handover.
+
 Status history: the dates come from columns the order already has or gains here (`paidAt`, `acceptedAt`, `readyAt`, `handedOverAt`); if one is missing on old orders, the step shows without a time. No event table.
 
 ## Acceptance Criteria

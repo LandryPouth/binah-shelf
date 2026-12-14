@@ -27,7 +27,10 @@ export type SearchFacetStore = components['schemas']['SearchFacetStoreDto'];
 export type SuggestResults = components['schemas']['SuggestResultsDto'];
 /** `GET /v1/shelf`: the signed-in reader's kept copies (story 06-06), sold out or not. */
 export type Shelf = components['schemas']['ShelfDto'];
-export type ShelfCopy = components['schemas']['ListingCopyDto'];
+/** A kept copy, with the price it dropped from while its reader has not seen the drop (story 11-06). */
+export type ShelfCopy = components['schemas']['ShelfItemDto'];
+/** A copy as the catalog shows it (shop, price, stock): the cart's suggestions (story 07-01). */
+export type ListingCopy = components['schemas']['ListingCopyDto'];
 export type Cart = components['schemas']['CartDto'];
 export type CartLine = components['schemas']['CartLineDto'];
 export type Order = components['schemas']['OrderDto'];
