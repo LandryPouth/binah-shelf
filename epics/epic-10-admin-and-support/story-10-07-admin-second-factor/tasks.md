@@ -19,7 +19,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story` (14/12, run 04-47-35)
 
 ## Acceptance Traceability
 
