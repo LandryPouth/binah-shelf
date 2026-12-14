@@ -13242,7 +13242,8 @@
         "enum": [
           "DRAFT",
           "PUBLISHED",
-          "WITHDRAWN"
+          "WITHDRAWN",
+          "REMOVED"
         ]
       },
       "SellerListingBookDto": {

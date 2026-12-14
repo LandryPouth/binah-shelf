@@ -246,6 +246,8 @@ enum ListingStatus {
   DRAFT
   PUBLISHED
   WITHDRAWN
+  /// Removed by the owner (story 10-04): hidden everywhere, its seller cannot write it; only the owner restores it.
+  REMOVED
 }
 
 /// A photo sent straight to Cloudinary (story 04-03): PENDING until the API checked Cloudinary's

@@ -39,6 +39,8 @@ Validation focus:
 
 - **`REMOVED` is a status, not a flag**: every reader of `ListingStatus` already branches on it, and the seller's « Mes livres » vocabulary gains one word.
 - **Stock is never touched by moderation**: holds and orders in flight finish as they are. A removed copy simply stops being offered.
+- **Intended OpenAPI change (implementation, 14/12)**: `ListingStatus` gains `REMOVED` in every seller listing answer; the web app is updated in the same change (« Mes livres » reads `state`, which gains `REMOVED`).
+- **Rollback rebuilds the enum (implementation, 14/12)**: PostgreSQL cannot drop a value; the rollback turns REMOVED copies into WITHDRAWN, rebuilds the type and the one CHECK naming it (`Listing_published_dated`); the stock summary's plpgsql functions find the new type at their next call (proved by `test/migrations/listing-removed.e2e-spec.ts`).
 
 ## Security Questions (for the STRICT review)
 

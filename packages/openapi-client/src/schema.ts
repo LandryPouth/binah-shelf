@@ -3852,7 +3852,7 @@ export interface components {
             otherTitle?: components["schemas"]["OtherTitleDto"] | null;
         };
         /** @enum {string} */
-        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
+        ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN" | "REMOVED";
         SellerListingBookDto: {
             /** @example ville-cruelle */
             slug: string;
