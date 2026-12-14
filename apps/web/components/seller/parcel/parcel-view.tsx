@@ -1,7 +1,6 @@
 "use client";
 
 import type { SellerParcel, SellerParcelItem } from "@binah/openapi-client";
-import { formatXaf } from "@binah/shared";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Checkbox } from "@binah/ui/components/checkbox";
@@ -10,9 +9,11 @@ import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useHandoverWords } from "@/components/orders/handover-words";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
+import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
@@ -148,6 +149,7 @@ function Steps({ parcel }: { parcel: SellerParcel }) {
 function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disabled: boolean; onToggle: (next: boolean) => void }) {
   const t = useTranslations("sellerParcel");
   const tBook = useTranslations("book");
+  const price = useFormat().price;
   const id = `pick-${item.id}`;
   const condition = tBook(`conditions.${item.condition}`);
   return (
@@ -162,7 +164,7 @@ function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disable
       </Label>
       <span className="self-start font-mono text-[15px] whitespace-nowrap text-ink">
         {item.quantity > 1 ? `${item.quantity} × ` : ""}
-        {formatXaf(item.unitPriceXaf)}
+        {price(item.unitPriceXaf)}
       </span>
     </li>
   );
@@ -170,6 +172,7 @@ function PickRow({ item, disabled, onToggle }: { item: SellerParcelItem; disable
 
 function Buyer({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
+  const words = useHandoverWords();
   const { buyer } = parcel;
   const nth = t("buyer.nth", { count: buyer.nthOrder });
   return (
@@ -181,7 +184,12 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
       <p className="mt-1 text-[14px] text-ink-2">{buyer.district ? t("buyer.place", { district: buyer.district, nth }) : nth}</p>
       {buyer.addressLine ? <p className="mt-2 text-[14px] text-ink-2">{t("buyer.address", { address: buyer.addressLine })}</p> : null}
       {buyer.landmark ? <p className="mt-1 text-[14px] text-ink-2">{t("buyer.landmark", { landmark: buyer.landmark })}</p> : null}
-      {parcel.mode === "CUSTOMER_PICKUP" && parcel.handoverLabel ? <p className="mt-2 text-[14px] text-ink-2">{t("buyer.pickupAt", { slot: parcel.handoverLabel })}</p> : null}
+      {parcel.mode === "SELLER_DELIVERY" && (parcel.delay || parcel.handoverLabel) ? (
+        <p className="mt-2 text-[14px] text-ink-2">{words.delay({ delay: parcel.delay, delayLabel: parcel.handoverLabel })}</p>
+      ) : null}
+      {parcel.mode === "CUSTOMER_PICKUP" && (parcel.pickupWindow || parcel.handoverLabel) ? (
+        <p className="mt-2 text-[14px] text-ink-2">{t("buyer.pickupAt", { slot: words.slot({ pickupWindow: parcel.pickupWindow, pickupSlot: parcel.handoverLabel }) })}</p>
+      ) : null}
       {buyer.phone ? (
         <div className="mt-4 grid gap-2">
           <Button asChild variant="ink" className="h-11 rounded-full text-[14px]">
@@ -199,6 +207,7 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
 function Money({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
   const format = useFormatter();
+  const price = useFormat().price;
   const { booksXaf, deliveryFeeXaf, commissionRateBps, commissionXaf, payoutXaf } = parcel.money;
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
   return (
@@ -208,17 +217,17 @@ function Money({ parcel }: { parcel: SellerParcel }) {
       </h2>
       <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[14.5px]">
         <dt className="text-ink-2">{t("money.books")}</dt>
-        <dd className="text-right font-mono text-ink">{formatXaf(booksXaf)}</dd>
+        <dd className="text-right font-mono text-ink">{price(booksXaf)}</dd>
         <dt className="text-ink-2">{t(`money.${pickup ? "pickup" : "delivery"}`)}</dt>
-        <dd className="text-right font-mono text-ink">{formatXaf(deliveryFeeXaf)}</dd>
+        <dd className="text-right font-mono text-ink">{price(deliveryFeeXaf)}</dd>
         {commissionRateBps === null || commissionXaf === null || payoutXaf === null ? (
           <dt className="col-span-2 text-muted">{t("money.noRate")}</dt>
         ) : (
           <>
             <dt className="text-ink-2">{t("money.commission", { rate: format.number(commissionRateBps / 10_000, { style: "percent", maximumFractionDigits: 2 }) })}</dt>
-            <dd className="text-right font-mono text-ink">− {formatXaf(commissionXaf)}</dd>
+            <dd className="text-right font-mono text-ink">− {price(commissionXaf)}</dd>
             <dt className="mt-2 border-t border-line pt-3 font-semibold text-ink">{t("money.forYou")}</dt>
-            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{formatXaf(payoutXaf)}</dd>
+            <dd className="mt-2 border-t border-line pt-3 text-right font-mono text-[17px] font-semibold text-ink">{price(payoutXaf)}</dd>
           </>
         )}
       </dl>

@@ -173,6 +173,15 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(within(bar).getByText(`6${RANGE_SPACE}500${RANGE_SPACE}F`, EXACT)).toBeInTheDocument();
   });
 
+  it("the phone's bar floats in the islands' glass, and the page keeps room under its last offer (story 16-04)", async () => {
+    await renderPage(book);
+    const bar = document.querySelector<HTMLElement>("[data-slot=glass-bar]")!;
+    expect(bar).toHaveClass("glass");
+    expect(bar).not.toHaveClass("glass-panel");
+    // The bar's top stands 160 px over the screen's edge; the page frame gives 64 px, the article the rest.
+    expect(document.querySelector("[data-slot=book-page]")).toHaveClass("pb-[calc(7rem+env(safe-area-inset-bottom))]", "desktop:pb-0");
+  });
+
   it("in English: « 3 shops · 3,800 – 7,500 FCFA » in the header and the phone's bar (story 16-01)", async () => {
     await renderPage(book, null, "en");
     expect(document.querySelector("[data-slot=offers-count]")!.textContent).toBe(`3 shops·3,800${RANGE_SPACE}–${RANGE_SPACE}7,500\u00a0FCFA`);

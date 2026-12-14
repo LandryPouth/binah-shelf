@@ -11,7 +11,8 @@ vi.mock("@/components/account/my-account/account-view", () => ({ AccountView }))
 const SessionRefresh = vi.fn((_props: unknown) => null);
 vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
-vi.mock("@/lib/session", () => ({ requireSession: async () => ({ user: { id: "u-1" } }) }));
+const sessionUser = { id: "u-1", role: "READER" };
+vi.mock("@/lib/session", () => ({ requireSession: async () => ({ user: sessionUser }) }));
 vi.mock("next-intl/server", () => ({
   getFormatter: async () => createFormatter({ locale: "fr", timeZone: "Africa/Douala" }),
   getLocale: async () => "fr",
@@ -45,14 +46,14 @@ const HOUR = 60 * 60 * 1000;
 const NOTIFICATIONS = { phone: null, consent: null, optedOut: false, kinds: [] };
 
 /** The props the page gave the view, found in its tree. */
-function viewProps(tree: unknown): { devices: unknown; notifications: unknown } {
+function viewProps(tree: unknown): { devices: unknown; notifications: unknown; sellLabel: string; sellHref: string } {
   const stack = [tree];
   while (stack.length) {
     const node = stack.pop();
     if (Array.isArray(node)) stack.push(...node);
     else if (isValidElement(node)) {
       const element = node as ReactElement<{ children?: unknown }>;
-      if (element.type === AccountView) return element.props as { devices: unknown; notifications: unknown };
+      if (element.type === AccountView) return element.props as ReturnType<typeof viewProps>;
       stack.push(element.props.children);
     }
   }
@@ -92,6 +93,20 @@ describe("/account page", () => {
     expect(viewProps(await AccountPage()).notifications).toEqual(NOTIFICATIONS);
     answers["/v1/me/notifications"] = { status: 500 };
     expect(viewProps(await AccountPage()).notifications).toBeNull();
+  });
+
+  it("a seller whose shop is approved goes to the seller space, a reader to « Ouvrir ma boutique » (story 16-04)", async () => {
+    answers["/v1/me/sessions"] = { status: 200, data: [] };
+    expect(viewProps(await AccountPage())).toMatchObject({ sellLabel: "Ouvrir ma boutique sur Binah Shelf", sellHref: "/sell/onboarding" });
+    sessionUser.role = "SELLER";
+    try {
+      expect(viewProps(await AccountPage())).toMatchObject({ sellLabel: "Aller à mon espace vendeur", sellHref: "/seller" });
+      // An ADMIN enters the seller space too (review 16-04), never « Ouvrir ma boutique ».
+      sessionUser.role = "ADMIN";
+      expect(viewProps(await AccountPage())).toMatchObject({ sellLabel: "Aller à mon espace vendeur", sellHref: "/seller" });
+    } finally {
+      sessionUser.role = "READER";
+    }
   });
 
   it("a 401 on either call (a token that does not name its session included) renews first", async () => {

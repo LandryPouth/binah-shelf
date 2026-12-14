@@ -37,6 +37,11 @@ export default async function AccountPage() {
   const format = await getFormatter();
   const formats = await getFormat();
   const onboarding = await getTranslations("onboarding");
+  const account = await getTranslations("myAccount");
+  // A seller whose shop is approved goes to their space, never back to « Ouvrir ma boutique » (story 16-04).
+  // The session's role is the UX hint only: the seller layout and the API decide. An ADMIN enters the
+  // seller space too (its layout lets SELLER and ADMIN in), so never the onboarding link for them (review 16-04).
+  const seller = access.user.role === "SELLER" || access.user.role === "ADMIN";
   const now = new Date();
   // The device list failing leaves the rest of the page usable: its own error state.
   const devices: AccountDevice[] | null = sessions.data
@@ -68,7 +73,8 @@ export default async function AccountPage() {
           memberSince: memberSinceOf(formats, me.data.memberSince),
         }}
         devices={devices}
-        sellLabel={onboarding("entry")}
+        sellLabel={seller ? account("sellerSpace") : onboarding("entry")}
+        sellHref={seller ? routes.seller : routes.sellOnboarding}
         notifications={notifications}
       />
     </ClientMessages>

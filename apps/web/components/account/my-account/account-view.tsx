@@ -24,9 +24,12 @@ import { DeleteOverlay, NameOverlay, PasswordOverlay } from "./account-forms";
 import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECTIONS, type SoonSection } from "./types";
 
 /** `devices` is null when the list could not be read: the rest of the page still works. */
-/** `sellLabel`: « Ouvrir ma boutique sur Binah Shelf » (board Compte), the page's words (story 03-03). */
+/**
+ * `sellLabel`: « Ouvrir ma boutique sur Binah Shelf » (board Compte), the page's words (story 03-03); for a
+ * seller whose shop is approved, « Aller à mon espace vendeur » with `sellHref` the seller space (story 16-04).
+ */
 /** `notifications`: « Ce qu'on vous envoie » (story 11-03), null when it could not be read. */
-type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string; notifications: MyNotifications | null };
+type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string; sellHref?: string; notifications: MyNotifications | null };
 
 /** The desktop sections, in page order: the ids the table of contents points at. */
 const SECTIONS = ["profile", "addresses", "payment", "notifications", "security"] as const;
@@ -52,7 +55,7 @@ function focusSoon(key: string) {
  * deletion. Addresses and Mobile Money are « à venir » until their epics; no figure is shown
  * until real orders exist (no sentence of zeros).
  */
-export function AccountView({ profile, devices, sellLabel, notifications: initialNotifications }: Props) {
+export function AccountView({ profile, devices, sellLabel, sellHref = routes.sellOnboarding, notifications: initialNotifications }: Props) {
   const t = useTranslations("myAccount");
   const session = useTranslations("auth.session");
   const close = useTranslations("shell")("close");
@@ -149,9 +152,10 @@ export function AccountView({ profile, devices, sellLabel, notifications: initia
         anyProvider={anyProvider}
         open={open}
         sellLabel={sellLabel}
+        sellHref={sellHref}
         notifications={<NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} />}
       />
-      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} notifications={notifications} />
+      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} sellHref={sellHref} notifications={notifications} />
 
       <NameOverlay
         name={profile.name}
@@ -234,6 +238,7 @@ function DesktopSections({
   anyProvider,
   open,
   sellLabel,
+  sellHref,
   notifications,
 }: {
   profile: AccountProfile;
@@ -242,6 +247,7 @@ function DesktopSections({
   anyProvider: string;
   open: (name: AccountOverlay) => () => void;
   sellLabel: string;
+  sellHref: string;
   notifications: ReactNode;
 }) {
   const t = useTranslations("myAccount");
@@ -306,7 +312,7 @@ function DesktopSections({
             <Button type="button" variant="outline" className="h-11.5 px-5.5" onClick={open("signOut")}>
               {t("signOut.button")}
             </Button>
-            <SellLink label={sellLabel} />
+            <SellLink label={sellLabel} href={sellHref} />
           </div>
         </Group>
       </div>
@@ -319,12 +325,14 @@ function MobileSections({
   providers,
   open,
   sellLabel,
+  sellHref,
   notifications,
 }: {
   profile: AccountProfile;
   providers: string;
   open: (name: AccountOverlay) => () => void;
   sellLabel: string;
+  sellHref: string;
   notifications: MyNotifications | null;
 }) {
   const t = useTranslations("myAccount");
@@ -362,16 +370,16 @@ function MobileSections({
       >
         {t("signOut.button")}
       </Button>
-      <SellLink label={sellLabel} className="mt-3 h-13 w-full" />
+      <SellLink label={sellLabel} href={sellHref} className="mt-3 h-13 w-full" />
     </div>
   );
 }
 
-/** « Ouvrir ma boutique sur Binah Shelf » (board Compte): the steps of story 03-03. */
-function SellLink({ label, className }: { label: string; className?: string }) {
+/** « Ouvrir ma boutique sur Binah Shelf » (board Compte): the steps of story 03-03; a seller's own space once approved. */
+function SellLink({ label, href, className }: { label: string; href: string; className?: string }) {
   return (
     <Button asChild variant="ink" className={cn("h-11.5 px-5.5", className)}>
-      <Link href={routes.sellOnboarding}>{label}</Link>
+      <Link href={href}>{label}</Link>
     </Button>
   );
 }

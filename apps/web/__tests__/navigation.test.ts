@@ -21,6 +21,12 @@ describe("reader tab by route", () => {
     expect(activeReaderTab("/storesx")).toBeUndefined();
   });
 
+  it("signed out, « Moi » opens the sign-in: a public page of its group (/requests) marks no tab (story 16-04)", () => {
+    expect(activeReaderTab("/requests", false)).toBeUndefined();
+    expect(activeReaderTab("/requests", true)).toBe("me");
+    expect(activeReaderTab("/search", false)).toBe("search");
+  });
+
   it("an unknown route marks no tab", () => {
     expect(activeReaderTab("/nope")).toBeUndefined();
   });

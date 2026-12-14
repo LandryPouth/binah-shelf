@@ -913,7 +913,8 @@
     "orders": {
       "tap": "Mes commandes",
       "hint": "Suivre, annuler ou remettre dans le panier"
-    }
+    },
+    "sellerSpace": "Aller à mon espace vendeur"
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
@@ -2369,7 +2370,8 @@
   },
   "orderContact": {
     "readerButton": "Écrire à {shop} sur WhatsApp",
-    "readerHint": "Convenez du lieu de livraison ou demandez votre chemin.",
+    "readerHintDelivery": "Convenez du lieu et de l’heure de la livraison.",
+    "readerHintPickup": "Confirmez votre passage ou demandez votre chemin.",
     "readerWait": "Vous pourrez écrire à la boutique sur WhatsApp dès qu’elle aura accepté la commande.",
     "readerDelivery": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l’heure de la livraison ?",
     "readerPickup": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. Je passe la retirer : comment trouver la boutique ?",
@@ -2723,11 +2725,11 @@
       "pickup": "Colis prêt pour le retrait",
       "delivery": "Colis prêt pour la livraison",
       "busy": "Un instant…",
-      "done": "Colis {ref} prêt : la cliente le voit."
+      "done": "Colis {ref} prêt : c’est affiché dans sa commande."
     },
     "isReady": {
       "title": "Colis prêt",
-      "pickup": "Il attend la cliente à la boutique.",
+      "pickup": "Il attend son retrait à la boutique.",
       "delivery": "Il attend la livraison."
     },
     "toAccept": {
@@ -2735,7 +2737,7 @@
       "description": "La liste des livres à rassembler s’ouvre une fois la commande acceptée."
     },
     "buyer": {
-      "title": "La cliente",
+      "title": "Destinataire",
       "place": "{district} · {nth}",
       "nth": "{count, selectordinal, one {#re commande chez vous} other {#e commande chez vous}}",
       "landmark": "Repère : {landmark}",
