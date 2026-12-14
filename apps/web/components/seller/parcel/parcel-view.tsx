@@ -12,8 +12,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
-import { Link, useRouter } from "@/i18n/navigation";
-import { useTrackLoading } from "@/lib/loading";
+import { Link } from "@/i18n/navigation";
+import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
 
@@ -27,7 +27,7 @@ const DOUALA = "Africa/Douala";
  */
 export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
-  const router = useRouter();
+  const refresh = useRefreshWithLoading();
   const trackLoading = useTrackLoading();
   const [parcel, setParcel] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
     }
     if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
     // Signed out (the page asks to sign in again), gone or moved on: the page reads again.
-    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notInPreparation") router.refresh();
+    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notInPreparation") refresh();
     return false;
   }
 
@@ -57,7 +57,7 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
     setBusy("ready");
     if (settle(await trackLoading(markReady(parcel.ref)))) {
       toast.success(t("ready.done", { ref: parcel.ref }));
-      router.refresh();
+      refresh();
     }
     setBusy(null);
   }

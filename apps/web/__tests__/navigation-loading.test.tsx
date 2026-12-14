@@ -10,7 +10,7 @@ const nextRouter = { push, replace, refresh: vi.fn(), prefetch: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => nextRouter, usePathname: () => "/fr" }));
 
 const { UrlLocaleProvider, useRouter } = await import("@/i18n/navigation");
-const { useTrackLoading } = await import("@/lib/loading");
+const { useRefreshWithLoading, useTrackLoading } = await import("@/lib/loading");
 
 const inFrench = ({ children }: { children: ReactNode }) => <UrlLocaleProvider locale="fr">{children}</UrlLocaleProvider>;
 
@@ -64,5 +64,18 @@ describe("trackLoading around an action (story 16-02)", () => {
     await expect(result.current(Promise.reject(failure))).rejects.toBe(failure);
     expect(loader.start).toHaveBeenCalledTimes(1);
     expect(loader.done).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a refresh after an action keeps the bar until the new page (story 16-02, review round 1)", () => {
+  it("start, then Next's refresh inside a transition, then done once it has rendered", () => {
+    nextRouter.refresh.mockReset();
+    const { result } = renderHook(() => useRefreshWithLoading(), { wrapper: inFrench });
+    act(() => result.current());
+    expect(nextRouter.refresh).toHaveBeenCalledTimes(1);
+    expect(loader.start).toHaveBeenCalledTimes(1);
+    expect(loader.done).toHaveBeenCalledTimes(1);
+    expect(loader.start.mock.invocationCallOrder[0]!).toBeLessThan(nextRouter.refresh.mock.invocationCallOrder[0]!);
+    expect(nextRouter.refresh.mock.invocationCallOrder[0]!).toBeLessThan(loader.done.mock.invocationCallOrder[0]!);
   });
 });
