@@ -67,3 +67,16 @@ pnpm run test
 ## Rollback
 
 Revert the merge. No data change.
+
+## Review findings
+
+### Round 1 — PASS (security / data) — 0 P1
+
+- [ ] P2 `apps/web/messages/{fr,en}.json` `journal.fields`/`journal.values`, `components/admin/journal/journal-list.tsx` — raw fields and values in « Ce qui a changé »: `ownerRole READER → SELLER` on every `SHOP_APPROVED` (`shops/shop-review.service.ts:375`), `city`, `activityType`, `specialities` as raw JSON, `appliedBy`, `status` FOUND/NONE of `EDITION_COVER_REMOVED` — fix: labels for them, `specialities` item by item, `appliedBy` internal or labelled; a test sweeping the known writers' fields and enum values.
+- [ ] P2 `apps/api/test/journal.e2e-spec.ts` « keyset pages never repeat a line » — the equal-`createdAt` lines are not at the page boundary; the `id` tie-break (`audit/audit.service.ts:87`) is untested — fix: same time for i = 9, 10, 11.
+- [ ] P3 historical codes `REFERENCE_*` (04-05) and `SHOP_PROFILE_CHANGE_REFUSED` (03-07) show raw — fix: `journal.actions.*` messages and a tested constant of historical codes.
+- [ ] P3 `apps/web/__tests__/text-checks.ts:295` does not see `action: decision.action` (`shop-review.service.ts:319`) — fix: fail on an unresolvable `action:` expression, or say it in the test's comment.
+- [ ] P3 `desk.tsx` — a PENDING shop beyond the queue cap gives a link that opens nothing — fix: open the detail from `?shop=` even outside the loaded queue (fetch it), or no link.
+- [ ] P3 `components/admin/admin-nav-links.tsx` — inline ref calls `scrollIntoView` on every render, snapping the bar back after a swipe — fix: `useEffect` on `[on]`.
+- [ ] P3 `journal.e2e-spec.ts` test 1 assumes no 2099 lines exist (an interrupted run leaves some) — fix: filter by `subject` or clean 2097–2099 prefixed lines first.
+- [ ] P3 verify predates `96e237f1`/`f3c479da`; no `(createdAt, id)` index — fix: closing verify; index noted in Decisions as not needed at MVP volume (or added).
