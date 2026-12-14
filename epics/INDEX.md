@@ -81,9 +81,22 @@ the proof-derived state comes from `ai-flow status`.
 - 07-07 · Préparer un colis · done
 - 07-08 · Deux modes de remise et prix de livraison par quartier · done
 
+### Epic 08 — Paiement & argent (`epics/epic-08-payment/`)
+
+- 08-01 · Payer avec MTN · planned
+- 08-02 · Orange Money et paiements en double · planned
+- 08-03 · Frais de service et taux réglables · planned
+- 08-04 · Le grand livre et le séquestre · planned
+- 08-05 · Le numéro de versement vérifié · planned
+- 08-06 · Les versements de 10 h · planned
+- 08-07 · Remboursements, entiers ou partiels · planned
+- 08-08 · Confiance à la boutique · planned
+- 08-09 · Rapprochement et vue de l'argent · planned
+- 08-10 · Les relevés de la boutique · planned
+
 ### Epic 09 — Remise & litiges (`epics/epic-09-handover-and-disputes/`)
 
-- 09-01 · Le code de remise · planned
+- 09-01 · Le code de remise · done
 - 09-02 · Suivre sa commande · planned
 - 09-03 · Code perdu, refusé ou bloqué · planned
 - 09-04 · Ouvrir un litige · planned
@@ -92,23 +105,24 @@ the proof-derived state comes from `ai-flow status`.
 
 ### Epic 10 — Admin & support (`epics/epic-10-admin-and-support/`)
 
-- 10-01 · Aide et boîte à idées · planned
-- 10-02 · Le journal · planned
-- 10-03 · Suspendre une boutique · planned
+- 10-01 · Aide et boîte à idées · done
+- 10-02 · Le journal · done
+- 10-03 · Suspendre une boutique · done
 - 10-04 · Retirer un exemplaire · planned
 - 10-05 · Signaler un exemplaire · planned
 - 10-06 · Le taux de commission · parked
+- 10-07 · Le guichet caché, derrière un second facteur · planned
 
 ### Epic 11 — Accueil connecté & demandes (`epics/epic-11-connected-home-and-requests/`)
 
-- 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu · planned
-- 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée · planned
-- 11-03 · « Ce qu'on vous envoie » · planned
-- 11-04 · « On cherche… » : la page des demandes du lecteur · planned
+- 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu · done
+- 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée · done
+- 11-03 · « Ce qu'on vous envoie » · done
+- 11-04 · « On cherche… » : la page des demandes du lecteur · done
 - 11-05 · « Demandes des lecteurs » côté boutique · planned
-- 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · planned
+- 11-06 · Alertes de l'étagère : prix en baisse, retour en stock · done
 - 11-07 · L'accueil connecté · planned
-- 11-08 · WhatsApp débloqué à la confirmation · planned
+- 11-08 · WhatsApp débloqué à la confirmation · done
 
 ### Epic 12 — Bilingue fr/en (`epics/epic-12-bilingual-fr-en/`)
 
@@ -117,7 +131,7 @@ the proof-derived state comes from `ai-flow status`.
 - 12-03 · Every screen in English, with local formats · done
 - 12-04 · A copy's description, translated on the book page · done
 - 12-05 · Translation guardrails and the owner's switch · done
-- 12-06 · Shop texts and book summaries, translated · planned
+- 12-06 · Shop texts and book summaries, translated · done
 - 12-07 · The CI goes red on missing or hard-coded text · done
 - 12-08 · An order's handover and the deletion word read in the reader's language · done
 
@@ -138,22 +152,45 @@ the proof-derived state comes from `ai-flow status`.
 - 14-04 · Chaque tâche planifiée tourne une seule fois · done
 - 14-05 · Le libraire reçoit un email à chaque commande payée · done
 - 14-06 · Les livres et les boutiques se trouvent sur Google · done
-- 14-07 · Les parcours clés testés dans un vrai navigateur, chaque nuit · planned
+- 14-07 · Les parcours clés testés dans un vrai navigateur, chaque nuit · done
 
 ### Epic 15 — Vraies couvertures et titres bilingues (`epics/epic-15-book-titles-and-covers/`)
 
-- 15-01 · De vraies couvertures, trouvées par l'ISBN · planned
-- 15-02 · La photo principale, choisie par le vendeur · planned
-- 15-03 · Un titre trouvé dans l'autre langue · planned
+- 15-01 · De vraies couvertures, trouvées par l'ISBN · done
+- 15-02 · La photo principale, choisie par le vendeur · done
+- 15-03 · Un titre trouvé dans l'autre langue · done
 - 15-04 · 100 à 300 paires de titres, prises aux sources ouvertes (en tout dernier) · planned
-- 15-05 · Les titres trouvés dans les sources ouvertes · planned
-- 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · planned
+- 15-05 · Les titres trouvés dans les sources ouvertes · done
+- 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · done
+- 15-07 · L'ISBN d'abord · done
+- 15-08 · Les couvertures en arrière-plan, gardées à la publication · planned
+- 15-09 · L'ISBN se complète en tapant · planned
+- 15-10 · Scanner le code-barres · planned
 
 ### Epic 16 — Une app qui paraît rapide et jamais vide (`epics/epic-16-feels-fast-and-full/`)
 
-- 16-01 · « N boutiques · min – max » sur la page livre · planned
-- 16-02 · La barre de chargement en haut de l'app · planned
-- 16-03 · « Livres » jamais vide : des rayons et des badges · planned
+- 16-01 · « N boutiques · min – max » sur la page livre · done
+- 16-02 · La barre de chargement en haut de l'app · done
+- 16-03 · « Livres » jamais vide : des rayons et des badges · done
+- 16-04 · Défauts vus au navigateur le 14/12 · done
+
+### Epic 17 — Retours (`epics/epic-17-returns/`)
+
+- 17-01 · Rapporter un livre à la boutique · planned
+- 17-02 · La politique de retour de la boutique · planned
+- 17-03 · Le retour pour changement d'avis · planned
+- 17-04 · Retour par livreur, et qui paie · planned
+- 17-05 · L'état constaté au retour, et le litige de retour · planned
+
+### Epic 18 — Réputation  — points et sanctions (`epics/epic-18-reputation/`)
+
+- 18-01 · Les faits de fiabilité, des deux côtés · planned
+- 18-02 · La fiabilité se voit · planned
+- 18-03 · Remonter sans monopoliser · planned
+- 18-04 · Les avis à l'aveugle après la remise · planned
+- 18-05 · Sanctions graduées, au même rythme, avec recours · planned
+- 18-06 · Anti-abus, et fermeture pour arnaque · planned
+- 18-07 · La fiabilité ouvre des avantages · planned
 
 <!-- coding-flow:index:end -->
 
