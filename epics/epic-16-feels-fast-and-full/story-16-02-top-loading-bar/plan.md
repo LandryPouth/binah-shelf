@@ -56,3 +56,11 @@
 - [x] P3 top-loader.tsx:41 — reduced-motion remount via key re-patches history.pushState/replaceState — fix: avoid the remount or document it
 - [x] P3 __tests__/top-loader.test.tsx "with reduced motion… (and no crawl)" asserts only box-shadow — fix: assert trickle off / speed 0
 - [x] P3 spec.md criteria all `[ ]` — fix: tick once proven
+
+### Round 2 — PASS (full diff, round 1 re-check) — 0 P1
+
+- [ ] P3 tasks.md:13-15 — stale lines (stopClick not needed, no inert clicks) and old verify — fix: rewrite, verify at closure
+- [ ] P3 apps/web/__tests__/top-loader-mock.ts:17-22 — wrapped() cannot catch a late start — fix: hold the fake fetch pending, assert start called and done not, then resolve and assert done
+- [ ] P3 apps/web/.oxlintrc.json — `next/dist/client/components/navigation` and `next/compat/router` pass the raw-router rule — fix: add both paths
+- [ ] P3 apps/web/components/shell/top-loader.tsx:35 — target="_self" flashes — fix: treat _self like no target, with a test
+- [ ] P3 spec.md:36 — browser criterion: search entries at full speed, magnifier by direct click in dev — fix: say so in the criterion or Decisions
