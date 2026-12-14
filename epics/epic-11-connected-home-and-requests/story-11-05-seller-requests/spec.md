@@ -44,14 +44,14 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 
 ## Acceptance Criteria
 
-- [ ] Given Page 237 once listed « Le Monde s'effondre » and a Yaoundé request for it, when Page 237 opens « Dans mes rayons », then that request is there with the green dot; given Feuillets (never listed it), then it is not in Feuillets' tab.
-- [ ] Given a request « Neuf seulement », when Page 237 answers with condition `GOOD`, then 422 `CONDITION_NOT_ACCEPTED`; given `NEW` at 5 500 F « En rayon », then the requester's answer reads « Page 237 · Neuf · 5 500 F · En rayon ».
-- [ ] Given an unlinked request and Page 237 answering with `bookId` of « L'Aventure ambiguë », then the request is linked to that book and turns found when Page 237's copy is published (11-04's sweep).
-- [ ] Given « Mettre en vente », when tapped, then `/seller/books/new` opens with the book, price and condition filled, and publishing requires a photo.
-- [ ] Given the add-book form, when a seller adds a table-of-contents photo, then the copy publishes with it marked and the book page shows it last; given no such photo, then the copy publishes as before (the cover photo stays required).
-- [ ] Given a shop awaiting approval or a reader, when calling the seller routes, then 403; given another city's request id, then 404.
-- [ ] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile.
-- [ ] Given a copy with 6 photos, when the seller adds a table-of-contents photo, then it is refused with the photo-limit code (no 7th image).
+- [x] Given Page 237 once listed « Le Monde s'effondre » and a Yaoundé request for it, when Page 237 opens « Dans mes rayons », then that request is there with the green dot; given Feuillets (never listed it), then it is not in Feuillets' tab.
+- [x] Given a request « Neuf seulement », when Page 237 answers with condition `GOOD`, then 422 `CONDITION_NOT_ACCEPTED`; given `NEW` at 5 500 F « En rayon », then the requester's answer reads « Page 237 · Neuf · 5 500 F · En rayon ».
+- [x] Given an unlinked request and Page 237 answering with `bookId` of « L'Aventure ambiguë », then the request is linked to that book and turns found when Page 237's copy is published (11-04's sweep).
+- [x] Given « Mettre en vente », when tapped, then `/seller/books/new` opens with the book, price and condition filled, and publishing requires a photo.
+- [x] Given the add-book form, when a seller adds a table-of-contents photo, then the copy publishes with it marked and the book page shows it last; given no such photo, then the copy publishes as before (the cover photo stays required).
+- [x] Given a shop awaiting approval or a reader, when calling the seller routes, then 403; given another city's request id, then 404.
+- [ ] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile. — *Web tests green; the real-browser pass at 390/1440 px is owed (cdt cannot reach Chrome, 14/12), see Result.*
+- [x] Given a copy with 6 photos, when the seller adds a table-of-contents photo, then it is refused with the photo-limit code (no 7th image).
 
 ## Edge Cases
 
