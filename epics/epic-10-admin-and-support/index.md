@@ -200,4 +200,4 @@ Order: the owner wants epic 11 to run before epic 10. Story 10-01 starts once ep
 ## Decisions (14/12/2026, owner)
 
 - `/admin` must not show the guichet to anyone else: the site's 404 for visitors, readers and sellers (pages and admin-only API, signed out included). The admin signs in in the same modal as everyone, then a second factor opens the guichet.
-- MVP second factor: an authenticator app (TOTP), valid 12 h on the session, 10 recovery codes, a reset script on the server (story 10-07, from develop). Later, in `docs/ideas.md`: fingerprint (passkeys), another admin approving a blocked admin's sign-in, trusted devices.
+- MVP second factor: an authenticator app (TOTP), valid 12 h on the session, 10 recovery codes, a reset script on the server (story 10-07, from develop). Later, in the Trello « 💡 Idées » list: fingerprint (passkeys), another admin approving a blocked admin's sign-in, trusted devices.

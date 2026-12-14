@@ -51,6 +51,6 @@ No board draws it: one row on the order page under the status, in the existing b
 
 - An in-app chat or messaging of any kind *(owner, 12/12/2026: « pas de chat interne »; supersedes 14-02's note « a future in-app chat, a separate epic »)*.
 - Messages sent by Binah on WhatsApp (order notifications: epic 09 through `notifications/public`; requests and alerts: 11-01 to 11-06).
-- Verifying the buyer's WhatsApp number (`docs/ideas.md`).
+- Verifying the buyer's WhatsApp number (the Trello « 💡 Idées » list).
 - Whether the link stays open after the handover, during a dispute or after a refund: epic 09 decides when it adds those statuses.
 - Showing either number as text on the reader's side.

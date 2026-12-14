@@ -70,7 +70,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 - [ ] (before: deploy) Generate `SECOND_FACTOR_KEY` (`openssl rand -base64 32`) and set it in the production API's environment; keep a copy in the password manager.
 - [ ] (before: deploy) After deploy, open `/admin` once, enrol the authenticator app and store the recovery codes offline.
 
-## Out of Scope (in `docs/ideas.md`)
+## Out of Scope (in the Trello « 💡 Idées » list)
 
 - Fingerprint / passkeys (WebAuthn) as a second factor.
 - Another admin approving a blocked admin's sign-in.
