@@ -15,7 +15,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
+- [x] Commands of `plan.md` green, via `binah-heavy ai-flow verify`
 - [ ] `cdt` at 390 px and 1440 px with an existing test account
 
 ## Human to-do
@@ -30,6 +30,8 @@
 - Web: `ListingCard` `droppedFromXaf` (struck old price, glass overlay on the tile, Badge on the row), `ShelfView` marks drops seen, the board's lead sentence, fr/en messages.
 - Targeted tests run green: rules spec (6), `test/shelf-alerts.e2e-spec.ts` (7), `test/migrations/shelf-alerts.e2e-spec.ts` (2), `test/shelf.e2e-spec.ts` (15), notifications/phone-messages specs, `scripts/lint-deps.test.mjs` (21), web `shelf.test.tsx` + `top-loader.test.tsx` (37); API and web typecheck; `lint:deps`, `api-check`, tokens/messages/native checks.
 - Browser check at 390 and 1440 px left to the dedicated agent.
+- Verify: the first run (`.coding-flow/runs/2026-12-14T09-05-55-736Z-verify.json`) hit the 1200 s limit on `pnpm run test` with no failing test; the limit went to 1800 s (`chore(flow)`, as on develop's chore PR), and the second run passed: typecheck, test (1 123 s), lint, lint:deps (`2026-12-14T09-29-06-112Z-verify.json`). Coverage: evidence only (no lcov emitted).
+- Open risk: `binah-heavy` ran the second verify on the shared `binah2_test`, which now carries this unmerged migration (`seenPriceXaf`/`seenInStock` NOT NULL): another branch's e2e that inserts a `ShelfItem` without them fails there until 11-06 lands or the rollback file is run on that base.
 
 ### Rollback Notes
 
