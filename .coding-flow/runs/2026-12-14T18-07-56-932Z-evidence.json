@@ -1,0 +1,89 @@
+{
+  "generatedAt": "2026-12-14T18:07:54.116Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-07-connected-home",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:07:54.116Z",
+    "git": {
+      "commit": "905c00a7d5e797310861a001e26e0b51073867cd",
+      "shortCommit": "905c00a",
+      "branch": "story-11-07-connected-home",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "83d396300ab73f07ff8c13f5222d44c3971b2836"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-07-connected-home",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "d294713e069124f1c8ba5cd7562552b176b11b54",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214230000_connected_home/migration.sql",
+      "apps/api/prisma/migrations/20261214230100_reader_week_picks/migration.sql",
+      "apps/api/prisma/rollbacks/20261214230000_connected_home.down.sql",
+      "apps/api/prisma/rollbacks/20261214230100_reader_week_picks.down.sql",
+      "apps/api/prisma/schema.prisma"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214230000_connected_home/migration.sql, apps/api/prisma/migrations/20261214230100_reader_week_picks/migration.sql, apps/api/prisma/rollbacks/20261214230000_connected_home.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "See `plan.md` → Rollback: revert the merge, then the two rollback files in reverse order (`20261214230100_reader_week_picks.down.sql`, then `20261214230000_connected_home.down.sql`).",
+  "remainingRisks": []
+}
