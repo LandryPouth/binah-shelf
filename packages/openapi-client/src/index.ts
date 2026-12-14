@@ -130,3 +130,6 @@ export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
+export type MyRequest = components['schemas']['MyRequestDto'];
+export type RequestAnswer = components['schemas']['RequestAnswerDto'];
+export type SellerRequest = components['schemas']['SellerRequestDto'];

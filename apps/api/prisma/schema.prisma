@@ -74,6 +74,7 @@ model Store {
   /// CHECK Store_ordersPaused_range, note ≤ 120).
   deliveryZones     DeliveryZone[]
   pickupHours       PickupHours[]
+  requestAnswers    RequestAnswer[]
   pickupNote        String?
   ordersPausedFrom  DateTime?      @db.Date
   ordersPausedUntil DateTime?      @db.Date
@@ -396,6 +397,8 @@ model User {
   phoneVerifications   PhoneVerification[]
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
+  bookRequests         BookRequest[]
+  notifications        Notification[]
   /// The reader's one cart (story 07-01); emptied when the account is deleted.
   cart                 Cart?
   /// The orders this account placed (story 07-01); kept with the anonymised account (§14.6).
@@ -991,6 +994,108 @@ model TranslationSwitch {
   changedAt   DateTime?
   /// The admin who last changed it (no foreign key: the journal keeps who, even after an account is gone).
   changedById String?   @db.Uuid
+}
+
+/// Where a reader's request stands (story 11-01). OPEN until a shop publishes the book (FOUND,
+/// story 11-04) or the reader or the 60 days close it (CLOSED).
+enum BookRequestStatus {
+  OPEN
+  FOUND
+  CLOSED
+}
+
+/// « On cherche… » (story 11-01): a book a signed-in reader could not find, shown to the approved
+/// shops of its city without the reader's name or id. Written by `requests` only.
+model BookRequest {
+  id        String            @id @default(uuid()) @db.Uuid
+  /// The reader; their account's deletion removes the request (the `requests` deletion hook).
+  userId    String            @db.Uuid
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 2–120 characters, trimmed (CHECK BookRequest_title_length).
+  title     String
+  city      City
+  status    BookRequestStatus @default(OPEN)
+  createdAt DateTime          @default(now())
+  /// `createdAt` + 60 days (CHECK BookRequest_expires_after_created).
+  expiresAt DateTime
+  answers   RequestAnswer[]
+
+  @@index([city, status, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
+model RequestAnswer {
+  id        String      @id @default(uuid()) @db.Uuid
+  requestId String      @db.Uuid
+  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storeId   String      @db.Uuid
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// Whole francs, 100–500 000 (CHECK RequestAnswer_price_range).
+  priceXaf  Int
+  createdAt DateTime    @default(now())
+
+  @@unique([requestId, storeId])
+  @@index([storeId])
+}
+
+/// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
+enum NotificationKind {
+  REQUEST_ANSWERED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+}
+
+/// QUEUED when written (in the transaction of what caused it), SENDING once a delivery claimed it,
+/// then once SENT, SKIPPED or FAILED.
+enum NotificationStatus {
+  QUEUED
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+/// Why a notification was not sent: SKIPPED for the first three, FAILED for the last two.
+enum NotificationSkipReason {
+  NO_VERIFIED_NUMBER
+  NOT_CONFIGURED
+  /// What it was about is gone (e.g. the answer was removed) before it was sent.
+  REF_GONE
+  PROVIDER_ERROR
+  /// Its sending threw before any outcome (a read or the renderer), MAX_ATTEMPTS times.
+  TOO_MANY_ATTEMPTS
+}
+
+/// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
+/// phone number and no message text: both are rebuilt from `refType` / `refId` when sending.
+/// Written by `notifications` only.
+model Notification {
+  id                String                  @id @default(uuid()) @db.Uuid
+  userId            String                  @db.Uuid
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind              NotificationKind
+  channel           NotificationChannel     @default(WHATSAPP)
+  status            NotificationStatus      @default(QUEUED)
+  /// Set exactly when SKIPPED or FAILED (CHECK Notification_reason_with_status).
+  skipReason        NotificationSkipReason?
+  /// Meta's `wamid` (or `wamid.dev-…` from the dev sender), for the delivery statuses of story 11-02.
+  providerMessageId String?                 @unique
+  /// What it is about, as the domain that asked for it names it (e.g. `RequestAnswer`).
+  refType           String
+  refId             String                  @db.Uuid
+  createdAt         DateTime                @default(now())
+  /// Set exactly when SENT (CHECK Notification_sent_at_with_status).
+  sentAt            DateTime?
+  /// When a delivery claimed it (QUEUED → SENDING); the sweep takes a claim older than ten minutes again.
+  claimedAt         DateTime?
+  /// How many times a delivery claimed it.
+  attempts          Int                     @default(0)
+
+  @@index([status, createdAt])
+  @@index([userId])
 }
 
 /// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two

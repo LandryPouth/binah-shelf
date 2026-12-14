@@ -19,7 +19,6 @@
     "breadcrumb": "Où vous êtes",
     "books": "Livres",
     "photoAlt": "Photo de l'exemplaire, publiée par {shop}",
-    "coverAlt": "Couverture de « {title} »",
     "where": "{district}, {city}",
     "stock": "{count} en stock",
     "lastCopy": "Dernier exemplaire",
@@ -113,6 +112,7 @@
         "THREE_TO_FOUR_DAYS": "3 à 4 jours"
       }
     },
+    "coverAlt": "Couverture de « {title} »",
     "cover": {
       "alt": "Couverture de « {title} »",
       "credit": "Couverture : Open Library",
@@ -162,6 +162,7 @@
       "storefront": "Ma vitrine",
       "stock": "Mes livres",
       "orders": "Colis",
+      "requests": "Demandes",
       "money": "Mon argent",
       "settings": "Réglages"
     },
@@ -169,6 +170,7 @@
       "storefront": "Vitrine",
       "stock": "Livres",
       "orders": "Colis",
+      "requests": "Demandes",
       "money": "Argent",
       "settings": "Réglages"
     },
@@ -343,12 +345,12 @@
     "card": {
       "photoTag": "Photo de l’exemplaire",
       "photoAlt": "Photo d’un exemplaire",
-      "coverAlt": "Couverture de « {title} »",
       "photoChip": "Photo",
       "soldOut": "Plus en stock",
       "unavailable": "Plus disponible",
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
-      "from": "dès"
+      "from": "dès",
+      "coverAlt": "Couverture de « {title} »"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -1564,7 +1566,6 @@
     "draft": "Garder en brouillon",
     "sending": "Envoi…",
     "preview": {
-      "cover": "Couverture de l'édition",
       "title": "Ce que verront les lecteurs",
       "placeholder": "Votre livre",
       "generated": "Couverture générée",
@@ -1572,7 +1573,8 @@
       "noPrice": "Prix à fixer",
       "receive": "Vous recevrez",
       "commission": "Commission · {rate} %",
-      "note": "Prélevée seulement quand le lecteur a donné son code."
+      "note": "Prélevée seulement quand le lecteur a donné son code.",
+      "cover": "Couverture de l'édition"
     },
     "errors": {
       "conditionMissing": "Choisissez l'état de l'exemplaire.",
@@ -2310,6 +2312,7 @@
   "errors": {
     "generic": "Une erreur est survenue. Réessayez plus tard. Référence : {requestId}",
     "genericNoReference": "Une erreur est survenue. Réessayez plus tard.",
+    "ALREADY_ANSWERED": "Votre boutique a déjà répondu à cette demande.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
     "APPLICATION_INCOMPLETE": "La demande est incomplète : complétez la présentation de la boutique.",
@@ -2338,7 +2341,6 @@
     "FORBIDDEN": "Vous n’avez pas accès à cette ressource.",
     "HANDOVER_CHANGED": "Les modes de remise de la boutique ont changé. Vérifiez votre choix avant de payer.",
     "HOME_TOO_SLOW": "L’accueil a pris trop de temps à charger. Réessayez dans un instant.",
-    "IDEA_NOT_FOUND": "Cette idée est introuvable.",
     "IMAGES_NOT_CONFIGURED": "Les photos sont indisponibles pour le moment.",
     "IMAGES_UNAVAILABLE": "Le service des photos ne répond pas. Réessayez dans un instant.",
     "INTERNAL": "Une erreur inattendue est survenue. Réessayez plus tard.",
@@ -2386,6 +2388,7 @@
     "QUANTITY_UNAVAILABLE": "La boutique n’en a que {available} pour l’instant.",
     "RATE_LIMITED": "Trop de tentatives : réessayez plus tard.",
     "REAUTH_REQUIRED": "Pour des raisons de sécurité, reconnectez-vous avec Google ou Facebook, puis recommencez.",
+    "REQUEST_NOT_FOUND": "Cette demande n’est plus ouverte.",
     "REFERENCE_DECIDED": "Ce livre vient de changer : cherchez-le à nouveau pour y ajouter votre exemplaire.",
     "RESEND_TOO_SOON": "Attendez un instant avant de redemander un code.",
     "RESET_TOKEN_INVALID": "Ce lien n’est plus valable. Demandez-en un nouveau.",
@@ -2416,7 +2419,8 @@
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
-    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant."
+    "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
+    "IDEA_NOT_FOUND": "Cette idée est introuvable."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -2579,6 +2583,77 @@
     "errors": {
       "signedOut": "Votre session a expiré. Reconnectez-vous.",
       "failed": "Le changement n’a pas abouti. Réessayez."
+    }
+  },
+  "requests": {
+    "metaTitle": "On cherche : demander un livre",
+    "eyebrow": "Demandes des lecteurs",
+    "title": "On cherche…",
+    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Les boutiques de la ville voient la demande ; dès que l’une d’elles l’a, sa réponse s’affiche ici, et sur WhatsApp si votre numéro est vérifié.",
+    "form": {
+      "label": "Demander un livre",
+      "title": "Titre du livre",
+      "titlePlaceholder": "Le Monde s’effondre",
+      "city": "Ville",
+      "submit": "Publier ma demande",
+      "sending": "Publication…",
+      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville et la date.",
+      "published": "Demande publiée. Les boutiques de {city} la voient.",
+      "tooShort": "Écrivez au moins {min} caractères.",
+      "tooLong": "{max} caractères au plus."
+    },
+    "mine": {
+      "title": "Mes demandes",
+      "searching": "En recherche",
+      "found": "Trouvé chez {shop} · {price}",
+      "meta": "{city} · {date}",
+      "lifetime": "Une demande reste ouverte {days} jours.",
+      "empty": {
+        "label": "Mes demandes",
+        "title": "Aucune demande pour l’instant.",
+        "description": "Le livre que vous cherchez n’est nulle part ? Demandez-le ci-dessus : vous suivrez ici les réponses des boutiques."
+      },
+      "signedOut": {
+        "label": "Mes demandes",
+        "title": "Connectez-vous pour suivre vos demandes.",
+        "description": "Vos demandes et les réponses des boutiques s’affichent ici une fois connecté.",
+        "action": "Se connecter"
+      }
+    }
+  },
+  "sellerRequests": {
+    "metaTitle": "Demandes des lecteurs",
+    "eyebrow": "On cherche · {city}",
+    "eyebrowNoCity": "On cherche",
+    "title": "Ce que les lecteurs n’ont pas trouvé.",
+    "intro": "Répondez « Je l’ai » avec un prix : le lecteur voit votre réponse dans « Mes demandes ».",
+    "listLabel": "Demandes ouvertes",
+    "asked": "Demandé le {date}",
+    "have": "Je l’ai",
+    "price": "Votre prix",
+    "currency": "FCFA",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "cancel": "Annuler",
+    "answered": "Vous avez répondu",
+    "answeredAt": "Vous avez répondu · {price}",
+    "sent": "Réponse envoyée : le lecteur la voit dans « Mes demandes ».",
+    "priceInvalid": "Un prix entre {min} et {max}.",
+    "empty": {
+      "label": "Demandes",
+      "title": "Aucune demande ouverte dans votre ville.",
+      "description": "Quand un lecteur cherche un livre introuvable, sa demande apparaît ici."
+    },
+    "forbidden": {
+      "label": "Demandes",
+      "title": "Réservé aux libraires.",
+      "description": "Les demandes des lecteurs sont lues par les boutiques."
+    },
+    "notApproved": {
+      "label": "Demandes",
+      "title": "Votre boutique n’est pas encore validée.",
+      "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
+      "action": "Voir ma demande d’ouverture"
     }
   },
   "help": {

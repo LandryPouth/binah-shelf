@@ -19,7 +19,6 @@
     "breadcrumb": "You are here",
     "books": "Books",
     "photoAlt": "Photo of the copy, posted by {shop}",
-    "coverAlt": "Cover of “{title}”",
     "where": "{district}, {city}",
     "stock": "{count} in stock",
     "lastCopy": "Last copy",
@@ -113,6 +112,7 @@
         "THREE_TO_FOUR_DAYS": "3 to 4 days"
       }
     },
+    "coverAlt": "Cover of “{title}”",
     "cover": {
       "alt": "Cover of “{title}”",
       "credit": "Cover: Open Library",
@@ -573,12 +573,12 @@
     "card": {
       "photoTag": "Photo of the copy",
       "photoAlt": "Photo of a copy",
-      "coverAlt": "Cover of “{title}”",
       "photoChip": "Photo",
       "soldOut": "Out of stock",
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
-      "from": "from"
+      "from": "from",
+      "coverAlt": "Cover of “{title}”"
     },
     "title": "Results for <q>“{query}”</q>",
     "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
@@ -752,6 +752,7 @@
       "storefront": "My storefront",
       "stock": "My books",
       "orders": "Parcels",
+      "requests": "Requests",
       "money": "My money",
       "settings": "Settings"
     },
@@ -759,6 +760,7 @@
       "storefront": "Storefront",
       "stock": "Books",
       "orders": "Parcels",
+      "requests": "Requests",
       "money": "Money",
       "settings": "Settings"
     },
@@ -1728,7 +1730,6 @@
     "draft": "Keep as a draft",
     "sending": "Sending…",
     "preview": {
-      "cover": "Edition cover",
       "title": "What readers will see",
       "placeholder": "Your book",
       "generated": "Generated cover",
@@ -1736,7 +1737,8 @@
       "noPrice": "Price to set",
       "receive": "You will receive",
       "commission": "Commission · {rate}%",
-      "note": "Taken only once the reader has given their code."
+      "note": "Taken only once the reader has given their code.",
+      "cover": "Edition cover"
     },
     "errors": {
       "conditionMissing": "Choose the copy’s condition.",
@@ -2387,6 +2389,7 @@
   "errors": {
     "generic": "Something went wrong. Try again later. Reference: {requestId}",
     "genericNoReference": "Something went wrong. Try again later.",
+    "ALREADY_ANSWERED": "Your shop has already answered this request.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
     "APPLICATION_INCOMPLETE": "The request is incomplete: fill in the shop’s presentation.",
@@ -2415,7 +2418,6 @@
     "FORBIDDEN": "You do not have access to this.",
     "HANDOVER_CHANGED": "The shop’s handover options changed. Check your choice before paying.",
     "HOME_TOO_SLOW": "The home page took too long to load. Try again in a moment.",
-    "IDEA_NOT_FOUND": "This idea cannot be found.",
     "IMAGES_NOT_CONFIGURED": "Photos are unavailable for now.",
     "IMAGES_UNAVAILABLE": "The photo service is not answering. Try again in a moment.",
     "INTERNAL": "Something unexpected went wrong. Try again later.",
@@ -2463,6 +2465,7 @@
     "QUANTITY_UNAVAILABLE": "The shop has only {available} for now.",
     "RATE_LIMITED": "Too many attempts: try again later.",
     "REAUTH_REQUIRED": "For security, sign in again with Google or Facebook, then try again.",
+    "REQUEST_NOT_FOUND": "This request is no longer open.",
     "REFERENCE_DECIDED": "This book just changed: search for it again to add your copy.",
     "RESEND_TOO_SOON": "Wait a moment before asking for a code again.",
     "RESET_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
@@ -2493,7 +2496,8 @@
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
-    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment."
+    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment.",
+    "IDEA_NOT_FOUND": "This idea cannot be found."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -2579,6 +2583,77 @@
     "errors": {
       "signedOut": "Your session has expired. Sign in again.",
       "failed": "The change did not go through. Try again."
+    }
+  },
+  "requests": {
+    "metaTitle": "Wanted: ask for a book",
+    "eyebrow": "Readers’ requests",
+    "title": "Wanted…",
+    "intro": "Can’t find a book on Binah Shelf? Ask for it. The city’s shops see your request; as soon as one has it, its answer shows here, and on WhatsApp if your number is verified.",
+    "form": {
+      "label": "Ask for a book",
+      "title": "Book title",
+      "titlePlaceholder": "Things Fall Apart",
+      "city": "City",
+      "submit": "Post my request",
+      "sending": "Posting…",
+      "privacy": "Your name is not shown. Booksellers only see the title, the city and the date.",
+      "published": "Request posted. Shops in {city} can see it.",
+      "tooShort": "Write at least {min} characters.",
+      "tooLong": "{max} characters at most."
+    },
+    "mine": {
+      "title": "My requests",
+      "searching": "Searching",
+      "found": "Found at {shop} · {price}",
+      "meta": "{city} · {date}",
+      "lifetime": "A request stays open for {days} days.",
+      "empty": {
+        "label": "My requests",
+        "title": "No request yet.",
+        "description": "Can’t find the book you want anywhere? Ask for it above: shops’ answers will show here."
+      },
+      "signedOut": {
+        "label": "My requests",
+        "title": "Sign in to follow your requests.",
+        "description": "Your requests and the shops’ answers show here once you’re signed in.",
+        "action": "Sign in"
+      }
+    }
+  },
+  "sellerRequests": {
+    "metaTitle": "Readers’ requests",
+    "eyebrow": "Wanted · {city}",
+    "eyebrowNoCity": "Wanted",
+    "title": "What readers couldn’t find.",
+    "intro": "Answer « I have it » with a price: the reader sees your answer in « My requests ».",
+    "listLabel": "Open requests",
+    "asked": "Asked on {date}",
+    "have": "I have it",
+    "price": "Your price",
+    "currency": "FCFA",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "answered": "You answered",
+    "answeredAt": "You answered · {price}",
+    "sent": "Answer sent: the reader sees it in « My requests ».",
+    "priceInvalid": "A price between {min} and {max}.",
+    "empty": {
+      "label": "Requests",
+      "title": "No open request in your city.",
+      "description": "When a reader looks for a book nobody has, their request shows here."
+    },
+    "forbidden": {
+      "label": "Requests",
+      "title": "For booksellers only.",
+      "description": "Readers’ requests are read by the shops."
+    },
+    "notApproved": {
+      "label": "Requests",
+      "title": "Your shop is not approved yet.",
+      "description": "Readers’ requests show here as soon as your shop is live.",
+      "action": "See my application"
     }
   },
   "help": {
