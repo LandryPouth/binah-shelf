@@ -54,7 +54,7 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: AdminOrderPage } = await import("@/app/[locale]/(admin)/admin/orders/[ref]/page");
 const { default: AdminOrdersPage } = await import("@/app/[locale]/(admin)/admin/orders/page");
-const { confirmHandover, handoverReasonFits } = await import("@/lib/admin-orders");
+const { confirmHandover, handoverReasonFits, tidyHandoverReason } = await import("@/lib/admin-orders");
 const { adminNavItems, currentAdminTab } = await import("@/lib/admin-nav");
 
 type Call = { url: string; method: string; body: unknown };
@@ -231,6 +231,18 @@ describe("the owner’s handover helpers and tab (story 09-03)", () => {
     expect(handoverReasonFits("sans  phone")).toBe(true);
     expect(handoverReasonFits("é".repeat(300))).toBe(true);
     expect(handoverReasonFits("é".repeat(301))).toBe(false);
+  });
+
+  it("the reason drops a pasted hidden character before it is counted and sent, so the API never refuses it", async () => {
+    const pasted = "client\u200b sans\u202e téléphone\u0000";
+    expect(tidyHandoverReason(pasted)).toBe("client sans téléphone");
+    expect(/[\p{Cc}\p{Cf}]/u.test(tidyHandoverReason(pasted))).toBe(false);
+    expect(handoverReasonFits("\u200b".repeat(12) + "court")).toBe(false);
+    const send = vi.fn(async () => Response.json({}, { status: 500 })) as unknown as typeof fetch;
+    await confirmHandover("BNH-1612-0042", pasted, send);
+    const [, init] = (send as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as { reason: string };
+    expect(body.reason).toBe("client sans téléphone");
   });
 
   it("confirmHandover: each refusal by its code; a ref that is not one is never sent", async () => {

@@ -27,9 +27,18 @@ export async function getOwnerOrder(client: ApiClient, ref: string): Promise<Own
   return { kind: "ready", order: data };
 }
 
+/**
+ * The reason as it is sent: spaces collapsed, then every hidden character (`\p{Cc}`, `\p{Cf}`: a
+ * zero-width space or a direction mark pasted with the text) dropped. The API refuses them
+ * (`VALIDATION_FAILED`), so a pasted one would fail again on each retry with no way to see why.
+ */
+export function tidyHandoverReason(value: string): string {
+  return tidyReason(tidyReason(value).replace(/[\p{Cc}\p{Cf}]/gu, ""));
+}
+
 /** Whether `value` may be sent as the reason (`ORDER_HANDOVER_RULES`, in code points as the API counts). */
 export function handoverReasonFits(value: string): boolean {
-  const length = Array.from(tidyReason(value)).length;
+  const length = Array.from(tidyHandoverReason(value)).length;
   return length >= ORDER_HANDOVER_RULES.reasonMin && length <= ORDER_HANDOVER_RULES.reasonMax;
 }
 
@@ -44,7 +53,7 @@ export async function confirmHandover(ref: string, reason: string, send: typeof 
   try {
     res = await fetchWithSession(
       `/api/v1/admin/orders/${encodeURIComponent(ref)}/handover`,
-      { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: tidyReason(reason) }) },
+      { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: tidyHandoverReason(reason) }) },
       send,
     );
   } catch {

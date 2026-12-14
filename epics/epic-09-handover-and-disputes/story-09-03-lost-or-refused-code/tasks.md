@@ -19,6 +19,7 @@
 
 ## Human to-do
 
+- [ ] (before: deploy) Set `SUPPORT_WHATSAPP` and/or `SUPPORT_PHONE` in the web app's env (Trello card « 🙋 Vos actions »): a reader with no new code left is sent to `/help#contact`, which reads « Contact bientôt disponible » until one is set.
 - [ ] (before: later) Drop the throwaway database `binah_s0903_browser` (private copy of the dev DB, migrated with this branch, scratch passwords on `test.seller.0703` and `test.admin`) and `binah_s0903_test`; the run does not `DROP DATABASE`.
 
 ## Result
