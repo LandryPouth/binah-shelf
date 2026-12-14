@@ -132,6 +132,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
 6. [story-11-06-shelf-alerts](story-11-06-shelf-alerts/spec.md) — a shelf copy's price drop (once a week at most) and its return to stock reach the reader on WhatsApp *(STANDARD)*
 7. [story-11-07-connected-home](story-11-07-connected-home/spec.md) — the signed-in `/` of boards Accueil-connecte: greeting, « Pour vous, cette semaine » by rules, the tiles (En route, Demande exaucée, Mon étagère, Dans votre ville), « Parce que vous avez aimé », « Vos libraires », and the « Vos goûts » dialog *(STANDARD)*
 8. [story-11-08-whatsapp-after-confirmation](story-11-08-whatsapp-after-confirmation/spec.md) — once the shop accepts an order, the reader gets « Écrire à la boutique sur WhatsApp » (`wa.me`, message prefilled with the order's ref) and the shop the same toward the reader; before, no number or link on either side; no in-app chat *(STRICT)*
+9. [story-11-09-request-answered-by-a-copy](story-11-09-request-answered-by-a-copy/story.md) — owner 14/12: no budget on a request; the shop's « Je l'ai » puts the copy on sale and the reader sees the book itself; the shop sees « Demandé N fois » *(STANDARD)*
 
 ## Context Strategy
 
