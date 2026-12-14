@@ -101,6 +101,9 @@ describe("/account page", () => {
     sessionUser.role = "SELLER";
     try {
       expect(viewProps(await AccountPage())).toMatchObject({ sellLabel: "Aller à mon espace vendeur", sellHref: "/seller" });
+      // An ADMIN enters the seller space too (review 16-04), never « Ouvrir ma boutique ».
+      sessionUser.role = "ADMIN";
+      expect(viewProps(await AccountPage())).toMatchObject({ sellLabel: "Aller à mon espace vendeur", sellHref: "/seller" });
     } finally {
       sessionUser.role = "READER";
     }

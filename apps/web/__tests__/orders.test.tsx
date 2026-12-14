@@ -167,6 +167,22 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     for (const node of [pill, ...pill.querySelectorAll("*")]) {
       expect(node.className.split(/\s+/)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(truncate|text-ellipsis|whitespace-nowrap|line-clamp-\d|h-6\.5)$/)]));
     }
+    // Two lines never turn the pill into an oval: a fixed radius token, not rounded-full (review 16-04).
+    expect(pill.className.split(/\s+/)).toContain("rounded-field");
+    expect(pill.className.split(/\s+/)).not.toContain("rounded-full");
+  });
+
+  it("one rule under the tabs, as on « Demandes »: the list sizes to its tabs and the active line lies on its border (review 16-04)", () => {
+    renderSegment(<OrdersList list={firstPage} firstName="Aïcha" />);
+    const list = screen.getByRole("tablist", { name: "Filtrer les commandes" });
+    const listClasses = list.className.split(/\s+/);
+    expect(listClasses).toEqual(expect.arrayContaining(["border-b", "border-line", "group-data-horizontal/tabs:h-auto"]));
+    expect(listClasses).not.toContain("group-data-horizontal/tabs:h-8");
+    for (const tab of within(list).getAllByRole("tab")) {
+      const classes = tab.className.split(/\s+/);
+      expect(classes).toContain("group-data-horizontal/tabs:after:-bottom-px");
+      expect(classes).not.toContain("group-data-horizontal/tabs:after:bottom-[-5px]");
+    }
   });
 
   it("in English: the tabs, the statuses and the eyebrow", () => {

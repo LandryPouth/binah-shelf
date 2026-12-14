@@ -133,13 +133,13 @@ export function RequestsBoard({ popular, mine, signInHref, now, fetchPage = fetc
           <TabsList
             variant="line"
             aria-label={t("tabsLabel")}
-            className="w-max min-w-full justify-start gap-1 border-b border-line p-0 group-data-horizontal/tabs:h-auto"
+            className="w-max min-w-full justify-start gap-1 border-b border-line p-0"
           >
             {TABS.map((name) => (
               <TabsTrigger
                 key={name}
                 value={name}
-                className="h-11 flex-none px-3.5 text-[14px] text-muted group-data-horizontal/tabs:after:-bottom-px data-active:text-ink"
+                className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink"
               >
                 {name === "found" || name === "mine" ? t(`tabs.${name}`, { count: counts[name] }) : t(`tabs.${name}`)}
               </TabsTrigger>

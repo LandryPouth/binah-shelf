@@ -184,6 +184,9 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
       <p className="mt-1 text-[14px] text-ink-2">{buyer.district ? t("buyer.place", { district: buyer.district, nth }) : nth}</p>
       {buyer.addressLine ? <p className="mt-2 text-[14px] text-ink-2">{t("buyer.address", { address: buyer.addressLine })}</p> : null}
       {buyer.landmark ? <p className="mt-1 text-[14px] text-ink-2">{t("buyer.landmark", { landmark: buyer.landmark })}</p> : null}
+      {parcel.mode === "SELLER_DELIVERY" && (parcel.delay || parcel.handoverLabel) ? (
+        <p className="mt-2 text-[14px] text-ink-2">{words.delay({ delay: parcel.delay, delayLabel: parcel.handoverLabel })}</p>
+      ) : null}
       {parcel.mode === "CUSTOMER_PICKUP" && (parcel.pickupWindow || parcel.handoverLabel) ? (
         <p className="mt-2 text-[14px] text-ink-2">{t("buyer.pickupAt", { slot: words.slot({ pickupWindow: parcel.pickupWindow, pickupSlot: parcel.handoverLabel }) })}</p>
       ) : null}

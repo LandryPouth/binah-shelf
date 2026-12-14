@@ -153,6 +153,20 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11,800 FCFA", "2,000 FCFA", "− 1,180 FCFA", "12,620 FCFA"]);
   });
 
+  it("a delivery shows its delay in the page's language: « Livraison le lendemain », « Delivery within 48 hours » (review 16-04)", () => {
+    const { unmount } = renderWithIntl(<ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "NEXT_DAY", handoverLabel: "Demain" })} />);
+    expect(screen.getByText("Livraison le lendemain")).toBeTruthy();
+    expect(screen.queryByText(/^Retrait :/)).toBeNull();
+    unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "WITHIN_48H", handoverLabel: "Sous 48 h" })} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(en.orders.delays.WITHIN_48H)).toBeTruthy();
+    expect(text(document.body)).not.toMatch(/Sous 48 h/);
+  });
+
   it("an old order without the facts keeps its French label (story 16-04)", () => {
     renderWithIntl(<ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Samedi · 9 h – 12 h", pickupWindow: null })} />);
     expect(screen.getByText("Retrait : Samedi · 9 h – 12 h")).toBeTruthy();

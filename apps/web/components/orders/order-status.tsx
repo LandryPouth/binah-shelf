@@ -25,7 +25,8 @@ export function OrderStatus({ order, className }: { order: Pick<Order, "status" 
       data-status={order.status}
       className={cn(
         // A long status (« Payée · en attente de la boutique ») wraps at 390 px rather than being cut (story 16-04).
-        "inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-tight font-semibold before:size-1.75 before:shrink-0 before:rounded-full before:bg-current",
+        // A fixed radius (the field's, ≥ half the 26 px line) keeps one line a pill and two lines a soft block, never an oval.
+        "inline-flex min-h-6.5 max-w-full items-center gap-1.5 rounded-field px-2.5 py-1 text-xs leading-tight font-semibold before:size-1.75 before:shrink-0 before:rounded-full before:bg-current",
         TONES[order.status],
         className,
       )}

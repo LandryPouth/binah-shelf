@@ -125,7 +125,7 @@ export function OrdersList({ list, firstName, initialTab = "all" }: { list: Orde
       </header>
 
       <Tabs value={tab} onValueChange={choose}>
-        <TabsList variant="line" aria-label={t("tabsLabel")} className="h-auto w-full justify-start gap-1 border-b border-line p-0">
+        <TabsList variant="line" aria-label={t("tabsLabel")} className="w-full justify-start gap-1 border-b border-line p-0">
           {ORDER_LIST_TABS.map((name) => (
             <TabsTrigger key={name} value={name} className="h-11 flex-none px-3.5 text-[14px] text-muted data-active:text-ink">
               {t(`tabs.${name}`, { count: counts[name] })}
