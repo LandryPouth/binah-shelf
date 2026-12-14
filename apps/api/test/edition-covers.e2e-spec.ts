@@ -184,6 +184,14 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     await app.get(SchedulerRegistry).getCronJob(COVER_SWEEP_JOB).stop();
   });
 
+  beforeEach(async () => {
+    // e2e files run one after another on one database, and other files (drafts, ISBN facts, listing
+    // removal…) leave queued rows whose fetch failed without a source. Due before this test's rows,
+    // they would fill a fetchDue batch of 10 and this test's ISBNs would never be asked (third CI
+    // failure of PR #144). This file owns the queue while it runs: it starts each test empty.
+    await prisma.coverCandidate.deleteMany({});
+  });
+
   afterEach(async () => {
     for (const open of source.gates.splice(0)) open();
     await settled();
