@@ -16,7 +16,7 @@
 ## Validation
 
 - [ ] Commands of `plan.md` green, via `flock ~/.cache/binah-test-db.lock heavy`
-- [ ] `cdt` at 390 px and 1440 px with an existing shop test account — still owed: Chrome did not answer on port 9222 on 14/12 (`cdt open` timed out at 30 s); a curl pass through the web origin was run instead (Result)
+- [x] `cdt` at 390 px and 1440 px with an existing shop test account — done 14/12 after the develop merge (Result)
 
 ## Human to-do
 
@@ -47,3 +47,4 @@ Story built from `develop` at 8040e99b.
 
 
 ### Rollback Notes
+- **Browser pass, criterion 7 (14/12, after merging develop, c31f2eca)**: `cdt` on `binah-serve` with the database copy `binah33_browser` (dev data + this branch's migrations), existing accounts `test.reader` (three requests posted in Douala through the API) and `test.seller.0703` / L’Escale, with a scratch password in that copy only. `/fr/seller/requests` at 390 px: eyebrow « On cherche · Douala · cette semaine », the title, the four tabs in a scrolling strip, rows « 1 lecteur », title, author, date, « Budget libre · Peu importe », « Je l’ai » and « Signaler »; the inline answer opens under its row (condition chips, price in FCFA, « Disponible » select, « Envoyer au lecteur ») — the board's words and order; no horizontal scroll (scrollWidth 390). At 1440 px: the same in one row per request, the answer form on one line; answering « Ville cruelle » (Bon état, 4 500) shows « Vous avez répondu » and « Mes réponses · 1 ». `/en/seller/requests` at 390 px: « Wanted · Douala · this week », « I have it », « Report », « You answered · 4,500 FCFA », no console error. Seen in passing, not this story's: the document's native scrollbar at 1440 and the tab rule are story 16-04's fixes, not yet on develop.

@@ -50,7 +50,7 @@ The shop sees what readers of its city could not find, the most wanted first. Bo
 - [x] Given « Mettre en vente », when tapped, then `/seller/books/new` opens with the book, price and condition filled, and publishing requires a photo.
 - [x] Given the add-book form, when a seller adds a table-of-contents photo, then the copy publishes with it marked and the book page shows it last; given no such photo, then the copy publishes as before (the cover photo stays required).
 - [x] Given a shop awaiting approval or a reader, when calling the seller routes, then 403; given another city's request id, then 404.
-- [ ] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile. — *Web tests green; the real-browser pass at 390/1440 px is owed (cdt cannot reach Chrome, 14/12), see Result.*
+- [x] Given `/seller/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Vendeur-demandes and Vendeur-demandes-mobile. — *Web tests green; real-browser pass at 390/1440 px done after the develop merge (14/12), see Result.*
 - [x] Given a copy with 6 photos, when the seller adds a table-of-contents photo, then it is refused with the photo-limit code (no 7th image).
 
 ## Edge Cases
