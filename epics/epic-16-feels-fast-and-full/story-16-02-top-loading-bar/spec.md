@@ -27,13 +27,13 @@ Owner, 13/12: « il doit avoir la barre de chargement au dessus de l'app quand o
 
 ## Acceptance Criteria
 
-- [ ] Given the root layout, when rendered, then exactly one top loader is mounted with the accent token, 3 px, no spinner (web test on the layout).
-- [ ] Given the app router (`useRouter` of `i18n/navigation.tsx`, which every navigation already goes through; amended at implementation, see plan Decisions), when `push("/books/x")` is called on a French page, then the bar's `start` runs before Next's `router.push("/fr/books/x")`; and `replace` of the language switch's prefixed address starts it before `router.replace` (web test with the router and loader mocked).
-- [ ] Given `trackLoading` around a promise that resolves, and one that rejects, then `start` then `done` run in both cases and the rejection still reaches the caller (unit test).
-- [ ] Given the app's sources, when lint runs, then Next's raw router (`useRouter` from `next/navigation`, or `next/router`) outside `i18n/navigation.tsx` is an error (a lint test on a fixture), and none remains.
-- [ ] Given the heart over a book card (laid over it, never inside its link), when clicked, then the bar does not light, while the card's own link does; given a link that only opens something (the phone's search entries: the dock's « Chercher », the hero pill, the bar's magnifier), when clicked, then the bar does not start; and a new tab, a modified click, a download, a hash link or the page's own address leaves it dark (web tests with the real loader; restored at review round 1).
-- [ ] Given add to cart, seller « Publier » and order « Accepter », when submitted, then `trackLoading` wraps their request (web tests on each, fake API).
-- [ ] Browser check at 390 px (« Slow 3G ») and 1440 px: the bar on a link to a book, on a filter change, on the language switch, on add to cart; none on the heart, on an external link or on the phone's search entries (dock, hero pill, magnifier); with reduced motion, no crawl.
+- [x] Given the root layout, when rendered, then exactly one top loader is mounted with the accent token, 3 px, no spinner (web test on the layout).
+- [x] Given the app router (`useRouter` of `i18n/navigation.tsx`, which every navigation already goes through; amended at implementation, see plan Decisions), when `push("/books/x")` is called on a French page, then the bar's `start` runs before Next's `router.push("/fr/books/x")`; and `replace` of the language switch's prefixed address starts it before `router.replace` (web test with the router and loader mocked).
+- [x] Given `trackLoading` around a promise that resolves, and one that rejects, then `start` then `done` run in both cases and the rejection still reaches the caller (unit test).
+- [x] Given the app's sources, when lint runs, then Next's raw router (`useRouter` from `next/navigation`, or `next/router`) outside `i18n/navigation.tsx` is an error (a lint test on a fixture), and none remains.
+- [x] Given the heart over a book card (laid over it, never inside its link), when clicked, then the bar does not light, while the card's own link does; given a link that only opens something (the phone's search entries: the dock's « Chercher », the hero pill, the bar's magnifier), when clicked, then the bar does not start; and a new tab, a modified click, a download, a hash link or the page's own address leaves it dark (web tests with the real loader; restored at review round 1).
+- [x] Given add to cart, seller « Publier » and order « Accepter », when submitted, then `trackLoading` wraps their request (web tests on each, fake API).
+- [x] Browser check at 390 px (« Slow 3G ») and 1440 px: the bar on a link to a book, on a filter change, on the language switch, on add to cart; none on the heart, on an external link or on the phone's search entries (dock, hero pill, magnifier); with reduced motion, no crawl.
 
 ## Edge Cases
 
