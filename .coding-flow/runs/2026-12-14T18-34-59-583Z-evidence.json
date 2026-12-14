@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-12-14T18:34:50.108Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:34:50.109Z",
+    "git": {
+      "commit": "02044998e7e44690a6c63521922eca0216d305f4",
+      "shortCommit": "0204499",
+      "branch": "story-15-08-background-covers",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "531a9265e0908cdcab7b2588ac1edaafa3f8e85d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-08-background-covers",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "d294713e069124f1c8ba5cd7562552b176b11b54",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214235500_cover_candidates/migration.sql",
+      "apps/api/prisma/rollbacks/20261214235500_cover_candidates.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/cover-candidates.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214235500_cover_candidates/migration.sql, apps/api/prisma/rollbacks/20261214235500_cover_candidates.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-15-book-titles-and-covers/story-15-08-background-covers/spec.md",
+    "epics/epic-15-book-titles-and-covers/story-15-08-background-covers/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

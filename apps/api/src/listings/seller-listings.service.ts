@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { editionCoverFound } from './covers/edition-covers.service.js';
+import { CoverCandidates } from './covers/cover-candidates.service.js';
+import { coverCount } from './covers/edition-covers.service.js';
 import { type EditionOfWork, IsbnFactsService, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
@@ -53,6 +54,7 @@ export class SellerListingsService {
     private readonly editions: SellerEditionsService,
     private readonly images: ImageHost,
     private readonly facts: IsbnFactsService,
+    private readonly covers: CoverCandidates,
   ) {}
 
   /** The caller's approved shop, or 403 `SHOP_NOT_APPROVED`. */
@@ -85,7 +87,10 @@ export class SellerListingsService {
     const shop = await this.shop(user);
     await this.facts.prepare(dto.book.isbn, { accountId: user.id, storeId: shop.id });
     try {
-      return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto, acceptLanguage));
+      const listing = await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto, acceptLanguage));
+      // Story 15-08: published with the box kept, the held cover enters the catalogue, after the commit.
+      this.covers.afterPublishOf(listing.id);
+      return listing;
     } catch (error) {
       // A work or edition deleted meanwhile (P2003), or races lost on every run: 409, the seller searches the book again.
       if (lostARace(error)) throw referenceDecided();
@@ -137,7 +142,7 @@ export class SellerListingsService {
     const photos = await attachablePhotos(tx, this.images, storeId, uploadIds, new Date(), held);
     // Story 15-01: between 1 and 6 pictures to publish, the edition's FOUND cover counting as one when kept.
     const useEditionCover = copy.useEditionCover ?? false;
-    checkPictures(copy.publish, photos.length - (toc ? 1 : 0), useEditionCover && (await editionCoverFound(tx, edition.editionId)), 0, toc ? 1 : 0);
+    checkPictures(copy.publish, photos.length - (toc ? 1 : 0), await coverCount(tx, edition.editionId, useEditionCover), 0, toc ? 1 : 0);
     const listing = await tx.listing.create({
       data: {
         storeId,

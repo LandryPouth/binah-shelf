@@ -26,6 +26,8 @@ export const CRON_LOCK = {
   META_WEBHOOK_CLEANUP: 10,
   SHELF_ALERTS_SWEEP: 11,
   PRODUCT_VIEW_PURGE: 12,
+  // Story 15-08's covers.
+  COVER_FETCH: 13,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

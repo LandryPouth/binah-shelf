@@ -10,11 +10,13 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { SessionUser } from '../../identity/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
-import { editionCoverFound } from '../covers/edition-covers.service.js';
+import { CoverCandidates } from '../covers/cover-candidates.service.js';
+import { coverCount, coverCountOfIsbn } from '../covers/edition-covers.service.js';
 import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice, TABLE_OF_CONTENTS } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
 import { CreateListingDto, type MyListingDto, UpdateListingDto } from '../seller-listings.dto.js';
 import { lostARace, retriedOnRace, SellerListingsService } from '../seller-listings.service.js';
+import type { CoverCount } from '../listing-photos.js';
 import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode } from './draft-rules.js';
 import type { DraftDto, DraftSummaryDto, SaveDraftDto } from './drafts.dto.js';
 
@@ -115,6 +117,7 @@ export class DraftsService {
     private readonly listings: SellerListingsService,
     private readonly mine: MyListingsService,
     private readonly facts: IsbnFactsService,
+    private readonly covers: CoverCandidates,
   ) {}
 
   /**
@@ -216,7 +219,7 @@ export class DraftsService {
           listingId: row.listingId,
           title: content.book.title?.trim() || null,
           photoUrl: (main && photos.get(main)) ?? null,
-          missing: missingFor(content, errorsOf(row, content), await this.coverFound(tx, content)),
+          missing: missingFor(content, errorsOf(row, content), await this.cover(tx, content)),
           updatedAt: row.updatedAt.toISOString(),
         });
       }
@@ -296,7 +299,7 @@ export class DraftsService {
         // studio shows the draft as it now is and « Publier » again looks it up first.
         const now13 = content.book.isbn ? isbn13Of(content.book.isbn) : null;
         if (now13 && now13 !== prepared && !(await this.coveredIsbn(tx, now13))) throw draftChanged(await this.toDto(tx, row));
-        const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
+        const missing = missingFor(content, errorsOf(row, content), await this.cover(tx, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
         const hint = content.fromEditionId && (await tx.bookEdition.findUnique({ where: { id: content.fromEditionId }, select: { id: true } })) ? content.fromEditionId : null;
@@ -318,6 +321,8 @@ export class DraftsService {
       throw error;
     }
     await this.destroy(discarded);
+    // Story 15-08: the copy published keeping the box promotes its held cover, after the commit (never from a draft).
+    this.covers.afterPublishOf(listingId);
     return this.mine.one(user, listingId);
   }
 
@@ -446,12 +451,16 @@ export class DraftsService {
     return new Map(rows.map((row) => [row.id, this.images.url(row.publicId, Number(row.version))]));
   }
 
-  /** Whether the edition's cover counts (15-01): the ISBN typed, else the suggestion tapped, has a FOUND cover. */
-  private async coverFound(tx: Tx, content: DraftContent): Promise<boolean> {
-    if (!content.useEditionCover) return false;
+  /**
+   * Whether the edition's cover counts as a picture (15-01): the ISBN typed, else the suggestion
+   * tapped, has a FOUND cover, in the catalogue or held after its background fetch (15-08).
+   */
+  /** Where the draft's kept cover stands (`CoverCount`), as the publish counts it; not kept: NONE. */
+  private async cover(tx: Tx, content: DraftContent): Promise<CoverCount> {
+    if (!content.useEditionCover) return 'NONE';
     const isbn = content.book.isbn ? isbn13Of(content.book.isbn) : null;
-    if (isbn) return (await tx.editionCover.findUnique({ where: { isbn }, select: { status: true } }))?.status === 'FOUND';
-    return content.fromEditionId ? editionCoverFound(tx, content.fromEditionId) : false;
+    if (isbn) return coverCountOfIsbn(tx, isbn);
+    return content.fromEditionId ? coverCount(tx, content.fromEditionId, true) : 'NONE';
   }
 
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
@@ -473,7 +482,7 @@ export class DraftsService {
       useEditionCover: content.useEditionCover,
       otherTitle: content.otherTitle,
       isbnLookup: (row.isbnLookup as DraftDto['isbnLookup']) ?? null,
-      missing: missingFor(content, errors, await this.coverFound(tx, content)),
+      missing: missingFor(content, errors, await this.cover(tx, content)),
       errors,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { editionCoverFound } from './covers/edition-covers.service.js';
+import { CoverCandidates } from './covers/cover-candidates.service.js';
+import { coverCount } from './covers/edition-covers.service.js';
 import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
@@ -11,7 +12,7 @@ import { descriptionLanguage } from './listing-rules.js';
 import { stockState, withStockHistory } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop } from '../shops/public/index.js';
-import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl, TABLE_OF_CONTENTS } from './listing-photos.js';
+import { attachablePhotos, checkPictures, destroyDiscarded, mainChoice, mainPhotoUrl, pictureCount, TABLE_OF_CONTENTS } from './listing-photos.js';
 import { AuditService } from '../audit/public/index.js';
 import { deletable, listingRemoved, shownStatus } from './listing-status.js';
 import { removalsOf, type Removal } from './listing-moderation.service.js';
@@ -121,6 +122,7 @@ export class MyListingsService {
     private readonly images: ImageHost,
     private readonly audit: AuditService,
     private readonly facts: IsbnFactsService,
+    private readonly covers: CoverCandidates,
   ) {}
 
   /** Every copy of the caller's shop, newest first, unpaged. */
@@ -169,6 +171,8 @@ export class MyListingsService {
       dto.book === undefined ? undefined : (tx, _storeId, editionId) => lockLeftEdition(tx, editionId),
     );
     await this.destroy(discarded);
+    // Story 15-08: a published copy keeping the box promotes its held cover, after the commit.
+    this.covers.afterPublishOf(id);
     return listing;
   }
 
@@ -196,9 +200,9 @@ export class MyListingsService {
     const discarded = await this.applyChange(tx, user, storeId, current, dto, acceptLanguage, held);
     if (current.status !== 'PUBLISHED') {
       const changed = await this.lock(tx, storeId, id);
-      const coverKept = changed.useEditionCover && (await editionCoverFound(tx, changed.editionId));
+      const cover = await coverCount(tx, changed.editionId, changed.useEditionCover);
       const toc = changed.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
-      checkPictures(true, changed.photos.length - toc, coverKept, changed.photos.length + (coverKept ? 1 : 0), toc);
+      checkPictures(true, changed.photos.length - toc, cover, pictureCount(changed.photos.length, cover), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: changed.publishedAt ?? new Date() } });
     }
     return discarded;
@@ -263,12 +267,12 @@ export class MyListingsService {
       data.photoUrl = mainPhotoUrl(current.photos, main, current.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS)?.uploadId ?? null);
     }
     if (dto.useEditionCover !== undefined) data.useEditionCover = dto.useEditionCover;
-    // Story 15-01: between 1 and 6 pictures, the edition's FOUND cover counting as one when kept. A public
+    // Story 15-01: between 1 and 6 pictures, the edition's cover counting as one when kept (15-08: FOUND for the 1, FOUND or PENDING for the 6). A public
     // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
     const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
     const editionId = (data.editionId as string | undefined) ?? current.editionId;
-    const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
-    checkPictures(current.status === 'PUBLISHED', photoCount - tocCount, useEditionCover && (await editionCoverFound(tx, editionId)), before, tocCount);
+    const before = pictureCount(current.photos.length, await coverCount(tx, current.editionId, current.useEditionCover));
+    checkPictures(current.status === 'PUBLISHED', photoCount - tocCount, await coverCount(tx, editionId, useEditionCover), before, tocCount);
     if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
     // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
     // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
@@ -301,12 +305,13 @@ export class MyListingsService {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status === 'PUBLISHED') throw alreadyPublished();
       // Publishing adds no picture: the cap is checked where pictures are added, never here (review P3).
-      const coverKept = current.useEditionCover && (await editionCoverFound(tx, current.editionId));
+      const cover = await coverCount(tx, current.editionId, current.useEditionCover);
       const toc = current.photos.filter((photo) => photo.kind === TABLE_OF_CONTENTS).length;
-      checkPictures(true, current.photos.length - toc, coverKept, current.photos.length + (coverKept ? 1 : 0), toc);
+      checkPictures(true, current.photos.length - toc, cover, pictureCount(current.photos.length, cover), toc);
       await tx.listing.update({ where: { id }, data: { status: 'PUBLISHED', publishedAt: current.publishedAt ?? new Date() } });
       return [];
     });
+    this.covers.afterPublishOf(id);
     return listing;
   }
 

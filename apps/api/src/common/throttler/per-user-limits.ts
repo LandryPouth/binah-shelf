@@ -49,6 +49,12 @@ export const PER_USER_LIMITS = {
    */
   perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
   /**
+   * The studio asking where a cover stands (`GET /v1/seller/editions/cover/state`) and showing a held
+   * one (`…/cover/preview`, story 15-08): 30 a minute. The studio polls every 4 s while the step is
+   * open (15 a minute); neither route ever calls Open Library nor queues a fetch.
+   */
+  perUserCoverState: { ttl: 60_000, limit: () => limitFrom('COVER_STATE_ACCOUNT_LIMIT', 30) },
+  /**
    * Second-factor setups (`POST /v1/me/second-factor/setup`, story 10-07 review 5): 5 in 15
    * minutes. Each setup replaces the pending secret: someone holding the password must not call
    * it in a loop to void the QR code the owner just scanned.
@@ -109,6 +115,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'IDEA_ACCOUNT_LIMIT',
   'REPORT_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
+  'COVER_STATE_ACCOUNT_LIMIT',
   'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
   'HANDOVER_RENEW_ACCOUNT_LIMIT',

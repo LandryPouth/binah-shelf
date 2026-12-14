@@ -28,7 +28,7 @@ export abstract class CoverSource {
   /**
    * The valid cover of the ISBN-13 `isbn13`, or null when there is none (or none valid).
    * Throws `CoverSourceUnavailable` when the source cannot answer, and an Error for an ISBN that
-   * is not a valid ISBN-13 (never sent). `deadline` cuts the lookup (the caller's 8 s, copy included).
+   * is not a valid ISBN-13 (never sent). `deadline` cuts the lookup (the worker's 60 s, story 15-08).
    */
   abstract find(isbn13: string, deadline?: AbortSignal): Promise<FoundCover | null>;
 }

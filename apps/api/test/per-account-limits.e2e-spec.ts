@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'HANDOVER_RENEW_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'COVER_STATE_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'HANDOVER_RENEW_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -140,6 +140,24 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
       expect(res.status).toBe(200);
     }
     const refused = await from(http().get('/v1/seller/editions/cover?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.111');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('cover state and preview across IPs (story 15-08 review round 1 P3): the 31st in a minute is 429 RATE_LIMITED, the preview counted with the polling', async () => {
+    const who = await world.reader('cover-state-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}cover-state-shop`, name: 'Les Aperçus', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // The polling never queues nor asks the source: each call answers, the limiter counts it.
+    for (let i = 0; i < 29; i++) {
+      const res = await from(http().get('/v1/seller/editions/cover/state?isbn=9782266261548').set('Cookie', who.cookie), `192.0.2.${i + 121}`);
+      expect(res.status).toBe(200);
+    }
+    // The preview shares the limit: nothing held, 404, the 30th call.
+    expect((await from(http().get('/v1/seller/editions/cover/preview?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.150')).status).toBe(404);
+    const refused = await from(http().get('/v1/seller/editions/cover/state?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.151');
     expect(refused.status).toBe(429);
     expect(refused.body.error.code).toBe('RATE_LIMITED');
   });
