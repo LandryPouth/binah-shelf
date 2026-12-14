@@ -1,6 +1,6 @@
 # Story 11-09 — Une demande sans budget, exaucée par un exemplaire en vente
 
-## Status: in-progress
+## Status: done
 
 Mode: `STANDARD` (one migration dropping a column, no new trust boundary).
 **Must land first:** 11-04, 11-05 (both on develop).
