@@ -60,6 +60,8 @@ dans le dossier technique.
 | # | Règle | Source |
 |---|---|---|
 | D1 | Toute opération sensible (validation vendeur, suspension, déblocage de reversement, remboursement manuel, coordonnées sensibles) est **journalisée** : qui, quand, motif, ancienne et nouvelle valeur. | §12 |
+| D2 | Le guichet (`/admin` et l'API réservée à l'admin) répond **404**, comme une page inconnue, à quiconque n'est pas un ADMIN à l'adresse confirmée, déconnecté compris. | Propriétaire, 14/12/2026 (story 10-07) |
+| D3 | Un ADMIN ouvre le guichet après une **double vérification** (code TOTP d'une application, ou un des 10 codes de secours à usage unique), valable **12 h** sur sa session seulement ; 5 codes faux en 15 min bloquent 15 min ; chaque essai est journalisé, jamais le code. | Propriétaire, 14/12/2026 (story 10-07) |
 
 ## Hors MVP
 

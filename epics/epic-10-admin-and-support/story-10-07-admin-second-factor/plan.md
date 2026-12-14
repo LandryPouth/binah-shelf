@@ -20,6 +20,16 @@
 - TOTP + 10 recovery codes + reset script (owner 14/12); passkeys, approval by another admin and trusted devices are ideas.
 - Second factor valid 12 h on its session (owner 14/12).
 - 404 on pages and on the admin-only API for everyone else, signed out included (owner 14/12).
+- **Admin-only = `@Roles('ADMIN')` alone.** It applies `ADMIN_GUARDS` (`HiddenAuthenticationGuard`, `RolesGuard`, `SecondFactorGuard`): the hidden guard turns the sign-in's 401/403 into the unknown route's 404 (no `WWW-Authenticate`), `RolesGuard` answers the same 404 to anyone but a confirmed ADMIN, then 403 `SECOND_FACTOR_REQUIRED`. `@SecondFactorExempt()` is allowed on `SecondFactorController` only (`roles-coverage.spec.ts` holds it). Routes open to several roles keep 401/403. Alternative rejected: a global exception filter rewriting 401/403 by path (hides bugs, harder to prove).
+- **Session facts beside the user.** `secondFactorAt` and the session's ids travel in a `WeakMap` keyed on the `SessionUser` object `access-token.provider.ts` returns: `SessionUser` stays as `/v1/auth/me` sends it. Validity = min(code + 12 h, session expiry).
+- **Wrong code = 400 `SECOND_FACTOR_INVALID`**, no factor = 409 `SECOND_FACTOR_NOT_ENROLLED`, setup once enrolled = 409 `SECOND_FACTOR_ENROLLED`. A failure is journaled in its own transaction, so the refusal never rolls it back.
+- **Attempt limit in memory per account** (as `login-failures.ts`): one API process at launch. The reset script runs in its own process and cannot lift a running lock (it lifts after 15 min); noted for the owner.
+- **`identity` may import `audit/public`** (dependency-cruiser `identity-no-domain` widened): the journal is the audit module's public API. The codes live in the second-factor service; `packages/shared/src/audit.ts` labels go in whichever of 10-02 and 10-07 lands second.
+- **Reset script journals as SYSTEM** (nil UUID actor), as no admin is signed in on the server.
+- **Web gate:** `requireAdmin` in `lib/session.ts`; the layout calls `notFound()` for `hidden`, a `SessionRefresh hidden` for a leftover session hint (a refused renewal is then a client-side 404: the page's status is 200 in that one case, the content the 404), the code screen in the guichet's frame without its menu, and reads the ideas count only once the gate is passed. The admin « réservé » state is gone (unreachable). Admin page reads map 401/403/404 to `refused` and render nothing; browser calls refresh the session once on a guichet 404 `NOT_FOUND` (the API hides an expired access token behind it) and treat a gate refusal as `signedOut` (the page refreshes into the gate).
+- **QR code drawn by a small encoder in `apps/web/lib/qr-code.ts`** (byte mode, level M, no dependency, the secret never sent to an image service). Checked by decoding versions 1 to 26 with jsQR outside the repo; the test pins the fingerprints of two decoded matrices. The setup secret is asked by the browser (`POST setup` once per visit), so the QR is drawn client-side: a server render would create a secret on every render.
+- **No « Guichet » link added:** no account menu lists the spaces today, so no non-admin can see one; the owner types `/admin`.
+- **Admin actions on public pages** (« Retirer ce titre », « Retirer cette couverture ») need the second factor too: without it they fail with their generic error.
 
 ## Review findings
 
