@@ -125,7 +125,34 @@
       "removeFailed": "La couverture n'a pas pu être retirée. Réessayez.",
       "secondFactor": "Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."
     },
-    "tableOfContentsAlt": "Table des matières de « {title} »"
+    "tableOfContentsAlt": "Table des matières de « {title} »",
+    "report": {
+      "link": "Signaler",
+      "linkOf": "Signaler l’exemplaire de {shop}, {condition}, {price}",
+      "title": "Signaler cet exemplaire",
+      "lead": "Dites-nous ce qui ne va pas. La boutique ne saura pas qui l’a signalé.",
+      "reasonLabel": "Ce qui ne va pas",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos d’un autre exemplaire",
+        "MISLEADING_CONDITION": "État trompeur",
+        "PIRATED": "Édition piratée",
+        "OTHER": "Autre chose"
+      },
+      "note": "Un mot de plus (facultatif)",
+      "noteRequired": "Dites-nous ce qui ne va pas",
+      "placeholder": "Ce que vous avez remarqué…",
+      "left": "{count, plural, one {# caractère restant} other {# caractères restants}}",
+      "send": "Envoyer",
+      "close": "Fermer",
+      "sent": "Merci, nous allons regarder.",
+      "errors": {
+        "REPORT_LIMIT": "Vous avez déjà envoyé 10 signalements aujourd’hui. Revenez demain.",
+        "OWN_LISTING": "C’est un exemplaire de votre boutique : vous ne pouvez pas le signaler.",
+        "LISTING_NOT_FOUND": "Cet exemplaire n’est plus en vente.",
+        "invalid": "Choisissez une raison ; pour « Autre chose », ajoutez un mot (300 caractères au plus).",
+        "failed": "L’envoi n’a pas abouti. Réessayez dans un instant."
+      }
+    }
   },
   "nav": {
     "main": "Principale",
@@ -1061,13 +1088,15 @@
       "morning": "Ce matin : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
-      "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques."
+      "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
+      "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs."
     },
     "filters": {
       "label": "Filtrer le guichet",
       "all": "Tout · {count}",
       "shops": "Boutiques · {count}",
-      "sheets": "Fiches · {count}"
+      "sheets": "Fiches · {count}",
+      "reports": "Signalements · {count}"
     },
     "empty": {
       "label": "Guichet à jour",
@@ -1082,6 +1111,11 @@
         "label": "Aucune fiche à corriger",
         "title": "Aucune fiche n'a été signalée.",
         "description": "Les erreurs signalées par les boutiques apparaîtront ici."
+      },
+      "reports": {
+        "label": "Aucun signalement",
+        "title": "Aucun exemplaire n’a été signalé.",
+        "description": "Les exemplaires signalés par les lecteurs apparaîtront ici, un par ligne."
       }
     },
     "wait": {
@@ -1310,6 +1344,39 @@
         "notFound": "Cette boutique est introuvable : la liste est relue.",
         "signedOut": "Votre session a expiré : reconnectez-vous.",
         "failed": "La demande n’a pas abouti. Réessayez."
+      }
+    },
+    "reports": {
+      "kind": "Signalement",
+      "count": "{count, plural, one {# signalement} other {# signalements}}",
+      "copyLine": "{shop} · {condition} · {price}",
+      "withdrawn": "retiré par la boutique",
+      "photoAlt": "Photo {n} de l’exemplaire de {shop}",
+      "reasonTimes": "{reason} ×{count}",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos d’un autre exemplaire",
+        "MISLEADING_CONDITION": "État trompeur",
+        "PIRATED": "Édition piratée",
+        "OTHER": "Autre"
+      },
+      "formerReader": "ancien compte",
+      "remove": "Retirer",
+      "removeNamed": "Retirer l’exemplaire de {title} chez {shop}",
+      "dismiss": "Ignorer",
+      "dismissNamed": "Ignorer les signalements de {title} chez {shop}",
+      "removeAsk": {
+        "title": "Retirer « {title} » de {shop} ?",
+        "description": "L’exemplaire quitte toutes les pages publiques et la boutique lit la raison. Les signalements sont clos."
+      },
+      "reason": "Raison, lue par la boutique",
+      "reasonShort": "Au moins {min} caractères.",
+      "cancel": "Annuler",
+      "removedToast": "« {title} » retiré chez {shop}.",
+      "dismissedToast": "Signalements ignorés pour « {title} » chez {shop}.",
+      "errors": {
+        "gone": "Ces signalements ont déjà été traités : la liste est à jour.",
+        "signedOut": "Votre session a expiré : reconnectez-vous.",
+        "failed": "L’action n’a pas abouti. Réessayez."
       }
     }
   },
@@ -2862,7 +2929,9 @@
     "SECOND_FACTOR_ENROLLED": "Une application d’authentification est déjà enregistrée sur ce compte.",
     "SECOND_FACTOR_INVALID": "Code incorrect : vérifiez l’heure de votre téléphone.",
     "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
-    "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification."
+    "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification.",
+    "OWN_LISTING": "C’est un exemplaire de votre boutique : vous ne pouvez pas le signaler.",
+    "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3646,6 +3715,7 @@
       "LISTING_REMOVED": "Exemplaire retiré",
       "LISTING_RESTORED": "Exemplaire rétabli",
       "REPORT_DISMISSED": "Signalement classé",
+      "REPORT_CLOSED_REMOVED": "Signalements clos (exemplaire déjà retiré)",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
       "ORDER_HANDED_OVER": "Colis remis",

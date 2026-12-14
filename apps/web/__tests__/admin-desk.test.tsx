@@ -209,7 +209,9 @@ describe("/admin: the guichet (story 03-04)", () => {
     expect(screen.getByRole("radio", { name: "Boutiques · 2" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Fiches livres/ })).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Fiches · 0" })).toBeInTheDocument();
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    // « Signalements » is the copies readers reported (story 10-05), none here.
+    expect(screen.getByRole("radio", { name: "Signalements · 0" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(document.body).not.toHaveTextContent(/fiches? livres?/i);
 
     const rows = within(document.getElementById("queue")!).getAllByRole("listitem");

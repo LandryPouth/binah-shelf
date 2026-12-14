@@ -37,6 +37,12 @@ export const PER_USER_LIMITS = {
    */
   perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
   /**
+   * « Signaler » a copy (`POST /v1/listings/{id}/reports`, story 10-05): 10 a day (24 h). Every
+   * attempt counts, refused ones too; the web shows the 429 as « 10 signalements par jour »
+   * (`book.report.errors.REPORT_LIMIT`).
+   */
+  perUserReport: { ttl: 86_400_000, limit: () => limitFrom('REPORT_ACCOUNT_LIMIT', 10) },
+  /**
    * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
    * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
    * seller, nor fill Cloudinary by walking ISBNs.
@@ -101,6 +107,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_REPORT_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
+  'REPORT_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',

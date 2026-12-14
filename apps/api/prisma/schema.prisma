@@ -428,6 +428,8 @@ model Listing {
   titleAliasClaims  BookTitleAliasClaim[]
   /// Its open change in the studio (story 15-06), at most one; deleted with it.
   draft             ListingDraft?
+  /// What readers reported about it (story 10-05), written by `moderation` only; deleted with it (a never-published draft).
+  reports           ListingReport[]
 
   @@index([bookId])
   @@index([editionId])
@@ -504,6 +506,9 @@ model User {
   recoveryCodes           RecoveryCode[]
   isbnFactsReported       IsbnFactsReport[] @relation("IsbnFactsReporter")
   isbnFactsClosed         IsbnFactsReport[] @relation("IsbnFactsCloser")
+  /// The copies this account reported (story 10-05); detached, never deleted, when it is deleted.
+  listingsReported        ListingReport[]   @relation("ListingReporter")
+  listingReportsClosed    ListingReport[]   @relation("ListingReportCloser")
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1725,4 +1730,44 @@ model IsbnFactsReport {
 
   @@index([status, createdAt])
   @@index([storeId])
+}
+
+/// Why a reader reports a copy (story 10-05): « Photos d'un autre exemplaire », « État trompeur », « Édition piratée », « Autre ».
+enum ListingReportReason {
+  OTHER_COPY_PHOTOS
+  MISLEADING_CONDITION
+  PIRATED
+  OTHER
+}
+
+/// How the owner closed a copy's reports (story 10-05): « Retirer » (the copy REMOVED, 10-04) or « Ignorer ».
+enum ListingReportOutcome {
+  REMOVED
+  DISMISSED
+}
+
+/// « Signaler » on a book page's offer (story 10-05): one reader's report of one copy, written by
+/// `moderation` only (`report-writes.spec.ts`). At most one open report per reader and copy: the
+/// partial unique index `ListingReport_open_per_reader` (`WHERE "closedAt" IS NULL`) lives in the
+/// migration's SQL, Prisma cannot express it. CHECKs: `ListingReport_note_length` (1–300 characters),
+/// `ListingReport_other_has_note` (`OTHER` needs a note), `ListingReport_closed_whole` (closed date and
+/// outcome together). The reporter is detached when their account is deleted (02-06 anonymises the row:
+/// no cascade fires, the module's deletion hook does it).
+model ListingReport {
+  id          String                @id @default(uuid()) @db.Uuid
+  listingId   String                @db.Uuid
+  listing     Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporterId  String?               @db.Uuid
+  reporter    User?                 @relation("ListingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reason      ListingReportReason
+  /// What the reader added, shown to the owner as text only; required for `OTHER`.
+  note        String?
+  createdAt   DateTime              @default(now())
+  closedAt    DateTime?
+  closedById  String?               @db.Uuid
+  closedBy    User?                 @relation("ListingReportCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  outcome     ListingReportOutcome?
+
+  @@index([listingId])
+  @@index([reporterId, createdAt])
 }

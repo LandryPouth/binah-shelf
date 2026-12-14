@@ -1,0 +1,286 @@
+{
+  "generatedAt": "2026-12-14T21:00:12.141Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing",
+  "provenance": {
+    "capturedAt": "2026-12-14T21:00:01.353Z",
+    "git": {
+      "commit": "2a8be60eb337ee60feb26035801d05cac77a2df4",
+      "shortCommit": "2a8be60",
+      "branch": "story-10-05-report-a-listing",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7df99a16531192cd141d228cc37546bc048ae2fd"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-05-report-a-listing",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "d16ae85d9f7f9d1b57d3df1923b9e5a7047a2f76",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "9e8d38cf6d4164af15ab75899d74b2cbb7a11e9f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "9 test file(s) strengthened alongside 34 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      ".dependency-cruiser.cjs",
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261215020000_listing_reports/migration.sql",
+      "apps/api/prisma/rollbacks/20261215020000_listing_reports.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/admin/journal-kinds.ts",
+      "apps/api/src/common/errors/error-codes.ts",
+      "apps/api/src/common/throttler/per-user-limits.ts",
+      "apps/api/src/listings/listing-moderation.service.ts",
+      "apps/api/src/listings/public/index.ts",
+      "apps/api/src/listings/reported-copies.ts",
+      "apps/api/src/moderation/admin-reports.controller.ts",
+      "apps/api/src/moderation/moderation.module.ts",
+      "apps/api/src/moderation/report-rules.spec.ts",
+      "apps/api/src/moderation/report-rules.ts",
+      "apps/api/src/moderation/report-writes.spec.ts",
+      "apps/api/src/moderation/reports.controller.ts",
+      "apps/api/src/moderation/reports.dto.ts",
+      "apps/api/src/moderation/reports.service.ts",
+      "apps/api/test/listing-reports.e2e-spec.ts",
+      "apps/api/test/migrations/listing-reports.e2e-spec.ts",
+      "apps/api/vitest.config.e2e.ts",
+      "apps/web/__tests__/admin-desk-reports.test.tsx",
+      "apps/web/__tests__/admin-desk.test.tsx",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/report-copy.test.tsx",
+      "apps/web/app/[locale]/(admin)/admin/page.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/offer-row.tsx",
+      "apps/web/app/[locale]/(reader)/books/[slug]/page.tsx",
+      "apps/web/components/admin/desk.tsx",
+      "apps/web/components/admin/report-row.tsx",
+      "apps/web/components/catalog/report-copy.tsx",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/reports.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "epics/epic-10-admin-and-support/story-10-05-report-a-listing/plan.md",
+      "epics/epic-10-admin-and-support/story-10-05-report-a-listing/spec.md",
+      "epics/epic-10-admin-and-support/story-10-05-report-a-listing/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/audit.ts",
+      "packages/shared/src/errors.ts",
+      "packages/shared/src/index.ts",
+      "packages/shared/src/reports.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/moderation/report-rules.spec.ts",
+      "apps/api/src/moderation/report-writes.spec.ts",
+      "apps/api/test/listing-reports.e2e-spec.ts",
+      "apps/api/test/migrations/listing-reports.e2e-spec.ts",
+      "apps/web/__tests__/admin-desk-reports.test.tsx",
+      "apps/web/__tests__/admin-desk.test.tsx",
+      "apps/web/__tests__/book-page.test.tsx",
+      "apps/web/__tests__/client-messages.test.ts",
+      "apps/web/__tests__/report-copy.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given Aïcha signed in on « Ville cruelle », when she reports Feuillets' copy for « Photos d'un autre exemplaire », then one open report exists and the toast reads « Merci, nous allons regarder. ». When she reports it again, then no second row.",
+      "Given `OTHER` without a note, an 11th report in a day, a draft or removed copy, or a seller's own copy, when reported, then 400, 429, 404 or 409 respectively, and no row.",
+      "Given a signed-out visitor, when they tap « Signaler », then the sign-in modal opens with `next` back to the copy. A direct post answers 401.",
+      "Given 3 open reports on one copy from 3 readers, when the owner opens « À traiter », then he sees one « Signalement » row with « 3 signalements » and the reasons with their counts, and the sentence counts 1 copy.",
+      "Given that row, when the owner taps « Retirer » with a reason, then the copy is `REMOVED` (10-04), the 3 reports are closed `REMOVED`, and the row leaves the queue. When he taps « Ignorer » on another copy, then its reports close `DISMISSED` with one journal line, and the copy stays online.",
+      "Given a reader or a seller, when they call the admin report routes, then 403.",
+      "Given the book page and « À traiter » at 390 px and 1440 px, when rendered, then « Signaler », its drawer (phone) or dialog (desktop) and the row match boards Livre, Livre-mobile and Admin-guichet."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given Aïcha signed in on « Ville cruelle », when she reports Feuillets' copy for « Photos d'un autre exemplaire », then one open report exists and the toast reads « Merci, nous allons regarder. ». When she reports it again, then no second row.",
+        "Given `OTHER` without a note, an 11th report in a day, a draft or removed copy, or a seller's own copy, when reported, then 400, 429, 404 or 409 respectively, and no row.",
+        "Given a signed-out visitor, when they tap « Signaler », then the sign-in modal opens with `next` back to the copy. A direct post answers 401.",
+        "Given 3 open reports on one copy from 3 readers, when the owner opens « À traiter », then he sees one « Signalement » row with « 3 signalements » and the reasons with their counts, and the sentence counts 1 copy.",
+        "Given that row, when the owner taps « Retirer » with a reason, then the copy is `REMOVED` (10-04), the 3 reports are closed `REMOVED`, and the row leaves the queue. When he taps « Ignorer » on another copy, then its reports close `DISMISSED` with one journal line, and the copy stays online.",
+        "Given a reader or a seller, when they call the admin report routes, then 403.",
+        "Given the book page and « À traiter » at 390 px and 1440 px, when rendered, then « Signaler », its drawer (phone) or dialog (desktop) and the row match boards Livre, Livre-mobile and Admin-guichet."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [
+        "Given a reader or a seller, when they call the admin report routes, then 403. → (removed)",
+        "(added) → Given a reader or a seller, when they call the admin report routes, then 403. - Update 2026-12-14 (review round 1, contract of story 10-07): a reader, a seller or a signed-out visitor gets 404 on the admin report routes (they do not exist for them); an admin without the second factor gets 403 `SECOND_FACTOR_REQUIRED`. Nothing is closed in either case."
+      ],
+      "specInDiff": false,
+      "policyChanged": [
+        ".dependency-cruiser.cjs",
+        "apps/api/vitest.config.e2e.ts"
+      ],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "9e8d38cf6d4164af15ab75899d74b2cbb7a11e9f",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 343,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/openapi-client:typecheck: cache hit, replaying logs e9adb8d7862321d7\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs 6183c959bd18d751\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/shared:build: cache hit, replaying logs c78934f0a81227ff\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/openapi-client:build: cache hit, replaying logs b8ef52c5a50315ed\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 09c9cb7bfcfd504f\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/web:typecheck: cache hit, replaying logs 896d06840497f235\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    42ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1145399,
+      "cache": "partial",
+      "cached": 8,
+      "total": 11,
+      "stdoutTail": " of requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 580.426416\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 557.764563\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 574.06832\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\nok 101 - lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\n  ---\n  duration_ms: 549.384972\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\nok 102 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 611.126679\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 103 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 709.630814\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 104 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 531.581829\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 105 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 517.759914\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 106 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 529.073434\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 107 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 429.638387\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 108 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 449.731046\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 109 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 442.269962\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 110 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 898.78488\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 111 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3213.800358\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 112 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 171.535558\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 113 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 130.926062\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 114 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 143.527895\n  type: 'test'\n  ...\n1..114\n# tests 114\n# suites 0\n# pass 114\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 14890.115443\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4694,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  147 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  148 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:638:16]\n@binah/api:lint:  637 | function isbn13(prefix12: string): string {\n@binah/api:lint:  638 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  639 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 38 warnings and 0 errors.\n@binah/api:lint: Finished in 3.6s on 660 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    42ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3563,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-05-report-a-listing\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1649 modules, 6881 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

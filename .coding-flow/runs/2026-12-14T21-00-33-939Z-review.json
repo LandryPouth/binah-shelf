@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T21:00:33.939Z",
+  "story": "epics/epic-10-admin-and-support/story-10-05-report-a-listing",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-14T21:00:29.872Z",
+    "git": {
+      "commit": "2a8be60eb337ee60feb26035801d05cac77a2df4",
+      "shortCommit": "2a8be60",
+      "branch": "story-10-05-report-a-listing",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "7df99a16531192cd141d228cc37546bc048ae2fd"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

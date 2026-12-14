@@ -125,7 +125,34 @@
       "removeFailed": "The cover could not be removed. Try again.",
       "secondFactor": "Open the desk (/admin) to enter your code, then try again."
     },
-    "tableOfContentsAlt": "Table of contents of “{title}”"
+    "tableOfContentsAlt": "Table of contents of “{title}”",
+    "report": {
+      "link": "Report",
+      "linkOf": "Report the copy from {shop}, {condition}, {price}",
+      "title": "Report this copy",
+      "lead": "Tell us what is wrong. The shop will not know who reported it.",
+      "reasonLabel": "What is wrong",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos of another copy",
+        "MISLEADING_CONDITION": "Misleading condition",
+        "PIRATED": "Pirated edition",
+        "OTHER": "Something else"
+      },
+      "note": "A word more (optional)",
+      "noteRequired": "Tell us what is wrong",
+      "placeholder": "What you noticed…",
+      "left": "{count, plural, one {# character left} other {# characters left}}",
+      "send": "Send",
+      "close": "Close",
+      "sent": "Thank you, we will take a look.",
+      "errors": {
+        "REPORT_LIMIT": "You have already sent 10 reports today. Come back tomorrow.",
+        "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
+        "LISTING_NOT_FOUND": "This copy is no longer on sale.",
+        "invalid": "Choose a reason; for “Something else”, add a word (300 characters at most).",
+        "failed": "Sending did not go through. Try again in a moment."
+      }
+    }
   },
   "nav": {
     "main": "Main",
@@ -2272,13 +2299,15 @@
       "morning": "This morning: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "today": "Today: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach.",
-      "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops."
+      "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
+      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers."
     },
     "filters": {
       "label": "Filter the desk",
       "all": "All · {count}",
       "shops": "Bookshops · {count}",
-      "sheets": "Sheets · {count}"
+      "sheets": "Sheets · {count}",
+      "reports": "Reports · {count}"
     },
     "empty": {
       "label": "Desk up to date",
@@ -2293,6 +2322,11 @@
         "label": "No sheet to correct",
         "title": "No sheet has been reported.",
         "description": "Mistakes reported by shops will appear here."
+      },
+      "reports": {
+        "label": "No reports",
+        "title": "No copy has been reported.",
+        "description": "Copies readers report will show here, one per row."
       }
     },
     "wait": {
@@ -2521,6 +2555,39 @@
         "notFound": "This shop cannot be found: the list is read again.",
         "signedOut": "Your session has expired: sign in again.",
         "failed": "The request did not go through. Try again."
+      }
+    },
+    "reports": {
+      "kind": "Report",
+      "count": "{count, plural, one {# report} other {# reports}}",
+      "copyLine": "{shop} · {condition} · {price}",
+      "withdrawn": "withdrawn by the shop",
+      "photoAlt": "Photo {n} of the copy from {shop}",
+      "reasonTimes": "{reason} ×{count}",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos of another copy",
+        "MISLEADING_CONDITION": "Misleading condition",
+        "PIRATED": "Pirated edition",
+        "OTHER": "Other"
+      },
+      "formerReader": "former account",
+      "remove": "Remove",
+      "removeNamed": "Remove the copy of {title} at {shop}",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss the reports on {title} at {shop}",
+      "removeAsk": {
+        "title": "Remove “{title}” from {shop}?",
+        "description": "The copy leaves every public page and the shop reads the reason. The reports are closed."
+      },
+      "reason": "Reason, read by the shop",
+      "reasonShort": "At least {min} characters.",
+      "cancel": "Cancel",
+      "removedToast": "“{title}” removed at {shop}.",
+      "dismissedToast": "Reports dismissed for “{title}” at {shop}.",
+      "errors": {
+        "gone": "These reports were already handled: the list is up to date.",
+        "signedOut": "Your session has expired: sign in again.",
+        "failed": "The action did not go through. Try again."
       }
     }
   },
@@ -2950,7 +3017,9 @@
     "SECOND_FACTOR_ENROLLED": "An authenticator app is already set up on this account.",
     "SECOND_FACTOR_INVALID": "Wrong code: check your phone’s clock.",
     "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
-    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app."
+    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app.",
+    "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
+    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3646,6 +3715,7 @@
       "LISTING_REMOVED": "Copy withdrawn",
       "LISTING_RESTORED": "Copy restored",
       "REPORT_DISMISSED": "Report dismissed",
+      "REPORT_CLOSED_REMOVED": "Reports closed (copy already removed)",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "ORDER_HANDED_OVER": "Parcel handed over",

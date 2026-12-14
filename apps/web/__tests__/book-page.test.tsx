@@ -244,6 +244,15 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     expect(screen.queryByText(/Si celui-ci part|D'autres boutiques l'ont|Cet exemplaire est épuisé|Vendu par/)).toBeNull();
   });
 
+  it("story 10-05 (review round 2): each offer row has its own « Signaler », named by its shop, condition and price", async () => {
+    await renderPage(book);
+    const [first, second, third] = rows();
+    expect(screen.getAllByRole("button", { name: /^Signaler l’exemplaire de / })).toHaveLength(3);
+    expect(within(first!).getByRole("button", { name: /^Signaler l’exemplaire de Feuillets, Bon état, 3.800.F$/ })).toHaveTextContent("Signaler");
+    expect(within(second!).getByRole("button", { name: /^Signaler l’exemplaire de Les Bouquins d’Essos, Très bon état, 4.500.F$/ })).toBeInTheDocument();
+    expect(within(third!).getByRole("button", { name: /^Signaler l’exemplaire de Page 237, Neuf, 7.500.F$/ })).toBeInTheDocument();
+  });
+
   it("« Dernier exemplaire »: quantity 1 and no other offer of that shop on the page", async () => {
     const second = offer(4, "Feuillets", 5200, { quantity: 1, store: FEUILLETS.store });
     const lone = offer(5, "Kiosque", 6000, { quantity: 1 });
