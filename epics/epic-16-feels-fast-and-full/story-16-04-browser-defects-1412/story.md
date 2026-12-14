@@ -68,6 +68,8 @@ pnpm run test
 
 ## Result
 
+- Verify environment: the first `binah-heavy ai-flow verify` (commit `a4d2300c`) ran on the shared `binah2_test`, which carried three migrations from other branches that are not merged yet (up to `20261214150000_admin_second_factor`, 52 against this branch's 49). 16 API tests failed in 3 files (shelf, account deletion hooks), none in this story's code; the two named files pass 16/16 on the private `binah31_test`. The coordinator approved this: the verify was run again on `binah31_test` (`TEST_DATABASE_URL` explicit, through `heavy`), and the stray migrations are being removed from `binah2_test`.
+
 ### Rollback Notes
 
 - Revert; no migration. The two DTO fields are additive (nullable): an older web ignores them.
