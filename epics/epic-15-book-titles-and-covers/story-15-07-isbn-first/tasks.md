@@ -21,7 +21,7 @@
 
 ## Validation
 
-- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story`
 
 ## Acceptance Traceability
 
@@ -45,5 +45,37 @@
 ## Human to-do
 
 - None required to ship (`OPEN_LIBRARY_CONTACT` is already a 15-01 deploy line).
+- Optional cleanup: drop the scratch databases `binah18_test` and `binah18_browser` once the story has landed.
 
 ## Result
+
+**What changed.** ISBN first in the studio: a lookup (catalogue, then a cache by ISBN, then Open Library through the shared reader, 8 s deadline) fills and locks the facts. The server locks them again on the draft publish, create and update (409 `ISBN_OTHER_BOOK`). « Signaler une erreur » and the guichet's « Fiche à corriger » (correct with a journaled reason, or dismiss). Owner's rule of 13/12: the catalogue is written at publish only; a lookup or a draft creates no edition.
+
+**Validation.**
+- `heavy ai-flow verify --story` green on the fourth run (evidence `.coding-flow/runs/2026-12-13T23-45-39-325Z-verify.json`). Coverage: evidence (no lcov emitted).
+- Run 1: `no-reference-moderation` checked `BookEdition`'s exact columns; 15-07's two provenance columns added, as 15-05 did.
+- Run 2: a hard-coded « ISBN » in two guichet components; moved to the messages.
+- Run 3: `shops.e2e-spec` « two drafts at once » (a 03-01 race this story does not touch) failed under load. It passed alone twice and in run 4.
+
+**Browser check (criterion 16).** On a copy of the dev DB, `binah18_browser`, migrated; the dev DB was untouched. Existing accounts with a scratch password set in the copy only. One tab, closed after.
+- **390 px, fr:**
+  - ISBN first, with its hint; « Pas d'ISBN ? » focuses the title.
+  - Catalogue hit: filled, read-only with the lock, « D'après le catalogue Binah ». The only catalogue ISBN in the dev data had a bad check digit; it was fixed in the copy only.
+  - The lock survives a reload (the draft's `isbnLookup`).
+  - Changing it opens « Changer d'ISBN efface la fiche remplie » as a bottom drawer.
+  - Open Library hit 9781544512280: title « Can't Hurt Me » as given, author, publisher, year and pages locked, « D'après Open Library ». Served from a FOUND row seeded in the copy's cache: the live Open Library answers in 30–40 s from this machine, past the 8 s deadline (story 15-08).
+  - A valid unknown ISBN typed by hand, asked live: timed out, so « Recherche impossible pour l'instant » with « Réessayer », everything editable.
+  - A NONE answer (seeded): « Nous ne connaissons pas cet ISBN : remplissez la fiche. ».
+  - Erasing the ISBN unlocks the fields and keeps their values.
+  - « Signaler une erreur »: overlay with checkboxes, « Envoyer » disabled until a fact is checked, 201 and the thank-you toast.
+- **1440 px, en:** « No ISBN? », « From Open Library », « Report a mistake », title not translated.
+- **Admin, 1440 px fr:** « Fiches · 1 », the row (title, ISBN, « Titre », « Signalé par 1 boutique », the note). « Corriger » refuses an empty reason, then saves: 204, facts `ADMIN`, report `CORRECTED`, queue empty.
+- **Admin, 390 px en:** empty guichet, no horizontal overflow.
+- No console errors.
+- Found and fixed: the 15-06 line « Tout reste modifiable » showed next to a lock (now hidden, with a test).
+
+**Remaining risks.**
+- `POST /v1/seller/listings` with `publish:false` (not used by the studio) still creates an edition, as 04-07 does, with the lock applied.
+- The live Open Library is too slow for the 8 s deadline from here (15-08).
+- `shops.e2e-spec` is flaky under load.
+

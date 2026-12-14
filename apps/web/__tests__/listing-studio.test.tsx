@@ -598,6 +598,8 @@ describe("the ISBN first (story 15-07)", () => {
     expect(title()).toHaveAttribute("readonly");
     expect(screen.getByLabelText("Auteur")).toHaveAttribute("readonly");
     expect(screen.getAllByRole("img", { name: "Rempli d'après l'ISBN" }).length).toBeGreaterThanOrEqual(2);
+    // The lock is said by the source line: never « Tout reste modifiable » (15-06's line for a suggestion picked).
+    expect(screen.queryByText(/Tout reste modifiable/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Suivant" }));
     await waitFor(() => expect(server.isbnLookup).toEqual({ status: "CATALOGUE", source: "CATALOGUE" }));
     expect(server.fromEditionId).toBe(VILLE.id);

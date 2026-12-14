@@ -223,11 +223,11 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
           const typed = valuesRef.current.book.title.trim().toLocaleLowerCase();
           const found = (answer.edition?.title ?? answer.facts?.title ?? "").trim().toLocaleLowerCase();
           if (typed && found && typed !== found) return;
+          // The source line says where the facts come from; « Tout reste modifiable » (15-06) would contradict the lock.
+          setFilled(false);
           if (answer.status === "CATALOGUE" && answer.edition) {
-            setFilled(true);
             update({ book: { ...bookOf(answer.edition), rayon: valuesRef.current.book.rayon ?? answer.edition.rayon }, fromEditionId: answer.edition.id, isbnLookup });
           } else if (answer.status === "FOUND" && answer.facts) {
-            setFilled(false);
             update({ book: valuesOfFacts(answer.facts), fromEditionId: null, isbnLookup });
           } else update({ isbnLookup });
         },
