@@ -448,6 +448,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shelf/price-drops/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShelfController_seeDrops"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shelf/{listingId}": {
         parameters: {
             query?: never;
@@ -2359,7 +2375,7 @@ export interface components {
             /** @example /books/le-ventre-de-l-atlantique */
             next: string;
         };
-        ListingCopyDto: {
+        ShelfItemDto: {
             /**
              * Format: uuid
              * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
@@ -2385,10 +2401,15 @@ export interface components {
             inStock: boolean;
             /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
             withdrawn: boolean;
+            /**
+             * @description The price it dropped from (« Prix en baisse », struck through), until the reader has opened their shelf once since (`POST /shelf/price-drops/seen`); null: no drop to show
+             * @example 9000
+             */
+            priceDropFromXaf: number | null;
         };
         ShelfDto: {
             /** @description The reader's kept copies, newest first; a sold-out one stays, `inStock: false`, and so does one of a shop no longer approved (`inStock: false`, `store: null`) */
-            items: components["schemas"]["ListingCopyDto"][];
+            items: components["schemas"]["ShelfItemDto"][];
         };
         NoFieldsDto: Record<string, never>;
         NotificationPhoneDto: {
@@ -2684,6 +2705,33 @@ export interface components {
             status: components["schemas"]["ModeratedShopStatus"];
             /** Format: date-time */
             suspendedAt: string | null;
+        };
+        ListingCopyDto: {
+            /**
+             * Format: uuid
+             * @description The listing: `/books/{slug}?listing={listingId}` opens this copy
+             */
+            listingId: string;
+            book: components["schemas"]["SearchBookDto"];
+            condition: components["schemas"]["BookCondition"];
+            /**
+             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
+            /**
+             * @description Price in whole CFA francs (XAF)
+             * @example 3000
+             */
+            priceXaf: number;
+            /** @description The copy's shop; null: the shop is not approved (pending, refused…), never named, and the copy is not in stock */
+            store: components["schemas"]["StoreSummaryDto"] | null;
+            /** @description At least one copy left at this shop (rule P3), in an approved shop; false: sold out, or its shop is not approved; the copy still opens its page */
+            inStock: boolean;
+            /** @description Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf */
+            withdrawn: boolean;
         };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
@@ -5561,6 +5609,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShelfDto"];
                 };
+            };
+            /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ShelfController_seeDrops: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description The drops shown are seen; the alerts themselves are not changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description VALIDATION_FAILED: a field was sent (the reader comes from the session) */
             400: {

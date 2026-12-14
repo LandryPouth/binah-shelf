@@ -14,7 +14,7 @@ import { eyebrowClass, sectionTitleClass } from "@/components/home/section-head"
 import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { useOverlays } from "@/lib/overlays";
-import { type ShelfError, spineHeight } from "@/lib/shelf";
+import { seeDrops, type ShelfError, spineHeight } from "@/lib/shelf";
 import { forgetSettled, keptState, useShelfSyncVersion, want } from "@/lib/shelf-sync";
 
 /** The spines drawn on the decorative row: more would only be clipped by its width. */
@@ -22,7 +22,7 @@ const SPINES_MAX = 40;
 
 /**
  * « Mon étagère » (boards Favoris, Favoris-mobile; story 06-06): the reader's first name and
- * count, the title and its one sentence (the alerts sentence waits for epic 11), the row of
+ * count, the title and its sentence (the alerts it sends, story 11-06), the row of
  * spines, then the kept copies: a grid on desktop, a list on a phone, each opening its page,
  * a sold-out one dimmed with « Plus en stock », a withdrawn one with « Plus disponible » and no
  * link (story 04-06). The heart on each (« Retirer « titre » de mon
@@ -32,7 +32,8 @@ const SPINES_MAX = 40;
  * title. The list is the server's (`initial`, new after every `router.refresh()`), less the
  * copies the copy's sync (`lib/shelf-sync.ts`) says are off: the same source as the book
  * page's heart, so the order always comes from the server and a refusal puts a copy back where
- * the server has it.
+ * the server has it. A copy whose price dropped shows its old price struck through and « Prix en
+ * baisse » (story 11-06) for this visit: the page tells the API they were seen once shown.
  */
 export function ShelfView({ userId, firstName, items: initial }: { userId: string; firstName: string; items: ShelfCopy[] }) {
   const t = useTranslations("shelf");
@@ -48,6 +49,12 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
   const hearts = useRef(new Map<string, HTMLButtonElement>());
   const heading = useRef<HTMLHeadingElement>(null);
   const empty = useRef<HTMLDivElement>(null);
+
+  // The drops shown on this visit are seen: they are gone at the next one (story 11-06).
+  const hasDrops = initial.some((copy) => copy.priceDropFromXaf !== null);
+  useEffect(() => {
+    if (hasDrops) void seeDrops();
+  }, [hasDrops]);
 
   useEffect(() => {
     const listed = new Set(initial.map((copy) => copy.listingId));
@@ -119,7 +126,7 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
           >
             {items.map((item) => (
               <li key={item.listingId} className="relative">
-                <ListingCard item={item} soldOut={!item.inStock} withdrawn={item.withdrawn} actionSpace />
+                <ListingCard item={item} soldOut={!item.inStock} withdrawn={item.withdrawn} droppedFromXaf={item.priceDropFromXaf} actionSpace />
                 <HeartButton
                   ref={(button) => {
                     if (button) hearts.current.set(item.listingId, button);

@@ -52,6 +52,7 @@ const copy = (n: number, inStock = true): ShelfCopy => ({
   priceXaf: 1000 * n,
   inStock,
   withdrawn: false,
+  priceDropFromXaf: null,
 });
 
 /** The address a `fetch` was called with, whatever form it took. */
@@ -341,12 +342,15 @@ describe("setKept", () => {
 });
 
 describe("/shelf (boards Favoris, Favoris-mobile)", () => {
-  it("kept copies, sold-out dimmed, no alerts sentence", () => {
+  it("kept copies, sold-out dimmed, the alerts sentence (story 11-06)", () => {
     const { container, onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), copy(2, false), copy(3)]} />);
     expect(screen.getByText("Aïcha · 3 livres gardés")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Mon étagère" })).toBeInTheDocument();
-    expect(screen.getByText("Les livres que vous gardez de côté.")).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/prix baisse|revient en stock/);
+    // The board's sentence, now that the shelf sends its alerts (story 11-06; 06-06 left it out).
+    expect(screen.getByText("Les livres que vous gardez de côté. On vous prévient quand un prix baisse ou qu’un livre revient en stock.")).toBeInTheDocument();
+    // No drop: no badge, and nothing to mark seen.
+    expect(container.querySelector("[data-slot=dropped-from]")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(container.textContent).not.toMatch(/Mes demandes|Libraires suivis/);
     expect(screen.getByRole("heading", { level: 2, name: "Livres · 3" })).toBeInTheDocument();
 
@@ -371,6 +375,32 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(hearts[0]).not.toHaveAttribute("aria-pressed");
     // Every card's condition read from the messages the browser has.
     expect(links[0]).toHaveTextContent("Bon état");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("dropped price", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const dropped = { ...copy(8), priceXaf: 7500, priceDropFromXaf: 9000 };
+    // A drop on a copy since sold out is not shown (the API sends it only in stock; the card checks too).
+    const soldOut = { ...copy(2, false), priceDropFromXaf: 9000 };
+    const { onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[dropped, soldOut, copy(3)]} />);
+    const [card, out, plain] = within(screen.getByRole("list", { name: "Mon étagère" })).getAllByRole("link");
+    // The old price struck through, said « au lieu de 9 000 F », and « Prix en baisse »: over the
+    // picture on a tile (« · −1 500 F »), a badge on a phone's row.
+    const struck = card!.querySelectorAll("[data-slot=dropped-from]");
+    expect(struck).toHaveLength(2);
+    for (const s of struck) {
+      expect(s.tagName).toBe("S");
+      expect(s.textContent?.replace(/\s/gu, " ")).toBe("au lieu de 9 000 F");
+    }
+    expect(card!.querySelector("[data-slot=price-drop-tag]")?.textContent?.replace(/\s/gu, " ")).toBe("Prix en baisse · −1 500 F");
+    expect(card!.querySelector("[data-slot=price-drop-chip]")).toHaveTextContent("Prix en baisse");
+    expect(out!.querySelector("[data-slot=dropped-from]")).toBeNull();
+    expect(out).toHaveTextContent("Plus en stock");
+    expect(plain!.querySelector("[data-slot=price-drop-tag]")).toBeNull();
+    // Shown once: the page tells the API they were seen, so they are gone at the next visit.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/v1/shelf/price-drops/seen", expect.objectContaining({ method: "POST" })));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
   });
 

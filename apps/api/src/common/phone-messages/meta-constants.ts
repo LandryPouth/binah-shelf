@@ -22,4 +22,8 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
   request_answered: 'WHATSAPP_TEMPLATE_REQUEST_ANSWERED',
   /** Story 11-04: « Votre livre « {title} » est en vente chez {shop} : {price} ». */
   request_found: 'WHATSAPP_TEMPLATE_REQUEST_FOUND',
+  /** Story 11-06: « Prix en baisse sur votre étagère : {title} passe à {price}. Livres en baisse : {count}. » */
+  shelf_price_drop: 'WHATSAPP_TEMPLATE_SHELF_PRICE_DROP',
+  /** Story 11-06: « {title} est de retour en stock chez {shop} : {price}. » */
+  shelf_back_in_stock: 'WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK',
 } as const;

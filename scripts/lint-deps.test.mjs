@@ -52,6 +52,18 @@ for (const [file, what, rule] of [
 }
 
 for (const [file, what, rule] of [
+  ['apps/api/src/shelf/imports-listings.ts', 'shelf imports listings internals', /shelf-boundaries/],
+  ['apps/api/src/shelf/imports-inventory.ts', 'shelf imports inventory internals', /shelf-boundaries/],
+  ['apps/api/src/requests/imports-shelf-internals.ts', 'a module imports the internals of shelf', /shelf-public-only/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-06), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
+for (const [file, what, rule] of [
   ['apps/api/src/meta-webhook/imports-a-domain.ts', 'meta-webhook imports a domain module', /meta-webhook-boundaries/],
   ['apps/api/src/notifications/imports-meta-webhook-internals.ts', 'a domain imports the internals of meta-webhook', /meta-webhook-public-only/],
 ]) {

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, type PipeTransform, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, type PipeTransform, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -40,6 +40,15 @@ export class ShelfController {
   @ApiOkResponse({ type: ShelfDto })
   async list(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto): Promise<ShelfDto> {
     return { items: await this.shelf.list(user.id) };
+  }
+
+  /** The reader opened their shelf (story 11-06): the « Prix en baisse » badges they saw are gone. */
+  @Post('price-drops/seen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBody({ type: NoFieldsDto, required: false })
+  @ApiNoContentResponse({ description: 'The drops shown are seen; the alerts themselves are not changed' })
+  async seeDrops(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto, @Body() _body: NoFieldsDto): Promise<void> {
+    await this.shelf.seeDrops(user.id);
   }
 
   @Put(':listingId')

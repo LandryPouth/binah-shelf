@@ -67,3 +67,15 @@ export function firstName(name: string): string {
 export function spineHeight(index: number): number {
   return (170 + ((index * 37) % 70)) / 250;
 }
+
+/**
+ * The reader has seen their shelf (story 11-06): the « Prix en baisse » badges shown go at the next
+ * visit (`POST /v1/shelf/price-drops/seen`). Best effort: a failure leaves them for next time.
+ */
+export async function seeDrops(send: typeof fetch = fetch): Promise<void> {
+  try {
+    await fetchWithSession("/api/v1/shelf/price-drops/seen", { method: "POST", credentials: "same-origin" }, send);
+  } catch {
+    // The badges stay until a later visit says they were seen.
+  }
+}

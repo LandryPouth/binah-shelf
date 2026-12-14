@@ -578,7 +578,10 @@
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
       "from": "from",
-      "coverAlt": "Cover of “{title}”"
+      "coverAlt": "Cover of “{title}”",
+      "priceDrop": "Price drop",
+      "priceDropBy": "Price drop · −{amount}",
+      "was": "instead of"
     },
     "title": "Results for <q>“{query}”</q>",
     "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
@@ -929,7 +932,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
     "title": "My shelf",
-    "lead": "The books you are keeping aside.",
+    "lead": "The books you are keeping aside. We let you know when a price drops or a book is back in stock.",
     "books": "Books · {count}",
     "keep": "Keep on my shelf",
     "removeNamed": "Remove “{title}” from my shelf",

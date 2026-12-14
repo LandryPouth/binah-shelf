@@ -6,4 +6,9 @@ describe('PREFERENCE_KIND_OF', () => {
     expect(PREFERENCE_KIND_OF.REQUEST_FOUND).toBe('REQUEST_ANSWERED');
     expect(PREFERENCE_KIND_OF.REQUEST_ANSWERED).toBe('REQUEST_ANSWERED');
   });
+
+  it('the shelf alerts follow their own switches (story 11-06)', () => {
+    expect(PREFERENCE_KIND_OF.SHELF_PRICE_DROP).toBe('SHELF_PRICE_DROP');
+    expect(PREFERENCE_KIND_OF.SHELF_BACK_IN_STOCK).toBe('SHELF_BACK_IN_STOCK');
+  });
 });

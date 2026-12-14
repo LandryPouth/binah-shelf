@@ -567,14 +567,27 @@ model PhoneVerification {
 /// the book. Read and written only by the `shelf` module, always keyed on the session's
 /// user. At most 500 per reader (`SHELF_MAX`, checked under a per-reader lock).
 model ShelfItem {
-  userId    String   @db.Uuid
-  listingId String   @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  userId                String    @db.Uuid
+  listingId             String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing               Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt             DateTime  @default(now())
+  /// Story 11-06: the price when kept, then the last price announced; it never climbs with a rise.
+  seenPriceXaf          Int
+  /// Story 11-06: whether the copy was in stock when last looked at (rule P3, approved shop).
+  seenInStock           Boolean
+  /// The last « Prix en baisse » message for this copy (at most one per reader per 7 days).
+  priceDropNotifiedAt   DateTime?
+  /// The last « De retour en stock » message for this copy.
+  backInStockNotifiedAt DateTime?
+  /// The price before the last announced drop: struck through on /shelf until the reader has seen it.
+  droppedFromXaf        Int?
+  /// When the reader saw the last drop on /shelf: the badge is gone, the baseline is not touched.
+  priceDropSeenAt       DateTime?
 
   @@id([userId, listingId])
   @@index([listingId])
+  @@index([userId, priceDropNotifiedAt])
 }
 
 /// One status event received on the WhatsApp webhook (story 03-06): the replay guard. The same
@@ -1220,6 +1233,10 @@ enum NotificationKind {
   REQUEST_ANSWERED
   /// A request of the reader's, or one they support, is FOUND (story 11-04).
   REQUEST_FOUND
+  /// Copies of the reader's shelf got cheaper (story 11-06): one message for them all, once a week at most.
+  SHELF_PRICE_DROP
+  /// A copy of the reader's shelf is back in stock (story 11-06): one message each time.
+  SHELF_BACK_IN_STOCK
 }
 
 enum NotificationChannel {

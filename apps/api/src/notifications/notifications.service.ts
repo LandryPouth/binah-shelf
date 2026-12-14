@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> = {
   REQUEST_ANSWERED: 'request_answered',
   REQUEST_FOUND: 'request_found',
+  SHELF_PRICE_DROP: 'shelf_price_drop',
+  SHELF_BACK_IN_STOCK: 'shelf_back_in_stock',
 };
 
 /**
@@ -21,6 +23,8 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
 export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind>> = {
   REQUEST_ANSWERED: 'REQUEST_ANSWERED',
   REQUEST_FOUND: 'REQUEST_ANSWERED',
+  SHELF_PRICE_DROP: 'SHELF_PRICE_DROP',
+  SHELF_BACK_IN_STOCK: 'SHELF_BACK_IN_STOCK',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

@@ -5,7 +5,7 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SHELF_MAX } from './shelf.dto.js';
+import { SHELF_MAX, type ShelfDropDto, type ShelfItemDto } from './shelf.dto.js';
 
 /** The first key of the shelf's advisory locks (two-key form): its own space, never another lock's. */
 const SHELF_LOCK_CLASS = 606;
@@ -14,8 +14,17 @@ const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FO
 /** The account was deleted while the keep was on its way: the same answer as a session gone. */
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 
+/**
+ * The price a kept copy dropped from (story 11-06), while its reader has not seen the drop on their
+ * shelf and it still holds: the copy is in stock under that price. Null otherwise.
+ */
+function dropFrom(copy: ListingCopyDto, row: { droppedFromXaf: number | null; priceDropSeenAt: Date | null } | undefined): number | null {
+  if (!row || row.droppedFromXaf === null || row.priceDropSeenAt !== null) return null;
+  return copy.inStock && !copy.withdrawn && copy.priceXaf < row.droppedFromXaf ? row.droppedFromXaf : null;
+}
+
 /** The reader's own lock (two-key form): the keep's count and insert, and the account deletion's removal. */
-const lockReader = (tx: Prisma.TransactionClient, userId: string) =>
+export const lockReader = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(${SHELF_LOCK_CLASS}::int, hashtext(${userId}))`;
 
 /**
@@ -30,14 +39,49 @@ export class ShelfService {
     private readonly catalog: CatalogCopiesService,
   ) {}
 
-  /** The reader's kept copies, newest first (a copy deleted by its shop is gone with its row). */
-  async list(userId: string): Promise<ListingCopyDto[]> {
+  /**
+   * The reader's kept copies, newest first (a copy deleted by its shop is gone with its row), each
+   * with the price it dropped from when the reader has not seen that drop yet (story 11-06).
+   */
+  async list(userId: string): Promise<ShelfItemDto[]> {
     const rows = await this.prisma.shelfItem.findMany({
       where: { userId },
       orderBy: [{ createdAt: 'desc' }, { listingId: 'asc' }],
-      select: { listingId: true },
+      select: { listingId: true, droppedFromXaf: true, priceDropSeenAt: true },
     });
-    return this.catalog.copies(rows.map((row) => row.listingId));
+    const byId = new Map(rows.map((row) => [row.listingId, row]));
+    const copies = await this.catalog.copies(rows.map((row) => row.listingId));
+    // The copies are this call's own: each takes its drop in place.
+    return copies.map((copy) => Object.assign(copy, { priceDropFromXaf: dropFrom(copy, byId.get(copy.listingId)) }));
+  }
+
+  /**
+   * The reader opened their shelf (story 11-06): the « Prix en baisse » badges they saw are gone.
+   * Only the badge: the baselines of the alerts are not touched.
+   */
+  async seeDrops(userId: string, now = new Date()): Promise<void> {
+    await this.prisma.shelfItem.updateMany({ where: { userId, droppedFromXaf: { not: null }, priceDropSeenAt: null }, data: { priceDropSeenAt: now } });
+  }
+
+  /**
+   * For the connected home (story 11-07, through `shelf/public`): how many copies the reader keeps,
+   * and the drops they have not seen on their shelf yet, the latest first.
+   */
+  async summary(userId: string): Promise<{ count: number; drops: ShelfDropDto[] }> {
+    const [count, unseen] = await Promise.all([
+      this.prisma.shelfItem.count({ where: { userId } }),
+      this.prisma.shelfItem.findMany({
+        where: { userId, droppedFromXaf: { not: null }, priceDropSeenAt: null },
+        orderBy: [{ priceDropNotifiedAt: 'desc' }, { listingId: 'asc' }],
+        select: { listingId: true, droppedFromXaf: true, priceDropSeenAt: true },
+      }),
+    ]);
+    const byId = new Map(unseen.map((row) => [row.listingId, row]));
+    const drops = (await this.catalog.copies(unseen.map((row) => row.listingId))).flatMap((copy) => {
+      const fromXaf = dropFrom(copy, byId.get(copy.listingId));
+      return fromXaf === null ? [] : [{ listingId: copy.listingId, title: copy.book.title, fromXaf, priceXaf: copy.priceXaf }];
+    });
+    return { count, drops };
   }
 
   /**
@@ -50,8 +94,10 @@ export class ShelfService {
    * reader may reach (unknown, deleted, or of a shop not approved) is `LISTING_NOT_FOUND`.
    */
   async keep(userId: string, listingId: string): Promise<'created' | 'kept'> {
-    // A copy of a shop not approved is 404 like an unknown one, kept already or not (story 03-01).
-    if (!(await this.catalog.isReachable(listingId))) throw listingNotFound();
+    // A copy of a shop not approved is 404 like an unknown one, kept already or not (story 03-01);
+    // so is one its seller withdrew (`CatalogCopiesService.isReachable`'s rule).
+    const [copy] = await this.catalog.copies([listingId]);
+    if (!copy || copy.store === null || copy.withdrawn) throw listingNotFound();
     try {
       return await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();
@@ -64,7 +110,8 @@ export class ShelfService {
             'SHELF_FULL',
             `Votre étagère est pleine : ${SHELF_MAX} livres au plus. Retirez-en un pour garder celui-ci.`,
           );
-        await tx.shelfItem.create({ data: { userId, listingId } });
+        // The alerts' baselines (story 11-06): its price and stock as the reader kept it.
+        await tx.shelfItem.create({ data: { userId, listingId, seenPriceXaf: copy.priceXaf, seenInStock: copy.inStock } });
         return 'created';
       });
     } catch (error) {

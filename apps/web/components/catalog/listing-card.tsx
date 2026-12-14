@@ -1,5 +1,6 @@
 import type { BookCondition, SearchItem } from "@binah/openapi-client";
 
+import { Badge } from "@binah/ui/components/badge";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
@@ -51,6 +52,10 @@ type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null 
  * shop is no longer approved (story 03-01) comes with no shop: the card then names none.
  * `withdrawn` (story 04-06, decided by the human on 02/12/2026): its shop withdrew it; dimmed the
  * same way with « Plus disponible », and no link: there is no page to buy it from.
+ * `droppedFromXaf` (a kept copy whose price dropped, story 11-06): its old price struck through
+ * beside the new one, and « Prix en baisse » (over the picture on a tile, as on board Favoris,
+ * « Prix en baisse · −1 000 F »; a badge in place of the condition on a phone's row). Ignored
+ * on a copy sold out or withdrawn, or when the price is no longer below it.
  */
 export function ListingCard({
   item,
@@ -58,12 +63,14 @@ export function ListingCard({
   soldOut: outOfStock = false,
   withdrawn = false,
   actionSpace = false,
+  droppedFromXaf = null,
 }: {
   item: CardItem;
   layout?: keyof typeof LAYOUT;
   soldOut?: boolean;
   withdrawn?: boolean;
   actionSpace?: boolean;
+  droppedFromXaf?: number | null;
 }) {
   const format = useFormat();
   const soldOut = outOfStock || withdrawn;
@@ -75,6 +82,15 @@ export function ListingCard({
   // The edition's cover a seller kept (story 15-01, review P2-4) shows the book, not this copy: never « Photo de l’exemplaire ».
   const copyPhoto = photo !== undefined && !item.photoIsCover;
   const outLabel = withdrawn ? tCard("unavailable") : tCard("soldOut");
+  const droppedFrom = !soldOut && droppedFromXaf !== null && droppedFromXaf > item.priceXaf ? droppedFromXaf : null;
+  /** The old price struck through, said as « au lieu de 9 000 F » (a strike is not read aloud). */
+  const struck =
+    droppedFrom === null ? null : (
+      <s data-slot="dropped-from" className="font-mono text-xs whitespace-nowrap text-muted">
+        <span className="sr-only">{tCard("was")} </span>
+        {format.price(droppedFrom)}
+      </s>
+    );
   const body = (
     <>
       <div className="relative">
@@ -90,6 +106,13 @@ export function ListingCard({
             className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-paper glass-dark ${l.tileOnly}`}
           >
             {outLabel}
+          </span>
+        ) : droppedFrom !== null ? (
+          <span
+            data-slot="price-drop-tag"
+            className={`absolute inset-x-2 bottom-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink glass-panel ${l.tileOnly}`}
+          >
+            {tCard("priceDropBy", { amount: format.price(droppedFrom - item.priceXaf) })}
           </span>
         ) : copyPhoto ? (
           <span
@@ -114,6 +137,10 @@ export function ListingCard({
             <span data-slot="sold-out-chip" className="rounded-full bg-ink px-2.5 py-0.5 text-xs text-paper">
               {outLabel}
             </span>
+          ) : droppedFrom !== null ? (
+            <Badge data-slot="price-drop-chip" variant="outline" className="h-auto rounded-full px-2.5 py-0.5 text-ink">
+              {tCard("priceDrop")}
+            </Badge>
           ) : (
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
           )}
@@ -125,6 +152,7 @@ export function ListingCard({
         </p>
         <p className={`mt-1.5 items-baseline gap-2 ${l.tileFlex}`}>
           <span className={cn("shrink-0 font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink")}>{format.price(item.priceXaf)}</span>
+          {struck}
           {item.condition === "NEW" && !soldOut ? (
             <span data-slot="new-tag" className={`rounded-full px-2 py-px text-xs ${conditionTone(item.condition)}`}>
               {condition}
@@ -132,7 +160,14 @@ export function ListingCard({
           ) : null}
         </p>
       </div>
-      <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{format.price(item.priceXaf)}</span>
+      {struck === null ? (
+        <span className={cn("font-mono text-sm whitespace-nowrap", soldOut ? "text-muted" : "text-ink", l.rowOnly)}>{format.price(item.priceXaf)}</span>
+      ) : (
+        <span className={cn("flex flex-col items-end gap-0.5", l.rowOnly)}>
+          <span className="font-mono text-sm whitespace-nowrap text-ink">{format.price(item.priceXaf)}</span>
+          {struck}
+        </span>
+      )}
     </>
   );
   const className = cn("group grid rounded-sm", l.link, actionSpace && "pr-12 desktop:pr-0");
