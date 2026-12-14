@@ -1,10 +1,16 @@
-import { type Candidate, pickWeek, rankPicks, rankSimilar, type Signals, TASTES } from './picks.rules.js';
+import { type Candidate, pickWeek, rankPicks, rankSimilar, type Signals, TASTES, weekStartAt } from './picks.rules.js';
 
 const NOW = new Date('2026-11-27T10:00:00Z'); // Friday 27/11 in Douala
 const READER = '11111111-1111-4111-8111-111111111111';
 
+/** Monday 23/11 00:00 in Douala: the week of NOW began then. */
+const WEEK_START = new Date('2026-11-22T23:00:00Z');
+
+/** A book in stock; unless told, its stock settled with its newest copy when that was before the week. */
 function book(id: string, over: Partial<Candidate> = {}): Candidate {
-  return { bookId: id, rayon: 'ROMANS', language: 'fr', authorKey: `author ${id}`, hasUsed: false, newestAt: new Date('2026-11-20T10:00:00Z'), ...over };
+  const newestAt = over.newestAt ?? new Date('2026-11-20T10:00:00Z');
+  const settledAt = newestAt.getTime() < WEEK_START.getTime() ? newestAt : null;
+  return { bookId: id, rayon: 'ROMANS', language: 'fr', authorKey: `author ${id}`, hasUsed: false, newestAt, settledAt, ...over };
 }
 
 const noSignal: Signals = { tastes: [], rayons: [], authorKeys: [] };
@@ -15,6 +21,12 @@ describe('pickWeek (the week the picks hold for, Monday in Douala)', () => {
     expect(pickWeek(NOW)).toBe('2026-11-23');
     expect(pickWeek(new Date('2026-11-29T22:59:59Z'))).toBe('2026-11-23'); // Sunday 23:59 Douala
     expect(pickWeek(new Date('2026-11-29T23:00:00Z'))).toBe('2026-11-30'); // Monday 00:00 Douala
+  });
+
+  it('weekStartAt is that Monday at 00:00 in Douala', () => {
+    expect(weekStartAt(NOW)).toEqual(WEEK_START);
+    expect(weekStartAt(new Date('2026-11-22T23:00:00Z'))).toEqual(WEEK_START);
+    expect(weekStartAt(new Date('2026-11-22T22:59:59Z'))).toEqual(new Date('2026-11-15T23:00:00Z'));
   });
 
   it('turns at midnight in Douala, not in UTC', () => {
@@ -38,7 +50,7 @@ describe('rankPicks (« Pour vous, cette semaine »)', () => {
     expect(rankPicks([book('a'), book('b')], noSignal, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 })).toEqual([]);
   });
 
-  it('orders by the number of signals matched, then the most recent arrival week', () => {
+  it('books settled before the week first, by signals matched then settled week; this week’s arrivals only after them', () => {
     const signals: Signals = { tastes: ['ROMANS', 'USED'], rayons: [], authorKeys: ['mabanckou'] };
     const picks = rankPicks(
       [
@@ -50,17 +62,29 @@ describe('rankPicks (« Pour vous, cette semaine »)', () => {
       signals,
       { excluded: new Set(), readerId: READER, now: NOW, limit: 4 },
     );
-    expect(picks.map((p) => p.bookId)).toEqual(['three', 'two-new', 'two-old', 'one']);
+    expect(picks.map((p) => p.bookId)).toEqual(['three', 'two-old', 'two-new', 'one']);
     expect(picks.map((p) => p.matched)).toEqual([3, 2, 2, 1]);
   });
 
-  it('match is the share of the reader’s signals the book meets, never above 100', () => {
+  it('match averages the kinds of signal the reader has (tastes each, rayon, author), never above 100', () => {
     const signals: Signals = { tastes: ['ROMANS', 'ENGLISH'], rayons: ['ROMANS'], authorKeys: ['adichie'] };
     const [pick] = rankPicks([book('x', { language: 'en', authorKey: 'adichie' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
-    // ROMANS (taste), ENGLISH, ROMANS (shelf rayon), adichie: 4 of 4.
+    // Tastes 2 of 2, the shelf rayon, the author: 100 %.
     expect(pick).toMatchObject({ matched: 4, considered: 4, matchPercent: 100 });
     const [half] = rankPicks([book('y', { language: 'fr', authorKey: 'other' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
+    // Tastes 1 of 2, the rayon, not the author: (½ + 1 + 0) ÷ 3.
     expect(half).toMatchObject({ matched: 2, considered: 4, matchPercent: 50 });
+  });
+
+  it('a full shelf does not dilute the match (review 11-07 round 1, Aïcha of the spec)', () => {
+    // ROMANS and USED, a shelf of romans by 10 authors: a used roman by another author.
+    const authors = Array.from({ length: 10 }, (_, i) => `auteur ${i}`);
+    const signals: Signals = { tastes: ['ROMANS', 'USED'], rayons: ['ROMANS'], authorKeys: authors };
+    const [pick] = rankPicks([book('used-roman', { hasUsed: true })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
+    // Signals counted one by one would say 3 of 13 (23 %); by kind it is tastes, rayon, no author.
+    expect(pick!.matchPercent).toBe(67);
+    const [byAuthor] = rankPicks([book('known', { hasUsed: true, authorKey: 'auteur 3' })], signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 });
+    expect(byAuthor!.matchPercent).toBe(100);
   });
 
   it('is stable within the week: the same candidates give the same picks every day of it', () => {
@@ -76,17 +100,25 @@ describe('rankPicks (« Pour vous, cette semaine »)', () => {
     expect([otherWeek, otherReader].some((list) => list.join() !== monday.join())).toBe(true);
   });
 
-  it('a copy arriving during the week does not reorder the week’s picks among equals', () => {
+  it('arrivals during the week never reorder the week’s picks (review 11-07 round 1, P1)', () => {
     const signals: Signals = { tastes: ['ROMANS'], rayons: [], authorKeys: [] };
-    const base = Array.from({ length: 12 }, (_, i) => book(`c${i}`, { newestAt: new Date('2026-11-24T10:00:00Z') }));
-    const before = rankPicks(base, signals, { excluded: new Set(), readerId: READER, now: NOW, limit: 4 }).map((p) => p.bookId);
-    // A new copy of c3 on Friday: its newest copy moves within this week, its place does not.
-    const after = rankPicks(
-      base.map((b) => (b.bookId === 'c3' ? { ...b, newestAt: new Date('2026-11-27T09:00:00Z') } : b)),
-      signals,
-      { excluded: new Set(), readerId: READER, now: NOW, limit: 4 },
-    ).map((p) => p.bookId);
+    // Six romans settled over past weeks; Tuesday's picks.
+    const settled = Array.from({ length: 6 }, (_, i) => book(`s${i}`, { newestAt: new Date(Date.parse('2026-11-10T10:00:00Z') + i * 86_400_000) }));
+    const tuesday = new Date('2026-11-24T10:00:00Z');
+    const before = rankPicks(settled, signals, { excluded: new Set(), readerId: READER, now: tuesday, limit: 4 }).map((p) => p.bookId);
+    expect(before).toHaveLength(4);
+    const unpicked = settled.find((b) => !before.includes(b.bookId))!;
+    // Wednesday: a new matching roman (even one matching more), and a new copy of an unpicked book.
+    const wednesday = [
+      ...settled.map((b) => (b.bookId === unpicked.bookId ? { ...b, newestAt: new Date('2026-11-25T09:00:00Z'), hasUsed: true } : b)),
+      book('new-roman', { newestAt: new Date('2026-11-25T08:00:00Z'), authorKey: 'mabanckou' }),
+    ];
+    const after = rankPicks(wednesday, signals, { excluded: new Set(), readerId: READER, now: new Date('2026-11-25T10:00:00Z'), limit: 4 }).map((p) => p.bookId);
     expect(after).toEqual(before);
+    // The new roman still fills a place left: a pick sold out (no longer a candidate) is replaced by it.
+    const soldOut = wednesday.filter((b) => b.bookId !== before[0]);
+    const refilled = rankPicks(soldOut, signals, { excluded: new Set(), readerId: READER, now: new Date('2026-11-25T10:00:00Z'), limit: 6 }).map((p) => p.bookId);
+    expect(refilled.at(-1)).toBe('new-roman');
   });
 
   it('tastes change the picks at once', () => {

@@ -50,6 +50,8 @@ export type PickPool = {
   used: boolean;
   excludedBookIds: readonly string[];
   limit: number;
+  /** When the picks' week began: copies published since then do not move a book in the pool. */
+  weekStart: Date;
 };
 
 /** A book in stock as the rules rank it (`home/picks.rules.ts`'s `Candidate`). */
@@ -60,11 +62,16 @@ export type PickCandidateRow = {
   authorKey: string;
   hasUsed: boolean;
   newestAt: Date;
+  settledAt: Date | null;
 };
 
 /**
- * The books in stock meeting at least one part of `pool`, the newest copy first, at most
- * `pool.limit`: each once, with whether a used copy of it is in stock. Nothing to look for: none.
+ * The books in stock meeting at least one part of `pool`, at most `pool.limit`, each once, with
+ * whether a used copy of it is in stock. `settledAt` is its newest copy in stock published before
+ * `pool.weekStart` (null when all arrived since), and `hasUsed` reads those copies when there are
+ * some: what the week's picks rank on does not move during the week. The pool takes the books
+ * settled before the week first (the most recently settled first), then this week's arrivals, so
+ * new stock never pushes a settled book out of it (review 11-07 round 1). Nothing to look for: none.
  */
 export async function pickCandidates(db: Db, pool: PickPool): Promise<PickCandidateRow[]> {
   const meets: Prisma.Sql[] = [];
@@ -78,13 +85,15 @@ export async function pickCandidates(db: Db, pool: PickPool): Promise<PickCandid
   return db.$queryRaw<PickCandidateRow[]>(Prisma.sql`
     WITH stock AS (${inStockCopyDetails()})
     SELECT b."id" AS "bookId", b."rayon"::text AS "rayon", b."language", COALESCE(b."searchAuthor", '') AS "authorKey",
-           bool_or(c."condition" <> 'NEW') AS "hasUsed", max(c."createdAt") AS "newestAt"
+           COALESCE(bool_or(c."condition" <> 'NEW') FILTER (WHERE c."createdAt" < ${pool.weekStart}), bool_or(c."condition" <> 'NEW')) AS "hasUsed",
+           max(c."createdAt") AS "newestAt",
+           max(c."createdAt") FILTER (WHERE c."createdAt" < ${pool.weekStart}) AS "settledAt"
     FROM stock c
     JOIN "Book" b ON b."id" = c."bookId"
     WHERE NOT (b."id" = ANY(${[...pool.excludedBookIds]}::uuid[]))
     GROUP BY b."id"
     HAVING ${Prisma.join(meets, ' OR ')}
-    ORDER BY max(c."createdAt") DESC, b."id" DESC
+    ORDER BY max(c."createdAt") FILTER (WHERE c."createdAt" < ${pool.weekStart}) DESC NULLS LAST, b."id" DESC
     LIMIT ${pool.limit}`);
 }
 

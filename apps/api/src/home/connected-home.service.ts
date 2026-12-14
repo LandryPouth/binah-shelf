@@ -17,7 +17,7 @@ import { lastRequestCity, latestFoundRequest } from '../requests/public/index.js
 import { ShelfService } from '../shelf/public/index.js';
 import { cityShops } from '../shops/public/index.js';
 import type { ConnectedHomeDto, HomeCityTileDto, HomeFoundRequestTileDto, HomePlaceDto, HomeShelfTileDto, HomeShopDto, HomeSimilarDto } from './connected-home.dto.js';
-import { type Anchor, PICKS_MAX, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES } from './picks.rules.js';
+import { type Anchor, PICKS_MAX, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES, weekStartAt } from './picks.rules.js';
 import { ReaderSignals, viewDay } from './reader-signals.service.js';
 
 /**
@@ -44,6 +44,10 @@ type Tx = Prisma.TransactionClient;
 
 /** The facts of a copy the reader keeps or bought, and when. */
 type OwnCopy = HomeCopyFact & { at: Date };
+/** A book the reader kept, bought or opened, and when. */
+type Dated = HomeBookFact & { at: Date };
+/** A book the reader opened, and the latest time. */
+type Viewed = { bookId: string; viewedAt: Date };
 
 /**
  * The connected home (story 11-07): what concerns the signed-in reader, read through the other
@@ -63,15 +67,18 @@ export class ConnectedHomeService {
 
   async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date()): Promise<ConnectedHomeDto> {
     const userId = user.id;
-    const [tastes, kept, bought, viewed] = await Promise.all([
+    const weekStart = weekStartAt(now);
+    const viewsSince = new Date(weekStart.getTime() - VIEW_SIGNAL_DAYS * DAY_MS);
+    const [tastes, kept, bought, settledViews, weekViews] = await Promise.all([
       this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[]),
       this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), []),
       this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), []),
-      this.block('views', (tx) => this.signals.recentViews(tx, userId, new Date(now.getTime() - VIEW_SIGNAL_DAYS * DAY_MS), VIEW_SIGNALS), [] as string[]),
+      this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, weekStart, VIEW_SIGNALS), [] as Viewed[]),
+      this.block('views this week', (tx) => this.signals.recentViews(tx, userId, weekStart, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[]),
     ]);
     const [copyFacts, viewFacts] = await Promise.all([
       this.block('copy books', (tx) => booksOfCopies(tx, [...kept.map((c) => c.listingId), ...bought.map((c) => c.listingId)]), []),
-      this.block('viewed books', (tx) => bookFactsOf(tx, viewed), []),
+      this.block('viewed books', (tx) => bookFactsOf(tx, [...new Set([...settledViews, ...weekViews].map((view) => view.bookId))]), []),
     ]);
     const factOf = new Map(copyFacts.map((fact) => [fact.listingId, fact]));
     const withFact = (listingId: string, at: Date): OwnCopy[] => {
@@ -82,8 +89,19 @@ export class ConnectedHomeService {
     const boughtBooks = bought.flatMap((copy) => withFact(copy.listingId, copy.paidAt));
     const ownCopies = [...keptCopies, ...boughtBooks].sort((a, b) => b.at.getTime() - a.at.getTime());
     const excluded = new Set(ownCopies.map((copy) => copy.bookId));
-    const signals = readerSignals(tastes, ownCopies, viewFacts.sort((a, b) => viewed.indexOf(a.bookId) - viewed.indexOf(b.bookId)));
-    const hasSignals = signals.tastes.length + signals.rayons.length + signals.authorKeys.length > 0;
+    const viewFactOf = new Map(viewFacts.map((fact) => [fact.bookId, fact]));
+    const opened = (views: Viewed[]): Dated[] => views.flatMap((view) => {
+      const fact = viewFactOf.get(view.bookId);
+      return fact ? [{ ...fact, at: view.viewedAt }] : [];
+    });
+    // The week's picks rank on what the reader had kept, bought and opened before the week began
+    // (criterion 2: the same list all week); the tastes are read live (« Mettre à jour » changes the
+    // picks at once). A reader with nothing before this week (a new account) is ranked on today's
+    // signals instead, until next Monday: better than no picks.
+    const settledSignals = readerSignals(tastes, ownCopies.filter((copy) => copy.at < weekStart), opened(settledViews));
+    const liveSignals = readerSignals(tastes, ownCopies, opened([...weekViews, ...settledViews]));
+    const signals = signalCount(settledSignals) > 0 ? settledSignals : liveSignals;
+    const hasSignals = signalCount(signals) > 0;
 
     const [picks, similar, tiles, shops] = await Promise.all([
       this.picks(userId, signals, excluded, now),
@@ -105,7 +123,7 @@ export class ConnectedHomeService {
 
   /** « Pour vous, cette semaine »: the rules' 4, as cards (a book sold out since is left out). */
   private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
-    if (signals.tastes.length + signals.rayons.length + signals.authorKeys.length === 0) return [];
+    if (signalCount(signals) === 0) return [];
     const rayonTastes = signals.tastes.filter((taste): taste is Rayon => taste !== 'ENGLISH' && taste !== 'USED');
     const candidates = await this.block(
       'pick candidates',
@@ -117,6 +135,7 @@ export class ConnectedHomeService {
           used: signals.tastes.includes('USED'),
           excludedBookIds: [...excluded],
           limit: POOL,
+          weekStart: weekStartAt(now),
         }),
       [],
     );
@@ -142,6 +161,7 @@ export class ConnectedHomeService {
           used: false,
           excludedBookIds: [...excluded],
           limit: POOL,
+          weekStart: weekStartAt(now),
         }),
       [],
     );
@@ -248,12 +268,18 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
 
+/** How many signals a reader has. */
+function signalCount(signals: Signals): number {
+  return signals.tastes.length + signals.rayons.length + signals.authorKeys.length;
+}
+
 /**
  * The reader's signals: the tastes chosen, the rayons of every copy kept or bought and of the books
- * opened, and the authors of the latest of them (at most 10), each once.
+ * opened, and the authors of the latest of them (at most 10, by date, kept, bought and opened
+ * mixed), each once.
  */
-export function readerSignals(tastes: readonly Taste[], ownCopies: readonly HomeBookFact[], viewed: readonly HomeBookFact[]): Signals {
-  const books = [...ownCopies, ...viewed];
+export function readerSignals(tastes: readonly Taste[], ownCopies: readonly Dated[], viewed: readonly Dated[]): Signals {
+  const books = [...ownCopies, ...viewed].sort((a, b) => b.at.getTime() - a.at.getTime());
   const rayons = [...new Set(books.flatMap((book) => (book.rayon ? [book.rayon] : [])))];
   const authorKeys = [...new Set(books.map((book) => book.authorKey).filter((key) => key !== ''))].slice(0, AUTHOR_SIGNALS);
   return { tastes: TASTES.filter((taste) => tastes.includes(taste)), rayons, authorKeys };

@@ -60,7 +60,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
   });
 
   /** A new book with one copy in stock at `shopId`. */
-  async function copy(shopId: string, title: string, over: { rayon?: Rayon; author?: string; condition?: 'NEW' | 'GOOD'; priceXaf?: number; language?: string } = {}) {
+  async function copy(shopId: string, title: string, over: { rayon?: Rayon; author?: string; condition?: 'NEW' | 'GOOD'; priceXaf?: number; language?: string; createdAt?: Date } = {}) {
     const work = await createWork(prisma, {
       slug: `${PREFIX}${randomUUID().slice(0, 8)}`,
       title,
@@ -70,7 +70,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     });
     bookIds.push(work.id);
     const listing = await prisma.listing.create({
-      data: { bookId: work.id, editionId: work.editionId, storeId: shopId, priceXaf: over.priceXaf ?? 5500, condition: over.condition ?? 'GOOD', quantity: 1, status: 'PUBLISHED', publishedAt: new Date() },
+      data: { bookId: work.id, editionId: work.editionId, storeId: shopId, priceXaf: over.priceXaf ?? 5500, condition: over.condition ?? 'GOOD', quantity: 1, status: 'PUBLISHED', publishedAt: over.createdAt ?? new Date(), ...(over.createdAt ? { createdAt: over.createdAt } : {}) },
     });
     return { book: work, listing };
   }
@@ -173,7 +173,9 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
   it('stable within the week; tastes change picks at once', async () => {
     const reader = await world.reader('stable');
     const { shop } = await world.sellerShop('stable', 'Feuillets', 'DOUALA');
-    for (let i = 0; i < 6; i++) await copy(shop.id, `Essai ${i}`, { rayon: 'ESSAIS' });
+    // Six essays in stock since past weeks.
+    const essays = [];
+    for (let i = 0; i < 6; i++) essays.push(await copy(shop.id, `Essai ${i}`, { rayon: 'ESSAIS', createdAt: new Date(Date.now() - (10 + i) * DAY_MS) }));
     for (let i = 0; i < 3; i++) await copy(shop.id, `Manga ${i}`, { rayon: 'BD_MANGAS' });
     await tastes(reader.cookie, ['ESSAIS']).expect(200);
     const user = { id: reader.id, name: 'Aïcha stable' };
@@ -183,7 +185,16 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     const day = weekday === 6 ? new Date(now.getTime() - DAY_MS) : now;
     const next = new Date(day.getTime() + DAY_MS);
     const first = (await homes.home(user, day)).picks.map((p) => p.slug);
-    expect(first.length).toBeGreaterThan(0);
+    expect(first).toHaveLength(4);
+    // During the week (review 11-07 round 1, P1): a new essay, a new used copy of an essay not
+    // picked, and a book opened change nothing until next Monday.
+    await copy(shop.id, 'Essai tout neuf', { rayon: 'ESSAIS', condition: 'GOOD' });
+    const unpicked = essays.find((essay) => !first.includes(essay.book.slug))!; // 6 essays, 4 picks
+    await prisma.listing.create({
+      data: { bookId: unpicked.book.id, editionId: unpicked.book.editionId, storeId: shop.id, priceXaf: 4000, condition: 'GOOD', quantity: 1, status: 'PUBLISHED', publishedAt: new Date() },
+    });
+    const manga = await copy(shop.id, 'Manga ouvert', { rayon: 'BD_MANGAS' });
+    await http().post('/v1/me/views').set('Cookie', reader.cookie).send({ bookSlug: manga.book.slug }).expect(204);
     expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(first);
     for (const slug of first) expect(await rayonOf(slug)).toBe('ESSAIS');
 

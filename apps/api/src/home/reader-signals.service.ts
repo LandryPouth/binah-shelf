@@ -74,15 +74,19 @@ export class ReaderSignals {
     }
   }
 
-  /** The books the reader opened since `since`, the latest first, each once, at most `limit`. */
-  async recentViews(db: Db, userId: string, since: Date, limit: number): Promise<string[]> {
+  /**
+   * The books the reader opened from `since` until `before` (excluded), the latest first, each once
+   * with its latest view, at most `limit`.
+   */
+  async recentViews(db: Db, userId: string, since: Date, before: Date, limit: number): Promise<{ bookId: string; viewedAt: Date }[]> {
     const rows = await db.productView.findMany({
-      where: { userId, viewedAt: { gte: since } },
+      where: { userId, viewedAt: { gte: since, lt: before } },
       orderBy: [{ viewedAt: 'desc' }, { bookId: 'asc' }],
       take: limit * 4,
-      select: { bookId: true },
+      select: { bookId: true, viewedAt: true },
     });
-    return [...new Set(rows.map((row) => row.bookId))].slice(0, limit);
+    const seen = new Set<string>();
+    return rows.filter((row) => !seen.has(row.bookId) && seen.add(row.bookId)).slice(0, limit);
   }
 
   /** Account deletion (an anonymisation, 02-06): the reader's tastes and views go with it, in its transaction. */

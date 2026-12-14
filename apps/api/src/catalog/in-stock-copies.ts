@@ -49,13 +49,13 @@ const IN_STOCK = Prisma.sql`${PUBLISHED} AND ${AVAILABLE} > 0`;
  * together, here and nowhere else. The seller's own state (« En ligne » / « Épuisé » in « Mes
  * livres ») reads stock on hand instead (`listings/listing-status.ts`, board `Vendeur-stock`).
  */
+export const hasStock = (copy: { quantity: number; reservedQuantity: number }): boolean => copy.quantity - copy.reservedQuantity > 0;
+
 /**
  * The shop of `storeColumn` is approved (rule of epic 03), for a catalogue read outside this file
  * (the connected home's, story 11-07): the catalogue reads shops here only.
  */
 export const shopIsApproved = (storeColumn: Prisma.Sql): Prisma.Sql => inApprovedShop(storeColumn);
-
-export const hasStock = (copy: { quantity: number; reservedQuantity: number }): boolean => copy.quantity - copy.reservedQuantity > 0;
 
 /**
  * A copy its seller published at least once, in an approved shop (story 14-06, the sitemap's

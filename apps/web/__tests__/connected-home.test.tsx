@@ -228,7 +228,8 @@ describe("the connected home (story 11-07)", () => {
 
   it("the sentence of « Ce qu'on retient », in both languages", () => {
     const cases: [Home["tastes"], string, string][] = [
-      [["ROMANS", "ESSAIS", "BD_MANGAS"], "Vous lisez surtout des romans, des BD et des mangas et des essais et documents.", "You mostly read novels, comics and manga and essays and non-fiction."],
+      [["ROMANS", "ESSAIS", "BD_MANGAS"], "Vous lisez surtout des romans, des BD et des mangas, ainsi que des essais et documents.", "You mostly read novels, comics and manga, as well as essays and non-fiction."],
+      [["ROMANS", "JEUNESSE", "RELIGION"], "Vous lisez surtout des romans, des livres jeunesse et des livres de religion.", "You mostly read novels, children’s books and religious books."],
       [["ENGLISH", "USED"], "Vous lisez surtout en anglais, souvent d’occasion.", "You mostly read in English, often second-hand."],
       [["USED"], "Vous aimez les livres d’occasion.", "You like second-hand books."],
       [["JEUNESSE", "ENGLISH"], "Vous lisez surtout des livres jeunesse, en anglais.", "You mostly read children’s books, in English."],

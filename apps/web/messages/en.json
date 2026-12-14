@@ -3525,6 +3525,7 @@
       "rayons": "You mostly read {rayons}{english, select, yes {, in English} other {}}{used, select, yes {, often second-hand} other {}}.",
       "noRayon": "{english, select, yes {You mostly read in English{used, select, yes {, often second-hand} other {}}.} other {You like second-hand books.}}",
       "and": "and",
+      "andAlso": "as well as",
       "words": {
         "ROMANS": "novels",
         "SCOLAIRE": "school books",

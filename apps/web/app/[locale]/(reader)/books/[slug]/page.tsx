@@ -89,7 +89,9 @@ export default async function BookPage({ params, searchParams }: Props) {
   // The hearts' first state comes from the server (story 06-06): no flash on the first paint.
   // An admin sees « Retirer ce titre » under the book's other titles (story 15-03) and « Retirer cette
   // couverture » under an edition cover (story 15-01).
-  const user = book.offers.length || book.otherTitles.length || book.coverCredit ? await getSessionUser() : null;
+  // Always asked (it is cached for the request, the layouts read it anyway): a signed-in reader
+  // opening a book with no copy in stock records the view too (story 11-07, review round 1).
+  const user = await getSessionUser();
   const admin = user?.role === "ADMIN" && user.emailVerified;
   const kept = user && book.offers.length ? await readKeptIds(await visitorApi()) : new Set<string>();
   // The copies already in the cart: « Ajouter au panier » then keeps their quantity (story 07-02).

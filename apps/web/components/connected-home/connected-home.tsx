@@ -338,7 +338,12 @@ export function useTasteSentence(tastes: readonly ReaderTaste[]): string | null 
   const english = tastes.includes("ENGLISH") ? "yes" : "no";
   const used = tastes.includes("USED") ? "yes" : "no";
   if (words.length === 0) return t("noRayon", { english, used });
-  const rayons = words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} ${t("and")} ${words.at(-1)!}`;
+  // « des BD et des mangas » already says « et »: then the last one comes with « ainsi que », so
+  // the sentence never reads « … et … et … » (review 11-07 round 1).
+  const and = t("and");
+  const saysAnd = words.some((word) => word.split(" ").includes(and));
+  const rayons =
+    words.length === 1 ? words[0]! : saysAnd ? `${words.slice(0, -1).join(", ")}, ${t("andAlso")} ${words.at(-1)!}` : `${words.slice(0, -1).join(", ")} ${and} ${words.at(-1)!}`;
   return t("rayons", { rayons, english, used });
 }
 

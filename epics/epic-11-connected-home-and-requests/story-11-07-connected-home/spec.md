@@ -51,7 +51,7 @@ Signed-out visitors keep the public home.
 
 ## Acceptance Criteria
 
-- [x] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` order from Page 237 « Demain », when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Demain », and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
+- [x] Given Aïcha with tastes ROMANS and USED, 12 shelf copies, and an `ACCEPTED` next-day delivery order from Page 237, when she opens `/`, then she sees « Bonjour, Aïcha. », 4 picks none of which is on her shelf or bought, the « En route » tile « Ville cruelle · Page 237 · Livraison » with « Livraison le lendemain » (never a frozen « Demain », see plan Decisions), and « Mon étagère · 12 »; given a signed-out visitor, then the public home, from `GET /v1/home`.
 - [x] Given the same reader the next day, when `/` reloads, then the picks are the same; given she changes her tastes and taps « Mettre à jour », then the picks change at once.
 - [x] Given no order in progress, no found request and no city, when `/` renders, then those tiles are absent, never empty.
 - [x] Given reader B, when calling `GET /v1/me/home` or `PUT /v1/me/tastes`, then only B's data is read or written; given no session, then 401; and the answer is never cached publicly.

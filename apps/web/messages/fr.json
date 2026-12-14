@@ -3525,6 +3525,7 @@
       "rayons": "Vous lisez surtout {rayons}{english, select, yes {, en anglais} other {}}{used, select, yes {, souvent d’occasion} other {}}.",
       "noRayon": "{english, select, yes {Vous lisez surtout en anglais{used, select, yes {, souvent d’occasion} other {}}.} other {Vous aimez les livres d’occasion.}}",
       "and": "et",
+      "andAlso": "ainsi que",
       "words": {
         "ROMANS": "des romans",
         "SCOLAIRE": "des livres scolaires",
