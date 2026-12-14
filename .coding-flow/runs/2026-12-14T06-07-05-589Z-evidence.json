@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-12-14T06:07:01.372Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-02-top-loading-bar",
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "provenance": {
+    "capturedAt": "2026-12-14T06:07:01.373Z",
+    "git": {
+      "commit": "fc75b158279f415e0345e8b52a92fe135595c253",
+      "shortCommit": "fc75b15",
+      "branch": "story-16-02-top-loading-bar",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "6fa2a66a780f3b73fe8552cc8b3ee68a81126a88"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "76b7d53ed32e00f7aed9ae8bc08cad3ba7dbeb80",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "token",
+      "password",
+      "upload"
+    ],
+    "matchedPaths": [
+      "apps/web/components/checkout/checkout-view.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/web/components/checkout/checkout-view.tsx."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      },
+      {
+        "code": "missing_rollback_notes",
+        "message": "the tasks.md ## Result should include rollback notes",
+        "file": "epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar/tasks.md"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

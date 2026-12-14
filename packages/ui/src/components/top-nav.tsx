@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { heroSearchField, useHeroSearchPassed } from "../hooks/use-hero-search.ts";
 import { useSlashFocus } from "../hooks/use-slash-focus.ts";
 import { focusRing } from "../lib/focus.ts";
+import { stopClick } from "../lib/stop-click.ts";
 import { cn } from "../lib/utils.ts";
 import type { LinkComponent } from "../lib/link.ts";
 import { BarFrame } from "./bar-frame.tsx";
@@ -303,7 +304,7 @@ export function TopNav({
             onClick={(event) => {
               // With JavaScript the search drawer opens; without, the link opens the search page.
               if (!search.live || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
+              stopClick(event);
               setDrawer(true);
             }}
             className={iconButtonClass("desktop:hidden")}
