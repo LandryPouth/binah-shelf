@@ -80,9 +80,12 @@ export class CoverCandidates {
          OR ("CoverCandidate"."status" = 'FOUND'::"CoverFetchStatus" AND "CoverCandidate"."bytes" IS NULL)`);
   }
 
-  /** Runs the due fetches now, outside the caller's request (never awaited by it). */
-  kick(): void {
-    this.track(this.fetchDue(new Date()));
+  /**
+   * Fetches `isbn`, just queued, now, outside the caller's request (never awaited by it). Only that
+   * ISBN (review round 2 P3): a lookup never waits behind other sellers' fetches; the batch is the sweep's.
+   */
+  kick(isbn: string): void {
+    this.track(this.fetchDue(new Date(), isbn));
   }
 
   /**
@@ -117,15 +120,16 @@ export class CoverCandidates {
    * and is skipped here; a row still held gets a fresh claim, which outlives its one attempt. The
    * budget spent: the claims are released, no attempt counted, and the run stops (the next sweep
    * goes on). `now` is the run's clock (tests move it): a later claim is `now` plus the time spent.
+   * `only`: that ISBN alone (`kick`).
    */
-  async fetchDue(now: Date): Promise<FetchRun> {
+  async fetchDue(now: Date, only?: string): Promise<FetchRun> {
     const started = Date.now();
     const clock = () => new Date(now.getTime() + (Date.now() - started));
     const claimed = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
       UPDATE "CoverCandidate" SET "claimedAt" = ${now}
       WHERE "isbn" IN (
         SELECT "isbn" FROM "CoverCandidate"
-        WHERE "status" = 'QUEUED'::"CoverFetchStatus" AND "nextAttemptAt" <= ${now}
+        WHERE "status" = 'QUEUED'::"CoverFetchStatus" AND "nextAttemptAt" <= ${now}${only ? Prisma.sql` AND "isbn" = ${only}` : Prisma.empty}
           AND ("claimedAt" IS NULL OR "claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})
         ORDER BY "nextAttemptAt"
         LIMIT ${FETCH_BATCH}
@@ -323,6 +327,10 @@ export class CoverCandidates {
    * covers taken down deleted.
    */
   async sweep(now: Date): Promise<{ fetched: number; promoted: number; dropped: number }> {
+    // The run's clock (review round 2 P3): the fetches may take minutes, so each promotion claim and
+    // the 7-day drop read the time spent since `now`, never `now` itself.
+    const started = Date.now();
+    const clock = () => new Date(now.getTime() + (Date.now() - started));
     await this.prisma.coverCandidate.updateMany({ where: { claimedAt: { lt: new Date(now.getTime() - COVER_CLAIM_TTL_MS) } }, data: { claimedAt: null } });
     // A held image dropped at 7 days while a copy keeping it was being published (the drop read
     // no published keeper before that publish committed: review round 1 P3): fetched again.
@@ -339,15 +347,16 @@ export class CoverCandidates {
       WHERE c."status" = 'FOUND'::"CoverFetchStatus" AND c."bytes" IS NOT NULL AND ${PUBLISHED_KEEPER}
       ORDER BY c."fetchedAt" LIMIT ${FETCH_BATCH}`);
     let promoted = 0;
-    for (const { isbn } of promotable) if (await this.promote(isbn, now)) promoted++;
+    for (const { isbn } of promotable) if (await this.promote(isbn, clock())) promoted++;
     await this.prisma.$executeRaw(Prisma.sql`
       DELETE FROM "CoverCandidate" c
       WHERE EXISTS (SELECT 1 FROM "EditionCover" k WHERE k."isbn" = c."isbn" AND k."status" = 'REMOVED'::"CoverStatus")`);
+    const at = clock();
     const dropped = await this.prisma.$executeRaw(Prisma.sql`
-      UPDATE "CoverCandidate" c SET "bytes" = NULL, "bytesDroppedAt" = ${now}, "updatedAt" = ${now}
+      UPDATE "CoverCandidate" c SET "bytes" = NULL, "bytesDroppedAt" = ${at}, "updatedAt" = ${at}
       WHERE c."status" = 'FOUND'::"CoverFetchStatus" AND c."bytes" IS NOT NULL
-        AND c."fetchedAt" < ${new Date(now.getTime() - COVER_CANDIDATE_TTL_MS)} AND NOT ${PUBLISHED_KEEPER}
-        AND (c."claimedAt" IS NULL OR c."claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})`);
+        AND c."fetchedAt" < ${new Date(at.getTime() - COVER_CANDIDATE_TTL_MS)} AND NOT ${PUBLISHED_KEEPER}
+        AND (c."claimedAt" IS NULL OR c."claimedAt" < ${new Date(at.getTime() - COVER_CLAIM_TTL_MS)})`);
     return { fetched, promoted, dropped };
   }
 

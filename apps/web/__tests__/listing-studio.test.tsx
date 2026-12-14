@@ -864,11 +864,23 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     expect(await publishes()).toContain(false);
   });
 
-  it("not known now (UNKNOWN), or no ISBN: unticked too", async () => {
+  it("not known now (UNKNOWN) for a new copy: unticked too", async () => {
     cover({ status: "UNKNOWN", url: null, previewUrl: null });
     studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
     await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
     expect(await publishes()).toContain(false);
+  });
+
+  it.each([429, 500])("review round 2 P2: a change of a published copy keeping its cover, the lookup failing (%i): « Publier » never unticks it", async (code) => {
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/cover") ? new Response(null, { status: code }) : null);
+    studio(readyDraft({ listingId: "l1", listingStatus: "PUBLISHED", useEditionCover: true, book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    const user = userEvent.setup();
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier les modifications" }));
+    await waitFor(() => expect(sent.some((c) => c.url.endsWith("/publish"))).toBe(true));
+    const publishAt = sent.findIndex((c) => c.url.endsWith("/publish"));
+    expect(sent.slice(0, publishAt).filter((c) => c.method === "PATCH").map((c) => c.body?.useEditionCover)).not.toContain(false);
   });
 
   it("no ISBN: unticked", async () => {

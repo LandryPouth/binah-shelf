@@ -78,13 +78,15 @@ export class EditionCovers implements OnModuleInit {
     if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < COVER_NONE_TTL_MS) return { status: 'NONE' };
     const held = await this.prisma.coverCandidate.findUnique({ where: { isbn }, select: { status: true, checkedAt: true, bytesDroppedAt: true } });
     if (held?.status === 'FOUND' && held.bytesDroppedAt === null) return { status: 'FOUND', url: null, previewUrl: previewUrlOf(isbn) };
-    if (held?.status === 'QUEUED') return { status: 'PENDING' };
+    // Queued but no contact set (removed since): never fetched until it is, so not known now
+    // rather than PENDING for ever (review round 2 P3).
+    if (held?.status === 'QUEUED') return this.source.configured ? { status: 'PENDING' } : { status: 'UNKNOWN' };
     if (held?.status === 'NONE' && now.getTime() - held.checkedAt.getTime() < COVER_NONE_TTL_MS) return { status: 'NONE' };
     // Not configured: nothing queued (a contact set later fetches it).
     if (!this.source.configured || !queue) return { status: 'UNKNOWN' };
     if (allowance && !allowance.take(now.getTime())) return { status: 'UNKNOWN' };
     await this.candidates.queue(isbn, now);
-    this.candidates.kick();
+    this.candidates.kick(isbn);
     // Failed twice: said once, and queued again for the next lookup (« Réessayer »).
     return held?.status === 'FAILED' ? { status: 'UNKNOWN' } : { status: 'PENDING' };
   }

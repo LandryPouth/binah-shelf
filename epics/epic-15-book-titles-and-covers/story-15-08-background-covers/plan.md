@@ -107,6 +107,10 @@
 - **The minute sweep re-fetches an image dropped at 7 days while a copy keeping it was being published** (review round 1, P3): a `FOUND` candidate with no bytes, a published keeper and no `EditionCover` goes back to `QUEUED`, so the race repairs itself within a minute.
 - **Migration renamed `20261214235500_cover_candidates`** (review round 1, P3: hour 24 does not exist), rollback and migration test with it; it had only been applied on the story's private databases, whose `_prisma_migrations` row was renamed in place.
 
+- Review round 2 (P2): « Publier » unticks a box the seller never saw on no ISBN or NONE; on UNKNOWN (a 429, a 5xx, offline: not an answer) only for a new copy. A change of a published copy keeps its cover through a passing lookup failure; the server still counts a kept cover toward the 6 whatever its state, so nothing can push it past 6. Rejected: a second lookup before publishing (one more request against the shared 10 a minute, for the same outcome).
+- Review round 2 (P3): the draft's `missing` reads the same `CoverCount` as `checkPictures` (a kept cover toward the 6 whatever its state, toward the 1 only FOUND). The `before` escape of a copy already past 6 stays publish-only: its change draft may say PICTURES while « Publier » still goes through; accepted (legacy copies at 7 only).
+- Review round 2 (P3): `kick(isbn)` fetches only the ISBN its lookup queued; the batch of due rows is the minute sweep's. The sweep reads its own run clock (`now` plus time spent) for each promotion claim and for the 7-day drop. A queued row with no contact set answers UNKNOWN (lookup and polling), never PENDING for ever.
+
 ## Test Plan
 
 - **Unit:**
@@ -156,8 +160,8 @@
 
 ### Round 2 — PASS (adversarial, relecteur neuf) — 0 P1
 
-- [ ] P2 apps/web/components/seller/studio/listing-studio.tsx:359 + edition-cover.tsx:72 + lib/edition-covers.ts:23,32 — un échec de recherche (429, 5xx, hors ligne) donne UNKNOWN, qui décoche la couverture d'une copie déjà FOUND au catalogue (couverture perdue, ou PHOTO_REQUIRED) — fix: décocher seulement sur NONE ou sans ISBN, garder le choix sur UNKNOWN ; test studio (lookup 429/500, « Publier » n'envoie pas useEditionCover:false)
-- [ ] P3 apps/api/src/listings/drafts/draft-rules.ts:125,133 + drafts.service.ts:410 — `missingFor` ne compte la couverture que FOUND, `checkPictures` la compte KEPT — fix: passer un CoverCount à missingFor, pictureCount pour le maximum
-- [ ] P3 apps/api/src/listings/covers/cover-candidates.service.ts:336,342 — promote réclame avec un `now` périmé après fetchDue (jusqu'à 10 min) : double envoi possible — fix: horloge fraîche pour chaque promote et pour la purge 7 jours
-- [ ] P3 cover-candidates.service.ts:124-135 — `kick` prend 10 ISBN d'autres vendeurs, blocage en tête de file — fix: kick ne cherche que l'ISBN qu'il vient de mettre en file, le lot reste au balayage
-- [ ] P3 cover-candidates.service.ts fetchOne + edition-covers.service.ts cover() — sans OPEN_LIBRARY_CONTACT, une ligne QUEUED reste PENDING pour toujours — fix: répondre UNKNOWN quand la source n'est pas configurée, avant de lire le candidat
+- [x] P2 apps/web/components/seller/studio/listing-studio.tsx:359 + edition-cover.tsx:72 + lib/edition-covers.ts:23,32 — un échec de recherche (429, 5xx, hors ligne) donne UNKNOWN, qui décoche la couverture d'une copie déjà FOUND au catalogue (couverture perdue, ou PHOTO_REQUIRED) — fix: décocher seulement sur NONE ou sans ISBN, garder le choix sur UNKNOWN ; test studio (lookup 429/500, « Publier » n'envoie pas useEditionCover:false)
+- [x] P3 apps/api/src/listings/drafts/draft-rules.ts:125,133 + drafts.service.ts:410 — `missingFor` ne compte la couverture que FOUND, `checkPictures` la compte KEPT — fix: passer un CoverCount à missingFor, pictureCount pour le maximum
+- [x] P3 apps/api/src/listings/covers/cover-candidates.service.ts:336,342 — promote réclame avec un `now` périmé après fetchDue (jusqu'à 10 min) : double envoi possible — fix: horloge fraîche pour chaque promote et pour la purge 7 jours
+- [x] P3 cover-candidates.service.ts:124-135 — `kick` prend 10 ISBN d'autres vendeurs, blocage en tête de file — fix: kick ne cherche que l'ISBN qu'il vient de mettre en file, le lot reste au balayage
+- [x] P3 cover-candidates.service.ts fetchOne + edition-covers.service.ts cover() — sans OPEN_LIBRARY_CONTACT, une ligne QUEUED reste PENDING pour toujours — fix: répondre UNKNOWN quand la source n'est pas configurée, avant de lire le candidat

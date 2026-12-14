@@ -619,6 +619,67 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect((await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).url).toBe(coverUrl(isbn));
   });
 
+  it('story 15-08 review round 2 (P3): a lookup fetches its own ISBN at once, never other sellers\' due rows (left to the sweep)', async () => {
+    const me = await seller('file-propre');
+    const other = newIsbn();
+    sourceHas(other, '611');
+    const due = new Date(Date.now() - 10_000);
+    await prisma.coverCandidate.create({ data: { isbn: other, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
+    const isbn = newIsbn();
+    sourceHas(isbn, '612');
+    expect((await ask(me, isbn).expect(200)).body.status).toBe('PENDING');
+    await settled();
+    expect(source.asked).toContain(isbn);
+    expect(source.asked).not.toContain(other);
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: other } })).toMatchObject({ status: 'QUEUED', claimedAt: null });
+    await candidates().sweep(new Date());
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: other } })).toMatchObject({ status: 'FOUND' });
+  });
+
+  it('story 15-08 review round 2 (P3): queued, then the contact unset: UNKNOWN (lookup and polling), never PENDING for ever', async () => {
+    const me = await seller('sans-contact');
+    const isbn = newIsbn();
+    const due = new Date(Date.now() - 10_000);
+    await prisma.coverCandidate.create({ data: { isbn, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
+    source.configured = false;
+    expect((await ask(me, isbn).expect(200)).body).toEqual({ status: 'UNKNOWN', url: null, previewUrl: null });
+    expect((await state(me, isbn).expect(200)).body).toEqual({ status: 'UNKNOWN', url: null, previewUrl: null });
+    source.configured = true;
+    expect((await state(me, isbn).expect(200)).body.status).toBe('PENDING');
+  });
+
+  it('story 15-08 review round 2 (P3): the sweep\'s later steps read the time its fetches took, never the clock it started with', async () => {
+    const me = await seller('horloge');
+    const old = newIsbn();
+    sourceHas(old, '613');
+    await ask(me, old).expect(200);
+    await settled();
+    await prisma.coverCandidate.update({ where: { isbn: old }, data: { fetchedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } });
+    const slow = newIsbn();
+    sourceHas(slow, '614');
+    // First of the due rows (other tests leave some), so the held attempt is its own.
+    const due = new Date('2000-01-01T00:00:00Z');
+    await prisma.coverCandidate.create({ data: { isbn: slow, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
+    const real = Date.now.bind(Date);
+    let ahead = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    try {
+      const t0 = new Date();
+      const gate = source.holdNext();
+      const run = candidates().sweep(t0);
+      // The sweep's first steps (stale claims, re-queues) run before its fetches.
+      await vi.waitFor(() => expect(source.asked).toContain(slow), { timeout: 15_000 });
+      // The fetch takes 5 minutes.
+      ahead = 5 * 60_000;
+      gate();
+      await run;
+      const dropped = (await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: old } })).bytesDroppedAt!;
+      expect(dropped.getTime()).toBeGreaterThanOrEqual(t0.getTime() + 5 * 60_000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with; kept, whatever its state (PENDING, FAILED, NONE), it takes one of the 6 places', async () => {
     const me = await seller('pas-encore');
     const create = (body: object) => http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
