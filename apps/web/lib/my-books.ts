@@ -1,4 +1,4 @@
-import type { BookCondition, MyListing, StockSummary } from "@binah/openapi-client";
+import type { BookCondition, MyListing, OtherTitle, StockSummary } from "@binah/openapi-client";
 import { tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, bookOf, checkBook } from "./book-fields";
 import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice, readRefusal } from "./seller-listings";
@@ -141,8 +141,10 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
  * livre » when it changed (story 04-07), sent with the suggestion tapped as the hint (the copy's
  * edition when none was tapped); the API may move
  * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
+ * `useEditionCover`: whether it keeps its edition's cover (story 15-01).
  * A saved description left as it is is not sent (story 14-02): a text saved before the
- * contact-details guard is refused only when the seller edits it.
+ * contact-details guard is refused only when the seller edits it. `mainUploadId` (story 15-02): the
+ * seller's « Photo principale » among `photoUploadIds`, null for no choice (the first is the main one).
  */
 export async function saveListing(
   copy: Pick<MyListing, "id" | "edition"> & { description?: string | null },
@@ -150,6 +152,10 @@ export async function saveListing(
   values: CopyValues,
   photoUploadIds: string[],
   send: typeof fetch = fetch,
+  mainUploadId: string | null = null,
+  useEditionCover = false,
+  /** Story 15-03: the copy's other title when it changed (null: removed); undefined: left as it is. */
+  otherTitle?: OtherTitle | null,
 ): Promise<EditOutcome> {
   const fields = checkCopy(values);
   const bookErrors: BookErrors = book ? checkBook(book.values) : {};
@@ -163,6 +169,10 @@ export async function saveListing(
     }),
     sellerRef: tidyListingText(values.sellerRef) || null,
     photoUploadIds,
+    mainUploadId,
+    // Story 15-01: « Utiliser cette couverture », as the box stands (false when no cover was found).
+    useEditionCover,
+    ...(otherTitle !== undefined && { otherTitle }),
   };
   return call(copy.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, send);
 }

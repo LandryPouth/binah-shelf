@@ -31,6 +31,7 @@ const copy: ShelfCopy = {
   store: { slug: "page-237", name: "Boutique 1", district: "Bastos" },
   condition: "GOOD",
   photoUrl: null,
+  photoIsCover: false,
   priceXaf: 1000,
   inStock: true,
   withdrawn: false,

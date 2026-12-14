@@ -5,62 +5,54 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
-import { routes } from "@/lib/navigation";
+import { type AdminNavItem, currentAdminTab } from "@/lib/admin-nav";
 
 /**
- * The guichet's menu (board Admin-guichet), limited to what exists: « À traiter » (the whole
- * queue) and « Boutiques » (story 03-04: the queue on the shops' chip). « Catalogue » went with
- * the book sheets' review (story 04-08); « Traduction », the owner's switch (story 12-05); Litiges
- * and Versements come with their epics. `inline` sits in the bar from 901 px; `strip`, below
- * 901 px, is the same links on a row of their own under the bar, which scrolls sideways when it
- * must: without it a phone could not move between the desk's pages.
+ * The guichet's menu (board Admin-guichet), a list of tabs limited to what exists: « À traiter »
+ * (the whole queue), « Boutiques » (story 03-04: the queue on the shops' chip), « Idées » with its
+ * unread count (story 10-01) and « Traduction », the owner's switch (story 12-05); Litiges and
+ * Versements come with their epics. `inline` sits in the bar from 901 px; `strip`, below 901 px,
+ * is the same links on a row of their own under the bar, which scrolls sideways when it must:
+ * without it a phone could not move between the desk's pages.
  */
-export function AdminNavLinks({
-  label,
-  todo,
-  shops,
-  translation,
-  variant = "inline",
-}: {
-  label: string;
-  todo: string;
-  shops: string;
-  translation: string;
-  variant?: "inline" | "strip";
-}) {
-  const kind = useSearchParams().get("kind");
-  const onTranslation = usePathname().endsWith(routes.adminTranslation);
-  const current = onTranslation ? "translation" : kind === "shops" ? kind : "all";
-  const link = (on: boolean) =>
-    cn(
-      "inline-flex min-h-11 items-center rounded-full px-1 text-[14px] text-ink-2 no-underline hover:text-ink",
-      variant === "strip" && "shrink-0 whitespace-nowrap",
-      on && "font-semibold text-ink",
-      focusRing,
+export function AdminNavLinks({ label, items, variant = "inline" }: { label: string; items: readonly AdminNavItem[]; variant?: "inline" | "strip" }) {
+  const current = currentAdminTab(items, usePathname(), useSearchParams().get("kind"));
+  const links = items.map((item) => {
+    const on = item.key === current;
+    return (
+      <Link
+        key={item.key}
+        href={item.href}
+        aria-current={on ? "page" : undefined}
+        className={cn(
+          "inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] text-ink-2 no-underline hover:text-ink",
+          variant === "strip" && "shrink-0 whitespace-nowrap",
+          on && "font-semibold text-ink",
+          focusRing,
+        )}
+      >
+        {item.label}
+        {item.count ? " " : null}
+        {item.count ? (
+          <span data-slot="tab-count" className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11.5px] font-semibold text-paper tabular-nums">
+            <span aria-hidden="true">{item.count}</span>
+            <span className="sr-only">({item.countLabel ?? item.count})</span>
+          </span>
+        ) : null}
+      </Link>
     );
-  const item = (value: typeof current, href: string, text: string) => (
-    <Link href={href} aria-current={current === value ? "page" : undefined} className={link(current === value)}>
-      {text}
-    </Link>
-  );
-  const items = (
-    <>
-      {item("all", routes.admin, todo)}
-      {item("shops", `${routes.admin}?kind=shops`, shops)}
-      {item("translation", routes.adminTranslation, translation)}
-    </>
-  );
+  });
   if (variant === "strip")
     return (
       <nav aria-label={label} className="wide:hidden">
         <ScrollArea orientation="horizontal" className="w-full" viewportClassName="px-[18px]">
-          <div className="flex gap-4.5">{items}</div>
+          <div className="flex gap-4.5">{links}</div>
         </ScrollArea>
       </nav>
     );
   return (
     <nav aria-label={label} className="ml-3 hidden gap-4.5 wide:flex">
-      {items}
+      {links}
     </nav>
   );
 }

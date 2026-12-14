@@ -19,7 +19,7 @@
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
   - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
   - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
-- Appetite: 7 stories, about a week and a half (15-07 added by the owner on 13/12).
+- Appetite: 10 stories, about two weeks and a half (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12).
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -76,6 +76,7 @@
 9. **13/12/2026 — titles, split and threshold:**
    - A title typed by sellers weighs fully from **two different sellers**; typed by one seller only, it is published but weighs less (no typo match, ranked after own titles) and leaves with that seller's listing.
    - 15-03 is split now: 15-03 keeps the seller's field, the catalogue match and the search; the Open Library and Wikidata lookup becomes 15-05, right after it.
+   - For 15-05 (15-03 review round 2): 15-03's JSON-LD writes `alternateName` and `workTranslation` but not `translationOfWork`, since nothing says which linked book is the original. 15-05 writes it once a source (Open Library, Wikidata) names the original work.
 10. **13/12/2026 — one studio with an autosaved draft:**
    - « on doit avoir un seul studio de création et de modification »: one screen and one set of steps creates and changes a copy.
    - The draft exists on the server from « Ajouter un livre », saves as the seller types, may be half-filled, and is found again on another device; « Mes livres » lists « À compléter » with what is missing; publishing lists what blocks.
@@ -84,6 +85,15 @@
    - « si un vendeur rentre l'ISBN d'un livre, tous les autres champs qu'on peut trouver en ligne sur le livre peuvent être remplis automatiquement », without letting the seller change the title, the date or the book's other own facts; the seller keeps their description and pictures. The ISBN is the first field of the studio.
    - Decision (owner 13/12): wrong facts go through « Signaler une erreur »; the owner corrects them on the guichet, once, for everyone; the seller can still publish meanwhile. A correction desk after the fact, not a validation queue (decision 6 holds).
    - Decision (owner 13/12): 15-07 runs right after 15-06, before the rest of epic 11.
+12. **13/12/2026 — covers in the background, kept at publish (story 15-08):**
+   - The owner's browser test of « Can't Hurt Me » failed: Open Library takes 30–40 s per cover from Yaoundé, and 15-01 gave up after 8 s.
+   - The cover is fetched in the background: the seller types the ISBN and carries on, and the cover appears when it arrives, in the studio or on the copy already published.
+   - Our catalogue is the backup of the outside source. When a copy is **published**, its cover (a Cloudinary copy) and its facts (15-07) are kept by ISBN, so later sellers load them from us and only the first seller pays the outside cost.
+   - Nothing enters the catalogue from a draft: a fetched cover waits as a candidate in the lookup cache until a copy is published.
+
+13. **14/12/2026 — the ISBN completes as you type (15-09) and the barcode scan (15-10):**
+   - « quand un user commence à rentrer un isbn, on peut comparer à la bd et commencer à faire une proposition de 3 max au fur à mesure qu'il tape […] tout ça part de la bd et des données déjà existantes, rien d'inventé ».
+   - Decision (owner 14/12, on the proposal): the shop's own books first; nothing when the prefix is too vague (more than 50 matches); « Vouliez-vous dire… » for an ISBN one typo away; catalogue only, never `IsbnFacts`. The camera scan is a separate story, 15-10.
 
 ## Backbone
 
@@ -92,9 +102,11 @@ s1   s2   s3      (covers, main photo, titles: independent; s1's card fallback r
 s3 ──► s5          (s5 writes aliases through s3's service)
 s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, the other-title field)
 s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN: s1's cover, s5's Open Library reader, s6's studio)
-s5, s6, s7 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+s7 ──► s8            (s8 fetches covers in the background and copies them at s7's publish)
+s7 ──► s9 ──► s10    (s9 suggests catalogue ISBNs while typing; s10 scans the barcode; s9 may run beside s8)
+s5 … s10 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
 
-Order: s1, s2, s3, s5, s6, s7, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -121,6 +133,14 @@ Order: s1, s2, s3, s5, s6, s7, then s4 last of all epics.
   - The ISBN is the studio's first field. A known ISBN (the catalogue first, then Open Library) fills the title, author, publisher, year, pages, language and cover, read-only; the seller keeps condition, price, description and photos. No ISBN or an unknown one: manual entry.
   - The server holds the lock on every write route (`IsbnFacts` stored by ISBN, provenance on `BookEdition`).
   - « Signaler une erreur » → a « Fiche à corriger » row on the guichet; the owner corrects once for everyone, journaled.
+- **s8 — Covers in the background, kept at publish** · `STANDARD` (added by the owner, 13/12)
+  - The cover lookup never waits for Open Library: it answers `PENDING` and queues one fetch per ISBN. A worker (an in-process kick plus a cron sweep under the 14-04 lock, key 13) fetches with 60 s and one retry.
+  - A fetched cover is a candidate (bytes in `CoverCandidate`), previewed in the studio through our API; it goes to Cloudinary and `EditionCover` only when a copy keeping it is published.
+  - A pending cover does not count toward the minimum of one picture.
+- **s9 — The ISBN completes as you type** · `STANDARD` (added by the owner, 14/12)
+  - From 4 digits, up to 3 catalogue editions whose ISBN starts with them, the shop's own first; nothing when too vague; « Vouliez-vous dire… » one typo away. Catalogue only.
+- **s10 — Scan the barcode** · `QUICK` (added by the owner, 14/12)
+  - The phone's camera reads the EAN-13 through `BarcodeDetector`; elsewhere, typing as before.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
@@ -132,6 +152,7 @@ Migrations, all additive:
 - s5 adds `BookEdition.titleLinksStatus` and `titleLinksCheckedAt`;
 - s6 adds `ListingDraft`;
 - s7 adds `BookEdition.factsSource`/`factsSourceId`, `IsbnFacts` and `IsbnFactsReport`;
+- s8 adds `CoverCandidate`;
 - s4 adds none.
 
 Shared files:
@@ -145,7 +166,7 @@ Shared files:
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD`. Only s7 is `STRICT` (a server-held lock on shared facts, an admin write route, a report route). The others are not:
+- Default execution mode: `STANDARD` (s8 included). Only s7 is `STRICT` (a server-held lock on shared facts, an admin write route, a report route). The others are not:
   - no money, no access rule beyond the existing admin role, and no personal data;
   - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
   - s6's draft routes are checked for ownership like today's copy routes.
@@ -174,7 +195,7 @@ Shared files:
 ## Dependencies on other epics
 
 - After epic 12 is finished: s2's and s3's copy is bilingual, and 12-07's CI checks the catalogues.
-- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3, s5, s6); s7 before 11-05 (« Mettre en vente » opens the studio).
+- Before epic 11: its home cards reuse s1's card rule (s1, s2, s3, s5, s6); s7 before 11-05 (« Mettre en vente » opens the studio). s8 runs right after s7.
 - s4 after every other epic.
 - Story 06-05 (live search) and 04-10 (one card per book) are the surfaces s1, s2 and s3 change.
 - Story 14-06 (SEO): s1 changes the book page's Open Graph image to the cover first.

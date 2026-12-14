@@ -1,8 +1,9 @@
-import type { BookCondition, SellerEdition, SellerListing } from "@binah/openapi-client";
+import type { BookCondition, OtherTitle, SellerEdition, SellerListing } from "@binah/openapi-client";
 import { type FieldRefusal, refusedFields } from "./api-errors";
-import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, charLength, tidyListingText } from "@binah/shared";
+import { COMMISSION_RATE_PERCENT, commissionXaf, LISTING_RULES, LISTING_TEXT_FORBIDDEN, PHOTO_RULES, charLength, tidyListingText } from "@binah/shared";
 import { type BookErrors, type BookValues, bookBody, checkBook, refusedBookFields } from "./book-fields";
 import type { ContactReason } from "./plain-text-guard";
+import type { OtherTitleError } from "./other-title";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -44,7 +45,9 @@ export type CopyError =
   | "photoGone"
   | "photosBusy"
   | "photosFailed"
-  | "photosUnavailable";
+  | "photosUnavailable"
+  /** Story 15-01: more than 6 pictures, the kept edition cover counting as one. */
+  | "picturesWithCover";
 export type CopyErrors = Partial<Record<CopyField, CopyError>>;
 
 /** A contact detail the API refused (story 14-02), said with `contactGuard.<reason>`. */
@@ -114,7 +117,7 @@ export function checkCopy(values: CopyValues): CopyErrors {
 }
 
 /** The copy's field each API field is: what a server refusal's sentence goes under (story 12-02). */
-const COPY_FIELD_OF: Record<string, CopyField> = { condition: "condition", priceXaf: "price", description: "description", sellerRef: "sellerRef" };
+const COPY_FIELD_OF: Record<string, CopyField> = { condition: "condition", priceXaf: "price", description: "description", sellerRef: "sellerRef", photoUploadIds: "photos" };
 
 /** The copy's refused fields, each with the sentence of its rule, in the page's language (`say`: `validationText`). */
 export function copyRefusalTexts(refusals: FieldRefusal[] | undefined, say: (refusal: FieldRefusal) => string): Partial<Record<CopyField, string>> {
@@ -136,11 +139,13 @@ export function refusedCopyFields(named: Set<unknown>): CopyErrors {
   if (named.has("priceXaf")) errors.price = "priceInvalid";
   if (named.has("description")) errors.description = "descriptionLong";
   if (named.has("sellerRef")) errors.sellerRef = "refLong";
+  // Story 15-01: the photos and the kept cover, 6 pictures at most (`picturesWithCover`).
+  if (named.has("photoUploadIds")) errors.photos = "picturesWithCover";
   return errors;
 }
 
 /** A refusal of the book or the copy the form can say, read from the API's error (`POST` and `PATCH` alike). */
-export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition; refusals?: FieldRefusal[] };
+export type BookRefusal = { fields: CopyErrors; book: BookErrors; isbnOther?: SellerEdition; refusals?: FieldRefusal[]; otherTitle?: OtherTitleError };
 
 /**
  * The refusals of the book (story 04-07): an invalid ISBN, an ISBN of another book (409
@@ -153,6 +158,11 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
       return { fields: { photos: "photoMissing" }, book: {} };
     case "PHOTO_NOT_AVAILABLE":
       return { fields: { photos: "photoGone" }, book: {} };
+    // Story 15-03: the copy's other title is the book's own.
+    case "ALIAS_SAME_AS_TITLE":
+      return { fields: {}, book: {}, otherTitle: "sameAsTitle" };
+    case "ALIAS_SAME_LANGUAGE":
+      return { fields: {}, book: {}, otherTitle: "sameLanguage" };
     case "ISBN_INVALID":
       return { fields: {}, book: { isbn: "isbnInvalid" } };
     case "ISBN_OTHER_BOOK": {
@@ -179,10 +189,13 @@ export function readRefusal(error: { code?: string; details?: unknown } | undefi
         const bookContact = refusedContact(error.details, `book.${field}`);
         if (bookContact) book[field] = bookContact;
       }
+      // Story 15-03: the copy's other title, a contact detail (14-02) or out of bounds, said under its field.
+      const otherTitle: OtherTitleError | undefined =
+        refusedContact(error.details, "otherTitle.title") ?? ([...named].some((field) => typeof field === "string" && field.startsWith("otherTitle")) ? "invalid" : undefined);
       // The refused fields with their rules and bounds: the form says the copy's in the page's language (story 12-02, R2).
       const refusals = refusedFields({ code: error.code, details: error.details });
-      const refusal = { fields, book, ...(refusals.length && { refusals }) };
-      return Object.keys(refusal.fields).length || Object.keys(refusal.book).length ? refusal : null;
+      const refusal = { fields, book, ...(refusals.length && { refusals }), ...(otherTitle && { otherTitle }) };
+      return Object.keys(refusal.fields).length || Object.keys(refusal.book).length || otherTitle ? refusal : null;
     }
     default:
       return null;
@@ -196,19 +209,27 @@ export type CreateOutcome =
 /**
  * The photos' rule (story 04-03; every condition since 04-07), checked first: none still on its
  * way, none failed (the seller sends it again or removes it: never saved without the photo they
- * think is there), and at least one to publish, « Neuf » included.
+ * think is there), and between 1 and 6 pictures to publish, « Neuf » included; the edition's cover
+ * the seller keeps (`coverKept`, story 15-01) counts as one, so it may be the only one.
  */
-export function checkPhotos(publish: boolean, photos: { ids: string[]; busy: boolean; failed: boolean }, available: boolean): CopyError | undefined {
+export function checkPhotos(
+  publish: boolean,
+  photos: { ids: string[]; busy: boolean; failed: boolean },
+  available: boolean,
+  coverKept = false,
+): CopyError | undefined {
   if (photos.busy) return "photosBusy";
   if (photos.failed) return "photosFailed";
-  if (publish && photos.ids.length === 0) return available ? "photoMissing" : "photosUnavailable";
+  if (photos.ids.length + (coverKept ? 1 : 0) > PHOTO_RULES.max) return "picturesWithCover";
+  if (publish && photos.ids.length === 0 && !coverKept) return available ? "photoMissing" : "photosUnavailable";
   return undefined;
 }
 
 /**
  * « Publier sur ma vitrine » (`publish`) or « Garder en brouillon »: one copy of the book typed
  * (`fromEditionId`: the suggestion tapped, a hint) in the caller's shop, with its ready photos in
- * order (`photoUploadIds`, story 04-03).
+  * order (`photoUploadIds`, story 04-03), the seller's « Photo principale » (`mainUploadId`, story 15-02;
+  * none: the first photo is the main one) and whether it keeps its edition's cover (story 15-01).
  */
 export async function createListing(
   book: { values: BookValues; fromEditionId: string | null },
@@ -216,6 +237,9 @@ export async function createListing(
   publish: boolean,
   send: typeof fetch = fetch,
   photoUploadIds: string[] = [],
+  mainUploadId: string | null = null,
+  useEditionCover = false,
+  otherTitle: OtherTitle | null = null,
 ): Promise<CreateOutcome> {
   const fields = checkCopy(values);
   const bookErrors = checkBook(book.values);
@@ -231,6 +255,10 @@ export async function createListing(
     ...(description && { description }),
     ...(sellerRef && { sellerRef }),
     ...(photoUploadIds.length && { photoUploadIds }),
+    ...(mainUploadId && { mainUploadId }),
+    // Story 15-01: « Utiliser cette couverture », kept for an edition whose cover was found.
+    ...(useEditionCover && { useEditionCover }),
+    ...(otherTitle && { otherTitle }),
     publish,
   };
   let res: Response;

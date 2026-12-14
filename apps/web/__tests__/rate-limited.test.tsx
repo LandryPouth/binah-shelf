@@ -59,6 +59,7 @@ const line = {
     store: { slug: "page-237", name: "Page 237", district: "Bastos" },
     condition: "VERY_GOOD" as const,
     photoUrl: null,
+    photoIsCover: false,
     priceXaf: 6500,
     inStock: true,
     withdrawn: false,

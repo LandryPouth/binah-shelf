@@ -1,13 +1,18 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { CoversModule } from './covers/covers.module.js';
+import { EditionCoversController } from './edition-covers.controller.js';
 import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
 import { PhotoUploadsService } from './photo-uploads.service.js';
+import { SellerEditionTitlesController } from './seller-edition-titles.controller.js';
 import { SellerEditionsController } from './seller-editions.controller.js';
 import { SellerListingsController } from './seller-listings.controller.js';
 import { SellerListingsService } from './seller-listings.service.js';
+import { TitleAliasesController } from './title-alias-removal.controller.js';
 
 /**
  * A seller's copies (epic 04): the only module that writes `Listing` and its photos (story 04-03:
@@ -16,8 +21,11 @@ import { SellerListingsService } from './seller-listings.service.js';
  * `catalog/public`; readers read copies through the catalogue's seam (in-stock-copies.ts).
  */
 @Module({
-  imports: [CatalogModule, ImagesModule],
-  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController],
+  // The admin's « Retirer ce titre » journals its removal (story 15-03); the editions' covers (story 15-01):
+  // Open Library, copied once to Cloudinary, the takedown journaled.
+  imports: [CatalogModule, ImagesModule, AuditModule, CoversModule],
+  // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
+  controllers: [SellerListingsController, SellerEditionsController, SellerEditionTitlesController, PhotoUploadsController, TitleAliasesController, EditionCoversController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

@@ -74,6 +74,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   condition: "GOOD",
   quantity: 2,
   photos: [],
+  coverIncluded: false,
   description: null,
   handover: PICKUP_ONLY,
   ...over,
@@ -106,11 +107,14 @@ const book: BookPageData = {
     lang: "fr",
     status: "same-language",
   },
+  picture: null,
+  coverCredit: null,
   offers: [FEUILLETS, ESSOS, PAGE],
   shopsCount: 3,
   minPriceXaf: 3800,
   maxPriceXaf: 7500,
   sameRayon: [],
+  otherTitles: [],
 };
 
 /** `listing`: the address's `?listing=` (null: none). */
@@ -138,6 +142,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     toast.info.mockReset();
     push.mockReset();
     toast.error.mockReset();
+    toast.success.mockReset();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     getBookPage.mockReset();
@@ -374,8 +379,10 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const drawer = await screen.findByRole("dialog", { name: "L’exemplaire" });
     expect(drawer).toHaveAttribute("data-overlay-mode", "drawer");
     expect(within(drawer).getByText("Feuillets · Akwa, Douala")).toBeInTheDocument();
+    // The main photo large, the others as thumbnails (story 15-02).
+    expect(drawer.querySelector("[data-slot=copy-photo-main]")).toHaveAttribute("src", FEUILLETS.photos[0]);
     const list = within(drawer).getByRole("list", { name: "Photos de l'exemplaire" });
-    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(FEUILLETS.photos);
+    expect(within(list).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual(FEUILLETS.photos.slice(1));
     expect(within(drawer).getByText("Ce que veut dire « Bon état » :")).toBeInTheDocument();
     expect(within(drawer).getByText(messages.book.conditionText.GOOD)).toBeInTheDocument();
     expect(within(drawer).getByText("Le mot de la boutique")).toBeInTheDocument();
@@ -403,6 +410,59 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     const shown = viewer.querySelector<HTMLElement>("[data-slot=book-stand]")!;
     expect(within(shown).getByRole("img")).toHaveAttribute("src", FEUILLETS.photos[2]);
     expect(within(shown).getByText("3/3")).toBeInTheDocument();
+  });
+
+  describe("the edition's cover (story 15-01)", () => {
+    const COVER = "https://res.cloudinary.com/binah/image/upload/c_limit,h_1600,w_1600/e_improve/f_auto,q_auto/v1/binah-shelf/covers/9782490155111";
+    const EDITION = "55555555-5555-4555-8555-555555555555";
+    const covered = { ...book, picture: COVER, coverCredit: { editionId: EDITION, openLibraryUrl: "https://openlibrary.org/isbn/9782490155111" } };
+
+    it("the header shows the cover, credited « Couverture : Open Library » to openlibrary.org; the offers keep their own photos first", async () => {
+      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [...FEUILLETS.photos, COVER], coverIncluded: true }, ESSOS, PAGE] });
+      const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+      expect(within(stand).getByRole("img", { name: "Couverture de « Les Impatientes »" })).toHaveAttribute("src", COVER);
+      const credit = screen.getByRole("link", { name: "Couverture : Open Library" });
+      expect(credit).toHaveAttribute("href", "https://openlibrary.org/isbn/9782490155111");
+      expect(credit).toHaveAttribute("rel", expect.stringContaining("noopener"));
+      // The offer: its photos in the API's order, the kept cover last; no « Photo de l'édition » label.
+      expect(within(rows()[0]!).getByText("4 photos")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/Photo de l'édition/);
+      // A reader: no removal.
+      expect(screen.queryByRole("button", { name: "Retirer cette couverture" })).not.toBeInTheDocument();
+    });
+
+    it("an offer whose only picture is the kept cover names it the book's cover, never the copy's photo (review P2-4)", async () => {
+      await renderPage({ ...covered, offers: [{ ...FEUILLETS, photos: [COVER], coverIncluded: true }, ESSOS, PAGE] });
+      const row = rows()[0]!;
+      expect(within(row).getByRole("img", { name: "Couverture de « Les Impatientes »" })).toHaveAttribute("src", COVER);
+      expect(within(row).queryByRole("img", { name: "Photo de l'exemplaire, publiée par Feuillets" })).not.toBeInTheDocument();
+    });
+
+    it("no cover: no credit, the cheapest offer's photo", async () => {
+      await renderPage({ ...book, picture: FEUILLETS.photos[0]!, coverCredit: null });
+      expect(screen.queryByRole("link", { name: "Couverture : Open Library" })).not.toBeInTheDocument();
+      const stand = document.querySelector<HTMLElement>("[data-slot=book-stand]")!;
+      expect(within(stand).getByRole("img", { name: "Photo de l'exemplaire, publiée par Feuillets" })).toHaveAttribute("src", FEUILLETS.photos[0]);
+    });
+
+    it("an admin removes it after confirming: DELETE /v1/admin/editions/{id}/cover", async () => {
+      getSessionUser.mockResolvedValue({ id: id(90), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      expect(fetchMock).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/editions/${EDITION}/cover`, expect.objectContaining({ method: "DELETE" })));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Couverture retirée."));
+    });
+
+    it("an admin whose address is not confirmed: no removal", async () => {
+      getSessionUser.mockResolvedValue({ id: id(91), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: false });
+      await renderPage(covered);
+      expect(screen.getByRole("link", { name: "Couverture : Open Library" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Retirer cette couverture" })).not.toBeInTheDocument();
+    });
   });
 
   it("« Ce que veut dire » explains the condition (computer)", async () => {
@@ -517,7 +577,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     unmount();
     await renderPage({
       ...book,
-      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, shopsCount: 2, minPriceXaf: 6000 }],
+      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 6000, matchedAlias: null }],
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
     const link = within(rail).getByRole("link");
@@ -799,6 +859,40 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(hearts()[0]).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+
+  describe("other titles (story 15-03)", () => {
+    const titles = [
+      { id: id(901), title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true },
+      { id: id(902), title: "Der Boy", language: "de", linkedSlug: null, fullWeight: false },
+    ];
+
+    it("lists each title in the reader's words, a link to the linked book on sale, nothing to remove for a reader", async () => {
+      await renderPage({ ...book, otherTitles: titles });
+      const list = screen.getByRole("list", { name: "Autres titres du livre" });
+      const lines = within(list).getAllByRole("listitem");
+      expect(lines.map((line) => line.textContent)).toEqual(["Paru en anglais sous le titre Houseboy", "Paru en allemand sous le titre Der Boy"]);
+      expect(within(lines[0]!).getByRole("link", { name: "Houseboy" })).toHaveAttribute("href", "/books/houseboy");
+      expect(within(lines[1]!).queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Retirer ce titre" })).toBeNull();
+    });
+
+    it("an admin removes a title after confirming: DELETE, then the page is read again", async () => {
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      await renderPage({ ...book, otherTitles: titles.slice(0, 1) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
+      expect(screen.getByText("Retirer « Houseboy » ?")).toBeInTheDocument();
+      const dialog = screen.getByRole("alertdialog");
+      await userEvent.setup().click(within(dialog).getByRole("button", { name: "Retirer ce titre" }));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Titre retiré."));
+      expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/title-aliases/${id(901)}`, expect.objectContaining({ method: "DELETE" }));
+    });
+
+    it("no other title: no list", async () => {
+      await renderPage(book);
+      expect(screen.queryByRole("list", { name: "Autres titres du livre" })).toBeNull();
     });
   });
 });

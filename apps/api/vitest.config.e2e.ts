@@ -24,6 +24,9 @@ export default defineConfig({
       ORDER_ACCOUNT_LIMIT_MINUTE: '1000',
       ORDER_ACCOUNT_LIMIT_HOUR: '1000',
       LISTING_ACCOUNT_LIMIT: '1000',
+      REQUEST_ACCOUNT_LIMIT: '1000',
+      REQUEST_ANSWER_ACCOUNT_LIMIT: '1000',
+      COVER_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
@@ -45,6 +48,8 @@ export default defineConfig({
       WHATSAPP_ACCESS_TOKEN: '',
       WHATSAPP_PHONE_NUMBER_ID: '',
       WHATSAPP_TEMPLATE_NAME: '',
+      // Nor a real message template (story 11-01): the dev message sender, or a fake.
+      WHATSAPP_TEMPLATE_REQUEST_ANSWERED: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',
@@ -57,6 +62,9 @@ export default defineConfig({
       CLOUDINARY_API_KEY: 'test-only-key',
       CLOUDINARY_API_SECRET: 'test-only-cloudinary-secret',
       CLOUDINARY_LISTING_PRESET: 'binah_test_listings',
+      // Never Open Library from a test, even with OPEN_LIBRARY_CONTACT in apps/api/.env (story 15-01): the
+      // source has no network under NODE_ENV=test, and cover tests replace it with a fake.
+      OPEN_LIBRARY_CONTACT: '',
       CLOUDINARY_FOLDER: 'binah-test',
     },
     fileParallelism: false,

@@ -4,18 +4,19 @@ import { createApiClient, type SuggestResults } from "@binah/openapi-client";
 import { SEARCH_RULES, searchQueryText, suggestQueryText } from "@binah/shared";
 import type { LiveSearchAnswer, LiveSearchSource } from "@binah/ui/components/live-search";
 import { Link, useRouter } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { createElement, useMemo } from "react";
+import { MatchedShort } from "@/components/catalog/title-alias";
 import { initialsOf } from "@/lib/initials";
 import { addRecentSearch } from "@/lib/recent-searches";
-import { bookHref, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
+import { bookHref, type PageLanguage, quietAfterRateLimit, searchHref, suggestListings } from "@/lib/search";
 import { useFormat } from "@/lib/format";
 
 /** The browser's client of the API, on the site's own origin (`/api`, next.config rewrites). */
 const browserApi = createApiClient("/api");
 
 /** One for the whole tab: after a 429 the bar, the hero and the drawer all stay quiet. */
-const askSuggest = quietAfterRateLimit((q: string, signal: AbortSignal) => suggestListings(q, signal, browserApi));
+const askSuggest = quietAfterRateLimit((q: string, signal: AbortSignal, lang?: PageLanguage) => suggestListings(q, signal, browserApi, lang));
 
 type SuggestItem = SuggestResults["items"][number];
 
@@ -35,6 +36,7 @@ export function useLiveSearchSource(): LiveSearchSource {
   const format = useFormat();
   const t = useTranslations("liveSearch");
   const router = useRouter();
+  const lang = useLocale() as PageLanguage;
   return useMemo(() => {
     const toAnswer = (results: SuggestResults): LiveSearchAnswer => ({
       query: results.query,
@@ -48,6 +50,8 @@ export function useLiveSearchSource(): LiveSearchSource {
         title: item.title,
         author: item.author,
         byline: t("byline", { author: item.author, shops: item.shopsCount }),
+        // Found by another title (story 15-03): « *Houseboy* (anglais) » under the book's own.
+        matched: item.matchedAlias ? createElement(MatchedShort, { alias: item.matchedAlias }) : undefined,
         price: t("price", { price: format.priceDigits(item.minPriceXaf) }),
         from: item.shopsCount > 1 ? t("from") : undefined,
         photo: item.photoUrl,
@@ -63,7 +67,7 @@ export function useLiveSearchSource(): LiveSearchSource {
     });
     return {
       read: suggestQueryText,
-      fetch: async (query, signal) => toAnswer(await askSuggest(query, signal)),
+      fetch: async (query, signal) => toAnswer(await askSuggest(query, signal, lang)),
       resultsHref: searchHref,
       navigate: (href) => router.push(href),
       onSearch: addRecentSearch,
@@ -81,5 +85,5 @@ export function useLiveSearchSource(): LiveSearchSource {
         announce: (total, query) => t("announce", { total, query }),
       },
     };
-  }, [t, router, format]);
+  }, [t, router, format, lang]);
 }

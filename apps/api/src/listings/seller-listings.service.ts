@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, type SellerEditionDto } from '../catalog/public/index.js';
+import { editionCoverFound } from './covers/edition-covers.service.js';
+import { type EditionOfWork, readSearchQuery, referenceDecided, resolveBook, SellerEditionsService, setCopyOtherTitle, type SellerEditionDto } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { crossedAnotherTransaction } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -8,7 +9,7 @@ import type { SessionUser, UserLocale } from '../identity/public/index.js';
 import { openingBalance } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop, type OwnApprovedShop } from '../shops/public/index.js';
-import { attachablePhotos, photoRequired } from './listing-photos.js';
+import { attachablePhotos, checkPictures, mainChoice, mainPhotoUrl } from './listing-photos.js';
 import { QUANTITY_MIN, descriptionLanguage } from './listing-rules.js';
 import type { CreateListingDto, ListingCopyDto, SellerListingDto } from './seller-listings.dto.js';
 
@@ -91,6 +92,8 @@ export class SellerListingsService {
     const shop = await ownApprovedShop(tx, user.id);
     const edition = await resolveBook(tx, shop.id, dto.book, dto.fromEditionId);
     const { listing, photos, quantity } = await this.writeCopy(tx, shop.id, edition, dto, user.id, descriptionLanguage(user, acceptLanguage));
+    // « Ce livre existe aussi en … sous le titre… » (story 15-03): published at once, vouched for by this copy.
+    if (dto.otherTitle) await setCopyOtherTitle(tx, edition.bookId, { listingId: listing.id, storeId: shop.id }, dto.otherTitle);
     return {
       id: listing.id,
       status: listing.status,
@@ -108,15 +111,20 @@ export class SellerListingsService {
 
   /**
    * The copy `copy` of `edition` in the shop `storeId`, inside `tx`, with its photos (story 04-03):
-   * the shop's ready uploads in the order given, the first one `photoUrl`; a copy is published
+   * the shop's ready uploads in the order given, the main one (`mainUploadId`, else the first, story 15-02)
+   * `photoUrl`; a copy is published
    * only with one, whatever its condition (`PHOTO_REQUIRED`, story 04-07). Its stock (story 05-01): the
    * copy is written at 0, then `inventory/public` opens it at `copy.quantity` (1 when left out) with
    * its `OPENING_BALANCE` movement by `actorId`, in the same transaction; `listings` never writes
    * `Listing.quantity` itself.
    */
   private async writeCopy(tx: Prisma.TransactionClient, storeId: string, edition: EditionOfWork, copy: ListingCopyDto, actorId: string, writtenIn: UserLocale) {
+    // The main photo (story 15-02) is checked first: a wrong one changes nothing.
+    const main = mainChoice(copy.photoUploadIds ?? [], copy.mainUploadId);
     const photos = await attachablePhotos(tx, this.images, storeId, copy.photoUploadIds ?? []);
-    if (copy.publish && photos.length === 0) throw photoRequired();
+    // Story 15-01: between 1 and 6 pictures to publish, the edition's FOUND cover counting as one when kept.
+    const useEditionCover = copy.useEditionCover ?? false;
+    checkPictures(copy.publish, photos.length, useEditionCover && (await editionCoverFound(tx, edition.editionId)));
     const listing = await tx.listing.create({
       data: {
         storeId,
@@ -130,13 +138,14 @@ export class SellerListingsService {
         sellerRef: copy.sellerRef ?? null,
         status: copy.publish ? 'PUBLISHED' : 'DRAFT',
         publishedAt: copy.publish ? new Date() : null,
-        photoUrl: photos[0]?.url ?? null,
+        photoUrl: mainPhotoUrl(photos, main),
+        useEditionCover,
       },
     });
     const quantity = await openingBalance(tx, { listingId: listing.id, storeId }, copy.quantity ?? QUANTITY_MIN, actorId);
     if (photos.length)
       await tx.listingPhoto.createMany({
-        data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url })),
+        data: photos.map((photo, position) => ({ listingId: listing.id, uploadId: photo.uploadId, position, url: photo.url, isMain: photo.uploadId === main })),
       });
     return { listing, photos, quantity };
   }

@@ -3,6 +3,8 @@ import type { components, paths } from './schema.ts';
 
 export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
+export type EditionCover = components['schemas']['EditionCoverDto'];
+export type CoverCredit = components['schemas']['CoverCreditDto'];
 export type BookOffer = components['schemas']['OfferDto'];
 export type BookCondition = components['schemas']['BookCondition'];
 /** A page of `GET /v1/search`: books in stock, one card per book (story 04-10). */
@@ -57,6 +59,9 @@ export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
 export type CallbackRequest = components['schemas']['CallbackRequestDto'];
 /** « Traduction » of the admin desk (`/v1/admin/translation`, story 12-05): the switch, the costs, the circuit. */
 export type TranslationOverview = components['schemas']['TranslationOverviewDto'];
+/** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
+export type Idea = components['schemas']['IdeaDto'];
+export type IdeaList = components['schemas']['IdeaListDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
 export type PublicStoreList = components['schemas']['PublicStoreListDto'];
@@ -93,6 +98,14 @@ export type BookFields = components['schemas']['BookFieldsDto'];
 export type Rayon = components['schemas']['Rayon'];
 /** « Mes livres » (story 04-06): the seller's copies and where each stands, a change, the other shops' price range. */
 export type MyListing = components['schemas']['MyListingDto'];
+/** A copy's other-language title (story 15-03): what the seller typed, while it is live. */
+export type OtherTitle = components['schemas']['OtherTitleDto'];
+/** One title the form offers under « Ce livre existe aussi en … » (story 15-03). */
+export type TitleSuggestion = components['schemas']['TitleSuggestionDto'];
+/** A book's other title on its page (story 15-03), with the linked book's slug while on sale. */
+export type BookPageTitle = components['schemas']['BookPageTitleDto'];
+/** The other title a search matched (story 15-03). */
+export type MatchedAlias = components['schemas']['MatchedAliasDto'];
 export type MyListingState = components['schemas']['MyListingState'];
 export type UpdateListing = components['schemas']['UpdateListingDto'];
 export type PriceRange = components['schemas']['PriceRangeDto'];
@@ -121,3 +134,6 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+export type MyRequest = components['schemas']['MyRequestDto'];
+export type RequestAnswer = components['schemas']['RequestAnswerDto'];
+export type SellerRequest = components['schemas']['SellerRequestDto'];

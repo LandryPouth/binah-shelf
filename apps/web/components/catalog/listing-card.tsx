@@ -34,7 +34,8 @@ type CardItem = Omit<SearchItem, "store"> & { store: SearchItem["store"] | null 
  * condition | price). One element, two layouts.
  *
  * The picture is the seller's photo of this copy when there is one (« Photo de
- * l'exemplaire », as on the board), else the generated cover: results mix both.
+ * l'exemplaire », as on the board), else the edition's cover its seller kept (story 15-01: named
+ * « Couverture de « titre » », never « Photo de l'exemplaire »), else the generated cover.
  * On the desktop tile only a new copy carries a condition tag (« Neuf », board), beside
  * its price rather than over the cover, where it hid the generated cover's title.
  * On the mobile row the 58 px picture has no room for the photo label: a short « Photo »
@@ -70,7 +71,9 @@ export function ListingCard({
   const t = useTranslations("book");
   const tCard = useTranslations("search.card");
   const condition = t(`conditions.${item.condition satisfies BookCondition}`);
-  const photo = item.photoUrl ? { src: item.photoUrl, alt: tCard("photoAlt") } : undefined;
+  const photo = item.photoUrl ? { src: item.photoUrl, alt: item.photoIsCover ? tCard("coverAlt", { title: item.book.title }) : tCard("photoAlt") } : undefined;
+  // The edition's cover a seller kept (story 15-01, review P2-4) shows the book, not this copy: never « Photo de l’exemplaire ».
+  const copyPhoto = photo !== undefined && !item.photoIsCover;
   const outLabel = withdrawn ? tCard("unavailable") : tCard("soldOut");
   const body = (
     <>
@@ -88,7 +91,7 @@ export function ListingCard({
           >
             {outLabel}
           </span>
-        ) : photo ? (
+        ) : copyPhoto ? (
           <span
             data-slot="photo-tag"
             className={`absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs text-paper glass-dark ${l.tileOnly}`}
@@ -114,7 +117,7 @@ export function ListingCard({
           ) : (
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${conditionTone(item.condition)}`}>{condition}</span>
           )}
-          {photo ? (
+          {copyPhoto ? (
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">
               {tCard("photoChip")}
             </span>

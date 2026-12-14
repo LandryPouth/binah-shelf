@@ -54,6 +54,7 @@ const item = (n: number, title = `Livre ${n}`): SearchItem => ({
   store: { slug: "page-237", name: "Page 237", district: "Bastos" },
   condition: "GOOD",
   photoUrl: null,
+  photoIsCover: false,
   priceXaf: 1000 + n,
 });
 /** Page `number` of a shelf of `total` copies, 24 a page as the search answers. */

@@ -117,7 +117,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 11)
   - `home-boundaries`, `home-public-only` (11-07);
   - a spec per module that no other module writes its tables (pattern of `inventory-writes.spec.ts`).
 - **account deletion**:
-  - `requests` registers an `AccountDeletionHooks` hook: the reader's open requests are closed and their supports removed, and answers stay with the anonymised shop record;
+  - `requests` registers an `AccountDeletionHooks` hook: the reader's requests are deleted with the shops' answers to them (story 11-01's spec: « no reader data remains »; review 11-01 aligned this line);
   - `notifications` deletes the reader's outbox rows and preferences;
   - `home` deletes their tastes.
 

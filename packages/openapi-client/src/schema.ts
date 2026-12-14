@@ -464,6 +464,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReaderRequestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/requests/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReaderRequestsController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/requests/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerRequestsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IdeasController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminIdeasController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ideas/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminIdeasController_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ideas/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminIdeasController_markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cart": {
         parameters: {
             query?: never;
@@ -1088,6 +1216,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/editions/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_cover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/editions": {
         parameters: {
             query?: never;
@@ -1112,6 +1256,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["SellerEditionsController_priceRange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/editions/{id}/title-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionTitlesController_suggestions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1179,6 +1339,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["PhotoUploadsController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/title-aliases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TitleAliasesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/editions/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["EditionCoversController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1400,6 +1592,18 @@ export interface components {
             /** @description translated / cached: show the label « Traduit automatiquement · Voir l’original »; anything else: the original, no label */
             status: components["schemas"]["TranslationStatus"];
         };
+        CoverCreditDto: {
+            /**
+             * Format: uuid
+             * @description The edition whose cover it is: the admin removes it with `DELETE /v1/admin/editions/{editionId}/cover`
+             */
+            editionId: string;
+            /**
+             * @description The edition on openlibrary.org
+             * @example https://openlibrary.org/isbn/9782266261548
+             */
+            openLibraryUrl: string;
+        };
         /** @enum {string} */
         City: "YAOUNDE" | "DOUALA" | "KRIBI" | "LIMBE" | "BUEA" | "BAFANG" | "BAFOUSSAM";
         CopyStoreDto: {
@@ -1517,13 +1721,24 @@ export interface components {
              * @example 3
              */
             quantity: number;
-            /** @description The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
+            /** @description The copy's pictures in order: its photos (story 04-03), the first its main one, then its edition's cover when its seller kept it (story 15-01), each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover */
             photos: string[];
+            /** @description Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » » */
+            coverIncluded: boolean;
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
+        };
+        MatchedAliasDto: {
+            /** @example Houseboy */
+            title: string;
+            /**
+             * @description ISO 639-1
+             * @example en
+             */
+            language: string;
         };
         BookCardDto: {
             /** @example ville-cruelle */
@@ -1533,10 +1748,15 @@ export interface components {
             /** @example Eza Boto */
             author: string;
             /**
-             * @description The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover
+             * @description The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
             /**
              * @description Distinct shops with a copy counted
              * @example 3
@@ -1547,6 +1767,26 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number;
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+        };
+        BookPageTitleDto: {
+            /**
+             * Format: uuid
+             * @description For the admin's « Retirer ce titre »
+             */
+            id: string;
+            /** @example Houseboy */
+            title: string;
+            /** @example en */
+            language: string;
+            /**
+             * @description The linked catalogue book's page, while it has a copy on sale
+             * @example houseboy
+             */
+            linkedSlug: string | null;
+            /** @description Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it */
+            fullWeight: boolean;
         };
         BookPageDto: {
             /** @example les-impatientes */
@@ -1576,6 +1816,10 @@ export interface components {
             pages: number | null;
             /** @description The work's summary, in the reader's language when translated (story 12-06); null when it has none */
             summary: components["schemas"]["LocalizedDto"] | null;
+            /** @description The header picture and Open Graph image (story 15-01, the card rule): the edition cover of the cheapest offer whose edition has one, else the cheapest offer's main photo, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
+            picture: string | null;
+            /** @description `picture` is an edition cover: its credit, shown under it; null otherwise */
+            coverCredit: components["schemas"]["CoverCreditDto"] | null;
             /** @description Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock */
             offers: components["schemas"]["OfferDto"][];
             /**
@@ -1595,6 +1839,8 @@ export interface components {
             maxPriceXaf: number | null;
             /** @description Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8 */
             sameRayon: components["schemas"]["BookCardDto"][];
+            /** @description « Paru en anglais sous le titre … » (story 15-03): the book's live titles in other languages, with the linked book's page while it is on sale; never machine-translated */
+            otherTitles: components["schemas"]["BookPageTitleDto"][];
         };
         /** @enum {string} */
         SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
@@ -1692,10 +1938,12 @@ export interface components {
             store: components["schemas"]["StoreSummaryDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -1928,10 +2176,12 @@ export interface components {
             book: components["schemas"]["SearchBookDto"];
             condition: components["schemas"]["BookCondition"];
             /**
-             * @description The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
+             * @description The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover
              * @example /seed/listings/open-book-apples.webp
              */
             photoUrl: string | null;
+            /** @description Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo */
+            photoIsCover: boolean;
             /**
              * @description Price in whole CFA francs (XAF)
              * @example 3000
@@ -1949,6 +2199,118 @@ export interface components {
             items: components["schemas"]["ListingCopyDto"][];
         };
         NoFieldsDto: Record<string, never>;
+        CreateRequestDto: {
+            /**
+             * @description Trimmed; no link, email, phone or HTML (story 14-02), years and tome numbers allowed
+             * @example Le Monde s’effondre
+             */
+            title: string;
+            city: components["schemas"]["City"];
+        };
+        /** @enum {string} */
+        BookRequestStatus: "OPEN" | "FOUND" | "CLOSED";
+        RequestAnswerDto: {
+            /** @example Page 237 */
+            shopName: string;
+            /** @example 5500 */
+            priceXaf: number;
+            /** Format: date-time */
+            answeredAt: string;
+        };
+        MyRequestDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            city: components["schemas"]["City"];
+            status: components["schemas"]["BookRequestStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            answers: components["schemas"]["RequestAnswerDto"][];
+        };
+        MyRequestsDto: {
+            /** @description Newest first */
+            items: components["schemas"]["MyRequestDto"][];
+        };
+        SellerRequestDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            city: components["schemas"]["City"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Whether the caller’s shop answered it already */
+            answeredByMe: boolean;
+            /** @description The price of the caller’s answer, in XAF; null before it answered */
+            myPriceXaf: number | null;
+        };
+        SellerRequestsDto: {
+            /** @description The open requests of the shop’s city, newest first, at most 100 */
+            items: components["schemas"]["SellerRequestDto"][];
+        };
+        AnswerRequestDto: {
+            /**
+             * @description Whole francs CFA
+             * @example 5500
+             */
+            priceXaf: number;
+        };
+        PostIdeaDto: {
+            /** @example Pouvoir réserver un livre pour samedi */
+            text: string;
+            /**
+             * @description The path of the site it was sent from: no host
+             * @example /help
+             */
+            page?: string;
+        };
+        IdeaSentDto: {
+            /** Format: uuid */
+            id: string;
+        };
+        IdeaAuthorDto: {
+            /**
+             * @description First name and initial; null when the account is deleted
+             * @example Aïcha N.
+             */
+            name: string | null;
+            /** @description The account was deleted: the guichet shows « Compte supprimé » */
+            deleted: boolean;
+        };
+        IdeaDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Shown as plain text, never as HTML or a link */
+            text: string;
+            /** @example /help */
+            page: string | null;
+            /**
+             * @description The author's role when it was sent
+             * @enum {string}
+             */
+            role: "READER" | "SELLER" | "ADMIN";
+            /**
+             * @description The author's language when it was sent; never translated
+             * @enum {string|null}
+             */
+            locale: "fr" | "en" | null;
+            author: components["schemas"]["IdeaAuthorDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        IdeaListDto: {
+            /** @description Unread first, then read; newest first in each */
+            items: components["schemas"]["IdeaDto"][];
+            /** @description Unread ideas, for the tab count */
+            unreadCount: number;
+        };
+        IdeaUnreadCountDto: {
+            /** @description Unread ideas, for the tab count */
+            unreadCount: number;
+        };
         /** @enum {string} */
         CartLineState: "OK" | "LOW" | "SOLD_OUT" | "WITHDRAWN";
         CartLineDto: {
@@ -3124,6 +3486,16 @@ export interface components {
             rayon?: components["schemas"]["Rayon"] | null;
             pages?: number | null;
         };
+        OtherTitleDto: {
+            /** @example The Little Prince */
+            title: string;
+            /**
+             * @description ISO 639-1, one of the catalogue's languages, not the book's own (400 ALIAS_SAME_LANGUAGE)
+             * @example en
+             * @enum {string}
+             */
+            language: "fr" | "en";
+        };
         CreateListingDto: {
             condition: components["schemas"]["BookCondition"];
             /**
@@ -3146,8 +3518,15 @@ export interface components {
              * @example RAYON-B3
              */
             sellerRef?: string;
-            /** @description The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07) */
+            /** @description The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6). The main photo is `mainUploadId`, else the first (story 15-02) */
             photoUploadIds?: string[];
+            /**
+             * Format: uuid
+             * @description « Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one
+             */
+            mainUploadId?: string;
+            /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out */
+            useEditionCover?: boolean;
             /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
             publish: boolean;
             /** @description « Le livre »: title and author required, the rest optional */
@@ -3157,6 +3536,8 @@ export interface components {
              * @description The suggestion tapped (`GET /v1/seller/editions`): a hint only; the copy joins it when `book` is as that edition has it, else the rules of `book` apply
              */
             fromEditionId?: string;
+            /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
+            otherTitle?: components["schemas"]["OtherTitleDto"] | null;
         };
         /** @enum {string} */
         ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
@@ -3230,6 +3611,8 @@ export interface components {
              */
             id: string;
             url: string;
+            /** @description Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one */
+            isMain: boolean;
         };
         MyListingDto: {
             /** Format: uuid */
@@ -3272,6 +3655,10 @@ export interface components {
             edition: components["schemas"]["MyListingEditionDto"];
             /** @description In order, the first the main one */
             photos: components["schemas"]["MyListingPhotoDto"][];
+            /** @description The other-language title this copy vouches for (story 15-03), while it is live */
+            otherTitle: components["schemas"]["OtherTitleDto"] | null;
+            /** @description « Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover */
+            useEditionCover: boolean;
         };
         MyListingsDto: {
             /** @description Every copy of the caller's shop, newest first, unpaged */
@@ -3285,6 +3672,8 @@ export interface components {
              * @description With `book`: the suggestion tapped, a hint only
              */
             fromEditionId?: string;
+            /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
+            otherTitle?: components["schemas"]["OtherTitleDto"] | null;
             condition?: components["schemas"]["BookCondition"];
             /**
              * @description Whole francs CFA; live at once on a published copy
@@ -3295,8 +3684,26 @@ export interface components {
             description?: string | null;
             /** @description « Votre référence », trimmed; null clears it */
             sellerRef?: string | null;
-            /** @description The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop */
+            /** @description The new list of photos in order: the copy's own (`photos[].id`) and new ready uploads of the shop. The current main photo stays main if it stays, and the choice is cleared if it is removed (story 15-02) */
             photoUploadIds?: string[];
+            /**
+             * Format: uuid
+             * @description « Photo principale » (story 15-02): one of the photos the copy has after this change (`photoUploadIds` when sent, else its current ones), else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`; null: no choice, the first photo is the main one. Left out: the current choice is kept while its photo stays
+             */
+            mainUploadId?: string | null;
+            /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out */
+            useEditionCover?: boolean;
+        };
+        /**
+         * @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later
+         * @enum {string}
+         */
+        EditionCoverStatus: "FOUND" | "NONE" | "UNKNOWN";
+        EditionCoverDto: {
+            /** @description FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later */
+            status: components["schemas"]["EditionCoverStatus"];
+            /** @description The cover at Cloudinary (never the source's own URL); null unless FOUND */
+            url: string | null;
         };
         SellerEditionDto: {
             /**
@@ -3346,6 +3753,19 @@ export interface components {
         PriceRangeDto: {
             /** @description The lowest and highest price of the work (every edition, story 04-07) in this condition in 3 or more other approved shops (published, in stock); null below 3 shops */
             range: components["schemas"]["PriceRangeValueDto"] | null;
+        };
+        /** @enum {string} */
+        TitleSuggestionKind: "ALIAS" | "CATALOGUE";
+        TitleSuggestionDto: {
+            /** @example Houseboy */
+            title: string;
+            /** @example en */
+            language: string;
+            kind: components["schemas"]["TitleSuggestionKind"];
+        };
+        TitleSuggestionsDto: {
+            /** @description At most 10: the book's live titles in that language first, then catalogue books in that language by the same author */
+            items: components["schemas"]["TitleSuggestionDto"][];
         };
         PhotoUploadsAvailabilityDto: {
             available: boolean;
@@ -3720,6 +4140,8 @@ export interface operations {
                 priceMax?: number;
                 /** @description ISO 639-1 */
                 language?: string;
+                /** @description The reader's page language (story 15-03): at an equal match, its books come first. Never a filter. */
+                lang?: "fr" | "en";
                 city?: components["schemas"]["City"];
                 /** @description A shop's slug; an unknown one leaves no result */
                 store?: string;
@@ -3777,6 +4199,8 @@ export interface operations {
                 priceMax?: number;
                 /** @description ISO 639-1 */
                 language?: string;
+                /** @description The reader's page language (story 15-03): at an equal match, its books come first. Never a filter. */
+                lang?: "fr" | "en";
                 city?: components["schemas"]["City"];
                 /** @description A shop's slug; an unknown one leaves no result */
                 store?: string;
@@ -3824,6 +4248,8 @@ export interface operations {
             query: {
                 /** @description Title, author or ISBN; trimmed, 2 to 100 characters */
                 q: string;
+                /** @description The reader's page language (story 15-03), as for the full search */
+                lang?: "fr" | "en";
             };
             header?: never;
             path?: never;
@@ -4811,6 +5237,377 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ReaderRequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Published at once, OPEN for 60 days, seen by the approved shops of its city */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRequestDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 requests a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ReaderRequestsController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRequestsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open requests of the shop’s city: title, city and date, never the reader */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerRequestsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequestDto"];
+            };
+        };
+        responses: {
+            /** @description « Je l’ai »: saved, and the reader is told on WhatsApp (after the commit, whatever becomes of the message) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestAnswerDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ALREADY_ANSWERED: the shop answered it already */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    IdeasController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostIdeaDto"];
+            };
+        };
+        responses: {
+            /** @description Saved; the same text again within a minute answers the same idea */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaSentDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: text of 10 to 1 000 characters, page a path of the site */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: 5 ideas a day per account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminIdeasController_list: {
+        parameters: {
+            query?: {
+                state?: "unread" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminIdeasController_unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaUnreadCountDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminIdeasController_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read (again: nothing changes) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description IDEA_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7056,7 +7853,7 @@ export interface operations {
                     "application/json": components["schemas"]["SellerListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already */
+            /** @description VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7273,7 +8070,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyListingDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already */
+            /** @description VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7445,6 +8242,65 @@ export interface operations {
             };
         };
     };
+    SellerEditionsController_cover: {
+        parameters: {
+            query: {
+                /** @description An ISBN-13 with a valid check digit (hyphens and spaces allowed); an ISBN-10 is refused */
+                isbn: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionCoverDto"];
+                };
+            };
+            /** @description ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 cover lookups a minute for this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     SellerEditionsController_find: {
         parameters: {
             query: {
@@ -7555,6 +8411,58 @@ export interface operations {
             };
             /** @description EDITION_NOT_FOUND: unknown, or one the shop may not see */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionTitlesController_suggestions: {
+        parameters: {
+            query: {
+                /** @description The language of the other title, ISO 639-1 */
+                language: "fr" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty for an unknown edition */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleSuggestionsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `language` missing or not ISO 639-1, or an id that is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7785,6 +8693,100 @@ export interface operations {
             };
             /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TitleAliasesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ALIAS_NOT_FOUND: unknown, or already removed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    EditionCoversController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description EDITION_NOT_FOUND: unknown, or an edition without ISBN */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

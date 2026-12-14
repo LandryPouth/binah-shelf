@@ -23,6 +23,8 @@ export interface ImagesConfig {
   preset: string;
   /** Where every listing photo lives: `<CLOUDINARY_FOLDER>/listings`. */
   assetFolder: string;
+  /** Where every edition cover lives (story 15-01): `<CLOUDINARY_FOLDER>/covers`. */
+  coverFolder: string;
 }
 
 /**
@@ -50,5 +52,5 @@ export function readImagesConfig(env: NodeJS.ProcessEnv = process.env): ImagesCo
     !FOLDER.test(folder) && 'CLOUDINARY_FOLDER',
   ].filter(Boolean);
   if (malformed.length) throw new Error(`Cloudinary configuration malformed: ${malformed.join(', ')} (letters, digits, - and _ only; folder parts separated by /)`);
-  return { cloudName, apiKey, apiSecret, preset, assetFolder: `${folder}/listings` };
+  return { cloudName, apiKey, apiSecret, preset, assetFolder: `${folder}/listings`, coverFolder: `${folder}/covers` };
 }

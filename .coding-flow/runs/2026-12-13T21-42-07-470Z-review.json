@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T21:42:07.470Z",
+  "story": "epics/epic-10-admin-and-support/story-10-01-help-and-ideas",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-13T21:42:02.601Z",
+    "git": {
+      "commit": "9015dac1e394b06ebef9c8adff6d43f63d3eee0e",
+      "shortCommit": "9015dac",
+      "branch": "story-10-01-help-and-ideas",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "878c9eb4138d71ba6f2fcbdfe481d0712d43b702"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

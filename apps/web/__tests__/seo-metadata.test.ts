@@ -27,6 +27,7 @@ const offer = (priceXaf: number, photos: string[] = []): Offer => ({
   condition: "GOOD",
   quantity: 1,
   photos,
+  coverIncluded: false,
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
@@ -43,11 +44,14 @@ const BOOK: BookPage = {
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [offer(12000, [PHOTO]), offer(14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
   maxPriceXaf: 14500,
   sameRayon: [],
+  otherTitles: [],
 };
 
 const metadata = (locale: string, book: BookPage | null = BOOK) => {
@@ -84,6 +88,12 @@ describe("book page metadata (story 14-06)", () => {
     expect(meta.description).toMatch(/^Banda, jeune homme du Sud, vient vendre/);
     expect(meta.description).not.toContain("\n");
     expect((meta.description as string).length).toBeLessThanOrEqual(160);
+  });
+
+  it("the edition's cover, when the page shows one, is the Open Graph image (story 15-01)", async () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782708701231";
+    const meta = await metadata("fr", { ...BOOK, picture: cover, coverCredit: { editionId: "00000000-0000-4000-8000-000000000009", openLibraryUrl: "https://openlibrary.org/isbn/9782708701231" } });
+    expect(meta.openGraph).toMatchObject({ images: [{ url: cover, alt: "Ville cruelle" }] });
   });
 
   it("no offer left: says so, no picture; an unknown book: nothing", async () => {

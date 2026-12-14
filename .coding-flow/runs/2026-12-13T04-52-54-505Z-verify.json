@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2026-12-13T04:52:54.505Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn",
+  "provenance": {
+    "capturedAt": "2026-12-13T04:52:51.251Z",
+    "git": {
+      "commit": "4c38257644ba55cc00071f16dbcce555d15c2a66",
+      "shortCommit": "4c38257",
+      "branch": "story-15-01-real-covers-by-isbn",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2350ebd8e06c1b294578b26fea42361c1c4eb185"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-01-real-covers-by-isbn",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "6053c5480a9e2fab3502255d1af92eb0445fda94",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 9,
+    "unchecked": [
+      "Given the fake source returns a 600×900 JPEG for ISBN 9782266261548, when a seller asks `GET /v1/seller/editions/cover?isbn=9782266261548`, then the answer is `FOUND` with a Cloudinary URL, the edition stores `coverStatus FOUND`, its provenance and the size, and a second request does not call the source again.",
+      "Given the source returns 404, a 128×212 image, a 600-byte body, or times out after 8 s, when the cover is asked, then the answer is `NONE` (the timeout: `UNKNOWN`), nothing is uploaded, and `NONE` is not looked up again before 30 days.",
+      "Given an invalid ISBN, or a valid ISBN-10, when the cover is asked, then 400 and no request leaves the API; given `OPEN_LIBRARY_CONTACT` unset, then `NONE`/`UNKNOWN` and no request leaves.",
+      "Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, or the box is unchecked, then 400 `PHOTO_REQUIRED` as today (create, edit and publish again); when the edition has a `FOUND` cover and « Utiliser cette couverture » is kept, then it is published; given that copy, when its edition's cover is later removed by the admin, then it stays published and shows the generated cover until the seller adds a photo.",
+      "Given a book whose cheapest copy has a seller photo and whose edition has a cover, when it appears in `/fr/search?q=…`, the no-word search, the live search and the home, then its card shows the cover; given no counted copy's edition has a cover, then the card shows the cheapest copy's photo; given neither, the generated cover.",
+      "Given the 1-to-6 rule: 0 pictures (no photo, box unchecked or no cover) → 400 `PHOTO_REQUIRED`; the kept cover alone → published; 7 pictures in all → refused. Given an edition with a `FOUND` cover kept by the seller, when the copy is sent with 6 photos, then 400 with the sentence « 6 photos au plus, couverture comprise. » in the seller's language and nothing changes; with 5 photos, then it is published and shows 6 pictures (the 5 photos, then the cover); with the box unchecked, 6 photos are accepted.",
+      "Given that book's page, then each offer shows its own photos first, the header and the Open Graph image show the cover, and « Couverture : Open Library » links to openlibrary.org.",
+      "Given the admin removes an edition's cover, then the card falls back to the photo, the edition is never looked up again, and an audit row names the admin.",
+      "Browser check at 390 px and 1440 px: the listing form with a found cover (box checked, then unchecked → « Ajoutez au moins une photo »), a search page with covers, a book page with the attribution."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "f1c04f7dd77b7bbd0457ff484548fb0cf4dc824b",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 389,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 9ef1292800615047\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:build: cache hit, replaying logs 0ada7beeefc089d6\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: cache hit, replaying logs a046e369d9dfcd41\n@binah/api:typecheck: cache hit, replaying logs 8a25279e1abba155\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/ui:build: cache hit, replaying logs cfa1ce4e528360d4\n@binah/shared:typecheck: cache hit, replaying logs e611042a2e4ffd92\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/web:typecheck: cache hit, replaying logs 78f0ead378e7ba50\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 5b68107f62a93854\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-07-08-two-handover-modes-and-district-prices/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    45ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 653889,
+      "cache": "partial",
+      "cached": 7,
+      "total": 10,
+      "stdoutTail": "2m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -6,10 +6,11 @@\u001b[39m\n@binah/api:test: \u001b[2m        \"title\": \"Le Vieux Nègre et la Médaille\",\u001b[22m\n@binah/api:test: \u001b[2m      },\u001b[22m\n@binah/api:test: \u001b[2m      \"condition\": \"GOOD\",\u001b[22m\n@binah/api:test: \u001b[2m      \"inStock\": false,\u001b[22m\n@binah/api:test: \u001b[2m      \"listingId\": \"43b90db0-1d8a-48e4-9b56-32fde5056cf2\",\u001b[22m\n@binah/api:test: \u001b[31m+     \"photoIsCover\": false,\u001b[39m\n@binah/api:test: \u001b[2m      \"photoUrl\": null,\u001b[22m\n@binah/api:test: \u001b[2m      \"priceXaf\": 4200,\u001b[22m\n@binah/api:test: \u001b[2m      \"store\": null,\u001b[22m\n@binah/api:test: \u001b[2m      \"withdrawn\": false,\u001b[22m\n@binah/api:test: \u001b[2m    },\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/shelf.e2e-spec.ts:\u001b[2m219:33\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m217|\u001b[39m     \u001b[35mtry\u001b[39m {\n@binah/api:test:     \u001b[90m218|\u001b[39m       const listed = await http().get('/v1/shelf').set('Cookie', reade…\n@binah/api:test:     \u001b[90m219|\u001b[39m       \u001b[34mexpect\u001b[39m(listed\u001b[33m.\u001b[39mbody\u001b[33m.\u001b[39mitems)\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m([\n@binah/api:test:     \u001b[90m   |\u001b[39m                                 \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m220|\u001b[39m         {\n@binah/api:test:     \u001b[90m221|\u001b[39m           listingId\u001b[33m:\u001b[39m hidden\u001b[33m,\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shelf.e2e-spec.ts\u001b[2m > \u001b[22m/v1/shelf (story 06-06): a reader keeps copies aside, their own only\u001b[2m > \u001b[22mwithdrawn copy shows plus disponible (story 04-06): kept, not in stock, its shop named; keeping it anew is 404\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ { …(9) } ] to deeply equal [ { …(8) } ]\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -6,10 +6,11 @@\u001b[39m\n@binah/api:test: \u001b[2m        \"title\": \"Le Vieux Nègre et la Médaille\",\u001b[22m\n@binah/api:test: \u001b[2m      },\u001b[22m\n@binah/api:test: \u001b[2m      \"condition\": \"GOOD\",\u001b[22m\n@binah/api:test: \u001b[2m      \"inStock\": false,\u001b[22m\n@binah/api:test: \u001b[2m      \"listingId\": \"b97bc2eb-5b05-45b8-a14a-c368b48550eb\",\u001b[22m\n@binah/api:test: \u001b[31m+     \"photoIsCover\": false,\u001b[39m\n@binah/api:test: \u001b[2m      \"photoUrl\": null,\u001b[22m\n@binah/api:test: \u001b[2m      \"priceXaf\": 3500,\u001b[22m\n@binah/api:test: \u001b[2m      \"store\": {\u001b[22m\n@binah/api:test: \u001b[2m        \"district\": \"Akwa\",\u001b[22m\n@binah/api:test: \u001b[2m        \"name\": \"Étagère e2e\",\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/shelf.e2e-spec.ts:\u001b[2m259:33\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m257|\u001b[39m     \u001b[35mtry\u001b[39m {\n@binah/api:test:     \u001b[90m258|\u001b[39m       const listed = await http().get('/v1/shelf').set('Cookie', reade…\n@binah/api:test:     \u001b[90m259|\u001b[39m       \u001b[34mexpect\u001b[39m(listed\u001b[33m.\u001b[39mbody\u001b[33m.\u001b[39mitems)\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m([\n@binah/api:test:     \u001b[90m   |\u001b[39m                                 \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m260|\u001b[39m         {\n@binah/api:test:     \u001b[90m261|\u001b[39m           listingId\u001b[33m:\u001b[39m inStock\u001b[33m,\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m68 passed\u001b[39m\u001b[22m\u001b[90m (71)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m5 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m642 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (648)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 05:42:07\n@binah/api:test: \u001b[2m   Duration \u001b[22m 634.75s\u001b[2m (tests 89%, import 11%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 3ed2229f2976dea7\n\n Tasks:    8 successful, 10 total\nCached:    7 cached, 10 total\n  Time:    10m53.434s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ { …(9) } ] to deeply equal [ { …(8) } ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/shelf.e2e-spec.ts\u001b[2m > \u001b[22m/v1/shelf (story 06-06): a reader keeps copies aside, their own only\u001b[2m > \u001b[22mwithdrawn copy shows plus disponible (story 04-06): kept, not in stock, its shop named; keeping it anew is 404",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ { …(9) } ] to deeply equal [ { …(8) } ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m3 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m68 passed\u001b[39m\u001b[22m\u001b[90m (71)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m5 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m642 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (648)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4969,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "e unintentional scoping of `this`.\n@binah/api:lint:     ,-[src/orders/order-expiry.spec.ts:29:12]\n@binah/api:lint:  28 |     expect(holds.endHolderIn).toHaveBeenCalledWith(tx, 'fine', NOW);\n@binah/api:lint:  29 |     expect(holds.endHolderIn).not.toHaveBeenCalledWith(tx, 'broken', NOW);\n@binah/api:lint:     :            ^^^^^^^^^^^^^^^^^|\n@binah/api:lint:     :                    |        `-- This reference may be unbound and lose `this` context\n@binah/api:lint:  30 |     expect(logged).toHaveBeenCalledWith(expect.stringContaining('broken'));\n@binah/api:lint:     `----\n@binah/api:lint:   help: If your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 23 warnings and 0 errors.\n@binah/api:lint: Finished in 2.6s on 461 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    46ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3465,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-01-real-covers-by-isbn\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1238 modules, 4815 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

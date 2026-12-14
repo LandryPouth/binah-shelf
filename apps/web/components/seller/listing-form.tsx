@@ -6,6 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
+import { isbn13Of } from "@binah/shared";
 import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useCallback, useId, useState } from "react";
@@ -15,7 +16,10 @@ import { routes } from "@/lib/navigation";
 import { listingHref } from "@/lib/search";
 import { type CopyErrors, type CopyField, type CopyValues, checkCopy, checkPhotos, copyRefusalTexts, createListing, EMPTY_COPY, readPrice } from "@/lib/seller-listings";
 import { BookFields } from "./book-fields";
+import { OtherTitleField } from "./other-title-field";
+import { checkOtherTitle, EMPTY_OTHER_TITLE, type OtherTitleError, type OtherTitleValues, otherTitleBody } from "@/lib/other-title";
 import { CopyFields } from "./copy-fields";
+import { EditionCover, useEditionCover } from "./edition-cover";
 import { ListingPhotos, type PhotosState } from "./listing-photos";
 import { ListingPreview } from "./listing-preview";
 
@@ -95,6 +99,21 @@ export function useBookState(initial: BookValues, initialEditionId: string | nul
   return { values, fromEditionId, filled, errors, isbnOther, change, pick, clear, setErrors, setIsbnOther };
 }
 
+/** The copy's other title (story 15-03): the field's values, and the error said until it changes. */
+export function useOtherTitleState(initial: OtherTitleValues) {
+  const [values, setValues] = useState<OtherTitleValues>(initial);
+  const [error, setError] = useState<OtherTitleError | undefined>(undefined);
+  const change = (next: OtherTitleValues) => {
+    setValues(next);
+    setError(undefined);
+  };
+  const reset = (next: OtherTitleValues) => {
+    setValues(next);
+    setError(undefined);
+  };
+  return { values, error, change, reset, setError };
+}
+
 /**
  * « Ajouter un livre » in one form (story 04-07, boards Vendeur-ajout and Vendeur-ajout-mobile):
  * 01 « Le livre » (title with suggestions, author, the optional details), 02 « Votre exemplaire »,
@@ -111,6 +130,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const id = useId();
   const trackLoading = useTrackLoading();
   const book = useBookState(EMPTY_BOOK, null);
+  const other = useOtherTitleState(EMPTY_OTHER_TITLE);
   const [values, setValues] = useState<CopyValues>(EMPTY_COPY);
   const [errors, setErrors] = useState<CopyErrors>({});
   // A server refusal's sentence per field, in the page's language (story 12-02): shown while its error stands.
@@ -120,12 +140,20 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<"publish" | "draft" | null>(null);
   const [round, setRound] = useState(0);
-  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null });
+  const [photos, setPhotos] = useState<PhotosState>({ ids: [], busy: false, failed: false, main: null, mainUploadId: null });
   const photosChanged = useCallback((next: PhotosState) => {
     setPhotos(next);
     setErrors(({ photos: _photos, ...rest }) => rest);
   }, []);
   const notApproved = useCallback(() => setFormError("notApproved"), []);
+  // Story 15-01: the edition's cover for the ISBN typed, kept unless the seller unchecks it.
+  const cover = useEditionCover(isbn13Of(book.values.isbn));
+  const [useCover, setUseCover] = useState(true);
+  const coverKept = cover?.status === "FOUND" && useCover;
+  const keepCover = (use: boolean) => {
+    setUseCover(use);
+    setErrors(({ photos: _photos, ...rest }) => rest);
+  };
 
   const change = (patch: Partial<CopyValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -139,8 +167,10 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
 
   const startAgain = () => {
     book.clear();
+    other.reset(EMPTY_OTHER_TITLE);
     setValues(EMPTY_COPY);
     setErrors({});
+    setUseCover(true);
     setRound((n) => n + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -149,17 +179,30 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     if (pending) return;
     setFormError(null);
     setServerTexts({});
-    const photoError = checkPhotos(publish, photos, photosAvailable);
+    const photoError = checkPhotos(publish, photos, photosAvailable, coverKept);
     const found: CopyErrors = { ...checkCopy(values), ...(photoError && { photos: photoError }) };
     const bookFound = checkBook(book.values);
-    if (Object.keys(found).length || Object.keys(bookFound).length) {
+    const otherFound = checkOtherTitle(other.values, book.values.language, book.values.title);
+    if (Object.keys(found).length || Object.keys(bookFound).length || otherFound) {
       setErrors(found);
       book.setErrors(bookFound);
+      other.setError(otherFound);
       setAttempt((n) => n + 1);
       return;
     }
     setPending(publish ? "publish" : "draft");
-    const outcome = await trackLoading(createListing({ values: book.values, fromEditionId: book.fromEditionId }, values, publish, fetch, photos.ids));
+    const outcome = await trackLoading(
+      createListing(
+        { values: book.values, fromEditionId: book.fromEditionId },
+        values,
+        publish,
+        fetch,
+        photos.ids,
+        photos.mainUploadId,
+        coverKept,
+        otherTitleBody(other.values, book.values.language),
+      ),
+    );
     setPending(null);
     if (outcome.ok) {
       const { listing } = outcome;
@@ -179,6 +222,7 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
     setServerTexts(copyRefusalTexts(outcome.refusals, (refusal) => validationText(tAll, refusal)));
     book.setErrors(outcome.book ?? {});
     book.setIsbnOther(outcome.isbnOther ?? null);
+    other.setError(outcome.otherTitle);
     setAttempt((n) => n + 1);
     setFormError(outcome.form ?? null);
   }
@@ -213,6 +257,18 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
               onChange={book.change}
               onPick={book.pick}
               onNotApproved={notApproved}
+              afterTitle={
+                <OtherTitleField
+                  key={`other-${round}`}
+                  id={`${id}-other-title`}
+                  values={other.values}
+                  bookLanguage={book.values.language}
+                  editionId={book.fromEditionId}
+                  error={other.error}
+                  attempt={attempt}
+                  onChange={other.change}
+                />
+              }
             />
           </Section>
           <Section number="02" title={t("copy.title")}>
@@ -226,6 +282,11 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
               onChange={photosChanged}
               error={errors.photos ? t(`errors.${errors.photos}`) : undefined}
               attempt={attempt}
+              cover={{
+                box: <EditionCover id={`${id}-cover`} lookup={cover} use={useCover} onUse={keepCover} />,
+                shown: cover?.status === "FOUND",
+                kept: coverKept,
+              }}
             />
           </Section>
           <Section
@@ -267,7 +328,8 @@ export function ListingForm({ shopName, photosAvailable = true }: { shopName: st
             condition={values.condition}
             priceXaf={readPrice(values.price)}
             shopName={shopName}
-            photoUrl={photos.main}
+            photoUrl={photos.main ?? (coverKept ? cover.url : null)}
+            photoIsCover={!photos.main && coverKept}
           />
         </aside>
       </div>

@@ -38,6 +38,41 @@ for (const [file, what] of [
   });
 }
 
+for (const [file, what, rule] of [
+  ['apps/api/src/notifications/imports-a-domain.ts', 'notifications imports a domain module', /notifications-boundaries/],
+  ['apps/api/src/shelf/imports-requests-internals.ts', 'a module imports the internals of requests', /requests-public-only/],
+  ['apps/api/src/requests/imports-notifications-internals.ts', 'requests imports the internals of notifications', /notifications-public-only/],
+  ['apps/api/src/requests/imports-orders.ts', 'requests imports orders', /requests-boundaries/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-01), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
+for (const [file, what, rule] of [
+  ['apps/api/src/meta-webhook/imports-a-domain.ts', 'meta-webhook imports a domain module', /meta-webhook-boundaries/],
+  ['apps/api/src/notifications/imports-meta-webhook-internals.ts', 'a domain imports the internals of meta-webhook', /meta-webhook-public-only/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-02), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
+for (const [file, what] of [
+  ['apps/api/src/catalog/reaches-cloudinary.ts', 'catalog imports the Cloudinary client'],
+  ['apps/api/src/catalog/covers/reaches-cloudinary.ts', 'catalog/covers imports the Cloudinary client'],
+]) {
+  test(`lint:deps fails when ${what}, naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, /images-via-listings-only/);
+  });
+}
+
 for (const [file, what] of [
   ['apps/web/imports-e2e-tests.ts', 'apps/web imports the E2E bench'],
   ['packages/shared/imports-e2e-tests.ts', 'a shared package imports the E2E bench'],
