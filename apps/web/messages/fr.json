@@ -2422,6 +2422,7 @@
     "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
     "OWNER_GONE": "Le compte qui a demandé cette boutique n’existe plus.",
     "OWN_APPLICATION": "Votre propre demande : un autre admin doit la traiter.",
+    "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
     "PHONE_NOT_ON_WHATSAPP": "Ce numéro n’a pas WhatsApp.",
@@ -2453,6 +2454,7 @@
     "STOCK_RESERVED": "{reservedQuantity, plural, one {# exemplaire réservé} other {# exemplaires réservés}} par un paiement en cours.",
     "STORE_NOT_FOUND": "Cette boutique est introuvable.",
     "TOO_MANY_CODES": "3 codes par heure au maximum, pour protéger votre compte.",
+    "TOO_MANY_OPEN_REQUESTS": "Vous avez déjà 10 demandes ouvertes : attendez qu’une d’elles soit trouvée ou se termine.",
     "TOO_MANY_PENDING_ORDERS": "Vous avez déjà trop de commandes en attente de paiement. Payez-en une ou attendez la fin de sa réservation.",
     "TOO_MANY_UPLOADS": "Trop de photos envoyées : réessayez plus tard.",
     "UNAUTHENTICATED": "Vous devez être connecté.",
@@ -2674,7 +2676,7 @@
     "metaTitle": "On cherche : demander un livre",
     "eyebrow": "Demandes des lecteurs",
     "title": "On cherche…",
-    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Les boutiques de la ville voient la demande ; dès que l’une d’elles l’a, sa réponse s’affiche ici, et sur WhatsApp si votre numéro est vérifié.",
+    "intro": "Un livre introuvable sur Binah Shelf ? Demandez-le. Toutes les boutiques de la ville voient la demande ; dès que l’une d’elles le publie, la demande passe en « Trouvé ».",
     "form": {
       "label": "Demander un livre",
       "title": "Titre du livre",
@@ -2682,21 +2684,59 @@
       "city": "Ville",
       "submit": "Publier ma demande",
       "sending": "Publication…",
-      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville et la date.",
+      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville, l’état et le budget.",
       "published": "Demande publiée. Les boutiques de {city} la voient.",
       "tooShort": "Écrivez au moins {min} caractères.",
-      "tooLong": "{max} caractères au plus."
+      "tooLong": "{max} caractères au plus.",
+      "open": "Demander un livre",
+      "author": "Auteur",
+      "authorHint": "(si vous le connaissez)",
+      "authorPlaceholder": "Mongo Beti",
+      "details": "Édition, ISBN ou précision",
+      "detailsHint": "(facultatif)",
+      "detailsPlaceholder": "Ex. édition CLÉ, programme de 4e",
+      "condition": "État accepté",
+      "conditions": {
+        "NEW_ONLY": "Neuf seulement",
+        "USED": "Occasion",
+        "ANY": "Peu importe"
+      },
+      "budget": "Budget max",
+      "budgetUnit": "FCFA",
+      "budgetRange": "Un budget entre {min} et {max}.",
+      "school": "Programme scolaire",
+      "onSale": "Il est déjà en vente :",
+      "onSaleSee": "voir",
+      "onSaleShops": "{shops, plural, one {# boutique} other {# boutiques}} · dès {price}",
+      "askAnyway": "Le demander quand même",
+      "linked": "Lié à « {title} » : la demande passe en « Trouvé » dès qu’une boutique de la ville l’a, dans votre état et votre budget.",
+      "unlink": "Retirer le lien",
+      "tooLongField": "{max} caractères au plus.",
+      "cover": {
+        "label": "Une photo de la couverture ?",
+        "hint": "(facultatif)",
+        "add": "Ajouter une photo",
+        "sending": "Envoi… {percent} %",
+        "remove": "Retirer la photo",
+        "preview": "Photo de la couverture",
+        "wait": "Attendez la fin de l’envoi de la photo.",
+        "errors": {
+          "type": "Format refusé : JPEG, PNG, WebP ou HEIC.",
+          "large": "Photo trop lourde : 10 Mo au plus.",
+          "unavailable": "Les photos sont indisponibles pour le moment.",
+          "tooMany": "Trop de photos envoyées pour le moment : réessayez plus tard.",
+          "failed": "L'envoi n'a pas abouti.",
+          "notApproved": "L'envoi n'a pas abouti."
+        }
+      }
     },
     "mine": {
       "title": "Mes demandes",
-      "searching": "En recherche",
       "found": "Trouvé chez {shop} · {price}",
-      "meta": "{city} · {date}",
-      "lifetime": "Une demande reste ouverte {days} jours.",
       "empty": {
         "label": "Mes demandes",
         "title": "Aucune demande pour l’instant.",
-        "description": "Le livre que vous cherchez n’est nulle part ? Demandez-le ci-dessus : vous suivrez ici les réponses des boutiques."
+        "description": "Le livre que vous cherchez n’est nulle part ? Demandez-le : vous suivrez ici les réponses des boutiques."
       },
       "signedOut": {
         "label": "Mes demandes",
@@ -2704,6 +2744,52 @@
         "description": "Vos demandes et les réponses des boutiques s’affichent ici une fois connecté.",
         "action": "Se connecter"
       }
+    },
+    "list": {
+      "tabsLabel": "Filtrer les demandes",
+      "tabs": {
+        "popular": "Les plus demandés",
+        "recent": "Récentes",
+        "found": "Trouvés · {count}",
+        "mine": "Mes demandes · {count}"
+      },
+      "searching": "En recherche",
+      "foundStatus": "Trouvé",
+      "meta": "{city} · {when}",
+      "budget": "Budget · {price}",
+      "school": "Programme scolaire",
+      "foundOne": "Trouvé chez {shop} · {condition} · {price}",
+      "foundMany": "Trouvé chez {shops} boutiques · dès {price}",
+      "seeOffer": "Voir l’offre →",
+      "meToo": "moi aussi",
+      "youToo": "vous aussi",
+      "meTooLabel": "Moi aussi, je cherche « {title} » ({count})",
+      "yours": "votre demande",
+      "more": "Voir la suite",
+      "loading": "Chargement des demandes…",
+      "failed": "Les demandes n’ont pas pu être chargées.",
+      "retry": "Réessayer",
+      "footnote": "Une demande reste ouverte {days} jours. Plus elle a de « moi aussi », plus elle remonte chez les libraires.",
+      "empty": {
+        "popular": {
+          "label": "On cherche…",
+          "title": "Aucune demande ouverte pour l’instant.",
+          "description": "Le livre que vous cherchez n’est nulle part ? Soyez le premier à le demander : les boutiques de la ville le verront."
+        },
+        "recent": {
+          "label": "Récentes",
+          "title": "Aucune demande récente.",
+          "description": "Les nouvelles demandes des lecteurs s’affichent ici dès leur publication."
+        },
+        "found": {
+          "label": "Trouvés",
+          "title": "Aucune demande trouvée pour l’instant.",
+          "description": "Dès qu’une boutique publie un livre demandé, la demande s’affiche ici avec son prix."
+        }
+      },
+      "supported": "Les demandes que vous soutenez",
+      "moreFailed": "La suite n’a pas pu être chargée.",
+      "cover": "Couverture de « {title} »"
     }
   },
   "sellerRequests": {
@@ -2965,6 +3051,7 @@
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TITLE_ALIAS_REMOVED": "Lien de titre retiré",
       "ORDER_HANDED_OVER": "Colis remis",
+      "REQUEST_HIDDEN": "Demande masquée",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
       "COMMISSION_RATE_CHANGED": "Taux de commission changé",
       "REFERENCE_APPROVED": "Référence validée",

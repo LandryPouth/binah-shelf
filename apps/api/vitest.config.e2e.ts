@@ -30,6 +30,7 @@ export default defineConfig({
       LISTING_ACCOUNT_LIMIT: '1000',
       REQUEST_ACCOUNT_LIMIT: '1000',
       REQUEST_ANSWER_ACCOUNT_LIMIT: '1000',
+      REQUEST_SUPPORT_ACCOUNT_LIMIT: '1000',
       COVER_ACCOUNT_LIMIT: '1000',
       HANDOVER_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
@@ -55,6 +56,7 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_NAME: '',
       // Nor a real message template (story 11-01): the dev message sender, or a fake.
       WHATSAPP_TEMPLATE_REQUEST_ANSWERED: '',
+      WHATSAPP_TEMPLATE_REQUEST_FOUND: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

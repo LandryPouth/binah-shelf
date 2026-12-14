@@ -20,7 +20,9 @@ export const CRON_LOCK = {
   PHONE_VERIFICATION_CLEANUP: 4,
   ORDER_EXPIRY_SWEEP: 5,
   NOTIFICATION_SWEEP: 6,
-  // 7 is story 15-05's TITLE_LINKS, 8 and 9 story 11-04's (parallel branches): never reuse them.
+  // 7 is story 15-05's TITLE_LINKS (parallel branch): never reuse it.
+  REQUEST_EXPIRY_SWEEP: 8,
+  REQUEST_FOUND_SWEEP: 9,
   META_WEBHOOK_CLEANUP: 10,
 } as const;
 

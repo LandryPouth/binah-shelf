@@ -31,6 +31,8 @@ export const AUDIT_KINDS = {
   TITLE_ALIAS_REMOVED: "moderation",
   // A parcel handed over with the reader's code (story 09-01).
   ORDER_HANDED_OVER: "orders",
+  // A reader request the owner hides (story 11-04).
+  REQUEST_HIDDEN: "moderation",
   // The owner's settings (story 12-05's translation switch, story 10-06's rate).
   TRANSLATION_SWITCHED: "settings",
   COMMISSION_RATE_CHANGED: "settings",
