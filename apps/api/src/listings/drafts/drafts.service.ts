@@ -253,6 +253,7 @@ export class DraftsService {
     const typed = await this.prisma.listingDraft.findFirst({ where: { id, storeId: shop.id }, select: { book: true } });
     const isbn = (typed?.book as { isbn?: unknown } | undefined)?.isbn;
     if (typed) await this.facts.prepare(typeof isbn === 'string' ? isbn : null, { accountId: user.id, storeId: shop.id });
+    const prepared = typeof isbn === 'string' ? isbn13Of(isbn) : null;
     let discarded: string[] = [];
     let listingId: string;
     try {
@@ -261,6 +262,11 @@ export class DraftsService {
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
         const content = contentOf(row);
+        // Review round 2 (P2): the draft saved meanwhile with another ISBN, one the lookup above never
+        // asked about and nothing covers yet, would be written unchecked: 409 DRAFT_CHANGED, the
+        // studio shows the draft as it now is and « Publier » again looks it up first.
+        const now13 = content.book.isbn ? isbn13Of(content.book.isbn) : null;
+        if (now13 && now13 !== prepared && !(await this.coveredIsbn(tx, now13))) throw draftChanged(await this.toDto(tx, row));
         const missing = missingFor(content, errorsOf(row, content), await this.coverFound(tx, content));
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
@@ -308,6 +314,12 @@ export class DraftsService {
       return uploads.map((upload) => upload.publicId);
     });
     await this.destroy(freed);
+  }
+
+  /** Whether an edition or a stored answer of the source already covers `isbn13`: the publish's lock reads it, no lookup needed. */
+  private async coveredIsbn(tx: Tx, isbn13: string): Promise<boolean> {
+    if (await tx.bookEdition.findUnique({ where: { isbn: isbn13 }, select: { id: true } })) return true;
+    return (await tx.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { isbn: true } })) !== null;
   }
 
   /** The update body that turns the copy `listingId` into `content`: the book only when it changed, the other title only when it changed. */

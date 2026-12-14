@@ -7638,7 +7638,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`) */
+            /** @description RATE_LIMITED: more than 30 listings a minute from one account (`Retry-After`); or the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -7855,8 +7855,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them. REFERENCE_DECIDED: the copy changed meanwhile (another edit of it) */
+            /** @description ISBN_OTHER_BOOK: `book.isbn` is another book (`details.edition` naming it); an edition the shop made, holding this copy alone, gives its ISBN up instead and the copy moves. BOOK_SHARED: another `book.language` or `book.rayon` asked for a work other copies (or the catalogue) share, `details` naming the field; a work this copy holds alone takes them, except a language a source or the owner gave (kept, story 15-07). REFERENCE_DECIDED: the copy changed meanwhile (another edit of it) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8062,7 +8071,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary */
+            /** @description « Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8999,8 +9008,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update */
+            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. DRAFT_CHANGED: saved meanwhile with another ISBN the lookup before the publish never asked about, `details.draft` the draft as it now is (story 15-07), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: the ISBN never looked up could not be, the account's own Open Library share spent this minute (story 15-07): retry in a minute, nothing written */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

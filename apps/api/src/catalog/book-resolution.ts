@@ -120,6 +120,16 @@ const isbnOtherBookOfSource = (facts: SourceFacts) =>
   });
 
 /**
+ * The lock of one ISBN's facts (story 15-07 review, rounds 1 and 2): `shared` for a publish that
+ * reads them and writes the edition, `exclusive` for the owner's correction. A transaction-level
+ * advisory lock, so it holds even when no `IsbnFacts` row exists yet (a row lock would lock nothing).
+ */
+export async function lockIsbnFacts(tx: Tx, isbn: string, mode: 'shared' | 'exclusive'): Promise<void> {
+  if (mode === 'shared') await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('isbn-facts:' || ${isbn}))::text`;
+  else await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('isbn-facts:' || ${isbn}))::text`;
+}
+
+/**
  * Rule 1b (story 15-07): an ISBN no edition holds yet, whose facts a source gave (`IsbnFacts` FOUND,
  * Open Library or the owner's correction). The lock is the server's: the title and author must be
  * the source's (after `binah_normalise`), else 409 `ISBN_OTHER_BOOK`; the source's title and author
@@ -127,9 +137,10 @@ const isbnOtherBookOfSource = (facts: SourceFacts) =>
  * year, pages, language). Read only: the lookup ran before the transaction (`IsbnFactsService.prepare`).
  */
 async function withSourceFacts(tx: Tx, isbn: string, book: BookFields): Promise<{ book: BookFields; facts: SourceFacts | null }> {
-  // Review P2: held `FOR SHARE` until the edition is written, so the owner's correction (`FOR UPDATE`
-  // on the same row) waits for it and then corrects that edition too, never the other way round.
-  await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn} FOR SHARE`;
+  // Review P2: the ISBN's facts lock, shared, held until the edition is written, so the owner's
+  // correction (`IsbnFactsService.correct`, the same lock exclusive) waits for it and then corrects
+  // that edition too, never the other way round — with or without a stored row (review round 2, P3).
+  await lockIsbnFacts(tx, isbn, 'shared');
   const stored = await tx.isbnFacts.findUnique({ where: { isbn } });
   if (stored?.status !== 'FOUND' || !stored.source || !stored.title || !stored.author) return { book, facts: null };
   const facts: SourceFacts = { ...stored, source: stored.source, title: stored.title, author: stored.author };
@@ -315,7 +326,11 @@ async function setOwnWork(tx: Tx, bookId: string, listingId: string, book: BookF
   // The lock `workOf` takes: a shop joining this work at the same instant queues behind the count (review 04-07 round 2, P3-C).
   await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${bookId}::uuid FOR UPDATE`;
   const work = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { language: true, rayon: true } });
-  const asked = (['language', 'rayon'] as const).filter((field) => book[field] !== undefined && book[field] !== null && book[field] !== work[field]);
+  let asked = (['language', 'rayon'] as const).filter((field) => book[field] !== undefined && book[field] !== null && book[field] !== work[field]);
+  // Review round 2 (P2): a language a source or the owner gave (an edition not typed by a shop) is
+  // the source's, as on a create (criterion 7): kept, never the body's. A blank there is still filled.
+  if (asked.includes('language') && work.language !== null && (await tx.bookEdition.count({ where: { bookId, NOT: { factsSource: 'SELLER' } } })) > 0)
+    asked = asked.filter((field) => field !== 'language');
   if (!asked.length) return;
   const catalogueEditions = await tx.bookEdition.count({ where: { bookId, proposedByStoreId: null } });
   const others = await tx.listing.count({ where: { bookId, NOT: { id: listingId } } });

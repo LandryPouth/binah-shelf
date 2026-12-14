@@ -9,6 +9,7 @@ import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/commo
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE } from '../src/catalog/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-covers-';
@@ -209,6 +210,21 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect((await ask(me, isbn).expect(200)).body).toEqual({ status: 'FOUND', url: coverUrl(isbn) });
     expect(source.asked.length).toBe(asked);
     expect(cloudinary.uploads.length).toBe(uploads);
+  });
+
+  it('story 15-07 review round 2 (P2): a cover lookup spends the account\'s Open Library share, the facts lookups\' own; past it UNKNOWN, nothing asked; another account still gets FOUND', async () => {
+    const greedy = await seller('part-couverture');
+    const fair = await seller('part-couverture-2');
+    // The facts lookups of the minute spent the whole share (10 requests).
+    const share = OPEN_LIBRARY_ACCOUNT_SHARES.for(greedy.id);
+    for (let i = 0; i < OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE; i++) expect(share.take()).toBe(true);
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    const asked = source.asked.length;
+    expect((await ask(greedy, isbn).expect(200)).body).toEqual({ status: 'UNKNOWN', url: null });
+    expect(source.asked.length).toBe(asked);
+    expect(await prisma.editionCover.findUnique({ where: { isbn } })).toBeNull();
+    expect((await ask(fair, isbn).expect(200)).body).toEqual({ status: 'FOUND', url: coverUrl(isbn) });
   });
 
   it('criterion 2: no cover, or one Cloudinary finds too small, is NONE, nothing kept at Cloudinary, not looked up again for 30 days; a timeout is UNKNOWN and kept nowhere', async () => {

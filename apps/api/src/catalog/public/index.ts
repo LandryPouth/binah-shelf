@@ -31,7 +31,8 @@ export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyO
 export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';
 export { IsbnFactsService, type FactsCorrection, type FactsReportRow, type IsbnLookup } from '../isbn-facts/isbn-facts.service.js';
-export { BookFactsSource, BookFactsUnavailable, FACT_NAMES, type BookFacts, type FactName, type FoundFacts } from '../isbn-facts/book-facts-source.js';
+export { OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE, type Allowance } from '../isbn-facts/account-allowance.js';
+export { AccountShareSpent, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type BookFacts, type FactName, type FoundFacts } from '../isbn-facts/book-facts-source.js';
 export {
   BookFactsDto,
   FactsCorrectionDto,

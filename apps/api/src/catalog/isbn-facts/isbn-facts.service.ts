@@ -4,12 +4,12 @@ import { ApiError } from '../../common/errors/api-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { BookFactsSource as FactsSourceName } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
+import { lockIsbnFacts, SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
 import { isbn13Of } from '../isbn.js';
 import type { SellerEditionDto } from '../seller-editions.dto.js';
 import { checkPlainText } from '../../common/text-guard/text-guard.js';
-import { AccountAllowances } from './account-allowance.js';
-import { type BookFacts, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type FactName, type FoundFacts } from './book-facts-source.js';
+import { type Allowance, OPEN_LIBRARY_ACCOUNT_SHARES } from './account-allowance.js';
+import { AccountShareSpent, type BookFacts, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type FactName, type FoundFacts } from './book-facts-source.js';
 
 /** NONE is asked again after this long (15-01's rule); FOUND never. */
 export const FACTS_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -62,6 +62,8 @@ const invalidIsbn = (field = 'isbn') =>
 const factsNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'FACTS_NOT_FOUND', 'Binah ne connaît pas encore la fiche de cet ISBN.');
 const sameAsOtherWork = (work: { title: string; author: string }) =>
   new ApiError(HttpStatus.CONFLICT, 'FACTS_SAME_AS_OTHER_BOOK', `« ${work.title} » de ${work.author} est déjà un autre livre du catalogue : corrigez ce titre ou cet auteur autrement.`);
+/** A write whose lookup the caller's own share could not pay (review round 2, P2): retried in a minute, never written unchecked. */
+const shareSpent = () => new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Trop de recherches d’ISBN cette minute : réessayez dans un instant.');
 const noOpenReport = () => new ApiError(HttpStatus.NOT_FOUND, 'FACTS_REPORT_NOT_FOUND', 'Aucun signalement ouvert pour cet ISBN.');
 
 const lockedOf = (facts: BookFacts): FactName[] => FACT_NAMES.filter((name) => facts[name] !== null);
@@ -81,8 +83,16 @@ export function guardedFacts(found: FoundFacts | null): FoundFacts | null {
   return plain(found.facts.publisher) ? found : { ...found, facts: { ...found.facts, publisher: null } };
 }
 
-/** The note of the automatic report (review P1): what the source says of an ISBN a shop typed first. */
-const checkNote = (facts: BookFacts) => `Vérification automatique : la source donne « ${facts.title} » de ${facts.author}.`;
+/** A report's note at most (CHECK `IsbnFactsReport_note_length`). */
+export const REPORT_NOTE_MAX = 300;
+/**
+ * The note of the automatic report (review P1): what the source says of an ISBN a shop typed first,
+ * cut to the note's 300 characters (review round 2, P2: a long title and three authors passed it).
+ */
+export function checkNote(facts: BookFacts): string {
+  const note = `Vérification automatique : la source donne « ${facts.title} » de ${facts.author}.`;
+  return note.length <= REPORT_NOTE_MAX ? note : `${note.slice(0, REPORT_NOTE_MAX - 1)}…`;
+}
 
 /** The facts of an edition and its work, as the studio fills them. */
 function editionFacts(edition: SellerEditionDto): BookFacts {
@@ -115,8 +125,8 @@ const storedFacts = (row: StoredFacts): BookFacts => ({
 @Injectable()
 export class IsbnFactsService implements OnModuleInit {
   private readonly logger = new Logger(IsbnFactsService.name);
-  /** Each account's share of the source's budget (review P1). */
-  private readonly allowances = new AccountAllowances();
+  /** Each account's share of the source's budget (review P1), shared with the covers route (review round 2). */
+  private readonly allowances = OPEN_LIBRARY_ACCOUNT_SHARES;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -141,32 +151,50 @@ export class IsbnFactsService implements OnModuleInit {
    * is checked against it once, later (review P1): see `checkTyped`.
    */
   async lookup(typed: unknown, asker?: LookupAsker, now = new Date()): Promise<IsbnLookup> {
-    const isbn13 = this.isbn13(typed);
-    const known = await this.catalogue(isbn13);
-    if (known) {
-      if (asker) await this.checkTyped(isbn13, known, asker, now);
-      return known;
-    }
-    const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 } });
-    if (kept?.status === 'FOUND') return this.found(isbn13, kept);
-    if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS) return this.none(isbn13);
-    const row = await this.ask(isbn13, asker, now);
-    if (row === 'UNKNOWN') return this.unknown(isbn13);
-    return row.status === 'FOUND' ? this.found(isbn13, row) : this.none(isbn13);
+    return (await this.answer(this.isbn13(typed), asker, now)).lookup;
   }
 
-  /** One question to the source, within the account's share, its answer kept; `UNKNOWN` when it could not answer (nothing kept). */
-  private async ask(isbn13: string, asker: LookupAsker | undefined, now: Date): Promise<StoredFacts | 'UNKNOWN'> {
+  /** `lookup`, and whether an UNKNOWN came from the asker's own share being spent (review round 2, P2). */
+  private async answer(isbn13: string, asker: LookupAsker | undefined, now: Date): Promise<{ lookup: IsbnLookup; shareSpent: boolean }> {
+    const known = await this.catalogue(isbn13);
+    if (known) {
+      if (asker) await this.checkTypedSafely(isbn13, known, asker, now);
+      return { lookup: known, shareSpent: false };
+    }
+    const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 } });
+    if (kept?.status === 'FOUND') return { lookup: this.found(isbn13, kept), shareSpent: false };
+    if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS) return { lookup: this.none(isbn13), shareSpent: false };
+    const row = await this.ask(isbn13, asker && this.allowances.for(asker.accountId), now);
+    if (row === 'UNKNOWN' || row === 'SHARE_SPENT') return { lookup: this.unknown(isbn13), shareSpent: row === 'SHARE_SPENT' };
+    return { lookup: row.status === 'FOUND' ? this.found(isbn13, row) : this.none(isbn13), shareSpent: false };
+  }
+
+  /**
+   * One question to the source, within `allowance` (the asking account's share; none: the process's
+   * budget only), its answer kept; `UNKNOWN` when it could not answer, `SHARE_SPENT` when the
+   * account's own share stopped it (nothing kept either way).
+   */
+  private async ask(isbn13: string, allowance: Allowance | undefined, now: Date): Promise<StoredFacts | 'UNKNOWN' | 'SHARE_SPENT'> {
     // Not configured: nothing sent, nothing kept (« could not ask »).
     if (!this.source.configured) return 'UNKNOWN';
     let found;
     try {
-      found = await this.source.find(isbn13, AbortSignal.timeout(FACTS_LOOKUP_DEADLINE_MS), asker && this.allowances.for(asker.accountId));
+      found = await this.source.find(isbn13, AbortSignal.timeout(FACTS_LOOKUP_DEADLINE_MS), allowance);
     } catch (error) {
+      if (error instanceof AccountShareSpent) return 'SHARE_SPENT';
       if (error instanceof BookFactsUnavailable) return 'UNKNOWN';
       throw error;
     }
     return this.keep(isbn13, guardedFacts(found), now);
+  }
+
+  /** `checkTyped`, which never fails the lookup it rides on (review round 2, P2): a failure is logged, the catalogue's answer stands. */
+  private async checkTypedSafely(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): Promise<void> {
+    try {
+      await this.checkTyped(isbn13, known, asker, now);
+    } catch (error) {
+      this.logger.warn(`Automatic check of ${isbn13} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**
@@ -184,8 +212,9 @@ export class IsbnFactsService implements OnModuleInit {
     if (edition?.factsSource !== 'SELLER' || !edition.proposedByStoreId || edition.proposedByStoreId === asker.storeId) return;
     const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { status: true, checkedAt: true } });
     if (kept?.status === 'FOUND' || (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS)) return;
-    const row = await this.ask(isbn13, asker, now);
-    if (row === 'UNKNOWN' || row.status !== 'FOUND' || !row.title || !row.author) return;
+    // The process's budget only (review round 2, P3): the honest asker's own share is not spent on a check it did not ask for.
+    const row = await this.ask(isbn13, undefined, now);
+    if (row === 'UNKNOWN' || row === 'SHARE_SPENT' || row.status !== 'FOUND' || !row.title || !row.author) return;
     const differ: FactName[] = [];
     if (!(await this.sameText(row.title, known.edition.title))) differ.push('title');
     if (!(await this.sameText(row.author, known.edition.author))) differ.push('author');
@@ -210,7 +239,9 @@ export class IsbnFactsService implements OnModuleInit {
   /**
    * Before a write transaction (publish, create, update): an ISBN no edition holds and no stored
    * answer covers is looked up now, outside the transaction, so the lock (`resolveBook`, rule 1b)
-   * reads its facts inside. An invalid ISBN is left to `resolveBook` (400); UNKNOWN keeps the body.
+   * reads its facts inside. An invalid ISBN is left to `resolveBook` (400); UNKNOWN keeps the body,
+   * except when the caller's own share stopped the lookup (review round 2, P2): 429, retried, so an
+   * account cannot spend its share on purpose and then write a false title as typed.
    */
   async prepare(typed: string | null | undefined, asker: LookupAsker, now = new Date()): Promise<void> {
     const isbn13 = typeof typed === 'string' ? isbn13Of(typed) : null;
@@ -219,7 +250,7 @@ export class IsbnFactsService implements OnModuleInit {
     const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { status: true, checkedAt: true } });
     if (kept?.status === 'FOUND') return;
     if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS) return;
-    await this.lookup(isbn13, asker, now);
+    if ((await this.answer(isbn13, asker, now)).shareSpent) throw shareSpent();
   }
 
   /**
@@ -297,9 +328,10 @@ export class IsbnFactsService implements OnModuleInit {
     };
     await this.prisma.$transaction(async (tx) => {
       const open = await this.openOf(tx, isbn13);
-      // Review P2: a publish reading these facts holds them `FOR SHARE` (`withSourceFacts`) while it
-      // creates the edition. Locked first, the edition such a publish made is seen and corrected.
-      await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn13} FOR UPDATE`;
+      // Review P2: a publish reading these facts holds their lock shared (`withSourceFacts`) while it
+      // creates the edition. Taken first, exclusive, the edition such a publish made is seen and
+      // corrected — even when no row was stored yet (review round 2, P3).
+      await lockIsbnFacts(tx, isbn13, 'exclusive');
       const before = await this.current(tx, isbn13);
       await tx.isbnFacts.upsert({
         where: { isbn: isbn13 },

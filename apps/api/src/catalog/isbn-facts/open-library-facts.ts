@@ -5,7 +5,7 @@ import { checkPlainText } from '../../common/text-guard/text-guard.js';
 import { isbn13Of } from '../isbn.js';
 import { openLibraryLanguage, publishedTitle } from '../title-links/sure-links.js';
 import type { Allowance } from './account-allowance.js';
-import { type BookFacts, BookFactsSource, BookFactsUnavailable, type FoundFacts } from './book-facts-source.js';
+import { AccountShareSpent, type BookFacts, BookFactsSource, BookFactsUnavailable, type FoundFacts } from './book-facts-source.js';
 
 /** An author's key as Open Library writes it; anything else is never fetched. */
 const AUTHOR_KEY = /^\/authors\/OL\d{1,12}A$/;
@@ -57,7 +57,18 @@ export class OpenLibraryFacts extends BookFactsSource {
     if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
     if (!this.configured) throw new BookFactsUnavailable('not configured');
     // Each request takes from the account's share first, then from the process's budget (review P1).
-    const budget = allowance ? { take: (now?: number, share?: 'all' | 'half') => allowance.take(now) && this.budget.take(now, share) } : this.budget;
+    let shareSpent = false;
+    const budget = allowance
+      ? {
+          take: (now?: number, share?: 'all' | 'half') => {
+            if (!allowance.take(now)) {
+              shareSpent = true;
+              return false;
+            }
+            return this.budget.take(now, share);
+          },
+        }
+      : this.budget;
     const reader = new OpenLibraryReader(this.identity, budget, this.send, 'all');
     try {
       const record = (await reader.edition(isbn13, deadline)) as Record<string, unknown> | null;
@@ -80,7 +91,7 @@ export class OpenLibraryFacts extends BookFactsSource {
       };
       return { facts, sourceId: key };
     } catch (error) {
-      if (error instanceof OpenLibraryUnavailable) throw new BookFactsUnavailable(error.message);
+      if (error instanceof OpenLibraryUnavailable) throw shareSpent ? new AccountShareSpent(error.message) : new BookFactsUnavailable(error.message);
       throw error;
     }
   }

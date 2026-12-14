@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { BookFactsSource, BookFactsUnavailable, type FoundFacts } from '../src/catalog/public/index.js';
+import { AccountShareSpent, BookFactsSource, BookFactsUnavailable, type FoundFacts, OPEN_LIBRARY_ACCOUNT_SHARES } from '../src/catalog/public/index.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
@@ -40,11 +40,16 @@ class FakeFacts extends BookFactsSource {
   asked: string[] = [];
   answers = new Map<string, FoundFacts | null | 'down'>();
 
-  /** One request per question, taken from the asking account's share (review P1) as the real adapter does. */
+  /**
+   * The requests the real adapter sends, each taken from the asking account's share (review rounds 1
+   * and 2): the `/isbn` redirect and the edition, then one per author (at most 3) when it has some.
+   */
   find(isbn13: string, _deadline?: AbortSignal, allowance?: { take(): boolean }): Promise<FoundFacts | null> {
-    if (allowance && !allowance.take()) return Promise.reject(new BookFactsUnavailable('account share spent'));
-    this.asked.push(isbn13);
     const answer = this.answers.get(isbn13) ?? null;
+    const authors = answer && answer !== 'down' ? Math.min(3, answer.facts.author.split(', ').length) : 0;
+    for (let request = 0; request < 2 + authors; request++)
+      if (allowance && !allowance.take()) return Promise.reject(new AccountShareSpent('account share spent'));
+    this.asked.push(isbn13);
     if (answer === 'down') return Promise.reject(new BookFactsUnavailable('timeout'));
     return Promise.resolve(answer);
   }
@@ -472,7 +477,7 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     // A publish in flight: it read the facts (`withSourceFacts`, FOR SHARE) and writes the edition.
     await prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn} FOR SHARE`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('isbn-facts:' || ${isbn}))::text`;
         const work = await tx.book.create({ data: { slug: `${PREFIX}course-${randomUUID().slice(0, 8)}`, title: 'Wrong Title', author: 'David Goggins' } });
         bookId = work.id;
         await tx.bookEdition.create({ data: { bookId: work.id, isbn, factsSource: 'OPEN_LIBRARY', factsSourceId: '/books/OL60000014M', proposedByStoreId: me.store.id } });
@@ -484,6 +489,37 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     expect((await corrected!).status).toBe(204);
     expect(await prisma.book.findUniqueOrThrow({ where: { id: bookId } })).toMatchObject({ title: fixed });
     expect(await prisma.bookEdition.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ factsSource: 'ADMIN' });
+  });
+
+  it('review round 2 (P3): a real publish waits for a correction holding the ISBN\'s facts, with or without a stored row', async () => {
+    const me = await seller('course-publication');
+    for (const stored of [true, false]) {
+      const isbn = newIsbn();
+      if (stored) {
+        sourceHas(isbn, { title: `${PREFIX}course ${randomUUID().slice(0, 6)}`, author: 'David Goggins' }, '/books/OL60000019M');
+        await lookup(me, isbn).expect(200);
+      }
+      // Without a stored row: the source cannot be asked, nothing is kept, the copy is written as typed.
+      facts.configured = stored;
+      const title = stored ? (await prisma.isbnFacts.findUniqueOrThrow({ where: { isbn } })).title! : `${PREFIX}sans fiche ${randomUUID().slice(0, 6)}`;
+      let publishing: Promise<request.Response> | undefined;
+      let doneWhileHeld = false;
+      // The owner's correction holds the ISBN's facts (`correct`: the lock exclusive).
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('isbn-facts:' || ${isbn}))::text`;
+          publishing = create(me, { isbn, title, author: 'David Goggins' }).then((res) => {
+            doneWhileHeld = true;
+            return res;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          expect(doneWhileHeld).toBe(false);
+        },
+        { timeout: 10_000 },
+      );
+      expect((await publishing!).status).toBe(201);
+      if (!stored) expect(await prisma.isbnFacts.findUnique({ where: { isbn } })).toBeNull();
+    }
   });
 
   it('criterion 13: without an edition only the stored facts change; « Ignorer » dismisses and journals', async () => {
@@ -536,23 +572,120 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     expect(await prisma.isbnFacts.findUnique({ where: { isbn } })).toBeNull();
   });
 
-  it('review P1: one account spends at most its share of the source a minute, whatever the route; another account still gets FOUND', async () => {
+  it('review P1 and round 2: an account gets 3 lookups of a one-author book a minute (3 requests each, of its 10), then UNKNOWN; another account still gets FOUND', async () => {
     const greedy = await seller('part');
     const fair = await seller('part-2');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       const isbn = newIsbn();
-      sourceHas(isbn, {}, `/books/OL6000000${i}M`);
+      sourceHas(isbn, { author: 'David Goggins' }, `/books/OL6000000${i}M`);
       expect((await lookup(greedy, isbn).expect(200)).body.status).toBe('FOUND');
     }
     const past = newIsbn();
-    sourceHas(past, {}, '/books/OL60000009M');
+    sourceHas(past, { author: 'David Goggins' }, '/books/OL60000009M');
     expect((await lookup(greedy, past).expect(200)).body.status).toBe('UNKNOWN');
-    // The create route spends the same share: the copy is written as typed, nothing kept.
+    expect(await prisma.isbnFacts.findUnique({ where: { isbn: past } })).toBeNull();
+    expect((await lookup(fair, past).expect(200)).body.status).toBe('FOUND');
+  });
+
+  it('review round 2 (P2): a write whose lookup the caller\'s own share stopped is 429, nothing written — create, update and draft publish alike; the source down still writes as typed', async () => {
+    const greedy = await seller('part-ecrit');
+    const mine = (await create(greedy, { title: `${PREFIX}part-ecrit`, author: 'Auteur Témoin' }).expect(201)).body;
+    const draft = (await http().post('/v1/seller/drafts').set('Cookie', greedy.cookie).expect(201)).body;
+    const photo = await upload(greedy.store.id);
     const typed = newIsbn();
     sourceHas(typed, {}, '/books/OL60000010M');
-    await create(greedy, { isbn: typed, title: `${PREFIX}part`, author: 'Auteur Témoin' }).expect(201);
-    expect(await prisma.isbnFacts.findUnique({ where: { isbn: typed } })).toBeNull();
-    expect((await lookup(fair, past).expect(200)).body.status).toBe('FOUND');
+    await http()
+      .patch(`/v1/seller/drafts/${draft.id}`)
+      .set('Cookie', greedy.cookie)
+      .send({ revision: draft.revision, book: { isbn: typed, title: 'Titre faux', author: 'Auteur Faux' }, copy: { condition: 'GOOD', priceXaf: 2500 }, photoUploadIds: [photo.id] })
+      .expect(200);
+    // The account spent its own share on purpose (random ISBNs).
+    const share = OPEN_LIBRARY_ACCOUNT_SHARES.for(greedy.id);
+    while (share.take());
+    const wrong = { isbn: typed, title: 'Titre faux', author: 'Auteur Faux' };
+    expect((await create(greedy, wrong).expect(429)).body.error.code).toBe('RATE_LIMITED');
+    expect((await http().patch(`/v1/seller/listings/${mine.id}`).set('Cookie', greedy.cookie).send({ book: wrong }).expect(429)).body.error.code).toBe('RATE_LIMITED');
+    expect((await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', greedy.cookie).expect(429)).body.error.code).toBe('RATE_LIMITED');
+    expect(await prisma.bookEdition.findUnique({ where: { isbn: typed } })).toBeNull();
+    expect(await prisma.listingDraft.findUnique({ where: { id: draft.id } })).not.toBeNull();
+    // The source itself down (not the account's share): written as typed, as criterion 8 says.
+    const fair = await seller('part-ecrit-2');
+    const down = newIsbn();
+    facts.answers.set(down, 'down');
+    await create(fair, { isbn: down, title: `${PREFIX}en panne`, author: 'Auteur Témoin' }).expect(201);
+    expect(await prisma.bookEdition.findUnique({ where: { isbn: down } })).not.toBeNull();
+  });
+
+  it('review round 2 (P2): the draft saved with another ISBN while « Publier » looked the first one up is 409 DRAFT_CHANGED, nothing written; publishing again looks the new one up', async () => {
+    const me = await seller('course-brouillon');
+    const draft = (await http().post('/v1/seller/drafts').set('Cookie', me.cookie).expect(201)).body;
+    const photo = await upload(me.store.id);
+    const first = newIsbn();
+    const second = newIsbn();
+    sourceHas(second, {}, '/books/OL60000016M');
+    const saved = (
+      await http()
+        .patch(`/v1/seller/drafts/${draft.id}`)
+        .set('Cookie', me.cookie)
+        .send({ revision: draft.revision, book: { isbn: first, title: `${PREFIX}premier`, author: 'Auteur Témoin' }, copy: { condition: 'GOOD', priceXaf: 2500 }, photoUploadIds: [photo.id] })
+        .expect(200)
+    ).body;
+    // The lookup of the first ISBN waits on the source; meanwhile the draft takes the second, with a false title.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const find = facts.find.bind(facts);
+    facts.find = async (isbn13, deadline, allowance) => {
+      if (isbn13 === first) await held;
+      return find(isbn13, deadline, allowance);
+    };
+    try {
+      const publishing = http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).then((res) => res);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await http()
+        .patch(`/v1/seller/drafts/${draft.id}`)
+        .set('Cookie', me.cookie)
+        .send({ revision: saved.revision, book: { isbn: second, title: 'Titre faux', author: 'Auteur Faux' } })
+        .expect(200);
+      release();
+      const res = await publishing;
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('DRAFT_CHANGED');
+      expect(res.body.error.details.draft.book.isbn).toBe(second);
+    } finally {
+      facts.find = find;
+    }
+    expect(await prisma.bookEdition.findUnique({ where: { isbn: second } })).toBeNull();
+    // « Publier » again: the second ISBN is looked up first, and the false title is the lock's 409.
+    expect((await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('ISBN_OTHER_BOOK');
+    expect(await prisma.bookEdition.findUnique({ where: { isbn: second } })).toBeNull();
+  });
+
+  it('review round 2 (P2): a source title of 200 characters and authors of 120 still open « Vérification automatique », its note cut to 300; the lookup never fails on it', async () => {
+    const first = await seller('longue');
+    const next = await seller('longue-2');
+    const isbn = newIsbn();
+    facts.answers.set(isbn, 'down');
+    await create(first, { isbn, title: `${PREFIX}titre court`, author: 'Auteur Témoin' }).expect(201);
+    sourceHas(isbn, { title: 'T'.repeat(200), author: `${'A'.repeat(58)}, ${'B'.repeat(60)}` }, '/books/OL60000017M');
+    expect((await lookup(next, isbn).expect(200)).body.status).toBe('CATALOGUE');
+    const opened = await prisma.isbnFactsReport.findFirstOrThrow({ where: { isbn, status: 'OPEN' } });
+    expect(opened.note!.length).toBeLessThanOrEqual(300);
+    expect(opened.note).toContain('Vérification automatique');
+  });
+
+  it('review round 2 (P2): editing the only copy of a book whose language the source gave keeps the source\'s language', async () => {
+    const me = await seller('langue');
+    const isbn = newIsbn();
+    sourceHas(isbn, { title: `${PREFIX}langue ${randomUUID().slice(0, 6)}`, author: 'Autrice Langue', language: 'en' }, '/books/OL60000018M');
+    const found = (await lookup(me, isbn).expect(200)).body;
+    const made = (await create(me, { isbn, title: found.facts.title, author: found.facts.author }).expect(201)).body;
+    expect((await editionOf(made.id)).book.language).toBe('en');
+    await http()
+      .patch(`/v1/seller/listings/${made.id}`)
+      .set('Cookie', me.cookie)
+      .send({ book: { isbn, title: found.facts.title, author: found.facts.author, language: 'fr' } })
+      .expect(200);
+    expect((await editionOf(made.id)).book.language).toBe('en');
   });
 
   it('review P1: an edition typed while the source was down is checked once by the next shop\'s lookup; a different title opens « Vérification automatique »', async () => {

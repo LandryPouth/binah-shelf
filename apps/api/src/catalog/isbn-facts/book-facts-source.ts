@@ -21,6 +21,13 @@ export type FoundFacts = { facts: BookFacts & { title: string; author: string };
 export class BookFactsUnavailable extends Error {}
 
 /**
+ * The asking account's own share of the source is spent (story 15-07 review round 2, P2): the
+ * source was not asked for this account. A lookup says UNKNOWN; a write refuses and asks to retry
+ * rather than write the book as typed, unchecked.
+ */
+export class AccountShareSpent extends BookFactsUnavailable {}
+
+/**
  * Where a book's facts are read by ISBN-13 (story 15-07): a port, so no test reaches the network.
  * Adapter: `OpenLibraryFacts`; the e2e tests give it a played `fetch`, or a fake source.
  */
@@ -30,7 +37,7 @@ export abstract class BookFactsSource {
   /**
    * The facts of `isbn13` (a valid ISBN-13, else it throws), null when the source does not know it
    * or knows it without a title and an author; throws `BookFactsUnavailable` when it could not answer.
-   * `allowance`: the asking account's share (each request takes one unit, refused: unavailable).
+   * `allowance`: the asking account's share (each request takes one unit; refused: `AccountShareSpent`).
    */
   abstract find(isbn13: string, deadline?: AbortSignal, allowance?: Allowance): Promise<FoundFacts | null>;
 }

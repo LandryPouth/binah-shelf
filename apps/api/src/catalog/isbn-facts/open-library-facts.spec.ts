@@ -1,6 +1,6 @@
 import { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 import { AccountAllowances } from './account-allowance.js';
-import { BookFactsUnavailable } from './book-facts-source.js';
+import { AccountShareSpent, BookFactsUnavailable } from './book-facts-source.js';
 import { OpenLibraryFacts } from './open-library-facts.js';
 
 const ID = { contact: 'contact@example.org', version: '1.2.3' };
@@ -182,8 +182,11 @@ describe('OpenLibraryFacts (story 15-07)', () => {
     const { send, calls } = known();
     // One lookup is 4 requests: the second one stops at the 5th, unavailable.
     expect(await facts(budget, send).find(ISBN, undefined, allowances.for('a'))).not.toBeNull();
-    await expect(facts(budget, send).find(ISBN, undefined, allowances.for('a'))).rejects.toBeInstanceOf(BookFactsUnavailable);
+    // Review round 2 (P2): the account's own share, told apart from the source being down.
+    await expect(facts(budget, send).find(ISBN, undefined, allowances.for('a'))).rejects.toBeInstanceOf(AccountShareSpent);
     expect(calls).toHaveLength(5);
+    // The process's budget spent is not the account's share.
+    await expect(facts(new OpenLibraryBudget(0), send).find(ISBN, undefined, allowances.for('c'))).rejects.not.toBeInstanceOf(AccountShareSpent);
     // Another account still has its share.
     expect(await facts(budget, send).find(ISBN, undefined, allowances.for('b'))).not.toBeNull();
   });

@@ -5,7 +5,7 @@ import { ImageHostUnavailable } from '../../common/images/cloudinary-client.js';
 import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { isbn13Of } from '../../catalog/public/index.js';
+import { type Allowance, isbn13Of } from '../../catalog/public/index.js';
 import { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
 
@@ -53,8 +53,10 @@ export class EditionCovers implements OnModuleInit {
    * The cover of the edition typed as `typed` (`GET /v1/seller/editions/cover`): only an ISBN-13
    * with a valid check digit (an ISBN-10, a wrong digit: 400 `ISBN_INVALID`, nothing sent). The
    * stored answer when there is one; else one lookup within the budget, copied to Cloudinary.
+   * `allowance`: the asking account's share of Open Library (story 15-07 review round 2, P2), the one
+   * the facts lookups spend too, taken before the process's budget.
    */
-  async cover(typed: string, now = new Date()): Promise<CoverAnswer> {
+  async cover(typed: string, now = new Date(), allowance?: Allowance): Promise<CoverAnswer> {
     const isbn = isbn13OnlyOf(typed);
     if (!isbn) throw isbnInvalid();
     const kept = await this.prisma.editionCover.findUnique({ where: { isbn }, select: { status: true, url: true, checkedAt: true } });
@@ -64,7 +66,7 @@ export class EditionCovers implements OnModuleInit {
     // Not configured: nothing sent, nothing kept (a contact set later looks it up).
     if (!this.source.configured) return { status: 'NONE' };
     // Without Cloudinary no cover can be kept: unknown, nothing sent.
-    if (!this.images.available || !this.budget.take(now.getTime())) return { status: 'UNKNOWN' };
+    if (!this.images.available || (allowance && !allowance.take(now.getTime())) || !this.budget.take(now.getTime())) return { status: 'UNKNOWN' };
     const started = Date.now();
     let found: FoundCover | null;
     try {
