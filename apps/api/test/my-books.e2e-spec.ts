@@ -261,7 +261,7 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
     const id = await listed(me, book, { photoUploadIds: [first.id] });
     const second = await upload(me.store.id);
     const res = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ photoUploadIds: [second.id] }).expect(200);
-    expect(res.body.photos).toEqual([{ id: second.id, url: expect.stringContaining(second.publicId), isMain: false }]);
+    expect(res.body.photos).toEqual([{ id: second.id, url: expect.stringContaining(second.publicId), isMain: false, tableOfContents: false }]);
     expect((await prisma.listing.findUniqueOrThrow({ where: { id } })).photoUrl).toContain(second.publicId);
     expect(await prisma.photoUpload.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({ status: 'DISCARDED' });
     // The removed upload is no listing's to take again.

@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { freeSlug, slugify } from '../common/slug.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { Rayon } from '../generated/prisma/enums.js';
+import type { BookFactsSource, Rayon } from '../generated/prisma/enums.js';
 import { isbn13Of } from './isbn.js';
 import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.js';
 import type { SellerEditionDto } from './seller-editions.dto.js';
@@ -65,7 +65,7 @@ async function bookSlug(tx: Tx, title: string, except?: string): Promise<string>
 }
 
 /** An edition with its work, as a suggestion and a 409 show it (title, author and every field the form fills). */
-const SUGGESTED_EDITION = {
+export const SUGGESTED_EDITION = {
   id: true,
   bookId: true,
   isbn: true,
@@ -78,7 +78,7 @@ const SUGGESTED_EDITION = {
 
 type SuggestedRow = Prisma.BookEditionGetPayload<{ select: typeof SUGGESTED_EDITION }>;
 
-function toSellerEdition(row: SuggestedRow): SellerEditionDto {
+export function toSellerEdition(row: SuggestedRow): SellerEditionDto {
   return {
     id: row.id,
     workId: row.bookId,
@@ -99,6 +99,71 @@ const isbnOtherBook = (held: SuggestedRow) =>
   new ApiError(HttpStatus.CONFLICT, 'ISBN_OTHER_BOOK', `Cet ISBN est celui de « ${held.book.title} » de ${held.book.author}.`, {
     edition: toSellerEdition(held),
   });
+
+/** The facts a source holds for an ISBN no edition has yet (story 15-07), as the lock reads them. */
+type SourceFacts = {
+  source: BookFactsSource;
+  sourceId: string | null;
+  title: string;
+  author: string;
+  publisher: string | null;
+  publishedYear: number | null;
+  pages: number | null;
+  language: string | null;
+};
+
+/** 409 `ISBN_OTHER_BOOK` for an ISBN the source knows under another title or author (story 15-07): no edition yet, the source's facts. */
+const isbnOtherBookOfSource = (facts: SourceFacts) =>
+  new ApiError(HttpStatus.CONFLICT, 'ISBN_OTHER_BOOK', `Cet ISBN est celui de « ${facts.title} » de ${facts.author}.`, {
+    edition: null,
+    facts: { title: facts.title, author: facts.author, publisher: facts.publisher, publishedYear: facts.publishedYear, pages: facts.pages, language: facts.language },
+  });
+
+/**
+ * The lock of one ISBN's facts (story 15-07 review, rounds 1 and 2): `shared` for a publish that
+ * reads them and writes the edition, `exclusive` for the owner's correction. A transaction-level
+ * advisory lock, so it holds even when no `IsbnFacts` row exists yet (a row lock would lock nothing).
+ */
+export async function lockIsbnFacts(tx: Tx, isbn: string, mode: 'shared' | 'exclusive'): Promise<void> {
+  if (mode === 'shared') await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext('isbn-facts:' || ${isbn}))::text`;
+  else await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('isbn-facts:' || ${isbn}))::text`;
+}
+
+/**
+ * Rule 1b (story 15-07): an ISBN no edition holds yet, whose facts a source gave (`IsbnFacts` FOUND,
+ * Open Library or the owner's correction). The lock is the server's: the title and author must be
+ * the source's (after `binah_normalise`), else 409 `ISBN_OTHER_BOOK`; the source's title and author
+ * are written as it gives them, and each other fact it gives replaces what the body says (publisher,
+ * year, pages, language). Read only: the lookup ran before the transaction (`IsbnFactsService.prepare`).
+ */
+async function withSourceFacts(tx: Tx, isbn: string, book: BookFields): Promise<{ book: BookFields; facts: SourceFacts | null }> {
+  // Review P2: the ISBN's facts lock, shared, held until the edition is written, so the owner's
+  // correction (`IsbnFactsService.correct`, the same lock exclusive) waits for it and then corrects
+  // that edition too, never the other way round — with or without a stored row (review round 2, P3).
+  await lockIsbnFacts(tx, isbn, 'shared');
+  const stored = await tx.isbnFacts.findUnique({ where: { isbn } });
+  if (stored?.status !== 'FOUND' || !stored.source || !stored.title || !stored.author) return { book, facts: null };
+  const facts: SourceFacts = { ...stored, source: stored.source, title: stored.title, author: stored.author };
+  if (
+    !(await sameNormalised(tx, [
+      [book.title, facts.title],
+      [book.author, facts.author],
+    ]))
+  )
+    throw isbnOtherBookOfSource(facts);
+  return {
+    facts,
+    book: {
+      ...book,
+      title: facts.title,
+      author: facts.author,
+      publisher: facts.publisher ?? book.publisher,
+      publishedYear: facts.publishedYear ?? book.publishedYear,
+      pages: facts.pages ?? book.pages,
+      language: facts.language ?? book.language,
+    },
+  };
+}
 
 /** Whether `a` and `b` are the same text once normalised as the search normalises it (accents, case, apostrophes; spaces trimmed and collapsed). */
 async function sameNormalised(tx: Tx, pairs: Array<[string, string]>): Promise<boolean> {
@@ -159,8 +224,9 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
 
 /** Whether the edition `editionId` was made by a shop and holds no copy but `listingId`. */
 async function ownedAlone(tx: Tx, editionId: string, listingId: string): Promise<boolean> {
-  const edition = await tx.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { proposedByStoreId: true } });
-  return edition.proposedByStoreId !== null && (await tx.listing.count({ where: { editionId, NOT: { id: listingId } } })) === 0;
+  const edition = await tx.bookEdition.findUniqueOrThrow({ where: { id: editionId }, select: { proposedByStoreId: true, factsSource: true } });
+  // Facts a source or the owner gave (story 15-07) are not the shop's to give up: only a typed edition (review P3).
+  return edition.proposedByStoreId !== null && edition.factsSource === 'SELLER' && (await tx.listing.count({ where: { editionId, NOT: { id: listingId } } })) === 0;
 }
 
 /** Rule 2: the suggestion `fromEditionId`, when it exists and title, author, publisher, year, ISBN and pages are as it has them. */
@@ -211,7 +277,7 @@ async function workOf(tx: Tx, book: BookFields): Promise<{ id: string; created: 
  * and pages (an empty field equals an empty one), and no other ISBN; or a new one, recording the
  * creating shop (`proposedByStoreId`, never shown).
  */
-async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFields, isbn: string | null): Promise<string> {
+async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFields, isbn: string | null, facts: SourceFacts | null = null): Promise<string> {
   const publisher = book.publisher ?? null;
   const year = book.publishedYear ?? null;
   const pages = book.pages ?? null;
@@ -225,9 +291,23 @@ async function editionOf(tx: Tx, storeId: string, bookId: string, book: BookFiel
     ORDER BY "createdAt", "id"
     LIMIT 1
     FOR KEY SHARE`;
-  if (found) return found.id;
+  // Its facts' provenance (story 15-07): read from a source by its ISBN, or typed.
+  const provenance = facts && { factsSource: facts.source, factsSourceId: facts.source === 'OPEN_LIBRARY' ? facts.sourceId : null };
+  if (found) {
+    // An edition without ISBN, matching the source's facts, takes the ISBN (`fillBlanks`) and so the source's provenance (review P3).
+    if (provenance && isbn) await tx.bookEdition.updateMany({ where: { id: found.id, isbn: null }, data: provenance });
+    return found.id;
+  }
   const created = await tx.bookEdition.create({
-    data: { bookId, isbn, publisher, publishedYear: year, pages, proposedByStoreId: storeId },
+    data: {
+      bookId,
+      isbn,
+      publisher,
+      publishedYear: year,
+      pages,
+      proposedByStoreId: storeId,
+      ...provenance,
+    },
     select: { id: true },
   });
   return created.id;
@@ -246,7 +326,11 @@ async function setOwnWork(tx: Tx, bookId: string, listingId: string, book: BookF
   // The lock `workOf` takes: a shop joining this work at the same instant queues behind the count (review 04-07 round 2, P3-C).
   await tx.$queryRaw`SELECT 1 FROM "Book" WHERE "id" = ${bookId}::uuid FOR UPDATE`;
   const work = await tx.book.findUniqueOrThrow({ where: { id: bookId }, select: { language: true, rayon: true } });
-  const asked = (['language', 'rayon'] as const).filter((field) => book[field] !== undefined && book[field] !== null && book[field] !== work[field]);
+  let asked = (['language', 'rayon'] as const).filter((field) => book[field] !== undefined && book[field] !== null && book[field] !== work[field]);
+  // Review round 2 (P2): a language a source or the owner gave (an edition not typed by a shop) is
+  // the source's, as on a create (criterion 7): kept, never the body's. A blank there is still filled.
+  if (asked.includes('language') && work.language !== null && (await tx.bookEdition.count({ where: { bookId, NOT: { factsSource: 'SELLER' } } })) > 0)
+    asked = asked.filter((field) => field !== 'language');
   if (!asked.length) return;
   const catalogueEditions = await tx.bookEdition.count({ where: { bookId, proposedByStoreId: null } });
   const others = await tx.listing.count({ where: { bookId, NOT: { id: listingId } } });
@@ -272,10 +356,12 @@ async function setOwnWork(tx: Tx, bookId: string, listingId: string, book: BookF
  * another shop fails on the unique index (P2002): the caller runs its transaction again, which
  * then finds it (rule 1).
  */
-export async function resolveBook(tx: Tx, storeId: string, book: BookFields, fromEditionId?: string, leaving?: LeftCopy): Promise<EditionOfWork> {
-  const isbn = readIsbn(book.isbn);
-  const known =
-    (isbn && (await byIsbn(tx, isbn, book, leaving))) || (fromEditionId && (await bySuggestion(tx, fromEditionId, book, isbn))) || null;
+export async function resolveBook(tx: Tx, storeId: string, typed: BookFields, fromEditionId?: string, leaving?: LeftCopy): Promise<EditionOfWork> {
+  const isbn = readIsbn(typed.isbn);
+  const held = isbn ? await byIsbn(tx, isbn, typed, leaving) : null;
+  // No edition holds the ISBN: the source's facts, when it gave some, are locked (story 15-07).
+  const { book, facts } = isbn && !held ? await withSourceFacts(tx, isbn, typed) : { book: typed, facts: null };
+  const known = held || (fromEditionId && (await bySuggestion(tx, fromEditionId, book, isbn))) || null;
   let bookId: string;
   let editionId: string;
   if (known) {
@@ -284,7 +370,7 @@ export async function resolveBook(tx: Tx, storeId: string, book: BookFields, fro
   } else {
     const work = await workOf(tx, book);
     bookId = work.id;
-    editionId = await editionOf(tx, storeId, bookId, book, isbn);
+    editionId = await editionOf(tx, storeId, bookId, book, isbn, facts);
   }
   if (leaving && bookId === leaving.bookId) await setOwnWork(tx, bookId, leaving.listingId, book);
   await fillBlanks(tx, bookId, editionId, book, isbn);

@@ -194,7 +194,7 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     // The studio's entry (story 15-06): the draft is refused like any write of a suspended shop.
     answers["/v1/seller/drafts"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
     answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
-    const page = await NewBookPage({ params: Promise.resolve({ locale: "fr" }) });
+    const page = await NewBookPage({ params: Promise.resolve({ locale: "fr" }), searchParams: Promise.resolve({}) });
     expect(page.type).toBe(DraftUnavailable);
     renderWithIntl(await DraftUnavailable(page.props));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre boutique est suspendue depuis le 24 déc.");

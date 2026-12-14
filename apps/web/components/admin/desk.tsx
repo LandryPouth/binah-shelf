@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallbackRequest, QueuedShop } from "@binah/openapi-client";
+import type { CallbackRequest, FactsReportRow, QueuedShop } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -10,15 +10,16 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { markCallbackDone } from "@/lib/admin-shops";
+import { dismissFacts, markCallbackDone } from "@/lib/admin-shops";
+import { FactsCorrection } from "./facts-correction";
 import { ApplicationDetail } from "./application-detail";
 import { actionClass, chipClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
 
-export type DeskFilter = "all" | "shops";
+export type DeskFilter = "all" | "shops" | "sheets";
 
-/** The filter the URL's `?kind=` names (the bar's « Boutiques »). */
+/** The filter the URL's `?kind=` names (the bar's « Boutiques »; « Fiches », story 15-07). */
 export function deskFilter(kind: string | null): DeskFilter {
-  return kind === "shops" ? kind : "all";
+  return kind === "shops" || kind === "sheets" ? kind : "all";
 }
 
 /**
@@ -28,16 +29,19 @@ export function deskFilter(kind: string | null): DeskFilter {
  * not reviewed (story 04-08): no row for either. « Vérifier » opens the application's detail,
  * where the admin decides. The filter is the URL's `?kind=shops`, so the bar's links, the chips and the list
  * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
- * sides of hydration.
+ * sides of hydration. Story 15-07: « Fiche à corriger », the facts of an ISBN shops reported wrong
+ * (chip « Fiches », `?kind=sheets`): « Corriger » once for everyone, or « Ignorer ».
  */
 export function Desk({
   shops,
   callbacks,
+  sheets = [],
   now,
   cityNames,
 }: {
   shops: QueuedShop[];
   callbacks: CallbackRequest[];
+  sheets?: FactsReportRow[];
   now: string;
   cityNames: Record<string, string>;
 }) {
@@ -53,9 +57,9 @@ export function Desk({
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length;
-  const total = shopCount + callbacks.length;
+  const total = shopCount + callbacks.length + sheets.length;
   const open = shops.find((shop) => shop.id === openId) ?? null;
-  const listed = rows(shops, filter === "all" ? callbacks : []);
+  const listed = rows(filter === "sheets" ? [] : shops, filter === "all" ? callbacks : [], filter === "shops" ? [] : sheets);
 
   // `?shop=` naming a shop the queue does not hold (decided meanwhile, or past the queue's cap): said, and
   // the address drops it, rather than a link that opens nothing (review 1, P3).
@@ -119,16 +123,25 @@ export function Desk({
         <ToggleGroupItem value="shops" variant="outline" className={chipClass}>
           {t("filters.shops", { count: shopCount })}
         </ToggleGroupItem>
+        <ToggleGroupItem value="sheets" variant="outline" className={chipClass}>
+          {t("filters.sheets", { count: sheets.length })}
+        </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
-        <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
+        filter === "sheets" ? (
+          <EmptyState level={2} label={t("empty.sheets.label")} title={t("empty.sheets.title")} description={t("empty.sheets.description")} />
+        ) : (
+          <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
+        )
       ) : (
         <ul id="queue" className="border-t-2 border-ink">
           {listed.map((row) =>
             row.kind === "shop" ? (
               <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
-            ) : (
+            ) : row.kind === "callback" ? (
               <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
+            ) : (
+              <SheetRow key={row.sheet.isbn13} sheet={row.sheet} wait={wait(row.sheet.since)} />
             ),
           )}
         </ul>
@@ -138,14 +151,91 @@ export function Desk({
   );
 }
 
-type Row = { kind: "shop"; shop: QueuedShop; at: number } | { kind: "callback"; callback: CallbackRequest; at: number };
+type Row =
+  | { kind: "shop"; shop: QueuedShop; at: number }
+  | { kind: "callback"; callback: CallbackRequest; at: number }
+  | { kind: "sheet"; sheet: FactsReportRow; at: number };
 
-/** Shops and callbacks in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], callbacks: CallbackRequest[]): Row[] {
+/** Shops, callbacks and sheets in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], callbacks: CallbackRequest[], sheets: FactsReportRow[]): Row[] {
   return [
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
+    ...sheets.map((sheet): Row => ({ kind: "sheet", sheet, at: Date.parse(sheet.since) })),
   ].sort((a, b) => a.at - b.at);
+}
+
+/** « Fiche à corriger » (story 15-07): the book and its ISBN, the facts named wrong and by how many shops, the notes; « Corriger », « Ignorer ». */
+function SheetRow({ sheet, wait }: { sheet: FactsReportRow; wait: Wait }) {
+  const t = useTranslations("adminDesk.sheets");
+  const tDesk = useTranslations("adminDesk");
+  const router = useRouter();
+  const [correcting, setCorrecting] = useState(false);
+  const [pending, setPending] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  const title = sheet.facts.title ?? t("untitled");
+
+  function leave() {
+    const next = row.current?.nextElementSibling?.querySelector<HTMLElement>("a, button") ?? document.getElementById("desk-title");
+    router.refresh();
+    next?.focus();
+  }
+
+  async function dismiss() {
+    if (pending) return;
+    setPending(true);
+    const outcome = await dismissFacts(sheet.isbn13);
+    setPending(false);
+    if (outcome.ok) toast.success(t("dismissedToast", { title }));
+    else toast[outcome.error === "notPending" ? "info" : "error"](tDesk(`errors.${outcome.error}`));
+    leave();
+  }
+
+  return (
+    <li ref={row} className={rowClass} data-sheet-row={sheet.isbn13}>
+      <KindAndWait kind={t("kind")} wait={wait} className="text-accent-strong" />
+      <span className="min-w-0">
+        <span className="block font-serif text-2xl leading-[1.1] break-words text-ink">{title}</span>
+        <span className="mt-1 block font-mono text-[13px] text-muted">{t("isbn", { isbn: sheet.isbn13 })}</span>
+        {sheet.notes.map((note, index) => (
+          <span key={index} className="mt-1.5 block text-[13.5px] break-words text-ink-2">
+            « {note} »
+          </span>
+        ))}
+      </span>
+      <span className="text-[13.5px] text-ink-2">
+        {sheet.fields.map(({ field }) => t(`fields.${field}`)).join(" · ")}
+        <span className="block text-muted">{t("shops", { count: sheet.shops })}</span>
+      </span>
+      <span className="flex flex-wrap gap-2 wide:justify-end">
+        <Button type="button" variant="ink" className={actionClass} aria-label={t("correctNamed", { title })} onClick={() => setCorrecting(true)}>
+          {t("correct")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={actionClass}
+          disabled={pending}
+          aria-busy={pending || undefined}
+          aria-label={t("dismissNamed", { title })}
+          onClick={dismiss}
+        >
+          {t("dismiss")}
+        </Button>
+      </span>
+      {correcting ? (
+        <FactsCorrection
+          row={sheet}
+          open
+          onOpenChange={setCorrecting}
+          onDone={() => {
+            setCorrecting(false);
+            leave();
+          }}
+        />
+      ) : null}
+    </li>
+  );
 }
 
 /** A shop waiting: its name and district, its kind, the checks line; « Vérifier » (or « Voir » on one's own). */

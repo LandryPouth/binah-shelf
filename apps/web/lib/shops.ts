@@ -1,4 +1,4 @@
-import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, SellerStore, ShopApplication } from "@binah/openapi-client";
+import type { ApiClient, CallbackRequest, PublicStore, QueuedShop, SellerStore, ShopApplication, FactsReportRow } from "@binah/openapi-client";
 import { getTranslations } from "next-intl/server";
 import { api } from "./api";
 import { ADMIN_REFUSALS } from "./session-client";
@@ -59,6 +59,14 @@ export async function getCallbackRequests(client: ApiClient): Promise<CallbackRe
   const { data, response } = await client.GET("/v1/admin/callback-requests", { cache: "no-store" });
   if (ADMIN_REFUSALS.has(response.status)) return null;
   if (!data) throw new Error(`GET /v1/admin/callback-requests failed with status ${response.status}`);
+  return data.items;
+}
+
+/** The guichet's « Fiche à corriger » rows (story 15-07): one per ISBN with open reports; null: not an admin. */
+export async function getFactsReports(client: ApiClient): Promise<FactsReportRow[] | null> {
+  const { data, response } = await client.GET("/v1/admin/isbn-facts/reports", { cache: "no-store" });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!data) throw new Error(`GET /v1/admin/isbn-facts/reports failed with status ${response.status}`);
   return data.items;
 }
 

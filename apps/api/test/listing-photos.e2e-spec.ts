@@ -470,9 +470,9 @@ describe('a copy’s photos: /v1/seller/photo-uploads (story 04-03)', () => {
       // « Mes livres » says which one is main.
       const mine = await http().get(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).expect(200);
       expect(mine.body.photos).toEqual([
-        { id: a.id, url: a.url, isMain: false },
-        { id: b.id, url: b.url, isMain: true },
-        { id: c.id, url: c.url, isMain: false },
+        { id: a.id, url: a.url, isMain: false, tableOfContents: false },
+        { id: b.id, url: b.url, isMain: true, tableOfContents: false },
+        { id: c.id, url: c.url, isMain: false, tableOfContents: false },
       ]);
     });
 

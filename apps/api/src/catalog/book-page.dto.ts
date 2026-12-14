@@ -70,6 +70,12 @@ export class OfferDto {
   })
   coverIncluded: boolean;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "« Table des matières » (story 11-05): the copy's photo of its table of contents, under the rules of `SearchItemDto.photoUrl`, never in `photos`; the page shows it last. null: none",
+  })
+  tableOfContentsUrl: string | null;
+  @ApiProperty({
     type: LocalizedDto,
     nullable: true,
     description:

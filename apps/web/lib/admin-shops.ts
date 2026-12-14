@@ -15,6 +15,7 @@ export type DeskError =
   | "own"
   | "phoneInUse"
   | "closed"
+  | "sameAsOtherBook"
   | "signedOut"
   | "failed";
 export type DeskOutcome = { ok: true } | { ok: false; error: DeskError };
@@ -40,6 +41,8 @@ async function refusal(res: Response): Promise<DeskError> {
       return "phoneInUse";
     case "CALLBACK_CLOSED":
       return "closed";
+    case "FACTS_SAME_AS_OTHER_BOOK":
+      return "sameAsOtherBook";
     default:
       return res.status === 409 ? "notPending" : "failed";
   }
@@ -119,6 +122,27 @@ export async function fetchShopDetail(id: string, send: typeof fetch = fetch): P
 /** « Fait » on a callback request. */
 export async function markCallbackDone(id: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
   return outcome(await call(`callback-requests/${encodeURIComponent(id)}/done`, "POST", undefined, send));
+}
+
+/** The facts of a book the owner sets (story 15-07: « Corriger » a « Fiche à corriger »), with the reason. */
+export type FactsCorrection = {
+  title: string;
+  author: string;
+  publisher: string | null;
+  publishedYear: number | null;
+  pages: number | null;
+  language: string | null;
+  reason: string;
+};
+
+/** « Corriger » (`PUT /v1/admin/isbn-facts/:isbn`): for every edition of the work, journaled. 404: already closed. */
+export async function correctFacts(isbn: string, correction: FactsCorrection, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(`isbn-facts/${encodeURIComponent(isbn)}`, "PUT", correction, send));
+}
+
+/** « Ignorer » (`POST /v1/admin/isbn-facts/:isbn/dismiss`): the reports closed, journaled. */
+export async function dismissFacts(isbn: string, send: typeof fetch = fetch): Promise<DeskOutcome> {
+  return outcome(await call(`isbn-facts/${encodeURIComponent(isbn)}/dismiss`, "POST", {}, send));
 }
 
 /** Keys of `adminDesk.shops.errors`: why a suspension or a reinstatement did not go through (story 10-03). */

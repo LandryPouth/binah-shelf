@@ -6,7 +6,8 @@ import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { visitorApi } from "@/lib/api";
 import { type Locale, withLocale } from "@/lib/locale";
 import { routes, studioHref } from "@/lib/navigation";
-import { startDraft } from "@/lib/seller-drafts-server";
+import { putOnSalePrefill } from "@/lib/requests";
+import { prefillDraft, startDraft } from "@/lib/seller-drafts-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("studio");
@@ -19,11 +20,22 @@ export async function generateMetadata(): Promise<Metadata> {
  * empty one, never typed in, is given again), then the page is the studio's. A shop not approved
  * leads to its application, as before. A suspended shop (story 10-03) reads its
  * suspension, never an offer to apply again (in `DraftUnavailable`).
+ * Story 11-05: « Mettre en vente » of a request opens it filled with the book, the price and the
+ * condition (`?title=&author=&price=&condition=`, `putOnSalePrefill`): saved into the new draft.
  */
-export default async function NewBookPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function NewBookPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { locale } = await params;
-  const read = await startDraft(await visitorApi());
+  const prefill = putOnSalePrefill(await searchParams);
+  const api = await visitorApi();
+  const read = await startDraft(api);
   if (read.kind === "signedOut") return <SessionRefresh next={routes.sellerBookNew} />;
   if (read.kind !== "draft") return <DraftUnavailable kind={read.kind} />;
-  redirect(withLocale(studioHref(read.draft.id), locale as Locale));
+  const draft = prefill ? await prefillDraft(api, read.draft, prefill) : read.draft;
+  redirect(withLocale(studioHref(draft.id), locale as Locale));
 }

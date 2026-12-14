@@ -1,4 +1,5 @@
-import type { ApiClient, MyRequest, PublicRequest, PublicRequests, SellerRequest } from "@binah/openapi-client";
+import type { ApiClient, MyRequest, PublicRequest, PublicRequests, SellerRequests } from "@binah/openapi-client";
+import { visitorApi } from "@/lib/api";
 
 /**
  * « Mes demandes » (story 11-01): the signed-in reader's requests, newest first, with the shops'
@@ -23,22 +24,42 @@ export async function readPopularRequests(client: ApiClient): Promise<PublicRequ
   return data;
 }
 
-export type SellerRequestsRead =
-  | { kind: "requests"; items: SellerRequest[] }
-  | { kind: "signedOut" }
-  | { kind: "forbidden" }
-  | { kind: "notApproved" };
+export type SellerRequestsRead = ({ kind: "requests" } & SellerRequests) | { kind: "signedOut" } | { kind: "forbidden" } | { kind: "notApproved" };
+
+/** The shop's tabs on « Demandes » (story 11-05). */
+export const SELLER_REQUEST_TABS = ["popular", "mine-shelves", "school", "answered"] as const;
+export type SellerRequestTab = (typeof SELLER_REQUEST_TABS)[number];
+
+/** `?tab=` of the page; anything else is « Les plus demandés ». */
+export function sellerTabOf(value: string | string[] | undefined): SellerRequestTab {
+  return (SELLER_REQUEST_TABS as readonly string[]).includes(String(value)) ? (value as SellerRequestTab) : "popular";
+}
 
 /**
- * « Ce que les lecteurs n'ont pas trouvé » (story 11-01): the open requests of the seller's approved
- * shop's city, from `@Roles('SELLER')` with the visitor's cookies (the layout's gate is UX only,
- * RULES.md). 403 `SHOP_NOT_APPROVED`: no approved shop; any other 403: not a seller.
+ * « Ce que les lecteurs n'ont pas trouvé » (stories 11-01, 11-05): the tab `tab` of the open requests
+ * of the seller's approved shop's city, with the four counts, from `@Roles('SELLER')` with the
+ * visitor's cookies (the layout's gate is UX only, RULES.md). 403 `SHOP_NOT_APPROVED`: no approved
+ * shop; any other 403: not a seller.
  */
-export async function readSellerRequests(client: ApiClient): Promise<SellerRequestsRead> {
-  const { data, error, response } = await client.GET("/v1/seller/requests", { cache: "no-store" });
+export async function readSellerRequests(client: ApiClient, tab: SellerRequestTab = "popular"): Promise<SellerRequestsRead> {
+  const { data, error, response } = await client.GET("/v1/seller/requests", { params: { query: { tab } }, cache: "no-store" });
   if (response.status === 401) return { kind: "signedOut" };
   if (response.status === 403)
     return (error as { error?: { code?: string } } | undefined)?.error?.code === "SHOP_NOT_APPROVED" ? { kind: "notApproved" } : { kind: "forbidden" };
   if (!data) throw new Error(`GET /v1/seller/requests failed with status ${response.status}`);
-  return { kind: "requests", items: data.items };
+  return { kind: "requests", ...data };
+}
+
+/**
+ * The « Demandes » count of the seller navigation (story 11-05): new open requests of the city
+ * since the shop last opened « Demandes », the ones it answered left out. No shop, not a seller,
+ * or a failure: 0, never a guess, and the page still renders.
+ */
+export async function readFreshRequestCount(): Promise<number> {
+  try {
+    const { data } = await (await visitorApi()).GET("/v1/seller/requests/count", { cache: "no-store" });
+    return data?.fresh ?? 0;
+  } catch {
+    return 0;
+  }
 }

@@ -6,6 +6,8 @@ import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Label } from "@binah/ui/components/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@binah/ui/components/select";
+import { Skeleton } from "@binah/ui/components/skeleton";
+import { LockIcon } from "lucide-react";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
@@ -15,6 +17,7 @@ import { ContactWarning, useContactText, useContactWarning } from "@/components/
 import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
 import type { ContactReason } from "@/lib/plain-text-guard";
 import { searchEditions } from "@/lib/seller-listings";
+import type { FactsOrigin } from "@binah/openapi-client";
 
 /** Letters typed before Binah is asked (one letter matches too much to help). */
 export const SUGGEST_MIN = 2;
@@ -24,6 +27,15 @@ const DEBOUNCE_MS = 300;
 export const SUGGEST_MAX = 10;
 /** The Select's value for « Non précisée » / « Non précisé » (an item's value is never empty). */
 const NONE = "none";
+
+/** What the lookup by ISBN shows (story 15-07): nothing yet, asking, or its answer. */
+export type IsbnLookupView =
+  | { status: "IDLE" | "LOADING" | "NONE" }
+  | { status: "UNKNOWN"; retry: () => void }
+  | { status: "CATALOGUE" | "FOUND"; source: FactsOrigin | null };
+
+/** « D'après … »: whose facts they are. */
+const SOURCE_KEY = { CATALOGUE: "catalogue", OPEN_LIBRARY: "openLibrary", ADMIN: "binah" } as const;
 
 /** The answer to the question `q` (a newer question shows « loading » until its own answer comes). */
 type Answer = { q: string; items: SellerEdition[] } | null;
@@ -39,6 +51,9 @@ const editionLine = (edition: Pick<SellerEdition, "publisher" | "publishedYear">
  * « Plus de détails (facultatif) », a disclosure that opens by itself when a suggestion filled one
  * of its fields, or one of them is refused. An ISBN of another book (409 `ISBN_OTHER_BOOK`,
  * `isbnOther`) is said under it, with « C'est ce livre », which fills the fields with that book.
+ * Story 15-07 (« L'ISBN d'abord »): the ISBN comes first, with its hint and « Pas d'ISBN ? »
+ * (the focus to the title); the facts a lookup filled are read-only with a lock (`locked`) and
+ * their source, « Signaler une erreur » beside it (`report`). The lock is UX: the API holds it.
  */
 export function BookFields({
   id,
@@ -51,6 +66,12 @@ export function BookFields({
   onPick,
   onNotApproved,
   afterTitle,
+  lookup = { status: "IDLE" },
+  locked = new Set(),
+  onIsbnChange,
+  onAskIsbnChange,
+  onEraseIsbn,
+  report,
 }: {
   id: string;
   values: BookValues;
@@ -66,7 +87,22 @@ export function BookFields({
   onNotApproved: () => void;
   /** Under the title (story 15-03): « Ce livre existe aussi en … sous le titre… ». */
   afterTitle?: ReactNode;
+  /** The lookup of the ISBN typed (story 15-07). */
+  lookup?: IsbnLookupView;
+  /** The fields a lookup filled: read-only, with a lock. */
+  locked?: ReadonlySet<BookField>;
+  /** The ISBN typed; `onChange` otherwise. */
+  onIsbnChange?: (isbn: string) => void;
+  /**
+   * Given when the ISBN filled locked facts (review 15-07, P3): the ISBN is read-only, « Changer l'ISBN »
+   * asks first (never a keystroke), « Pas d'ISBN ? » erases it and unlocks the facts, values kept.
+   */
+  onAskIsbnChange?: () => void;
+  onEraseIsbn?: () => void;
+  /** « Signaler une erreur » and its overlay, beside the source line. */
+  report?: ReactNode;
 }) {
+  const tIsbn = useTranslations("isbnFirst");
   const t = useTranslations("listingForm.book");
   const tFilters = useTranslations("search.filters");
   const [answer, setAnswer] = useState<Answer>(null);
@@ -74,8 +110,22 @@ export function BookFields({
   const [typing, setTyping] = useState(false);
   const [active, setActive] = useState(-1);
   const [more, setMore] = useState(() => hasDetails(values));
+  // A lookup that filled a detail opens them (during render: the answer is a prop).
+  const [shownLookup, setShownLookup] = useState(lookup.status);
+  if (shownLookup !== lookup.status) {
+    setShownLookup(lookup.status);
+    if ((lookup.status === "CATALOGUE" || lookup.status === "FOUND") && hasDetails(values)) setMore(true);
+  }
+  const lockedProps = (field: BookField) =>
+    locked.has(field)
+      ? {
+          readOnly: true,
+          labelAside: <LockIcon aria-label={tIsbn("locked")} role="img" className="size-3.5 text-muted" />,
+          className: "bg-mist text-ink-2",
+        }
+      : {};
   const text = values.title.trim();
-  const asking = typing && Array.from(text).length >= SUGGEST_MIN && Array.from(text).length <= SEARCH_RULES.queryMax;
+  const asking = typing && !locked.has("title") && Array.from(text).length >= SUGGEST_MIN && Array.from(text).length <= SEARCH_RULES.queryMax;
   const items = answer && answer.q === text ? answer.items.slice(0, SUGGEST_MAX) : null;
   const listOpen = asking && Boolean(items?.length);
   const listId = `${id}-suggestions`;
@@ -159,12 +209,83 @@ export function BookFields({
   };
   const invalid = (field: BookField) => Boolean(errors[field] || contact[field]);
   // A refused detail, or an ISBN of another book, opens the details.
-  const showMore = more || Boolean(errors.publisher || contact.publisher || errors.year || errors.isbn || errors.language || errors.rayon || errors.pages || isbnOther);
+  const showMore = more || Boolean(errors.publisher || contact.publisher || errors.year || errors.language || errors.rayon || errors.pages || isbnOther);
   const languages: string[] = values.language && !(BOOK_LANGUAGES as readonly string[]).includes(values.language) ? [...BOOK_LANGUAGES, values.language] : [...BOOK_LANGUAGES];
 
+  const sourceKey = (lookup.status === "CATALOGUE" || lookup.status === "FOUND") && lookup.source ? SOURCE_KEY[lookup.source] : null;
+
+  // While the ISBN is looked up, an empty title and author wait for its answer (never hidden once typed).
+  const waiting = lookup.status === "LOADING" && !values.title.trim() && !values.author.trim();
   return (
     <div className="mt-4">
-      <div className="relative">
+      <div data-slot="isbn-first" className="mb-4">
+        <TextField
+          id={`${id}-isbn`}
+          label={t("isbn")}
+          inputMode="numeric"
+          value={values.isbn}
+          onChange={(event) => (onIsbnChange ?? ((isbn: string) => onChange({ isbn })))(event.target.value)}
+          readOnly={Boolean(onAskIsbnChange)}
+          maxLength={REFERENCE_RULES.isbnTypedMax}
+          invalid={Boolean(errors.isbn || isbnOther)}
+          describedBy={isbnOther ? `${id}-isbn-other` : errorId("isbn")}
+          autoComplete="off"
+          className={onAskIsbnChange ? "bg-mist font-mono text-ink-2" : "font-mono"}
+          aria-describedby={errors.isbn || isbnOther ? (isbnOther ? `${id}-isbn-other` : errorId("isbn")) : `${id}-isbn-hint`}
+          labelAside={
+            <span className="flex items-center gap-3">
+              {onAskIsbnChange ? (
+                <Button variant="link" type="button" className="h-auto px-0 py-1 text-[13px]" onClick={onAskIsbnChange}>
+                  {tIsbn("changeIsbn")}
+                </Button>
+              ) : null}
+              <Button
+                variant="link"
+                type="button"
+                className="h-auto px-0 py-1 text-[13px]"
+                onClick={() => {
+                  onEraseIsbn?.();
+                  document.getElementById(`${id}-title`)?.focus();
+                }}
+              >
+                {tIsbn("noIsbn")}
+              </Button>
+            </span>
+          }
+        >
+          <p id={`${id}-isbn-hint`} className="mt-1.5 text-[13px] text-muted">
+            {tIsbn("hint")}
+          </p>
+          {errorLine("isbn")}
+        </TextField>
+        <div aria-live="polite" className="mt-2">
+          {lookup.status === "LOADING" ? (
+            <div data-slot="isbn-looking" aria-busy="true" className="flex flex-col gap-2">
+              <span className="sr-only">{tIsbn("looking")}</span>
+              <Skeleton className="h-12 w-full rounded-field" />
+              <Skeleton className="h-12 w-full rounded-field" />
+            </div>
+          ) : lookup.status === "NONE" ? (
+            <p className="text-[13.5px] text-ink-2">{tIsbn("none")}</p>
+          ) : lookup.status === "UNKNOWN" ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
+              <p>{tIsbn("unknown")}</p>
+              <Button type="button" variant="link" className="h-auto px-0 py-1 text-[13px]" onClick={lookup.retry}>
+                {tIsbn("retry")}
+              </Button>
+            </div>
+          ) : sourceKey ? (
+            <div data-slot="isbn-source" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+              <p className="flex items-center gap-1.5">
+                <LockIcon aria-hidden className="size-3.5" />
+                {tIsbn(`source.${sourceKey}`)}
+              </p>
+              {report}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div className="relative" hidden={waiting}>
         <TextField
           id={`${id}-title`}
           label={t("titleLabel")}
@@ -174,6 +295,7 @@ export function BookFields({
             setActive(-1);
             onChange({ title: event.target.value });
           }}
+          {...lockedProps("title")}
           onKeyDown={onTitleKey}
           onBlur={() => setTyping(false)}
           {...combobox}
@@ -224,12 +346,13 @@ export function BookFields({
       </p>
       {afterTitle}
 
-      <div className="mt-4">
+      <div className="mt-4" hidden={waiting}>
         <TextField
           id={`${id}-author`}
           label={t("authorLabel")}
           value={values.author}
           onChange={(event) => onChange({ author: event.target.value })}
+          {...lockedProps("author")}
           aria-required
           maxLength={REFERENCE_RULES.authorMax * 2}
           invalid={invalid("author")}
@@ -259,6 +382,7 @@ export function BookFields({
               label={t("publisher")}
               value={values.publisher}
               onChange={(event) => onChange({ publisher: event.target.value })}
+              {...lockedProps("publisher")}
               maxLength={REFERENCE_RULES.publisherMax * 2}
               invalid={invalid("publisher")}
               describedBy={errorId("publisher")}
@@ -276,29 +400,17 @@ export function BookFields({
               invalid={Boolean(errors.year)}
               describedBy={errorId("year")}
               autoComplete="off"
-              className="font-mono"
+              {...lockedProps("year")}
+              className={cn("font-mono", locked.has("year") && "bg-mist text-ink-2")}
             >
               {errorLine("year")}
             </TextField>
-            <TextField
-              id={`${id}-isbn`}
-              label={t("isbn")}
-              inputMode="numeric"
-              value={values.isbn}
-              onChange={(event) => onChange({ isbn: event.target.value })}
-              maxLength={REFERENCE_RULES.isbnTypedMax}
-              invalid={Boolean(errors.isbn || isbnOther)}
-              describedBy={isbnOther ? `${id}-isbn-other` : errorId("isbn")}
-              autoComplete="off"
-              className="font-mono"
-            >
-              {errorLine("isbn")}
-            </TextField>
             <div>
-              <Label id={`${id}-language-label`} htmlFor={`${id}-language`} className="mb-2 text-[13px] text-ink-2">
+              <Label id={`${id}-language-label`} htmlFor={`${id}-language`} className="mb-2 flex items-center gap-1.5 text-[13px] text-ink-2">
                 {t("language")}
+                {locked.has("language") ? <LockIcon aria-label={tIsbn("locked")} role="img" className="size-3.5 text-muted" /> : null}
               </Label>
-              <Select value={values.language ?? NONE} onValueChange={(value) => onChange({ language: value === NONE ? null : value })}>
+              <Select disabled={locked.has("language")} value={values.language ?? NONE} onValueChange={(value) => onChange({ language: value === NONE ? null : value })}>
                 <SelectTrigger id={`${id}-language`} aria-labelledby={`${id}-language-label`} className={cn(fieldClass, "w-full data-[size=default]:h-12")}>
                   <SelectValue />
                 </SelectTrigger>
@@ -342,7 +454,8 @@ export function BookFields({
               invalid={Boolean(errors.pages)}
               describedBy={errorId("pages")}
               autoComplete="off"
-              className="font-mono"
+              {...lockedProps("pages")}
+              className={cn("font-mono", locked.has("pages") && "bg-mist text-ink-2")}
             >
               {errorLine("pages")}
             </TextField>

@@ -76,6 +76,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   quantity: 2,
   photos: [],
   coverIncluded: false,
+  tableOfContentsUrl: null,
   description: null,
   handover: PICKUP_ONLY,
   ...over,

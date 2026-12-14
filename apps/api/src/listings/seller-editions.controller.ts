@@ -9,7 +9,7 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { SellerEditionsDto } from '../catalog/public/index.js';
+import { IsbnFactsLookupDto, IsbnFactsService, OPEN_LIBRARY_ACCOUNT_SHARES, SellerEditionsDto } from '../catalog/public/index.js';
 import { EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
@@ -37,7 +37,25 @@ export class SellerEditionsController {
     private readonly listings: SellerListingsService,
     private readonly mine: MyListingsService,
     private readonly covers: EditionCovers,
+    private readonly facts: IsbnFactsService,
   ) {}
+
+  @Get('by-isbn')
+  @PerUserLimit('perUserIsbnLookup')
+  @ApiQuery({ name: 'isbn', required: true, description: 'An ISBN-10 or ISBN-13 with a valid check digit (hyphens and spaces allowed)' })
+  @ApiOkResponse({
+    type: IsbnFactsLookupDto,
+    description:
+      '« L\'ISBN d\'abord » (story 15-07): the catalogue edition, else the facts kept, else one lookup at Open Library within 8 s and the process\'s budget; the facts found are locked (`locked`), and held by the server on every write',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not a valid ISBN-10 or ISBN-13; nothing is sent' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 ISBN lookups a minute for this account' })
+  async byIsbn(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<IsbnFactsLookupDto> {
+    const shop = await this.listings.shop(user);
+    // The cover stays its own route (15-01; 15-08 moves it to the background): no Cloudinary copy from a lookup.
+    return this.facts.lookup(isbn, { accountId: user.id, storeId: shop.id });
+  }
 
   @Get('cover')
   @PerUserLimit('perUserCoverLookup')
@@ -45,7 +63,7 @@ export class SellerEditionsController {
   @ApiOkResponse({
     type: EditionCoverDto,
     description:
-      '« Couverture de l\'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process\'s budget (15 a minute; 10 a minute per account), copied once to Cloudinary',
+      '« Couverture de l\'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process\'s budget (15 a minute; 10 Open Library requests a minute per account, facts lookups included), copied once to Cloudinary',
   })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent' })
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
@@ -53,7 +71,8 @@ export class SellerEditionsController {
   async cover(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<EditionCoverDto> {
     await this.listings.shop(user);
     if (typeof isbn !== 'string' || isbn.length > 40) throw isbnInvalid();
-    const answer = await this.covers.cover(isbn);
+    // The account's share of Open Library, the facts lookups' own (story 15-07 review round 2, P2).
+    const answer = await this.covers.cover(isbn, new Date(), OPEN_LIBRARY_ACCOUNT_SHARES.for(user.id));
     return { status: answer.status, url: answer.status === 'FOUND' ? answer.url : null };
   }
 
