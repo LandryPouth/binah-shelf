@@ -40,21 +40,21 @@ describe('checkPictures (story 15-01: between 1 and 6 pictures, a kept cover cou
     expect(refusal(() => checkPictures(true, 7, 'FOUND', 7))).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
-  it('story 15-08: a kept cover still on its way counts toward the 6, never toward the 1 (criterion 8)', () => {
-    expect(refusal(() => checkPictures(true, 0, 'PENDING'))).toMatchObject({ code: 'PHOTO_REQUIRED' });
-    expect(refusal(() => checkPictures(true, 1, 'PENDING'))).toBeNull();
-    expect(refusal(() => checkPictures(true, 5, 'PENDING'))).toBeNull();
-    expect(refusal(() => checkPictures(true, 6, 'PENDING'))).toEqual({
+  it('story 15-08: a kept cover not found, whatever its state, counts toward the 6, never toward the 1 (criterion 8)', () => {
+    expect(refusal(() => checkPictures(true, 0, 'KEPT'))).toMatchObject({ code: 'PHOTO_REQUIRED' });
+    expect(refusal(() => checkPictures(true, 1, 'KEPT'))).toBeNull();
+    expect(refusal(() => checkPictures(true, 5, 'KEPT'))).toBeNull();
+    expect(refusal(() => checkPictures(true, 6, 'KEPT'))).toEqual({
       code: 'VALIDATION_FAILED',
       message: '6 photos au plus, couverture comprise.',
       details: [{ field: 'photoUploadIds', rules: ['picturesWithCover'], limits: { max: 6 } }],
     });
-    expect(refusal(() => checkPictures(false, 6, 'PENDING'))).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(refusal(() => checkPictures(false, 6, 'KEPT'))).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
-  it('story 15-08: the pictures a copy counts toward the 6: its photos, plus a kept cover found or on its way', () => {
+  it('story 15-08: the pictures a copy counts toward the 6: its photos, plus a kept cover whatever its state', () => {
     expect(pictureCount(3, 'FOUND')).toBe(4);
-    expect(pictureCount(3, 'PENDING')).toBe(4);
+    expect(pictureCount(3, 'KEPT')).toBe(4);
     expect(pictureCount(3, 'NONE')).toBe(3);
   });
 });

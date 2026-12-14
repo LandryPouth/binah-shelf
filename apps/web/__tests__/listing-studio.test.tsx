@@ -842,3 +842,44 @@ describe("the ISBN first (story 15-07)", () => {
     expect(title()).not.toHaveAttribute("readonly");
   });
 });
+
+describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the seller did not see", () => {
+  const ISBN = "9782708701236";
+  const cover = (reply: Record<string, unknown>) => {
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/cover") ? Response.json(reply) : null);
+  };
+  const publishes = async () => {
+    const user = userEvent.setup();
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(sent.some((c) => c.url.endsWith("/publish"))).toBe(true));
+    const publishAt = sent.findIndex((c) => c.url.endsWith("/publish"));
+    return sent.slice(0, publishAt).filter((c) => c.method === "PATCH").map((c) => c.body?.useEditionCover);
+  };
+
+  it("no cover for the ISBN (NONE): « Publier » saves the box unticked first", async () => {
+    cover({ status: "NONE", url: null, previewUrl: null });
+    studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    expect(await publishes()).toContain(false);
+  });
+
+  it("not known now (UNKNOWN), or no ISBN: unticked too", async () => {
+    cover({ status: "UNKNOWN", url: null, previewUrl: null });
+    studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    expect(await publishes()).toContain(false);
+  });
+
+  it("no ISBN: unticked", async () => {
+    studio(readyDraft());
+    expect(await publishes()).toContain(false);
+  });
+
+  it("a cover shown (FOUND, or PENDING with its box): the seller's choice is sent as it is", async () => {
+    cover({ status: "PENDING", url: null, previewUrl: null });
+    studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    expect(await publishes()).not.toContain(false);
+  });
+});

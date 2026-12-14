@@ -182,18 +182,18 @@ export function isbn13OnlyOf(typed: string): string | null {
 }
 
 /**
- * Where the cover of `isbn` stands for a copy's pictures (story 15-08, `checkPictures`): FOUND when
- * the catalogue has it or a fetched candidate is held, PENDING while its fetch is queued, NONE
- * otherwise (none found, taken down, failed, never asked). Read inside the caller's transaction.
+ * Where the cover of `isbn` stands for a copy that keeps the box (story 15-08, `checkPictures`):
+ * FOUND when the catalogue has it or a fetched candidate is held; KEPT otherwise (queued, failed,
+ * none, taken down, never asked): it counts toward the 6 whatever its state (criterion 8), never
+ * toward the 1. No ISBN: NONE. Read inside the caller's transaction.
  */
 export async function coverCountOfIsbn(tx: Prisma.TransactionClient, isbn: string | null): Promise<CoverCount> {
   if (!isbn) return 'NONE';
   const kept = await tx.editionCover.findUnique({ where: { isbn }, select: { status: true } });
-  if (kept?.status === 'REMOVED') return 'NONE';
   if (kept?.status === 'FOUND') return 'FOUND';
+  if (kept?.status === 'REMOVED') return 'KEPT';
   const held = await tx.coverCandidate.findUnique({ where: { isbn }, select: { status: true, bytesDroppedAt: true } });
-  if (held?.status === 'FOUND' && held.bytesDroppedAt === null) return 'FOUND';
-  return held?.status === 'QUEUED' ? 'PENDING' : 'NONE';
+  return held?.status === 'FOUND' && held.bytesDroppedAt === null ? 'FOUND' : 'KEPT';
 }
 
 /** `coverCountOfIsbn` of the edition `editionId`'s ISBN, for a copy that keeps the cover (`kept`); not kept: NONE. */

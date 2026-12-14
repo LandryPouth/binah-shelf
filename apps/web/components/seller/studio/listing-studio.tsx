@@ -40,7 +40,7 @@ import { FactsReport } from "../facts-report";
 import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
 import { coverImageOf } from "@/lib/edition-covers";
-import { coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
+import { coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
 import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
@@ -354,6 +354,9 @@ export function ListingStudio({
     if (busy) return;
     setBusy("publish");
     setFormError(null);
+    // The box not shown (no ISBN, no cover, not known now): the copy does not keep a cover the
+    // seller never saw (story 15-08 review round 1 P1), so a cover found later is never added to it.
+    if (values.useEditionCover && coverBoxHidden(cover)) update({ useEditionCover: false });
     await saver.flush();
     if (saver.dirty) {
       setBusy(null);

@@ -4,14 +4,14 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261214240000_cover_candidates (story 15-08): `CoverCandidate`, the covers fetched in
+ * Migration 20261214235500_cover_candidates (story 15-08): `CoverCandidate`, the covers fetched in
  * the background. Its CHECKs refuse an ISBN-10, a third attempt, an image under 1 KB, an unknown
  * type, a FOUND row without its image or facts, an image held by any other status. It runs twice
  * as a no-op. Then its rollback: dropped, the catalogue's covers untouched, and the migration
  * applies again. On a scratch database of its own (`<test db>_cover_candidates_migration_test`),
  * built by replaying every migration before it.
  */
-const MIGRATION = '20261214240000_cover_candidates';
+const MIGRATION = '20261214235500_cover_candidates';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })

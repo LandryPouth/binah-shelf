@@ -64,6 +64,15 @@ export function useEditionCover(isbn13: string | null, open = false): (CoverLook
   return answer!.lookup.status === "UNKNOWN" ? { ...answer!.lookup, retry: () => setAnswer(null) } : answer!.lookup;
 }
 
+/**
+ * Whether the box « Utiliser cette couverture » is surely not shown (story 15-08 review round 1 P1):
+ * no ISBN to ask, no cover (NONE), or not known now (UNKNOWN). Still asked (LOADING): not said, the
+ * seller's choice stays (a cover in the catalogue answers at once).
+ */
+export function coverBoxHidden(lookup: CoverLookup | null): boolean {
+  return lookup === null || lookup.status === "NONE" || lookup.status === "UNKNOWN";
+}
+
 /** Whether the cover is kept as one of the pictures by the box (story 15-08): FOUND, or on its way (PENDING, LATER). */
 export function coverMayCount(lookup: CoverLookup | null): boolean {
   return lookup?.status === "FOUND" || lookup?.status === "PENDING" || lookup?.status === "LATER";

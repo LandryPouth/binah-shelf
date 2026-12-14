@@ -111,10 +111,16 @@ export class CoverCandidates {
   }
 
   /**
-   * Claims the due QUEUED rows and fetches them one after the other. The budget spent: the row's
-   * claim is released, no attempt counted, and the run stops (the next sweep goes on).
+   * Claims the due QUEUED rows and fetches them one after the other. Each row is claimed again just
+   * before its own attempt (review round 1 P1): a batch of 10 attempts of up to 60 s outlives the
+   * 2 min claim, so a row whose batch claim expired was taken by another run (the sweep, a kick)
+   * and is skipped here; a row still held gets a fresh claim, which outlives its one attempt. The
+   * budget spent: the claims are released, no attempt counted, and the run stops (the next sweep
+   * goes on). `now` is the run's clock (tests move it): a later claim is `now` plus the time spent.
    */
   async fetchDue(now: Date): Promise<FetchRun> {
+    const started = Date.now();
+    const clock = () => new Date(now.getTime() + (Date.now() - started));
     const claimed = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
       UPDATE "CoverCandidate" SET "claimedAt" = ${now}
       WHERE "isbn" IN (
@@ -127,14 +133,25 @@ export class CoverCandidates {
       RETURNING "isbn"`);
     let fetched = 0;
     for (const [index, { isbn }] of claimed.entries()) {
-      const outcome = await this.fetchOne(isbn, now);
+      const fresh = await this.claimAgain(isbn, now, clock());
+      if (!fresh) continue;
+      const outcome = await this.fetchOne(isbn, fresh);
       if (outcome === 'waiting') {
-        await this.release(claimed.slice(index).map((row) => row.isbn), now);
+        await this.release([isbn], fresh);
+        await this.release(claimed.slice(index + 1).map((row) => row.isbn), now);
         return { fetched, waiting: true };
       }
       if (outcome === 'fetched') fetched++;
     }
     return { fetched, waiting: false };
+  }
+
+  /** Renews this run's claim `claim` on `isbn` (still QUEUED) as `fresh`; null when another run took it meanwhile. */
+  private async claimAgain(isbn: string, claim: Date, fresh: Date): Promise<Date | null> {
+    const renewed = await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "CoverCandidate" SET "claimedAt" = ${fresh}
+      WHERE "isbn" = ${isbn} AND "status" = 'QUEUED'::"CoverFetchStatus" AND "claimedAt" = ${claim}`);
+    return renewed === 1 ? fresh : null;
   }
 
   /** One attempt at `isbn`, claimed at `claim`. */
@@ -151,11 +168,12 @@ export class CoverCandidates {
     }
     if (!this.budget.take(Date.now())) return 'waiting';
     let found: FoundCover | null;
+    const begun = Date.now();
     try {
       found = await this.source.find(isbn, AbortSignal.timeout(COVER_FETCH_DEADLINE_MS));
     } catch (error) {
       this.logger.warn(`Cover fetch failed for ${isbn}: ${error instanceof Error ? error.message : String(error)}`);
-      await this.failed(isbn, claim);
+      await this.failed(isbn, claim, Date.now() - begun);
       return 'fetched';
     }
     const done = new Date();
@@ -176,15 +194,19 @@ export class CoverCandidates {
     return 'fetched';
   }
 
-  /** A failed attempt: retried once after 2 min, then FAILED (the next lookup queues it again). */
-  private async failed(isbn: string, claim: Date): Promise<void> {
+  /**
+   * A failed attempt, which took `spent` ms: retried once 2 min after the failure (review round 1
+   * P3: not after the claim, which a 60 s attempt would bring down to 1 min), then FAILED (the next
+   * lookup queues it again). On the run's clock: the claim plus the time the attempt took.
+   */
+  private async failed(isbn: string, claim: Date, spent: number): Promise<void> {
     const done = new Date();
     await this.settle(
       isbn,
       claim,
       Prisma.sql`"attempts" = LEAST("attempts" + 1, ${COVER_FETCH_ATTEMPTS}),
         "status" = CASE WHEN "attempts" + 1 >= ${COVER_FETCH_ATTEMPTS} THEN 'FAILED'::"CoverFetchStatus" ELSE 'QUEUED'::"CoverFetchStatus" END,
-        "nextAttemptAt" = ${new Date(claim.getTime() + COVER_RETRY_DELAY_MS)}, "checkedAt" = ${done}`,
+        "nextAttemptAt" = ${new Date(claim.getTime() + spent + COVER_RETRY_DELAY_MS)}, "checkedAt" = ${done}`,
       done,
     );
   }
@@ -240,6 +262,12 @@ export class CoverCandidates {
       report = await this.images.copyCover(Buffer.from(held.bytes), held.type as FoundCover['type'], isbn, COVER_COPY_DEADLINE_MS);
     } catch (error) {
       if (!(error instanceof ImageHostUnavailable)) throw error;
+      // Refused for good (review round 1 P3: a 4xx on the image itself): never sent again, NONE.
+      if (refusedForGood(error)) {
+        this.logger.warn(`Cover of ${isbn} refused by Cloudinary (HTTP ${error.status}): NONE`);
+        await this.none(isbn, claim);
+        return false;
+      }
       this.logger.warn(`Cover of ${isbn} not copied to Cloudinary: the sweep tries again`);
       await this.release([isbn], claim);
       return false;
@@ -247,10 +275,7 @@ export class CoverCandidates {
     const fits = COVER_FORMATS.has(report.format) && report.bytes >= COVER_MIN_BYTES && report.width >= COVER_MIN_WIDTH && report.height >= COVER_MIN_HEIGHT;
     if (!fits) {
       await this.destroy(report.publicId);
-      await this.prisma.coverCandidate.updateMany({
-        where: { isbn, claimedAt: claim },
-        data: { status: 'NONE', bytes: null, type: null, width: null, height: null, sourceId: null, fetchedAt: null, claimedAt: null, checkedAt: new Date() },
-      });
+      await this.none(isbn, claim);
       return false;
     }
     const url = this.images.url(report.publicId, report.version);
@@ -273,18 +298,41 @@ export class CoverCandidates {
     return true;
   }
 
+  /**
+   * The held cover is no cover after all (Cloudinary finds it too small, or refuses it for good):
+   * NONE, its bytes dropped. A copy published with only this cover kept (no photo) then shows the
+   * generated cover, as any copy with no picture (review round 1 P3, Decisions); its photos, if
+   * any, stay.
+   */
+  private async none(isbn: string, claim: Date): Promise<void> {
+    await this.prisma.coverCandidate.updateMany({
+      where: { isbn, claimedAt: claim },
+      data: { status: 'NONE', bytes: null, type: null, width: null, height: null, sourceId: null, fetchedAt: null, claimedAt: null, checkedAt: new Date() },
+    });
+  }
+
   private async dropBytes(isbn: string, claim: Date): Promise<void> {
     await this.prisma.coverCandidate.updateMany({ where: { isbn, claimedAt: claim }, data: { bytes: null, bytesDroppedAt: new Date(), claimedAt: null } });
   }
 
   /**
-   * The minute's sweep: stale claims released (a worker that stopped), the due fetches, the held
+   * The minute's sweep: stale claims released (a worker that stopped), a dropped image a published
+   * copy still keeps queued again, the due fetches, the held
    * covers of ISBNs with a published copy keeping the box promoted (a Cloudinary failure, a cover
    * fetched after the publish), the images held 7 days with no such copy dropped, the rows of
    * covers taken down deleted.
    */
   async sweep(now: Date): Promise<{ fetched: number; promoted: number; dropped: number }> {
     await this.prisma.coverCandidate.updateMany({ where: { claimedAt: { lt: new Date(now.getTime() - COVER_CLAIM_TTL_MS) } }, data: { claimedAt: null } });
+    // A held image dropped at 7 days while a copy keeping it was being published (the drop read
+    // no published keeper before that publish committed: review round 1 P3): fetched again.
+    await this.prisma.$executeRaw(Prisma.sql`
+      UPDATE "CoverCandidate" c SET
+        "status" = 'QUEUED'::"CoverFetchStatus", "attempts" = 0, "nextAttemptAt" = ${now}, "claimedAt" = NULL,
+        "sourceId" = NULL, "type" = NULL, "width" = NULL, "height" = NULL, "fetchedAt" = NULL,
+        "bytesDroppedAt" = NULL, "updatedAt" = ${now}
+      WHERE c."status" = 'FOUND'::"CoverFetchStatus" AND c."bytes" IS NULL AND ${PUBLISHED_KEEPER}
+        AND NOT EXISTS (SELECT 1 FROM "EditionCover" k WHERE k."isbn" = c."isbn" AND k."status" IN ('FOUND'::"CoverStatus", 'REMOVED'::"CoverStatus"))`);
     const { fetched } = await this.fetchDue(now);
     const promotable = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
       SELECT c."isbn" FROM "CoverCandidate" c
@@ -312,4 +360,13 @@ export class CoverCandidates {
       this.logger.warn(`Edition cover not destroyed at Cloudinary: destroy ${publicId} by hand if it matters`);
     }
   }
+}
+
+/**
+ * Cloudinary refused the image itself (a 4xx other than credentials, a timeout or the rate limit):
+ * sending the same bytes again gets the same answer, so the copy is never tried again.
+ */
+export function refusedForGood(error: ImageHostUnavailable): boolean {
+  const status = error.status;
+  return status !== undefined && status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
 }

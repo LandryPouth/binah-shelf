@@ -23,12 +23,13 @@ const picturesTooMany = () =>
 
 /**
  * Where a copy's kept edition cover stands for its pictures (story 15-08): FOUND (in the catalogue,
- * or fetched and held as a candidate), PENDING (its fetch queued: it may arrive), NONE (not kept,
- * no ISBN, none found, taken down, or the fetch failed).
+ * or fetched and held as a candidate), KEPT (the box kept on an edition with an ISBN, the cover not
+ * found: queued, failed, none, taken down; it may still arrive, so it takes one of the 6 places,
+ * criterion 8 « whatever the cover's state »), NONE (not kept, or no ISBN: no cover can come).
  */
-export type CoverCount = 'FOUND' | 'PENDING' | 'NONE';
+export type CoverCount = 'FOUND' | 'KEPT' | 'NONE';
 
-/** The pictures a copy counts toward the 6 (story 15-08): its photos, plus a kept cover found or on its way. */
+/** The pictures a copy counts toward the 6 (story 15-08): its photos, plus a kept cover whatever its state. */
 export function pictureCount(photos: number, cover: CoverCount): number {
   return photos + (cover === 'NONE' ? 0 : 1);
 }
@@ -37,8 +38,8 @@ export function pictureCount(photos: number, cover: CoverCount): number {
  * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
  * edition's cover when the seller keeps it, at most `PHOTOS_MAX` in all (400 `VALIDATION_FAILED` on
  * `photoUploadIds`, rule `picturesWithCover`), and at least one to publish (400 `PHOTO_REQUIRED`).
- * Story 15-08: a kept cover counts toward the minimum only when FOUND, and toward the maximum when
- * FOUND or PENDING, so the copy never goes past 6 when the cover arrives. A draft may have none.
+ * Story 15-08: a kept cover counts toward the minimum only when FOUND, and toward the maximum
+ * whatever its state (FOUND or KEPT), so the copy never goes past 6 when the cover arrives. A draft may have none.
  * `before`, the copy's pictures before the write (`pictureCount`): past `PHOTOS_MAX` is refused only
  * when the total grows (review P3), so a copy that reached 7 because its kept cover was found after
  * its 6 photos is never stuck: it can still be edited, published and lose a photo.

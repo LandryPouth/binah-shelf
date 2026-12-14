@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import {
   COVER_BUDGET,
+  COVER_CLAIM_TTL_MS,
   COVER_FETCH_DEADLINE_MS,
   COVER_RETRY_DELAY_MS,
   CoverCandidates,
@@ -119,7 +120,13 @@ class FakeCloudinary extends AssetStore {
     return Promise.resolve();
   }
 
+  /** Story 15-08 review round 1: Cloudinary refusing the image itself (a 4xx), and the uploads tried. */
+  refusing: number | null = null;
+  tried: string[] = [];
+
   override uploadImage(bytes: Buffer, type: string, publicId: string, assetFolder: string): Promise<AssetReport> {
+    this.tried.push(publicId);
+    if (this.refusing !== null) return Promise.reject(new ImageHostUnavailable(this.refusing));
     if (this.failing) return Promise.reject(new ImageHostUnavailable(502));
     this.uploads.push({ bytes: sent(bytes), type, publicId, assetFolder });
     return Promise.resolve({ publicId, version: 1796411400, format: 'jpg', bytes: 52_000, width: 600, height: 900, assetFolder, ...this.reports.get(sent(bytes)) });
@@ -180,6 +187,7 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     source.configured = true;
     cloudinary.failing = false;
     cloudinary.destroyFailing = false;
+    cloudinary.refusing = null;
     budget.take = () => true;
   });
 
@@ -493,7 +501,125 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: small } })).toMatchObject({ status: 'NONE', bytes: null });
   });
 
-  it('story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with; kept and PENDING or FOUND, it takes one of the 6 places', async () => {
+  it('story 15-08 review round 1 (P1): a batch outliving its 2 min claim never asks the source twice for one ISBN; each row is claimed again before its attempt', async () => {
+    const [first, second, third] = [newIsbn(), newIsbn(), newIsbn()];
+    for (const [i, isbn] of [first, second, third].entries()) {
+      sourceHas(isbn, `90${i}`);
+      const due = new Date(Date.now() - 10_000 + i);
+      await prisma.coverCandidate.create({ data: { isbn, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
+    }
+    const real = Date.now.bind(Date);
+    let ahead = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    try {
+      const t0 = new Date();
+      const gateFirst = source.holdNext();
+      const run = candidates().fetchDue(t0);
+      await vi.waitFor(() => expect(source.asked).toContain(first));
+      // The first attempt takes 90 s; the second is held in its turn.
+      ahead = 90_000;
+      const gateSecond = source.holdNext();
+      gateFirst();
+      await vi.waitFor(() => expect(source.asked).toContain(second));
+      // 2 min 1 s after the batch's claim, another run (the sweep, a kick): the second row is held
+      // by a fresh claim, the third's batch claim has expired and is taken here.
+      await candidates().fetchDue(new Date(t0.getTime() + COVER_CLAIM_TTL_MS + 1_000));
+      gateSecond();
+      await run;
+    } finally {
+      clock.mockRestore();
+    }
+    for (const isbn of [first, second, third]) expect({ isbn, asked: source.asked.filter((one) => one === isbn).length }).toEqual({ isbn, asked: 1 });
+    for (const isbn of [first, second, third]) expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', claimedAt: null });
+  });
+
+  it('story 15-08 review round 1 (P3): the retry comes 2 minutes after the failed attempt ends, not after its claim', async () => {
+    const me = await seller('reessai');
+    const slow = newIsbn();
+    source.answers.set(slow, 'down');
+    const gate = source.holdNext();
+    await ask(me, slow).expect(200);
+    await vi.waitFor(() => expect(source.asked).toContain(slow));
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const failedAt = Date.now();
+    gate();
+    await settled();
+    const row = await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: slow } });
+    expect(row).toMatchObject({ status: 'QUEUED', attempts: 1 });
+    expect(row.nextAttemptAt.getTime()).toBeGreaterThanOrEqual(failedAt + COVER_RETRY_DELAY_MS - 100);
+  });
+
+  it('story 15-08 review round 1 (P3): Cloudinary refusing the image for good (a 4xx) is NONE, never sent again; down (a 5xx) is tried again', async () => {
+    const me = await seller('refus-cloudinary');
+    const isbn = newIsbn();
+    sourceHas(isbn, '400');
+    const book = await work('refus-cloudinary', isbn);
+    await ask(me, isbn).expect(200);
+    await settled();
+    cloudinary.refusing = 400;
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { useEditionCover: true, photoUploadIds: [await photo(me)] })).expect(201);
+    await settled();
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'NONE', bytes: null, claimedAt: null });
+    await candidates().sweep(new Date());
+    expect(cloudinary.tried.filter((one) => one === `${FOLDER}/covers/${isbn}`)).toHaveLength(1);
+    expect(await prisma.editionCover.findUnique({ where: { isbn } })).toBeNull();
+    // A 429 is not the image's fault: held, the sweep tries again.
+    const busy = newIsbn();
+    sourceHas(busy, '429');
+    const busyBook = await work('cloudinary-occupe', busy);
+    await ask(me, busy).expect(200);
+    await settled();
+    cloudinary.refusing = 429;
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(busyBook, { useEditionCover: true, photoUploadIds: [await photo(me)] })).expect(201);
+    await settled();
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: busy } })).toMatchObject({ status: 'FOUND', bytesDroppedAt: null });
+    cloudinary.refusing = null;
+    await candidates().sweep(new Date());
+    expect((await prisma.editionCover.findUniqueOrThrow({ where: { isbn: busy } })).url).toBe(coverUrl(busy));
+  });
+
+  it('story 15-08 review round 1 (P3): published with only its held cover, which Cloudinary then finds too small: still published, no picture (the generated cover shows)', async () => {
+    const me = await seller('seule-couverture');
+    const isbn = newIsbn();
+    sourceHas(isbn, '129');
+    cloudinary.reports.set('cover:129', { width: 100, height: 150 });
+    const book = await work('seule-couverture', isbn);
+    await ask(me, isbn).expect(200);
+    await settled();
+    const listing = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { useEditionCover: true })).expect(201)).body;
+    expect(listing.status).toBe('PUBLISHED');
+    await settled();
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'NONE', bytes: null });
+    expect(await prisma.editionCover.findUnique({ where: { isbn } })).toBeNull();
+    const page = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
+    expect(page.offers.find((o: { listingId: string }) => o.listingId === listing.id)).toMatchObject({ coverIncluded: false, photos: [] });
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).status).toBe('PUBLISHED');
+  });
+
+  it('story 15-08 review round 1 (P3): an image dropped at 7 days while a copy keeping it was being published is fetched again by the sweep and enters the catalogue', async () => {
+    const me = await seller('course-7-jours');
+    const isbn = newIsbn();
+    sourceHas(isbn, '777');
+    const book = await work('course-7-jours', isbn);
+    await ask(me, isbn).expect(200);
+    await settled();
+    // The drop read no published keeper (the publish had not committed yet).
+    await prisma.coverCandidate.update({ where: { isbn }, data: { fetchedAt: new Date(Date.now() - 8 * 24 * 3600 * 1000) } });
+    await candidates().sweep(new Date());
+    expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', bytes: null, bytesDroppedAt: expect.any(Date) });
+    // The publish commits: nothing held to promote.
+    await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { useEditionCover: true, photoUploadIds: [await photo(me)] })).expect(201);
+    await settled();
+    expect(await prisma.editionCover.findUnique({ where: { isbn } })).toBeNull();
+    const asked = source.asked.filter((one) => one === isbn).length;
+    // The next sweep queues it again, fetches it and copies it.
+    await candidates().sweep(new Date());
+    await settled();
+    expect(source.asked.filter((one) => one === isbn)).toHaveLength(asked + 1);
+    expect((await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).url).toBe(coverUrl(isbn));
+  });
+
+  it('story 15-08 criterion 8: PENDING, UNKNOWN or NONE is no picture to publish with; kept, whatever its state (PENDING, FAILED, NONE), it takes one of the 6 places', async () => {
     const me = await seller('pas-encore');
     const create = (body: object) => http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
     const pending = newIsbn();
@@ -505,19 +631,28 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     await prisma.coverCandidate.create({ data: { isbn: failed, status: 'FAILED', attempts: 2, nextAttemptAt: new Date(), checkedAt: new Date(), updatedAt: new Date() } });
     const none = newIsbn();
     await prisma.coverCandidate.create({ data: { isbn: none, status: 'NONE', attempts: 1, nextAttemptAt: new Date(), checkedAt: new Date(), updatedAt: new Date() } });
+    // Letters only in the title: a run of digits may read as a phone number (the contact guard).
+    const failedBook = await work('refus-echec', failed);
+    const noneBook = await work('refus-aucune', none);
     for (const isbn of [pending, failed, none]) {
-      // Letters only in the title: a run of digits may read as a phone number (the contact guard).
-      const book = isbn === pending ? pendingBook : await work(isbn === failed ? 'refus-echec' : 'refus-aucune', isbn);
+      const book = isbn === pending ? pendingBook : isbn === failed ? failedBook : noneBook;
       const res = await create(copy(book, { useEditionCover: true }));
       expect({ isbn: isbn === pending ? 'pending' : isbn === failed ? 'failed' : 'none', status: res.status, body: res.body }).toMatchObject({ status: 400, body: { error: { code: 'PHOTO_REQUIRED' } } });
     }
-    // 6 photos with the box kept while PENDING: refused, the cover counted.
+    // 6 photos with the box kept, whatever the cover's state: refused, the cover counted (review
+    // round 1 P1: FAILED and NONE were not counted, so a cover found later made a 7th picture).
     const six = [];
     for (let i = 0; i < 6; i++) six.push(await photo(me));
-    expect((await create(copy(pendingBook, { useEditionCover: true, photoUploadIds: six })).expect(400)).body.error).toMatchObject({
-      code: 'VALIDATION_FAILED',
-      message: '6 photos au plus, couverture comprise.',
-    });
+    for (const [state, book] of [['pending', pendingBook], ['failed', failedBook], ['none', noneBook]] as const) {
+      const res = await create(copy(book, { useEditionCover: true, photoUploadIds: six }));
+      expect({ state, status: res.status, error: res.body.error }).toMatchObject({
+        state,
+        status: 400,
+        error: { code: 'VALIDATION_FAILED', message: '6 photos au plus, couverture comprise.' },
+      });
+    }
+    // The box not kept: 6 photos are the 6.
+    expect((await create(copy(failedBook, { useEditionCover: false, photoUploadIds: six })).expect(201)).body.status).toBe('PUBLISHED');
     answer();
     await settled();
   });

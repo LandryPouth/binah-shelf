@@ -12,7 +12,7 @@ export { RequestPhotos, RequestPhotosModule } from '../request-photos.js';
 export { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 export { CoverSource, CoverSourceUnavailable, type FoundCover } from '../covers/cover-source.js';
 export { COVER_BUDGET } from '../covers/edition-covers.service.js';
-export { CoverCandidates, COVER_FETCH_DEADLINE_MS, COVER_RETRY_DELAY_MS } from '../covers/cover-candidates.service.js';
+export { CoverCandidates, COVER_FETCH_DEADLINE_MS, COVER_RETRY_DELAY_MS, COVER_CLAIM_TTL_MS } from '../covers/cover-candidates.service.js';
 export { CoverSweep } from '../covers/cover-sweep.service.js';
 // The order pages draw the generated cover for a cover taken down since (review P3).
 export { removedCovers } from '../covers/edition-covers.service.js';
