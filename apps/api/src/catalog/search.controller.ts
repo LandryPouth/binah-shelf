@@ -40,12 +40,13 @@ export class SearchController {
         'INVALID_QUERY',
         `La recherche doit faire entre 1 et ${QUERY_MAX_LENGTH} caractères.`,
       );
-    if (params.after === undefined) return this.searchService.search(query, params.page ?? 1, { filters, sort });
+    const lang = params.lang ?? null;
+    if (params.after === undefined) return this.searchService.search(query, params.page ?? 1, { filters, sort, lang });
     const cursor = params.page === undefined ? decodeCursor(params.after) : null;
-    // A cursor continues the order and the search (words, filters) it was made for, never another one.
-    if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters))
+    // A cursor continues the order and the search (words, filters, page language) it was made for, never another one.
+    if (!cursor || cursor.sort !== sort || cursor.scope !== searchScope(query, filters, lang))
       throw new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de résultats n’est plus valable : relancez la recherche.');
-    return this.searchService.search(query, cursor, { filters, sort });
+    return this.searchService.search(query, cursor, { filters, sort, lang });
   }
 
   /**
@@ -100,7 +101,7 @@ export class SearchController {
         'INVALID_QUERY',
         `La recherche doit faire entre ${SUGGEST_MIN_LENGTH} et ${QUERY_MAX_LENGTH} caractères.`,
       );
-    const answer = await this.searchService.suggest(query);
+    const answer = await this.searchService.suggest(query, params.lang ?? null);
     this.adapterHost.httpAdapter.setHeader(res, 'Cache-Control', `public, max-age=${SUGGEST_MAX_AGE_S}, s-maxage=${SUGGEST_MAX_AGE_S}`);
     return answer;
   }

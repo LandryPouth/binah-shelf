@@ -32,6 +32,7 @@ function copies(count: number): SearchItem[] {
       store: STORES[index % STORES.length]!,
       condition: used ? "GOOD" : "NEW",
       photoUrl: used ? `/seed/listings/photo-${index}.webp` : null,
+      photoIsCover: false,
       priceXaf: 2000 + index * 100,
     };
   });
@@ -41,8 +42,10 @@ function copies(count: number): SearchItem[] {
 const card = (item: SearchItem, index: number): BookCard => ({
   ...item.book,
   photoUrl: item.photoUrl,
+  photoIsCover: false,
   shopsCount: 1 + (index % 2),
   minPriceXaf: item.priceXaf,
+  matchedAlias: null,
 });
 
 function home({ count = 12, thisWeek = true, example = true, stores = true }: { count?: number; thisWeek?: boolean; example?: boolean; stores?: boolean } = {}): HomeData {

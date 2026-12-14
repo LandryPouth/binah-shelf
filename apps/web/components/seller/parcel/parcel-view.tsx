@@ -10,6 +10,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link, useRouter } from "@/i18n/navigation";
 import { routes } from "@/lib/navigation";
@@ -166,7 +167,6 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
   const t = useTranslations("sellerParcel");
   const { buyer } = parcel;
   const nth = t("buyer.nth", { count: buyer.nthOrder });
-  const digits = buyer.phone?.replace(/\D/g, "") ?? "";
   return (
     <section aria-labelledby="parcel-buyer" className="rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
       <h2 id="parcel-buyer" className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
@@ -182,14 +182,10 @@ function Buyer({ parcel }: { parcel: SellerParcel }) {
           <Button asChild variant="ink" className="h-11 rounded-full text-[14px]">
             <a href={`tel:${buyer.phone}`}>{t("buyer.call", { number: maskedPhone(buyer.phone) })}</a>
           </Button>
-          <Button asChild variant="outline" className="h-11 rounded-full text-[14px]">
-            <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer">
-              {t("buyer.whatsapp")}
-            </a>
-          </Button>
+          <ShopWhatsApp parcel={parcel} />
         </div>
       ) : (
-        <p className="mt-4 text-[13.5px] text-muted">{t("buyer.phoneLater")}</p>
+        <ShopWhatsApp parcel={parcel} />
       )}
     </section>
   );

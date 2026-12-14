@@ -11,20 +11,22 @@ export const CLIENT_NAMESPACES = {
    * suggestions and recent searches its phone drawer shows before typing), the offline pill,
    * the error boundaries, the global overlays (auth modal), and the emailed-link pages with
    * the « confirmez » reminder, and the language switcher of the footer and the account menu (story 12-01);
-   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04).
+   * « Traduit automatiquement · Voir l’original » under a shop's words on a book page (story 12-04); the other title a live search row matched, its book page line and the admin's « Retirer ce titre » (story 15-03).
    */
-  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation"],
+  root: ["app", "shell", "nav", "liveSearch", "book", "states", "auth", "accountEmails", "language", "translation", "titleAlias"],
   /**
    * /search: the result cards and the grid's next pages, rendered in the browser after the
    * first; the filters, their drawer and the phone's dock (its ↑ bubble says « Haut de page »,
    * the shell's own words); an ISBN search's edition labels and « Autres éditions de ce livre »
-   * (story 04-01).
+   * (story 04-01); « Paru en anglais sous le titre … » under a card found by another title (story 15-03).
    */
-  search: ["book", "search", "nav", "shell", "catalogEditions"],
-  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code step (story 11-03). */
+  search: ["book", "search", "nav", "shell", "catalogEditions", "titleAlias"],
+  /** /account: its sections and forms, the password fields' labels, the sign-out toasts, « Renvoyer le lien », « Langue » (story 12-01), « Ce qu’on vous envoie » and its WhatsApp code steps (story 11-03). */
   account: ["myAccount", "auth", "accountEmails", "shell", "language", "notificationPrefs", "phoneCode"],
-  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels). */
-  stores: ["book", "search", "stores", "catalogEditions"],
+  /** /stores/<slug>: « Partager » and its toasts, « Le rayon » with its search and next copies (the result cards, an ISBN's edition labels, the other title a card matched: story 15-03). */
+  stores: ["book", "search", "stores", "catalogEditions", "titleAlias"],
+  /** /help (story 10-01): « Une idée ? », its characters left, « Envoyer » and its toasts. */
+  help: ["ideas"],
   /** /shelf: the kept copies (their cards: condition names, « Plus en stock ») and the hearts that take one off, with their error toasts. */
   shelf: ["shelf", "search", "book"],
   /** The heart of a copy's page (story 06-06): its labels and error toasts only. */
@@ -33,8 +35,8 @@ export const CLIENT_NAMESPACES = {
   addToCart: ["cart", "shelf", "states.rateLimited", "errors"],
   /** /cart and /orders/<ref> (story 07-01): the lines, the summary, « Passer la commande » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` (story 12-02). */
   cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
-  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03). */
-  orders: ["orders", "book", "states.rateLimited"],
+  /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
+  orders: ["orders", "orderContact", "book", "states.rateLimited"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
   checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
   /**
@@ -51,6 +53,8 @@ export const CLIENT_NAMESPACES = {
   admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
+  /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
+  adminIdeas: ["adminIdeas"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
@@ -58,7 +62,7 @@ export const CLIENT_NAMESPACES = {
    * edit mode, with « Mes livres »'s words (states, actions, confirmations, toasts). The
    * contact-details warnings under the description (story 14-02).
    */
-  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation"],
+  listingForm: ["listingForm", "book", "catalogEditions", "listingPhotos", "search.filters.rayonNames", "myBooks", "contactGuard", "validation", "titleAlias.languages"],
   /**
    * /seller/books (story 04-06): a refused reference's row, its « Supprimer », confirmation and toasts (D1, review round 1);
    * the stock's − / + and « Corriger un stock » with its reasons, errors and toasts (story 05-01), and its history (« Derniers mouvements », story 05-03);
@@ -82,7 +86,7 @@ export const CLIENT_NAMESPACES = {
   /** /seller/requests (story 11-01): « Je l'ai », the price and « Envoyer » with its toasts; a refusal's sentence from `errors`. */
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
   devWhatsapp: ["devWhatsapp"],
 } as const;

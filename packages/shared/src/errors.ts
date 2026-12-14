@@ -4,6 +4,9 @@
  * `apps/api/src/common/errors/error-codes.ts` by the API's `error-codes.spec.ts`.
  */
 export const API_ERROR_CODES = [
+  "ALIAS_NOT_FOUND",
+  "ALIAS_SAME_AS_TITLE",
+  "ALIAS_SAME_LANGUAGE",
   "ALREADY_ANSWERED",
   "ALREADY_PUBLISHED",
   "APPLICATION_EXISTS",
@@ -33,6 +36,7 @@ export const API_ERROR_CODES = [
   "FORBIDDEN",
   "HANDOVER_CHANGED",
   "HOME_TOO_SLOW",
+  "IDEA_NOT_FOUND",
   "IMAGES_NOT_CONFIGURED",
   "IMAGES_UNAVAILABLE",
   "INTERNAL",
@@ -49,6 +53,7 @@ export const API_ERROR_CODES = [
   "LAST_COPY_TAKEN",
   "LISTING_NOT_DELETABLE",
   "LISTING_NOT_FOUND",
+  "MAIN_PHOTO_NOT_IN_PHOTOS",
   "METHOD_NOT_ALLOWED",
   "NOT_FOUND",
   "NOT_PENDING",

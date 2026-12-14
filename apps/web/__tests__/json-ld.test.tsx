@@ -14,6 +14,7 @@ const offer = (n: number, priceXaf: number, photos: string[] = []): Offer => ({
   condition: "GOOD",
   quantity: 1,
   photos,
+  coverIncluded: false,
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
@@ -30,10 +31,14 @@ const book = (over: Partial<BookPage> = {}): BookPage => ({
   format: null,
   pages: null,
   summary: null,
+  picture: null,
+  coverCredit: null,
   offers: [offer(1, 12000, ["https://res.cloudinary.com/binah/image/upload/v1/a.jpg"]), offer(2, 14500)],
   shopsCount: 2,
   minPriceXaf: 12000,
+  maxPriceXaf: 14500,
   sameRayon: [],
+  otherTitles: [],
   ...over,
 });
 
@@ -76,8 +81,13 @@ describe("JSON-LD (story 14-06)", () => {
     expect(serializeJsonLd({ a: "<>&" })).toBe('{"a":"\\u003c\\u003e\\u0026"}');
   });
 
+  it("the page's picture first: the edition's cover (story 15-01)", () => {
+    const cover = "https://res.cloudinary.com/binah/image/upload/v1/binah-shelf/covers/9782708701231";
+    expect(bookJsonLd(book({ picture: cover }), URL).image).toBe(cover);
+  });
+
   it("a book with no offer left: one Offer OutOfStock, no price (an AggregateOffer needs lowPrice), no image", () => {
-    const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, isbn: null }), URL);
+    const data = bookJsonLd(book({ offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null, isbn: null }), URL);
     expect(data.offers).toEqual({ "@type": "Offer", priceCurrency: "XAF", availability: "https://schema.org/OutOfStock" });
     expect(data).not.toHaveProperty("image");
     expect(data).not.toHaveProperty("isbn");
@@ -89,7 +99,7 @@ describe("JSON-LD (story 14-06)", () => {
       name: "Page Neuve",
       city: "YAOUNDE",
       district: "Bastos",
-      tagline: "Librairie de quartier.",
+      tagline: { value: "Librairie de quartier.", original: "Librairie de quartier.", sourceLang: "fr", lang: "fr", status: "same-language" },
       specialities: [],
       inStock: 3,
       address: "Rue 1.839",

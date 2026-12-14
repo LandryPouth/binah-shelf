@@ -403,8 +403,8 @@ describe('shops (story 03-01): apply, approve, publish', () => {
       name: shop.name,
       city: 'YAOUNDE',
       district: 'Bastos',
-      // Story 03-03: the profile the seller filled in.
-      tagline: PROFILE.tagline,
+      // Story 03-03: the profile the seller filled in; story 12-06: as a French reader reads it, written in French.
+      tagline: { value: PROFILE.tagline, original: PROFILE.tagline, sourceLang: 'fr', lang: 'fr', status: 'same-language' },
       address: PROFILE.address,
       specialities: PROFILE.specialities,
       activityType: PROFILE.activityType,

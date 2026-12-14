@@ -50,6 +50,9 @@ model Store {
   /// « À propos » (story 03-07): plain text, at most 1 000 characters (CHECK Store_about_length).
   /// Written by the seller from « Ma vitrine », live at once (story 04-11).
   about             String?
+  /// The language `tagline` and `about` are written in (story 12-06): the writer's `User.locale`,
+  /// else the page's, set whenever either is written. Null: unknown (the provider detects it).
+  textLang          Locale?
   /// « Horaires » (story 03-07): one line, at most 120 characters (CHECK Store_hours_line).
   hours             String?
   /// Its sellers' photo uploads (story 04-03).
@@ -80,6 +83,10 @@ model Store {
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
   @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
   @@index([status, submittedAt])
+  /// The other-language titles its copies vouched for (story 15-03).
+  titleAliasClaims  BookTitleAliasClaim[]
+  /// Every title it ever vouched for (review round 3 of 15-03), kept when its claims go.
+  aliasVouchers     BookTitleAliasVoucher[]
 }
 
 /// Where a shop stands in its review (story 03-01; refusal and changes in 03-04).
@@ -142,6 +149,9 @@ model Book {
   language       String?
   /// Plain text, at most 1 200 characters (CHECK Book_summary_length).
   summary        String?
+  /// The language `summary` is written in (story 12-06): its writer's, set with the summary.
+  /// Null: unknown or no summary (CHECK Book_summaryLang_with_summary).
+  summaryLang    Locale?
   /// The editions' publishers and ISBN digits, oldest edition first: kept by the trigger
   /// BookEdition_search_text (migration 20261202130000_book_editions). Never written by the app.
   editionsText   String?            @ignore
@@ -157,6 +167,9 @@ model Book {
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
+  /// Its titles in other languages (story 15-03), and those of other books that name it.
+  titleAliases   BookTitleAlias[]   @relation("AliasOfBook")
+  linkedAliases  BookTitleAlias[]   @relation("AliasLinkedBook")
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -277,9 +290,14 @@ model ListingPhoto {
   position  Int
   /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
   url       String
+  /// The seller's main photo (story 15-02): at most one per copy, by the partial unique index
+  /// ListingPhoto_one_main `(listingId) WHERE "isMain"` (declared below, so migrate diff keeps it).
+  /// No choice: the first by position is the main photo.
+  isMain    Boolean     @default(false)
   createdAt DateTime    @default(now())
 
   @@unique([listingId, position])
+  @@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
@@ -314,8 +332,13 @@ model Listing {
   /// is at or below it, 0 = never; 0–99 (CHECK Listing_lowStockThreshold_range). Written by `inventory` only;
   /// a change of it moves no stock and writes no movement.
   lowStockThreshold Int                @default(1)
-  /// The seller's photo of this copy (path or URL); none: a cover is generated.
+  /// The copy's main photo (story 15-02: the one chosen `isMain`, else the first by position), written by
+  /// `listings` only, with each change of photos or of the choice; none: its edition's cover when
+  /// `useEditionCover` (story 15-01), else a cover is generated.
   photoUrl          String?
+  /// « Utiliser cette couverture » (story 15-01): with no photo of its own, the copy shows its edition's
+  /// FOUND cover (`EditionCover`), and may be published with that cover alone.
+  useEditionCover   Boolean            @default(false)
   /// Story 04-02: only a PUBLISHED copy, in stock, in an approved shop is public (in-stock-copies.ts).
   /// The default serves copies written without it (the seed, tests); the listings module always sets it.
   status            ListingStatus      @default(PUBLISHED)
@@ -333,7 +356,7 @@ model Listing {
   updatedAt         DateTime           @updatedAt
   /// The readers keeping this copy (story 06-06); deleted with it.
   keptBy            ShelfItem[]
-  /// Its photos in order (story 04-03); the first is `photoUrl`. Deleted with it.
+  /// Its photos in order (story 04-03); the main one (15-02) is `photoUrl`. Deleted with it.
   photos            ListingPhoto[]
   /// Why its quantity moved (story 05-01), written by `inventory` only; deleted with it (a never-published draft).
   stockMovements    StockMovement[]
@@ -343,6 +366,8 @@ model Listing {
   cartItems         CartItem[]
   /// The order lines that bought it (story 07-01); their snapshot stays, `listingId` set to null, if it goes.
   orderItems        OrderItem[]
+  /// The other-language titles its seller vouched for (story 15-03); deleted with it.
+  titleAliasClaims  BookTitleAliasClaim[]
 
   @@index([bookId])
   @@index([editionId])
@@ -397,6 +422,8 @@ model User {
   orderStatusChanges   OrderStatusHistory[]
   /// The stock movements this account made (story 05-01), owned by `inventory`: kept when the account is anonymised.
   stockMovements       StockMovement[]
+  /// The ideas this account sent (story 10-01), owned by `support`: kept without author when the account is deleted.
+  ideas                Idea[]
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -998,6 +1025,79 @@ model TranslationSwitch {
   changedById String?   @db.Uuid
 }
 
+/// What a title alias is to its book (story 15-03).
+enum BookTitleAliasKind {
+  ORIGINAL
+  TRANSLATION
+  VARIANT
+}
+
+/// Where a title alias comes from (story 15-03); it sets the alias's weight in search.
+enum BookTitleAliasSource {
+  OPEN_LIBRARY
+  WIKIDATA
+  BNF
+  SELLER
+  CATALOGUE_MATCH
+}
+
+/// A book's title as published in another language (story 15-03), never machine-translated.
+/// Live while `removedAt` is null; a removed one is a tombstone, never matched or created again.
+model BookTitleAlias {
+  id           String                @id @default(uuid()) @db.Uuid
+  bookId       String                @db.Uuid
+  book         Book                  @relation("AliasOfBook", fields: [bookId], references: [id], onDelete: Cascade)
+  title        String
+  /// ISO 639-1 (CHECK BookTitleAlias_language_iso).
+  language     String
+  kind         BookTitleAliasKind    @default(TRANSLATION)
+  source       BookTitleAliasSource
+  /// The open source's record; required for OPEN_LIBRARY, WIKIDATA, BNF (CHECK).
+  sourceRef    String?
+  /// `binah_normalise(title)`, generated by the database (GIN trigram index).
+  searchTitle  String?               @default(dbgenerated("binah_normalise(title)")) @ignore
+  /// The catalogue book this title names, linked both ways (null when it is deleted).
+  linkedBookId String?               @db.Uuid
+  linkedBook   Book?                 @relation("AliasLinkedBook", fields: [linkedBookId], references: [id], onDelete: SetNull)
+  removedAt    DateTime?
+  removedBy    String?               @db.Uuid
+  createdAt    DateTime              @default(now())
+  claims       BookTitleAliasClaim[]
+  vouchers     BookTitleAliasVoucher[]
+
+  @@unique([bookId, language, searchTitle])
+  @@index([searchTitle(ops: raw("gin_trgm_ops"))], type: Gin, map: "BookTitleAlias_searchTitle_idx")
+  @@index([linkedBookId])
+}
+
+/// A shop vouching for an alias through one of its copies (story 15-03); goes with the copy.
+model BookTitleAliasClaim {
+  aliasId   String         @db.Uuid
+  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  listingId String         @db.Uuid
+  listing   Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  storeId   String         @db.Uuid
+  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([aliasId, listingId])
+  @@index([listingId])
+  @@index([storeId])
+}
+
+/// Every shop that ever vouched for an alias (review round 3 of 15-03): written with each claim, kept
+/// when the claim goes. A shop that took part in a link never makes it hold on its own.
+model BookTitleAliasVoucher {
+  aliasId   String         @db.Uuid
+  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  storeId   String         @db.Uuid
+  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@id([aliasId, storeId])
+  @@index([storeId])
+}
+
 /// Where a reader's request stands (story 11-01). OPEN until a shop publishes the book (FOUND,
 /// story 11-04) or the reader or the 60 days close it (CLOSED).
 enum BookRequestStatus {
@@ -1147,4 +1247,62 @@ model NotificationConsent {
 
   /// Each verification ends the other accounts' yes for its number (`supersede`, review 11-03 round 2).
   @@index([phoneE164])
+}
+
+/// « Une idée ? » (story 10-01), owned by the `support` module: a signed-in account writes two
+/// lines, the owner reads them under « Idées » on the guichet and marks them read. No reply.
+/// The author is nulled when the account is deleted (an `AccountDeletionHooks` hook); the text stays.
+model Idea {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String?   @db.Uuid
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// The author's role when it was sent.
+  role      Role
+  /// The author's language when it was sent (12-01): the owner sees which language it is in; never translated.
+  locale    Locale?
+  /// 10 to 1 000 characters, trimmed (CHECK `Idea_text_length`).
+  text      String
+  /// The path it was sent from, at most 200 characters (CHECK `Idea_page_length`).
+  page      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([readAt, createdAt])
+  @@index([authorId, createdAt])
+}
+
+/// Where a cover came from (story 15-01).
+enum CoverSource {
+  OPEN_LIBRARY
+}
+
+/// What became of an ISBN's cover lookup (story 15-01).
+enum CoverStatus {
+  /// A valid cover, copied once to Cloudinary; never looked up again.
+  FOUND
+  /// No valid cover; looked up again after 30 days.
+  NONE
+  /// Taken down by an admin (a publisher's request); never looked up again.
+  REMOVED
+}
+
+/// The cover of the edition of ISBN-13 `isbn` (story 15-01), found at Open Library and copied to
+/// Cloudinary. Keyed by the ISBN, not by `BookEdition`: the seller's form looks a cover up before the
+/// edition exists. `BookEdition.isbn` is unique, so an edition reads its cover by its ISBN.
+/// CHECKs: EditionCover_isbn_13, EditionCover_found_complete, EditionCover_url_allowed, EditionCover_sourceId_digits.
+model EditionCover {
+  isbn      String       @id
+  status    CoverStatus
+  source    CoverSource?
+  /// Open Library's cover id.
+  sourceId  String?
+  /// The Cloudinary delivery URL (FOUND only).
+  url       String?
+  /// The Cloudinary public id (`<CLOUDINARY_FOLDER>/covers/<isbn>`), to destroy it on removal.
+  publicId  String?
+  width     Int?
+  height    Int?
+  /// The last lookup (or the removal).
+  checkedAt DateTime
+  updatedAt DateTime     @default(now()) @updatedAt
 }

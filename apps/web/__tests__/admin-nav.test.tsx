@@ -20,18 +20,21 @@ vi.mock("@/lib/session", () => ({
   requireRole: async () => ({ kind: "ok", user: admin }),
 }));
 
+// The « Idées » count the admin layout reads on the server (story 10-01).
+vi.mock("@/lib/ideas-server", () => ({ readUnreadIdeaCount: async () => null }));
+
 const { default: AdminLayout } = await import("@/app/[locale]/(admin)/admin/layout");
 
 /** The admin layout with its async role gate resolved first (as in role-gate.test.tsx). */
 async function renderDesk(path = "/admin", query = "") {
   pathname.mockReturnValue(path);
   search = new URLSearchParams(query);
-  const tree = AdminLayout({ children: <p>page</p> }) as ReactElement<{ children: ReactNode }>;
+  const tree = (await AdminLayout({ children: <p>page</p> })) as ReactElement<{ children: ReactNode }>;
   const gate = tree.type as (props: unknown) => Promise<ReactNode>;
   return renderWithIntl(<>{await gate(tree.props)}</>);
 }
 
-const LINKS = ["À traiter", "Boutiques", "Traduction"];
+const LINKS = ["À traiter", "Boutiques", "Idées", "Traduction"];
 
 // The 901 px switch itself is CSS: checked in Chrome at 390 and 1440 px.
 describe("admin desk menu", () => {
@@ -44,7 +47,7 @@ describe("admin desk menu", () => {
     for (const name of LINKS) expect(within(menu).getByRole("link", { name })).toBeInTheDocument();
   });
 
-  it("below 901 px the three links stay reachable, on a strip under the bar", async () => {
+  it("below 901 px the four links stay reachable, on a strip under the bar", async () => {
     await renderDesk();
     const strip = within(screen.getByRole("banner")).getByRole("navigation", { name: "Guichet, navigation mobile" });
     expect(strip).toHaveClass("wide:hidden");
@@ -53,6 +56,7 @@ describe("admin desk menu", () => {
     expect(strip.querySelector("[data-slot=scroll-area]")).not.toBeNull();
     expect(within(strip).getByRole("link", { name: "À traiter" })).toHaveAttribute("href", "/admin");
     expect(within(strip).getByRole("link", { name: "Boutiques" })).toHaveAttribute("href", "/admin?kind=shops");
+    expect(within(strip).getByRole("link", { name: "Idées" })).toHaveAttribute("href", "/admin/ideas");
     expect(within(strip).getByRole("link", { name: "Traduction" })).toHaveAttribute("href", "/admin/translation");
   });
 
@@ -60,7 +64,7 @@ describe("admin desk menu", () => {
     await renderDesk("/admin/translation");
     const strip = screen.getByRole("navigation", { name: "Guichet, navigation mobile" });
     expect(within(strip).getByRole("link", { name: "Traduction" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["À traiter", "Boutiques"]) {
+    for (const name of ["À traiter", "Boutiques", "Idées"]) {
       expect(within(strip).getByRole("link", { name })).not.toHaveAttribute("aria-current");
     }
   });

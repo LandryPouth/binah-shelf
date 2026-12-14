@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Patch,
@@ -13,6 +14,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
@@ -52,6 +54,7 @@ export class ShopApplicationController {
   }
 
   @Post()
+  @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the tagline's, when the account has none (story 12-06)" })
   @ApiCreatedResponse({
     type: ShopApplicationDto,
     description: 'The draft (DRAFT), created at step 2’s first « Continuer »',
@@ -68,11 +71,14 @@ export class ShopApplicationController {
   create(
     @CurrentUser() user: SessionUser,
     @Body() dto: CreateShopApplicationDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
-    return this.applications.create(user, dto);
+    // The page's language: the tagline's when the account has none (story 12-06).
+    return this.applications.create(user, dto, acceptLanguage);
   }
 
   @Patch()
+  @ApiHeader({ name: 'accept-language', required: false, description: "The page's language (fr or en): the tagline's, when the account has none (story 12-06)" })
   @ApiOkResponse({
     type: ShopApplicationDto,
     description: 'Saved; only while DRAFT or CHANGES_REQUESTED',
@@ -89,8 +95,9 @@ export class ShopApplicationController {
   update(
     @CurrentUser() user: SessionUser,
     @Body() dto: UpdateShopApplicationDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
-    return this.applications.update(user, dto);
+    return this.applications.update(user, dto, acceptLanguage);
   }
 
   @Post('reopen')

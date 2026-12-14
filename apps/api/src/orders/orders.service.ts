@@ -9,7 +9,8 @@ import { lockActiveAccount } from '../identity/public/index.js';
 import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
-import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup } from '../shops/public/index.js';
+import { checkoutOptions, type CheckoutDeliveryOptions, shopPickup, shopWhatsApp } from '../shops/public/index.js';
+import { contactOpen } from './contact.js';
 import { cartKeyOf, type PlaceOrderDto } from './checkout.dto.js';
 import { optionsDto } from './checkout.service.js';
 import { type NewAddress, ownAddress, type SavedAddress, saveAddress, touchAddress } from './delivery-addresses.js';
@@ -18,6 +19,7 @@ import { OrderExpiry } from './order-expiry.service.js';
 import { orderRef } from './order-ref.js';
 import type { OrderDto, OrderPickupWindowDto } from './orders.dto.js';
 import { formatCalendarDay, formatPrice } from '../common/format.js';
+import { removedCovers } from '../listings/public/index.js';
 
 const cartEmpty = () => new ApiError(HttpStatus.CONFLICT, 'CART_EMPTY', 'Votre panier est vide.');
 const copiesUnavailable = (listingIds: string[]) =>
@@ -331,14 +333,16 @@ export class OrdersService {
   }
 
   private async toDto(row: OrderRow): Promise<OrderDto> {
-    const pickup = await shopPickup(this.prisma, row.storeId);
+    const [pickup, removed] = await Promise.all([shopPickup(this.prisma, row.storeId), removedCovers(this.prisma, row.items.map((item) => item.photoUrl))]);
+    // Story 11-08: the shop's number only from « Accepter » on (`contactOpen`, the one rule).
+    const whatsapp = contactOpen(row.status) ? await shopWhatsApp(this.prisma, row.storeId) : null;
     const first = row.items[0];
     return {
       ref: row.ref,
       status: row.status,
       mode: row.mode,
       store: { slug: pickup?.slug ?? '', name: first?.storeName ?? '', district: first?.storeDistrict ?? '', address: pickup?.address ?? null },
-      items: row.items.map(({ storeName: _name, storeDistrict: _district, ...item }) => item),
+      items: row.items.map(({ storeName: _name, storeDistrict: _district, ...item }) => ({ ...item, photoUrl: item.photoUrl && removed.has(item.photoUrl) ? null : item.photoUrl })),
       booksXaf: row.booksXaf,
       deliveryFeeXaf: row.deliveryFeeXaf,
       totalXaf: row.totalXaf,
@@ -362,6 +366,7 @@ export class OrdersService {
           }
         : null,
       history: row.history,
+      contact: whatsapp ? { whatsapp } : null,
     };
   }
 }

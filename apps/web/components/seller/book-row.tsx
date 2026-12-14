@@ -51,7 +51,8 @@ export function ReservedCell({ listing }: { listing: Pick<MyListing, "reservedQu
 
 /** The board's `.sp`: the copy's main photo, else its spine in its generated cover's colour. */
 function Spine({ listing }: { listing: MyListing }) {
-  const main = listing.photos[0]?.url;
+  // The main photo (story 15-02): the one the seller chose, else the first.
+  const main = (listing.photos.find((photo) => photo.isMain) ?? listing.photos[0])?.url;
   const look = coverStyle(listing.book.title);
   if (main)
     return (

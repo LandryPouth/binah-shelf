@@ -38,8 +38,10 @@ const items = TITLES.map((title, index) => ({
   title,
   author: "Mongo Beti",
   photoUrl: null,
+  photoIsCover: false,
   shopsCount: [3, 1, 2, 2][index]!,
   minPriceXaf: [2000, 6500, 3000, 4200][index]!,
+  matchedAlias: null,
 }));
 const suggestion = (query: string): SuggestResults => ({ query, total: 9, items, authors: [{ name: "Mongo Beti", books: 9, shops: 5 }] });
 
