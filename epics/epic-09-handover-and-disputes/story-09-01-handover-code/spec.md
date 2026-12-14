@@ -30,14 +30,14 @@ When a parcel is ready, the reader sees a 4-digit code on their order page. At t
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha's order `READY_FOR_HANDOVER`, when she opens it, then she sees a 4-digit code; when the order is `ACCEPTED`, or when Page 237 or the owner reads it through any route, then no code is in any answer.
-- [ ] Given Page 237 types Aïcha's code, when it validates, then the order is `HANDED_OVER` with `handedOverAt`, one `ok` attempt and one `ORDER_HANDED_OVER` line exist, and both pages read « Remise » with the date.
-- [ ] Given a wrong code, when sent, then 422 with 4 tries left and the order unchanged; given 5 wrong codes in 15 minutes, then the 5th answers 429 `HANDOVER_CODE_LOCKED` and the 6th (even right) answers 429 too, uncounted.
-- [ ] Given another shop, a reader, or an order not ready, when the route is called, then 404/403/409 and nothing changes.
-- [ ] Given the right code sent twice (double tap), when both run, then one transition, one journal line, and both answers say handed over.
-- [ ] Given production without `HANDOVER_CODE_SECRET`, when the API starts, then it refuses to start, naming the variable.
-- [ ] Given a pickup order and a delivery order, when each is handed over, then the flow is the same and the reader's wording follows the mode (« retrait » / « livraison »).
-- [ ] Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only.
+- [x] Given Aïcha's order `READY_FOR_HANDOVER`, when she opens it, then she sees a 4-digit code; when the order is `ACCEPTED`, or when Page 237 or the owner reads it through any route, then no code is in any answer.
+- [x] Given Page 237 types Aïcha's code, when it validates, then the order is `HANDED_OVER` with `handedOverAt`, one `ok` attempt and one `ORDER_HANDED_OVER` line exist, and both pages read « Remise » with the date.
+- [x] Given a wrong code, when sent, then 422 with 4 tries left and the order unchanged; given 5 wrong codes in 15 minutes, then the 5th answers 429 `HANDOVER_CODE_LOCKED` and the 6th (even right) answers 429 too, uncounted.
+- [x] Given another shop, a reader, or an order not ready, when the route is called, then 404/403/409 and nothing changes.
+- [x] Given the right code sent twice (double tap), when both run, then one transition, one journal line, and both answers say handed over.
+- [x] Given production without `HANDOVER_CODE_SECRET`, when the API starts, then it refuses to start, naming the variable.
+- [x] Given a pickup order and a delivery order, when each is handed over, then the flow is the same and the reader's wording follows the mode (« retrait » / « livraison »).
+- [~] Given the reader's page and the parcel page at 390 px and 1440 px in `/fr` and `/en`, when rendered, then they match boards Suivi-mobile and Vendeur-remise-mobile with shadcn components only. — partly: the browser saw the reader block at 390/1440 fr, the parcel page's wrong/right code and the list lanes in English at 1440 (tasks.md Result); the parcel page at 390 and both pages in English were not seen in the browser, only in tests.
 
 ## Edge Cases
 
