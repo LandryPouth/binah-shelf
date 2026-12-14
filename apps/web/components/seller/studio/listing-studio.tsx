@@ -204,7 +204,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const kept = values.isbnLookup;
   // A book picked from the catalogue's suggestions is already the catalogue's answer: no lookup.
   const picked = values.fromEditionId !== null;
-  const [asked, setAsked] = useState<{ isbn: string; status: "LOADING" | "UNKNOWN" } | null>(null);
+  // MISMATCH: the lookup answered another book than the title typed; settled, nothing locked (review round 3 P2-1).
+  const [asked, setAsked] = useState<{ isbn: string; status: "LOADING" | "UNKNOWN" | "MISMATCH" } | null>(null);
   const [lookupRound, setLookupRound] = useState(0);
   useEffect(() => {
     if (!isbn13 || kept || picked) return;
@@ -220,9 +221,9 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
           const isbnLookup = { status: answer.status, source: answer.source };
           // A title already typed that is another book's: nothing is overwritten nor locked; the
           // publish's ISBN_OTHER_BOOK says it, with « C'est ce livre » (the server's lock decides).
-          const typed = valuesRef.current.book.title.trim().toLocaleLowerCase();
-          const found = (answer.edition?.title ?? answer.facts?.title ?? "").trim().toLocaleLowerCase();
-          if (typed && found && typed !== found) return;
+          const typed = sameTitleKey(valuesRef.current.book.title);
+          const found = sameTitleKey(answer.edition?.title ?? answer.facts?.title ?? "");
+          if (typed && found && typed !== found) return setAsked({ isbn: isbn13, status: "MISMATCH" });
           // The source line says where the facts come from; « Tout reste modifiable » (15-06) would contradict the lock.
           setFilled(false);
           if (answer.status === "CATALOGUE" && answer.edition) {
@@ -250,7 +251,9 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
             setAsked(null);
             setLookupRound((n) => n + 1);
           } }
-        : { status: "LOADING" };
+        : asked?.isbn === isbn13 && asked.status === "MISMATCH"
+          ? { status: "IDLE" }
+          : { status: "LOADING" };
   const locked = lockedFields(kept, values.book);
   // A locked ISBN is read-only (review 15-07, P3: never an overlay per keystroke). « Changer l'ISBN »
   // asks first, then erases it with the facts it filled, and the new one typed is looked up.
@@ -335,6 +338,14 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;
+    }
+    // Saved meanwhile elsewhere with an ISBN nobody looked up (review 15-07 round 3, P3): the draft
+    // as it now is is shown, so the next « Publier » publishes what the seller sees.
+    const changed = outcome.code === "DRAFT_CHANGED" ? (outcome.details as { draft?: ListingDraft } | undefined)?.draft : undefined;
+    if (changed) {
+      saver.adopt(changed.revision);
+      showCurrent(changed, {});
+      setStep("book");
     }
     const read = readRefusal({ code: outcome.code, details: outcome.details });
     if (read) {
@@ -684,4 +695,18 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       />
     </div>
   );
+}
+
+/**
+ * A title folded the way the server compares titles (`binah_normalise`): case, accents, apostrophes
+ * and spaces do not make another book (review 15-07 round 3, P2-1: « L'Etranger » is « L’Étranger »).
+ */
+function sameTitleKey(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[’‘ʼ`´]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
 }

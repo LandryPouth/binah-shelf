@@ -661,6 +661,49 @@ describe("the ISBN first (story 15-07)", () => {
     await waitFor(() => expect(asked).toHaveLength(2));
   });
 
+  it("review round 3 P2-1: a title typed first that is another book's: no endless skeleton, nothing locked nor overwritten", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+    await user.type(title(), "Un autre livre");
+    await user.type(isbn(), ISBN);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Recherche de ce livre…")).not.toBeInTheDocument());
+    expect(document.querySelectorAll("[data-slot=skeleton]")).toHaveLength(0);
+    expect(title()).toHaveValue("Un autre livre");
+    expect(title()).not.toHaveAttribute("readonly");
+    expect(screen.queryByText("D'après Open Library")).not.toBeInTheDocument();
+  });
+
+  it("review round 3 P2-1: a title typed first that differs only by apostrophe and accents is the same book: filled and locked", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: { ...FACTS, title: "L’Étranger" } });
+    await user.type(title(), "L'Etranger");
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(title()).toHaveValue("L’Étranger");
+    expect(title()).toHaveAttribute("readonly");
+  });
+
+  it("review round 3 P3: « Publier » answered DRAFT_CHANGED shows the draft as it now is; the next save leaves from its revision", async () => {
+    const user = userEvent.setup();
+    const ready = { book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500 }, photos: [{ id: PHOTO, url: `https://res.cloudinary.com/x/image/upload/v1/${PHOTO}.jpg` }], missing: [] } as Partial<ListingDraft>;
+    studio(draftOf(ready));
+    const elsewhere = draftOf({ ...ready, revision: 5, book: { title: "Un autre livre", author: "Quelqu'un", isbn: ISBN } });
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "DRAFT_CHANGED", message: "Ce brouillon a été modifié ailleurs : la dernière version est affichée.", details: { draft: elsewhere } } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(title()).toHaveValue("Un autre livre"));
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    server = elsewhere;
+    answer = () => null;
+    await user.type(screen.getByLabelText("Auteur"), "!");
+    await user.click(step("Photos"));
+    await waitFor(() => expect(saves().at(-1)?.body?.revision).toBe(5));
+  });
+
   it("criterion 11, review P3: a locked ISBN is read-only; « Changer l'ISBN » asks first; « Changer » clears what it filled and the new ISBN is looked up, « Annuler » keeps all", async () => {
     const user = userEvent.setup();
     studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));

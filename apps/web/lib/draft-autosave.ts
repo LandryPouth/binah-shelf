@@ -85,6 +85,14 @@ export class DraftSaver<P, D> {
   }
 
   /**
+   * The server named a newer revision outside a save (« Publier » answered 409 `DRAFT_CHANGED` with
+   * the draft as it now is, review 15-07 round 3): the next save leaves from it. Never goes back.
+   */
+  adopt(revision: number): void {
+    if (revision > this.revision) this.revision = revision;
+  }
+
+  /**
    * Sends what waits now (a step change, « Publier », leaving the page); resolves once nothing waits
    * any more, or a save failed. After a conflict the seller's changes leave again on the new revision.
    * `keepalive` (the page is going away) sends at once, without waiting for a save on its way.
