@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AccountShareSpent, BookFactsSource, BookFactsUnavailable, type FoundFacts, IsbnFactsService, OPEN_LIBRARY_ACCOUNT_SHARES } from '../src/catalog/public/index.js';
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix, or carries one of its ISBNs, and is deleted by it. */
@@ -125,6 +126,8 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, ...(role === 'ADMIN' && { emailVerifiedAt: new Date() }) }, select: { id: true } });
+    // The admin routes want the second factor (story 10-07).
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -869,13 +872,13 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     await http().post(`/v1/seller/isbn-facts/${isbn}/reports`).send({ fields: ['title'] }).expect(401);
     await lookup(reader, isbn).expect(403);
     await report(reader, isbn, { fields: ['title'] }).expect(403);
-    // The admin routes: 401, then 403 to a seller and a reader.
+    // The admin routes hide themselves (story 10-07): 404 to a seller, a reader and the signed out.
     for (const who of [me, reader]) {
-      await http().get('/v1/admin/isbn-facts/reports').set('Cookie', who.cookie).expect(403);
-      await http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', who.cookie).send({ ...GOGGINS, reason: 'x' }).expect(403);
-      await http().post(`/v1/admin/isbn-facts/${isbn}/dismiss`).set('Cookie', who.cookie).send({}).expect(403);
+      await http().get('/v1/admin/isbn-facts/reports').set('Cookie', who.cookie).expect(404);
+      await http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', who.cookie).send({ ...GOGGINS, reason: 'x' }).expect(404);
+      await http().post(`/v1/admin/isbn-facts/${isbn}/dismiss`).set('Cookie', who.cookie).send({}).expect(404);
     }
-    await http().get('/v1/admin/isbn-facts/reports').expect(401);
+    await http().get('/v1/admin/isbn-facts/reports').expect(404);
     // Invalid ISBN: 400, nothing asked.
     const asked = facts.asked.length;
     for (const typed of ['9782266261547', 'abc', '', '9'.repeat(40)]) expect((await lookup(me, typed).expect(400)).body.error.code).toBe('ISBN_INVALID');
