@@ -16,7 +16,7 @@ import type { HomeBookDto, HomeDto, HomeStoreDto } from './home.dto.js';
 import { inStockCopyDetails, type InStockCopy, shopsInStock } from './in-stock-copies.js';
 import { type BookCardRow, bookCards } from './book-cards.js';
 import type { SearchItemDto } from './search.dto.js';
-import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
+import { allowedPhotoUrl, copyPicture, stoppedByTimeout, toCard } from './search.service.js';
 
 /** Seconds the home's answer is reused, in this process and by every cache on the way. */
 export const HOME_MAX_AGE_S = 60;
@@ -85,7 +85,7 @@ export const toItem = (row: CopyRow): SearchItemDto => ({
   book: { slug: row.bookSlug, title: row.title, author: row.author },
   store: { slug: row.storeSlug, name: row.storeName, district: row.district },
   condition: row.condition,
-  photoUrl: allowedPhotoUrl(row.photoUrl),
+  ...copyPicture(row),
   priceXaf: row.priceXaf,
 });
 

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
-import { shelfRefsOf } from '../listings/public/index.js';
+import { removedCovers, shelfRefsOf } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
 import { contactOpen } from './contact.js';
@@ -44,7 +44,7 @@ const PARCEL_SELECT = {
   readyAt: true,
   buyer: { select: { name: true } },
   items: {
-    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
+    select: { id: true, listingId: true, title: true, author: true, editionLabel: true, condition: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true, storeName: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.OrderSelect;
@@ -118,16 +118,20 @@ export class SellerParcelService {
 
   private async dto(db: Prisma.TransactionClient, row: ParcelRow): Promise<SellerParcelDto> {
     const listingIds = row.items.flatMap((item) => (item.listingId ? [item.listingId] : []));
-    const [shelfRefs, paidBefore] = await Promise.all([
+    const [shelfRefs, removed, paidBefore] = await Promise.all([
       shelfRefsOf(db, row.storeId, listingIds),
+      removedCovers(db, row.items.map((item) => item.photoUrl)),
       // « 4e commande chez vous »: this buyer's paid orders at this shop placed up to this one.
       db.order.count({ where: { buyerId: row.buyerId, storeId: row.storeId, paidAt: { not: null }, createdAt: { lte: row.createdAt } } }),
     ]);
     const pickup = row.mode === 'CUSTOMER_PICKUP';
+    const open = contactOpen(row.status);
     return {
       ref: row.ref,
       status: row.status,
       mode: row.mode,
+      // The shop's name as the order froze it: « ici <shop> » in the WhatsApp message (story 11-08).
+      shopName: row.items[0]?.storeName ?? '',
       itemCount: row.items.reduce((sum, item) => sum + item.quantity, 0),
       handoverLabel: pickup ? row.pickupSlot : row.delayLabel,
       pickupAddress: pickup ? row.pickupAddress : null,
@@ -143,16 +147,17 @@ export class SellerParcelService {
         condition: item.condition,
         quantity: item.quantity,
         unitPriceXaf: item.unitPriceXaf,
-        photoUrl: item.photoUrl,
+        photoUrl: item.photoUrl && removed.has(item.photoUrl) ? null : item.photoUrl,
         shelfRef: (item.listingId && shelfRefs.get(item.listingId)) ?? null,
         pickedAt: item.pickedAt,
       })),
       buyer: {
         name: row.recipientName ?? row.buyer.name,
         district: pickup ? null : row.district,
-        addressLine: pickup ? null : row.addressLine,
-        landmark: pickup ? null : row.landmark,
-        phone: contactOpen(row.status) ? row.recipientPhone : null,
+        // Story 11-08: the street and the landmark, like the phone, only once the shop has accepted.
+        addressLine: pickup || !open ? null : row.addressLine,
+        landmark: pickup || !open ? null : row.landmark,
+        phone: open ? row.recipientPhone : null,
         // An order set PAID by hand has no `paidAt`: it still counts as one.
         nthOrder: row.paidAt ? paidBefore : paidBefore + 1,
       },

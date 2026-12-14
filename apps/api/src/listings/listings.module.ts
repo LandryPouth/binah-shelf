@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
+import { CoversModule } from './covers/covers.module.js';
+import { EditionCoversController } from './edition-covers.controller.js';
 import { MyListingsService } from './my-listings.service.js';
 import { PhotoCleanup } from './photo-cleanup.service.js';
 import { PhotoUploadsController } from './photo-uploads.controller.js';
@@ -19,8 +21,10 @@ import { SellerListingsService } from './seller-listings.service.js';
  * `requests` takes it through `RequestPhotos` (listings/public).
  */
 @Module({
-  imports: [CatalogModule, ImagesModule],
-  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController, RequestPhotoUploadsController],
+  // The editions' covers (story 15-01): Open Library, copied once to Cloudinary, the takedown journaled.
+  imports: [CatalogModule, ImagesModule, CoversModule],
+  // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
+  controllers: [SellerListingsController, SellerEditionsController, PhotoUploadsController, RequestPhotoUploadsController, EditionCoversController],
   providers: [SellerListingsService, MyListingsService, PhotoUploadsService, PhotoCleanup],
 })
 export class ListingsModule {}

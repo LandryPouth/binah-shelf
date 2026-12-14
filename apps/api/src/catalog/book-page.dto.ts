@@ -61,9 +61,13 @@ export class OfferDto {
   @ApiProperty({ example: 3, minimum: 1, description: 'Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »' }) quantity: number;
   @ApiProperty({
     type: [String],
-    description: "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
+    description: "The copy's pictures in order: its photos (story 04-03), the first its main one, then its edition's cover when its seller kept it (story 15-01), each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
   })
   photos: string[];
+  @ApiProperty({
+    description: "Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » »",
+  })
+  coverIncluded: boolean;
   @ApiProperty({
     type: LocalizedDto,
     nullable: true,
@@ -77,6 +81,12 @@ export class OfferDto {
     description: "Only when the offers are of more than one edition: this copy's edition, to label it",
   })
   edition?: EditionLabelDto;
+}
+
+/** Where the cover the page shows comes from (story 15-01): « Couverture : Open Library ». */
+export class CoverCreditDto {
+  @ApiProperty({ format: 'uuid', description: 'The edition whose cover it is: the admin removes it with `DELETE /v1/admin/editions/{editionId}/cover`' }) editionId: string;
+  @ApiProperty({ example: 'https://openlibrary.org/isbn/9782266261548', description: 'The edition on openlibrary.org' }) openLibraryUrl: string;
 }
 
 /**
@@ -96,7 +106,17 @@ export class BookPageDto {
   @ApiProperty({ type: Number, nullable: true, example: 2020 }) publishedYear: number | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
   @ApiProperty({ type: Number, nullable: true, example: 240 }) pages: number | null;
-  @ApiProperty({ type: String, nullable: true }) summary: string | null;
+  @ApiProperty({ type: LocalizedDto, nullable: true, description: "The work's summary, in the reader's language when translated (story 12-06); null when it has none" })
+  summary: LocalizedDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The header picture and Open Graph image (story 15-01, the card rule): the edition cover of the cheapest offer whose edition has one, else the cheapest offer\'s main photo, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover',
+  })
+  picture: string | null;
+  @ApiProperty({ type: CoverCreditDto, nullable: true, description: '`picture` is an edition cover: its credit, shown under it; null otherwise' })
+  coverCredit: CoverCreditDto | null;
   @ApiProperty({
     type: [OfferDto],
     description: 'Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock',
@@ -104,6 +124,7 @@ export class BookPageDto {
   offers: OfferDto[];
   @ApiProperty({ example: 3, description: 'How many shops have an offer' }) shopsCount: number;
   @ApiProperty({ type: Number, nullable: true, example: 2500, description: "The cheapest offer's price; null with none" }) minPriceXaf: number | null;
+  @ApiProperty({ type: Number, nullable: true, example: 7500, description: "The dearest offer's price (story 16-01: the header's range); null with none" }) maxPriceXaf: number | null;
   @ApiProperty({
     type: [BookCardDto],
     maxItems: SAME_RAYON_MAX,

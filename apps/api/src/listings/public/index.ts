@@ -8,3 +8,9 @@
 export { PHOTO_CLEANUP_JOB, PhotoCleanup } from '../photo-cleanup.service.js';
 export { shelfRefsOf } from '../shelf-refs.js';
 export { RequestPhotos, RequestPhotosModule } from '../request-photos.js';
+// Story 15-01: the covers' seams a test swaps (the source, the process's budget), never the network.
+export { CoverBudget } from '../covers/cover-budget.js';
+export { CoverSource, CoverSourceUnavailable, type FoundCover } from '../covers/cover-source.js';
+export { COVER_BUDGET } from '../covers/edition-covers.service.js';
+// The order pages draw the generated cover for a cover taken down since (review P3).
+export { removedCovers } from '../covers/edition-covers.service.js';

@@ -1,0 +1,18 @@
+{
+  "extends": "@binah/typescript-config/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "types": [
+      "node"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": [
+    "*.ts",
+    "fixtures/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}

@@ -12,6 +12,7 @@
     "typecheck": "turbo typecheck",
     "lint": "turbo lint && node scripts/check-project-name.mjs && node scripts/check-tokens.mjs && node scripts/check-messages.mjs && node scripts/check-native-elements.mjs && node scripts/api-check.mjs",
     "test": "turbo test --concurrency=1 && node --test \"scripts/*.test.mjs\"",
+    "test:e2e:web": "pnpm --filter @binah/e2e-tests test:e2e",
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
     "api:check": "node scripts/api-check.mjs",
     "lint:tokens": "node scripts/check-tokens.mjs && node scripts/check-messages.mjs",

@@ -1,0 +1,88 @@
+import { defineConfig, devices } from "@playwright/test";
+import { API_DIR, assertE2eDatabase } from "./fixtures/e2e-env";
+import { ports, urls } from "./fixtures/test-data";
+
+/**
+ * The browser journeys (story 14-07). `prepare-e2e-db.ts` has already refused a non-local
+ * database and migrated `binah_e2e`; this config refuses again (the URL is read at load time) and
+ * hands it to the API server it starts. Neither server reuses one already running: a dev server
+ * would be connected to the dev database. One run at a time (through `heavy`): two runs share
+ * binah_e2e and Page 237, and the web server takes `apps/web`'s Next dev lock, so a `pnpm dev`
+ * already running in `apps/web` makes the run fail at start (no data at risk).
+ */
+const databaseUrl = assertE2eDatabase();
+const webOrigins = `${urls.web},http://localhost:${ports.web}`;
+const ci = Boolean(process.env.CI);
+
+/** Phone 390×844 and desktop 1440×900, Chromium only. */
+const phone = { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+const desktop = { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } };
+
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: false,
+  workers: 1,
+  // One retry in CI to collect a trace, but a journey that only passes on its retry still fails the job.
+  retries: ci ? 1 : 0,
+  failOnFlakyTests: ci,
+  // Next compiles each route on its first visit in dev: the first journey pays for it.
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
+  reporter: ci ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
+  globalSetup: "./fixtures/global-setup.ts",
+  use: {
+    baseURL: urls.web,
+    // Optional, local only: a Chromium already on the machine instead of Playwright's own build.
+    ...(process.env.E2E_CHROMIUM ? { launchOptions: { executablePath: process.env.E2E_CHROMIUM } } : {}),
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    { name: "fr-390", use: { ...phone, locale: "fr-FR" }, metadata: { locale: "fr" } },
+    { name: "fr-1440", use: { ...desktop, locale: "fr-FR" }, metadata: { locale: "fr" } },
+    // English: journey 1 only (the reader's order), at phone width.
+    { name: "en-390", use: { ...phone, locale: "en-GB" }, metadata: { locale: "en" }, testMatch: /reader-orders\.spec\.ts/ },
+  ],
+  webServer: [
+    {
+      // Built to its own folder: a `pnpm dev` watching `dist/` is never rewritten (and restarted) by a run.
+      command: "pnpm exec tsc -p tsconfig.build.json --outDir dist-e2e && node --env-file-if-exists=.env dist-e2e/main.js",
+      cwd: API_DIR,
+      url: `${urls.api}/v1/health`,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      stdout: "pipe",
+      env: {
+        NODE_ENV: "development",
+        PORT: String(ports.api),
+        DATABASE_URL: databaseUrl,
+        FRONTEND_URL: webOrigins,
+        // No email, no DeepL, no Sentry from a journey: the dev sinks and the fake translator.
+        RESEND_API_KEY: "",
+        DEEPL_API_KEY: "",
+        TRANSLATION_PROVIDER: "fake",
+        SENTRY_DSN: "",
+        // One address, three accounts, several orders a run: the per-address and per-account caps are lifted.
+        THROTTLE_LIMIT: "10000",
+        LOGIN_IP_LIMIT: "1000",
+        CART_ACCOUNT_LIMIT: "1000",
+        ORDER_ACCOUNT_LIMIT_MINUTE: "1000",
+        ORDER_ACCOUNT_LIMIT_HOUR: "1000",
+      },
+    },
+    {
+      command: `pnpm exec next dev --webpack -p ${ports.web} --hostname 127.0.0.1`,
+      cwd: `${API_DIR}/../web`,
+      url: urls.web,
+      reuseExistingServer: false,
+      timeout: 240_000,
+      env: {
+        NODE_OPTIONS: "--dns-result-order=ipv4first",
+        API_URL: urls.api,
+        SENTRY_DSN: "",
+        NEXT_PUBLIC_SENTRY_DSN: "",
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+    },
+  ],
+});

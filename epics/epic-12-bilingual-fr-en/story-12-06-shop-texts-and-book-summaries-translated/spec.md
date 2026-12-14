@@ -16,12 +16,12 @@ An English reader on a Douala shop's storefront reads its tagline and « À prop
 
 ## Acceptance Criteria
 
-- [ ] Given a shop with `textLang = fr` and an « À propos », When `/en/stores/<slug>` is rendered with the fake provider, Then the tagline and « À propos » show translated, each with its label and `lang="en"`, and each toggles to its original with `lang="fr"`.
-- [ ] Given `/en/stores` with a shop whose tagline is not in the memory, When the list renders, Then the original shows without label and the provider is not called; once its storefront has been read in English, the list shows the translation.
-- [ ] Given a book whose summary has `summaryLang = fr`, When `/en/books/<slug>` is read, Then the summary shows translated with its label.
-- [ ] Given a seller with `locale = en` who writes « About » in English on `/en/seller` « Ma vitrine », When a French reader opens `/fr/stores/<slug>`, Then the French translation shows with « Traduit automatiquement · Voir l'original », and the seller's form still shows their English text.
-- [ ] Given the switch off, When any of these pages is read, Then the originals show without label.
-- [ ] Given the seed, When migrated, Then every seeded store and book has `fr`.
+- [~] Given a shop with `textLang = fr` and an « À propos », When `/en/stores/<slug>` is rendered with the fake provider, Then the tagline and « À propos » show translated, each with its label and `lang="en"`, and each toggles to its original with `lang="fr"`. — `[~]` proven by e2e and web tests; browser check of shop texts pending (no dev shop has a tagline or « À propos »): the orchestrator does it on the dev database after the merge.
+- [~] Given `/en/stores` with a shop whose tagline is not in the memory, When the list renders, Then the original shows without label and the provider is not called; once its storefront has been read in English, the list shows the translation. — `[~]` proven by e2e and web tests; browser check of shop texts pending (no dev shop has a tagline or « À propos »): the orchestrator does it on the dev database after the merge.
+- [x] Given a book whose summary has `summaryLang = fr`, When `/en/books/<slug>` is read, Then the summary shows translated with its label.
+- [~] Given a seller with `locale = en` who writes « About » in English on `/en/seller` « Ma vitrine », When a French reader opens `/fr/stores/<slug>`, Then the French translation shows with « Traduit automatiquement · Voir l'original », and the seller's form still shows their English text. — `[~]` proven by e2e and web tests; browser check of shop texts pending (no dev shop has a tagline or « À propos »): the orchestrator does it on the dev database after the merge.
+- [x] Given the switch off, When any of these pages is read, Then the originals show without label.
+- [x] Given the seed, When migrated, Then every seeded store and every seeded book with a summary has `fr` (a book without a summary keeps `summaryLang` null: `CHECK Book_summaryLang_with_summary`).
 
 ## Edge Cases
 

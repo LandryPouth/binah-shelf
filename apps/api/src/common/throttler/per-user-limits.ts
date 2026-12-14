@@ -29,6 +29,17 @@ export const PER_USER_LIMITS = {
   perUserRequestAnswer: { ttl: 60_000, limit: () => limitFrom('REQUEST_ANSWER_ACCOUNT_LIMIT', 30) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
   perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
+  /**
+   * Ideas (`POST /v1/ideas`, story 10-01): 5 a day (24 h). Every attempt counts, refused ones too;
+   * the web shows the 429 as « 5 idées par jour » (`ideas.errors.IDEA_LIMIT`).
+   */
+  perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
+  /**
+   * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
+   * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
+   * seller, nor fill Cloudinary by walking ISBNs.
+   */
+  perUserCoverLookup: { ttl: 60_000, limit: () => limitFrom('COVER_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -44,6 +55,8 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_ACCOUNT_LIMIT',
   'REQUEST_ANSWER_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
+  'IDEA_ACCOUNT_LIMIT',
+  'COVER_ACCOUNT_LIMIT',
 ] as const;
 
 /**

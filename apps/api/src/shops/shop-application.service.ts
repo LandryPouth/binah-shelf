@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma, type StoreStatus } from '../generated/prisma/client.js';
-import type { SessionUser } from '../identity/public/index.js';
+import { localeOfAcceptLanguage, type SessionUser, type UserLocale } from '../identity/public/index.js';
 import { PhoneVerifications } from '../phone-verification/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -105,6 +105,7 @@ export class ShopApplicationService {
   async create(
     user: SessionUser,
     input: CreateShopApplicationDto,
+    acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
     checkTexts(input);
     const base = slugBase(input.name);
@@ -123,6 +124,7 @@ export class ShopApplicationService {
           data: {
             slug,
             ...profileData(input),
+            ...taglineLanguage(user, input, null, acceptLanguage),
             name: input.name,
             city: input.city,
             district: input.district,
@@ -152,12 +154,13 @@ export class ShopApplicationService {
   async update(
     user: SessionUser,
     input: UpdateShopApplicationDto,
+    acceptLanguage?: string,
   ): Promise<ShopApplicationDto> {
     checkTexts(input);
     const base = input.name === undefined ? null : slugBase(input.name);
     const current = await this.prisma.store.findUnique({
       where: { ownerId: user.id },
-      select: { name: true, status: true },
+      select: { name: true, status: true, tagline: true },
     });
     if (!current) throw noApplication();
     if (!EDITABLE.includes(current.status)) throw applicationLocked();
@@ -172,7 +175,7 @@ export class ShopApplicationService {
       try {
         const row = await this.prisma.store.update({
           where: { ownerId: user.id, status: { in: EDITABLE } },
-          data: { ...profileData(input), ...(slug && { slug }) },
+          data: { ...profileData(input), ...taglineLanguage(user, input, current.tagline, acceptLanguage), ...(slug && { slug }) },
           select: APPLICATION_COLUMNS,
         });
         return toApplicationDto(row);
@@ -400,6 +403,22 @@ function checkComplete(row: Parameters<typeof missingFields>[0]): void {
       'La demande est incomplète : complétez la présentation de la boutique.',
       missing.map((field) => ({ field, rules: ['required'] })),
     );
+}
+
+/**
+ * The language of a tagline written now (story 12-06): its writer's account's, else the page's.
+ * Nothing when no tagline is sent, or the same one again (a form saves every field: the text
+ * keeps the language it was written in).
+ */
+function taglineLanguage(
+  user: SessionUser,
+  input: UpdateShopApplicationDto,
+  current: string | null,
+  acceptLanguage: string | undefined,
+): { textLang?: UserLocale } {
+  const tagline = orNull(input.tagline);
+  if (!tagline || tagline === current) return {};
+  return { textLang: user.locale ?? localeOfAcceptLanguage(acceptLanguage) };
 }
 
 /** The profile columns among the fields sent; the others are left out (kept). */
