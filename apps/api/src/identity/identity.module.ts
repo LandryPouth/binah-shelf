@@ -25,10 +25,9 @@ import { OneTimeTokens } from './one-time-tokens.js';
 import { SessionCleanup } from './session-cleanup.service.js';
 import { SessionStore } from './session.store.js';
 import { SecondFactorAttempts } from './second-factor/second-factor-attempts.js';
-import { readSecondFactorKey } from './second-factor/second-factor-secrets.js';
 import { SecondFactorController } from './second-factor/second-factor.controller.js';
 import { SecondFactorService } from './second-factor/second-factor.service.js';
-import { SECOND_FACTOR_KEY } from './second-factor/second-factor.tokens.js';
+import { secondFactorKeyProvider } from './second-factor/second-factor.tokens.js';
 import { SessionResponses } from './session-responses.js';
 import { readSocialConfig, type SocialConfig } from './social/social.config.js';
 import { SocialController } from './social/social.controller.js';
@@ -91,7 +90,7 @@ import { SOCIAL_CONFIG, SOCIAL_COOKIE_KEY, SOCIAL_PROVIDERS_TOKEN } from './soci
     SocialSignIn,
     AccountService,
     // The API does not start in production without SECOND_FACTOR_KEY (story 10-07).
-    { provide: SECOND_FACTOR_KEY, useFactory: () => readSecondFactorKey() },
+    secondFactorKeyProvider,
     { provide: SecondFactorAttempts, useValue: new SecondFactorAttempts() },
     SecondFactorService,
   ],

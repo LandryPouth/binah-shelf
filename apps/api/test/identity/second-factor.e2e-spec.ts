@@ -376,6 +376,10 @@ describe('the admin second factor (story 10-07)', () => {
       actorId: '00000000-0000-0000-0000-000000000000',
       after: { sessionsRevoked: 2, recoveryCodesRemoved: 10 },
     });
+    // The new secret enrols for real: its code confirms and opens the desk (review 6, P3).
+    await freshStep();
+    await as(fresh).post('/v1/me/second-factor/confirm', { code: totpAt(base32Decode(setup.secret), stepAt(Date.now())) }).expect(200);
+    await desk(fresh).expect(200);
   });
 
   it('setup is limited to 5 in 15 minutes per account: the 6th is 429 RATE_LIMITED and leaves the pending secret alone (review 5, P3)', async () => {
@@ -402,7 +406,7 @@ describe('the admin second factor (story 10-07)', () => {
 
   it('an ADMIN who is also on /seller is never asked the second factor there', async () => {
     const who = await admin('seller-space');
-    const res = await as(who.device).get('/v1/seller/ping');
-    expect(res.body?.error?.code).not.toBe('SECOND_FACTOR_REQUIRED');
+    const res = await as(who.device).get('/v1/seller/ping').expect(200);
+    expect(res.body).toEqual({ role: 'ADMIN' });
   });
 });

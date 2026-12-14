@@ -5711,7 +5711,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then 15 minutes */
+            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5780,7 +5780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then 15 minutes */
+            /** @description RATE_LIMITED: 5 wrong codes in 15 minutes per account, then locked 15 minutes, or 24 hours for the third lock within a day (retryAfterSeconds gives the real wait) */
             429: {
                 headers: {
                     [name: string]: unknown;

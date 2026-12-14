@@ -259,13 +259,22 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
         [method](url)
         .set('Cookie', cookie);
       const asAdmin = await request(app.getHttpServer())[method](url).set('Cookie', admin);
-      seen.push(
-        `${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status}${asAdmin.body?.error?.code === 'SECOND_FACTOR_REQUIRED' ? ' / factor asked' : ''}`,
-      );
+      // An ADMIN on a seller route (review 6, P3): a route that lets ADMIN in (`@Roles('SELLER',
+      // 'ADMIN')`) goes past both guards; a SELLER-only one answers the role guard's plain 403
+      // FORBIDDEN. Never 401, never the factor asked, never a hiding 404 on a fixed path.
+      const code = asAdmin.body?.error?.code;
+      const stopped =
+        asAdmin.status === 401 ||
+        code === 'SECOND_FACTOR_REQUIRED' ||
+        (asAdmin.status === 404 && code === 'NOT_FOUND' && !route.path.includes(':'));
+      seen.push(`${route.method ?? 'ALL'} ${route.path}: ${anonymous.status} / ${reader.status} / admin ${stopped ? `stopped ${asAdmin.status} ${code ?? ''}` : 'ok'}`);
     }
     expect(seen).toEqual(
-      sellerRoutes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403`),
+      sellerRoutes.map((r) => `${r.method ?? 'ALL'} ${r.path}: 401 / 403 / admin ok`),
     );
+    // The plain case, end to end: the seller ping answers the ADMIN itself.
+    const ping = await request(app.getHttpServer()).get('/v1/seller/ping').set('Cookie', admin).expect(200);
+    expect(ping.body).toEqual({ role: 'ADMIN' });
   });
 
   it('never answers a middleware mount or an unknown path of a space before the guards', async () => {
