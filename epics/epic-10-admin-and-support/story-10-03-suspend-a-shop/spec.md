@@ -44,14 +44,14 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 
 ## Acceptance Criteria
 
-- [ ] Given Feuillets approved with 3 published copies, when the owner suspends it with « vend des copies piratées », then its status is `SUSPENDED`, one `SHOP_SUSPENDED` line holds the reason, and search, the book page of each of its books, the stores list and `/stores/feuillets` no longer show it.
-- [ ] Given Feuillets suspended, when its owner calls any seller write (publish a copy, change stock, edit the storefront), then `SHOP_NOT_APPROVED` and nothing changes. When he opens `/seller`, then he sees « Votre boutique est suspendue » with the reason.
-- [ ] Given Feuillets suspended, when the owner reinstates it with « pièces fournies », then it is `APPROVED`, one `SHOP_REINSTATED` line exists, and its in-stock copies show again.
-- [ ] Given a shop `PENDING` or `REFUSED`, when the owner suspends it, then 409 `SHOP_NOT_SUSPENDABLE`. Given a reason of 4 characters, then 400 and nothing changes.
-- [ ] Given suspend sent twice, when both run, then one status change and one journal line.
-- [ ] Given a reader or a seller, when they call the admin shop routes, then 403 and nothing changes.
-- [ ] Given the guichet's « Boutiques » at 390 px and 1440 px, when the owner searches « baob » and suspends, then the row, the reason drawer (phone) or dialog (desktop) and the toast match the guichet's layout.
-- [ ] Given a shop paused by its owner, when the owner suspends it then reinstates it, then it is paused again, and its seller's « Reprendre » answered `SHOP_NOT_APPROVED` while it was suspended.
+- [x] Given Feuillets approved with 3 published copies, when the owner suspends it with « vend des copies piratées », then its status is `SUSPENDED`, one `SHOP_SUSPENDED` line holds the reason, and search, the book page of each of its books, the stores list and `/stores/feuillets` no longer show it.
+- [x] Given Feuillets suspended, when its owner calls any seller write (publish a copy, change stock, edit the storefront), then `SHOP_NOT_APPROVED` and nothing changes. When he opens `/seller`, then he sees « Votre boutique est suspendue » with the reason.
+- [x] Given Feuillets suspended, when the owner reinstates it with « pièces fournies », then it is `APPROVED`, one `SHOP_REINSTATED` line exists, and its in-stock copies show again.
+- [x] Given a shop `PENDING` or `REFUSED`, when the owner suspends it, then 409 `SHOP_NOT_SUSPENDABLE`. Given a reason of 4 characters, then 400 and nothing changes.
+- [x] Given suspend sent twice, when both run, then one status change and one journal line.
+- [x] Given a reader or a seller, when they call the admin shop routes, then 403 and nothing changes.
+- [x] Given the guichet's « Boutiques » at 390 px and 1440 px, when the owner searches « baob » and suspends, then the row, the reason drawer (phone) or dialog (desktop) and the toast match the guichet's layout.
+- [x] Given a shop paused by its owner, when the owner suspends it then reinstates it, then it is paused again, and its seller's « Reprendre » answered `SHOP_NOT_APPROVED` while it was suspended.
 
 ## Edge Cases
 
