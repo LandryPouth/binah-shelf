@@ -59,10 +59,13 @@ class FakeCovers extends CoverSource {
 
   /** Story 15-08: the next call waits until the test says (Open Library's 30 s), never on a clock. */
   private held: Promise<void> | null = null;
+  /** Every gate opened by `holdNext`, so a failing test never leaves the worker waiting. */
+  readonly gates: Array<() => void> = [];
 
   holdNext(): () => void {
     let answer!: () => void;
     this.held = new Promise((resolve) => (answer = resolve));
+    this.gates.push(answer);
     return answer;
   }
 
@@ -165,6 +168,11 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
+  });
+
+  afterEach(async () => {
+    for (const open of source.gates.splice(0)) open();
+    await settled();
   });
 
   beforeEach(() => {
@@ -448,13 +456,13 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', bytesDroppedAt: null, claimedAt: null });
     const before = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
     expect(before.offers.find((o: { listingId: string }) => o.listingId === listing.id)).toMatchObject({ coverIncluded: false });
-    expect(before.picture).toBe(listing.photos[0].url);
+    expect(before.picture).toBe(listing.photos[0]);
     // The next sweep copies it.
     cloudinary.failing = false;
     expect((await candidates().sweep(new Date())).promoted).toBeGreaterThanOrEqual(1);
     expect((await prisma.editionCover.findUniqueOrThrow({ where: { isbn } })).url).toBe(coverUrl(isbn));
     const after = (await http().get(`/v1/books/${book.slug}`).expect(200)).body;
-    expect(after.offers.find((o: { listingId: string }) => o.listingId === listing.id)).toMatchObject({ coverIncluded: true, photos: [listing.photos[0].url, coverUrl(isbn)] });
+    expect(after.offers.find((o: { listingId: string }) => o.listingId === listing.id)).toMatchObject({ coverIncluded: true, photos: [listing.photos[0], coverUrl(isbn)] });
     expect(after.picture).toBe(coverUrl(isbn));
 
     // A cover fetched after the publish, Cloudinary up: copied by the worker itself, no sweep needed.
@@ -495,8 +503,10 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     const none = newIsbn();
     await prisma.coverCandidate.create({ data: { isbn: none, status: 'NONE', attempts: 1, nextAttemptAt: new Date(), checkedAt: new Date(), updatedAt: new Date() } });
     for (const isbn of [pending, failed, none]) {
-      const book = isbn === pending ? pendingBook : await work(`refus-${isbn}`, isbn);
-      expect((await create(copy(book, { useEditionCover: true })).expect(400)).body.error.code).toBe('PHOTO_REQUIRED');
+      // Letters only in the title: a run of digits may read as a phone number (the contact guard).
+      const book = isbn === pending ? pendingBook : await work(isbn === failed ? 'refus-echec' : 'refus-aucune', isbn);
+      const res = await create(copy(book, { useEditionCover: true }));
+      expect({ isbn: isbn === pending ? 'pending' : isbn === failed ? 'failed' : 'none', status: res.status, body: res.body }).toMatchObject({ status: 400, body: { error: { code: 'PHOTO_REQUIRED' } } });
     }
     // 6 photos with the box kept while PENDING: refused, the cover counted.
     const six = [];
@@ -566,7 +576,13 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     sourceHas(isbn);
     const stale = new Date(Date.now() - 3 * 60_000);
     await prisma.coverCandidate.create({ data: { isbn, status: 'QUEUED', attempts: 0, nextAttemptAt: stale, claimedAt: stale, checkedAt: stale, updatedAt: stale } });
-    expect(await app.get(CoverSweep).run()).toMatchObject({ status: 'ran' });
+    // The app's own every-minute run may hold the lock for its 5 s: then the next try runs.
+    let run = await app.get(CoverSweep).run();
+    for (let tries = 0; run.status === 'skipped' && tries < 5; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      run = await app.get(CoverSweep).run();
+    }
+    expect(run).toMatchObject({ status: 'ran' });
     expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn } })).toMatchObject({ status: 'FOUND', claimedAt: null });
   });
 

@@ -21,9 +21,18 @@ seulement ; un titre n'est jamais traduit.
   le processus (75 par 5 minutes, sous la limite d'Open Library de 100 par 5 minutes et par IP) ;
   plusieurs processus derrière une même IP (Render) peuvent la dépasser : Open Library répond
   alors 403, compris comme « inconnu, réessayez », jamais « aucune couverture » ; chaque vendeur
-  a en plus sa propre limite (10 recherches par minute) ; une couverture trouvée est copiée une fois sur notre Cloudinary et n'est plus
-  jamais redemandée ; « aucune couverture » est redemandée au plus tous les 30 jours. Sans
-  contact configuré, aucune requête ne part.
+  a en plus sa propre limite (10 recherches par minute) ; « aucune couverture » est redemandée
+  au plus tous les 30 jours. Sans contact configuré, aucune requête ne part.
+- **En arrière-plan (story 15-08)** : le vendeur n'attend jamais Open Library (30 à 40 s depuis
+  Yaoundé). Une recherche met l'ISBN en file et répond « en cours » ; un travailleur la demande
+  (60 s par tentative, une seconde tentative 2 min plus tard, puis « inconnu » jusqu'à la
+  prochaine recherche), au plus une fois par ISBN même si plusieurs vendeurs la demandent. Le
+  navigateur ne contacte jamais Open Library : l'aperçu passe par notre API.
+- **Copiée seulement à la publication (propriétaire, 13/12)** : l'image trouvée attend dans notre
+  base (jamais chez Cloudinary) ; elle n'est copiée sur notre Cloudinary et n'entre au catalogue
+  (`EditionCover`) qu'une fois un exemplaire de cet ISBN publié avec « Utiliser cette
+  couverture ». Ensuite, elle n'est plus jamais redemandée. Une image restée 7 jours sans
+  exemplaire publié est effacée (redemandée à la recherche suivante).
 - **Retrait** : sur demande d'un éditeur, un admin retire la couverture depuis la page du livre
   (« Retirer cette couverture ») : copie Cloudinary supprimée, l'édition n'est plus jamais
   recherchée, le journal d'audit nomme l'admin.

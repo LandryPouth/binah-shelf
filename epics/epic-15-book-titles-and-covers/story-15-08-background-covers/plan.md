@@ -83,6 +83,23 @@
 - **Assumption (unconfirmed): existing `EditionCover` `FOUND` rows written by 15-01 at lookup time stay.** There is no production yet, so the rows live only in dev databases; no clean-up migration.
 - **Assumption (unconfirmed): `CRON_LOCK.COVER_FETCH = 13`.** Keys 6–12 are taken by stories in flight.
 
+### Decisions taken during the run (15-08)
+
+- **Branch from `develop` (fae0117d), not stacked**: 15-07 was merged first.
+- **`by-isbn` carries no cover**: 15-07 kept the cover on its own route (`GET /v1/seller/editions/cover`), so criterion 1's « or by-isbn » needs nothing there; the studio asks both routes.
+- **One service, `CoverCandidates`, instead of `CoverFetcher` + `CoverPromotion`**: queue, claim, fetch, promote and sweep share the claim (`claimedAt`) and the SQL guard on a published keeper; split, the two would read each other's internals (deep module, rule of three).
+- **The maximum of 6 counts a kept cover only when FOUND or PENDING, not « whatever its state »** (criterion 8 says « whatever »). A NONE, FAILED or REMOVED cover is never shown, so its box is never shown either: counting it would refuse a sixth photo to a seller who cannot untick a box they cannot see. `checkPictures(publish, photos, cover: 'FOUND' | 'PENDING' | 'NONE')`.
+- **FAILED answers UNKNOWN once, and that lookup queues it again** (« Réessayer » re-queues): the next lookup reads PENDING.
+- **`OPEN_LIBRARY_CONTACT` unset: UNKNOWN and nothing queued** (15-01 said NONE), as planned.
+- **The studio shows the box and its checkbox while PENDING** (a `Skeleton` in the cover's place), so the seller decides now; kept, the client counts it toward the 6 (« Ajouter une photo » stops at 5), never toward the 1 (publish waits for a photo or FOUND).
+- **A polling route of its own, `GET /v1/seller/editions/cover/state`**: the same answer as the lookup but it never queues nor spends the account's Open Library share, with its own limit (`perUserCoverState`, 30 a minute; the studio polls 15 a minute with the step open). The preview route shares that limit. New env override `COVER_STATE_ACCOUNT_LIMIT` (dev and test only, as the others).
+- **`type` stored as `jpeg` / `png` / `webp`** (the source's `CoverImageType`, what `copyCover` takes), not the MIME the plan named; the preview answers `image/<type>` with `X-Content-Type-Options: nosniff`.
+- **The promotion runs after the commit through `afterPublishOf(listingId)`** on all four writes (POST, PATCH, « Publier », draft publish): it re-reads the copy and promotes only a PUBLISHED copy that keeps the box. A cover fetched after the publish is promoted by the worker itself (it checks for a published keeper), and the minute sweep catches the rest (a Cloudinary failure).
+- **Lookups are not awaited by the request (`kick`)**; tests settle the background work with `CoverCandidates.idle()`.
+- **Breaking API change accepted**: `EditionCoverStatus` gains `PENDING`, `EditionCover` gains `previewUrl`; the web is updated in the same change (`generate:api` run, `openapi.json` and the client committed).
+- **New error code `COVER_NOT_FOUND`** (404 of the preview), fr and en texts.
+- **Open Library's adapter default timeout raised from 8 s to 60 s** (`DEFAULT_TIMEOUT_MS`), the worker's bound; the request never waits on it any more.
+
 ## Test Plan
 
 - **Unit:**
