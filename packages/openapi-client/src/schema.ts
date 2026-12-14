@@ -1264,6 +1264,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/editions/{id}/title-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionTitlesController_suggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/photo-uploads/availability": {
         parameters: {
             query?: never;
@@ -1323,6 +1339,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["PhotoUploadsController_discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/title-aliases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["TitleAliasesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1699,6 +1731,15 @@ export interface components {
             /** @description Only when the offers are of more than one edition: this copy's edition, to label it */
             edition?: components["schemas"]["EditionLabelDto"];
         };
+        MatchedAliasDto: {
+            /** @example Houseboy */
+            title: string;
+            /**
+             * @description ISO 639-1
+             * @example en
+             */
+            language: string;
+        };
         BookCardDto: {
             /** @example ville-cruelle */
             slug: string;
@@ -1726,6 +1767,26 @@ export interface components {
              * @example 2500
              */
             minPriceXaf: number;
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+        };
+        BookPageTitleDto: {
+            /**
+             * Format: uuid
+             * @description For the admin's « Retirer ce titre »
+             */
+            id: string;
+            /** @example Houseboy */
+            title: string;
+            /** @example en */
+            language: string;
+            /**
+             * @description The linked catalogue book's page, while it has a copy on sale
+             * @example houseboy
+             */
+            linkedSlug: string | null;
+            /** @description Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it */
+            fullWeight: boolean;
         };
         BookPageDto: {
             /** @example les-impatientes */
@@ -1778,6 +1839,8 @@ export interface components {
             maxPriceXaf: number | null;
             /** @description Other books of the same rayon in stock, as cards (story 04-10: each book once, counted over all its copies in stock), the newest copy first; at most 8 */
             sameRayon: components["schemas"]["BookCardDto"][];
+            /** @description « Paru en anglais sous le titre … » (story 15-03): the book's live titles in other languages, with the linked book's page while it is on sale; never machine-translated */
+            otherTitles: components["schemas"]["BookPageTitleDto"][];
         };
         /** @enum {string} */
         SearchSort: "relevance" | "price-asc" | "price-desc" | "newest";
@@ -3423,6 +3486,16 @@ export interface components {
             rayon?: components["schemas"]["Rayon"] | null;
             pages?: number | null;
         };
+        OtherTitleDto: {
+            /** @example The Little Prince */
+            title: string;
+            /**
+             * @description ISO 639-1, one of the catalogue's languages, not the book's own (400 ALIAS_SAME_LANGUAGE)
+             * @example en
+             * @enum {string}
+             */
+            language: "fr" | "en";
+        };
         CreateListingDto: {
             condition: components["schemas"]["BookCondition"];
             /**
@@ -3463,6 +3536,8 @@ export interface components {
              * @description The suggestion tapped (`GET /v1/seller/editions`): a hint only; the copy joins it when `book` is as that edition has it, else the rules of `book` apply
              */
             fromEditionId?: string;
+            /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
+            otherTitle?: components["schemas"]["OtherTitleDto"] | null;
         };
         /** @enum {string} */
         ListingStatus: "DRAFT" | "PUBLISHED" | "WITHDRAWN";
@@ -3580,6 +3655,8 @@ export interface components {
             edition: components["schemas"]["MyListingEditionDto"];
             /** @description In order, the first the main one */
             photos: components["schemas"]["MyListingPhotoDto"][];
+            /** @description The other-language title this copy vouches for (story 15-03), while it is live */
+            otherTitle: components["schemas"]["OtherTitleDto"] | null;
             /** @description « Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover */
             useEditionCover: boolean;
         };
@@ -3595,6 +3672,8 @@ export interface components {
              * @description With `book`: the suggestion tapped, a hint only
              */
             fromEditionId?: string;
+            /** @description « Ce livre existe aussi en anglais sous le titre… » (story 15-03): the title it was published under in another language, published at once as one of the book's titles, vouched for by this copy; null: none (an edit drops the copy's). 400 ALIAS_SAME_AS_TITLE when it is the book's own title */
+            otherTitle?: components["schemas"]["OtherTitleDto"] | null;
             condition?: components["schemas"]["BookCondition"];
             /**
              * @description Whole francs CFA; live at once on a published copy
@@ -3674,6 +3753,19 @@ export interface components {
         PriceRangeDto: {
             /** @description The lowest and highest price of the work (every edition, story 04-07) in this condition in 3 or more other approved shops (published, in stock); null below 3 shops */
             range: components["schemas"]["PriceRangeValueDto"] | null;
+        };
+        /** @enum {string} */
+        TitleSuggestionKind: "ALIAS" | "CATALOGUE";
+        TitleSuggestionDto: {
+            /** @example Houseboy */
+            title: string;
+            /** @example en */
+            language: string;
+            kind: components["schemas"]["TitleSuggestionKind"];
+        };
+        TitleSuggestionsDto: {
+            /** @description At most 10: the book's live titles in that language first, then catalogue books in that language by the same author */
+            items: components["schemas"]["TitleSuggestionDto"][];
         };
         PhotoUploadsAvailabilityDto: {
             available: boolean;
@@ -4048,6 +4140,8 @@ export interface operations {
                 priceMax?: number;
                 /** @description ISO 639-1 */
                 language?: string;
+                /** @description The reader's page language (story 15-03): at an equal match, its books come first. Never a filter. */
+                lang?: "fr" | "en";
                 city?: components["schemas"]["City"];
                 /** @description A shop's slug; an unknown one leaves no result */
                 store?: string;
@@ -4105,6 +4199,8 @@ export interface operations {
                 priceMax?: number;
                 /** @description ISO 639-1 */
                 language?: string;
+                /** @description The reader's page language (story 15-03): at an equal match, its books come first. Never a filter. */
+                lang?: "fr" | "en";
                 city?: components["schemas"]["City"];
                 /** @description A shop's slug; an unknown one leaves no result */
                 store?: string;
@@ -4152,6 +4248,8 @@ export interface operations {
             query: {
                 /** @description Title, author or ISBN; trimmed, 2 to 100 characters */
                 q: string;
+                /** @description The reader's page language (story 15-03), as for the full search */
+                lang?: "fr" | "en";
             };
             header?: never;
             path?: never;
@@ -8322,6 +8420,58 @@ export interface operations {
             };
         };
     };
+    SellerEditionTitlesController_suggestions: {
+        parameters: {
+            query: {
+                /** @description The language of the other title, ISO 639-1 */
+                language: "fr" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty for an unknown edition */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleSuggestionsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: `language` missing or not ISO 639-1, or an id that is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     PhotoUploadsController_availability: {
         parameters: {
             query?: never;
@@ -8543,6 +8693,53 @@ export interface operations {
             };
             /** @description IMAGES_NOT_CONFIGURED: photos are not configured on this API */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TitleAliasesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ALIAS_NOT_FOUND: unknown, or already removed */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

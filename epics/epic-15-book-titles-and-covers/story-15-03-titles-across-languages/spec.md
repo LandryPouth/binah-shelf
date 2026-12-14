@@ -84,16 +84,16 @@ In binah a `Book` is a work **as printed in one language**: its editions have no
 
 ## Acceptance Criteria
 
-- [ ] 1. Given a seller lists « Le Petit Prince » and types « The Little Prince » in the field, then the alias is published at once and « little prince » on `/en` finds the book; given a phone number or a link in the field, then 400 with the 14-02 code's sentence in the seller's language; given the book's own title, then 400 `ALIAS_SAME_AS_TITLE`.
-- [ ] 2. Given a live alias « Houseboy » for a book (written by a test fixture with source `OPEN_LIBRARY`, or by another seller), when its seller opens the form, then « Houseboy » is offered as a suggestion and one tap fills the field; given a catalogue book « Houseboy » (en) by the same author, then it is offered too.
-- [ ] 3. Given « Une vie de boy » (fr) and « Houseboy » (en), both by Ferdinand Oyono, when the alias « Houseboy » is created, then the two books are linked both ways; given a « Houseboy » by another author, then they are not linked.
-- [ ] 4. Given both linked books on sale, when a reader searches « houseboy » on `/fr`, then both are found and « Une vie de boy » comes first; on `/en`, « Houseboy » comes first and carries no « Published in… » line.
-- [ ] 5. Given the typo « housebuy », then a full-weight alias matches through `word_similarity`, and an alias typed by one seller only does not; given « boy », then an alias match does not outrank a book whose own title matches better.
-- [ ] 6. Given an alias typed by one seller only, when that seller withdraws the listing, then the alias is gone and the search no longer finds the book by it; given a second seller had claimed it, then it stays.
-- [ ] 7. Given the admin removes an alias from the book page, then it no longer matches, an audit row records who, what and the before/after state, and neither a seller typing it again nor a catalogue match creates it again (15-05's job obeys the same tombstone); given a reader or a seller calling that route, then 403; signed out, 401.
-- [ ] 8. Given the live search on `/fr` typing « Little Pri », when « Le Petit Prince » has the alias « The Little Prince », then it appears with « *The Little Prince* (anglais) ».
-- [ ] 9. Given the book page of « Une vie de boy », then it lists « Paru en anglais sous le titre *Houseboy* » with a link to « Houseboy »'s page when on sale, and its JSON-LD has `alternateName`.
-- [ ] 10. Browser check at 390 px and 1440 px: the form field with a suggestion, a cross-language search on `/fr` and `/en`, the book page line, the admin's « Retirer ce titre ».
+- [x] 1. Given a seller lists « Le Petit Prince » and types « The Little Prince » in the field, then the alias is published at once and « little prince » on `/en` finds the book; given a phone number or a link in the field, then 400 with the 14-02 code's sentence in the seller's language; given the book's own title, then 400 `ALIAS_SAME_AS_TITLE`.
+- [x] 2. Given a live alias « Houseboy » for a book (written by a test fixture with source `OPEN_LIBRARY`, or by another seller), when its seller opens the form, then « Houseboy » is offered as a suggestion and one tap fills the field; given a catalogue book « Houseboy » (en) by the same author, then it is offered too.
+- [x] 3. Given « Une vie de boy » (fr) and « Houseboy » (en), both by Ferdinand Oyono, when the alias « Houseboy » is created, then the two books are linked both ways; given a « Houseboy » by another author, then they are not linked.
+- [x] 4. Given both linked books on sale, when a reader searches « houseboy » on `/fr`, then both are found and « Une vie de boy » comes first; on `/en`, « Houseboy » comes first and carries no « Published in… » line.
+- [x] 5. Given the typo « housebuy », then a full-weight alias matches through `word_similarity`, and an alias typed by one seller only does not; given « boy », then an alias match does not outrank a book whose own title matches better.
+- [x] 6. Given an alias typed by one seller only, when that seller withdraws the listing, then the alias is gone and the search no longer finds the book by it; given a second seller had claimed it, then it stays.
+- [x] 7. Given the admin removes an alias from the book page, then it no longer matches, an audit row records who, what and the before/after state, and neither a seller typing it again nor a catalogue match creates it again (15-05's job obeys the same tombstone); given a reader or a seller calling that route, then 403; signed out, 401.
+- [x] 8. Given the live search on `/fr` typing « Little Pri », when « Le Petit Prince » has the alias « The Little Prince », then it appears with « *The Little Prince* (anglais) ».
+- [x] 9. Given the book page of « Une vie de boy », then it lists « Paru en anglais sous le titre *Houseboy* » with a link to « Houseboy »'s page when on sale, and its JSON-LD has `alternateName`.
+- [x] 10. Browser check at 390 px and 1440 px: the form field with a suggestion, a cross-language search on `/fr` and `/en`, the book page line, the admin's « Retirer ce titre ».
 
 ## Edge Cases
 

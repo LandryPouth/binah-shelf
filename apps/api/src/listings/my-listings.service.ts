@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { editionCoverFound } from './covers/edition-covers.service.js';
-import { editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, removeIfOrphan, resolveBook, type PriceRange } from '../catalog/public/index.js';
+import { claimedTitles, editionOfWork, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -64,7 +64,7 @@ type LockedCopy = {
 };
 
 /** `stockHistory`: the copy's stock moved after it opened (story 05-01), so it is kept, never deleted. */
-function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
+function toMyListing(row: MyListingRow, stockHistory: boolean, otherTitle: { title: string; language: string } | null): MyListingDto {
   return {
     id: row.id,
     status: row.status,
@@ -90,6 +90,7 @@ function toMyListing(row: MyListingRow, stockHistory: boolean): MyListingDto {
       pages: row.edition.pages,
     },
     photos: row.photos.map((photo) => ({ id: photo.uploadId, url: photo.url, isMain: photo.isMain })),
+    otherTitle,
     useEditionCover: row.useEditionCover,
   };
 }
@@ -117,8 +118,10 @@ export class MyListingsService {
     return this.prisma.$transaction(async (tx) => {
       const shop = await ownShop(tx, user.id);
       const rows = await tx.listing.findMany({ where: { storeId: shop.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: MY_LISTING });
-      const kept = await withStockHistory(tx, rows.map((row) => row.id));
-      return rows.map((row) => toMyListing(row, kept.has(row.id)));
+      const ids = rows.map((row) => row.id);
+      const kept = await withStockHistory(tx, ids);
+      const titles = await claimedTitles(tx, ids);
+      return rows.map((row) => toMyListing(row, kept.has(row.id), titles.get(row.id) ?? null));
     });
   }
 
@@ -191,6 +194,11 @@ export class MyListingsService {
       const before = current.photos.length + (current.useEditionCover && (await editionCoverFound(tx, current.editionId)) ? 1 : 0);
       checkPictures(current.status === 'PUBLISHED', photoCount, useEditionCover && (await editionCoverFound(tx, editionId)), before);
       if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
+      // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind
+      // (another edition of the same book keeps it: review round 2); `otherTitle` sent replaces it (null drops it).
+      if (left && left.bookId !== data.bookId) await releaseClaims(tx, id);
+      if (dto.otherTitle !== undefined)
+        await setCopyOtherTitle(tx, (data.bookId as string | undefined) ?? current.bookId, { listingId: id, storeId }, dto.otherTitle);
       if (left) await removeIfOrphan(tx, left.editionId, left.bookId);
       return discarded;
     }, dto.book === undefined ? undefined : (tx, _storeId, editionId) => lockLeftEdition(tx, editionId));
@@ -203,6 +211,8 @@ export class MyListingsService {
     const { listing } = await this.write(user, id, async (tx, _storeId, current) => {
       if (current.status !== 'PUBLISHED') throw notWithdrawable();
       await tx.listing.update({ where: { id }, data: { status: 'WITHDRAWN' } });
+      // A withdrawn copy no longer vouches for its other-language title (story 15-03).
+      await releaseClaims(tx, id);
       return [];
     });
     return listing;
@@ -245,6 +255,8 @@ export class MyListingsService {
       // Its stock history is kept forever (story 05-01): only a copy with no movement but its opening balance goes.
       if ((await withStockHistory(tx, [id])).size > 0) throw stockHistoryKept();
       const uploads = current.photos.map((photo) => photo.uploadId);
+      // Its other-language title goes with it when no other copy vouches for it (story 15-03).
+      await releaseClaims(tx, id);
       await tx.listing.delete({ where: { id } });
       // The work and edition a shop made, left with no copy, go with it (story 04-07).
       await removeIfOrphan(tx, current.editionId, current.bookId);
@@ -338,7 +350,7 @@ export class MyListingsService {
   private async read(tx: Tx, storeId: string, id: string): Promise<MyListingDto> {
     const row = await tx.listing.findFirst({ where: { id, storeId }, select: MY_LISTING });
     if (!row) throw listingNotFound();
-    return toMyListing(row, (await withStockHistory(tx, [id])).has(id));
+    return toMyListing(row, (await withStockHistory(tx, [id])).has(id), (await claimedTitles(tx, [id])).get(id) ?? null);
   }
 
   /**

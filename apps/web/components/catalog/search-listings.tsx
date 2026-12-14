@@ -2,10 +2,10 @@
 
 import { createApiClient, type SearchResults } from "@binah/openapi-client";
 import { Button } from "@binah/ui/components/button";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BookCard } from "@/components/catalog/book-card";
-import { InvalidCursorError, lastSearchPage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
+import { InvalidCursorError, lastSearchPage, type PageLanguage, type SearchAddress, searchAddressHref, searchListings, searchPageHref } from "@/lib/search";
 
 /** The books of the list. */
 const COPY = ":scope > li[data-slot=search-book]";
@@ -80,6 +80,7 @@ function writeSaved(saved: Saved) {
  */
 export function SearchListings({ initial, address }: { initial: SearchResults; address: SearchAddress }) {
   const t = useTranslations("search");
+  const lang = useLocale() as PageLanguage;
   // The search with its filters and order (story 06-02): each one its own list.
   const key = `${searchAddressHref(address)}|${initial.page}`;
   const [pages, setPages] = useState<SearchResults[]>([initial]);
@@ -137,7 +138,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
       loading.current = true;
       setLoadingNow(true);
       try {
-        const next = await searchListings(address.q, { after: last.next }, createApiClient("/api"), { filters: address });
+        const next = await searchListings(address.q, { after: last.next }, createApiClient("/api"), { filters: address, lang });
         focusFrom.current = options?.focusNew ? (list.current?.querySelectorAll(COPY).length ?? 0) : null;
         setPages((loaded) => [...loaded, next]);
         setFailed(false);
@@ -146,7 +147,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
           // A cursor from an older list (review P3-1): « Réessayer » would send it again and fail
           // again. The list starts over from its first page, which the reader can then continue.
           try {
-            const first = await searchListings(address.q, 1, createApiClient("/api"), { filters: address });
+            const first = await searchListings(address.q, 1, createApiClient("/api"), { filters: address, lang });
             focusFrom.current = null;
             // The stale pages leave the history entry too: « Retour » finds the fresh list.
             writeSaved({ key, pages: [first], scrollY: 0 });
@@ -165,7 +166,7 @@ export function SearchListings({ initial, address }: { initial: SearchResults; a
         setLoadingNow(false);
       }
     },
-    [address, key, last.next],
+    [address, key, last.next, lang],
   );
 
   useEffect(() => {

@@ -98,6 +98,14 @@ export type BookFields = components['schemas']['BookFieldsDto'];
 export type Rayon = components['schemas']['Rayon'];
 /** « Mes livres » (story 04-06): the seller's copies and where each stands, a change, the other shops' price range. */
 export type MyListing = components['schemas']['MyListingDto'];
+/** A copy's other-language title (story 15-03): what the seller typed, while it is live. */
+export type OtherTitle = components['schemas']['OtherTitleDto'];
+/** One title the form offers under « Ce livre existe aussi en … » (story 15-03). */
+export type TitleSuggestion = components['schemas']['TitleSuggestionDto'];
+/** A book's other title on its page (story 15-03), with the linked book's slug while on sale. */
+export type BookPageTitle = components['schemas']['BookPageTitleDto'];
+/** The other title a search matched (story 15-03). */
+export type MatchedAlias = components['schemas']['MatchedAliasDto'];
 export type MyListingState = components['schemas']['MyListingState'];
 export type UpdateListing = components['schemas']['UpdateListingDto'];
 export type PriceRange = components['schemas']['PriceRangeDto'];
