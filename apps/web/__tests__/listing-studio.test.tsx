@@ -705,6 +705,20 @@ describe("the ISBN first (story 15-07)", () => {
     expect(title()).not.toHaveAttribute("readonly");
   });
 
+  it("criterion 11: an ISBN typed again after « Pas d'ISBN ? » on a catalogue hit is looked up again", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const asked = byIsbn({ status: "CATALOGUE", source: "CATALOGUE", edition: { ...VILLE, isbn: "9782708701236" }, facts: null });
+    await user.type(isbn(), "9782708701236");
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pas d'ISBN ?" }));
+    expect(title()).not.toHaveAttribute("readonly");
+    await user.type(isbn(), "9782708701236");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(title()).toHaveAttribute("readonly");
+  });
+
   it("criterion 12: « Signaler une erreur » sends the facts named wrong and a note, then thanks", async () => {
     const user = userEvent.setup();
     studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));

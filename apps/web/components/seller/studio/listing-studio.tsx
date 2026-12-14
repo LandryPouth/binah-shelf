@@ -260,7 +260,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     const same = isbn13Of(isbn) !== null && isbn13Of(isbn) === isbn13;
     update({ book: { isbn }, ...(!same && kept && { isbnLookup: null }) });
   };
-  const eraseIsbn = () => update({ book: { isbn: "" }, isbnLookup: null });
+  // The catalogue's hint goes with the ISBN: it names an edition by that ISBN, and a hint would stop the next ISBN's lookup.
+  const eraseIsbn = () => update({ book: { isbn: "" }, fromEditionId: null, isbnLookup: null });
   const confirmIsbnChange = () => {
     setAskingIsbnChange(false);
     setFilled(false);
