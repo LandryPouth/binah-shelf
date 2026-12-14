@@ -523,9 +523,13 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
 
   it('story 15-08 review round 1 (P1): a batch outliving its 2 min claim never asks the source twice for one ISBN; each row is claimed again before its attempt', async () => {
     const [first, second, third] = [newIsbn(), newIsbn(), newIsbn()];
-    for (const [i, isbn] of [first, second, third].entries()) {
-      sourceHas(isbn, `90${i}`);
-      const due = new Date(Date.now() - 10_000 + i);
+    // Written last due first: the table's physical order is then the reverse of the due order, as
+    // on a CI database whose deleted rows left free space (the four CI failures of PR #144). The
+    // batch still asks them in their due order.
+    const dueAt = new Date(Date.now() - 10_000);
+    for (const [i, isbn] of [first, second, third].entries()) sourceHas(isbn, `90${i}`);
+    for (const [i, isbn] of [...[first, second, third].entries()].reverse()) {
+      const due = new Date(dueAt.getTime() + i);
       await prisma.coverCandidate.create({ data: { isbn, status: 'QUEUED', attempts: 0, nextAttemptAt: due, checkedAt: due, updatedAt: due } });
     }
     const real = Date.now.bind(Date);

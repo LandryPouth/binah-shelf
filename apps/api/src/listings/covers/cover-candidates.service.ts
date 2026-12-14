@@ -125,16 +125,20 @@ export class CoverCandidates {
   async fetchDue(now: Date, only?: string): Promise<FetchRun> {
     const started = Date.now();
     const clock = () => new Date(now.getTime() + (Date.now() - started));
+    // RETURNING gives the rows in the table's physical order, never the subquery's: the batch is
+    // walked in its due order by the outer SELECT (the four CI failures of PR #144).
     const claimed = await this.prisma.$queryRaw<Array<{ isbn: string }>>(Prisma.sql`
-      UPDATE "CoverCandidate" SET "claimedAt" = ${now}
-      WHERE "isbn" IN (
-        SELECT "isbn" FROM "CoverCandidate"
-        WHERE "status" = 'QUEUED'::"CoverFetchStatus" AND "nextAttemptAt" <= ${now}${only ? Prisma.sql` AND "isbn" = ${only}` : Prisma.empty}
-          AND ("claimedAt" IS NULL OR "claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})
-        ORDER BY "nextAttemptAt"
-        LIMIT ${FETCH_BATCH}
-        FOR UPDATE SKIP LOCKED)
-      RETURNING "isbn"`);
+      WITH claimed AS (
+        UPDATE "CoverCandidate" SET "claimedAt" = ${now}
+        WHERE "isbn" IN (
+          SELECT "isbn" FROM "CoverCandidate"
+          WHERE "status" = 'QUEUED'::"CoverFetchStatus" AND "nextAttemptAt" <= ${now}${only ? Prisma.sql` AND "isbn" = ${only}` : Prisma.empty}
+            AND ("claimedAt" IS NULL OR "claimedAt" < ${new Date(now.getTime() - COVER_CLAIM_TTL_MS)})
+          ORDER BY "nextAttemptAt"
+          LIMIT ${FETCH_BATCH}
+          FOR UPDATE SKIP LOCKED)
+        RETURNING "isbn", "nextAttemptAt")
+      SELECT "isbn" FROM claimed ORDER BY "nextAttemptAt", "isbn"`);
     let fetched = 0;
     for (const [index, { isbn }] of claimed.entries()) {
       const fresh = await this.claimAgain(isbn, now, clock());
