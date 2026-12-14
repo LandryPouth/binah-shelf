@@ -42,13 +42,24 @@ export async function bookFactsOf(db: Db, bookIds: readonly string[]): Promise<H
     WHERE b."id" = ANY(${[...bookIds]}::uuid[])`);
 }
 
-/** Which books in stock the rules may choose from: any of these, never an excluded one. */
+/**
+ * Which books in stock the rules may choose from: any of these, never an excluded one. Each part is
+ * one signal, as `home/picks.rules.ts` counts them: a rayon chosen as a taste and the same rayon on
+ * the shelf are two (`tasteRayons`, `rayons`).
+ */
 export type PickPool = {
+  tasteRayons: readonly Rayon[];
   rayons: readonly Rayon[];
   authorKeys: readonly string[];
   english: boolean;
   used: boolean;
   excludedBookIds: readonly string[];
+  /**
+   * Which books come first when more meet the pool than `limit`: `signals`, the most parts met
+   * (« Pour vous »); `author`, a book of one of `authorKeys` (« Parce que vous avez aimé … »);
+   * then, either way, the most recent arrival.
+   */
+  order: 'signals' | 'author';
   limit: number;
 };
 
@@ -62,18 +73,34 @@ export type PickCandidateRow = {
   newestAt: Date;
 };
 
+/** 1 when `test` holds, else 0 (a NULL rayon, author or language meets nothing). */
+const one = (test: Prisma.Sql) => Prisma.sql`(CASE WHEN ${test} THEN 1 ELSE 0 END)`;
+
 /**
- * The books in stock meeting at least one part of `pool`, at most `pool.limit` (the most recent
- * arrivals first), each once, with whether a used copy of it is in stock. Nothing to look for: none.
+ * The books in stock meeting at least one part of `pool`, each once, with whether a used copy of it
+ * is in stock: at most `pool.limit`, the best by `pool.order` (review 11-07 round 3: ranked in SQL
+ * before the limit, so an older book meeting more signals is never cut for newer ones meeting
+ * fewer). Nothing to look for: none.
  */
 export async function pickCandidates(db: Db, pool: PickPool): Promise<PickCandidateRow[]> {
-  const meets: Prisma.Sql[] = [];
-  if (pool.rayons.length > 0) meets.push(Prisma.sql`b."rayon"::text = ANY(${[...pool.rayons]}::text[])`);
+  const parts: Prisma.Sql[] = [];
+  if (pool.tasteRayons.length > 0) parts.push(Prisma.sql`b."rayon"::text = ANY(${[...pool.tasteRayons]}::text[])`);
+  if (pool.rayons.length > 0) parts.push(Prisma.sql`b."rayon"::text = ANY(${[...pool.rayons]}::text[])`);
   const authors = pool.authorKeys.filter((key) => key !== '');
-  if (authors.length > 0) meets.push(Prisma.sql`b."searchAuthor" = ANY(${authors}::text[])`);
-  if (pool.english) meets.push(Prisma.sql`b."language" = 'en'`);
-  if (pool.used) meets.push(Prisma.sql`bool_or(c."condition" <> 'NEW')`);
-  if (meets.length === 0) return [];
+  const byAuthor = authors.length > 0 ? Prisma.sql`b."searchAuthor" = ANY(${authors}::text[])` : null;
+  if (byAuthor) parts.push(byAuthor);
+  if (pool.english) parts.push(Prisma.sql`b."language" = 'en'`);
+  if (pool.used) parts.push(Prisma.sql`bool_or(c."condition" <> 'NEW')`);
+  if (parts.length === 0) return [];
+  const first =
+    pool.order === 'author'
+      ? byAuthor
+        ? one(byAuthor)
+        : Prisma.sql`0`
+      : Prisma.join(
+          parts.map((part) => one(part)),
+          ' + ',
+        );
   // Per book first, so « a used copy in stock » is about the book's copies; then the pool's tests.
   return db.$queryRaw<PickCandidateRow[]>(Prisma.sql`
     WITH stock AS (${inStockCopyDetails()})
@@ -84,8 +111,8 @@ export async function pickCandidates(db: Db, pool: PickPool): Promise<PickCandid
     JOIN "Book" b ON b."id" = c."bookId"
     WHERE NOT (b."id" = ANY(${[...pool.excludedBookIds]}::uuid[]))
     GROUP BY b."id"
-    HAVING ${Prisma.join(meets, ' OR ')}
-    ORDER BY max(c."createdAt") DESC, b."id" DESC
+    HAVING ${Prisma.join(parts, ' OR ')}
+    ORDER BY ${first} DESC, max(c."createdAt") DESC, b."id" DESC
     LIMIT ${pool.limit}`);
 }
 

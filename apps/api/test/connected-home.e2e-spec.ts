@@ -3,8 +3,9 @@ import type { INestApplication } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
+import { pickCandidates } from '../src/catalog/public/index.js';
 import { configureApp } from '../src/app.setup.js';
-import { ConnectedHomeService, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
+import { ConnectedHomeService, pickWeek, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { READER_PASS } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
@@ -256,6 +257,83 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     expect([draft, withdrawn, empty, held].map((row) => row.book.slug)).toContain(refilled[3]);
     // The list written back holds: the next read is the same.
     expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(refilled);
+  });
+
+  it('an older book meeting more signals is never cut for newer ones meeting fewer (review 11-07 round 3, P2)', async () => {
+    const { shop } = await world.sellerShop('pool', 'Feuillets ter', 'DOUALA');
+    const author = `Auteur du lot ${randomUUID().slice(0, 6)}`;
+    // Two signals met (her author, in English), in stock for a month; three of her author's books in
+    // French (one signal each), all newer.
+    const old = await copy(shop.id, 'Old and English', { rayon: 'ESSAIS', author, language: 'en', createdAt: new Date(Date.now() - 30 * DAY_MS) });
+    for (let i = 0; i < 3; i++) await copy(shop.id, `Récent ${i}`, { rayon: 'ESSAIS', author, createdAt: new Date(Date.now() - i * 60_000) });
+    const [row] = await prisma.$queryRaw<{ searchAuthor: string }[]>`SELECT "searchAuthor" FROM "Book" WHERE "id" = ${old.book.id}::uuid`;
+    const searchAuthor = row!.searchAuthor;
+    const pool = { tasteRayons: [], rayons: [], authorKeys: [searchAuthor], english: true, used: false, excludedBookIds: [] };
+    const picked = await pickCandidates(prisma, { ...pool, order: 'signals', limit: 2 });
+    expect(picked[0]?.bookId).toBe(old.book.id);
+
+    // « Parce que vous avez aimé … »: the anchor's author first, however old, before newer books of its rayon.
+    const sameAuthor = await copy(shop.id, 'Same author, old', { rayon: 'BD_MANGAS', author, createdAt: new Date(Date.now() - 40 * DAY_MS) });
+    for (let i = 0; i < 2; i++) await copy(shop.id, `Jeunesse récente ${i}`, { rayon: 'JEUNESSE' });
+    const similar = await pickCandidates(prisma, {
+      tasteRayons: [],
+      rayons: ['JEUNESSE'],
+      authorKeys: [searchAuthor],
+      english: false,
+      used: false,
+      // Only the old book of her author left to choose, against two newer books of the rayon.
+      excludedBookIds: (await prisma.book.findMany({ where: { author, id: { not: sameAuthor.book.id } }, select: { id: true } })).map((b) => b.id),
+      order: 'author',
+      limit: 1,
+    });
+    expect(similar.map((row) => row.bookId)).toEqual([sameAuthor.book.id]);
+  });
+
+  it('the week’s list is held only over what the home read (review 11-07 round 3, P3)', async () => {
+    const reader = await world.reader('race');
+    const { shop } = await world.sellerShop('race', 'Feuillets race', 'DOUALA');
+    const { book } = await copy(shop.id, 'Roman de la course');
+    await tastes(reader.cookie, ['ROMANS']).expect(200);
+    const week = pickWeek(new Date());
+    const pick = [{ bookId: book.id, matchPercent: 100 }];
+
+    // A home read no row and the tastes ROMANS; « Mettre à jour » with ESSAIS comes in before it
+    // writes: the list ranked on ROMANS is dropped.
+    const before = await signals.heldPicks(prisma, reader.id, week);
+    expect(before).toEqual({ picks: null, version: null });
+    await tastes(reader.cookie, ['ESSAIS']).expect(200);
+    expect(await signals.holdPicks(reader.id, week, pick, { version: before.version, tastes: ['ROMANS'] })).toBe(false);
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(0);
+
+    // Read with the current tastes: written.
+    expect(await signals.holdPicks(reader.id, week, pick, { version: null, tastes: ['ESSAIS'] })).toBe(true);
+    const held = await signals.heldPicks(prisma, reader.id, week);
+    expect(held.picks).toEqual(pick);
+
+    // A home read that row, then the tastes are saved again (the row cleared): its write is dropped.
+    await tastes(reader.cookie, ['ESSAIS', 'USED']).expect(200);
+    expect(await signals.holdPicks(reader.id, week, pick, { version: held.version, tastes: ['ESSAIS'] })).toBe(false);
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(0);
+  });
+
+  it('a list ranked while a block failed is shown, never held for the week (review 11-07 round 3, P3)', async () => {
+    const reader = await world.reader('degraded');
+    const { shop } = await world.sellerShop('degraded', 'Feuillets bas', 'DOUALA');
+    await keep(reader.cookie, (await copy(shop.id, 'Sur l’étagère', { rayon: 'ROMANS' })).listing.id);
+    await copy(shop.id, 'Un roman en stock', { rayon: 'ROMANS' });
+    await tastes(reader.cookie, ['ESSAIS']).expect(200);
+    const user = { id: reader.id, name: 'Aïcha degraded' };
+    // The tastes block stops (its fallback, no tastes): the shelf still gives picks, none is held.
+    const spy = vi.spyOn(signals, 'tastes').mockRejectedValueOnce(new Error('canceling statement due to statement timeout'));
+    try {
+      expect((await homes.home(user)).picks.length).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(0);
+    // Every block answering: the list is held.
+    await homes.home(user);
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(1);
   });
 
   it('tiles without data are absent', async () => {

@@ -17,8 +17,8 @@ import { lastRequestCity, latestFoundRequest } from '../requests/public/index.js
 import { ShelfService } from '../shelf/public/index.js';
 import { cityShops } from '../shops/public/index.js';
 import type { ConnectedHomeDto, HomeCityTileDto, HomeFoundRequestTileDto, HomePlaceDto, HomeShelfTileDto, HomeShopDto, HomeSimilarDto } from './connected-home.dto.js';
-import { type Anchor, type HeldPick, holdWeekPicks, PICKS_MAX, pickWeek, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES } from './picks.rules.js';
-import { ReaderSignals, viewDay } from './reader-signals.service.js';
+import { type Anchor, holdWeekPicks, PICKS_MAX, pickWeek, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES } from './picks.rules.js';
+import { type HeldWeek, ReaderSignals, viewDay } from './reader-signals.service.js';
 
 /**
  * Longest each of the home's statements may run before Postgres stops it, as the public home's
@@ -68,15 +68,18 @@ export class ConnectedHomeService {
   async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date()): Promise<ConnectedHomeDto> {
     const userId = user.id;
     const viewsSince = new Date(now.getTime() - VIEW_SIGNAL_DAYS * DAY_MS);
+    // The blocks the week's picks are ranked on: one left out (its fallback) and the list shown is
+    // today's best effort, never held for the week (review 11-07 round 3).
+    const failed: string[] = [];
     const [tastes, kept, bought, views] = await Promise.all([
-      this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[]),
-      this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), []),
-      this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), []),
-      this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[]),
+      this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[], failed),
+      this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), [], failed),
+      this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), [], failed),
+      this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[], failed),
     ]);
     const [copyFacts, viewFacts] = await Promise.all([
-      this.block('copy books', (tx) => booksOfCopies(tx, [...kept.map((c) => c.listingId), ...bought.map((c) => c.listingId)]), []),
-      this.block('viewed books', (tx) => bookFactsOf(tx, views.map((view) => view.bookId)), []),
+      this.block('copy books', (tx) => booksOfCopies(tx, [...kept.map((c) => c.listingId), ...bought.map((c) => c.listingId)]), [], failed),
+      this.block('viewed books', (tx) => bookFactsOf(tx, views.map((view) => view.bookId)), [], failed),
     ]);
     const factOf = new Map(copyFacts.map((fact) => [fact.listingId, fact]));
     const withFact = (listingId: string, at: Date): OwnCopy[] => {
@@ -98,7 +101,7 @@ export class ConnectedHomeService {
     const hasSignals = signalCount(signals) > 0;
 
     const [picks, similar, tiles, shops] = await Promise.all([
-      this.picks(userId, signals, excluded, now),
+      this.picks(userId, signals, excluded, now, tastes, failed),
       this.similar(userId, ownCopies[0], excluded, now),
       this.tiles(userId, kept.length, ownCopies, now),
       this.yourShops(ownCopies, now),
@@ -119,21 +122,26 @@ export class ConnectedHomeService {
    * « Pour vous, cette semaine », held for the Douala week (criterion 2, review round 2): the picks
    * held for this week stay as long as they are in stock and not kept or bought; today's ranking
    * only fills the places left (or the whole list, at the first home of the week or after new
-   * tastes). The list is written back when it changed. A failed read of the held picks ranks the
-   * day's list and writes nothing: the page still renders.
+   * tastes). The list is written back when it changed, and only when every block it was ranked on
+   * answered (`failed` empty) and nothing moved since they were read (`holdPicks`, review round 3):
+   * a list ranked without the tastes, or on tastes changed meanwhile, is shown that once and never
+   * held for the week. A failed read of the held picks ranks the day's list and writes nothing: the
+   * page still renders.
    */
-  private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
+  private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date, tastes: readonly Taste[], failed: string[]) {
     const week = pickWeek(now);
-    const held = await this.block<HeldPick[] | null | undefined>('held picks', (tx) => this.signals.heldPicks(tx, userId, week), undefined);
-    const ranked = await this.rankToday(userId, signals, excluded, now);
+    const held = await this.block<HeldWeek | undefined>('held picks', (tx) => this.signals.heldPicks(tx, userId, week), undefined);
+    const heldPicks = held?.picks ?? null;
+    const ranked = await this.rankToday(userId, signals, excluded, now, failed);
     const cards = await this.block(
       'pick cards',
-      (tx) => bookCardsOf(tx, [...new Set([...(held ?? []).map((pick) => pick.bookId), ...ranked.map((pick) => pick.bookId)])]),
+      (tx) => bookCardsOf(tx, [...new Set([...(heldPicks ?? []).map((pick) => pick.bookId), ...ranked.map((pick) => pick.bookId)])]),
       new Map(),
+      failed,
     );
-    const { picks, changed } = holdWeekPicks(held ?? null, ranked, (bookId) => cards.has(bookId) && !excluded.has(bookId), PICKS_MAX);
-    if (changed && held !== undefined && picks.length > 0) {
-      await this.signals.holdPicks(userId, week, picks).catch((error: unknown) => {
+    const { picks, changed } = holdWeekPicks(heldPicks, ranked, (bookId) => cards.has(bookId) && !excluded.has(bookId), PICKS_MAX);
+    if (changed && held !== undefined && failed.length === 0 && picks.length > 0) {
+      await this.signals.holdPicks(userId, week, picks, { version: held.version, tastes }).catch((error: unknown) => {
         this.logger.warn(`Connected home: the week's picks were not held (${error instanceof Error ? error.name : 'error'})`);
       });
     }
@@ -144,21 +152,24 @@ export class ConnectedHomeService {
   }
 
   /** Today's ranking of the books in stock for the reader's signals (none without a signal). */
-  private async rankToday(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
+  private async rankToday(userId: string, signals: Signals, excluded: Set<string>, now: Date, failed: string[]) {
     if (signalCount(signals) === 0) return [];
     const rayonTastes = signals.tastes.filter((taste): taste is Rayon => taste !== 'ENGLISH' && taste !== 'USED');
     const candidates = await this.block(
       'pick candidates',
       (tx) =>
         pickCandidates(tx, {
-          rayons: [...new Set([...rayonTastes, ...signals.rayons])],
+          tasteRayons: rayonTastes,
+          rayons: signals.rayons,
           authorKeys: signals.authorKeys,
           english: signals.tastes.includes('ENGLISH'),
           used: signals.tastes.includes('USED'),
           excludedBookIds: [...excluded],
+          order: 'signals',
           limit: POOL,
         }),
       [],
+      failed,
     );
     // A few more than shown, so places left by held picks are filled from the same ranking.
     return rankPicks(candidates, signals, { excluded, readerId: userId, now, limit: 2 * PICKS_MAX });
@@ -172,11 +183,13 @@ export class ConnectedHomeService {
       'similar candidates',
       (tx) =>
         pickCandidates(tx, {
+          tasteRayons: [],
           rayons: anchor.rayon ? [anchor.rayon] : [],
           authorKeys: [anchor.authorKey],
           english: false,
           used: false,
           excludedBookIds: [...excluded],
+          order: 'author',
           limit: POOL,
         }),
       [],
@@ -264,15 +277,17 @@ export class ConnectedHomeService {
   /**
    * Runs one block in its own read transaction, bounded by the statement limit. A failure (the
    * limit, or any error) is logged without the reader's data and answers `fallback`: the block is
-   * left out, the page still renders (the public home's pattern, spec edge case).
+   * left out, the page still renders (the public home's pattern, spec edge case). A block named in
+   * `failed` (when given) is added to it when it falls back, so the week's picks are not held.
    */
-  private async block<T>(name: string, read: (tx: Tx) => Promise<T>, fallback: T): Promise<T> {
+  private async block<T>(name: string, read: (tx: Tx) => Promise<T>, fallback: T, failed?: string[]): Promise<T> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`;
         return read(tx);
       });
     } catch (error) {
+      failed?.push(name);
       this.logger.warn(`Connected home: block « ${name} » left out (${error instanceof Error ? error.name : 'error'}: ${error instanceof Error ? error.message.slice(0, 200) : ''})`);
       return fallback;
     }

@@ -28,6 +28,23 @@ const bookNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'BOOK_NOT_FOUND', 
 type Db = Pick<Prisma.TransactionClient, 'readerTaste' | 'productView' | 'readerWeekPicks'>;
 
 /**
+ * The picks held for the reader, as a home read them: `picks` for the week asked (null when none is
+ * held for it), and `version`, the row's last write whatever its week (null: no row), so the list
+ * is written back only over what was read (`holdPicks`).
+ */
+export type HeldWeek = { picks: HeldPick[] | null; version: Date | null };
+
+/**
+ * One reader's tastes and held picks are written one writer at a time (review 11-07 round 3): a
+ * transaction-scoped advisory lock keyed on the reader, taken by `setTastes` and `holdPicks`.
+ */
+async function lockReaderPicks(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`reader-week-picks:${userId}`}, 0))`;
+}
+
+const sameTastes = (a: readonly Taste[], b: readonly Taste[]) => a.length === b.length && a.every((taste, index) => taste === b[index]);
+
+/**
  * The reader's own signals for the connected home (story 11-07), the tables `home` owns: the
  * tastes they chose (« Vos goûts »), the books they opened (owner decision 5) and the picks held
  * for the week (review round 2). Every read and
@@ -54,6 +71,7 @@ export class ReaderSignals {
   async setTastes(userId: string, tastes: readonly Taste[]): Promise<Taste[]> {
     return this.prisma.$transaction(async (tx) => {
       if (!(await lockActiveAccount(tx, userId))) throw accountGone();
+      await lockReaderPicks(tx, userId);
       await tx.readerWeekPicks.deleteMany({ where: { userId } });
       await tx.readerTaste.deleteMany({ where: { userId } });
       if (tastes.length > 0) await tx.readerTaste.createMany({ data: tastes.map((taste) => ({ userId, taste })) });
@@ -95,22 +113,33 @@ export class ReaderSignals {
     return rows.filter((row) => !seen.has(row.bookId) && seen.add(row.bookId)).slice(0, limit);
   }
 
-  /** The picks held for the reader's `week` (`pickWeek`), in order; null when none is held for it. */
-  async heldPicks(db: Db, userId: string, week: string): Promise<HeldPick[] | null> {
-    const row = await db.readerWeekPicks.findUnique({ where: { userId }, select: { week: true, bookIds: true, matchPercents: true } });
-    if (!row || row.week !== week) return null;
-    return row.bookIds.map((bookId, index) => ({ bookId, matchPercent: row.matchPercents[index] ?? 0 }));
+  /** The picks held for the reader's `week` (`pickWeek`), in order, and the row's version (`HeldWeek`). */
+  async heldPicks(db: Db, userId: string, week: string): Promise<HeldWeek> {
+    const row = await db.readerWeekPicks.findUnique({ where: { userId }, select: { week: true, bookIds: true, matchPercents: true, updatedAt: true } });
+    if (!row) return { picks: null, version: null };
+    const picks = row.week === week ? row.bookIds.map((bookId, index) => ({ bookId, matchPercent: row.matchPercents[index] ?? 0 })) : null;
+    return { picks, version: row.updatedAt };
   }
 
   /**
-   * Holds `picks` for the reader's `week`, over the week held before (one row per reader). Written
-   * only while the account is live, so a home read racing the account's deletion leaves nothing.
+   * Holds `picks` for the reader's `week`, over the week held before (one row per reader), only if
+   * nothing moved since the home read its inputs (review 11-07 round 3): the row is still the one
+   * read (`version`, null when there was none) and the tastes are still `tastes`. Otherwise a
+   * `PUT /tastes` came in between, and the list ranked on the old tastes is dropped: the next home
+   * ranks the new ones. Written only while the account is live, so a home read racing the account's
+   * deletion leaves nothing. Says whether it wrote.
    */
-  async holdPicks(userId: string, week: string, picks: readonly HeldPick[]): Promise<void> {
+  async holdPicks(userId: string, week: string, picks: readonly HeldPick[], read: { version: Date | null; tastes: readonly Taste[] }): Promise<boolean> {
     const data = { week, bookIds: picks.map((pick) => pick.bookId), matchPercents: picks.map((pick) => pick.matchPercent) };
-    await this.prisma.$transaction(async (tx) => {
-      if (!(await lockActiveAccount(tx, userId))) return;
-      await tx.readerWeekPicks.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockActiveAccount(tx, userId))) return false;
+      await lockReaderPicks(tx, userId);
+      const row = await tx.readerWeekPicks.findUnique({ where: { userId }, select: { updatedAt: true } });
+      if ((row?.updatedAt.getTime() ?? null) !== (read.version?.getTime() ?? null)) return false;
+      if (!sameTastes(await this.tastes(tx, userId), read.tastes)) return false;
+      if (row) await tx.readerWeekPicks.update({ where: { userId }, data });
+      else await tx.readerWeekPicks.create({ data: { userId, ...data } });
+      return true;
     });
   }
 

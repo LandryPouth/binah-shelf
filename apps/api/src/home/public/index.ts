@@ -6,3 +6,4 @@
 export { HomeModule } from '../home.module.js';
 export { PRODUCT_VIEW_PURGE_JOB, ReaderSignals, VIEW_KEEP_DAYS } from '../reader-signals.service.js';
 export { ConnectedHomeService } from '../connected-home.service.js';
+export { pickWeek } from '../picks.rules.js';
