@@ -67,3 +67,18 @@
 |---|---|---|
 | 1–15 | | see `tasks.md` |
 | 16 | browser check | see `tasks.md` |
+
+### Round 1 — FAIL (security / bypass) — 2 P1
+
+- [ ] P1 `catalog/book-resolution.ts` (`withSourceFacts` ~127-151), `catalog/isbn-facts/open-library-facts.ts:59` — Open Library facts (publisher, and title/author) skip 14-02's anti-contact guard; a wiki-edited publisher « WhatsApp 6 99… » lands in `BookEdition.publisher`, public — fix: pass source facts through the `PlainText` guard (`reasonOf` / `CONTACT_KINDS`) in the adapter or `keep()`: flagged publisher → null (editable), flagged title or author → NONE; e2e: a source publisher with a phone, create, the edition does not keep it.
+- [ ] P1 `listings/my-listings.service.ts:151-152`, `listings/drafts/drafts.service.ts:250-253`, `seller-listings.controller.ts:88`, `drafts.controller.ts:97` — `prepare` runs before ownership/shop checks and PATCH/draft publish have no per-user limit: one seller drains the shared Open Library budget (up to 6 units a lookup, 15 a minute) with PATCH on random ids, every lookup goes UNKNOWN, then they publish a known ISBN with a false title → a SELLER edition that becomes CATALOGUE and locks everyone on the false title — fix: load draft/listing by `storeId` before `prepare`; per-user limit on PATCH and draft publish (or count `prepare` lookups in `perUserIsbnLookup`); count budget units per account; mark an edition created under UNKNOWN for a later re-check (and never let it lock others until checked, or let the later FOUND win) with tests.
+- [ ] P2 `common/open-library/open-library-editions.ts:174-181`, `open-library-facts.ts:50`, test `open-library-facts.spec.ts:125` — a refused redirect returns null (NONE, stored 30 days) where criterion 15 says UNKNOWN — fix: throw `OpenLibraryUnavailable`, adjust the test.
+- [ ] P2 `isbn-facts.service.ts:223-238`, `book-resolution.ts` (`withSourceFacts`) — race: admin correction vs a publish reading the old `IsbnFacts`; the edition is created with the wrong facts and the correction is lost, reports closed — fix: `SELECT … FOR SHARE` on `IsbnFacts` in `withSourceFacts`, `FOR UPDATE` (or upsert first) in `correct`; test.
+- [ ] P3 `book-resolution.ts` (`editionOf`) — a reused ISBN-less edition (or a `fromEditionId` without ISBN) keeps `factsSource` SELLER and its own publisher — fix: set `factsSource`/`factsSourceId` and source facts when FOUND facts exist and the ISBN is filled.
+- [ ] P3 `POST /v1/seller/listings` `publish:false` still writes an edition outside publish — fix: defer `resolveBook` to publish (owner rule « catalogue written at publish only »), or record why not in Decisions.
+- [ ] P3 admin correction to the title/author of another work creates two works with the same normalised key — fix: 409 (or a warning in the form) when the corrected key matches another work.
+- [ ] P3 `rollbacks/20261214091000_draft_isbn_lookup.down.sql` — no up/down/up test — fix: add it as for `isbn_facts`.
+- [ ] P3 no test of PATCH « only copy » (`leaving` + `ownedAlone`) on an OPEN_LIBRARY/ADMIN edition with another title — fix: e2e expecting 409.
+- [ ] P3 `listing-studio.tsx:256-260` — the first keystroke on a locked ISBN opens the AlertOverlay with a one-character change, following keystrokes are lost (the flow, not the tool) — fix: open the overlay on a deliberate « Changer l'ISBN » action (or on blur / a complete ISBN), never per keystroke; test.
+- [ ] P3 a book picked from title suggestions stays editable (UI gap with criterion 2; server holds) — fix: show the catalogue lock for a picked edition too, or record the decision.
+- [ ] P3 `8221b3f2` after the green verify — fix: covered by the closing verify.
