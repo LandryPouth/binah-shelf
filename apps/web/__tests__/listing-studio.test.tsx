@@ -686,6 +686,15 @@ describe("the ISBN first (story 15-07)", () => {
     expect(title()).toHaveAttribute("readonly");
   });
 
+  it("review round 3 P3: a draft from before this story (an ISBN, no lookup kept) is looked up when step 1 opens; what was typed is kept", async () => {
+    const asked = byIsbn({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+    studio(draftOf({ book: { isbn: ISBN, title: "Can't hurt me" }, isbnLookup: null }));
+    await waitFor(() => expect(asked).toEqual([`/api/v1/seller/editions/by-isbn?isbn=${ISBN}`]));
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(screen.getByLabelText("Auteur")).toHaveValue("David Goggins");
+    expect(title()).toHaveAttribute("readonly");
+  });
+
   it("review round 3 P3: « Publier » answered DRAFT_CHANGED shows the draft as it now is; the next save leaves from its revision", async () => {
     const user = userEvent.setup();
     const ready = { book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500 }, photos: [{ id: PHOTO, url: `https://res.cloudinary.com/x/image/upload/v1/${PHOTO}.jpg` }], missing: [] } as Partial<ListingDraft>;

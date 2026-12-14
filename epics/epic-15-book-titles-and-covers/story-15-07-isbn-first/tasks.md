@@ -39,7 +39,7 @@
 12. apps/api/test/isbn-facts.e2e-spec.ts::criterion 12: « Signaler une erreur » is 201, 200 again from the same shop (one report), guarded, and 10 a day; the seller still publishes
 13. apps/api/test/isbn-facts.e2e-spec.ts::criterion 13: « Corriger » with a reason changes the work for every edition (slug kept), journals once, closes the reports; next lookups say « D’après Binah »
 14. apps/api/test/isbn-facts.e2e-spec.ts::criterion 14: roles, shops apart, invalid ISBN, and the 11th lookup in a minute is 429
-15. apps/api/src/catalog/isbn-facts/open-library-facts.spec.ts::15. a redirect to another host, scheme or path is refused: nothing found, nothing else asked
+15. apps/api/src/catalog/isbn-facts/open-library-facts.spec.ts::15. a redirect to another host, scheme or path is refused: unavailable (UNKNOWN, never stored as none), nothing else asked
 16. Browser check (cdt), recorded in `## Result`.
 
 ## Human to-do

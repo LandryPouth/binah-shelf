@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../../audit/public/index.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -15,6 +15,14 @@ import { AccountShareSpent, type BookFacts, BookFactsSource, BookFactsUnavailabl
 export const FACTS_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 /** The whole lookup at the source, its author requests included (the spec's 8 s). */
 export const FACTS_LOOKUP_DEADLINE_MS = 8_000;
+/**
+ * An automatic check the source could not answer (UNKNOWN) is not asked again for this ISBN before
+ * this long, in this process (review round 3, P2-2): nothing is kept for an UNKNOWN, so without it
+ * every catalogue lookup of the edition would ask again.
+ */
+export const CHECK_BACKOFF_MS = 15 * 60 * 1000;
+/** At most this many ISBNs are remembered by the back-off; the expired ones go first. */
+const CHECK_BACKOFF_MAX = 5_000;
 
 export type IsbnLookupStatus = 'CATALOGUE' | 'FOUND' | 'NONE' | 'UNKNOWN';
 /** Whose facts they are: an edition Binah knows, Open Library, or the owner's correction. */
@@ -123,10 +131,14 @@ const storedFacts = (row: StoredFacts): BookFacts => ({
  * The shops' reports (« Signaler une erreur ») and the owner's correction, once, for everyone.
  */
 @Injectable()
-export class IsbnFactsService implements OnModuleInit {
+export class IsbnFactsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(IsbnFactsService.name);
   /** Each account's share of the source's budget (review P1), shared with the covers route (review round 2). */
   private readonly allowances = OPEN_LIBRARY_ACCOUNT_SHARES;
+  /** ISBN → when an automatic check may run again (one running counts as asked: no second one meanwhile). */
+  private readonly checkAfter = new Map<string, number>();
+  /** The automatic checks still running, never awaited by the lookup they ride on (review round 3, P2-2). */
+  private readonly checks = new Set<Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -136,6 +148,16 @@ export class IsbnFactsService implements OnModuleInit {
 
   onModuleInit(): void {
     if (!this.source.configured) this.logger.warn('OPEN_LIBRARY_CONTACT is not set: no book facts are looked up');
+  }
+
+  /** The app closing waits for the automatic checks still running. */
+  async onModuleDestroy(): Promise<void> {
+    await this.checksSettled();
+  }
+
+  /** Resolves once no automatic check is running (the app closing, the tests). */
+  async checksSettled(): Promise<void> {
+    while (this.checks.size) await Promise.all([...this.checks]);
   }
 
   /** The 13 digits of a typed ISBN-10 or ISBN-13, or 400 `ISBN_INVALID`. */
@@ -148,7 +170,7 @@ export class IsbnFactsService implements OnModuleInit {
   /**
    * The studio's lookup of `typed`: the catalogue, then the stored facts, then Open Library, within
    * the asking account's share (`asker`). An edition a shop typed while the source could not answer
-   * is checked against it once, later (review P1): see `checkTyped`.
+   * is checked against it later, without delaying this answer (review P1, round 3): see `startCheck`.
    */
   async lookup(typed: unknown, asker?: LookupAsker, now = new Date()): Promise<IsbnLookup> {
     return (await this.answer(this.isbn13(typed), asker, now)).lookup;
@@ -158,7 +180,7 @@ export class IsbnFactsService implements OnModuleInit {
   private async answer(isbn13: string, asker: LookupAsker | undefined, now: Date): Promise<{ lookup: IsbnLookup; shareSpent: boolean }> {
     const known = await this.catalogue(isbn13);
     if (known) {
-      if (asker) await this.checkTypedSafely(isbn13, known, asker, now);
+      if (asker) this.startCheck(isbn13, known, asker, now);
       return { lookup: known, shareSpent: false };
     }
     const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 } });
@@ -188,24 +210,45 @@ export class IsbnFactsService implements OnModuleInit {
     return this.keep(isbn13, guardedFacts(found), now);
   }
 
-  /** `checkTyped`, which never fails the lookup it rides on (review round 2, P2): a failure is logged, the catalogue's answer stands. */
-  private async checkTypedSafely(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): Promise<void> {
-    try {
-      await this.checkTyped(isbn13, known, asker, now);
-    } catch (error) {
-      this.logger.warn(`Automatic check of ${isbn13} failed: ${error instanceof Error ? error.message : String(error)}`);
+  /**
+   * `checkTyped`, started and not awaited (review round 3, P2-2): the catalogue's answer never waits
+   * for the source's 8 s. At most one per ISBN at a time, and none again within `CHECK_BACKOFF_MS`
+   * of a source that could not answer. It never fails the lookup (review round 2, P2): a failure is logged.
+   */
+  private startCheck(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): void {
+    if ((this.checkAfter.get(isbn13) ?? 0) > now.getTime()) return;
+    this.remember(isbn13, Number.POSITIVE_INFINITY, now.getTime());
+    const check = this.checkTyped(isbn13, known, asker, now)
+      .then((asked) => (asked === 'UNKNOWN' ? this.remember(isbn13, Date.now() + CHECK_BACKOFF_MS, Date.now()) : this.checkAfter.delete(isbn13)))
+      .catch((error: unknown) => {
+        this.checkAfter.delete(isbn13);
+        this.logger.warn(`Automatic check of ${isbn13} failed: ${error instanceof Error ? error.message : String(error)}`);
+      })
+      .then(() => {
+        this.checks.delete(check);
+      });
+    this.checks.add(check);
+  }
+
+  /** Sets `isbn13`'s back-off, the expired ones dropped first, never more than `CHECK_BACKOFF_MAX` kept. */
+  private remember(isbn13: string, until: number, now: number): void {
+    if (this.checkAfter.size >= CHECK_BACKOFF_MAX) {
+      for (const [isbn, after] of this.checkAfter) if (after <= now) this.checkAfter.delete(isbn);
+      // All still running or backing off: the oldest goes.
+      if (this.checkAfter.size >= CHECK_BACKOFF_MAX) this.checkAfter.delete(this.checkAfter.keys().next().value!);
     }
+    this.checkAfter.set(isbn13, until);
   }
 
   /**
    * Review P1: an edition a shop typed (`SELLER`) whose ISBN the source was never asked about (no
    * `IsbnFacts`, or NONE past its 30 days) may have been typed while the source was down, with a
    * wrong title, and it now locks every other seller. The first lookup by another shop asks the
-   * source once; when its title or author differ (normalised), an open report « Vérification
+   * source (once kept as FOUND or NONE; after an UNKNOWN, again past `CHECK_BACKOFF_MS`); when its title or author differ (normalised), an open report « Vérification
    * automatique » reaches the guichet's « Fiche à corriger », so the owner corrects it once for
    * everyone. The catalogue's answer itself is unchanged (a correction desk after the fact).
    */
-  private async checkTyped(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): Promise<void> {
+  private async checkTyped(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): Promise<'UNKNOWN' | void> {
     if (known.source !== 'CATALOGUE' || !known.edition) return;
     const edition = await this.prisma.bookEdition.findUnique({ where: { isbn: isbn13 }, select: { factsSource: true, proposedByStoreId: true } });
     // The catalogue's own editions (no shop behind them) stay as they are: Open Library never asked (criterion 2).
@@ -214,7 +257,9 @@ export class IsbnFactsService implements OnModuleInit {
     if (kept?.status === 'FOUND' || (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS)) return;
     // The process's budget only (review round 2, P3): the honest asker's own share is not spent on a check it did not ask for.
     const row = await this.ask(isbn13, undefined, now);
-    if (row === 'UNKNOWN' || row === 'SHARE_SPENT' || row.status !== 'FOUND' || !row.title || !row.author) return;
+    // Could not ask (down, slow, past the process's budget): nothing kept, the back-off holds it.
+    if (row === 'UNKNOWN' || row === 'SHARE_SPENT') return 'UNKNOWN';
+    if (row.status !== 'FOUND' || !row.title || !row.author) return;
     const differ: FactName[] = [];
     if (!(await this.sameText(row.title, known.edition.title))) differ.push('title');
     if (!(await this.sameText(row.author, known.edition.author))) differ.push('author');
