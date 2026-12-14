@@ -2,12 +2,12 @@ import type { MyListing } from "@binah/openapi-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DraftSummary } from "@binah/openapi-client";
 import { BookRow } from "@/components/seller/book-row";
-import { ListingEditor } from "@/components/seller/listing-editor";
 import { MyBooks } from "@/components/seller/my-books";
 import { PriceHint } from "@/components/seller/price-hint";
 import { StockHistoryProvider } from "@/components/seller/stock-history";
-import { actionsOf, bookValuesOf, chipsOf, readFilter, saveListing, valuesOf } from "@/lib/my-books";
+import { chipsOf, readFilter } from "@/lib/my-books";
 import { renderWithIntl } from "./intl";
 
 const push = vi.fn();
@@ -175,141 +175,50 @@ describe("« Mes livres » (story 04-06)", () => {
     expect(screen.getByText("Réservé", { selector: "span" })).toHaveClass("hidden", "min-[1101px]:block");
   });
 
-  it("what each state may do", () => {
-    const of = (state: MyListing["state"]) => actionsOf(listing(state));
-    // « Le livre » is editable in every state (story 04-07, A3): no state decides it any more.
-    expect(of("DRAFT")).toEqual({ withdraw: false, publish: "publish", remove: "remove" });
-    expect(actionsOf(listing("DRAFT", { deletable: false }))).toMatchObject({ remove: null });
-    expect(of("ONLINE")).toEqual({ withdraw: true, publish: null, remove: null });
-    expect(of("SOLD_OUT")).toMatchObject({ withdraw: true, publish: null });
-    expect(of("WITHDRAWN")).toEqual({ withdraw: false, publish: "republish", remove: null });
-  });
-
-  it("a save sends the copy without its quantity, clearing empty texts; the book only when it changed", async () => {
-    api(() => Response.json(ALL[1]));
-    const copy = ALL[1]!;
-    const outcome = await saveListing(copy, null, { ...valuesOf(copy), price: "3 000" }, ["p1"]);
-    expect(outcome.ok).toBe(true);
-    expect(sent).toEqual([
-      {
-        url: `/api/v1/seller/listings/${copy.id}`,
-        method: "PATCH",
-        body: { condition: "GOOD", priceXaf: 3000, description: null, sellerRef: null, photoUploadIds: ["p1"], mainUploadId: null, useEditionCover: false },
-      },
-    ]);
-    // A price under the floor, or an author emptied, is said before sending.
-    expect(await saveListing(copy, null, { ...valuesOf(copy), price: "99" }, [])).toEqual({ ok: false, fields: { price: "priceLow" }, book: {} });
-    expect(await saveListing(copy, { values: { ...bookValuesOf(copy), author: " " }, fromEditionId: null }, valuesOf(copy), [])).toEqual({ ok: false, fields: {}, book: { author: "authorMissing" } });
-    expect(sent).toHaveLength(1);
-    // The book corrected goes with the copy's edition as the hint (story 04-07).
-    await saveListing(copy, { values: { ...bookValuesOf(copy), author: "Mongo Béti" }, fromEditionId: null }, valuesOf(copy), []);
-    expect(sent.at(-1)!.body).toMatchObject({
-      book: { title: copy.book.title, author: "Mongo Béti", publisher: "Clé", publishedYear: 1971, language: "fr", rayon: "ROMANS", pages: 180 },
-      fromEditionId: copy.edition.id,
+  describe("drafts in « Mes livres » (story 15-06)", () => {
+    const draft = (over: Partial<DraftSummary> = {}): DraftSummary => ({
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      listingId: null,
+      title: null,
+      photoUrl: null,
+      missing: ["TITLE", "PRICE"],
+      updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      ...over,
     });
-    // A suggestion tapped is the hint, not the copy's edition (review P2-2).
-    await saveListing(copy, { values: bookValuesOf(copy), fromEditionId: "e-tapped" }, valuesOf(copy), []);
-    expect(sent.at(-1)!.body).toMatchObject({ fromEditionId: "e-tapped" });
-  });
 
-  it("« Retirer de la vente » asks first, then withdraws and goes back to the list", async () => {
-    const copy = listing("ONLINE");
-    api((url, method) => (url.endsWith("/withdraw") && method === "POST" ? Response.json({ ...copy, state: "WITHDRAWN" }) : Response.json({ range: null })));
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    expect(screen.getByRole("heading", { level: 1, name: "Modifier le livre" })).toBeInTheDocument();
-    expect(screen.getByText("Statut : En ligne")).toBeInTheDocument();
-    // « Le livre » filled with the copy's, editable even published (A3); its quantity only read.
-    expect(screen.getByRole("combobox", { name: "Titre" })).toHaveValue(copy.book.title);
-    expect(screen.queryByRole("button", { name: "Un de plus" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Supprimer le brouillon" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Retirer de la vente" }));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Retirer « Livre ONLINE » de la vente ?");
-    expect(sent.filter((s) => s.method === "POST")).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Retirer" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    expect(sent.filter((s) => s.method === "POST").map((s) => s.url)).toEqual([`/api/v1/seller/listings/${copy.id}/withdraw`]);
-    expect(toastSuccess).toHaveBeenCalledWith("« Livre ONLINE » est retiré de la vente.");
-  });
-
-  it("« Retirer » saves a changed field first (review P3-5)", async () => {
-    const copy = listing("ONLINE");
-    api((url, method) => {
-      if (method === "PATCH") return Response.json({ ...copy, priceXaf: 3000 });
-      if (url.endsWith("/withdraw")) return Response.json({ ...copy, state: "WITHDRAWN" });
-      return Response.json({ range: null });
+    it("criterion 6: « À compléter » lists each new copy's draft, « Sans titre », what it misses, « Reprendre »; counted in « Brouillons »", () => {
+      api();
+      const typed = draft({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", title: "Ville cruelle", missing: [], photoUrl: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" });
+      renderWithIntl(<MyBooks items={ALL} filter="tout" drafts={[draft(), typed]} />);
+      const panel = screen.getByRole("list", { name: "Brouillons à compléter" });
+      const rows = within(panel).getAllByRole("listitem");
+      expect(rows[0]).toHaveTextContent("Sans titre");
+      expect(rows[0]).toHaveTextContent("Manque : titre, prix");
+      expect(rows[0]).toHaveTextContent(/Enregistré il y a 5 minutes/);
+      expect(within(rows[0]!).getByRole("link", { name: "Reprendre « Sans titre »" })).toHaveAttribute("href", "/seller/studio/dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+      expect(rows[1]).toHaveTextContent("Prêt à publier");
+      expect(screen.getByRole("heading", { level: 2, name: /À compléter/ })).toHaveTextContent("2");
+      const brouillons = chipsOf(ALL, "tout", null, 2).find((chip) => chip.filter === "brouillons");
+      expect(brouillons?.count).toBe(chipsOf(ALL, "tout").find((chip) => chip.filter === "brouillons")!.count + 2);
     });
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    const price = screen.getByLabelText("Prix");
-    await user.clear(price);
-    await user.type(price, "3000");
-    await user.click(screen.getByRole("button", { name: "Retirer de la vente" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Retirer" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    const writes = sent.filter((s) => s.method !== "GET");
-    expect(writes.map((s) => [s.method, s.url])).toEqual([
-      ["PATCH", `/api/v1/seller/listings/${copy.id}`],
-      ["POST", `/api/v1/seller/listings/${copy.id}/withdraw`],
-    ]);
-    expect(writes[0]!.body).toMatchObject({ priceXaf: 3000 });
-  });
 
-  it("a conflict (the copy changed meanwhile) refreshes the page (review P3-4)", async () => {
-    const copy = listing("ONLINE");
-    api((url) =>
-      url.endsWith("/withdraw") ? Response.json({ error: { code: "NOT_PUBLISHED", message: "", requestId: "r" } }, { status: 409 }) : Response.json({ range: null }),
-    );
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    await user.click(screen.getByRole("button", { name: "Retirer de la vente" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Retirer" }));
-    expect(await screen.findByText("Ce livre vient de changer : la page est à jour, réessayez.")).toBeInTheDocument();
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("the price hint describes the price input (review P3-8)", async () => {
-    api(() => Response.json({ range: { minXaf: 2000, maxXaf: 3500 } }));
-    renderWithIntl(<ListingEditor listing={listing("ONLINE")} shopName="Page 237" />);
-    const hint = await screen.findByText(/Autres « bon état » : 2\s000 – 3\s500 F/);
-    expect(hint.id).not.toBe("");
-    // The hint reports itself shown (`onShown`), then the input takes its id on the next render.
-    await waitFor(() => expect(screen.getByLabelText("Prix").getAttribute("aria-describedby")?.split(" ")).toContain(hint.id));
-  });
-
-  it("« Remettre en ligne » saves, then publishes; a missing photo is said by the API's answer", async () => {
-    const copy = listing("WITHDRAWN");
-    api((url, method) => {
-      if (method === "PATCH") return Response.json(copy);
-      if (url.endsWith("/publish")) return Response.json({ error: { code: "PHOTO_REQUIRED", message: "", requestId: "r" } }, { status: 400 });
-      return Response.json({ range: null });
+    it("no draft: no panel; only drafts: the panel instead of the empty page", () => {
+      api();
+      const none = renderWithIntl(<MyBooks items={ALL} filter="tout" drafts={[]} />);
+      expect(screen.queryByRole("list", { name: "Brouillons à compléter" })).toBeNull();
+      none.unmount();
+      renderWithIntl(<MyBooks items={[]} filter="tout" drafts={[draft()]} />);
+      expect(screen.getByRole("list", { name: "Brouillons à compléter" })).toBeInTheDocument();
     });
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    await user.click(screen.getByRole("button", { name: "Remettre en ligne" }));
-    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
-    expect(sent.filter((s) => s.method !== "GET").map((s) => s.method)).toEqual(["PATCH", "POST"]);
-    expect(push).not.toHaveBeenCalled();
-  });
 
-  it("an edited author goes with the save; unchanged, the book is not sent", async () => {
-    const copy = listing("ONLINE");
-    api((_url, method) => (method === "PATCH" ? Response.json(copy) : Response.json({ range: null })));
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    expect(sent.find((s) => s.method === "PATCH")!.body).not.toHaveProperty("book");
-    push.mockReset();
-    const author = screen.getByLabelText("Auteur");
-    await user.clear(author);
-    await user.type(author, "Mongo Béti");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-    expect(sent.filter((s) => s.method === "PATCH").at(-1)!.body).toMatchObject({ book: { author: "Mongo Béti" }, fromEditionId: copy.edition.id });
+    it("criterion 7: a published copy with unpublished changes says so on its row, with « Reprendre »; it stays out of « À compléter »", () => {
+      api();
+      const online = ALL[1]!;
+      renderWithIntl(<MyBooks items={ALL} filter="tout" drafts={[draft({ listingId: online.id, title: online.book.title })]} />);
+      expect(screen.queryByRole("list", { name: "Brouillons à compléter" })).toBeNull();
+      expect(screen.getByText(/Modifications non publiées/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: `Reprendre « ${online.book.title} »` })).toHaveAttribute("href", "/seller/studio/dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+    });
   });
 
   describe("the main photo (story 15-02)", () => {
@@ -325,55 +234,8 @@ describe("« Mes livres » (story 04-06)", () => {
       expect(none.container.querySelector("img")).toHaveAttribute("src", A.url);
     });
 
-    it("chosen in the edit view: saved with the copy, the preview shows it; « Retirer » sees it as a change", async () => {
-      const copy = listing("ONLINE", { photos: [{ ...A, isMain: false }, { ...B, isMain: false }] });
-      api((_url, method) => (method === "PATCH" ? Response.json(copy) : Response.json({ range: null })));
-      const user = userEvent.setup();
-      renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-      expect(screen.getByRole("button", { name: "Photo principale : photo 1" })).toHaveAttribute("aria-pressed", "false");
-      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
-      const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
-      expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", B.url);
-      await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-      await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
-      expect(sent.find((s) => s.method === "PATCH")!.body).toMatchObject({ photoUploadIds: [A.id, B.id], mainUploadId: B.id });
-    });
   });
 
-  it("a language another shop's book keeps is said under its field, nothing saved (review P2-3)", async () => {
-    const copy = listing("ONLINE");
-    api((_url, method) =>
-      method === "PATCH"
-        ? Response.json({ error: { code: "BOOK_SHARED", message: "", requestId: "r", details: [{ field: "book.language", rules: ["shared"] }] } }, { status: 409 })
-        : Response.json({ range: null }),
-    );
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    const author = screen.getByLabelText("Auteur");
-    await user.clear(author);
-    await user.type(author, "Mongo Béti");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(await screen.findByText("D'autres boutiques vendent ce livre : il garde celui de sa fiche.")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-});
-
-describe("a copy whose stock was corrected (story 05-01, review P2-1)", () => {
-  it("is not deleted: the API's refusal is said in French and the page is read again", async () => {
-    const copy = listing("DRAFT");
-    api((_url, method) =>
-      method === "DELETE" ? Response.json({ error: { code: "STOCK_HISTORY_KEPT", message: "", requestId: "r" } }, { status: 409 }) : Response.json({ range: null }),
-    );
-    const user = userEvent.setup();
-    renderWithIntl(<ListingEditor listing={copy} shopName="Page 237" />);
-    await user.click(screen.getByRole("button", { name: "Supprimer le brouillon" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Supprimer" }));
-    expect(await screen.findByText("Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.")).toBeInTheDocument();
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(push).not.toHaveBeenCalled();
-    expect(toastSuccess).not.toHaveBeenCalled();
-  });
 });
 
 describe("the price hint (story 04-06)", () => {

@@ -13,6 +13,7 @@ import { readFilter } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { getListingShop, getMyListings } from "@/lib/seller-listings-server";
 import { getStockSummary } from "@/lib/seller-stock-server";
+import { getDrafts } from "@/lib/seller-drafts-server";
 import { getMySuspension } from "@/lib/shops";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,11 +32,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyBooksPage({ searchParams }: { searchParams: Promise<{ filtre?: string | string[] }> }) {
   const api = await visitorApi();
   // The chips' stock counts (story 05-04) come with the list; without them the rows' own states count.
-  const [mine, summary, suspension] = await Promise.all([getMyListings(api), getStockSummary(api), getMySuspension(api)]);
+  const [mine, summary, drafts, suspension] = await Promise.all([getMyListings(api), getStockSummary(api), getDrafts(api), getMySuspension(api)]);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBooks} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   if (mine.kind === "forbidden") return null;
   const { filtre } = await searchParams;
+  // A suspended shop (story 10-03): its copies read-only, without its drafts (nothing may be published).
   if (suspension && mine.kind === "listings")
     return (
       <ClientMessages segment="myBooks">
@@ -43,7 +45,7 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
         <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} readOnly />
       </ClientMessages>
     );
-  const unapproved = mine.kind === "notApproved" || (mine.kind === "listings" && mine.items.length === 0 && (await getListingShop(api)).kind === "notApproved");
+  const unapproved = mine.kind === "notApproved" || (mine.kind === "listings" && mine.items.length === 0 && !drafts?.length && (await getListingShop(api)).kind === "notApproved");
   if (unapproved) {
     const t = await getTranslations("listingForm");
     return (
@@ -63,7 +65,7 @@ export default async function MyBooksPage({ searchParams }: { searchParams: Prom
       {/* « Corriger un stock » (story 05-01): the rows' − / + and the panel share one staged change; its history (05-03) reads again after each. */}
       <StockCorrectionProvider>
         <StockHistoryProvider listings={mine.items}>
-          <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} />
+          <MyBooks items={mine.items} filter={readFilter(filtre)} summary={summary} drafts={drafts ?? []} draftsFailed={drafts === null} />
         </StockHistoryProvider>
       </StockCorrectionProvider>
     </ClientMessages>

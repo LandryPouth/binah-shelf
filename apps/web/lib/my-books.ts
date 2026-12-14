@@ -1,7 +1,5 @@
-import type { BookCondition, MyListing, OtherTitle, StockSummary } from "@binah/openapi-client";
-import { tidyListingText } from "@binah/shared";
-import { type BookErrors, type BookValues, bookBody, bookOf, checkBook } from "./book-fields";
-import { type BookRefusal, type CopyErrors, type CopyValues, checkCopy, readPrice, readRefusal } from "./seller-listings";
+import type { BookCondition, MyListing, StockSummary } from "@binah/openapi-client";
+import { type BookRefusal, type CopyErrors, readRefusal } from "./seller-listings";
 import { fetchWithSession } from "./session-client";
 
 /**
@@ -50,52 +48,20 @@ export const keeps = (filter: BookFilter, copy: Filtered) => KEEPS[filter](copy)
 
 /**
  * The chips to show with their counts: all but « Retirés » always, it when it holds a copy (or is
- * the one chosen). « Stock bas », « Épuisés », « Réservés » count from the shop's `summary`; without
+ * the one chosen). « Brouillons » adds the studio's drafts of new copies (`newDrafts`, story 15-06). « Stock bas », « Épuisés », « Réservés » count from the shop's `summary`; without
  * it (its request failed), from the rows' own states, which the API sends with the same definitions.
  */
-export function chipsOf(items: Filtered[], chosen: BookFilter, summary: StockSummary | null = null): Array<{ filter: BookFilter; count: number }> {
+export function chipsOf(items: Filtered[], chosen: BookFilter, summary: StockSummary | null = null, newDrafts = 0): Array<{ filter: BookFilter; count: number }> {
   return BOOK_FILTERS.map((filter) => {
     const fromSummary = SUMMARY_COUNTS[filter];
-    return { filter, count: summary && fromSummary ? summary[fromSummary] : items.filter(KEEPS[filter]).length };
+    const count = summary && fromSummary ? summary[fromSummary] : items.filter(KEEPS[filter]).length;
+    // « Brouillons » (story 15-06): the old draft listings and the studio's drafts of new copies.
+    return { filter, count: filter === "brouillons" ? count + newDrafts : count };
   }).filter(({ filter, count }) => !SHOWN_WHEN_ANY.includes(filter) || count > 0 || filter === chosen);
 }
 
 /** The href of a chip: « Tout » is the page itself. */
 export const filterHref = (base: string, filter: BookFilter) => (filter === "tout" ? base : `${base}?filtre=${filter}`);
-
-/** What the edit view may do with a copy in each state. */
-export function actionsOf(copy: Pick<MyListing, "state" | "status" | "deletable">) {
-  const published = copy.state === "ONLINE" || copy.state === "SOLD_OUT";
-  return {
-    withdraw: published,
-    /** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
-    publish: copy.state === "DRAFT" ? ("publish" as const) : copy.state === "WITHDRAWN" ? ("republish" as const) : null,
-    /** « Supprimer le brouillon »: a draft never published. */
-    remove: copy.deletable ? ("remove" as const) : null,
-  };
-}
-
-/** « Le livre » of a copy, as the edit view opens it (story 04-07). */
-export const bookValuesOf = (copy: MyListing): BookValues =>
-  bookOf({
-    title: copy.book.title,
-    author: copy.book.author,
-    publisher: copy.edition.publisher,
-    publishedYear: copy.edition.publishedYear,
-    isbn: copy.edition.isbn,
-    language: copy.book.language,
-    rayon: copy.book.rayon,
-    pages: copy.edition.pages,
-  });
-
-/** The form's values from a copy. */
-export const valuesOf = (copy: MyListing): CopyValues => ({
-  condition: copy.condition,
-  description: copy.description ?? "",
-  price: String(copy.priceXaf),
-  quantity: copy.quantity,
-  sellerRef: copy.sellerRef ?? "",
-});
 
 export type EditFailure = "notApproved" | "gone" | "notDeletable" | "stockHistory" | "conflict" | "rateLimited" | "failed";
 export type EditOutcome =
@@ -136,51 +102,8 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
   }
 }
 
-/**
- * « Enregistrer »: the copy's fields as the form holds them, its photos in order. `book`: « Le
- * livre » when it changed (story 04-07), sent with the suggestion tapped as the hint (the copy's
- * edition when none was tapped); the API may move
- * the copy to another work or edition. Empty texts are cleared (`null`). No quantity (epic 05).
- * `useEditionCover`: whether it keeps its edition's cover (story 15-01).
- * A saved description left as it is is not sent (story 14-02): a text saved before the
- * contact-details guard is refused only when the seller edits it. `mainUploadId` (story 15-02): the
- * seller's « Photo principale » among `photoUploadIds`, null for no choice (the first is the main one).
- */
-export async function saveListing(
-  copy: Pick<MyListing, "id" | "edition"> & { description?: string | null },
-  book: { values: BookValues; fromEditionId: string | null } | null,
-  values: CopyValues,
-  photoUploadIds: string[],
-  send: typeof fetch = fetch,
-  mainUploadId: string | null = null,
-  useEditionCover = false,
-  /** Story 15-03: the copy's other title when it changed (null: removed); undefined: left as it is. */
-  otherTitle?: OtherTitle | null,
-): Promise<EditOutcome> {
-  const fields = checkCopy(values);
-  const bookErrors: BookErrors = book ? checkBook(book.values) : {};
-  if (Object.keys(fields).length || Object.keys(bookErrors).length) return { ok: false, fields, book: bookErrors };
-  const body = {
-    ...(book && { book: bookBody(book.values), fromEditionId: book.fromEditionId ?? copy.edition.id }),
-    condition: values.condition as BookCondition,
-    priceXaf: readPrice(values.price),
-    ...(!(copy.description && tidyListingText(values.description) === tidyListingText(copy.description)) && {
-      description: tidyListingText(values.description) || null,
-    }),
-    sellerRef: tidyListingText(values.sellerRef) || null,
-    photoUploadIds,
-    mainUploadId,
-    // Story 15-01: « Utiliser cette couverture », as the box stands (false when no cover was found).
-    useEditionCover,
-    ...(otherTitle !== undefined && { otherTitle }),
-  };
-  return call(copy.id, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, send);
-}
-
 /** « Retirer de la vente ». */
 export const withdrawListing = (id: string, send: typeof fetch = fetch) => call(`${id}/withdraw`, { method: "POST" }, send);
-/** « Publier sur ma vitrine » a draft, « Remettre en ligne » a withdrawn copy. */
-export const publishListing = (id: string, send: typeof fetch = fetch) => call(`${id}/publish`, { method: "POST" }, send);
 /** « Supprimer le brouillon ». */
 export const deleteListing = (id: string, send: typeof fetch = fetch) => call(id, { method: "DELETE" }, send);
 

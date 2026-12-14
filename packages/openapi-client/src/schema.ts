@@ -1552,6 +1552,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DraftsController_list"];
+        put?: never;
+        post: operations["DraftsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/listings/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DraftsController_openForListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DraftsController_one"];
+        put?: never;
+        post?: never;
+        delete: operations["DraftsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["DraftsController_save"];
+        trace?: never;
+    };
+    "/v1/seller/drafts/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DraftsController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/ping": {
         parameters: {
             query?: never;
@@ -4288,6 +4352,139 @@ export interface components {
             width: number;
             /** @example 2000 */
             height: number;
+        };
+        DraftBookDto: {
+            title?: string | null;
+            author?: string | null;
+            publisher?: string | null;
+            publishedYear?: number | null;
+            /** @description The year as typed when it is no number (« mille neuf cent… »): kept, named in `errors`, `publishedYear` null */
+            publishedYearText?: string | null;
+            isbn?: string | null;
+            language?: string | null;
+            rayon?: components["schemas"]["Rayon"] | null;
+            pages?: number | null;
+            /** @description The pages as typed when they are no number: kept, named in `errors`, `pages` null */
+            pagesText?: string | null;
+        };
+        DraftCopyDto: {
+            condition?: components["schemas"]["BookCondition"] | null;
+            /** @description Whole francs CFA; 100–500 000 to publish */
+            priceXaf?: number | null;
+            /** @description The price as typed when it is no number (« deux mille »): kept, named in `errors`, `priceXaf` null */
+            priceText?: string | null;
+            description?: string | null;
+            sellerRef?: string | null;
+            /** @description A new copy only (its opening stock, 1 when left out); a change keeps the stock panel’s */
+            quantity?: number | null;
+        };
+        DraftPhotoDto: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+        };
+        DraftOtherTitleDto: {
+            title?: string | null;
+            language?: string | null;
+        };
+        /**
+         * @description What « Publier » still needs, in the studio’s order; empty: ready
+         * @enum {string}
+         */
+        DraftMissingCode: "TITLE" | "AUTHOR" | "CONDITION" | "PRICE" | "PICTURES" | "CONTACT_IN_TEXT" | "INVALID_FIELDS";
+        DraftFieldErrorDto: {
+            /**
+             * @description As a 400 would name it: `book.title`, `priceXaf`, `description`, `otherTitle.title`…
+             * @example book.title
+             */
+            field: string;
+            /**
+             * @example [
+             *       "maxLength"
+             *     ]
+             */
+            rules: string[];
+            /**
+             * @example {
+             *       "max": 200
+             *     }
+             */
+            limits?: {
+                [key: string]: number;
+            };
+        };
+        DraftDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The copy this draft changes; null: a new copy
+             */
+            listingId: string | null;
+            /** @description The changed copy’s status: « Publier les modifications » for PUBLISHED, « Publier sur ma vitrine » otherwise */
+            listingStatus: components["schemas"]["ListingStatus"] | null;
+            revision: number;
+            book: components["schemas"]["DraftBookDto"];
+            /** Format: uuid */
+            fromEditionId: string | null;
+            copy: components["schemas"]["DraftCopyDto"];
+            /** @description In order; a photo no longer available is left out */
+            photos: components["schemas"]["DraftPhotoDto"][];
+            /** Format: uuid */
+            mainUploadId: string | null;
+            useEditionCover: boolean;
+            otherTitle: components["schemas"]["DraftOtherTitleDto"] | null;
+            /** @description What « Publier » still needs, in the studio’s order; empty: ready */
+            missing: components["schemas"]["DraftMissingCode"][];
+            /** @description Fields kept in the draft that break the create’s rules, each with its rules and limits */
+            errors: components["schemas"]["DraftFieldErrorDto"][];
+            createdAt: string;
+            updatedAt: string;
+        };
+        DraftChangedDetailsDto: {
+            draft: components["schemas"]["DraftDto"];
+        };
+        DraftIncompleteDetailsDto: {
+            missing: components["schemas"]["DraftMissingCode"][];
+        };
+        DraftSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            listingId: string | null;
+            /** @description As typed; null: « Sans titre » */
+            title: string | null;
+            /** @description The main photo, else the first */
+            photoUrl: string | null;
+            missing: components["schemas"]["DraftMissingCode"][];
+            updatedAt: string;
+        };
+        DraftsDto: {
+            /** @description The shop’s open drafts, last saved first: new copies and changes alike */
+            items: components["schemas"]["DraftSummaryDto"][];
+        };
+        SaveDraftDto: {
+            /** @description The revision this save starts from; another than the current one is 409 DRAFT_CHANGED */
+            revision: number;
+            /** @description The book fields changed: each one sent replaces the draft’s (null clears it), the others stay */
+            book?: components["schemas"]["DraftBookDto"];
+            /**
+             * Format: uuid
+             * @description The suggestion tapped, a hint as in a create; null drops it
+             */
+            fromEditionId?: string | null;
+            /** @description The copy fields changed, as `book` */
+            copy?: components["schemas"]["DraftCopyDto"];
+            /** @description The photos in order, replacing the draft’s: ready uploads of the shop (recent, or held by this draft, or the copy’s own), on no other listing and in no other draft; else 400 PHOTO_NOT_AVAILABLE */
+            photoUploadIds?: string[];
+            /**
+             * Format: uuid
+             * @description One of the photos (else 400 MAIN_PHOTO_NOT_IN_PHOTOS); null: none chosen
+             */
+            mainUploadId?: string | null;
+            useEditionCover?: boolean;
+            /** @description Replaces the draft’s; null: none */
+            otherTitle?: components["schemas"]["DraftOtherTitleDto"] | null;
         };
         ApplicantDto: {
             /** @example Aïcha Bello */
@@ -10050,6 +10247,412 @@ export interface operations {
             };
             /** @description EDITION_NOT_FOUND: unknown, or an edition without ISBN */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « À compléter »: the shop's open drafts, last saved first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Ajouter un livre »: an empty draft of a new copy, private to the shop */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: counted with the listing creations (`perUserListing`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_openForListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Modifier »: the copy's open draft, else a new one filled with the copy; the copy is untouched until « Publier » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description LISTING_NOT_FOUND: unknown, or another shop's copy */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_LIMIT: the shop already holds 100 open drafts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: counted with the listing creations (`perUserListing`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Abandonner les modifications » (the copy is untouched) or « Supprimer le brouillon »: gone, the photos it alone held destroyed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDraftDto"];
+            };
+        };
+        responses: {
+            /** @description Saved, half filled allowed: the next revision, `missing` and the fields' `errors` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a field of another type or past what a draft stores (an unknown field too). PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready, old, on a listing or in another draft. MAIN_PHOTO_NOT_IN_PHOTOS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop (one whose approval was taken away still saves its drafts) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_CHANGED: saved meanwhile from elsewhere; `details.draft` is the draft as it now is (DraftChangedDetailsDto) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 120 saves a minute from one account (`perUserDraftSave`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DraftsController_publish: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The page's language (fr or en): the description's, when the account has none (story 12-04) */
+                "accept-language"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published: a new copy created, or the copy changed (and published when it was a draft or withdrawn); the draft is gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyListingDto"];
+                };
+            };
+            /** @description The create or update refusals (ISBN_INVALID, PHOTO_NOT_AVAILABLE, ALIAS_SAME_AS_TITLE…) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_NOT_FOUND: unknown, or another shop's draft (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DRAFT_INCOMPLETE: `details.missing` lists what is still missing (DraftIncompleteDetailsDto), nothing written. LISTING_RESERVED: a change of edition while the copy is held in a checkout. ISBN_OTHER_BOOK, BOOK_SHARED, REFERENCE_DECIDED: as a create or an update */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

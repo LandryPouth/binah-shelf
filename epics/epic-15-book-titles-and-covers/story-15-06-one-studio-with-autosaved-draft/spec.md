@@ -83,21 +83,21 @@ After this story, « Ajouter un livre » opens a draft that already exists on th
 
 ## Acceptance Criteria
 
-- [ ] 1. Given an approved seller, when they open « Ajouter un livre », then a draft is created and the page is `/seller/studio/{id}`; given they type a title and close the page, when they open « Mes livres » on another browser session, then « À compléter » lists the draft with that title and « Manque : auteur, état, prix, photos ».
-- [ ] 2. Given a draft, when the seller types in a field, then one save leaves 800 ms after the last keystroke (not one per keystroke) and the indicator goes « Enregistrement… » then « Enregistré »; given the network fails, then « Échec de l'enregistrement — Réessayer », and « Réessayer » sends the changes.
-- [ ] 3. Given a draft saved with no title, no price and no photo, then the save is accepted (200) and its missing list is `TITLE, AUTHOR, CONDITION, PRICE, PICTURES`; given a 300-character title, then the field keeps it with its length error, and the draft is still saved.
-- [ ] 4. Given a phone number typed in the description, then the draft keeps it, the field shows the 14-02 sentence, the missing list has `CONTACT_IN_TEXT`, and publishing answers 409 `DRAFT_INCOMPLETE`.
-- [ ] 5. Given a draft with 0 pictures, or a kept cover and 6 photos, then `PICTURES` is missing and « Publier » is disabled; given the kept cover alone, or 1 to 6 pictures in all, then it is not (15-01's rule).
-- [ ] 6. Given a complete new-copy draft, when the seller publishes, then the copy is created published with today's create rules, the draft row is gone, and readers find it.
-- [ ] 7. Given a published copy, when the seller opens « Modifier », changes the price and leaves, then readers still see the old price and the row says « Modifications non publiées »; when they come back and press « Publier les modifications », then readers see the new price; given « Abandonner les modifications », then the copy is unchanged and the draft is gone.
-- [ ] 8. Given a published copy with a reservation, when the change moves it to another edition, then 409 `LISTING_RESERVED`; a price change is published and the order already placed keeps its price.
-- [ ] 9. Given two tabs on one draft, when the second saves from an old revision, then 409 `DRAFT_CHANGED`, the studio shows the current draft and the sentence about the other device.
-- [ ] 10. Given another shop's draft id, then every draft route answers 404; signed out, 401; a reader, 403.
-- [ ] 11. Given 120 saves in a minute, then the 121st is 429; given 100 open drafts, then creating one more is 409 `DRAFT_LIMIT` with its sentence in the seller's language.
-- [ ] 12. Given an upload held only by a draft, when the daily photo cleanup runs, then it is kept; when the draft is deleted, then it is destroyed.
-- [ ] 13. Given an old `DRAFT` listing, when the seller opens it, then the studio shows it filled; publishing it publishes the listing and keeps its id.
-- [ ] 14. `ListingForm` and `ListingEditor` no longer exist; `/seller/books/new` and `/seller/books/[id]` lead to the studio; no native element (shadcn only, `select`, `title` and scrollbars included) and no hard-coded text (12-07's checks pass).
-- [ ] 15. Browser check at 390 px and 1440 px: create a draft, type, leave, come back from « À compléter »; modify a published copy and publish the change; the indicator's four states; the missing list with links to fields.
+- [x] 1. Given an approved seller, when they open « Ajouter un livre », then a draft is created and the page is `/seller/studio/{id}`; given they type a title and close the page, when they open « Mes livres » on another browser session, then « À compléter » lists the draft with that title and « Manque : auteur, état, prix, photos ».
+- [x] 2. Given a draft, when the seller types in a field, then one save leaves 800 ms after the last keystroke (not one per keystroke) and the indicator goes « Enregistrement… » then « Enregistré »; given the network fails, then « Échec de l'enregistrement — Réessayer », and « Réessayer » sends the changes.
+- [x] 3. Given a draft saved with no title, no price and no photo, then the save is accepted (200) and its missing list is `TITLE, AUTHOR, CONDITION, PRICE, PICTURES`; given a 300-character title, then the field keeps it with its length error, and the draft is still saved.
+- [x] 4. Given a phone number typed in the description, then the draft keeps it, the field shows the 14-02 sentence, the missing list has `CONTACT_IN_TEXT`, and publishing answers 409 `DRAFT_INCOMPLETE`.
+- [x] 5. Given a draft with 0 pictures, or a kept cover and 6 photos, then `PICTURES` is missing and « Publier » is disabled; given the kept cover alone, or 1 to 6 pictures in all, then it is not (15-01's rule).
+- [x] 6. Given a complete new-copy draft, when the seller publishes, then the copy is created published with today's create rules, the draft row is gone, and readers find it.
+- [x] 7. Given a published copy, when the seller opens « Modifier », changes the price and leaves, then readers still see the old price and the row says « Modifications non publiées »; when they come back and press « Publier les modifications », then readers see the new price; given « Abandonner les modifications », then the copy is unchanged and the draft is gone.
+- [x] 8. Given a published copy with a reservation, when the change moves it to another edition, then 409 `LISTING_RESERVED`; a price change is published and the order already placed keeps its price.
+- [x] 9. Given two tabs on one draft, when the second saves from an old revision, then 409 `DRAFT_CHANGED`, the studio shows the current draft and the sentence about the other device.
+- [x] 10. Given another shop's draft id, then every draft route answers 404; signed out, 401; a reader, 403.
+- [x] 11. Given 120 saves in a minute, then the 121st is 429; given 100 open drafts, then creating one more is 409 `DRAFT_LIMIT` with its sentence in the seller's language.
+- [x] 12. Given an upload held only by a draft, when the daily photo cleanup runs, then it is kept; when the draft is deleted, then it is destroyed.
+- [x] 13. Given an old `DRAFT` listing, when the seller opens it, then the studio shows it filled; publishing it publishes the listing and keeps its id.
+- [x] 14. `ListingForm` and `ListingEditor` no longer exist; `/seller/books/new` and `/seller/books/[id]` lead to the studio; no native element (shadcn only, `select`, `title` and scrollbars included) and no hard-coded text (12-07's checks pass).
+- [x] 15. Browser check at 390 px and 1440 px: create a draft, type, leave, come back from « À compléter »; modify a published copy and publish the change; the indicator's four states; the missing list with links to fields.
 
 ## Edge Cases
 

@@ -1,0 +1,600 @@
+import type { ListingDraft } from "@binah/openapi-client";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import { ListingStudio } from "@/components/seller/studio/listing-studio";
+import { draftErrors, saveBodyOf, targetOf, valuesOfDraft } from "@/lib/listing-drafts";
+import { renderWithIntl } from "./intl";
+import { answered, loader, wrapped } from "./top-loader-mock";
+
+/** Story 15-06: the one studio of « Ajouter un livre » and « Modifier », saved as typed. */
+
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }), usePathname: () => "/seller/studio/d" }));
+const toastSuccess = vi.fn();
+const toastInfo = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), info: (...args: unknown[]) => toastInfo(...args), error: vi.fn() } }));
+// Section 03 is story 04-03's (listing-photos.test.tsx): here a ready photo is one tap.
+// Like the real one, it reports the photos it starts from once mounted.
+vi.mock("@/components/seller/listing-photos", async () => {
+  const { useEffect } = await import("react");
+  type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null };
+  return {
+    ListingPhotos: ({ initial, onChange }: { initial: Array<{ id: string }>; onChange: (state: PhotosState) => void }) => {
+      useEffect(() => onChange({ ids: initial.map((photo) => photo.id), busy: false, failed: false, main: null, mainUploadId: null }), []); // eslint-disable-line react-hooks/exhaustive-deps
+      return (
+        <button type="button" onClick={() => onChange({ ids: [PHOTO], busy: false, failed: false, main: null, mainUploadId: null })}>
+          Photo prête
+        </button>
+      );
+    },
+  };
+});
+
+const PHOTO = "33333333-3333-4333-8333-333333333333";
+const VILLE = {
+  id: "11111111-1111-4111-8111-111111111111",
+  workId: "44444444-4444-4444-8444-444444444444",
+  title: "Ville cruelle",
+  author: "Eza Boto",
+  publisher: "Présence Africaine",
+  format: "POCHE",
+  publishedYear: 1954,
+  isbn: "9782708701236",
+  language: "fr",
+  rayon: "ROMANS",
+  pages: 220,
+  status: "APPROVED",
+} as const;
+
+const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
+  id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  listingId: null,
+  listingStatus: null,
+  revision: 1,
+  book: {},
+  fromEditionId: null,
+  copy: {},
+  photos: [],
+  mainUploadId: null,
+  useEditionCover: true,
+  otherTitle: null,
+  missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES"],
+  errors: [],
+  createdAt: "2026-12-13T10:00:00.000Z",
+  updatedAt: "2026-12-13T10:00:00.000Z",
+  ...over,
+});
+
+/** A fake API: saves merge into `server`, which computes its missing list as the API does (simplified). */
+let server: ListingDraft;
+let sent: Array<{ url: string; method: string; body?: Record<string, unknown>; keepalive?: boolean }> = [];
+let answer: (url: string, method: string, body?: Record<string, unknown>) => Response | null | Promise<Response | null> = () => null;
+function missingOf(draft: ListingDraft): ListingDraft["missing"] {
+  const codes: ListingDraft["missing"] = [];
+  if (!draft.book.title) codes.push("TITLE");
+  if (!draft.book.author) codes.push("AUTHOR");
+  if (!draft.copy.condition) codes.push("CONDITION");
+  if (!draft.copy.priceXaf) codes.push("PRICE");
+  if (!draft.photos.length) codes.push("PICTURES");
+  return codes;
+}
+function api() {
+  sent = [];
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input as string;
+    const method = init?.method ?? "GET";
+    const body = init?.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : undefined;
+    sent.push({ url, method, body, keepalive: init?.keepalive });
+    const custom = await answer(url, method, body);
+    if (custom) return custom;
+    if (url.startsWith("/api/v1/seller/editions?")) return Response.json({ items: [VILLE] });
+    if (url.startsWith("/api/v1/seller/drafts/") && method === "PATCH" && body) {
+      if (body.revision !== server.revision) return Response.json({ error: { code: "DRAFT_CHANGED", details: { draft: server } } }, { status: 409 });
+      const next: ListingDraft = {
+        ...server,
+        revision: server.revision + 1,
+        book: { ...server.book, ...(body.book as object) },
+        copy: { ...server.copy, ...(body.copy as object) },
+        ...("fromEditionId" in body && { fromEditionId: body.fromEditionId as string | null }),
+        ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/x/image/upload/v1/${id}.jpg` })) }),
+      };
+      server = { ...next, missing: missingOf(next) };
+      return Response.json(server);
+    }
+    if (url.endsWith("/publish")) return answered(Response.json({ id: "l1", book: { title: server.book.title } }));
+    if (method === "DELETE") return new Response(null, { status: 204 });
+    return Response.json({ range: null }, { status: url.includes("price-range") ? 200 : 404 });
+  });
+}
+const saves = () => sent.filter((call) => call.method === "PATCH");
+
+beforeEach(() => {
+  push.mockReset();
+  refresh.mockReset();
+  toastSuccess.mockReset();
+  toastInfo.mockReset();
+  answer = () => null;
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+});
+afterEach(() => vi.restoreAllMocks());
+
+const title = () => screen.getByRole("combobox", { name: "Titre" });
+const step = (name: string) => within(screen.getByRole("navigation", { name: "Étapes" })).getByRole("button", { name: new RegExp(name) });
+
+function studio(draft: ListingDraft) {
+  server = draft;
+  api();
+  return renderWithIntl(<ListingStudio draft={draft} shopName="Page 237" />);
+}
+
+
+/** A draft ready to publish (the missing list empty), for the publish refusals. */
+const readyDraft = (over: Partial<ListingDraft> = {}) =>
+  draftOf({
+    book: { title: "Ville cruelle", author: "Eza Boto", language: "fr" },
+    copy: { condition: "GOOD", priceXaf: 2500 },
+    photos: [{ id: PHOTO, url: `https://res.cloudinary.com/x/image/upload/v1/${PHOTO}.jpg` }],
+    missing: [],
+    ...over,
+  });
+
+/** Review round 1 (P2): the form's and the editor's regression tests, ported to the studio that replaced them. */
+describe("the studio keeps the old forms' rules (story 15-06, review P2)", () => {
+  it("the suggestions are a listbox: arrows, Enter, Escape (listing-form)", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions?") ? Response.json({ items: [VILLE, { ...VILLE, id: "11111111-1111-4111-8111-111111111112", publishedYear: 1960 }] }) : null);
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    const second = within(list).getAllByRole("option")[1]!;
+    expect(second).toHaveAttribute("aria-selected", "true");
+    expect(title()).toHaveAttribute("aria-activedescendant", second.id);
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("Année")).toHaveValue("1960");
+    await user.type(title(), "s");
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("« Effacer » empties the book's step (listing-form)", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox", { name: "Livres que Binah connaît déjà" });
+    await user.click(within(list).getAllByRole("option")[0]!);
+    await user.click(screen.getByRole("button", { name: "Effacer" }));
+    expect(title()).toHaveValue("");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("");
+    expect(screen.getByLabelText("ISBN")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Effacer" })).not.toBeInTheDocument();
+  });
+
+  it("an ISBN of another book: said with that book, and « C'est ce livre » fills the fields (listing-form)", async () => {
+    const other = { ...VILLE, id: "55555555-5555-4555-8555-555555555555", title: "Le Pauvre Christ de Bomba", author: "Mongo Beti", isbn: "9782000000013", publishedYear: 1956 };
+    const user = userEvent.setup();
+    studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: "9782000000013" } }));
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "ISBN_OTHER_BOOK", message: "x", details: { edition: other } } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    const notice = await screen.findByText("Cet ISBN est celui de « Le Pauvre Christ de Bomba » de Mongo Beti.");
+    expect(notice.closest("[role=alert]")).toHaveTextContent("C'est bien ce livre ? Tout se remplit. Sinon, corrigez ou effacez l'ISBN.");
+    expect(screen.getByLabelText("ISBN")).toHaveAttribute("aria-invalid", "true");
+    expect(toastSuccess).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "C'est ce livre" }));
+    expect(title()).toHaveValue("Le Pauvre Christ de Bomba");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Mongo Beti");
+    expect(screen.queryByText(/Cet ISBN est celui de/)).not.toBeInTheDocument();
+  });
+
+  it("the price hint describes the price input (my-books, review P3-8)", async () => {
+    const user = userEvent.setup();
+    // The hint asks as soon as the studio opens (its step is only hidden).
+    answer = (url) => (url.includes("/price-range") ? Response.json({ range: { minXaf: 2000, maxXaf: 3500 } }) : null);
+    studio(readyDraft({ fromEditionId: VILLE.id }));
+    await user.click(step("L'exemplaire"));
+    const hint = await screen.findByText(/Autres « bon état » : 2\s000 – 3\s500 F/);
+    expect(hint.id).not.toBe("");
+    await waitFor(() => expect(screen.getByLabelText(/^Prix/).getAttribute("aria-describedby")?.split(" ")).toContain(hint.id));
+  });
+
+  it("a language another shop's book keeps is said under its field, nothing published (my-books, review P2-3)", async () => {
+    const user = userEvent.setup();
+    studio(readyDraft());
+    answer = (url) =>
+      url.endsWith("/publish")
+        ? Response.json({ error: { code: "BOOK_SHARED", message: "", requestId: "r", details: [{ field: "book.language", rules: ["shared"] }] } }, { status: 409 })
+        : null;
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("D'autres boutiques vendent ce livre : il garde celui de sa fiche.")).toBeInTheDocument();
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("the one studio (story 15-06)", () => {
+  it("four steps, the same for a new copy and a change; one shown at a time, each reachable at any time", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    expect(screen.getByRole("heading", { level: 1, name: "Ajouter un livre" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mes livres" })).toHaveAttribute("href", "/seller/books");
+    const steps = within(screen.getByRole("navigation", { name: "Étapes" })).getAllByRole("button");
+    expect(steps.map((s) => s.textContent)).toEqual(["01Le livre", "02L'exemplaire", "03Photos", "04Vérifier et publier"]);
+    expect(steps[0]).toHaveAttribute("aria-current", "step");
+    // One step shown; the wide preview aside keeps its own heading.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["01Le livre", "Ce que verront les lecteurs"]);
+    // The phone's step bar and buttons.
+    expect(screen.getByText("Étape 1 sur 4")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Précédent" })).toBeNull();
+    // Straight to the last step: nothing is locked by order.
+    await user.click(step("Vérifier"));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("04Vérifier et publier");
+    await user.click(screen.getByRole("button", { name: "Précédent" }));
+    expect(screen.getByText("Étape 3 sur 4")).toBeInTheDocument();
+    // No « Garder en brouillon » any more: the draft is already saved.
+    expect(document.body).not.toHaveTextContent("Garder en brouillon");
+  });
+
+  it("criterion 2: one save 800 ms after the last keystroke, the indicator « Enregistrement… » then « Enregistré »", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    expect(screen.getByText("Enregistré")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Auteur"), "Eza Boto");
+    expect(saves()).toHaveLength(0);
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 5000 });
+    expect(saves()[0]).toMatchObject({ url: `/api/v1/seller/drafts/${server.id}`, body: { revision: 1, book: { author: "Eza Boto" } } });
+    await waitFor(() => expect(screen.getByText(/^Enregistré /)).toBeInTheDocument());
+    expect(server.revision).toBe(2);
+  });
+
+  it("criterion 2: a failed save says « Échec de l'enregistrement — Réessayer », and « Réessayer » sends the changes", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let fail = true;
+    answer = (_url, method) => (method === "PATCH" && fail ? Response.json({ error: { code: "INTERNAL" } }, { status: 500 }) : null);
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    expect(await screen.findByText("Échec de l'enregistrement", {}, { timeout: 5000 })).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(server.book).toEqual({ author: "Eza" }));
+    expect(screen.queryByText("Échec de l'enregistrement")).toBeNull();
+  });
+
+  it("offline: « Hors ligne : vos changements seront envoyés », sent when the connection returns", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let offline = true;
+    answer = (_url, method) => {
+      if (method === "PATCH" && offline) throw new TypeError("Failed to fetch");
+      return null;
+    };
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    expect(await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 })).toBeInTheDocument();
+    offline = false;
+    await act(async () => window.dispatchEvent(new Event("online")));
+    await waitFor(() => expect(server.book).toEqual({ author: "Eza" }));
+  });
+
+  it("a step change saves at once; a suggestion tapped is saved with its edition as the hint", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.type(title(), "Ville cr");
+    const list = await screen.findByRole("listbox", { name: "Livres que Binah connaît déjà" });
+    await user.click(within(list).getAllByRole("option")[0]!);
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
+    await user.click(screen.getByRole("button", { name: "Suivant" }));
+    await waitFor(() => expect(server.fromEditionId).toBe(VILLE.id));
+    expect(server.book).toMatchObject({ title: "Ville cruelle", author: "Eza Boto", publisher: "Présence Africaine", publishedYear: 1954, isbn: "9782708701236", pages: 220 });
+    // A title edited after the tap is another book: the hint is dropped.
+    await user.click(step("Le livre"));
+    await user.type(title(), " (poche)");
+    await user.click(step("L'exemplaire"));
+    await waitFor(() => expect(server.fromEditionId).toBeNull());
+    expect(server.book.title).toBe("Ville cruelle (poche)");
+  });
+
+  it("criterion 5: the missing list links to its fields; « Publier » waits until it is empty, then publishes and leaves", async () => {
+    loader.start.mockClear();
+    loader.done.mockClear();
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Vérifier"));
+    const publish = screen.getByRole("button", { name: "Publier sur ma vitrine" });
+    expect(publish).toBeDisabled();
+    const lines = within(screen.getByRole("list", { name: "Ce qu'il manque pour publier" })).getAllByRole("button");
+    expect(lines.map((l) => l.textContent)).toEqual(["Le titre du livre", "L'auteur", "L'état de l'exemplaire", "Le prix", "Entre 1 et 6 photos (la couverture gardée compte pour une)"]);
+    await user.click(lines[3]!);
+    await waitFor(() => expect(screen.getByLabelText(/^Prix/)).toHaveFocus());
+    expect(screen.getByText("Étape 2 sur 4")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Prix/), "2 500");
+    await user.click(screen.getByRole("radio", { name: "Bon état" }));
+    await user.click(step("Le livre"));
+    await user.type(title(), "Les Impatientes");
+    await user.type(screen.getByLabelText("Auteur"), "Djaïli Amadou Amal");
+    await user.click(step("Photos"));
+    await user.click(screen.getByRole("button", { name: "Photo prête" }));
+    await user.click(step("Vérifier"));
+    await waitFor(() => expect(screen.getByText("Tout est prêt : vous pouvez publier.")).toBeInTheDocument(), { timeout: 5000 });
+    expect(server.copy).toMatchObject({ condition: "GOOD", priceXaf: 2500 });
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
+    expect(sent.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([`/api/v1/seller/drafts/${server.id}/publish`]);
+    expect(toastSuccess).toHaveBeenCalledWith("« Les Impatientes » est en vente sur votre vitrine.");
+    // « Publier »: the top bar runs around the publish request (story 16-02), never around the autosave.
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const post = fetchMock.mock.calls.findIndex(([url]) => (url as string).endsWith("/publish"));
+    expect(wrapped({ mock: { invocationCallOrder: [fetchMock.mock.invocationCallOrder[post]!] } })).toBe(true);
+    // The preview shows what readers will see, at 10 %.
+  });
+
+  it("criterion 4: the API's errors stay under their fields; a contact detail says the 14-02 sentence", async () => {
+    const user = userEvent.setup();
+    studio(
+      draftOf({
+        copy: { description: "appelez le 6 99 12 34 56" },
+        errors: [{ field: "description", rules: ["TEXT_CONTAINS_PHONE"] }],
+        missing: ["TITLE", "AUTHOR", "CONDITION", "PRICE", "PICTURES", "CONTACT_IN_TEXT"],
+      }),
+    );
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Un texte contient un numéro, un lien ou une adresse : retirez-le" }));
+    await waitFor(() => expect(screen.getByLabelText("Votre description (facultatif)")).toHaveFocus());
+    expect(screen.getAllByText("Retirez le numéro de téléphone : les lecteurs commandent sur Binah.").length).toBeGreaterThan(0);
+  });
+
+  it("criterion 9: another device's save: the current draft is shown, the seller's unsent change kept and sent on it, the sentence said", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    // Another tab saved meanwhile.
+    server = { ...server, revision: 4, book: { title: "Ailleurs" }, missing: ["AUTHOR", "CONDITION", "PRICE", "PICTURES"] };
+    await user.type(screen.getByLabelText("Auteur"), "Eza Boto");
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith("Ce brouillon a été modifié ailleurs : la dernière version est affichée."), { timeout: 5000 });
+    expect(title()).toHaveValue("Ailleurs");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza Boto");
+    await waitFor(() => expect(server).toMatchObject({ revision: 5, book: { title: "Ailleurs", author: "Eza Boto" } }));
+  });
+
+  it("review round 3 P2-1: a save lost offline, then another device's save of that revision: its fields are shown, the seller's change sent on it", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let offline = true;
+    answer = (_url, method) => {
+      if (method === "PATCH" && offline) throw new TypeError("Failed to fetch");
+      return null;
+    };
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    expect(await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 })).toBeInTheDocument();
+    // Meanwhile, another device saved: the revision the lost save would have made.
+    server = { ...server, revision: server.revision + 1, book: { title: "Ailleurs" }, missing: ["AUTHOR", "CONDITION", "PRICE", "PICTURES"] };
+    offline = false;
+    await act(async () => window.dispatchEvent(new Event("online")));
+    await waitFor(() => expect(title()).toHaveValue("Ailleurs"), { timeout: 5000 });
+    expect(screen.getByLabelText("Auteur")).toHaveValue("Eza");
+    await waitFor(() => expect(server.book).toEqual({ title: "Ailleurs", author: "Eza" }));
+  });
+
+  it("review round 2 P3: another device's save while a photo change waits: the seller's photos are kept and sent, not the other's", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    // The other device chose another photo.
+    const theirs = "44444444-4444-4444-8444-444444444441";
+    server = { ...server, revision: 4, book: { title: "Ailleurs" }, photos: [{ id: theirs, url: `https://res.cloudinary.com/x/image/upload/v1/${theirs}.jpg` }], missing: ["AUTHOR", "CONDITION", "PRICE"] };
+    // The seller's photo, sent again on the other device's revision, takes a moment to answer.
+    answer = (_url, method, body) => (method === "PATCH" && body?.revision === 4 ? new Promise((resolve) => setTimeout(() => resolve(null), 300)) : null);
+    await user.click(screen.getByRole("button", { name: "Photo prête" }));
+    await waitFor(() => expect(toastInfo).toHaveBeenCalled(), { timeout: 5000 });
+    await waitFor(() => expect(server.revision).toBe(5), { timeout: 5000 });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 1000)));
+    expect(server.photos.map((photo) => photo.id)).toEqual([PHOTO]);
+    await user.click(step("Le livre"));
+    expect(title()).toHaveValue("Ailleurs");
+  });
+
+  it("review round 2 P1: a link inside the app before the save leaves: the change is sent at once, with keepalive", async () => {
+    const user = userEvent.setup();
+    const { unmount } = studio(draftOf());
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    unmount();
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]).toMatchObject({ body: { book: { author: "Eza" }, revision: 1 }, keepalive: true });
+  });
+
+  it("review round 2 P1: offline, a link inside the app asks first; « Rester » keeps the studio, « Quitter quand même » leaves", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    answer = (_url, method) => {
+      if (method === "PATCH") throw new TypeError("Failed to fetch");
+      return null;
+    };
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await screen.findByText("Hors ligne : vos changements seront envoyés", {}, { timeout: 5000 });
+    const books = screen.getByRole("link", { name: "Mes livres" });
+    await user.click(books);
+    const ask = await screen.findByRole("alertdialog", { name: "Vos derniers changements ne sont pas enregistrés" });
+    await user.click(within(ask).getByRole("button", { name: "Rester" }));
+    expect(push).not.toHaveBeenCalled();
+    await user.click(books);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitter quand même" }));
+    expect(push).toHaveBeenCalledWith(new URL(books.getAttribute("href")!, window.location.href).pathname);
+  });
+
+  it("review round 3 P3: a change still waiting its delay says « Enregistrement… », and offline a link asks before it leaves", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    await act(async () => window.dispatchEvent(new Event("offline")));
+    await user.type(screen.getByLabelText("Auteur"), "E");
+    // Within the 800 ms: never « Enregistré » while the change waits.
+    expect(document.querySelector("[data-slot=save-indicator]")).toHaveAttribute("data-state", "saving");
+    expect(saves()).toHaveLength(0);
+    await user.click(screen.getByRole("link", { name: "Mes livres" }));
+    expect(await screen.findByRole("alertdialog", { name: "Vos derniers changements ne sont pas enregistrés" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
+
+  it("review round 3 P3: the price takes 32 characters at most; « il y a N s » is not re-read to screen readers", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    expect(screen.getByLabelText(/^Prix/)).toHaveAttribute("maxLength", "32");
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await waitFor(() => expect(document.querySelector("[data-slot=save-indicator]")).toHaveAttribute("data-state", "saved"), { timeout: 5000 });
+    const indicator = document.querySelector("[data-slot=save-indicator]")!;
+    expect(indicator.querySelector(".sr-only")).toHaveTextContent("Enregistré");
+    expect(indicator.querySelector("[aria-hidden=true]:not([class*=rounded-full])")).toHaveTextContent(/^Enregistré /);
+  });
+
+  it("criterion 7: a change of a published copy: « Publier les modifications », « Abandonner les modifications » asks first; the quantity is only read", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500, quantity: 3 }, photos: [{ id: PHOTO, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }], missing: [] }));
+    expect(screen.getByRole("heading", { level: 1, name: "Modifier le livre" })).toBeInTheDocument();
+    await user.click(step("L'exemplaire"));
+    expect(screen.queryByRole("button", { name: "Un de plus" })).toBeNull();
+    await user.click(step("Vérifier"));
+    expect(screen.getByRole("button", { name: "Publier les modifications" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Retirer de la vente" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Abandonner les modifications" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("« Ville cruelle » reste tel qu'il est sur votre vitrine.");
+    await user.click(within(dialog).getByRole("button", { name: "Abandonner" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/seller/books"));
+    expect(sent.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual([`/api/v1/seller/drafts/${server.id}`]);
+  });
+
+  it("« Retirer de la vente » asks first, then withdraws the copy; the studio stays open on it, now to put back", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Livre ONLINE", author: "Mongo Beti" }, copy: { condition: "GOOD", priceXaf: 2500 }, missing: [] }));
+    answer = (url, method) => (url.endsWith("/withdraw") && method === "POST" ? Response.json({ id: "l1", state: "WITHDRAWN", book: { title: "Livre ONLINE" } }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Retirer de la vente" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Retirer « Livre ONLINE » de la vente ?");
+    expect(sent.filter((c) => c.url.endsWith("/withdraw"))).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Retirer" }));
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("« Livre ONLINE » est retiré de la vente."));
+    expect(sent.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/v1/seller/listings/l1/withdraw"]);
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Retirer de la vente" })).toBeNull();
+  });
+
+  it("a withdrawn copy: « Publier sur ma vitrine » puts it back; a publish refusal is said in the page's language", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "WITHDRAWN", book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500 }, missing: [] }));
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "LISTING_RESERVED" } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ce livre est réservé : vous pourrez changer d’édition après la réservation.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("an old draft listing whose stock was corrected is not deleted: the refusal is said (story 05-01)", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "DRAFT", book: { title: "Ville cruelle" } }));
+    answer = (url, method) => (method === "DELETE" && url.includes("/listings/") ? Response.json({ error: { code: "STOCK_HISTORY_KEPT" } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getAllByRole("button", { name: "Supprimer le brouillon" }).at(-1)!);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Supprimer" }));
+    expect(await screen.findByText("Le stock de ce livre a déjà été corrigé : son historique est gardé, ce livre ne peut plus être supprimé.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("integration with 10-03: a suspended shop's studio says it is suspended since when and why, never « doit être validée »", () => {
+    server = draftOf();
+    api();
+    renderWithIntl(<ListingStudio draft={draftOf()} shopName="Page 237" suspension={{ since: "2026-12-10T09:00:00.000Z", reason: "Livres piratés" }} />);
+    expect(screen.getByText(/Boutique suspendue depuis le .* : lecture seule/)).toBeInTheDocument();
+    expect(screen.getByText("Raison donnée par Binah Shelf : Livres piratés")).toBeInTheDocument();
+    expect(screen.queryByText(/doit être validée/)).toBeNull();
+  });
+
+  it("integration with 10-03: suspended while typing, the refused save stops and the studio reads the suspension, on /en too", async () => {
+    server = draftOf();
+    api();
+    answer = (url, method) =>
+      method === "PATCH"
+        ? Response.json({ error: { code: "SHOP_NOT_APPROVED", message: "Votre boutique est suspendue" } }, { status: 403 })
+        : url === "/api/v1/seller/store/suspension"
+          ? Response.json({ since: "2026-12-10T09:00:00.000Z", reason: "Pirated books" })
+          : null;
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <ListingStudio draft={server} shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    await user.type(screen.getByLabelText("Author"), "E");
+    expect(await screen.findByText(/Shop suspended since .*: read only/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText("Reason given by Binah Shelf: Pirated books")).toBeInTheDocument();
+    expect(screen.queryByText(/must be approved/)).toBeNull();
+    await user.type(screen.getByLabelText("Author"), "za");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(saves()).toHaveLength(1);
+  });
+
+  it("on /en, the studio and its indicator speak English", () => {
+    server = draftOf();
+    api();
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <ListingStudio draft={draftOf()} shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Add a book" })).toBeInTheDocument();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+  });
+
+  it("a publish refusal reads in the page's language with its limit: /en says the description's 500 (story 12-02, R2)", async () => {
+    server = draftOf({ book: { title: "Ville cruelle", author: "Eza Boto" }, copy: { condition: "GOOD", priceXaf: 2500, description: "x" }, photos: [{ id: PHOTO, url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" }], missing: [] });
+    api();
+    answer = (url) =>
+      url.endsWith("/publish")
+        ? Response.json({ error: { code: "VALIDATION_FAILED", message: "La requête est invalide.", details: [{ field: "description", rules: ["listingText"], limits: { min: 1, max: 500 } }] } }, { status: 400 })
+        : null;
+    const user = userEvent.setup();
+    render(
+      <NextIntlClientProvider locale="en" messages={english}>
+        <ListingStudio draft={server} shopName="Page 237" />
+      </NextIntlClientProvider>,
+    );
+    await user.click(within(screen.getByRole("navigation", { name: "Steps" })).getByRole("button", { name: /Review and publish/ }));
+    await user.click(screen.getByRole("button", { name: "Publish on my shopfront" }));
+    expect((await screen.findAllByText("Between 1 and 500 visible characters.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("La requête est invalide.")).toBeNull();
+  });
+});
+
+describe("the draft as the studio holds it", () => {
+  it("reads numbers back as typed digits, and saves only what changed", () => {
+    const values = valuesOfDraft(draftOf({ book: { title: "Ville cruelle", publishedYear: 1954 }, copy: { priceXaf: 2500, condition: "GOOD" } }));
+    expect(values.book).toMatchObject({ title: "Ville cruelle", year: "1954", author: "" });
+    expect(values.copy).toMatchObject({ price: "2500", condition: "GOOD", quantity: 1 });
+    expect(saveBodyOf({ book: { year: "19 54", title: "  " }, copy: { price: "2 500 F", sellerRef: "RAYON-B3" } }, "fr")).toEqual({
+      book: { publishedYear: 1954, publishedYearText: null, title: null },
+      copy: { priceXaf: 2500, priceText: null, sellerRef: "RAYON-B3" },
+    });
+    // Review round 2 P3: a number typed in letters is kept as typed (no number), and read back as typed; the API names its error.
+    expect(saveBodyOf({ book: { year: "mille neuf cent", pages: "200 p" }, copy: { price: "deux mille" } }, null)).toEqual({
+      book: { publishedYear: null, publishedYearText: "mille neuf cent", pages: null, pagesText: "200 p" },
+      copy: { priceXaf: null, priceText: "deux mille" },
+    });
+    const typed = valuesOfDraft(draftOf({ book: { publishedYear: null, publishedYearText: "mille neuf cent", pagesText: "200 p" }, copy: { priceXaf: null, priceText: "deux mille" } }));
+    expect(typed.book).toMatchObject({ year: "mille neuf cent", pages: "200 p" });
+    expect(typed.copy.price).toBe("deux mille");
+  });
+
+  it("the draft's errors are said under their fields, and each missing code leads to its field", () => {
+    const refusal = draftErrors({ errors: [{ field: "book.title", rules: ["maxLength"], limits: { max: 200 } }] });
+    expect(refusal.book).toEqual({ title: "titleMissing" });
+    expect(targetOf("INVALID_FIELDS", refusal)).toEqual({ step: "book", field: "book-title" });
+    expect(targetOf("PICTURES", refusal)).toEqual({ step: "photos", field: "photos-section" });
+    expect(targetOf("CONTACT_IN_TEXT", { fields: { description: "contact:phone" }, book: {} })).toEqual({ step: "copy", field: "copy-description" });
+  });
+});

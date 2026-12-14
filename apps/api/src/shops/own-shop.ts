@@ -69,6 +69,24 @@ export async function ownShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, o
 }
 
 /**
+ * The shop the account `ownerId` owns, whatever its status but suspended: for the writes a shop
+ * whose approval was taken away (a change asked) still makes on its own unpublished work, its
+ * studio drafts (story 15-06). A suspended shop writes nothing during its suspension (story
+ * 10-03): 403 `SHOP_NOT_APPROVED` with the suspension's words, as `ownApprovedShop` answers; no
+ * shop is 403 too. Locked `FOR SHARE` in the same transaction, so a suspension waits for the write
+ * it gates and the write never lands after it.
+ */
+export async function ownUnsuspendedShop(db: Pick<Prisma.TransactionClient, '$queryRaw'>, ownerId: string): Promise<OwnShop> {
+  const [shop] = await db.$queryRaw<Array<OwnShop & { status: string }>>(Prisma.sql`
+    SELECT s."id", s."slug", s."name", s."city", s."status"::text AS "status", s."status" = 'APPROVED' AS "approved"
+    FROM "Store" s WHERE s."ownerId" = ${ownerId}::uuid
+    FOR SHARE`);
+  if (!shop) throw shopNotApproved();
+  if (shop.status === 'SUSPENDED') throw shopSuspended();
+  return { id: shop.id, slug: shop.slug, name: shop.name, city: shop.city, approved: shop.approved };
+}
+
+/**
  * The approved or suspended shop the account `ownerId` owns, or 403 `SHOP_NOT_APPROVED`: for
  * reading what the shop already holds (its paid orders, story 10-03 review P2), which a suspension
  * leaves readable while it refuses every write (`ownApprovedShop`). A shop never approved
