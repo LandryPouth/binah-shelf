@@ -58,11 +58,13 @@ describe("the guichet's second factor (story 10-07)", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("5 wrong codes in 15 minutes: « Trop d’essais », the boxes disabled", async () => {
-    replies["/api/v1/me/second-factor/verify"] = [{ status: 429, body: { error: { code: "RATE_LIMITED", message: "…", details: { limit: "secondFactor" } } } }];
+  it("5 wrong codes in 15 minutes: « Trop d’essais », the boxes disabled; never « 15 minutes », as the third lock lasts 24 hours (review 2)", async () => {
+    replies["/api/v1/me/second-factor/verify"] = [{ status: 429, body: { error: { code: "RATE_LIMITED", message: "…", details: { limit: "secondFactor", retryAfterSeconds: 86_400 } } } }];
     renderWithIntl(<SecondFactorGate enrolled />);
     type("111111");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Trop d’essais. Réessayez dans 15 minutes.");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Trop d’essais : la vérification est bloquée pour un moment. Réessayez plus tard.");
+    expect(alert).not.toHaveTextContent("15 minutes");
     expect(codeField()).toBeDisabled();
   });
 

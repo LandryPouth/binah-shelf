@@ -134,16 +134,13 @@ export async function requireAdmin(section: string): Promise<AdminAccess> {
 }
 
 /**
- * Whether the site's 404 should try one silent renewal (story 10-07, review 1): the page asked is
- * the guichet (`/admin`, any language), nobody is signed in, and the session hint is there. The
- * guichet's layout answers 404 to anyone not signed in, so an admin whose 15-minute access cookie
- * expired lands on the 404 first; renewed, the page renders again and the gate lets them through.
- * Anyone else gets a refused renewal and the same 404, whose status never changed.
+ * Whether the site's 404 should try one silent renewal (story 10-07): nobody is signed in and the
+ * session hint is there. The guichet answers 404 to anyone not signed in, so an admin whose 15-minute
+ * access cookie expired lands on the 404 first; renewed, the page loads again and the gate lets them
+ * through. Every 404 does the same, whatever the page (review 2): `/admin`'s 404 is never told apart
+ * from an unknown page's. Anyone else gets a refused renewal and the same 404, whose status never changed.
  */
-export async function adminSessionRenewable(section = "/admin"): Promise<boolean> {
-  const path = safeNext((await headers()).get(PATH_HEADER));
-  const pathname = withoutLocale(path).split(/[?#]/)[0]!;
-  if (pathname !== section && !pathname.startsWith(`${section}/`)) return false;
+export async function adminSessionRenewable(): Promise<boolean> {
   if (!(await cookies()).has(SESSION_HINT_COOKIE)) return false;
   return (await currentUser()) === null;
 }

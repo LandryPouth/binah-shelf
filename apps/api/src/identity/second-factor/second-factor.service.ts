@@ -121,7 +121,11 @@ export class SecondFactorService {
   private async attempt<T>(user: SessionUser, method: 'totp' | 'recovery', check: (tx: Prisma.TransactionClient, now: Date) => Promise<T | null>): Promise<T> {
     const attempt = this.attempts.begin(user.id);
     if (!attempt)
-      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Trop de codes incorrects : réessayez dans 15 minutes.', { limit: 'secondFactor' });
+      // 15 minutes, or 24 hours for the third lock within a day: the real wait goes in the details.
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Trop de codes incorrects : réessayez plus tard.', {
+        limit: 'secondFactor',
+        retryAfterSeconds: Math.ceil(this.attempts.lockedFor(user.id) / 1000),
+      });
     let result: T | null;
     try {
       result = await this.prisma.$transaction((tx) => check(tx, new Date()));
@@ -134,7 +138,7 @@ export class SecondFactorService {
       await this.prisma.$transaction((tx) => this.record(tx, user.id, SECOND_FACTOR_AUDIT.failed, { method }));
       throw wrongCode();
     }
-    this.attempts.forgive(attempt);
+    this.attempts.succeed(attempt);
     return result;
   }
 

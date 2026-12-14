@@ -2883,7 +2883,7 @@
     },
     "errors": {
       "invalid": "Wrong code: check your phone’s clock.",
-      "rateLimited": "Too many attempts. Try again in 15 minutes.",
+      "rateLimited": "Too many attempts: verification is blocked for a while. Try again later.",
       "gone": "The page has changed: reload it.",
       "failed": "The service is not answering. Try again in a moment."
     }

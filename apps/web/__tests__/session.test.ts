@@ -174,23 +174,31 @@ describe("the guichet (requireAdmin, story 10-07)", () => {
     expect(GET).not.toHaveBeenCalled();
   });
 
-  it("the 404 page renews only on the guichet, signed out, with the hint (adminSessionRenewable)", async () => {
-    requestHeaders.set("x-binah-path", "/en/admin/ideas");
-    expect(await adminSessionRenewable()).toBe(false);
-    jar.set("signed_in", "1");
-    expect(await adminSessionRenewable()).toBe(true);
-    requestHeaders.set("x-binah-path", "/admin");
-    expect(await adminSessionRenewable()).toBe(true);
-    for (const elsewhere of ["/unknown", "/administration", "/fr/seller/admin", "/fr/admins"]) {
-      requestHeaders.set("x-binah-path", elsewhere);
+  it("every 404 renews the same way, signed out with the hint: /admin is never told apart from an unknown page (review 2)", async () => {
+    for (const path of ["/fr/admin", "/fr/nowhere", "/en/admin/ideas", "/administration", "/fr/seller/admin"]) {
+      requestHeaders.set("x-binah-path", path);
+      jar = new Map();
       expect(await adminSessionRenewable()).toBe(false);
+      jar.set("signed_in", "1");
+      expect(await adminSessionRenewable()).toBe(true);
     }
     expect(GET).not.toHaveBeenCalled();
-    // Signed in (a reader on /admin): the 404 is final, nothing to renew.
-    requestHeaders.set("x-binah-path", "/admin");
-    jar.set("access_token", "x");
-    GET.mockResolvedValueOnce(me("READER"));
-    expect(await adminSessionRenewable()).toBe(false);
+    // Signed in (a reader on /admin, or anywhere): the 404 is final, nothing to renew.
+    for (const path of ["/fr/admin", "/fr/nowhere"]) {
+      requestHeaders.set("x-binah-path", path);
+      jar.set("access_token", "x");
+      GET.mockResolvedValueOnce(me("READER"));
+      expect(await adminSessionRenewable()).toBe(false);
+    }
+  });
+
+  it("the access cookie still sent but expired: /me answers 401, so the 404 renews (review 2)", async () => {
+    requestHeaders.set("x-binah-path", "/fr/admin");
+    jar.set("signed_in", "1");
+    jar.set("access_token", "expired");
+    GET.mockResolvedValueOnce({ data: undefined, error: { error: { code: "UNAUTHENTICATED" } }, response: new Response(null, { status: 401 }) });
+    expect(await adminSessionRenewable()).toBe(true);
+    expect(GET).toHaveBeenCalledTimes(1);
   });
 
   it("a reader, a seller and an admin whose address is not confirmed are hidden; the second factor is not asked", async () => {

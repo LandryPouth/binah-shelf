@@ -43,15 +43,33 @@ export class SecondFactorAttempts {
     return { key, at: now };
   }
 
-  /** The attempt succeeded: it was not a failure. */
+  /**
+   * The attempt ended without a wrong code (another error: no factor, already enrolled, a lost
+   * session): it was not a failure, and a lock it set is taken back. Earlier locks stay (review 2:
+   * an error reachable on demand must never reset the count toward the 24-hour lock).
+   */
   forgive(attempt: SecondFactorAttempt, now = Date.now()): void {
     const account = this.current(attempt.key, now);
     const index = account.failures.lastIndexOf(attempt.at);
     if (index < 0) return;
     account.failures.splice(index, 1);
-    // The right code: the owner is back, so neither this attempt's lock nor the earlier ones count.
-    account.locks = [];
-    if (account.failures.length < this.limit) account.lockedUntil = 0;
+    if (account.failures.length < this.limit && account.lockedUntil > now) {
+      const lock = account.locks.lastIndexOf(attempt.at);
+      if (lock >= 0) account.locks.splice(lock, 1);
+      account.lockedUntil = 0;
+    }
+  }
+
+  /** The right code: not a failure, and the owner is back, so the earlier locks no longer count. */
+  succeed(attempt: SecondFactorAttempt, now = Date.now()): void {
+    this.forgive(attempt, now);
+    this.current(attempt.key, now).locks = [];
+  }
+
+  /** How long `key` stays locked from `now`, in ms (0 when it is not): the 429 says the real wait. */
+  lockedFor(key: string, now = Date.now()): number {
+    const account = this.accounts.get(key);
+    return account ? Math.max(0, account.lockedUntil - now) : 0;
   }
 
   clear(key: string): void {

@@ -2883,7 +2883,7 @@
     },
     "errors": {
       "invalid": "Code incorrect : vérifiez l’heure de votre téléphone.",
-      "rateLimited": "Trop d’essais. Réessayez dans 15 minutes.",
+      "rateLimited": "Trop d’essais : la vérification est bloquée pour un moment. Réessayez plus tard.",
       "gone": "La page a changé : rechargez-la.",
       "failed": "Le service ne répond pas. Réessayez dans un instant."
     }

@@ -457,6 +457,17 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Couverture retirée."));
     });
 
+    it("an admin without the second factor: « Ouvrez le guichet (/admin)… », the cover kept (story 10-07, review 2)", async () => {
+      getSessionUser.mockResolvedValue({ id: id(92), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockResolvedValue(Response.json({ error: { code: "SECOND_FACTOR_REQUIRED", message: "…" } }, { status: 403 }));
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
     it("an admin whose address is not confirmed: no removal", async () => {
       getSessionUser.mockResolvedValue({ id: id(91), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: false });
       await renderPage(covered);

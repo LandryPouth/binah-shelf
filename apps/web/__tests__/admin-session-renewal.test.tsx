@@ -6,6 +6,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const refreshSession = vi.fn<() => Promise<boolean>>();
 vi.mock("@/lib/session-client", () => ({ refreshSession: () => refreshSession() }));
 
+const reload = vi.fn();
+Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
+
 const { AdminSessionRenewal } = await import("@/components/auth/admin-session-renewal");
 
 /**
@@ -21,16 +24,18 @@ describe("AdminSessionRenewal (the 404 page of the guichet, story 10-07)", () =>
     router.replace.mockReset();
     router.push.mockReset();
     refreshSession.mockReset();
+    reload.mockReset();
     window.sessionStorage.clear();
     clock = 1_000_000;
   });
 
-  it("renewed: the page is rendered again (the gate then lets the admin in); it draws nothing", async () => {
+  it("renewed: the page is loaded again, whole (a router refresh keeps the not-found boundary, review 2); it draws nothing", async () => {
     refreshSession.mockResolvedValue(true);
     const { container } = render(<AdminSessionRenewal now={now} />);
     expect(container).toBeEmptyDOMElement();
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(router.refresh).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -40,6 +45,7 @@ describe("AdminSessionRenewal (the 404 page of the guichet, story 10-07)", () =>
     render(<AdminSessionRenewal now={now} />);
     await waitFor(() => expect(refreshSession).toHaveBeenCalledTimes(1));
     await Promise.resolve();
+    expect(reload).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
@@ -48,9 +54,9 @@ describe("AdminSessionRenewal (the 404 page of the guichet, story 10-07)", () =>
   it("one try a minute: a renewal the server could not use never loops; a minute later it tries again", async () => {
     refreshSession.mockResolvedValue(true);
     const first = render(<AdminSessionRenewal now={now} />);
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     first.unmount();
-    // Rendered again by the refresh, still the 404: no second renewal.
+    // Loaded again, still the 404 (the session the server could not use): no second renewal.
     clock += 59_000;
     const second = render(<AdminSessionRenewal now={now} />);
     await Promise.resolve();

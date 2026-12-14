@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { type MailMessage, MailSender } from '../../src/common/mail/mail-sender.js';
+import { SecondFactorAttempts } from '../../src/identity/second-factor/second-factor-attempts.js';
 import { openSecret, readSecondFactorKey } from '../../src/identity/second-factor/second-factor-secrets.js';
 import { base32Decode, stepAt, TOTP_STEP_SECONDS, totpAt } from '../../src/identity/second-factor/totp.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -223,6 +224,8 @@ describe('the admin second factor (story 10-07)', () => {
     await as(other).post('/v1/me/second-factor/verify', { recoveryCode: 'ZZZZZZZZZZ' }).expect(400);
     const locked = await as(other).post('/v1/me/second-factor/verify', { code: right }).expect(429);
     expect(locked.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'secondFactor' } });
+    expect(locked.body.error.details.retryAfterSeconds).toBeGreaterThan(14 * 60);
+    expect(locked.body.error.details.retryAfterSeconds).toBeLessThanOrEqual(15 * 60);
     expect((await as(other).post('/v1/me/second-factor/verify', { recoveryCode: who.recoveryCodes[0] }).expect(429)).body.error.code).toBe('RATE_LIMITED');
     // The lock holds 15 minutes, then lifts: second-factor-attempts.spec.ts (in-memory clock).
     expect((await desk(other).expect(403)).body.error.code).toBe('SECOND_FACTOR_REQUIRED');
@@ -242,6 +245,25 @@ describe('the admin second factor (story 10-07)', () => {
     // Another account is not locked by these failures.
     const neighbour = await enrolled('limit-neighbour');
     await as(await signIn(neighbour)).post('/v1/me/second-factor/verify', { code: await codeOf(neighbour, 1) }).expect(200);
+  });
+
+  it('a 409 between locks never resets the count: the third lock within 24 hours lasts 24 hours, and the 429 says so (review 2)', async () => {
+    const who = await enrolled('long-lock');
+    const other = await signIn(who);
+    // Two locks earlier today, both over (in-memory store, as a clock cannot be moved in e2e).
+    const attempts = app.get(SecondFactorAttempts);
+    const now = Date.now();
+    for (const at of [now - 40 * 60_000, now - 25 * 60_000]) for (let i = 0; i < 5; i++) attempts.begin(who.id, at);
+    // An error reachable on demand: confirm on an enrolled account answers 409, never a failure…
+    expect((await as(other).post('/v1/me/second-factor/confirm', { code: '123456' }).expect(409)).body.error.code).toBe('SECOND_FACTOR_ENROLLED');
+    const right = await codeOf(who, 1);
+    const wrong = right === '999999' ? '999998' : '999999';
+    for (let i = 0; i < 5; i++) await as(other).post('/v1/me/second-factor/verify', { code: wrong }).expect(400);
+    // …and the earlier locks still count: this third one lasts 24 hours, and the 429 gives the real wait.
+    const locked = await as(other).post('/v1/me/second-factor/verify', { code: right }).expect(429);
+    expect(locked.body.error).toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'secondFactor' } });
+    expect(locked.body.error.details.retryAfterSeconds).toBeGreaterThan(23 * 60 * 60);
+    expect(locked.body.error.message).not.toContain('15 minutes');
   });
 
   it('a recovery code used is journaled with the count left', async () => {
