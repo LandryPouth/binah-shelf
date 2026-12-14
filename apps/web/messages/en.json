@@ -941,6 +941,7 @@
         "delivery": "delivery"
       },
       "blocked": "Too many wrong codes were typed: this code is blocked. Ask for a new one, then give it to the shop.",
+      "blockedNoRenewal": "Too many wrong codes were typed: this code is blocked.",
       "byAdmin": "Handover confirmed by Binah Shelf",
       "renew": {
         "action": "Get a new code",
@@ -2804,7 +2805,7 @@
       "handedOverHint": "Code checked: the order is complete.",
       "wrongRenewed": "The customer may have asked for a new code: ask them for the one shown now.",
       "blocked": "The customer must ask for a new code.",
-      "blockedHint": "Too many wrong codes: this one is blocked. The customer gets a new one from their order.",
+      "blockedHint": "Too many wrong codes: this one is blocked. The customer gets a new one from their order; with none left, Binah Shelf confirms the handover.",
       "newCode": "The customer has a new code",
       "handedOverByAdmin": "Handover confirmed by Binah Shelf."
     }

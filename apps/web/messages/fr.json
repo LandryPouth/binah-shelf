@@ -2524,6 +2524,7 @@
         "delivery": "livraison"
       },
       "blocked": "Trop de codes faux ont été tapés : ce code est bloqué. Demandez-en un nouveau, puis donnez-le à la boutique.",
+      "blockedNoRenewal": "Trop de codes faux ont été tapés : ce code est bloqué.",
       "byAdmin": "Remise confirmée par Binah Shelf",
       "renew": {
         "action": "Obtenir un nouveau code",
@@ -2977,7 +2978,7 @@
       "handedOverHint": "Code vérifié : la commande est terminée.",
       "wrongRenewed": "Le client a peut-être demandé un nouveau code : demandez-lui celui affiché maintenant.",
       "blocked": "Le client doit demander un nouveau code.",
-      "blockedHint": "Trop de codes faux : celui-ci est bloqué. Le client en obtient un nouveau depuis sa commande.",
+      "blockedHint": "Trop de codes faux : celui-ci est bloqué. Le client en obtient un nouveau depuis sa commande ; s’il n’en a plus, Binah Shelf confirme la remise.",
       "newCode": "Le client a un nouveau code",
       "handedOverByAdmin": "Remise confirmée par Binah Shelf."
     }

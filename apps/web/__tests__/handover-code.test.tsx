@@ -1,5 +1,5 @@
 import type { Order } from "@binah/openapi-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
@@ -161,6 +161,20 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
     expect(text(codeBlock())).toContain("Trop de codes faux ont été tapés : ce code est bloqué.");
     expect(screen.queryByRole("button", { name: "J’ai vérifié, afficher le code" })).toBeNull();
     expect(screen.getByRole("button", { name: "Obtenir un nouveau code" })).toBeTruthy();
+  });
+
+  it("blocked with no new code left: never says to ask one, points to Binah Shelf; English too (browser check, review 2)", () => {
+    renderOrder(order({ handoverBlocked: true, handoverCodeRenewalsLeft: 0 }));
+    expect(text(codeBlock())).toContain("Trop de codes faux ont été tapés : ce code est bloqué.");
+    expect(text(codeBlock())).not.toContain("Demandez-en un nouveau");
+    expect(text(codeBlock())).toContain("Vous avez déjà demandé 3 nouveaux codes.");
+    expect(screen.queryByRole("button", { name: "Obtenir un nouveau code" })).toBeNull();
+    cleanup();
+    const { onError } = renderOrder(order({ handoverBlocked: true, handoverCodeRenewalsLeft: 0 }), "en");
+    const block = text(screen.getByRole("region", { name: "Your handover code" }));
+    expect(block).toContain("this code is blocked");
+    expect(block).not.toContain("Ask for a new one");
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("blocked, in English", () => {

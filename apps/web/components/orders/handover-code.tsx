@@ -15,7 +15,8 @@ import { renewHandoverCode } from "@/lib/orders";
  * handover, only once the API gives them (their own order, ready). Hidden until « J’ai vérifié,
  * afficher le code », after the three checks; the words follow the mode (pickup or delivery).
  * Story 09-03: « Obtenir un nouveau code » under it (3 per order, the old one dies at once), and
- * when too many wrong codes blocked it, the code hides and says to ask a new one.
+ * when too many wrong codes blocked it, the code hides and says to ask a new one (or, with none
+ * left, only that it is blocked: the line under it says Binah Shelf can confirm).
  */
 export function HandoverCode({ order }: { order: Order }) {
   const t = useTranslations("orders.handoverCode");
@@ -31,7 +32,7 @@ export function HandoverCode({ order }: { order: Order }) {
         <h2 id={`${id}-title`} className="font-serif text-[24px] leading-[1.1] font-normal text-ink">
           {t("title")}
         </h2>
-        <output className="mt-2 block text-[14.5px] font-medium text-danger">{t("blocked")}</output>
+        <output className="mt-2 block text-[14.5px] font-medium text-danger">{(order.handoverCodeRenewalsLeft ?? 0) === 0 ? t("blockedNoRenewal") : t("blocked")}</output>
         <RenewCode order={order} primary />
       </section>
     );

@@ -386,6 +386,8 @@ describe("« Le client doit demander un nouveau code » (story 09-03): the shop'
     fireEvent.click(screen.getByRole("button", { name: "Hand over the parcel" }));
     expect(screen.getByRole("alert").textContent).toBe("The customer must ask for a new code.");
     expect((screen.getByLabelText("4-digit handover code") as HTMLInputElement).disabled).toBe(true);
+    // The shop never sees the renewals left: the hint names both ways out (browser check, review 2).
+    expect(document.body.textContent).toContain("with none left, Binah Shelf confirms the handover.");
   });
 
   it("a wrong code may be the old one: the page invites asking the new code (edge case of 09-03)", async () => {
