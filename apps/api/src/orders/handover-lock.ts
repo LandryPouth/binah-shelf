@@ -36,7 +36,9 @@ const unlockAt = (oldest: Date) => new Date(oldest.getTime() + HANDOVER_WINDOW_M
 export function handoverGate(locks: number, wrongInWindow: readonly Date[], wrongTotal: number): HandoverGate {
   if (locks >= HANDOVER_LOCKS_MAX || wrongTotal >= HANDOVER_WRONG_PER_CODE_MAX) return { state: 'blocked' };
   if (wrongInWindow.length >= HANDOVER_WRONG_MAX) return { state: 'locked', until: unlockAt(wrongInWindow[0]!) };
-  return { state: 'open', triesLeft: HANDOVER_WRONG_MAX - wrongInWindow.length };
+  // The tries the shop reads count down to whichever comes first: the window's lock or the code's
+  // cap of 15 (review 2, P3).
+  return { state: 'open', triesLeft: Math.min(HANDOVER_WRONG_MAX - wrongInWindow.length, HANDOVER_WRONG_PER_CODE_MAX - wrongTotal) };
 }
 
 /**
@@ -48,7 +50,7 @@ export function handoverGate(locks: number, wrongInWindow: readonly Date[], wron
 export function afterWrongCode(locks: number, wrongBefore: readonly Date[], wrongTotalBefore: number, now: Date): WrongCodeOutcome {
   if (wrongTotalBefore + 1 >= HANDOVER_WRONG_PER_CODE_MAX) return { refusal: 'blocked', locks: Math.max(locks, HANDOVER_LOCKS_MAX) };
   const left = HANDOVER_WRONG_MAX - wrongBefore.length - 1;
-  if (left > 0) return { refusal: 'wrong', triesLeft: left, locks };
+  if (left > 0) return { refusal: 'wrong', triesLeft: Math.min(left, HANDOVER_WRONG_PER_CODE_MAX - wrongTotalBefore - 1), locks };
   const more = locks + 1;
   if (more >= HANDOVER_LOCKS_MAX) return { refusal: 'blocked', locks: more };
   return { refusal: 'locked', until: unlockAt(wrongBefore[0] ?? now), locks: more };

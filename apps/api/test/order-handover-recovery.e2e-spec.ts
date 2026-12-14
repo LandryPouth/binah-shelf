@@ -123,6 +123,10 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     return answers;
   }
 
+  /** The reader's « Colis remis » rows in the outbox (story 09-02), whatever became of them. */
+  const handedOverNotices = (orderId: string) =>
+    prisma.notification.findMany({ where: { refType: 'Order', refId: orderId, kind: 'ORDER_HANDED_OVER' }, select: { kind: true, userId: true } });
+
   it('the reader renews: the old code answers 422 and the new one hands over; one HANDOVER_CODE_RENEWED line, never the code', async () => {
     const { owner, order, code } = await readyOrder('renew');
     expect((await readerOrder(order.reader.cookie, order.ref).expect(200)).body).toMatchObject({ handoverCodeRenewalsLeft: 3, handoverBlocked: false, handedOverByAdmin: false });
@@ -262,7 +266,7 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     expect(res.body).toMatchObject({ ref: order.ref, status: 'HANDED_OVER', handedOverByAdmin: true, handedOverAt: expect.any(String) });
     expect(holdsCode(res.body, code)).toBe(false);
 
-    const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { status: true, handedOverBy: true, handedOverByAdmin: true, handedOverAt: true } });
+    const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { status: true, handedOverBy: true, handedOverByAdmin: true, handedOverAt: true, buyerId: true } });
     expect(row).toMatchObject({ status: 'HANDED_OVER', handedOverBy: admin.id, handedOverByAdmin: true });
     expect(row.handedOverAt?.toISOString()).toBe(res.body.handedOverAt);
     expect(await lines(order.id, 'ORDER_HANDED_OVER_BY_ADMIN')).toEqual([
@@ -271,6 +275,11 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     expect(await lines(order.id, 'ORDER_HANDED_OVER')).toEqual([]);
     expect(await prisma.orderStatusHistory.findMany({ where: { orderId: order.id, to: 'HANDED_OVER' }, select: { from: true, actorId: true } })).toEqual([{ from: 'READY_FOR_HANDOVER', actorId: admin.id }]);
 
+    // Like the shop's handover (story 09-02), the reader's « Colis remis » goes to the outbox, once
+    // (review 2, P2-a); it never carries the code.
+    const tracked = await handedOverNotices(order.id);
+    expect(tracked).toEqual([{ kind: 'ORDER_HANDED_OVER', userId: row.buyerId }]);
+
     // « Remise confirmée par Binah Shelf » on both pages.
     expect((await readerOrder(order.reader.cookie, order.ref).expect(200)).body).toMatchObject({ status: 'HANDED_OVER', handedOverByAdmin: true, handoverCode: null });
     expect((await parcel(owner.cookie, order.ref).expect(200)).body).toMatchObject({ status: 'HANDED_OVER', handedOverByAdmin: true, handedOverAt: res.body.handedOverAt });
@@ -278,6 +287,39 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     // Twice: a conflict, nothing new.
     expect((await ownerConfirm(admin.cookie, order.ref, { reason }).expect(409)).body.error.code).toBe('ORDER_ALREADY_HANDED_OVER');
     expect(await lines(order.id, 'ORDER_HANDED_OVER_BY_ADMIN')).toHaveLength(1);
+    expect(await handedOverNotices(order.id)).toHaveLength(1);
+  });
+
+  it('a code blocked with no new code left closes only by the owner: renewalsLeft 0, then HANDED_OVER (review 2, P3)', async () => {
+    const { order } = await readyOrder('no-renewal');
+    const admin = await platformOwner('no-renewal');
+    await prisma.order.update({ where: { id: order.id }, data: { handoverCodeRenewals: 3, handoverCodeLocks: 3 } });
+    expect((await renew(order.reader.cookie, order.ref).expect(409)).body.error.code).toBe('HANDOVER_CODE_RENEW_LIMIT');
+    expect((await ownerRead(admin.cookie, order.ref).expect(200)).body).toMatchObject({ status: 'READY_FOR_HANDOVER', handoverBlocked: true, renewalsLeft: 0 });
+    await ownerConfirm(admin.cookie, order.ref, { reason: 'Code bloqué, plus de nouveau code : remise vue' }).expect(200);
+    expect((await ownerRead(admin.cookie, order.ref).expect(200)).body).toMatchObject({ status: 'HANDED_OVER', handedOverByAdmin: true, handoverBlocked: false, renewalsLeft: null });
+    expect(await handedOverNotices(order.id)).toHaveLength(1);
+  });
+
+  it.each(['CANCELLED', 'PAYMENT_EXPIRED'] as const)('an order ended %s is never confirmed by the owner: 409 ORDER_NOT_READY, nothing written (review 2, P3)', async (ended) => {
+    // Short labels: a reader's email stays within the register route's limit.
+    const label = ended === 'CANCELLED' ? 'end-c' : 'end-e';
+    const { shop } = await sellerShop(label, `Page ${label}`);
+    const reader = await world.reader(`${label}-reader`);
+    const copy = await world.copy(shop.id, 2, 4500);
+    await http().put(`/v1/cart/items/${copy.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(200);
+    const ref = (await world.orderPickup(reader.cookie).expect(201)).body.ref as string;
+    const order = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true, ref: true } });
+    orderIds.push(order.id);
+    // Ended the way readers end them (as 09-02's test does): « Annuler », or the hold run out on read.
+    if (ended === 'CANCELLED') await http().post(`/v1/orders/${ref}/cancel`).set('Cookie', reader.cookie).send().expect(200);
+    else await prisma.order.update({ where: { ref }, data: { holdExpiresAt: new Date(Date.now() - 60_000) } });
+    expect((await readerOrder(reader.cookie, ref).expect(200)).body.status).toBe(ended);
+    const admin = await platformOwner(label);
+    expect((await ownerConfirm(admin.cookie, order.ref, { reason: 'Une raison assez longue' }).expect(409)).body.error.code).toBe('ORDER_NOT_READY');
+    expect(await statusOf(order.id)).toBe(ended);
+    expect(await lines(order.id, 'ORDER_HANDED_OVER_BY_ADMIN')).toEqual([]);
+    expect(await handedOverNotices(order.id)).toEqual([]);
   });
 
   it('a suspended shop’s ready parcel closes only by the owner', async () => {
@@ -288,6 +330,7 @@ describe('story 09-03: a code that does not work never blocks a handover forever
     expect((await handOver(owner.cookie, order.ref, code).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
     await ownerConfirm(admin.cookie, order.ref, { reason: 'Boutique suspendue, livre remis devant nous' }).expect(200);
     expect(await statusOf(order.id)).toBe('HANDED_OVER');
+    expect(await handedOverNotices(order.id)).toHaveLength(1);
   });
 
   it('a reader, a shop, or the owner without a valid reason: 403 or 400, nothing changes; no route gives the code to the shop or the owner', async () => {

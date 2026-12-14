@@ -4,9 +4,12 @@ import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { HANDOVER_LOCKS_MAX } from './handover-lock.js';
+import { HANDOVER_LOCKS_MAX, HANDOVER_RENEWALS_MAX } from './handover-lock.js';
 import { transition } from './order-transitions.js';
 import type { OwnerOrderDto } from './owner-handover.dto.js';
+
+/** Queues a message for the order's reader in `tx`, delivered once committed. */
+export type HandedOverHook = (tx: Prisma.TransactionClient, orderId: string, at: Date) => Promise<{ deliver(): Promise<unknown> }>;
 
 const REF = /^BNH-\d{4}-\d{4}$/;
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
@@ -22,6 +25,7 @@ const OWNER_SELECT = {
   handedOverAt: true,
   handedOverByAdmin: true,
   handoverCodeLocks: true,
+  handoverCodeRenewals: true,
   items: { select: { title: true, storeName: true, storeDistrict: true }, orderBy: [{ title: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.OrderSelect;
 type OwnerRow = Prisma.OrderGetPayload<{ select: typeof OWNER_SELECT }>;
@@ -39,6 +43,14 @@ export class OwnerHandover {
     private readonly audit: AuditService,
   ) {}
 
+  /** Queues the reader's « Colis remis » in the handover's transaction; set by `OrdersModule`. */
+  private handedOver: HandedOverHook | undefined;
+
+  /** `OrdersModule` registers 09-02's tracking here at init (the desk's module stays controller-free). */
+  onHandedOver(hook: HandedOverHook): void {
+    this.handedOver = hook;
+  }
+
   async read(ref: string): Promise<OwnerOrderDto> {
     if (!REF.test(ref)) throw orderNotFound();
     const row = await this.prisma.order.findUnique({ where: { ref }, select: OWNER_SELECT });
@@ -51,10 +63,13 @@ export class OwnerHandover {
    * `handedOverByAdmin`, the history row and the journal line `ORDER_HANDED_OVER_BY_ADMIN` with the
    * reason, in one transaction under the order's row lock. Whatever the shop's standing (a
    * suspended shop's ready parcels close only this way). Already handed over: 409
-   * `ORDER_ALREADY_HANDED_OVER`; not ready yet: 409 `ORDER_NOT_READY`; nothing written.
+   * `ORDER_ALREADY_HANDED_OVER`; not ready yet: 409 `ORDER_NOT_READY`; nothing written. Like the
+   * shop's handover (story 09-02), it queues the reader's `ORDER_HANDED_OVER` in the same
+   * transaction and sends it once committed (review 2, P2-a).
    */
   async confirm(adminId: string, ref: string, reason: string, now: Date = new Date()): Promise<OwnerOrderDto> {
     if (!REF.test(ref)) throw orderNotFound();
+    let queued: { deliver(): Promise<unknown> } | undefined;
     const outcome = await this.prisma.$transaction(async (tx): Promise<{ refused: ApiError } | { order: OwnerOrderDto }> => {
       const [order] = await tx.$queryRaw<Array<{ id: string; status: OrderStatus }>>(Prisma.sql`
         SELECT "id", "status"::text AS "status" FROM "Order" WHERE "ref" = ${ref} FOR UPDATE`);
@@ -72,9 +87,11 @@ export class OwnerHandover {
         before: { status: 'READY_FOR_HANDOVER' },
         after: { status: 'HANDED_OVER', handedOverAt: now.toISOString(), orderRef: ref },
       });
+      queued = await this.handedOver?.(tx, order.id, now);
       return { order: toDto(await tx.order.findUniqueOrThrow({ where: { id: order.id }, select: OWNER_SELECT })) };
     });
     if ('refused' in outcome) throw outcome.refused;
+    if (queued) void queued.deliver();
     return outcome.order;
   }
 }
@@ -93,5 +110,7 @@ function toDto(row: OwnerRow): OwnerOrderDto {
     handedOverAt: row.handedOverAt,
     handedOverByAdmin: row.handedOverByAdmin,
     handoverBlocked: row.status === 'READY_FOR_HANDOVER' && row.handoverCodeLocks >= HANDOVER_LOCKS_MAX,
+    // Whether the reader may still end a blocked code alone (review 2, P3): never the code itself.
+    renewalsLeft: row.status === 'READY_FOR_HANDOVER' ? Math.max(0, HANDOVER_RENEWALS_MAX - row.handoverCodeRenewals) : null,
   };
 }

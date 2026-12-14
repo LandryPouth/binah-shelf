@@ -5411,6 +5411,8 @@ export interface components {
             handedOverByAdmin: boolean;
             /** @description The code is blocked after 3 locks: only a new code, or the owner, ends it */
             handoverBlocked: boolean;
+            /** @description New codes the reader may still ask (review 2, P3): 0 means only the owner can end a blocked code. Null unless READY_FOR_HANDOVER */
+            renewalsLeft: number | null;
         };
         OwnerHandoverDto: {
             /** @example Client sans téléphone, remise vue en boutique */

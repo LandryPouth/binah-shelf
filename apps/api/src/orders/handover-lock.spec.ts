@@ -83,4 +83,14 @@ describe('the handover lock (story 09-01) and its escalation (story 09-03)', () 
     // Blocked by the total alone, even if the lock count were somehow lower.
     expect(handoverGate(0, [], 15)).toEqual({ state: 'blocked' });
   });
+
+  it('the tries left count down to the code’s cap of 15 when it comes before the window’s lock (review 2, P3)', () => {
+    // 13 wrong codes in earlier windows, none in this one: 2 left, not 5.
+    expect(handoverGate(2, [], 13)).toEqual({ state: 'open', triesLeft: 2 });
+    // The 14th wrong code: 1 left, not 4; the 15th then blocks.
+    expect(afterWrongCode(2, [], 13, NOW)).toEqual({ refusal: 'wrong', triesLeft: 1, locks: 2 });
+    expect(afterWrongCode(2, [ago(1)], 14, NOW)).toEqual({ refusal: 'blocked', locks: HANDOVER_LOCKS_MAX });
+    // Far from the cap, the window still decides.
+    expect(handoverGate(0, [ago(2)], 1)).toEqual({ state: 'open', triesLeft: 4 });
+  });
 });

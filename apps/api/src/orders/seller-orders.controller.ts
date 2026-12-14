@@ -25,8 +25,9 @@ const itemId = new ParseUUIDPipe({ exceptionFactory: itemNotFound });
 /**
  * « Vos colis » (story 07-06): the caller's own approved shop's paid orders, and « Accepter »; one
  * parcel, its checklist and « Colis prêt » (story 07-07); « Valider la remise » with the reader's
- * code (story 09-01), the only way an order is HANDED_OVER. No route here carries the code. The parcel's `GET :ref` comes after
- * `count` so that path stays the count's.
+ * code (story 09-01), the shop's only way to hand an order over; the owner's handover by hand
+ * (story 09-03) is the admin desk's, in `OwnerHandover`. No route here carries the code. The
+ * parcel's `GET :ref` comes after `count` so that path stays the count's.
  * No shop id anywhere: the shop comes from the session. No route here, nor anywhere, marks an
  * order paid (rule A4: only the payment provider does, epic 08).
  */
