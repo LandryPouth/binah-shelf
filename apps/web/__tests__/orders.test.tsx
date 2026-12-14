@@ -19,6 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 
 const { OrdersList, orderDay, sinceMonth } = await import("@/components/orders/orders-list");
 const { OrderView } = await import("@/components/cart/order-view");
+const { OrderStatus } = await import("@/components/orders/order-status");
 const { orderTabOf, receiveKey, statusKey } = await import("@/lib/orders");
 const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
@@ -157,6 +158,15 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     renderSegment(<OrdersList list={{ items: [], nextCursor: null, counts: { all: 0, active: 0, received: 0 }, since: null }} firstName="Aïcha" />);
     expect(screen.getByText("Pas encore de commande")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Chercher un livre" })).toHaveAttribute("href", "/search");
+  });
+
+  it("a long status wraps, never cut (story 16-04: « Payée · en attente de la bout… » at 390 px)", () => {
+    renderSegment(<OrderStatus order={{ status: "PAID", mode: "SELLER_DELIVERY" }} />);
+    const pill = document.querySelector('[data-slot="order-status"]')!;
+    expect(pill.textContent).toBe("Payée · en attente de la boutique");
+    for (const node of [pill, ...pill.querySelectorAll("*")]) {
+      expect(node.className.split(/\s+/)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(truncate|text-ellipsis|whitespace-nowrap|line-clamp-\d|h-6\.5)$/)]));
+    }
   });
 
   it("in English: the tabs, the statuses and the eyebrow", () => {

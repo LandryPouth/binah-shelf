@@ -28,6 +28,8 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     shopName: "Librairie des Peuples",
     itemCount: 3,
     handoverLabel: "Demain",
+    delay: "NEXT_DAY",
+    pickupWindow: null,
     pickupAddress: null,
     paidAt: "2026-11-26T15:02:00Z",
     acceptBy: "2026-11-26T17:02:00Z",
@@ -82,10 +84,13 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     vi.stubGlobal("fetch", vi.fn(async () => json(parcel({ status: "READY_FOR_HANDOVER", readyAt: "2026-11-27T09:20:00Z" }, [true, true, true]))));
     renderWithIntl(<ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi · 9 h – 12 h" }, [true, true, true])} />);
     fireEvent.click(screen.getByRole("button", { name: "Colis prêt pour le retrait" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 prêt : la cliente le voit."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 prêt : c’est affiché dans sa commande."));
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toContain("Colis prêt");
     expect(screen.getAllByRole("checkbox").every((box) => box.hasAttribute("disabled"))).toBe(true);
+    // Story 16-04: the words never assume the buyer's gender (« la cliente » before).
+    expect(screen.getByRole("region", { name: "Destinataire" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bclient(e)?\b/i);
 
     const refused = vi.fn(async () => json({ error: { code: "ITEMS_NOT_PICKED" } }, 409));
     expect(await markReady("BNH-2611-0469", refused as unknown as typeof fetch)).toEqual({ ok: false, form: "notPicked" });
@@ -131,6 +136,26 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
 
     expect(maskedPhone("+237690123434")).toBe("6 •• •• •• 34");
     expect(maskedPhone("+33612345678")).toBe("•• 78");
+  });
+
+  it("in English, the pickup half-day and the money are English (story 16-04)", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView
+          parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Lundi 14 déc. · 9 h – 12 h", pickupWindow: { day: "2026-12-14", weekday: 1, from: 540, to: 720 } })}
+        />
+      </NextIntlClientProvider>,
+    );
+    const page = text(document.body);
+    expect(page).not.toMatch(/Lundi|déc\.| h /);
+    expect(screen.getByText(/^Pickup: Monday/).textContent).toBe("Pickup: Monday 14 Dec · 09:00 – 12:00");
+    const money = screen.getByRole("region", { name: /money/i });
+    expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11,800 FCFA", "2,000 FCFA", "− 1,180 FCFA", "12,620 FCFA"]);
+  });
+
+  it("an old order without the facts keeps its French label (story 16-04)", () => {
+    renderWithIntl(<ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Samedi · 9 h – 12 h", pickupWindow: null })} />);
+    expect(screen.getByText("Retrait : Samedi · 9 h – 12 h")).toBeTruthy();
   });
 
   it("the steps: done with their moment, « maintenant », « ensuite »; English too", () => {

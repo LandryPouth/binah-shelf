@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import { OrderPickupWindowDto } from './orders.dto.js';
 
 /**
  * One order in « Vos colis » (story 07-06): what the shop needs to sort its work, and no more of the
@@ -16,6 +17,9 @@ export class SellerOrderRowDto {
   @ApiProperty({ example: 9000 }) totalXaf: number;
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
   @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
+  // The same facts as data (story 16-04): the page words them in its language, the label above only as a fallback.
+  @ApiProperty({ enum: DeliveryDelay, enumName: 'DeliveryDelay', nullable: true, description: 'Delivery: the delay promised, as data' }) delay: DeliveryDelay | null;
+  @ApiProperty({ type: OrderPickupWindowDto, nullable: true, description: 'Pickup: the half-day chosen, as data' }) pickupWindow: OrderPickupWindowDto | null;
   @ApiProperty({ type: Date, nullable: true, description: 'The shop answers by then (« réponse sous 2 h »): a countdown only, nothing happens after it. Null only for an order not paid through `markPaid`' })
   acceptBy: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When the shop accepted it; null while « À accepter »' }) acceptedAt: Date | null;

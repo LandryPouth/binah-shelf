@@ -106,7 +106,14 @@ const SELLER_TABS: Rule<SellerTab>[] = [
   { key: "settings", prefixes: [routes.sellerSettings] },
 ];
 
-export const activeReaderTab = (url: string) => match(READER_TABS, url);
+/**
+ * The current tab. Signed out, « Moi » opens the sign-in, not the page under it: a public page of
+ * its group (`/requests`) marks no tab rather than « Moi » (story 16-04).
+ */
+export const activeReaderTab = (url: string, signedIn = true) => {
+  const tab = match(READER_TABS, url);
+  return tab === "me" && !signedIn ? undefined : tab;
+};
 export const activeReaderLink = (url: string) => match(READER_LINKS, url);
 export const activeSellerTab = (url: string) => match(SELLER_TABS, url);
 

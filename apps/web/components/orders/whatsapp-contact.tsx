@@ -42,7 +42,7 @@ export function ReaderWhatsApp({ order, readerName, className }: { order: Order;
             {t("readerButton", { shop: order.store.name })}
           </a>
         </Button>
-        <p className="mt-2 text-[13.5px] text-muted">{t("readerHint")}</p>
+        <p className="mt-2 text-[13.5px] text-muted">{order.mode === "CUSTOMER_PICKUP" ? t("readerHintPickup") : t("readerHintDelivery")}</p>
       </div>
     );
   }
