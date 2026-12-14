@@ -143,4 +143,33 @@ describe("AlertOverlay", () => {
       view.unmount();
     }
   });
+
+  it("a body under the description; a confirm answering false keeps it open, at both widths (story 10-03)", async () => {
+    for (const width of [1440, 390]) {
+      setViewport(width);
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      let fits = false;
+      const onConfirm = vi.fn(() => fits);
+      const view = render(
+        <AlertOverlay open onOpenChange={onOpenChange} title="Suspendre Page 237 ?" cancelLabel="Annuler" confirmLabel="Suspendre" destructive onConfirm={onConfirm}>
+          <label>
+            Raison
+            <textarea />
+          </label>
+        </AlertOverlay>,
+      );
+      const alert = await screen.findByRole("alertdialog", { name: "Suspendre Page 237 ?" });
+      expect(alert).toContainElement(screen.getByRole("textbox", { name: "Raison" }));
+      await user.click(screen.getByRole("button", { name: "Suspendre" }));
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+      expect(screen.getByRole("alertdialog", { name: "Suspendre Page 237 ?" })).toBeInTheDocument();
+      fits = true;
+      await user.click(screen.getByRole("button", { name: "Suspendre" }));
+      expect(onConfirm).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      view.unmount();
+    }
+  });
 });

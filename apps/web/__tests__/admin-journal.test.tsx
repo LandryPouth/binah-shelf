@@ -1,0 +1,244 @@
+import { setViewport } from "@binah/ui/test/viewport";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../messages/en.json";
+import messages from "../messages/fr.json";
+import { renderWithIntl } from "./intl";
+
+/** Story 10-02: the guichet's « Journal » tab and `/admin/journal`. */
+const nav = vi.hoisted(() => ({ pathname: "/admin/journal", search: "" }));
+const refresh = vi.fn();
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, replace, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.search),
+  usePathname: () => nav.pathname,
+}));
+const SessionRefresh = vi.fn((_props: unknown) => null);
+vi.mock("@/components/auth/session-refresh", () => ({ SessionRefresh }));
+vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: string) => createTranslator({ locale: "fr", messages, namespace: namespace as "journal" }),
+}));
+const toast = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+const answer: { status: number; data?: unknown } = { status: 200 };
+const client = { GET: vi.fn(async (_path: string, _init: unknown) => ({ data: answer.data, response: new Response(null, { status: answer.status }) })) };
+vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+
+const { default: JournalPage } = await import("@/app/[locale]/(admin)/admin/journal/page");
+const { JournalList } = await import("@/components/admin/journal/journal-list");
+const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");
+const { adminNavItems } = await import("@/lib/admin-nav");
+
+const SHOP = "6f1c2d4e-0b7a-4c3e-9f10-2a3b4c5d6e7f";
+function line(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    action: "SHOP_APPROVED",
+    kind: "shops",
+    actor: { type: "you", name: null },
+    subject: { type: "shop", id: SHOP, name: "Librairie Le Baobab", openable: false },
+    reason: null,
+    changes: [{ field: "status", before: "PENDING", after: "APPROVED" }],
+    createdAt: "2026-12-13T09:30:00.000Z",
+    ...overrides,
+  };
+}
+const LINES = [
+  line("l1", { action: "SHOP_PROFILE_CHANGED", actor: { type: "account", name: "Joël T." }, changes: [{ field: "tagline", before: "Avant", after: "Après" }] }),
+  line("l2", { action: "PHONE_CALLBACK_DONE", kind: "callbacks", actor: { type: "system", name: null }, subject: { type: "account", id: "u1", name: "Aïcha N.", openable: false }, reason: "Numéro vérifié par WhatsApp", changes: [] }),
+  line("l3", { reason: "Vue sur place", subject: { type: "shop", id: SHOP, name: "Librairie Le Baobab", openable: true } }),
+];
+
+const show = async (items = LINES, nextCursor: string | null = null, search: Record<string, string> = {}) => {
+  answer.status = 200;
+  answer.data = { items, nextCursor };
+  return renderWithIntl(await JournalPage({ searchParams: Promise.resolve(search) }));
+};
+
+const fetchMock = vi.fn<typeof fetch>();
+beforeEach(() => {
+  refresh.mockReset();
+  replace.mockReset();
+  client.GET.mockClear();
+  for (const fn of Object.values(toast)) fn.mockReset();
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  nav.pathname = "/admin/journal";
+  nav.search = "";
+  setViewport(1440);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the guichet's « Journal » tab (story 10-02)", () => {
+  it("comes last, after Traduction, and is current on /admin/journal", () => {
+    const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
+    renderWithIntl(<AdminNavLinks label="Guichet, rubriques" items={adminNavItems(t, null)} />);
+    const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/ideas", "/admin/translation", "/admin/journal"]);
+    expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("on a phone's strip, the current tab is scrolled into view: « Journal » sits past the edge", () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
+    const view = renderWithIntl(<AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, null)} />);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toHaveTextContent("Journal");
+    // A re-render (an unread count arriving) leaves a swiped strip where it is (review 1, P3).
+    view.rerender(
+      <NextIntlClientProvider locale="fr" messages={messages}>
+        <AdminNavLinks variant="strip" label="Guichet, navigation mobile" items={adminNavItems(t, 3)} />
+      </NextIntlClientProvider>,
+    );
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
+});
+
+describe("/admin/journal (story 10-02)", () => {
+  it("rows, newest first as the API sends them: the action, what it was about, the reason, who and when", async () => {
+    await show();
+    const rows = within(screen.getByRole("list", { name: "Lignes du journal" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Page de la boutique modifiée · Librairie Le Baobab");
+    expect(rows[0]).toHaveTextContent("Par Joël T.");
+    expect(rows[1]).toHaveTextContent("Rappel fait · Aïcha N.");
+    expect(rows[1]).toHaveTextContent("Raison : Numéro vérifié par WhatsApp");
+    expect(rows[1]).toHaveTextContent("Par Système");
+    expect(rows[2]).toHaveTextContent("Par Vous");
+    expect(within(rows[1]!).getByText("Rappel")).toBeInTheDocument();
+    // A shop that still waits in the queue: its name opens its application's detail.
+    expect(within(rows[2]!).getByRole("link", { name: "Ouvrir la demande de Librairie Le Baobab" })).toHaveAttribute("href", `/admin?kind=shops&shop=${SHOP}`);
+    expect(within(rows[0]!).queryByRole("link")).toBeNull();
+  });
+
+  it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
+    await show();
+    const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Réglages"]);
+    expect(chips[0]).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(chips[1]!);
+    expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
+
+    client.GET.mockClear();
+    await show(LINES, null, { kind: "shops" });
+    expect(client.GET).toHaveBeenCalledWith("/v1/admin/journal", expect.objectContaining({ params: { query: { kind: "shops" } } }));
+    client.GET.mockClear();
+    await show(LINES, null, { kind: "nope" });
+    expect(client.GET).toHaveBeenCalledWith("/v1/admin/journal", expect.objectContaining({ params: { query: {} } }));
+  });
+
+  it("row opens the change overlay", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Boutique validée" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveAttribute("data-slot", "dialog-content");
+    expect(dialog).toHaveTextContent("Ce qui a changé");
+    expect(dialog).toHaveTextContent("Statut : En attente → Validée");
+  });
+
+  it("the overlay names every value the writers record: the account's role, a city, a list item by item, a refused change's fields (review 1, P2)", async () => {
+    await show([
+      line("a", { changes: [{ field: "status", before: "PENDING", after: "APPROVED" }, { field: "ownerRole", before: "READER", after: "SELLER" }] }),
+      line("b", {
+        action: "SHOP_PROFILE_CHANGED",
+        changes: [
+          { field: "city", before: "YAOUNDE", after: "DOUALA" },
+          { field: "activityType", before: null, after: "MARKET_STAND" },
+          { field: "specialities", before: "[]", after: '["NEUF","LITTERATURE_AFRICAINE"]' },
+        ],
+      }),
+      line("c", { action: "SHOP_PROFILE_CHANGE_REFUSED", kind: null, changes: [{ field: "fields", before: null, after: '["name","hours"]' }] }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Boutique validée" }));
+    let dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Rôle du compte : Lecteur → Libraire");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Page de la boutique modifiée" }));
+    dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Ville : Yaoundé → Douala");
+    expect(dialog).toHaveTextContent("Type d’activité : vide → Stand ou bouquiniste de marché");
+    expect(dialog).toHaveTextContent("Spécialités : vide → Neuf, Littérature africaine");
+    expect(dialog).not.toHaveTextContent('"NEUF"');
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Modification de la page refusée" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Champs : vide → Nom, Horaires");
+  });
+
+  it("a line with no before / after says so", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Rappel fait" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Aucun avant / après enregistré pour cette ligne.");
+  });
+
+  it("the overlay is a drawer on a phone", async () => {
+    setViewport(390);
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Boutique validée" }));
+    const panel = await screen.findByRole("dialog");
+    expect(panel).toHaveAttribute("data-slot", "drawer-content");
+    expect(panel).toHaveTextContent("Statut : En attente → Validée");
+  });
+
+  it("« Plus ancien » adds the next page under the first, never a line twice, and goes when there is no more", async () => {
+    await show(LINES, "cursor-1");
+    fetchMock.mockResolvedValueOnce(Response.json({ items: [line("l3"), line("l4", { action: "SHOP_REFUSED" })], nextCursor: null }));
+    fireEvent.click(screen.getByRole("button", { name: "Plus ancien" }));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Lignes du journal" })).getAllByRole("listitem")).toHaveLength(4));
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/v1/admin/journal?cursor=cursor-1");
+    expect(screen.queryByRole("button", { name: "Plus ancien" })).toBeNull();
+  });
+
+  it("« Plus ancien » failing says so", async () => {
+    await show(LINES, "cursor-1");
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    fireEvent.click(screen.getByRole("button", { name: "Plus ancien" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Impossible de charger la suite. Réessayez."));
+  });
+
+  it("empty: « Rien d'enregistré pour l'instant »", async () => {
+    await show([]);
+    expect(screen.getByText("Rien d’enregistré pour l’instant")).toBeInTheDocument();
+  });
+
+  it("an unknown code shows raw, a deleted account « Compte supprimé »", async () => {
+    await show([line("x", { action: "SOMETHING_NEW", kind: null, actor: { type: "deleted", name: null }, subject: { type: "account", id: "u", name: null, openable: false } })]);
+    const row = within(screen.getByRole("list", { name: "Lignes du journal" })).getByRole("listitem");
+    expect(row).toHaveTextContent("SOMETHING_NEW · Compte supprimé");
+    expect(row).toHaveTextContent("Par Compte supprimé");
+    expect(row).toHaveTextContent("Autre");
+  });
+
+  it("signed out refreshes the session; not an admin renders nothing", async () => {
+    answer.status = 401;
+    answer.data = undefined;
+    renderWithIntl(await JournalPage({ searchParams: Promise.resolve({}) }));
+    expect(SessionRefresh).toHaveBeenCalledWith({ next: "/admin/journal" }, undefined);
+    answer.status = 403;
+    expect(await JournalPage({ searchParams: Promise.resolve({}) })).toBeNull();
+  });
+});
+
+describe("/en/admin/journal (story 10-02)", () => {
+  it("labels, chips and the overlay's field names read in English", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <JournalList filter="all" initial={{ items: LINES as never, nextCursor: "c" }} />
+      </NextIntlClientProvider>,
+    );
+    const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Settings"]);
+    const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
+    expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
+    expect(rows[2]).toHaveTextContent("By You");
+    expect(screen.getByRole("button", { name: "Older" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See what changed: Shop approved" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Status: Pending → Approved");
+  });
+});

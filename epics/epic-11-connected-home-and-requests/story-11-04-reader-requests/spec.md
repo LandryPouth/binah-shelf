@@ -40,14 +40,14 @@ The reader asks for exactly the book they want: author, edition, the condition t
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha publishes « Le Pauvre Christ de Bomba », Mongo Beti, Occasion, Douala, ≤ 4 000 F, when anyone opens `/requests`, then the row shows those facts and never her name; given her 11th open request, then 409 `TOO_MANY_OPEN_REQUESTS`.
-- [ ] Given Paul taps « moi aussi » twice, then the count rises once and his row reads « vous aussi »; given Aïcha on her own request, then 409.
-- [ ] Given Aïcha's request linked to « Le Monde s'effondre », Yaoundé, Occasion OK, ≤ 6 000 F, when Page 237 publishes an in-stock copy in good condition at 5 500 F, then after the sweep the request is `FOUND`, it reads « Trouvé chez Page 237 · Bon état · 5 500 F », and Aïcha and her supporters each get one `REQUEST_FOUND`; given a copy at 7 000 F, then it stays `OPEN`.
-- [ ] Given a request created 61 days ago, when the daily sweep runs, then it is `CLOSED` and leaves « Les plus demandés ».
-- [ ] Given the owner hides a request, then it disappears from every list, and an audit entry names the owner and the reason; given a reader calling the route, then 403.
-- [ ] Given `/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Demande and Demande-mobile.
-- [ ] Given details « contact : wa.me/2376… », when the request is posted, then the 14-02 guard refuses it with its code and no row is written.
-- [ ] Given two runs of the expiry sweep at the same moment, when both start, then one runs and the other skips (14-04's lock).
+- [x] Given Aïcha publishes « Le Pauvre Christ de Bomba », Mongo Beti, Occasion, Douala, ≤ 4 000 F, when anyone opens `/requests`, then the row shows those facts and never her name; given her 11th open request, then 409 `TOO_MANY_OPEN_REQUESTS`.
+- [x] Given Paul taps « moi aussi » twice, then the count rises once and his row reads « vous aussi »; given Aïcha on her own request, then 409.
+- [x] Given Aïcha's request linked to « Le Monde s'effondre », Yaoundé, Occasion OK, ≤ 6 000 F, when Page 237 publishes an in-stock copy in good condition at 5 500 F, then after the sweep the request is `FOUND`, it reads « Trouvé chez Page 237 · Bon état · 5 500 F », and Aïcha and her supporters each get one `REQUEST_FOUND`; given a copy at 7 000 F, then it stays `OPEN`.
+- [x] Given a request created 61 days ago, when the daily sweep runs, then it is `CLOSED` and leaves « Les plus demandés ».
+- [x] Given the owner hides a request, then it disappears from every list, and an audit entry names the owner and the reason; given a reader calling the route, then 403.
+- [x] Given `/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Demande and Demande-mobile.
+- [x] Given details « contact : wa.me/2376… », when the request is posted, then the 14-02 guard refuses it with its code and no row is written.
+- [x] Given two runs of the expiry sweep at the same moment, when both start, then one runs and the other skips (14-04's lock).
 
 ## Edge Cases
 

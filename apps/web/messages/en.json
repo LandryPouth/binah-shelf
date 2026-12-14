@@ -923,7 +923,8 @@
     "translation": "Translation",
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
-    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}"
+    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
+    "journal": "Journal"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1425,6 +1426,15 @@
     },
     "public": {
       "hours": "Opening hours"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop has been suspended since {date}",
+      "reason": "Reason given by Binah Shelf: {reason}",
+      "after": "Your books are not visible and cannot be changed during the suspension; they stay saved.",
+      "action": "Contact us",
+      "notice": "Shop suspended since {date}: read only",
+      "noticeBody": "You can look at your books and orders; nothing can be changed during the suspension."
     }
   },
   "cart": {
@@ -2187,6 +2197,65 @@
       "closed": "This call back has already been handled.",
       "signedOut": "Your session has expired: please sign in again.",
       "failed": "The action did not go through. Please try again."
+    },
+    "linkedGone": "This application is no longer in the queue: it was decided, or it waits further down the list.",
+    "shops": {
+      "title": "All shops",
+      "search": "Search a shop",
+      "searchPlaceholder": "Name or district",
+      "filters": "Shop status",
+      "approved": "Approved",
+      "suspended": "Suspended",
+      "loading": "Loading the shops…",
+      "more": "Show more shops",
+      "row": {
+        "place": "{district}, {city}",
+        "owner": "Run by {owner}",
+        "noOwner": "No bookseller account",
+        "copies": "{count, plural, =0 {No book on sale} one {# book on sale} other {# books on sale}}",
+        "approved": "Approved",
+        "suspendedSince": "Suspended since {date}",
+        "suspend": "Suspend",
+        "reinstate": "Reinstate",
+        "suspendNamed": "Suspend {name}",
+        "reinstateNamed": "Reinstate {name}"
+      },
+      "empty": {
+        "label": "Shops",
+        "title": "No shop matches",
+        "description": "Try another name or district, or clear the filter."
+      },
+      "none": {
+        "label": "Shops",
+        "title": "No approved shop yet",
+        "description": "Shops show here as soon as they are approved."
+      },
+      "failed": {
+        "label": "Shops",
+        "title": "The list could not be read",
+        "description": "Check the connection, then try again.",
+        "retry": "Try again"
+      },
+      "reason": "Reason",
+      "reasonHint": "{min} to {max} characters. The bookseller reads it as written, and it stays in the log.",
+      "reasonShort": "Write at least {min} characters.",
+      "cancel": "Cancel",
+      "suspendAsk": {
+        "title": "Suspend {name}?",
+        "description": "It leaves the search, the book pages and the shop list; its storefront is no longer visible. Its books, pause and orders stay as they are."
+      },
+      "reinstateAsk": {
+        "title": "Reinstate {name}?",
+        "description": "It comes back online as it was, with its books and any pause."
+      },
+      "suspendedToast": "{name} is suspended.",
+      "reinstatedToast": "{name} is online again.",
+      "errors": {
+        "notSuspendable": "This shop is no longer approved or suspended: the list is read again.",
+        "notFound": "This shop cannot be found: the list is read again.",
+        "signedOut": "Your session has expired: sign in again.",
+        "failed": "The request did not go through. Try again."
+      }
     }
   },
   "onboarding": {
@@ -2316,6 +2385,12 @@
       "title": "Your bookshop is online",
       "description": "{name} is visible to readers: add your books from your space.",
       "action": "Go to my space"
+    },
+    "suspended": {
+      "label": "Shop suspended",
+      "title": "Your shop is suspended",
+      "description": "“{name}” is not visible for now. My shop says why.",
+      "action": "See my shop"
     }
   },
   "translation": {
@@ -2451,6 +2526,7 @@
     "NOT_PENDING": "This request is no longer waiting for approval.",
     "NOT_PUBLISHED": "This book is not online.",
     "NOT_REFUSED": "Only a refused request can be taken up again: reload the page.",
+    "NOT_SUSPENDED": "This shop is not suspended.",
     "NO_APPLICATION": "You have not asked for a shop yet.",
     "NO_CHANGE": "Nothing changed: edit at least one part of your storefront.",
     "NO_CURRENT_CODE": "No code sent.",
@@ -2463,6 +2539,7 @@
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
+    "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
@@ -2486,6 +2563,8 @@
     "SESSION_NOT_FOUND": "This device is no longer signed in.",
     "SHELF_FULL": "Your shelf is full. Remove a book to keep this one.",
     "SHOP_NOT_APPROVED": "Your shop must be approved by Binah Shelf for this.",
+    "SHOP_NOT_FOUND": "This shop cannot be found.",
+    "SHOP_NOT_SUSPENDABLE": "Only an approved shop can be suspended, and only a suspended shop can be reinstated: reload the page.",
     "SHOP_PAUSED": "This shop has paused its orders.",
     "SOCIAL_ALREADY_LINKED": "This Binah Shelf account is already linked to another account of this service.",
     "SOCIAL_LINK_INVALID": "This link is no longer valid. Start signing in again.",
@@ -2494,6 +2573,7 @@
     "STOCK_RESERVED": "{reservedQuantity, plural, one {# copy reserved} other {# copies reserved}} by a payment in progress.",
     "STORE_NOT_FOUND": "This shop cannot be found.",
     "TOO_MANY_CODES": "3 codes an hour at most, to protect your account.",
+    "TOO_MANY_OPEN_REQUESTS": "You already have 10 open requests: wait until one is found or ends.",
     "TOO_MANY_PENDING_ORDERS": "You already have too many orders waiting for payment. Pay one or wait for its reservation to end.",
     "TOO_MANY_UPLOADS": "Too many photos sent: try again later.",
     "UNAUTHENTICATED": "You must be signed in.",
@@ -2618,7 +2698,7 @@
     "metaTitle": "Wanted: ask for a book",
     "eyebrow": "Readers’ requests",
     "title": "Wanted…",
-    "intro": "Can’t find a book on Binah Shelf? Ask for it. The city’s shops see your request; as soon as one has it, its answer shows here, and on WhatsApp if your number is verified.",
+    "intro": "Can’t find a book on Binah Shelf? Ask for it. Every shop in the city sees your request; as soon as one puts it on sale, the request turns “Found”.",
     "form": {
       "label": "Ask for a book",
       "title": "Book title",
@@ -2626,7 +2706,7 @@
       "city": "City",
       "submit": "Post my request",
       "sending": "Posting…",
-      "privacy": "Your name is not shown. Booksellers only see the title, the city and the date.",
+      "privacy": "Your name is not shown. Booksellers only see the title, the city, the condition and the budget.",
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
@@ -2634,18 +2714,56 @@
       "whatsappConfirm": "Confirm my number",
       "whatsappConfirmHint": "to hear on WhatsApp when a bookseller has the book.",
       "whatsappStopped": "You replied STOP on WhatsApp: nothing is sent.",
-      "whatsappSettings": "What we send you"
+      "whatsappSettings": "What we send you",
+      "open": "Ask for a book",
+      "author": "Author",
+      "authorHint": "(if you know it)",
+      "authorPlaceholder": "Chinua Achebe",
+      "details": "Edition, ISBN or detail",
+      "detailsHint": "(optional)",
+      "detailsPlaceholder": "E.g. CLÉ edition, Form 2 syllabus",
+      "condition": "Condition accepted",
+      "conditions": {
+        "NEW_ONLY": "New only",
+        "USED": "Used",
+        "ANY": "Either"
+      },
+      "budget": "Max budget",
+      "budgetUnit": "FCFA",
+      "budgetRange": "A budget between {min} and {max}.",
+      "school": "School syllabus",
+      "onSale": "It’s already on sale:",
+      "onSaleSee": "see",
+      "onSaleShops": "{shops, plural, one {# shop} other {# shops}} · from {price}",
+      "askAnyway": "Ask for it anyway",
+      "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in your condition and budget.",
+      "unlink": "Remove the link",
+      "tooLongField": "{max} characters at most.",
+      "cover": {
+        "label": "A photo of the cover?",
+        "hint": "(optional)",
+        "add": "Add a photo",
+        "sending": "Sending… {percent}%",
+        "remove": "Remove the photo",
+        "preview": "Cover photo",
+        "wait": "Wait for the photo to finish sending.",
+        "errors": {
+          "type": "Format refused: JPEG, PNG, WebP or HEIC.",
+          "large": "Photo too heavy: 10 MB at most.",
+          "unavailable": "Photos are unavailable for now.",
+          "tooMany": "Too many photos sent for now: try again later.",
+          "failed": "The upload did not go through.",
+          "notApproved": "The upload did not go through."
+        }
+      }
     },
     "mine": {
       "title": "My requests",
-      "searching": "Searching",
       "found": "Found at {shop} · {price}",
-      "meta": "{city} · {date}",
-      "lifetime": "A request stays open for {days} days.",
       "empty": {
         "label": "My requests",
         "title": "No request yet.",
-        "description": "Can’t find the book you want anywhere? Ask for it above: shops’ answers will show here."
+        "description": "Can’t find the book you want anywhere? Ask for it: shops’ answers will show here."
       },
       "signedOut": {
         "label": "My requests",
@@ -2653,6 +2771,52 @@
         "description": "Your requests and the shops’ answers show here once you’re signed in.",
         "action": "Sign in"
       }
+    },
+    "list": {
+      "tabsLabel": "Filter the requests",
+      "tabs": {
+        "popular": "Most wanted",
+        "recent": "Recent",
+        "found": "Found · {count}",
+        "mine": "My requests · {count}"
+      },
+      "searching": "Searching",
+      "foundStatus": "Found",
+      "meta": "{city} · {when}",
+      "budget": "Budget · {price}",
+      "school": "School syllabus",
+      "foundOne": "Found at {shop} · {condition} · {price}",
+      "foundMany": "Found at {shops} shops · from {price}",
+      "seeOffer": "See the offer →",
+      "meToo": "me too",
+      "youToo": "you too",
+      "meTooLabel": "Me too, I’m looking for “{title}” ({count})",
+      "yours": "your request",
+      "more": "See more",
+      "loading": "Loading the requests…",
+      "failed": "The requests could not be loaded.",
+      "retry": "Try again",
+      "footnote": "A request stays open for {days} days. The more “me too” it gets, the higher it rises for booksellers.",
+      "empty": {
+        "popular": {
+          "label": "Wanted…",
+          "title": "No open request yet.",
+          "description": "Can’t find the book you want anywhere? Be the first to ask: the city’s shops will see it."
+        },
+        "recent": {
+          "label": "Recent",
+          "title": "No recent request.",
+          "description": "Readers’ new requests show here as soon as they are posted."
+        },
+        "found": {
+          "label": "Found",
+          "title": "No request found yet.",
+          "description": "As soon as a shop puts a wanted book on sale, the request shows here with its price."
+        }
+      },
+      "supported": "Requests you support",
+      "moreFailed": "The next requests could not be loaded.",
+      "cover": "Cover of “{title}”"
     }
   },
   "sellerRequests": {
@@ -2941,6 +3105,187 @@
       "changed": "Your number changed in the meantime: here is the one to accept.",
       "load": "Your preferences could not be read. Reload the page.",
       "retry": "Try again"
+    }
+  },
+  "journal": {
+    "eyebrow": "Desk · journal",
+    "title": "Who did what",
+    "lead": "Every decision and change recorded, newest first: who, when, why, before and after.",
+    "list": "Journal lines",
+    "filters": {
+      "label": "Filter the journal",
+      "all": "All",
+      "shops": "Shops",
+      "callbacks": "Callbacks",
+      "moderation": "Moderation",
+      "settings": "Settings"
+    },
+    "kinds": {
+      "shops": "Shop",
+      "callbacks": "Callback",
+      "moderation": "Moderation",
+      "settings": "Setting",
+      "other": "Other"
+    },
+    "actions": {
+      "SHOP_APPROVED": "Shop approved",
+      "SHOP_REFUSED": "Shop refused",
+      "SHOP_CHANGES_REQUESTED": "Changes requested",
+      "SHOP_REOPENED": "Application reopened",
+      "SHOP_CHECK_SEEN": "Check ticked",
+      "SHOP_CHECK_CLEARED": "Check unticked",
+      "SHOP_PROFILE_CHANGED": "Shop page edited",
+      "PHONE_CALLBACK_REQUESTED": "Callback requested",
+      "PHONE_CALLBACK_DONE": "Callback done",
+      "SHOP_SUSPENDED": "Shop suspended",
+      "SHOP_REINSTATED": "Shop reinstated",
+      "LISTING_REMOVED": "Copy withdrawn",
+      "LISTING_RESTORED": "Copy back online",
+      "REPORT_DISMISSED": "Report dismissed",
+      "EDITION_COVER_REMOVED": "Cover removed",
+      "TITLE_ALIAS_REMOVED": "Title link removed",
+      "REQUEST_HIDDEN": "Request hidden",
+      "TRANSLATION_SWITCHED": "Automatic translation switched",
+      "COMMISSION_RATE_CHANGED": "Commission rate changed",
+      "REFERENCE_APPROVED": "Reference approved",
+      "REFERENCE_CORRECTED": "Reference corrected",
+      "REFERENCE_MERGED": "Reference merged",
+      "REFERENCE_REFUSED": "Reference refused",
+      "SHOP_PROFILE_CHANGE_REFUSED": "Shop page change refused"
+    },
+    "actors": {
+      "you": "You",
+      "system": "System",
+      "deleted": "Deleted account"
+    },
+    "subjects": {
+      "deleted": "Deleted account",
+      "setting": "Platform setting",
+      "edition": "Edition {isbn}",
+      "unknown": "Deleted item"
+    },
+    "byline": "By {actor} · {date}",
+    "reason": "Reason: {reason}",
+    "openShop": "Open the application of {name}",
+    "showChanges": "See what changed: {action}",
+    "overlay": {
+      "title": "What changed",
+      "close": "Close",
+      "none": "No before / after recorded for this line.",
+      "empty": "empty",
+      "change": "{field}: {before} → {after}"
+    },
+    "fields": {
+      "status": "Status",
+      "enabled": "On",
+      "phone": "Number",
+      "check": "Check",
+      "name": "Name",
+      "tagline": "Tagline",
+      "about": "About",
+      "city": "City",
+      "district": "District",
+      "address": "Address",
+      "hours": "Hours",
+      "specialities": "Specialities",
+      "activityType": "Kind of business",
+      "isbn": "ISBN",
+      "value": "Value",
+      "ownerRole": "Account role",
+      "fields": "Fields",
+      "title": "Title",
+      "author": "Author",
+      "publisher": "Publisher",
+      "publishedYear": "Year",
+      "pages": "Pages",
+      "language": "Language",
+      "format": "Format",
+      "rayon": "Shelf",
+      "workStatus": "Work status",
+      "refusedIsbn": "Refused ISBN"
+    },
+    "values": {
+      "status": {
+        "DRAFT": "Draft",
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused",
+        "CHANGES_REQUESTED": "Changes requested",
+        "SUSPENDED": "Suspended",
+        "REMOVED": "Withdrawn",
+        "PENDING_REVIEW": "Awaiting review",
+        "FOUND": "Found",
+        "NONE": "None"
+      },
+      "enabled": {
+        "true": "Yes",
+        "false": "No"
+      },
+      "check": {
+        "IDENTITY": "ID document",
+        "RCCM": "RCCM",
+        "STAND_PHOTO": "Stand photo"
+      },
+      "workStatus": {
+        "PENDING_REVIEW": "Awaiting review",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused"
+      },
+      "ownerRole": {
+        "READER": "Reader",
+        "SELLER": "Bookseller",
+        "ADMIN": "Team"
+      },
+      "city": {
+        "DOUALA": "Douala",
+        "YAOUNDE": "Yaoundé",
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
+      },
+      "activityType": {
+        "SHOP_WITH_PREMISES": "Bookshop with premises",
+        "MARKET_STAND": "Market stand or second-hand bookseller"
+      },
+      "specialities": {
+        "LITTERATURE_AFRICAINE": "African literature",
+        "JEUNESSE": "Children’s books",
+        "NEUF": "New",
+        "OCCASION": "Used",
+        "SCOLAIRE": "School books",
+        "BD_MANGAS": "Comics & manga",
+        "UNIVERSITAIRE": "University",
+        "ANGLAIS": "English-language"
+      },
+      "format": {
+        "BROCHE": "Paperback",
+        "POCHE": "Pocket",
+        "RELIE": "Hardcover"
+      },
+      "rayon": {
+        "ROMANS": "Novels",
+        "SCOLAIRE": "School books",
+        "JEUNESSE": "Children’s books",
+        "BUSINESS": "Business & self-help",
+        "BD_MANGAS": "Comics & manga",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essays & non-fiction"
+      }
+    },
+    "older": "Older",
+    "loading": "Loading…",
+    "olderFailed": "Couldn’t load more. Try again.",
+    "empty": {
+      "label": "Journal",
+      "title": "Nothing recorded yet",
+      "description": "The desk’s decisions and the shops’ changes will show here."
+    },
+    "emptyKind": {
+      "label": "Journal",
+      "title": "Nothing under this filter",
+      "description": "No line of this kind yet."
     }
   }
 }

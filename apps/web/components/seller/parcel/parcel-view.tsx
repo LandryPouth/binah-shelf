@@ -12,7 +12,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
+import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
 
@@ -22,11 +23,13 @@ const DOUALA = "Africa/Douala";
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
  * the order stands, the books to gather ticked one by one (saved per book by the API), « Colis
  * prêt » once all are in hand, the buyer and the money. A paid order not yet accepted shows
- * « Accepter » instead of the checklist. Every write answers the parcel read again.
+ * « Accepter » instead of the checklist. Every write answers the parcel read again. `readOnly` (a
+ * suspended shop, story 10-03): the parcel without « Accepter », ticks nor « Colis prêt ».
  */
-export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
+export function ParcelView({ parcel: initial, readOnly = false }: { parcel: SellerParcel; readOnly?: boolean }) {
   const t = useTranslations("sellerParcel");
-  const router = useRouter();
+  const refresh = useRefreshWithLoading();
+  const trackLoading = useTrackLoading();
   const [parcel, setParcel] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const pickup = parcel.mode === "CUSTOMER_PICKUP";
@@ -41,7 +44,7 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
     }
     if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
     // Signed out (the page asks to sign in again), gone or moved on: the page reads again.
-    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notInPreparation") router.refresh();
+    if (outcome.signedOut || outcome.form === "gone" || outcome.form === "notInPreparation") refresh();
     return false;
   }
 
@@ -53,9 +56,9 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
 
   async function ready() {
     setBusy("ready");
-    if (settle(await markReady(parcel.ref))) {
+    if (settle(await trackLoading(markReady(parcel.ref)))) {
       toast.success(t("ready.done", { ref: parcel.ref }));
-      router.refresh();
+      refresh();
     }
     setBusy(null);
   }
@@ -83,9 +86,11 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
                 {t("toAccept.title")}
               </h2>
               <p className="mt-2 text-[14.5px] text-ink-2">{t("toAccept.description")}</p>
-              <div className="mt-4">
-                <AcceptButton orderRef={parcel.ref} />
-              </div>
+              {readOnly ? null : (
+                <div className="mt-4">
+                  <AcceptButton orderRef={parcel.ref} />
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -95,10 +100,10 @@ export function ParcelView({ parcel: initial }: { parcel: SellerParcel }) {
               <p className="mt-2 text-[14.5px] text-ink-2">{t("gather.hint", { picked, total: parcel.items.length })}</p>
               <ul aria-label={t("gather.title")} className="mt-4 divide-y divide-line border-y border-line">
                 {parcel.items.map((item) => (
-                  <PickRow key={item.id} item={item} disabled={parcel.status !== "ACCEPTED" || busy !== null} onToggle={(next) => toggle(item, next)} />
+                  <PickRow key={item.id} item={item} disabled={readOnly || parcel.status !== "ACCEPTED" || busy !== null} onToggle={(next) => toggle(item, next)} />
                 ))}
               </ul>
-              {parcel.status === "ACCEPTED" ? (
+              {readOnly && parcel.status === "ACCEPTED" ? null : parcel.status === "ACCEPTED" ? (
                 <Button type="button" variant="ink" size="lg" className="mt-6 h-12 w-full rounded-full text-[15px] desktop:w-auto desktop:px-8" disabled={!allPicked || busy !== null} aria-busy={busy === "ready" || undefined} onClick={ready}>
                   {busy === "ready" ? t("ready.busy") : t(`ready.${way}`)}
                 </Button>

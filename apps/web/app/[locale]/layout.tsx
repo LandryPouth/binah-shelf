@@ -10,6 +10,7 @@ import { cn } from "@binah/ui/lib/utils";
 import { GlobalOverlays } from "@/components/overlays/global-overlays";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { LocaleSync } from "@/components/shell/locale-sync";
+import { TopLoader } from "@/components/shell/top-loader";
 import { UrlLocaleProvider } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { SessionRefresh } from "@/components/auth/session-refresh";
@@ -64,6 +65,8 @@ export default async function RootLayout({ children, params }: { children: React
   return (
     <html lang={locale} className={cn("font-sans antialiased", fontSans.variable, fontSerif.variable, fontMono.variable)}>
       <body>
+        {/* The top loading bar of every page (story 16-02). */}
+        <TopLoader />
         <UrlLocaleProvider locale={locale}>
         <ClientMessages segment="root">
           {children}

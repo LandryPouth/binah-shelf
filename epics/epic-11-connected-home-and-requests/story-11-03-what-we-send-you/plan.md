@@ -38,6 +38,7 @@ Validation focus: nothing is sent without consent for the current number; per-us
 - **`.dependency-cruiser.cjs`: `test/notification-preferences.e2e-spec.ts` joins the notifications e2e allowed to import the dev WhatsApp sender** (rule `phone-messages-via-verification-only`), for the same reason as 11-01's and 11-02's: it records which number a message went to. No `src` file gained access.
 - **The masked number is `maskPhone`'s** (`+237 6•• •• •• 12`), the one format of epic 03, not the mockup's `6 77 •• •• 12`: one implementation per rule.
 - **`/requests` line**: ticked while the yes holds and « Réponses à mes demandes » is on; unticking turns that kind off only. Without a yes for the current number it is a link « Confirmer mon numéro » to `/account#notifications` (consent is given there, with its explanation, never by a tick on another page).
+- `REQUEST_FOUND` (story 11-04) has no preference of its own: it obeys `REQUEST_ANSWERED`'s « Réponses à mes demandes ». Key the preference check on `PREFERENCE_KIND_OF[kind]` (`notifications/public`), never on the kind (11-04 review round 2).
 
 ## Test Plan
 

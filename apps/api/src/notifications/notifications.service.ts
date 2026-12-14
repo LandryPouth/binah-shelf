@@ -10,14 +10,17 @@ import { PrismaService } from '../prisma/prisma.service.js';
 /** The Meta template of each kind (one template name per kind, in each language). */
 const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> = {
   REQUEST_ANSWERED: 'request_answered',
+  REQUEST_FOUND: 'request_found',
 };
 
 /**
  * The switch of « Ce qu'on vous envoie » each kind obeys (story 11-03): the reader turns a kind of
- * message off there, never a template. Several kinds may share one switch.
+ * message off there, never a template. Several kinds may share one switch: a found request is news
+ * about a request, so it follows « Réponses à mes demandes » (story 11-04 spec).
  */
 export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationPreferenceKind>> = {
   REQUEST_ANSWERED: 'REQUEST_ANSWERED',
+  REQUEST_FOUND: 'REQUEST_ANSWERED',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

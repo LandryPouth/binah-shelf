@@ -2,7 +2,8 @@
 
 import NextLink from "next/link";
 import { usePathname as useNextPathname, useRouter as useNextRouter } from "next/navigation";
-import { type ComponentProps, createContext, type ReactNode, useContext, useMemo } from "react";
+import { useTopLoader } from "nextjs-toploader";
+import { type ComponentProps, createContext, type ReactNode, useContext, useMemo, useRef } from "react";
 import { type Locale, localeOfPath, withLocale, withoutLocale } from "@/lib/locale";
 
 /**
@@ -35,19 +36,32 @@ export function Link({ href, ...props }: ComponentProps<typeof NextLink>) {
   return <NextLink href={typeof href === "string" ? localize(href) : href} {...props} />;
 }
 
-/** `next/navigation`'s router: `push`, `replace` and `prefetch` go to the page's language. */
+/**
+ * `next/navigation`'s router: `push`, `replace` and `prefetch` go to the page's language, and
+ * `push` and `replace` light the top loading bar first (story 16-02): the app's one router, the
+ * raw one is refused by lint outside this file (`.oxlintrc.json`). The bar completes when the
+ * new page renders (the library watches the URL).
+ */
 export function useRouter(): ReturnType<typeof useNextRouter> {
   const router = useNextRouter();
   const localize = useLocalize();
+  // The library hands a new object each render: the first one is kept, so the router stays stable.
+  const loader = useRef(useTopLoader()).current;
   return useMemo(
     () => ({
       ...router,
       // Only the arguments given are passed on: `push(href)` stays a one-argument call.
-      push: (href, ...rest) => router.push(localize(href), ...rest),
-      replace: (href, ...rest) => router.replace(localize(href), ...rest),
+      push: (href, ...rest) => {
+        loader.start();
+        router.push(localize(href), ...rest);
+      },
+      replace: (href, ...rest) => {
+        loader.start();
+        router.replace(localize(href), ...rest);
+      },
       prefetch: (href, ...rest) => router.prefetch(localize(href), ...rest),
     }),
-    [router, localize],
+    [router, localize, loader],
   );
 }
 

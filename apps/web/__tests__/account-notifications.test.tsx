@@ -224,7 +224,8 @@ describe("/account « Ce qu’on vous envoie » (story 11-03)", () => {
 
     for (const without of [VERIFIED_ONLY, { ...CONSENTED, consent: { ...CONSENTED.consent!, current: false } }]) {
       const line = renderWithIntl(<RequestForm signedIn send={send} whatsapp={without} />);
-      expect(screen.queryByRole("checkbox")).toBeNull();
+      // The form has its own « Programme scolaire » box (story 11-04): no WhatsApp one.
+      expect(screen.queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
       expect(screen.getByRole("link", { name: "Confirmer mon numéro" })).toHaveAttribute("href", "/account#notifications");
       line.unmount();
     }

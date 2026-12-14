@@ -37,6 +37,9 @@ model Store {
   reviewedBy   User?       @relation("StoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   /// The admin's reason for a refusal or a change request (story 03-04).
   reviewNote   String?
+  /// Since when the shop is suspended (story 10-03); set exactly when `status` is SUSPENDED
+  /// (CHECK Store_suspended_dated). The reason is in the journal only.
+  suspendedAt  DateTime?
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
@@ -81,7 +84,8 @@ model Store {
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
-  @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
+  /// A suspended shop keeps its number (story 10-03), so reinstating it never clashes.
+  @@unique([phone], map: "Store_phone_approved_key", where: raw("status = ANY (ARRAY['APPROVED'::\"StoreStatus\", 'SUSPENDED'::\"StoreStatus\"])"))
   @@index([status, submittedAt])
   /// The other-language titles its copies vouched for (story 15-03).
   titleAliasClaims  BookTitleAliasClaim[]
@@ -96,6 +100,9 @@ enum StoreStatus {
   APPROVED
   REFUSED
   CHANGES_REQUESTED
+  /// Suspended by the owner (story 10-03): hidden from every public read and closed to every
+  /// seller write, as any status but APPROVED; reinstated to APPROVED. Why: the journal's SHOP_SUSPENDED line.
+  SUSPENDED
 }
 
 /// « Ce que vous vendez surtout » (board Vendeur-inscription step 2), several per shop.
@@ -164,6 +171,8 @@ model Book {
   searchAuthor   String?            @default(dbgenerated("binah_normalise(author)")) @ignore
   editions       BookEdition[]
   listings       Listing[]
+  /// Readers' requests linked to this book (story 11-04).
+  bookRequests   BookRequest[]
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
@@ -255,8 +264,13 @@ enum PhotoUploadStatus {
 /// attached for 24 h: destroyed by the daily cleanup (photo-cleanup.service.ts).
 model PhotoUpload {
   id              String            @id @default(uuid()) @db.Uuid
-  storeId         String            @db.Uuid
-  store           Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The shop that sent it (a copy's photo); none for a reader's request cover (story 11-04).
+  storeId         String?           @db.Uuid
+  store           Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  /// The reader who sent it, for their request's cover (story 11-04); never with a shop
+  /// (CHECK PhotoUpload_one_owner). Their account's deletion leaves it ownerless: the cleanup destroys it.
+  userId          String?           @db.Uuid
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// The full public id at Cloudinary (`<CLOUDINARY_FOLDER>/listings/<uuid>`).
   publicId        String            @unique
   status          PhotoUploadStatus @default(PENDING)
@@ -275,8 +289,11 @@ model PhotoUpload {
   cleanupFailedAt DateTime?
   /// The listing it shows, once attached (one listing at most).
   listingPhoto    ListingPhoto?
+  /// The request it shows, once attached (story 11-04; one request at most).
+  bookRequest     BookRequest?
 
   @@index([storeId, createdAt])
+  @@index([userId, createdAt])
   @@index([status, createdAt])
 }
 
@@ -407,6 +424,9 @@ model User {
   /// Owned by the `shelf` module (story 06-06): identity never reads it.
   shelfItems           ShelfItem[]
   bookRequests         BookRequest[]
+  requestSupports      RequestSupport[]
+  /// Their request covers (story 11-04).
+  photoUploads         PhotoUpload[]
   notifications        Notification[]
   /// What the reader lets Binah send them, kind by kind (story 11-03).
   notificationPreferences NotificationPreference[]
@@ -1109,21 +1129,75 @@ enum BookRequestStatus {
 /// « On cherche… » (story 11-01): a book a signed-in reader could not find, shown to the approved
 /// shops of its city without the reader's name or id. Written by `requests` only.
 model BookRequest {
-  id        String            @id @default(uuid()) @db.Uuid
+  id                String            @id @default(uuid()) @db.Uuid
   /// The reader; their account's deletion removes the request (the `requests` deletion hook).
-  userId    String            @db.Uuid
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            String            @db.Uuid
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// 2–120 characters, trimmed (CHECK BookRequest_title_length).
-  title     String
-  city      City
-  status    BookRequestStatus @default(OPEN)
-  createdAt DateTime          @default(now())
+  title             String
+  city              City
+  status            BookRequestStatus @default(OPEN)
+  createdAt         DateTime          @default(now())
   /// `createdAt` + 60 days (CHECK BookRequest_expires_after_created).
-  expiresAt DateTime
-  answers   RequestAnswer[]
+  expiresAt         DateTime
+  answers           RequestAnswer[]
+  /// Story 11-04: « Auteur (si vous le connaissez) », 1–80 characters, trimmed (CHECK BookRequest_author_length).
+  author            String?
+  /// « Édition, ISBN ou précision », 1–160 characters, trimmed (CHECK BookRequest_details_length). Shown as typed.
+  details           String?
+  /// « État accepté »: Neuf seulement / Occasion / Peu importe.
+  acceptedCondition RequestCondition  @default(ANY)
+  /// « Budget max FCFA », 500–200 000 (CHECK BookRequest_budget_range); none: any price.
+  budgetXaf         Int?
+  /// « Programme scolaire ».
+  school            Boolean           @default(false)
+  /// The book it asks for, when the reader picked a suggestion (or a shop's answer linked it, 11-05);
+  /// only a linked request turns FOUND by itself.
+  bookId            String?           @db.Uuid
+  book              Book?             @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  /// « moi aussi »: the count of `supports`, kept by the writes of `requests` (CHECK not negative).
+  supportCount      Int               @default(0)
+  supports          RequestSupport[]
+  /// FOUND only (CHECK BookRequest_found_facts): when, how many shops, the lowest price; with one
+  /// shop, its name and the copy's condition (« Trouvé chez Page 237 · Bon état · 5 500 F »).
+  foundAt           DateTime?
+  foundShops        Int?
+  foundPriceXaf     Int?
+  foundShopName     String?
+  foundCondition    BookCondition?
+  /// Hidden by the owner after the fact (audited): out of every list, its answers stay.
+  hiddenAt          DateTime?
+  /// « Une photo de la couverture ? » (story 11-04): the reader's upload, one per request, and its
+  /// URL; both or neither (CHECK BookRequest_photo_both). Let go when the request closes or is
+  /// hidden, then destroyed by the daily photo cleanup.
+  photoUploadId     String?           @unique @db.Uuid
+  photoUpload       PhotoUpload?      @relation(fields: [photoUploadId], references: [id], onDelete: Restrict)
+  photoUrl          String?
 
   @@index([city, status, createdAt])
   @@index([userId, createdAt])
+  @@index([status, supportCount, createdAt])
+  @@index([status, foundAt])
+  @@index([bookId])
+}
+
+/// « État accepté » of a request (story 11-04). USED: a second-hand copy only (any condition but NEW).
+enum RequestCondition {
+  NEW_ONLY
+  USED
+  ANY
+}
+
+/// « moi aussi » (story 11-04): one per reader and request, never on one's own. Written by `requests` only.
+model RequestSupport {
+  requestId String      @db.Uuid
+  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String      @db.Uuid
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@id([requestId, userId])
+  @@index([userId])
 }
 
 /// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
@@ -1144,6 +1218,8 @@ model RequestAnswer {
 /// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
 enum NotificationKind {
   REQUEST_ANSWERED
+  /// A request of the reader's, or one they support, is FOUND (story 11-04).
+  REQUEST_FOUND
 }
 
 enum NotificationChannel {
