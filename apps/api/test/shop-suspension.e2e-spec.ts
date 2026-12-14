@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { HomeService } from '../src/catalog/home.service.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import type { UserRole } from '../src/identity/public/index.js';
@@ -113,11 +114,21 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
   const lines = (shopId: string, action: string) => prisma.auditEntry.findMany({ where: { subjectId: shopId, action }, orderBy: { createdAt: 'asc' } });
   const statusOf = async (shopId: string) => (await prisma.store.findUniqueOrThrow({ where: { id: shopId }, select: { status: true } })).status;
 
-  /** What a visitor sees of `shop` and its copies: the search, each book page, the stores list, the storefront. */
+  /**
+   * What a visitor sees of `shop` and its copies: the search, the live search's suggestions, each
+   * book page, the stores list, the storefront. Each is read fresh from the API (the HTTP caches on
+   * the way are bounded in the plan's Decisions, review P2).
+   */
   async function visible(shop: Shop, copies: Copy[]) {
     const searched = await Promise.all(
       copies.map(async (c) => {
         const res = await http().get('/v1/search').query({ q: c.title.split(' ')[1] }).expect(200);
+        return (res.body.items as Array<{ slug: string }>).some((item) => item.slug === c.bookSlug);
+      }),
+    );
+    const suggested = await Promise.all(
+      copies.map(async (c) => {
+        const res = await http().get('/v1/search/suggest').query({ q: c.title.split(' ')[1] }).expect(200);
         return (res.body.items as Array<{ slug: string }>).some((item) => item.slug === c.bookSlug);
       }),
     );
@@ -129,7 +140,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     );
     const stores = (await http().get('/v1/stores').expect(200)).body.items as Array<{ slug: string }>;
     const storefront = (await http().get(`/v1/stores/${shop.slug}`)).status;
-    return { searched, offered, listed: stores.some((s) => s.slug === shop.slug), storefront };
+    return { searched, suggested, offered, listed: stores.some((s) => s.slug === shop.slug), storefront };
   }
 
   async function cleanUp(): Promise<void> {
@@ -168,7 +179,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
   it('suspended shop leaves search, book page, list and storefront', async () => {
     const { shop } = await seller('feuillets');
     const copies = [await copy(shop.id), await copy(shop.id), await copy(shop.id)];
-    expect(await visible(shop, copies)).toEqual({ searched: [true, true, true], offered: [true, true, true], listed: true, storefront: 200 });
+    expect(await visible(shop, copies)).toEqual({ searched: [true, true, true], suggested: [true, true, true], offered: [true, true, true], listed: true, storefront: 200 });
 
     const res = await suspend(admin, shop.id).expect(200);
     expect(res.body).toMatchObject({ id: shop.id, status: 'SUSPENDED' });
@@ -177,7 +188,11 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     expect(suspended).toHaveLength(1);
     expect(suspended[0]).toMatchObject({ actorId: admin.id, subjectType: 'Store', reason: PIRATED, before: { status: 'APPROVED' }, after: { status: 'SUSPENDED' } });
 
-    expect(await visible(shop, copies)).toEqual({ searched: [false, false, false], offered: [false, false, false], listed: false, storefront: 404 });
+    expect(await visible(shop, copies)).toEqual({ searched: [false, false, false], suggested: [false, false, false], offered: [false, false, false], listed: false, storefront: 404 });
+    // The home as computed now (its 60 s memo aside, bounded in the Decisions) names neither the shop nor its books.
+    const home = JSON.stringify(await app.get(HomeService).home());
+    expect(home).not.toContain(shop.slug);
+    for (const c of copies) expect(home).not.toContain(c.bookSlug);
   });
 
   it('owner writes refused', async () => {
@@ -187,7 +202,10 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     await suspend(admin, shop.id).expect(200);
 
     const code = (res: request.Response) => (res.body as { error: { code: string } }).error.code;
-    expect(code(await http().post(`/v1/seller/listings/${draft.id}/publish`).set('Cookie', who.cookie).expect(403))).toBe('SHOP_NOT_APPROVED');
+    const refused = await http().post(`/v1/seller/listings/${draft.id}/publish`).set('Cookie', who.cookie).expect(403);
+    expect(code(refused)).toBe('SHOP_NOT_APPROVED');
+    // The words say the shop is suspended, not waiting for its approval (review P3).
+    expect((refused.body as { error: { message: string } }).error.message).toMatch(/suspendue/);
     expect(code(await http().post(`/v1/seller/listings/${published.id}/withdraw`).set('Cookie', who.cookie).expect(403))).toBe('SHOP_NOT_APPROVED');
     expect(
       code(
@@ -208,9 +226,11 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     );
     expect((await prisma.store.findUniqueOrThrow({ where: { id: shop.id }, select: { hours: true } })).hours).toBeNull();
 
-    // « Mes livres » stays readable, and the seller reads why and since when.
+    // « Mes livres » and « Vos colis » stay readable, and the seller reads why and since when.
     const mine = await http().get('/v1/seller/listings').set('Cookie', who.cookie).expect(200);
     expect(JSON.stringify(mine.body)).toContain(published.id);
+    expect((await http().get('/v1/seller/orders').set('Cookie', who.cookie).expect(200)).body).toMatchObject({ counts: { toAccept: 0, toPrepare: 0 } });
+    expect((await http().get('/v1/seller/orders/count').set('Cookie', who.cookie).expect(200)).body).toMatchObject({ toAccept: 0, toPrepare: 0 });
     const why = await http().get('/v1/seller/store/suspension').set('Cookie', who.cookie).expect(200);
     expect(why.body).toEqual({ since: expect.any(String), reason: PIRATED });
     expect(Number.isNaN(Date.parse(why.body.since as string))).toBe(false);
@@ -231,7 +251,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     const back = await lines(shop.id, 'SHOP_REINSTATED');
     expect(back).toHaveLength(1);
     expect(back[0]).toMatchObject({ actorId: admin.id, reason: PROVIDED, before: { status: 'SUSPENDED' }, after: { status: 'APPROVED' } });
-    expect(await visible(shop, copies)).toEqual({ searched: [true], offered: [true], listed: true, storefront: 200 });
+    expect(await visible(shop, copies)).toEqual({ searched: [true], suggested: [true], offered: [true], listed: true, storefront: 200 });
     // Reinstating again: the same state, no new line.
     await reinstate(admin, shop.id).expect(200);
     expect(await lines(shop.id, 'SHOP_REINSTATED')).toHaveLength(1);

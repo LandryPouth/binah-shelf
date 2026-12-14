@@ -9,7 +9,7 @@
  * internal.
  */
 export { approvedShop, inApprovedShop } from './approved-shop.js';
-export { ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, shopNotApproved } from '../own-shop.js';
+export { ownApprovedOrSuspendedShop, ownApprovedShop, type OwnApprovedShop, ownShop, type OwnShop, shopNotApproved } from '../own-shop.js';
 export { ShopReviewModule } from '../shop-review.module.js';
 export { ShopReviewService, SHOP_QUEUE_MAX } from '../shop-review.service.js';
 export {
