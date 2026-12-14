@@ -2770,7 +2770,12 @@
       "REPORT_DISMISSED": "Signalement classé",
       "EDITION_COVER_REMOVED": "Couverture retirée",
       "TRANSLATION_SWITCHED": "Traduction automatique changée",
-      "COMMISSION_RATE_CHANGED": "Taux de commission changé"
+      "COMMISSION_RATE_CHANGED": "Taux de commission changé",
+      "REFERENCE_APPROVED": "Référence validée",
+      "REFERENCE_CORRECTED": "Référence corrigée",
+      "REFERENCE_MERGED": "Référence fusionnée",
+      "REFERENCE_REFUSED": "Référence refusée",
+      "SHOP_PROFILE_CHANGE_REFUSED": "Modification de la page refusée"
     },
     "actors": {
       "you": "Vous",
@@ -2809,7 +2814,19 @@
       "specialities": "Spécialités",
       "activityType": "Type d’activité",
       "isbn": "ISBN",
-      "value": "Valeur"
+      "value": "Valeur",
+      "ownerRole": "Rôle du compte",
+      "fields": "Champs",
+      "title": "Titre",
+      "author": "Auteur",
+      "publisher": "Éditeur",
+      "publishedYear": "Année",
+      "pages": "Pages",
+      "language": "Langue",
+      "format": "Format",
+      "rayon": "Rayon",
+      "workStatus": "Statut de l’œuvre",
+      "refusedIsbn": "ISBN refusé"
     },
     "values": {
       "status": {
@@ -2819,7 +2836,10 @@
         "REFUSED": "Refusée",
         "CHANGES_REQUESTED": "Modifications demandées",
         "SUSPENDED": "Suspendue",
-        "REMOVED": "Retirée"
+        "REMOVED": "Retirée",
+        "PENDING_REVIEW": "À valider",
+        "FOUND": "Trouvée",
+        "NONE": "Aucune"
       },
       "enabled": {
         "true": "Oui",
@@ -2829,6 +2849,53 @@
         "IDENTITY": "Pièce d’identité",
         "RCCM": "RCCM",
         "STAND_PHOTO": "Photo du stand"
+      },
+      "workStatus": {
+        "PENDING_REVIEW": "À valider",
+        "APPROVED": "Validée",
+        "REFUSED": "Refusée"
+      },
+      "ownerRole": {
+        "READER": "Lecteur",
+        "SELLER": "Libraire",
+        "ADMIN": "Équipe"
+      },
+      "city": {
+        "DOUALA": "Douala",
+        "YAOUNDE": "Yaoundé",
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
+      },
+      "activityType": {
+        "SHOP_WITH_PREMISES": "Librairie avec local",
+        "MARKET_STAND": "Stand ou bouquiniste de marché"
+      },
+      "specialities": {
+        "LITTERATURE_AFRICAINE": "Littérature africaine",
+        "JEUNESSE": "Jeunesse",
+        "NEUF": "Neuf",
+        "OCCASION": "Occasion",
+        "SCOLAIRE": "Scolaire",
+        "BD_MANGAS": "BD & mangas",
+        "UNIVERSITAIRE": "Universitaire",
+        "ANGLAIS": "Anglais"
+      },
+      "format": {
+        "BROCHE": "Broché",
+        "POCHE": "Poche",
+        "RELIE": "Relié"
+      },
+      "rayon": {
+        "ROMANS": "Romans",
+        "SCOLAIRE": "Scolaire",
+        "JEUNESSE": "Jeunesse",
+        "BUSINESS": "Business & développement personnel",
+        "BD_MANGAS": "BD & mangas",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essais & documents"
       }
     },
     "older": "Plus ancien",

@@ -303,6 +303,21 @@ export function writtenAuditCodes(source: string, constants: ReadonlyMap<string,
   return [...new Set(codes)];
 }
 
+/**
+ * The `action:` expressions of a file that calls `audit.record(` from which `writtenAuditCodes`
+ * reads no code (no literal, no upper-case constant: `action: decision.action`). Review 1, P3: such
+ * a code passes through a variable, so the scan cannot see it; the test lists each one it accepts,
+ * with where its codes are written, and fails on any new one.
+ */
+export function unresolvedAuditActions(source: string): string[] {
+  if (!/\baudit\.record\(/.test(source)) return [];
+  return [...source.matchAll(/\baction:\s*([^,\n}]+)/g)]
+    .map((match) => match[1]!.trim())
+    // A type's member (`action: string;`) is no write.
+    .filter((expression) => !/^(string|AuditAction)\b/.test(expression))
+    .filter((expression) => !/['"][A-Z][A-Z0-9_]*['"]/.test(expression) && !/\b[A-Z][A-Z0-9_]{2,}\b/.test(expression.replace(/['"][^'"]*['"]/g, "")));
+}
+
 /** Codes listed without `errors.<CODE>` in a catalogue, the catalogue named. */
 export function codesWithoutMessage(codes: readonly string[], catalogues: Record<string, MessageTree>): string[] {
   return Object.entries(catalogues).flatMap(([name, tree]) =>

@@ -44,14 +44,37 @@ function subjectLabel(t: Translate, subject: JournalLine["subject"]): string | n
   }
 }
 
-/** One side of « avant → après »: a status or a check by its name, « vide » for nothing, else the value as written. */
-function valueLabel(t: Translate, field: string, value: string | null): string {
-  if (value === null || value === "") return t("overlay.empty");
+/** One value by its name (a status, a city, a speciality…), else as written. */
+function oneValue(t: Translate, field: string, value: string): string {
   const key = `values.${field}.${value}`;
   return t.has(key) ? t(key as "values.status.PENDING") : value;
 }
 
-function fieldLabel(t: Translate, field: string): string {
+/** The items of a list value (`["NEUF","OCCASION"]`, as the API writes an array), or null for any other value. */
+function listItems(value: string): string[] | null {
+  if (!value.startsWith("[")) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) && parsed.every((item) => typeof item === "string") ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One side of « avant → après »: « vide » for nothing; a list item by item (a speciality by its
+ * name; `fields`, the names of the fields a refused change held, each by its label); else the
+ * value by its name, or as written.
+ */
+export function valueLabel(t: Translate, field: string, value: string | null): string {
+  if (value === null || value === "") return t("overlay.empty");
+  const items = listItems(value);
+  if (items === null) return oneValue(t, field, value);
+  if (items.length === 0) return t("overlay.empty");
+  return items.map((item) => (field === "fields" ? fieldLabel(t, item) : oneValue(t, field, item))).join(", ");
+}
+
+export function fieldLabel(t: Translate, field: string): string {
   return t.has(`fields.${field}`) ? t(`fields.${field}` as "fields.status") : field;
 }
 

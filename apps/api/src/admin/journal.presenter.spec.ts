@@ -13,6 +13,13 @@ describe('journal presenter (story 10-02)', () => {
     expect(changesOf('PENDING', 'APPROVED')).toEqual([{ field: 'value', before: 'PENDING', after: 'APPROVED' }]);
   });
 
+  it('leaves out the migration mark of a change applied by 20261205140000, and keeps a list as a JSON array the web names item by item', () => {
+    expect(changesOf(null, { appliedBy: 'migration', requestId: 'r', city: 'DOUALA' })).toEqual([{ field: 'city', before: null, after: 'DOUALA' }]);
+    expect(changesOf({ specialities: ['NEUF'] }, { specialities: ['NEUF', 'OCCASION'] })).toEqual([
+      { field: 'specialities', before: '["NEUF"]', after: '["NEUF","OCCASION"]' },
+    ]);
+  });
+
   it('reads back the cursor it wrote, and nothing else', () => {
     const line = { createdAt: new Date('2026-12-13T10:00:00.123Z'), id: '6f1c2d4e-0b7a-4c3e-9f10-2a3b4c5d6e7f' };
     expect(readCursor(cursorOf(line))).toEqual(line);

@@ -32,10 +32,24 @@ export const AUDIT_KINDS = {
   COMMISSION_RATE_CHANGED: "settings",
 } as const satisfies Record<string, AuditKind>;
 
+/**
+ * Codes no code writes any more but that past lines still hold (review 1, P3): book references
+ * reviewed on the desk (story 04-05, dropped by 04-08: the migration `no_reference_moderation` keeps
+ * the lines) and a refused change of a shop's page (story 03-07, replaced by live edits in 04-11).
+ * They belong to no kind (« Tout » only) and still have their `journal.actions.<CODE>` message.
+ */
+export const HISTORICAL_AUDIT_ACTIONS = [
+  "REFERENCE_APPROVED",
+  "REFERENCE_CORRECTED",
+  "REFERENCE_MERGED",
+  "REFERENCE_REFUSED",
+  "SHOP_PROFILE_CHANGE_REFUSED",
+] as const;
+
 export type AuditAction = keyof typeof AUDIT_KINDS;
 export const AUDIT_ACTIONS = Object.keys(AUDIT_KINDS) as AuditAction[];
 
-/** The kind of `action`, or null for a code no kind lists (it shows under « Tout », raw). */
+/** The kind of `action`, or null for a code no kind lists (a historical code: it shows under « Tout », named). */
 export function auditKindOf(action: string): AuditKind | null {
   return Object.hasOwn(AUDIT_KINDS, action) ? AUDIT_KINDS[action as AuditAction] : null;
 }

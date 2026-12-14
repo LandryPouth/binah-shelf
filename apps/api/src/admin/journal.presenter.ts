@@ -7,8 +7,8 @@ import type { ShopLabel } from '../shops/public/index.js';
 import type { JournalActorDto, JournalChangeDto, JournalLineDto, JournalSubjectDto } from './journal.dto.js';
 import { kindOf } from './journal-kinds.js';
 
-/** Ids the journal holds for the platform's own use (a callback request, a Cloudinary asset): never shown as a change. */
-const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId']);
+/** What the journal holds for the platform's own use (a callback request, a Cloudinary asset, the migration that applied a change, 03-07): never shown as a change. */
+const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId', 'appliedBy']);
 /** A number in E.164 (`+237…`), wherever it sits in `before` / `after`. */
 const E164 = /^\+\d{8,15}$/;
 

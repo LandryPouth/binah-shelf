@@ -136,6 +136,34 @@ describe("/admin/journal (story 10-02)", () => {
     expect(dialog).toHaveTextContent("Statut : En attente → Validée");
   });
 
+  it("the overlay names every value the writers record: the account's role, a city, a list item by item, a refused change's fields (review 1, P2)", async () => {
+    await show([
+      line("a", { changes: [{ field: "status", before: "PENDING", after: "APPROVED" }, { field: "ownerRole", before: "READER", after: "SELLER" }] }),
+      line("b", {
+        action: "SHOP_PROFILE_CHANGED",
+        changes: [
+          { field: "city", before: "YAOUNDE", after: "DOUALA" },
+          { field: "activityType", before: null, after: "MARKET_STAND" },
+          { field: "specialities", before: "[]", after: '["NEUF","LITTERATURE_AFRICAINE"]' },
+        ],
+      }),
+      line("c", { action: "SHOP_PROFILE_CHANGE_REFUSED", kind: null, changes: [{ field: "fields", before: null, after: '["name","hours"]' }] }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Boutique validée" }));
+    let dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Rôle du compte : Lecteur → Libraire");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Page de la boutique modifiée" }));
+    dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Ville : Yaoundé → Douala");
+    expect(dialog).toHaveTextContent("Type d’activité : vide → Stand ou bouquiniste de marché");
+    expect(dialog).toHaveTextContent("Spécialités : vide → Neuf, Littérature africaine");
+    expect(dialog).not.toHaveTextContent('"NEUF"');
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Modification de la page refusée" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Champs : vide → Nom, Horaires");
+  });
+
   it("a line with no before / after says so", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Rappel fait" }));

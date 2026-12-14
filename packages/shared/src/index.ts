@@ -78,4 +78,4 @@ export {
 export { whatsAppDigits, whatsAppLink } from './whatsapp-link.ts';
 export { API_ERROR_CODES, type ApiErrorCode } from "./errors.ts";
 export { IDEA_RULES, ideaTextFits, tidyIdeaText } from './ideas.ts';
-export { AUDIT_ACTIONS, AUDIT_KIND_NAMES, AUDIT_KINDS, JOURNAL_PAGE_MAX, auditActionsOf, auditKindOf, type AuditAction, type AuditKind } from "./audit.ts";
+export { AUDIT_ACTIONS, AUDIT_KIND_NAMES, AUDIT_KINDS, HISTORICAL_AUDIT_ACTIONS, JOURNAL_PAGE_MAX, auditActionsOf, auditKindOf, type AuditAction, type AuditKind } from "./audit.ts";
