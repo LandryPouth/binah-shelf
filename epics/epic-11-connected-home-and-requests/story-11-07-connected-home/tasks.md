@@ -20,7 +20,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Apply migration `20261214210000_connected_home` with the release (rollback file next to it); nothing else to do by hand.
+- [ ] (before: deploy) Apply migrations `20261214210000_connected_home` then `20261214210100_reader_week_picks` with the release (rollback files next to them, to run in the reverse order); nothing else to do by hand.
 
 ## Result
 
