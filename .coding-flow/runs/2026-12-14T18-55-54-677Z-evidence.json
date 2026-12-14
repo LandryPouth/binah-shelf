@@ -1,0 +1,90 @@
+{
+  "generatedAt": "2026-12-14T18:55:50.763Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:55:50.764Z",
+    "git": {
+      "commit": "aa4a5cb4aed18f38a53252910bf6733e6ebd6f76",
+      "shortCommit": "aa4a5cb",
+      "branch": "story-09-03-lost-or-refused-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8248b903c2950c2a59d4a26bff9cbb7234426ac5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-03-lost-or-refused-code",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "d294713e069124f1c8ba5cd7562552b176b11b54",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "role",
+      "admin",
+      "password",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261214230000_handover_code_recovery/migration.sql",
+      "apps/api/prisma/rollbacks/20261214230000_handover_code_recovery.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/handover-code-recovery.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261214230000_handover_code_recovery/migration.sql, apps/api/prisma/rollbacks/20261214230000_handover_code_recovery.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Browser re-check, review round 4 (14/12, agents' Chrome, host `e0903a.localhost`, servers via `binah-heavy binah-serve` then stopped, tab closed; API on `binah_s0903_browser`, migrated with an explicit DATABASE_URL to the merged migrations incl. 10-07's `admin_second_factor`; BNH-1112-0005 set ready, BNH-1112-0004 set ready with `test.admin` as buyer, in the copy only). Seen:\n  - Desk `/fr` 1440 before the second factor: « Protégez le guichet », the QR code and « Code à 6 chiffres », no order data. Second factor proven in the copy (`Session.secondFactorAt`, as the e2e fixture does) → the order: « Prête · à retirer », shop, mode, book, total, ready since; no code.\n  - « Confirmer la remise » at 1440: centred alertdialog; reason pasted with a zero-width space (46 code points) → « Remise le 14 déc. à 19 h 36 · Remise confirmée par Binah Shelf », toast « Commande BNH-1112-0005 remise. »; journal reason stored without it (45). Console: no error.\n  - Desk `/en` 390, the admin's own order BNH-1112-0004: « Ready · to collect », « 13,500 FCFA »; no horizontal overflow (scroll width 390); « Confirm the handover » opens a bottom drawer (top 405 → bottom 844); confirmed → toast « You are this order’s buyer or shop: another admin confirms it. »; the order stays `READY_FOR_HANDOVER`. Console: only the 409 of that refusal.",
+  "remainingRisks": []
+}

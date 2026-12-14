@@ -21,6 +21,7 @@
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma migrate deploy",
     "db:seed": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma db seed",
+    "db:seed:demo": "node scripts/db-guard.mjs && pnpm --filter @binah/api seed:demo",
     "db:reset": "node scripts/db-guard.mjs && pnpm --filter @binah/api exec prisma migrate reset --force",
     "db:studio": "pnpm --filter @binah/api exec prisma studio",
     "generate:api": "turbo generate:openapi generate:api-client",

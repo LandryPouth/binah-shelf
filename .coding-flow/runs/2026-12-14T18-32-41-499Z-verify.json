@@ -1,0 +1,292 @@
+{
+  "generatedAt": "2026-12-14T18:32:41.499Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:32:38.373Z",
+    "git": {
+      "commit": "02044998e7e44690a6c63521922eca0216d305f4",
+      "shortCommit": "0204499",
+      "branch": "story-15-08-background-covers",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "531a9265e0908cdcab7b2588ac1edaafa3f8e85d"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-08-background-covers",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "41825b0447fc9560f5b5e1ca82886fe6b841bf53",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "d294713e069124f1c8ba5cd7562552b176b11b54",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "10 test file(s) strengthened alongside 29 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261214235500_cover_candidates/migration.sql",
+      "apps/api/prisma/rollbacks/20261214235500_cover_candidates.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/common/cron-lock.ts",
+      "apps/api/src/common/errors/error-codes.ts",
+      "apps/api/src/common/throttler/per-user-limits.ts",
+      "apps/api/src/common/throttler/user-throttler.guard.spec.ts",
+      "apps/api/src/listings/apply-draft-removed.spec.ts",
+      "apps/api/src/listings/covers/cover-candidates.service.ts",
+      "apps/api/src/listings/covers/cover-source.ts",
+      "apps/api/src/listings/covers/cover-sweep.service.ts",
+      "apps/api/src/listings/covers/covers.module.ts",
+      "apps/api/src/listings/covers/edition-covers.service.ts",
+      "apps/api/src/listings/covers/open-library-covers.ts",
+      "apps/api/src/listings/drafts/draft-rules.spec.ts",
+      "apps/api/src/listings/drafts/draft-rules.ts",
+      "apps/api/src/listings/drafts/drafts.service.ts",
+      "apps/api/src/listings/listing-photos.ts",
+      "apps/api/src/listings/listing-pictures.spec.ts",
+      "apps/api/src/listings/my-listings.service.ts",
+      "apps/api/src/listings/public/index.ts",
+      "apps/api/src/listings/seller-editions.controller.ts",
+      "apps/api/src/listings/seller-listings.dto.ts",
+      "apps/api/src/listings/seller-listings.service.ts",
+      "apps/api/test/edition-covers.e2e-spec.ts",
+      "apps/api/test/migrations/cover-candidates.e2e-spec.ts",
+      "apps/api/test/per-account-limits.e2e-spec.ts",
+      "apps/api/vitest.config.e2e.ts",
+      "apps/web/__tests__/edition-cover-polling.test.tsx",
+      "apps/web/__tests__/listing-photos.test.tsx",
+      "apps/web/__tests__/listing-studio.test.tsx",
+      "apps/web/components/seller/edition-cover.tsx",
+      "apps/web/components/seller/studio/listing-studio.tsx",
+      "apps/web/lib/edition-covers.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "docs/product/business-rules.md",
+      "docs/product/data-sources.md",
+      "epics/epic-15-book-titles-and-covers/story-15-08-background-covers/plan.md",
+      "epics/epic-15-book-titles-and-covers/story-15-08-background-covers/tasks.md",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/errors.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/common/throttler/user-throttler.guard.spec.ts",
+      "apps/api/src/listings/apply-draft-removed.spec.ts",
+      "apps/api/src/listings/drafts/draft-rules.spec.ts",
+      "apps/api/src/listings/listing-pictures.spec.ts",
+      "apps/api/test/edition-covers.e2e-spec.ts",
+      "apps/api/test/migrations/cover-candidates.e2e-spec.ts",
+      "apps/api/test/per-account-limits.e2e-spec.ts",
+      "apps/web/__tests__/edition-cover-polling.test.tsx",
+      "apps/web/__tests__/listing-photos.test.tsx",
+      "apps/web/__tests__/listing-studio.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 13,
+    "unchecked": [
+      "1. Given an ISBN with nothing stored, when a seller asks for its cover (the cover route or 15-07's `by-isbn`), then the answer comes in under 1 s with `PENDING`, without calling the source in the request (the fake source records the call only from the worker), and one queued row exists for that ISBN.",
+      "2. Given a queued ISBN that the fake source answers after 30 s with a valid 600×900 JPEG, when the worker runs, then the row becomes a `FOUND` candidate with the bytes and size, nothing is uploaded to the image host (the fake records 0 uploads), `EditionCover` is unchanged, and the lookup answers `FOUND` with a `previewUrl`.",
+      "3. Given the preview route, then a seller gets the candidate's bytes with its type and `Cache-Control: private`; signed out is 401 and a reader is 403; an ISBN with no candidate is 404; an invalid ISBN is 400 `ISBN_INVALID`.",
+      "4. Given the fake source timing out at 60 s, then a retry comes 2 minutes later; after a second timeout the row is `FAILED` and the lookup answers `UNKNOWN`; a new lookup queues it again. A 404 or a 128×212 image makes the row `NONE`, looked up again only after 30 days. With the budget spent, the row stays queued and no attempt is counted.",
+      "5. Given two sellers asking the same new ISBN at once, and two workers (trigger and sweep) running together, then there is one row and one call to the source.",
+      "6. Given a `FOUND` candidate and a copy published with « Utiliser cette couverture » kept (by draft publish, by `POST /v1/seller/listings`, and by `PATCH /v1/seller/listings/:id`), then after the commit the image is uploaded once to `<folder>/covers/<isbn13>`, `EditionCover` is `FOUND` with its provenance and size, the candidate's bytes are dropped, and the book's card shows the cover. Given a draft only (nothing published), then nothing is uploaded and `EditionCover` is unchanged.",
+      "7. Given a copy published with the box kept and a photo while the cover is `PENDING`, when the cover is fetched later, then it is copied to the catalogue and the copy's offer and the book card show it. Given an image host failure at that copy, then the next sweep copies it, and meanwhile the copy shows its photo.",
+      "8. Given the cover `PENDING`, `UNKNOWN` or `NONE`, when a copy with no photo is published with the box kept, then 400 `PHOTO_REQUIRED`. Given the box kept and 6 photos, then 400 with « 6 photos au plus, couverture comprise. », whatever the cover's state.",
+      "9. Given an ISBN whose `EditionCover` is `FOUND`, when a second seller looks it up, then `FOUND` with the catalogue URL and no queued row and no call to the source. Given `REMOVED`, then `NONE` and nothing is queued, fetched or promoted, even if an old candidate exists.",
+      "10. Given a candidate fetched more than 7 days ago with no published copy of that ISBN, when the sweep runs, then its bytes are dropped and the next lookup answers `PENDING` again.",
+      "11. Given the worker, then only a valid ISBN-13 is put in a URL, only 15-01's fixed host is asked, the attempt is bounded at 60 s, and no test reaches the network (fake source, fake image host, fake clock).",
+      "12. Given the studio, when the cover is `PENDING`, then a skeleton and « Recherche de la couverture… Vous pouvez continuer. » show, every other field stays usable, and the preview appears by itself when the lookup turns `FOUND`; after 3 minutes the polling stops with « La couverture arrive plus tard ; ajoutez une photo pour publier maintenant. ».",
+      "13. Every new text in fr and en (12-07's checks), shadcn only (`Skeleton`, no native element, no `title` tooltip); browser check at 390 and 1440 px, fr and en, on the running app: type a real ISBN (« Can't Hurt Me », 9781544512273), carry on while it loads, see the cover arrive, publish, then type the same ISBN as another seller and see the catalogue's cover at once, and the search card show it."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "1. Given an ISBN with nothing stored, when a seller asks for its cover (the cover route or 15-07's `by-isbn`), then the answer comes in under 1 s with `PENDING`, without calling the source in the request (the fake source records the call only from the worker), and one queued row exists for that ISBN.",
+        "2. Given a queued ISBN that the fake source answers after 30 s with a valid 600×900 JPEG, when the worker runs, then the row becomes a `FOUND` candidate with the bytes and size, nothing is uploaded to the image host (the fake records 0 uploads), `EditionCover` is unchanged, and the lookup answers `FOUND` with a `previewUrl`.",
+        "3. Given the preview route, then a seller gets the candidate's bytes with its type and `Cache-Control: private`; signed out is 401 and a reader is 403; an ISBN with no candidate is 404; an invalid ISBN is 400 `ISBN_INVALID`.",
+        "4. Given the fake source timing out at 60 s, then a retry comes 2 minutes later; after a second timeout the row is `FAILED` and the lookup answers `UNKNOWN`; a new lookup queues it again. A 404 or a 128×212 image makes the row `NONE`, looked up again only after 30 days. With the budget spent, the row stays queued and no attempt is counted.",
+        "5. Given two sellers asking the same new ISBN at once, and two workers (trigger and sweep) running together, then there is one row and one call to the source.",
+        "6. Given a `FOUND` candidate and a copy published with « Utiliser cette couverture » kept (by draft publish, by `POST /v1/seller/listings`, and by `PATCH /v1/seller/listings/:id`), then after the commit the image is uploaded once to `<folder>/covers/<isbn13>`, `EditionCover` is `FOUND` with its provenance and size, the candidate's bytes are dropped, and the book's card shows the cover. Given a draft only (nothing published), then nothing is uploaded and `EditionCover` is unchanged.",
+        "7. Given a copy published with the box kept and a photo while the cover is `PENDING`, when the cover is fetched later, then it is copied to the catalogue and the copy's offer and the book card show it. Given an image host failure at that copy, then the next sweep copies it, and meanwhile the copy shows its photo.",
+        "8. Given the cover `PENDING`, `UNKNOWN` or `NONE`, when a copy with no photo is published with the box kept, then 400 `PHOTO_REQUIRED`. Given the box kept and 6 photos, then 400 with « 6 photos au plus, couverture comprise. », whatever the cover's state.",
+        "9. Given an ISBN whose `EditionCover` is `FOUND`, when a second seller looks it up, then `FOUND` with the catalogue URL and no queued row and no call to the source. Given `REMOVED`, then `NONE` and nothing is queued, fetched or promoted, even if an old candidate exists.",
+        "10. Given a candidate fetched more than 7 days ago with no published copy of that ISBN, when the sweep runs, then its bytes are dropped and the next lookup answers `PENDING` again.",
+        "11. Given the worker, then only a valid ISBN-13 is put in a URL, only 15-01's fixed host is asked, the attempt is bounded at 60 s, and no test reaches the network (fake source, fake image host, fake clock).",
+        "12. Given the studio, when the cover is `PENDING`, then a skeleton and « Recherche de la couverture… Vous pouvez continuer. » show, every other field stays usable, and the preview appears by itself when the lookup turns `FOUND`; after 3 minutes the polling stops with « La couverture arrive plus tard ; ajoutez une photo pour publier maintenant. ».",
+        "13. Every new text in fr and en (12-07's checks), shadcn only (`Skeleton`, no native element, no `title` tooltip); browser check at 390 and 1440 px, fr and en, on the running app: type a real ISBN (« Can't Hurt Me », 9781544512273), carry on while it loads, see the cover arrive, publish, then type the same ISBN as another seller and see the catalogue's cover at once, and the search card show it."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [
+        "apps/api/vitest.config.e2e.ts"
+      ],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "d294713e069124f1c8ba5cd7562552b176b11b54",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 372,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "andry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs dc3beee827843ffc\n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/openapi-client:build: cache hit, replaying logs 2bfc86555e068c4e\n@binah/shared:typecheck: cache hit, replaying logs 97cef1491d7ac591\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/web:typecheck: cache hit, replaying logs f35e62adbca7ad86\n@binah/api:typecheck: cache hit, replaying logs 0d55f2d5fe1ac173\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs ac43c30a6ef1cd38\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    52ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1175734,
+      "cache": "partial",
+      "cached": 7,
+      "total": 11,
+      "stdoutTail": " requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 592.707777\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 584.815059\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 582.449261\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\nok 101 - lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\n  ---\n  duration_ms: 591.687158\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\nok 102 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 998.853906\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 103 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 1397.741076\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 104 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 1131.688982\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 105 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 956.345407\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 106 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 662.15762\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 107 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 533.39694\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 108 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 556.465448\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 109 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 564.227867\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 110 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1220.062184\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 111 - lint:deps passes on the real tree\n  ---\n  duration_ms: 4323.601641\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 112 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 352.865735\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 113 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 404.295966\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 114 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 200.832319\n  type: 'test'\n  ...\n1..114\n# tests 114\n# suites 0\n# pass 114\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 20230.043363\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5237,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  147 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  148 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:638:16]\n@binah/api:lint:  637 | function isbn13(prefix12: string): string {\n@binah/api:lint:  638 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  639 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 39 warnings and 0 errors.\n@binah/api:lint: Finished in 4.9s on 653 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    35ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3410,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-08-background-covers\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1636 modules, 6796 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

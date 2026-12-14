@@ -379,17 +379,24 @@ export class PriceRangeDto {
   range: PriceRangeValueDto | null;
 }
 
-export const EDITION_COVER_STATUSES = ['FOUND', 'NONE', 'UNKNOWN'] as const;
+export const EDITION_COVER_STATUSES = ['FOUND', 'PENDING', 'NONE', 'UNKNOWN'] as const;
 
-/** « Couverture de l'édition » (story 15-01): the cover of the ISBN typed in the form. */
+/** « Couverture de l'édition » (story 15-01, 15-08): the cover of the ISBN typed in the form. */
 export class EditionCoverDto {
   @ApiProperty({
     enum: EDITION_COVER_STATUSES,
     enumName: 'EditionCoverStatus',
-    description: 'FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later',
+    description:
+      'FOUND: a valid cover, in the catalogue (`url`, at Cloudinary) or fetched and held until a copy is published (`previewUrl`); PENDING: fetched in the background, ask again (the studio polls `…/cover/state`); NONE: none valid (photos required); UNKNOWN: not known now (the source failed twice, or none set): photos required, ask again later',
   })
   status: (typeof EDITION_COVER_STATUSES)[number];
-  @ApiProperty({ type: String, nullable: true, description: 'The cover at Cloudinary (never the source\'s own URL); null unless FOUND' })
+  @ApiProperty({ type: String, nullable: true, description: 'The catalogue\'s cover at Cloudinary (never the source\'s own URL); null unless FOUND and in the catalogue' })
   url: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Story 15-08: the held cover\'s image, on this API (`/v1/seller/editions/cover/preview?isbn=`, sellers only); null unless FOUND and not yet in the catalogue',
+  })
+  previewUrl: string | null;
 }
 

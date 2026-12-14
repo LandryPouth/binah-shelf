@@ -39,7 +39,8 @@ import { BookFields, type IsbnLookupView } from "../book-fields";
 import { FactsReport } from "../facts-report";
 import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
-import { EditionCover, useEditionCover } from "../edition-cover";
+import { coverImageOf } from "@/lib/edition-covers";
+import { coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
 import { TableOfContentsPhoto, type TableOfContentsState } from "../table-of-contents-photo";
 import { ListingPreview } from "../listing-preview";
@@ -328,8 +329,12 @@ export function ListingStudio({
     [update],
   );
 
-  const cover = useEditionCover(isbn13Of(values.book.isbn));
-  const coverKept = cover?.status === "FOUND" && values.useEditionCover;
+  // Story 15-08: asked again every 4 s while the photos step is open, every 15 s otherwise.
+  const cover = useEditionCover(isbn13Of(values.book.isbn), step === "photos");
+  const coverImage = cover && cover.status !== "LOADING" && cover.status !== "LATER" ? coverImageOf(cover) : null;
+  const coverKept = coverImage !== null && values.useEditionCover;
+  // Kept while on its way (PENDING), the cover already takes one of the 6 places (never the 1).
+  const coverTakesPlace = coverMayCount(cover) && values.useEditionCover;
 
   // The errors said under the fields: the draft's own (as saved), a shape the API would refuse, a publish refusal.
   const saved = draftErrors(draft);
@@ -374,6 +379,10 @@ export function ListingStudio({
     if (busy) return;
     setBusy("publish");
     setFormError(null);
+    // The box not shown (no ISBN, no cover; not known now for a new copy): the copy does not keep a
+    // cover the seller never saw (story 15-08 review round 1 P1). A change keeps its cover through a
+    // passing lookup failure (review round 2 P2).
+    if (values.useEditionCover && coverBoxHidden(cover, { change: isChange })) update({ useEditionCover: false });
     await saver.flush();
     if (saver.dirty) {
       setBusy(null);
@@ -465,7 +474,7 @@ export function ListingStudio({
       condition={values.copy.condition}
       priceXaf={readPrice(values.copy.price)}
       shopName={shopName}
-      photoUrl={mainUrl ?? (coverKept ? cover.url : null)}
+      photoUrl={mainUrl ?? (coverKept ? coverImage : null)}
       photoIsCover={!mainUrl && coverKept}
     />
   );
@@ -589,8 +598,8 @@ export function ListingStudio({
                 attempt={attempt}
                 cover={{
                   box: <EditionCover id={`${id}-cover`} lookup={cover} use={values.useEditionCover} onUse={(use) => update({ useEditionCover: use })} />,
-                  shown: cover?.status === "FOUND",
-                  kept: coverKept,
+                  shown: coverMayCount(cover),
+                  kept: coverTakesPlace,
                 }}
                 reserved={values.tableOfContents || tocBusy || tocFailed ? 1 : 0}
               />

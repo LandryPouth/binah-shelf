@@ -136,6 +136,9 @@ const order: Order = {
   contact: null,
   handoverCode: null,
   handedOverAt: null,
+  handoverCodeRenewalsLeft: null,
+  handoverBlocked: false,
+  handedOverByAdmin: false,
 };
 
 /** « Payer 14 000 F »: `formatXaf` groups digits with narrow no-break spaces. */

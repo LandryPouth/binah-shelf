@@ -55,7 +55,7 @@ export function OrderView({ order, readerName }: { order: Order; readerName: str
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <div className="grid min-w-0 gap-8">
-          <OrderTimeline timeline={order.timeline} mode={order.mode} />
+          <OrderTimeline timeline={order.timeline} mode={order.mode} handedOverByAdmin={order.handedOverByAdmin} />
           <section aria-labelledby="order-books" className="min-w-0 rounded-dialog border border-line bg-surface p-4.5 desktop:p-6">
             <h2 id="order-books" className="font-semibold text-ink">
               {order.store.name} <span className="font-normal text-muted">· {order.store.district}</span>

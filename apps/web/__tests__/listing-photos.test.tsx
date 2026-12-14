@@ -59,7 +59,7 @@ let calls: Array<{ url: string; method: string; body?: unknown }> = [];
 let ticketCount = 0;
 /** The edition's cover the API finds for an ISBN (story 15-01); NONE unless a test says otherwise. */
 const COVER_URL = "https://res.cloudinary.com/demo/image/upload/v1/binah-shelf/covers/9782266261548";
-let coverAnswer: { status: string; url: string | null } = { status: "NONE", url: null };
+let coverAnswer: { status: string; url: string | null; previewUrl?: string | null } = { status: "NONE", url: null };
 let editions: unknown[] = [VILLE];
 /** The studio's draft as the API keeps it (story 15-06): a picture is missing until a photo or the kept cover. */
 let draftServer: ListingDraft;
@@ -93,7 +93,7 @@ function api({ available = true, listing = {} as Record<string, unknown> } = {})
     if (method === "DELETE") return new Response(null, { status: 204 });
     if (url.startsWith("/api/v1/seller/drafts/") && method === "PATCH") return Response.json(saveDraftOn(JSON.parse(init!.body as string)));
     if (url.endsWith("/publish")) return publishAnswer ?? Response.json({ id: "l1", book: { title: "Ville cruelle" } });
-    if (url.startsWith("/api/v1/seller/editions/cover?")) return Response.json(coverAnswer);
+    if (url.startsWith("/api/v1/seller/editions/cover?") || url.startsWith("/api/v1/seller/editions/cover/state?")) return Response.json(coverAnswer);
     if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: editions });
     if (url === "/api/v1/seller/listings")
       return Response.json(
@@ -609,6 +609,34 @@ describe("the edition's cover in the studio (story 15-01)", () => {
     await user.click(retry);
     expect(await screen.findByRole("checkbox", { name: "Utiliser cette couverture" })).toBeChecked();
     expect(calls.filter((c) => c.url.startsWith("/api/v1/seller/editions/cover?"))).toHaveLength(2);
+  });
+
+  it("story 15-08: the cover on its way (PENDING): the box with its skeleton, checked; it is no picture yet, so publishing still waits for a photo", async () => {
+    coverAnswer = { status: "PENDING", url: null, previewUrl: null };
+    api();
+    const user = userEvent.setup();
+    studio(WITH_ISBN);
+    await go(user, "Photos");
+    expect(await screen.findByText("Recherche de la couverture… Vous pouvez continuer.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Utiliser cette couverture" })).toBeChecked();
+    expect(screen.getByText("Ajoutez des photos de votre exemplaire")).toBeInTheDocument();
+    // The preview has no cover to show yet.
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).queryByRole("img", { name: "Couverture de l'édition" })).not.toBeInTheDocument();
+    await go(user, "Vérifier");
+    expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeDisabled();
+  });
+
+  it("story 15-08: a cover fetched and held: the studio shows it from our own API, in the box and the preview", async () => {
+    const preview = "/v1/seller/editions/cover/preview?isbn=9782266261548";
+    coverAnswer = { status: "FOUND", url: null, previewUrl: preview };
+    api();
+    const user = userEvent.setup();
+    studio({ ...WITH_ISBN, missing: [] });
+    await go(user, "Photos");
+    expect(await screen.findByRole("img", { name: "Couverture de l'édition trouvée pour cet ISBN" })).toHaveAttribute("src", `/api${preview}`);
+    const aside = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(aside).getByRole("img", { name: "Couverture de l'édition" })).toHaveAttribute("src", `/api${preview}`);
   });
 
   it("the cover kept: 5 photos at most, « Ajouter une photo » disabled at the limit and said", async () => {

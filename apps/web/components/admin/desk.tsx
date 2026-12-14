@@ -1,6 +1,6 @@
 "use client";
 
-import type { CallbackRequest, FactsReportRow, QueuedShop } from "@binah/openapi-client";
+import type { CallbackRequest, FactsReportRow, QueuedShop, ReportedCopy } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { EmptyState } from "@binah/ui/components/states";
@@ -14,12 +14,13 @@ import { dismissFacts, markCallbackDone } from "@/lib/admin-shops";
 import { FactsCorrection } from "./facts-correction";
 import { ApplicationDetail } from "./application-detail";
 import { actionClass, chipClass, KindAndWait, rowClass, useWait, type Wait } from "./desk-row";
+import { ReportRow } from "./report-row";
 
-export type DeskFilter = "all" | "shops" | "sheets";
+export type DeskFilter = "all" | "shops" | "sheets" | "reports";
 
-/** The filter the URL's `?kind=` names (the bar's « Boutiques »; « Fiches », story 15-07). */
+/** The filter the URL's `?kind=` names (the bar's « Boutiques »; « Fiches », story 15-07; « Signalements », story 10-05). */
 export function deskFilter(kind: string | null): DeskFilter {
-  return kind === "shops" || kind === "sheets" ? kind : "all";
+  return kind === "shops" || kind === "sheets" || kind === "reports" ? kind : "all";
 }
 
 /**
@@ -30,18 +31,24 @@ export function deskFilter(kind: string | null): DeskFilter {
  * where the admin decides. The filter is the URL's `?kind=shops`, so the bar's links, the chips and the list
  * always agree (review P2-2). `now` comes from the server, so the waits read the same on both
  * sides of hydration. Story 15-07: « Fiche à corriger », the facts of an ISBN shops reported wrong
- * (chip « Fiches », `?kind=sheets`): « Corriger » once for everyone, or « Ignorer ».
+ * (chip « Fiches », `?kind=sheets`): « Corriger » once for everyone, or « Ignorer ». Story 10-05:
+ * « Signalement », one row per copy readers reported (chip « Signalements », `?kind=reports`): « Retirer » or « Ignorer ».
  */
 export function Desk({
   shops,
   callbacks,
   sheets = [],
+  reports = [],
+  reportCount,
   now,
   cityNames,
 }: {
   shops: QueuedShop[];
   callbacks: CallbackRequest[];
   sheets?: FactsReportRow[];
+  reports?: ReportedCopy[];
+  /** Every copy with open reports (the API's `total`), past the 200 rows `reports` carries. */
+  reportCount?: number;
   now: string;
   cityNames: Record<string, string>;
 }) {
@@ -57,9 +64,15 @@ export function Desk({
   const focusNext = useRef<HTMLElement | null>(null);
   const wait = useWait(Date.parse(now));
   const shopCount = shops.length;
-  const total = shopCount + callbacks.length + sheets.length;
+  const reported = reportCount ?? reports.length;
+  const total = shopCount + callbacks.length + sheets.length + reported;
   const open = shops.find((shop) => shop.id === openId) ?? null;
-  const listed = rows(filter === "sheets" ? [] : shops, filter === "all" ? callbacks : [], filter === "shops" ? [] : sheets);
+  const listed = rows(
+    filter === "all" || filter === "shops" ? shops : [],
+    filter === "all" ? callbacks : [],
+    filter === "all" || filter === "sheets" ? sheets : [],
+    filter === "all" || filter === "reports" ? reports : [],
+  );
 
   // `?shop=` naming a shop the queue does not hold (decided meanwhile, or past the queue's cap): said, and
   // the address drops it, rather than a link that opens nothing (review 1, P3).
@@ -126,10 +139,15 @@ export function Desk({
         <ToggleGroupItem value="sheets" variant="outline" className={chipClass}>
           {t("filters.sheets", { count: sheets.length })}
         </ToggleGroupItem>
+        <ToggleGroupItem value="reports" variant="outline" className={chipClass}>
+          {t("filters.reports", { count: reported })}
+        </ToggleGroupItem>
       </ToggleGroup>
       {listed.length === 0 ? (
         filter === "sheets" ? (
           <EmptyState level={2} label={t("empty.sheets.label")} title={t("empty.sheets.title")} description={t("empty.sheets.description")} />
+        ) : filter === "reports" ? (
+          <EmptyState level={2} label={t("empty.reports.label")} title={t("empty.reports.title")} description={t("empty.reports.description")} />
         ) : (
           <EmptyState level={2} label={t("empty.shops.label")} title={t("empty.shops.title")} description={t("empty.shops.description")} />
         )
@@ -140,8 +158,10 @@ export function Desk({
               <ShopRow key={row.shop.id} shop={row.shop} wait={wait(row.shop.submittedAt)} onOpen={(button) => openDetail(row.shop.id, button)} />
             ) : row.kind === "callback" ? (
               <CallbackRow key={row.callback.id} callback={row.callback} wait={wait(row.callback.requestedAt)} />
-            ) : (
+            ) : row.kind === "sheet" ? (
               <SheetRow key={row.sheet.isbn13} sheet={row.sheet} wait={wait(row.sheet.since)} />
+            ) : (
+              <ReportRow key={row.copy.listingId} copy={row.copy} wait={wait(row.copy.since)} />
             ),
           )}
         </ul>
@@ -154,14 +174,16 @@ export function Desk({
 type Row =
   | { kind: "shop"; shop: QueuedShop; at: number }
   | { kind: "callback"; callback: CallbackRequest; at: number }
-  | { kind: "sheet"; sheet: FactsReportRow; at: number };
+  | { kind: "sheet"; sheet: FactsReportRow; at: number }
+  | { kind: "report"; copy: ReportedCopy; at: number };
 
-/** Shops, callbacks and sheets in one queue, the oldest first (each list already comes sorted). */
-function rows(shops: QueuedShop[], callbacks: CallbackRequest[], sheets: FactsReportRow[]): Row[] {
+/** Shops, callbacks, sheets and reported copies in one queue, the oldest first (each list already comes sorted). */
+function rows(shops: QueuedShop[], callbacks: CallbackRequest[], sheets: FactsReportRow[], reports: ReportedCopy[]): Row[] {
   return [
     ...shops.map((shop): Row => ({ kind: "shop", shop, at: shop.submittedAt ? Date.parse(shop.submittedAt) : 0 })),
     ...callbacks.map((callback): Row => ({ kind: "callback", callback, at: Date.parse(callback.requestedAt) })),
     ...sheets.map((sheet): Row => ({ kind: "sheet", sheet, at: Date.parse(sheet.since) })),
+    ...reports.map((copy): Row => ({ kind: "report", copy, at: Date.parse(copy.since) })),
   ].sort((a, b) => a.at - b.at);
 }
 

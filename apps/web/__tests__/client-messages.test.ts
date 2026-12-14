@@ -119,8 +119,10 @@ describe("messages sent to the browser", () => {
 
   it("/admin gets the guichet's copy and only the names it shows of the shops' words (story 03-04; no book sheet since 04-08)", () => {
     const admin = pickMessages(messages, CLIENT_NAMESPACES.admin);
-    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "stores"]);
+    expect(Object.keys(admin).sort()).toEqual(["adminDesk", "book", "stores"]);
     expect(admin.stores).toEqual({ specialities: messages.stores.specialities, activityTypes: messages.stores.activityTypes });
+    // A « Signalement » row names the copy's condition (story 10-05): the names only, nothing else of the book page.
+    expect(admin.book).toEqual({ conditions: messages.book.conditions });
   });
 
   it("a group or a part missing from the messages is left out, not sent as undefined", () => {

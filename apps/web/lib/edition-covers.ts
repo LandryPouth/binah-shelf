@@ -2,22 +2,48 @@ import type { EditionCover } from "@binah/openapi-client";
 import { adminGateRefusal, fetchWithSession } from "./session-client";
 
 /**
- * The covers of editions (story 15-01), browser side: the seller's lookup by ISBN for the listing
- * form, and the admin's removal from the book page. Both through the site's own origin.
+ * The covers of editions (story 15-01, 15-08), browser side: the seller's lookup by ISBN for the
+ * listing form, its polling while the cover is fetched in the background, and the admin's removal
+ * from the book page. All through the site's own origin.
  */
 
-/** What the form knows of the edition's cover: still asking, or the API's answer. */
-export type CoverLookup = { status: "LOADING" } | EditionCover;
+/**
+ * What the form knows of the edition's cover: still asking, the API's answer, or LATER (story
+ * 15-08: PENDING for 3 minutes, the studio stops asking).
+ */
+export type CoverLookup = { status: "LOADING" } | { status: "LATER" } | EditionCover;
 
-/** The edition's cover for the ISBN `isbn` (`GET /v1/seller/editions/cover`); any failure: UNKNOWN. */
-export async function lookUpCover(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
+const UNKNOWN: EditionCover = { status: "UNKNOWN", url: null, previewUrl: null };
+
+/** The API's answer, or null when it could not be asked (offline, a proxy error, a 5xx); 400: NONE. */
+async function askCover(path: string, isbn: string, send: typeof fetch): Promise<EditionCover | null> {
   try {
-    const res = await fetchWithSession(`/api/v1/seller/editions/cover?isbn=${encodeURIComponent(isbn)}`, { credentials: "same-origin" }, send);
-    if (!res.ok) return { status: res.status === 400 ? "NONE" : "UNKNOWN", url: null };
+    const res = await fetchWithSession(`/api/v1/seller/editions/${path}?isbn=${encodeURIComponent(isbn)}`, { credentials: "same-origin" }, send);
+    if (res.status === 400) return { ...UNKNOWN, status: "NONE" };
+    if (!res.ok) return null;
     return (await res.json()) as EditionCover;
   } catch {
-    return { status: "UNKNOWN", url: null };
+    return null;
   }
+}
+
+/** The edition's cover for the ISBN `isbn` (`GET /v1/seller/editions/cover`, which may queue a fetch); any failure: UNKNOWN. */
+export async function lookUpCover(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
+  return (await askCover("cover", isbn, send)) ?? UNKNOWN;
+}
+
+/**
+ * Where a cover being fetched stands (`GET /v1/seller/editions/cover/state`, never queues); null
+ * when it could not be asked, so a passing network failure never ends the polling (story 15-08).
+ */
+export function coverState(isbn: string, send: typeof fetch = fetch): Promise<EditionCover | null> {
+  return askCover("cover/state", isbn, send);
+}
+
+/** The image to show for a FOUND cover: the catalogue's (Cloudinary), else the held one through our own origin. */
+export function coverImageOf(cover: EditionCover): string | null {
+  if (cover.status !== "FOUND") return null;
+  return cover.url ?? (cover.previewUrl ? `/api${cover.previewUrl}` : null);
 }
 
 export type RemoveCoverOutcome = { ok: true } | { ok: false; error: "signedOut" | "secondFactor" | "failed" };

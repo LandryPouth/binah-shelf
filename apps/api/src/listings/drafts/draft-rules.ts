@@ -4,6 +4,7 @@ import { invalidFields, type InvalidField } from '../../common/errors/validation
 import type { BookCondition, Rayon } from '../../generated/prisma/enums.js';
 import { PHOTOS_MAX } from '../listing-rules.js';
 import { CreateListingDto } from '../seller-listings.dto.js';
+import { type CoverCount, pictureCount } from '../listing-photos.js';
 
 /** « Le livre » as typed in the studio (story 15-06): the create body's book, every field optional. */
 export type DraftBook = {
@@ -125,11 +126,16 @@ export function draftFieldErrors(draft: DraftContent): InvalidField[] {
   return errors;
 }
 
-/** The codes the draft still lacks, `errors` its `draftFieldErrors`; `coverFound`: its edition's cover is FOUND (15-01). */
-export function missingFor(draft: DraftContent, errors: readonly InvalidField[], coverFound: boolean): MissingCode[] {
+/**
+ * The codes the draft still lacks, `errors` its `draftFieldErrors`; `cover`: where its kept edition
+ * cover stands (15-08, `CoverCount`): toward the 6 whatever its state, toward the 1 only FOUND, as
+ * `checkPictures` counts it at publish (review round 2 P3).
+ */
+export function missingFor(draft: DraftContent, errors: readonly InvalidField[], cover: CoverCount): MissingCode[] {
+  const counted = draft.useEditionCover ? cover : 'NONE';
+  const photos = draft.photoUploadIds.length;
   // The table of contents (11-05) counts among the 6 pictures, never as the one a public copy needs.
-  const pictures = draft.photoUploadIds.length + (draft.useEditionCover && coverFound ? 1 : 0);
-  const total = pictures + (draft.tableOfContentsUploadId ? 1 : 0);
+  const tableOfContents = draft.tableOfContentsUploadId ? 1 : 0;
   const contact = errors.some((error) => error.rules.some((rule) => CONTACT_RULE.test(rule)));
   const invalid = errors.some((error) => error.rules.some((rule) => !CONTACT_RULE.test(rule)));
   const lacks: Record<MissingCode, boolean> = {
@@ -137,7 +143,7 @@ export function missingFor(draft: DraftContent, errors: readonly InvalidField[],
     AUTHOR: !text(draft.book.author),
     CONDITION: !draft.copy.condition,
     PRICE: (draft.copy.priceXaf === null || draft.copy.priceXaf === undefined) && !text(draft.copy.priceText),
-    PICTURES: pictures === 0 || total > PHOTOS_MAX,
+    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || pictureCount(photos, counted) + tableOfContents > PHOTOS_MAX,
     CONTACT_IN_TEXT: contact,
     INVALID_FIELDS: invalid,
   };

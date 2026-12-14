@@ -48,9 +48,9 @@ export const CLIENT_NAMESPACES = {
   /**
    * /admin: the guichet's queue, the application's detail and its decisions, and the
    * specialities' and kinds' names only (story 03-04; the book references' words went with
-   * their review, story 04-08).
+   * their review, story 04-08); the conditions' names of a « Signalement » row (story 10-05).
    */
-  admin: ["adminDesk", "stores.specialities", "stores.activityTypes"],
+  admin: ["adminDesk", "stores.specialities", "stores.activityTypes", "book.conditions"],
   /** /admin/translation (story 12-05): the switch, its reason, the costs and the circuit. */
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
@@ -59,6 +59,8 @@ export const CLIENT_NAMESPACES = {
   secondFactor: ["secondFactor"],
   /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
   adminJournal: ["journal"],
+  /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
+  adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
   /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
   adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**

@@ -33,6 +33,8 @@ export type OfferRowProps = {
   heart: ReactNode;
   /** « Ajouter au panier » (story 07-01), server-rendered with the session's user. */
   addToCart: ReactNode;
+  /** « Signaler » (story 10-05): the quiet link under the description, with the session's user. */
+  report: ReactNode;
   /** The address's `?listing=` names this offer: the row is marked and scrolled to. */
   marked: boolean;
   /** Quantity 1 and no other offer of this shop on the page: « Dernier exemplaire ». */
@@ -65,7 +67,7 @@ function useOverflows(element: RefObject<HTMLElement | null>, active: boolean): 
  * edition — a drawer on a phone, a window on a computer, where the row already shows the same
  * content and « Ce que veut dire » opens the condition's explanation alone.
  */
-export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, marked, lastCopy, cityNames }: OfferRowProps) {
+export function OfferRow({ offer, title, author, where, shopHref, edition, heart, addToCart, report, marked, lastCopy, cityNames }: OfferRowProps) {
   const format = useFormat();
   const t = useTranslations("book");
   const [open, setOpen] = useState<null | { photo: number }>(null);
@@ -181,6 +183,7 @@ export function OfferRow({ offer, title, author, where, shopHref, edition, heart
             ) : null}
           </>
         ) : null}
+        <span className="block">{report}</span>
         {offer.photos.length > 1 ? (
           <div className="mt-3 hidden items-center gap-1.5 desktop:flex">
             {offer.photos.map((photo, index) => (

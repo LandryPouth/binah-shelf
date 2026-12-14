@@ -125,7 +125,34 @@
       "removeFailed": "The cover could not be removed. Try again.",
       "secondFactor": "Open the desk (/admin) to enter your code, then try again."
     },
-    "tableOfContentsAlt": "Table of contents of “{title}”"
+    "tableOfContentsAlt": "Table of contents of “{title}”",
+    "report": {
+      "link": "Report",
+      "linkOf": "Report the copy from {shop}, {condition}, {price}",
+      "title": "Report this copy",
+      "lead": "Tell us what is wrong. The shop will not know who reported it.",
+      "reasonLabel": "What is wrong",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos of another copy",
+        "MISLEADING_CONDITION": "Misleading condition",
+        "PIRATED": "Pirated edition",
+        "OTHER": "Something else"
+      },
+      "note": "A word more (optional)",
+      "noteRequired": "Tell us what is wrong",
+      "placeholder": "What you noticed…",
+      "left": "{count, plural, one {# character left} other {# characters left}}",
+      "send": "Send",
+      "close": "Close",
+      "sent": "Thank you, we will take a look.",
+      "errors": {
+        "REPORT_LIMIT": "You have already sent 10 reports today. Come back tomorrow.",
+        "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
+        "LISTING_NOT_FOUND": "This copy is no longer on sale.",
+        "invalid": "Choose a reason; for “Something else”, add a word (300 characters at most).",
+        "failed": "Sending did not go through. Try again in a moment."
+      }
+    }
   },
   "nav": {
     "main": "Main",
@@ -912,7 +939,9 @@
       "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
-      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
+      "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now.",
+      "HANDOVER_CODE_RENEW_LIMIT": "You have already asked for 3 new codes for this order.",
+      "ORDER_NOT_READY": "This order no longer awaits its handover: no new code."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -934,6 +963,16 @@
       "modes": {
         "pickup": "pickup at the shop",
         "delivery": "delivery"
+      },
+      "blocked": "Too many wrong codes were typed: this code is blocked. Ask for a new one, then give it to the shop.",
+      "blockedNoRenewal": "Too many wrong codes were typed: this code is blocked.",
+      "byAdmin": "Handover confirmed by Binah Shelf",
+      "renew": {
+        "action": "Get a new code",
+        "left": "{count, plural, one {# more new code possible.} other {# more new codes possible.}}",
+        "done": "New code ready. The old one no longer works.",
+        "failed": "The new code could not be created. Try again.",
+        "none": "You have already asked for 3 new codes. If the handover is still stuck, write to Binah Shelf from <help>the help page</help>: we can confirm it."
       }
     }
   },
@@ -951,7 +990,8 @@
         "SELLER_DELIVERY": "Ready to be delivered",
         "CUSTOMER_PICKUP": "Ready for pickup"
       },
-      "HANDED_OVER": "Handed over"
+      "HANDED_OVER": "Handed over",
+      "HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf"
     },
     "ends": {
       "CANCELLED": "Order cancelled",
@@ -991,7 +1031,8 @@
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
-    "journal": "Journal"
+    "journal": "Journal",
+    "orders": "Orders"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1178,6 +1219,8 @@
       "looking": "Looking for the edition's cover…",
       "unknown": "The edition's cover could not be looked up just now.",
       "retry": "Try again",
+      "pending": "Looking for the cover… You can carry on.",
+      "later": "The cover will come later; add a photo to publish now.",
       "counts": "It counts as one of the 6 photos.",
       "addOwn": "Add photos of your copy",
       "add": "Add a photo",
@@ -2264,13 +2307,15 @@
       "morning": "This morning: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "today": "Today: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach.",
-      "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops."
+      "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
+      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers."
     },
     "filters": {
       "label": "Filter the desk",
       "all": "All · {count}",
       "shops": "Bookshops · {count}",
-      "sheets": "Sheets · {count}"
+      "sheets": "Sheets · {count}",
+      "reports": "Reports · {count}"
     },
     "empty": {
       "label": "Desk up to date",
@@ -2285,6 +2330,11 @@
         "label": "No sheet to correct",
         "title": "No sheet has been reported.",
         "description": "Mistakes reported by shops will appear here."
+      },
+      "reports": {
+        "label": "No reports",
+        "title": "No copy has been reported.",
+        "description": "Copies readers report will show here, one per row."
       }
     },
     "wait": {
@@ -2513,6 +2563,39 @@
         "notFound": "This shop cannot be found: the list is read again.",
         "signedOut": "Your session has expired: sign in again.",
         "failed": "The request did not go through. Try again."
+      }
+    },
+    "reports": {
+      "kind": "Report",
+      "count": "{count, plural, one {# report} other {# reports}}",
+      "copyLine": "{shop} · {condition} · {price}",
+      "withdrawn": "withdrawn by the shop",
+      "photoAlt": "Photo {n} of the copy from {shop}",
+      "reasonTimes": "{reason} ×{count}",
+      "reasons": {
+        "OTHER_COPY_PHOTOS": "Photos of another copy",
+        "MISLEADING_CONDITION": "Misleading condition",
+        "PIRATED": "Pirated edition",
+        "OTHER": "Other"
+      },
+      "formerReader": "former account",
+      "remove": "Remove",
+      "removeNamed": "Remove the copy of {title} at {shop}",
+      "dismiss": "Dismiss",
+      "dismissNamed": "Dismiss the reports on {title} at {shop}",
+      "removeAsk": {
+        "title": "Remove “{title}” from {shop}?",
+        "description": "The copy leaves every public page and the shop reads the reason. The reports are closed."
+      },
+      "reason": "Reason, read by the shop",
+      "reasonShort": "At least {min} characters.",
+      "cancel": "Cancel",
+      "removedToast": "“{title}” removed at {shop}.",
+      "dismissedToast": "Reports dismissed for “{title}” at {shop}.",
+      "errors": {
+        "gone": "These reports were already handled: the list is up to date.",
+        "signedOut": "Your session has expired: sign in again.",
+        "failed": "The action did not go through. Try again."
       }
     }
   },
@@ -2791,7 +2874,12 @@
       "done": "Parcel {ref} handed over.",
       "handedOver": "Handed over · {day} {time}",
       "handedOverNoDate": "Handed over",
-      "handedOverHint": "Code checked: the order is complete."
+      "handedOverHint": "Code checked: the order is complete.",
+      "wrongRenewed": "The customer may have asked for a new code: ask them for the one shown now.",
+      "blocked": "The customer must ask for a new code.",
+      "blockedHint": "Too many wrong codes: this one is blocked. The customer gets a new one from their order; with none left, Binah Shelf confirms the handover.",
+      "newCode": "The customer has a new code",
+      "handedOverByAdmin": "Handover confirmed by Binah Shelf."
     }
   },
   "errors": {
@@ -2821,6 +2909,7 @@
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
     "COPY_UNAVAILABLE": "This copy is no longer available in this quantity.",
+    "COVER_NOT_FOUND": "No cover is waiting for this ISBN.",
     "DISCOVER_TOO_SLOW": "The shelves took too long to load. Try again in a moment.",
     "DISTRICT_TWICE": "This district is already in another zone: a district can have only one rate.",
     "EDITION_NOT_FOUND": "This book cannot be found in the catalogue.",
@@ -2867,6 +2956,7 @@
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
+    "OWN_ORDER": "You are this order’s buyer or shop: another admin confirms it.",
     "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
@@ -2914,7 +3004,9 @@
     "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
+    "HANDOVER_CODE_BLOCKED": "The customer must ask for a new code.",
     "HANDOVER_CODE_LOCKED": "Too many wrong codes: the handover is on hold for a while.",
+    "HANDOVER_CODE_RENEW_LIMIT": "You have already asked for 3 new codes for this order.",
     "HANDOVER_CODE_WRONG": "That is not the right code.",
     "ORDER_ALREADY_HANDED_OVER": "This parcel has already been handed over.",
     "ORDER_NOT_READY": "This parcel is not ready yet.",
@@ -2932,7 +3024,9 @@
     "SECOND_FACTOR_ENROLLED": "An authenticator app is already set up on this account.",
     "SECOND_FACTOR_INVALID": "Wrong code: check your phone’s clock.",
     "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
-    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app."
+    "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app.",
+    "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
+    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3605,9 +3699,12 @@
       "LISTING_REMOVED": "Copy withdrawn",
       "LISTING_RESTORED": "Copy restored",
       "REPORT_DISMISSED": "Report dismissed",
+      "REPORT_CLOSED_REMOVED": "Reports closed (copy already removed)",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
       "ORDER_HANDED_OVER": "Parcel handed over",
+      "HANDOVER_CODE_RENEWED": "New handover code asked",
+      "ORDER_HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -3762,6 +3859,47 @@
       "label": "Journal",
       "title": "Nothing under this filter",
       "description": "No line of this kind yet."
+    }
+  },
+  "adminOrders": {
+    "eyebrow": "Desk · orders",
+    "title": "An order",
+    "lead": "Type the reference the reader or the shop gives you. The handover code is never shown here.",
+    "search": {
+      "label": "Order reference",
+      "open": "Open",
+      "wrong": "A reference looks like BNH-1612-0042."
+    },
+    "missing": "No order {ref}.",
+    "row": {
+      "shop": "Shop",
+      "mode": "Handover",
+      "books": "Books",
+      "total": "Total",
+      "readyAt": "Ready since"
+    },
+    "handedOver": "Handed over on {day} at {time}",
+    "byAdmin": "Handover confirmed by Binah Shelf",
+    "blocked": "Code blocked after too many wrong codes: the reader can ask for a new one.",
+    "blockedNoRenewal": "Code blocked after too many wrong codes, and the reader has used all 3 new codes: only your confirmation can close the handover.",
+    "notReady": "Only a ready order can be confirmed handed over.",
+    "confirm": {
+      "lead": "If the code cannot work (reader without their phone, suspended shop), confirm the handover yourself. The reason goes to the journal.",
+      "action": "Confirm the handover",
+      "title": "Confirm the handover of {ref}?",
+      "description": "The order will be closed as handed over, by Binah Shelf. Do it only if the handover really took place.",
+      "cancel": "Cancel",
+      "reason": "Reason",
+      "reasonHint": "Between {min} and {max} characters. It is kept in the journal.",
+      "reasonShort": "The reason must be at least {min} characters.",
+      "done": "Order {ref} handed over."
+    },
+    "errors": {
+      "ownOrder": "You are this order’s buyer or shop: another admin confirms it.",
+      "alreadyHandedOver": "This order is already handed over.",
+      "notReady": "This order is no longer ready: nothing changed.",
+      "missing": "This order cannot be found.",
+      "failed": "The handover could not be confirmed. Try again."
     }
   },
   "connectedHome": {

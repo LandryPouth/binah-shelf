@@ -101,10 +101,20 @@ export class ListingModerationService {
     private readonly audit: AuditService,
   ) {}
 
-  /** DRAFT, PUBLISHED or WITHDRAWN → REMOVED; already REMOVED: unchanged, no line. */
-  remove(listingId: string, adminId: string, reason: string): Promise<ModeratedListing> {
+  /**
+   * DRAFT, PUBLISHED or WITHDRAWN → REMOVED; already REMOVED: unchanged, no line. `alongside` runs in
+   * the same transaction once the copy's row is locked, whatever its status, and is told the status it
+   * found (story 10-05: the copy's reports closed with its removal); its error rolls the removal back.
+   */
+  remove(
+    listingId: string,
+    adminId: string,
+    reason: string,
+    alongside?: (tx: Prisma.TransactionClient, before: ListingStatus) => Promise<void>,
+  ): Promise<ModeratedListing> {
     return this.inTransaction(async (tx) => {
       const status = await this.lock(tx, listingId);
+      await alongside?.(tx, status);
       if (status === 'REMOVED') return { id: listingId, status };
       await tx.listing.update({ where: { id: listingId }, data: { status: 'REMOVED' } });
       await this.audit.record(tx, {

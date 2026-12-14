@@ -114,7 +114,7 @@ The owner was away on 13/12/2026; each open question took the recommendation, to
 - Assumption (owner absent 13/12): dispute window 48 h after handover; « non remis » can be opened after 3 days accepted or ready without handover — a book is checked quickly, and a late dispute is hard to settle (q4).
 - Assumption (owner absent 13/12): the owner sees only disputes escalated by a party (from 24 h) or unsettled after 3 days — most problems settle on WhatsApp (q5).
 - Assumption (owner absent 13/12): the handover code is never sent on WhatsApp; the message links to the order page — a message can be read by someone else on the phone (q6).
-- Assumption (owner absent 13/12): 5 tries per 15 min, blocked after 3 locks, 3 renewals per order, manual confirmation by the owner only, with a reason — at most ~45 guesses on 10 000 codes, never a shop bypass (q7).
+- Assumption (owner absent 13/12): 5 tries per 15 min, blocked after 3 locks, 3 renewals per order, manual confirmation by the owner only, with a reason — at most 60 wrong codes per order (15 per code × 4 codes: the first and 3 renewals, 0.6 % of 10 000; story 09-03 Decisions), never a shop bypass (q7).
 - Assumption (owner absent 13/12): 4 outcomes (reader, shop, shared, no action), recorded without money; refunds come with epic 08 (09-06 parked) (q8).
 
 ## Changes of 14/12/2026 (epic 08 planning)
