@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -9,6 +10,7 @@ import {
   COVER_CLAIM_TTL_MS,
   COVER_FETCH_DEADLINE_MS,
   COVER_RETRY_DELAY_MS,
+  COVER_SWEEP_JOB,
   CoverCandidates,
   CoverSource,
   CoverSourceUnavailable,
@@ -176,6 +178,10 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
+    // This app's own minute sweep would fire in the middle of a test on the wall clock: it claims a
+    // test's due rows, takes the fake source's held gate and fetches or drops on its own clock (the
+    // two CI failures of PR #144). The tests run the sweep and the fetcher themselves.
+    await app.get(SchedulerRegistry).getCronJob(COVER_SWEEP_JOB).stop();
   });
 
   afterEach(async () => {
@@ -919,6 +925,8 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     const isbn = newIsbn();
     sourceHas(isbn);
     await ask(me, isbn).expect(200);
+    // The cover is fetched in the background (story 15-08): held before the copy is published.
+    await settled();
     const covered = await work('sommaire', isbn);
     const create = (body: object) => http().post('/v1/seller/listings').set('Cookie', me.cookie).send(body);
     const photoUrlOf = async (id: string) => (await prisma.listing.findUniqueOrThrow({ where: { id } })).photoUrl;
@@ -929,6 +937,8 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
 
     // The kept cover and the table of contents only: no main photo, the card shows the cover.
     const tocOnly = (await create(copy(covered, { useEditionCover: true, tableOfContentsUploadId: await photo(me) })).expect(201)).body;
+    // The promotion to the catalogue runs after the publish commits (story 15-08).
+    await settled();
     expect(await photoUrlOf(tocOnly.id)).toBeNull();
     expect(await card(tocOnly.id)).toMatchObject({ photoUrl: coverUrl(isbn), photoIsCover: true });
 
