@@ -31,6 +31,21 @@ export interface AuditLine {
   createdAt: Date;
 }
 
+/** What `page` reads: the codes of a kind, one subject, and where the previous page stopped. */
+export interface AuditPageQuery {
+  actions?: readonly string[];
+  subjectType?: string;
+  subjectId?: string;
+  /** The last line of the previous page: the next one starts strictly after it. */
+  before?: { createdAt: Date; id: string };
+  limit: number;
+}
+
+/** One line of the journal with its subject's type, as the owner's « Journal » reads it (story 10-02). */
+export interface AuditPageLine extends AuditLine {
+  subjectType: string;
+}
+
 /**
  * Writes the journal, always inside the transaction of the change it records: the line
  * exists if and only if the change committed. Append-only. Read back by the guichet (story
@@ -55,6 +70,25 @@ export class AuditService {
       where: { subjectType, subjectId: { in: subjectIds }, action: { in: [...actions] } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, actorId: true, action: true, subjectId: true, reason: true, before: true, after: true, createdAt: true },
+    });
+  }
+
+  /**
+   * The owner's « Journal » (story 10-02): newest first, ties by id, a keyset on `(createdAt, id)`
+   * so a line written while he reads never shifts a page. Reads only.
+   */
+  async page(query: AuditPageQuery): Promise<AuditPageLine[]> {
+    const { before } = query;
+    return this.prisma.auditEntry.findMany({
+      where: {
+        ...(query.actions && { action: { in: [...query.actions] } }),
+        ...(query.subjectType && { subjectType: query.subjectType }),
+        ...(query.subjectId && { subjectId: query.subjectId }),
+        ...(before && { OR: [{ createdAt: { lt: before.createdAt } }, { createdAt: before.createdAt, id: { lt: before.id } }] }),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit,
+      select: { id: true, actorId: true, action: true, subjectType: true, subjectId: true, reason: true, before: true, after: true, createdAt: true },
     });
   }
 

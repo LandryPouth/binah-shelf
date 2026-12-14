@@ -7,6 +7,9 @@ import { useTranslations } from "next-intl";
 export const rowClass = "grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-line px-1 py-5 wide:grid-cols-[150px_minmax(0,1fr)_190px_210px] wide:items-center wide:gap-6";
 export const kindClass = "font-mono text-[11.5px] font-medium tracking-[0.05em] uppercase";
 export const actionClass = "h-11 px-4 text-[14px]";
+/** A chip of the board (`.chip`, `.chip.on`): outlined, ink when chosen (the queue's filters, the journal's kinds). */
+export const chipClass =
+  "h-11 rounded-full border-line bg-surface px-4 text-[14px] font-medium text-ink-2 data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-paper data-[state=on]:hover:bg-ink data-[state=on]:hover:text-paper";
 /** Past a day, the wait is shown in the accent: it is late (board: « depuis 31 h »). */
 const LATE_MS = 24 * 60 * 60 * 1000;
 

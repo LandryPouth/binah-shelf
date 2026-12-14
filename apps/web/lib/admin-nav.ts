@@ -3,11 +3,11 @@ import { routes } from "./navigation";
 /** One tab of the guichet: where it goes, its words, and its count when it has one (« Idées », story 10-01). */
 export type AdminNavItem = { key: string; href: string; label: string; count?: number | null; countLabel?: string };
 
-type NavTranslate = (key: "todo" | "shops" | "ideas" | "translation" | "unread", values?: { count: number }) => string;
+type NavTranslate = (key: "todo" | "shops" | "ideas" | "translation" | "journal" | "unread", values?: { count: number }) => string;
 
 /**
  * The guichet's tabs, in order (story 10-01): « À traiter » (the whole queue), « Boutiques » (its
- * shops' chip), « Idées » with its unread count, « Traduction » (story 12-05). Ideas never enter
+ * shops' chip), « Idées » with its unread count, « Traduction » (story 12-05), « Journal » (story 10-02). Ideas never enter
  * the queue: « À traiter » counts applications only.
  */
 export function adminNavItems(t: NavTranslate, unreadIdeas: number | null): AdminNavItem[] {
@@ -16,6 +16,7 @@ export function adminNavItems(t: NavTranslate, unreadIdeas: number | null): Admi
     { key: "shops", href: `${routes.admin}?kind=shops`, label: t("shops") },
     { key: "ideas", href: routes.adminIdeas, label: t("ideas"), count: unreadIdeas, ...(unreadIdeas ? { countLabel: t("unread", { count: unreadIdeas }) } : {}) },
     { key: "translation", href: routes.adminTranslation, label: t("translation") },
+    { key: "journal", href: routes.adminJournal, label: t("journal") },
   ];
 }
 
