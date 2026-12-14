@@ -78,3 +78,15 @@ pnpm run test
 ## Rollback
 
 Revert the commits; the migration adds an enum value and nullable columns (a `.down.sql` removes them when no order is `HANDED_OVER`).
+
+## Review findings
+
+### Round 1 — FAIL (security and bypass)
+
+- [ ] P1 apps/api/src/orders/seller-parcel.service.ts:592 — `ORDER_HANDED_OVER` is written to the audit log but is missing from 10-02's tables (landed on develop): CI's audit-actions and journal-kinds tests fail after the merge — fix: merge origin/develop; add an `orders` kind to `AUDIT_KINDS`/`AUDIT_KIND_NAMES` (packages/shared/src/audit.ts) with its fr/en chip message, mirror it in apps/api/src/admin/journal-kinds.ts, add `journal.actions.ORDER_HANDED_OVER`, `journal.fields.handedOverAt` and `journal.values.status.READY_FOR_HANDOVER`/`HANDED_OVER` in fr/en; run audit-actions.test.ts and journal-kinds.spec.ts on the merged tree
+- [ ] P2 apps/api/src/orders/seller-parcel.service.ts:576 — the lock is a sliding 15-minute window without escalation: ~480 guesses/day on 10 000 codes while the order stays ready (≈34 % in a week), beyond the epic's « ~45 guesses » bound, which 09-03 brings — fix (orchestrator's call, owner absent): no new cap in 09-01; record the compromise in Decisions and add `## Human to-do` `- [ ] (before: deploy) story 09-03 (lock escalation) landed: 09-01 alone lets a shop keep guessing` plus a line in epic 13's index deploy notes
+- [ ] P3 apps/api/.env.example — no `HANDOVER_CODE_SECRET=` entry — fix: empty entry with a comment, like `EDGE_PROXY_SECRET`
+- [ ] P3 apps/api/src/orders/handover.config.ts:220 — random dev key per process differs between instances — fix: one line in epic 13's index deploy notes (every non-production environment with several instances sets the secret)
+- [ ] P3 plan.md:35 — 5th wrong code answers 429 — accepted (criterion holds); nothing to do
+- [ ] P3 contact.ts — WhatsApp contact closes at HANDED_OVER — fix: one line in 09-02 and 09-04 specs (« decide whether contact reopens »)
+- [ ] P3 apps/api/src/orders/seller-parcel.service.ts — `now` taken before the FOR UPDATE wait — fix: take `now` after the lock
