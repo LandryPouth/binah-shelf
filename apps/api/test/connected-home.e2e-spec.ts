@@ -1,0 +1,308 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { ConnectedHomeService, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { READER_PASS } from './fixtures/cart-world.js';
+import { requestWorld } from './fixtures/request-world.js';
+import { createWork } from './fixtures/works.js';
+
+const PREFIX = 'connected-home-';
+const DAY_MS = 24 * 3600_000;
+
+type Rayon = 'ROMANS' | 'ESSAIS' | 'BD_MANGAS' | 'JEUNESSE';
+type Home = {
+  greeting: { firstName: string; today: string; place: { city: string; district: string | null } | null };
+  shelfCount: number;
+  picks: { slug: string; matchPercent: number }[];
+  hasSignals: boolean;
+  tiles: {
+    onItsWay: { title: string; storeName: string; mode: string; delay: string | null; orderId: string } | null;
+    foundRequest: { title: string; shops: number; priceXaf: number; bookSlug: string | null } | null;
+    shelf: { count: number; drops: number; dropTitle: string | null } | null;
+    city: { city: string; shops: number; openShopName: string | null } | null;
+  };
+  similar: { because: { slug: string; title: string }; books: { slug: string }[] } | null;
+  tastes: string[];
+  shops: { slug: string; name: string; arrivals: number }[];
+};
+
+describe('connected home (story 11-07): the signed-in reader’s own home, tastes and opened books', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let homes: ConnectedHomeService;
+  let signals: ReaderSignals;
+  const world = requestWorld(PREFIX, () => app, () => prisma);
+  const http = () => world.http();
+  const bookIds: string[] = [];
+  const orderIds: string[] = [];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    prisma = app.get(PrismaService);
+    homes = app.get(ConnectedHomeService);
+    signals = app.get(ReaderSignals);
+  });
+
+  afterAll(async () => {
+    await prisma.orderStatusHistory.deleteMany({ where: { orderId: { in: orderIds } } });
+    await prisma.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
+    await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
+    await prisma.listing.deleteMany({ where: { bookId: { in: bookIds } } });
+    await world.cleanUp();
+    await prisma.book.deleteMany({ where: { id: { in: bookIds } } });
+    await app.close();
+  });
+
+  /** A new book with one copy in stock at `shopId`. */
+  async function copy(shopId: string, title: string, over: { rayon?: Rayon; author?: string; condition?: 'NEW' | 'GOOD'; priceXaf?: number; language?: string } = {}) {
+    const work = await createWork(prisma, {
+      slug: `${PREFIX}${randomUUID().slice(0, 8)}`,
+      title,
+      author: over.author ?? `Auteur ${randomUUID().slice(0, 6)}`,
+      rayon: over.rayon ?? 'ROMANS',
+      language: over.language ?? 'fr',
+    });
+    bookIds.push(work.id);
+    const listing = await prisma.listing.create({
+      data: { bookId: work.id, editionId: work.editionId, storeId: shopId, priceXaf: over.priceXaf ?? 5500, condition: over.condition ?? 'GOOD', quantity: 1, status: 'PUBLISHED', publishedAt: new Date() },
+    });
+    return { book: work, listing };
+  }
+
+  async function order(buyerId: string, storeId: string, listingId: string, title: string, status: 'ACCEPTED' | 'PAID' | 'CANCELLED') {
+    const created = await prisma.order.create({
+      data: {
+        ref: `BNH-${String(randomInt(10_000)).padStart(4, '0')}-${String(randomInt(10_000)).padStart(4, '0')}`,
+        buyerId,
+        storeId,
+        status,
+        mode: 'SELLER_DELIVERY',
+        delay: 'NEXT_DAY',
+        delayLabel: 'Demain',
+        booksXaf: 5500,
+        deliveryFeeXaf: 0,
+        totalXaf: 5500,
+        holdExpiresAt: new Date(Date.now() + 15 * 60_000),
+        idempotencyKey: randomUUID(),
+        paidAt: status === 'CANCELLED' ? null : new Date(),
+        items: { create: [{ listingId, quantity: 1, unitPriceXaf: 5500, title, author: 'Mongo Beti', condition: 'GOOD', storeName: 'Page 237', storeDistrict: 'Bastos' }] },
+      },
+    });
+    orderIds.push(created.id);
+    return created;
+  }
+
+  const keep = (cookie: string, listingId: string) => http().put(`/v1/shelf/${listingId}`).set('Cookie', cookie).expect(201);
+  const tastes = (cookie: string, list: string[]) => http().put('/v1/me/tastes').set('Cookie', cookie).send({ tastes: list });
+  const homeOf = async (cookie: string): Promise<Home> => (await http().get('/v1/me/home').set('Cookie', cookie).expect(200)).body as Home;
+  const rayonOf = async (slug: string) => (await prisma.book.findUniqueOrThrow({ where: { slug }, select: { rayon: true } })).rayon;
+
+  it('home of a reader with tastes, shelf and order; the public home for a visitor', async () => {
+    const aicha = await world.reader('aicha');
+    const { shop } = await world.sellerShop('page', 'Page 237', 'YAOUNDE');
+    await prisma.pickupHours.createMany({ data: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ storeId: shop.id, weekday, opensAt: 0, closesAt: 1439 })) });
+    expect((await tastes(aicha.cookie, ['ROMANS', 'USED']).expect(200)).body).toEqual({ tastes: ['ROMANS', 'USED'] });
+    // 12 copies on her shelf, and a book she bought (Ville cruelle), on its way.
+    const kept: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const { book, listing } = await copy(shop.id, `Gardé ${i}`);
+      await keep(aicha.cookie, listing.id);
+      kept.push(book.slug);
+    }
+    const ville = await copy(shop.id, 'Ville cruelle');
+    await order(aicha.id, shop.id, ville.listing.id, 'Ville cruelle', 'ACCEPTED');
+    // Five used romans she has not seen: enough for 4 picks.
+    for (let i = 0; i < 5; i++) await copy(shop.id, `Roman d’occasion ${i}`, { condition: 'GOOD' });
+    await prisma.deliveryAddress.create({
+      data: { userId: aicha.id, label: 'Maison', recipientName: 'Aïcha', phone: '+237677000001', city: 'YAOUNDE', district: 'Bastos', addressLine: 'Rue 1.234' },
+    });
+    // A request found at 2 shops from 5 500 F.
+    await prisma.bookRequest.create({
+      data: {
+        userId: aicha.id,
+        title: 'Le Monde s’effondre',
+        city: 'YAOUNDE',
+        status: 'FOUND',
+        expiresAt: new Date(Date.now() + 60 * DAY_MS),
+        foundAt: new Date(),
+        foundShops: 2,
+        foundPriceXaf: 5500,
+      },
+    });
+
+    const res = await http().get('/v1/me/home').set('Cookie', aicha.cookie).expect(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    const home = res.body as Home;
+    expect(home.greeting).toMatchObject({ firstName: 'Aïcha', place: { city: 'YAOUNDE', district: 'Bastos' } });
+    expect(home.greeting.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(home.shelfCount).toBe(12);
+    expect(home.tastes).toEqual(['ROMANS', 'USED']);
+    // 4 picks, none on her shelf nor bought, each « % pour vous » honest (1 to 100).
+    expect(home.picks).toHaveLength(4);
+    for (const pick of home.picks) {
+      expect([...kept, ville.book.slug]).not.toContain(pick.slug);
+      expect(pick.matchPercent).toBeGreaterThan(0);
+      expect(pick.matchPercent).toBeLessThanOrEqual(100);
+    }
+    expect(home.hasSignals).toBe(true);
+    // « En route »: Ville cruelle · Page 237 · Livraison · Demain, never a carrier.
+    expect(home.tiles.onItsWay).toMatchObject({ title: 'Ville cruelle', storeName: 'Page 237', mode: 'SELLER_DELIVERY', delay: 'NEXT_DAY' });
+    expect(JSON.stringify(home.tiles.onItsWay)).not.toMatch(/SELLER_PARTNER|carrier/i);
+    expect(home.tiles.foundRequest).toEqual({ title: 'Le Monde s’effondre', shops: 2, priceXaf: 5500, bookSlug: null });
+    expect(home.tiles.shelf).toMatchObject({ count: 12, drops: 0, dropTitle: null });
+    expect(home.tiles.city).toMatchObject({ city: 'YAOUNDE', openShopName: 'Page 237' });
+    expect(home.tiles.city!.shops).toBeGreaterThanOrEqual(1);
+    // « Parce que vous avez aimé … »: her latest book, and books like it she has not got.
+    expect(home.similar?.because.slug).toBe(ville.book.slug);
+    for (const book of home.similar!.books) expect([...kept, ville.book.slug]).not.toContain(book.slug);
+    expect(home.shops).toEqual([expect.objectContaining({ name: 'Page 237', arrivals: expect.any(Number) })]);
+    expect(home.shops[0]!.arrivals).toBeGreaterThanOrEqual(5);
+
+    // A signed-out visitor: 401 here, and the public home, unchanged and shared.
+    await http().get('/v1/me/home').expect(401);
+    const pub = await http().get('/v1/home').expect(200);
+    expect(pub.headers['cache-control']).toMatch(/^public/);
+  });
+
+  it('stable within the week; tastes change picks at once', async () => {
+    const reader = await world.reader('stable');
+    const { shop } = await world.sellerShop('stable', 'Feuillets', 'DOUALA');
+    for (let i = 0; i < 3; i++) await copy(shop.id, `Essai ${i}`, { rayon: 'ESSAIS' });
+    for (let i = 0; i < 3; i++) await copy(shop.id, `Manga ${i}`, { rayon: 'BD_MANGAS' });
+    await tastes(reader.cookie, ['ESSAIS']).expect(200);
+    const user = { id: reader.id, name: 'Aïcha stable' };
+    // Same week, next day: the same picks.
+    const thursday = new Date();
+    const friday = new Date(thursday.getTime() + DAY_MS);
+    const mondayOf = (d: Date) => {
+      const local = new Date(d.getTime() + 3600_000);
+      return (local.getUTCDay() + 6) % 7;
+    };
+    // Keep both days in one Douala week (Monday..Saturday → the next day is still this week).
+    const day = mondayOf(thursday) === 6 ? new Date(thursday.getTime() - DAY_MS) : thursday;
+    const next = new Date(day.getTime() + DAY_MS);
+    const first = (await homes.home(user, day)).picks.map((p) => p.slug);
+    expect(first.length).toBeGreaterThan(0);
+    expect((await homes.home(user, next)).picks.map((p) => p.slug)).toEqual(first);
+    expect(friday.getTime()).toBeGreaterThan(thursday.getTime());
+    for (const slug of first) expect(await rayonOf(slug)).toBe('ESSAIS');
+
+    // « Mettre à jour » with BD / mangas: the picks change at once.
+    await tastes(reader.cookie, ['BD_MANGAS']).expect(200);
+    const after = (await homeOf(reader.cookie)).picks.map((p) => p.slug);
+    expect(after.length).toBeGreaterThan(0);
+    for (const slug of after) expect(await rayonOf(slug)).toBe('BD_MANGAS');
+  });
+
+  it('tiles without data are absent', async () => {
+    const reader = await world.reader('empty');
+    const home = await homeOf(reader.cookie);
+    expect(home.tiles).toEqual({ onItsWay: null, foundRequest: null, shelf: null, city: null });
+    expect(home).toMatchObject({ picks: [], hasSignals: false, similar: null, shops: [], shelfCount: 0, tastes: [] });
+    expect(home.greeting.place).toBeNull();
+    // A cancelled order is not « En route »; a request's city stands in for the place.
+    const { shop } = await world.sellerShop('empty', 'Page 237 bis', 'DOUALA');
+    const { listing } = await copy(shop.id, 'Annulé');
+    await order(reader.id, shop.id, listing.id, 'Annulé', 'CANCELLED');
+    await prisma.bookRequest.create({ data: { userId: reader.id, title: 'Petit Pays', city: 'DOUALA', expiresAt: new Date(Date.now() + 60 * DAY_MS) } });
+    const later = await homeOf(reader.cookie);
+    expect(later.tiles.onItsWay).toBeNull();
+    expect(later.tiles.foundRequest).toBeNull();
+    expect(later.greeting.place).toEqual({ city: 'DOUALA', district: null });
+  });
+
+  it('own data, 401, private cache', async () => {
+    const a = await world.reader('own-a');
+    const b = await world.reader('own-b');
+    const { shop } = await world.sellerShop('own', 'Page 237 ter', 'YAOUNDE');
+    const { listing } = await copy(shop.id, 'La commande de A');
+    await order(a.id, shop.id, listing.id, 'La commande de A', 'PAID');
+    await tastes(a.cookie, ['JEUNESSE']).expect(200);
+    await tastes(b.cookie, ['ESSAIS']).expect(200);
+
+    // B reads and writes only B's: never A's order nor A's tastes; A's tastes are untouched.
+    const homeB = await homeOf(b.cookie);
+    expect(homeB.tiles.onItsWay).toBeNull();
+    expect(homeB.tastes).toEqual(['ESSAIS']);
+    expect((await homeOf(a.cookie)).tastes).toEqual(['JEUNESSE']);
+    expect((await homeOf(a.cookie)).tiles.onItsWay?.title).toBe('La commande de A');
+    // A user id in the body is refused, never read.
+    await http().put('/v1/me/tastes').set('Cookie', b.cookie).send({ tastes: ['ROMANS'], userId: a.id }).expect(400);
+    await tastes(b.cookie, ['NOPE']).expect(400);
+    await tastes(b.cookie, ['ROMANS', 'ROMANS']).expect(400);
+    expect((await homeOf(a.cookie)).tastes).toEqual(['JEUNESSE']);
+
+    // No session: 401 everywhere.
+    await http().get('/v1/me/home').expect(401);
+    await http().put('/v1/me/tastes').send({ tastes: [] }).expect(401);
+    await http().post('/v1/me/views').send({ bookSlug: 'x' }).expect(401);
+
+    // Never cached publicly.
+    const put = await tastes(b.cookie, []).expect(200);
+    expect(put.headers['cache-control']).toBe('private, no-store');
+    expect((await http().get('/v1/me/home').set('Cookie', b.cookie).expect(200)).headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('views recorded once a day, purged at 90 days, private', async () => {
+    const aicha = await world.reader('views-a');
+    const b = await world.reader('views-b');
+    const { shop } = await world.sellerShop('views', 'Les Bouquins', 'YAOUNDE');
+    const author = `Chimamanda ${randomUUID().slice(0, 6)}`;
+    const americanah = await copy(shop.id, 'Americanah', { author });
+    const hibiscus = await copy(shop.id, 'Purple Hibiscus', { author });
+
+    // Aïcha opens Americanah twice today: one row. A signed-out visitor: 401, nothing written.
+    await http().post('/v1/me/views').set('Cookie', aicha.cookie).send({ bookSlug: americanah.book.slug }).expect(204);
+    await http().post('/v1/me/views').set('Cookie', aicha.cookie).send({ bookSlug: americanah.book.slug }).expect(204);
+    await http().post('/v1/me/views').send({ bookSlug: americanah.book.slug }).expect(401);
+    expect(await prisma.productView.count({ where: { bookId: americanah.book.id } })).toBe(1);
+    expect(await prisma.productView.count({ where: { userId: aicha.id } })).toBe(1);
+    await http().post('/v1/me/views').set('Cookie', aicha.cookie).send({ bookSlug: `${PREFIX}unknown` }).expect(404);
+
+    // Her view is a signal for her alone: Purple Hibiscus (same author) is among her picks; B has none.
+    const mine = await homeOf(aicha.cookie);
+    expect(mine.hasSignals).toBe(true);
+    expect(mine.picks.map((p) => p.slug)).toContain(hibiscus.book.slug);
+    const theirs = await homeOf(b.cookie);
+    expect(theirs).toMatchObject({ hasSignals: false, picks: [] });
+
+    // A 91-day-old view is purged by the daily job; today's stays.
+    await prisma.productView.create({ data: { userId: aicha.id, bookId: hibiscus.book.id, day: '2026-01-01', viewedAt: new Date(Date.now() - 91 * DAY_MS) } });
+    expect(await signals.purge()).toBeGreaterThanOrEqual(1);
+    expect(await prisma.productView.findMany({ where: { userId: aicha.id }, select: { bookId: true } })).toEqual([{ bookId: americanah.book.id }]);
+    expect(app.get(SchedulerRegistry).getCronJob(PRODUCT_VIEW_PURGE_JOB)).toBeDefined();
+  });
+
+  it('a deleted account’s tastes and views go with it', async () => {
+    const reader = await world.reader('gone');
+    const { shop } = await world.sellerShop('gone', 'Page 237 quater', 'YAOUNDE');
+    const { book } = await copy(shop.id, 'Le livre ouvert');
+    await tastes(reader.cookie, ['ROMANS']).expect(200);
+    await http().post('/v1/me/views').set('Cookie', reader.cookie).send({ bookSlug: book.slug }).expect(204);
+    await http().delete('/v1/me').set('Cookie', reader.cookie).send({ confirmation: 'SUPPRIMER', current: READER_PASS }).expect(204);
+    expect(await prisma.readerTaste.count({ where: { userId: reader.id } })).toBe(0);
+    expect(await prisma.productView.count({ where: { userId: reader.id } })).toBe(0);
+    await http().get('/v1/me/home').set('Cookie', reader.cookie).expect(401);
+  });
+
+  it('a block that fails is left out, the page still renders', async () => {
+    const reader = await world.reader('slow');
+    await tastes(reader.cookie, ['ROMANS']).expect(200);
+    const saved = homes.statementTimeoutMs;
+    homes.statementTimeoutMs = 1; // every statement stopped at once
+    try {
+      const home = await homes.home({ id: reader.id, name: 'Aïcha slow' });
+      expect(home.greeting.firstName).toBe('Aïcha');
+      expect(home.picks).toEqual([]);
+      expect(home.tiles).toEqual({ onItsWay: null, foundRequest: null, shelf: null, city: null });
+    } finally {
+      homes.statementTimeoutMs = saved;
+    }
+  });
+});
