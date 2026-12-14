@@ -42,6 +42,13 @@ Validation focus:
 - **Intended OpenAPI change (implementation, 14/12)**: `ListingStatus` gains `REMOVED` in every seller listing answer; the web app is updated in the same change (« Mes livres » reads `state`, which gains `REMOVED`).
 - **Rollback rebuilds the enum (implementation, 14/12)**: PostgreSQL cannot drop a value; the rollback turns REMOVED copies into WITHDRAWN, rebuilds the type and the one CHECK naming it (`Listing_published_dated`); the stock summary's plpgsql functions find the new type at their next call (proved by `test/migrations/listing-removed.e2e-spec.ts`).
 
+- **A `ListingModerationService` in `listings`, not bare tx functions (implementation, 14/12)**: it owns the lock, the idempotence and the audit line like 10-03's `ShopSuspensionService`; `moderation` reaches it through `listings/public` (`.dependency-cruiser.cjs` now allows it). The admin list reads `Book` and `Store` through SQL joins inside `listings` rather than through `catalog/public`, which has no listing-level read: one query, keyset on `createdAt, id`, 20 a page; no `status` means « En ligne ».
+- **The removal reason is read from the journal (implementation, 14/12)**: no new column; the last `LISTING_REMOVED` line per copy gives the reason, the date and the status to restore (fallback `WITHDRAWN` if the line was lost).
+- **`LISTING_REMOVED` is thrown from `inventory` too (implementation, 14/12)**: `inventory` may not import `listings`, so `stock-movements` and `stock-alerts` build the same `ApiError` code themselves (two occurrences, rule of three). The stock threshold `PUT` is refused as well: « every seller write ».
+- **Seller refusal sits after the row lock (implementation, 14/12)**: `MyListingsService.transaction()` reads the status under `FOR UPDATE`, so a removal racing an edit leaves either the edit before it or a 409, never an edit after.
+- **Title-alias claims kept (implementation, 14/12)**: claims are read on `PUBLISHED` copies only, so a removed copy stops claiming without a release, and a restore gets them back; nothing written.
+- **Criterion 7 waits for 15-06 (implementation, 14/12)**: the studio's `ListingDraft` is not on `develop`. The guard that will cover it already exists (every write through `MyListingsService.transaction()` refuses `REMOVED`); 15-06 must route its draft save and publish through it and add the e2e named in the traceability table.
+
 ## Security Questions (for the STRICT review)
 
 - Who may act: `ADMIN` only. The seller can never write a `REMOVED` copy.
@@ -65,7 +72,8 @@ Validation focus:
 | 3 | restore to previous | `apps/api/test/listing-removal.e2e-spec.ts::restore returns the previous status` |
 | 4 | hold kept | `apps/api/test/listing-removal.e2e-spec.ts::active hold survives removal` |
 | 5 | idempotent, roles | `apps/api/test/listing-removal.e2e-spec.ts::double remove one line, non-admin 403` |
-| 6 | both widths | `apps/web/__tests__/admin-catalogue.test.tsx::search and remove`; browser check with `cdt` at 390 px and 1440 px (outside verify) |
+| 6 | both widths | `apps/web/__tests__/admin-catalogue.test.tsx::search and remove`; `apps/web/__tests__/admin-catalogue.test.tsx::restoring on a phone: the reason in a bottom drawer`; browser check at 390 px and 1440 px owed (Human to-do) |
+| 7 | studio draft refused | deferred to story 15-06 (not on `develop`): its draft save and publish go through `MyListingsService.transaction()`, which refuses `REMOVED` (`apps/api/test/listing-removal.e2e-spec.ts::seller writes refused` proves the guard on today's writes) |
 
 ## Commands
 
