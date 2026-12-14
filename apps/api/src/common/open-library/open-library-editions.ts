@@ -78,7 +78,9 @@ export class OpenLibraryReader {
   /**
    * The edition record of an ISBN-13 already checked: `/isbn/{isbn13}.json`, following its one HTTP
    * redirect on the same host to `/books/OL…M`, then one merged record (`/type/redirect`) to the
-   * edition it was merged into; null when Open Library has none or points elsewhere.
+   * edition it was merged into; null when Open Library has none. A redirect or a merge pointing
+   * elsewhere (another host, scheme or path) is refused as unavailable, never « none »: nothing is
+   * stored for it (story 15-07 review, P2).
    */
   async edition(isbn13: string, deadline?: AbortSignal): Promise<unknown> {
     if (!/^97[89]\d{10}$/.test(isbn13)) throw new Error('Only a checked ISBN-13 is sent');
@@ -87,13 +89,13 @@ export class OpenLibraryReader {
     if (first.status < 300 || first.status >= 400) record = await this.read(first);
     else {
       const path = editionPath(first.headers.get('location'));
-      if (!path) return null;
+      if (!path) throw new OpenLibraryUnavailable('redirect refused');
       record = await this.get(`${path}.json`, deadline);
     }
     const merged = record as { type?: { key?: unknown }; location?: unknown } | null;
     if (merged?.type?.key !== '/type/redirect') return record;
     const path = editionPath(typeof merged.location === 'string' ? merged.location : null);
-    if (!path) return null;
+    if (!path) throw new OpenLibraryUnavailable('merge redirect refused');
     const target = (await this.get(`${path}.json`, deadline)) as { type?: { key?: unknown } } | null;
     // Only one merge is followed.
     return target?.type?.key === '/type/redirect' ? null : target;

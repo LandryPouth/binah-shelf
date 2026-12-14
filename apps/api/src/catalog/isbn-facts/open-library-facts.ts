@@ -1,6 +1,7 @@
 import type { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
 import { EDITION_KEY, OpenLibraryReader, OpenLibraryUnavailable } from '../../common/open-library/open-library-editions.js';
 import type { OpenDataIdentity } from '../../common/open-library/open-library-identity.js';
+import { checkPlainText } from '../../common/text-guard/text-guard.js';
 import { isbn13Of } from '../isbn.js';
 import { openLibraryLanguage, publishedTitle } from '../title-links/sure-links.js';
 import { type BookFacts, BookFactsSource, BookFactsUnavailable, type FoundFacts } from './book-facts-source.js';
@@ -15,6 +16,13 @@ const PAGES_MAX = 10_000;
 
 /** A short text as given: trimmed, one line, at most 200 characters; null otherwise. */
 const shortText = (raw: unknown): string | null => publishedTitle(raw);
+
+/**
+ * Open Library is edited like a wiki: a source text holding contact details (phone, link, email,
+ * HTML) is refused as a seller's would be (story 14-02's guard), so it never reaches a public
+ * book page through the lock (story 15-07 review, P1). The text itself is kept as given.
+ */
+const clean = (text: string | null): text is string => text !== null && checkPlainText(text, { max: Number.MAX_SAFE_INTEGER }).ok;
 
 /** The first plausible year of `publish_date` (« Dec 04, 2018 », « 2018 », « c1998 »): 1450 to next year. */
 function yearOf(raw: unknown): number | null {
@@ -50,13 +58,16 @@ export class OpenLibraryFacts extends BookFactsSource {
       if (!record || typeof record !== 'object') return null;
       const key = typeof record.key === 'string' && EDITION_KEY.test(record.key) ? record.key : null;
       const title = publishedTitle(record.title);
-      if (!key || !title) return null;
+      // A title or an author with contact details: nothing found, the seller types the sheet.
+      if (!key || !clean(title)) return null;
       const author = await this.authors(record.authors, deadline);
       if (!author) return null;
+      const publisher = Array.isArray(record.publishers) ? shortText(record.publishers[0]) : null;
       const facts: BookFacts & { title: string; author: string } = {
         title,
         author,
-        publisher: Array.isArray(record.publishers) ? shortText(record.publishers[0]) : null,
+        // A publisher with contact details is dropped: left editable for the seller.
+        publisher: clean(publisher) ? publisher : null,
         publishedYear: yearOf(record.publish_date),
         pages: pagesOf(record.number_of_pages),
         language: openLibraryLanguage(record.languages),
@@ -68,7 +79,7 @@ export class OpenLibraryFacts extends BookFactsSource {
     }
   }
 
-  /** The names of the edition's first 3 well-formed author keys, joined « A, B », within 200 characters; null when none has a name. */
+  /** The names of the edition's first 3 well-formed author keys, joined « A, B », within 200 characters; null when none has a name or one holds contact details. */
   private async authors(raw: unknown, deadline?: AbortSignal): Promise<string | null> {
     const keys = (Array.isArray(raw) ? raw : [])
       .map((entry) => (entry as { key?: unknown } | null)?.key)
@@ -78,6 +89,7 @@ export class OpenLibraryFacts extends BookFactsSource {
     for (const key of keys) {
       const author = (await this.reader.get(`${key}.json`, deadline)) as { name?: unknown } | null;
       const name = shortText(author?.name);
+      if (name && !clean(name)) return null;
       if (name && [...names, name].join(', ').length <= TEXT_MAX) names.push(name);
     }
     return names.length ? names.join(', ') : null;

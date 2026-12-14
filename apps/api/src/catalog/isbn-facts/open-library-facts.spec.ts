@@ -122,12 +122,46 @@ describe('OpenLibraryFacts (story 15-07)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('15. a redirect to another host, scheme or path is refused: nothing found, nothing else asked', async () => {
+  it('15. a redirect to another host, scheme or path is refused: unavailable (UNKNOWN, never stored as none), nothing else asked', async () => {
     for (const location of ['https://evil.example/books/OL1M.json', 'http://openlibrary.org/books/OL1M.json', '/works/OL77W.json', '//evil.example/books/OL1M.json']) {
       const { send, calls } = played({ [`https://openlibrary.org/isbn/${ISBN}.json`]: () => redirect(location) });
-      expect(await facts(undefined, send).find(ISBN)).toBeNull();
+      await expect(facts(undefined, send).find(ISBN)).rejects.toBeInstanceOf(BookFactsUnavailable);
       expect(calls).toHaveLength(1);
     }
+  });
+
+  it('15. a merged record pointing elsewhere is refused too: unavailable', async () => {
+    const { send, calls } = played({
+      [`https://openlibrary.org/isbn/${ISBN}.json`]: () => json({ type: { key: '/type/redirect' }, location: 'https://evil.example/books/OL1M' }),
+    });
+    await expect(facts(undefined, send).find(ISBN)).rejects.toBeInstanceOf(BookFactsUnavailable);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('14-02. a source publisher holding contact details is dropped (null, so the seller types it); the rest is kept', async () => {
+    for (const publisher of ['WhatsApp 6 99 99 99 99', 'Editions www.example.cm', 'contact@editions.cm']) {
+      const { send } = played({
+        [`https://openlibrary.org/isbn/${ISBN}.json`]: () => json({ ...EDITION, publishers: [publisher], authors: [{ key: '/authors/OL1A' }] }),
+        'https://openlibrary.org/authors/OL1A.json': () => json({ name: 'David Goggins' }),
+      });
+      const found = await facts(undefined, send).find(ISBN);
+      expect(found?.facts.publisher).toBeNull();
+      expect(found?.facts.title).toBe("Can't Hurt Me");
+    }
+  });
+
+  it('14-02. a source title or author holding contact details: nothing found (the seller types the sheet)', async () => {
+    const withTitle = played({
+      [`https://openlibrary.org/isbn/${ISBN}.json`]: () => json({ ...EDITION, title: 'Appelez le 6 99 99 99 99', authors: [{ key: '/authors/OL1A' }] }),
+      'https://openlibrary.org/authors/OL1A.json': () => json({ name: 'David Goggins' }),
+    });
+    expect(await facts(undefined, withTitle.send).find(ISBN)).toBeNull();
+    const withAuthor = played({
+      [`https://openlibrary.org/isbn/${ISBN}.json`]: () => json({ ...EDITION, authors: [{ key: '/authors/OL1A' }, { key: '/authors/OL2A' }] }),
+      'https://openlibrary.org/authors/OL1A.json': () => json({ name: 'David Goggins' }),
+      'https://openlibrary.org/authors/OL2A.json': () => json({ name: 'see https://evil.example' }),
+    });
+    expect(await facts(undefined, withAuthor.send).find(ISBN)).toBeNull();
   });
 
   it('15. an author key not of the shape /authors/OL…A is never fetched', async () => {
