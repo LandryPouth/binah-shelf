@@ -9,6 +9,7 @@ import { OrderStatus } from "@/components/orders/order-status";
 import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
+import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
 
@@ -102,31 +103,6 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-type OrderHandover = NonNullable<Order["handover"]>;
-
-/**
- * The handover's words in the page's language (story 12-08), from the facts the order keeps: the
- * zone (districts are proper nouns; « Rest of Yaoundé » for a city's rest, as it was sold), the
- * delay (worded for an order read later: « Next-day delivery », never « Tomorrow »), the
- * pickup half-day. A fact the migration could not read from an old label is null: that label,
- * frozen in French at the checkout, is shown as it is.
- */
-function useHandoverWords() {
-  const t = useTranslations("orders");
-  const format = useFormat();
-  return {
-    zone: (h: OrderHandover) => (h.restOfCity ? t("restOf", { city: t(`cities.${h.restOfCity}`) }) : (h.zoneLabel ?? "")),
-    delay: (h: OrderHandover) => (h.delay ? t(`delays.${h.delay}`) : (h.delayLabel ?? "")),
-    slot: (h: OrderHandover) =>
-      h.pickupWindow
-        ? t("slot", {
-            day: t(`weekdays.${String(h.pickupWindow.weekday) as "1"}`),
-            date: format.calendarDay(h.pickupWindow.day),
-            hours: format.clockRange(h.pickupWindow.from, h.pickupWindow.to),
-          })
-        : (h.pickupSlot ?? ""),
-  };
-}
 
 /** « Suivi »: the order's statuses, oldest first, each with its day and time in Douala (story 07-05). */
 function History({ order }: { order: Order }) {

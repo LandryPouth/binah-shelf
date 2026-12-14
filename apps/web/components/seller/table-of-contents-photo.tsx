@@ -91,7 +91,7 @@ export function TableOfContentsPhoto({
       <p id={`${id}-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">
         {t("hint")}
       </p>
-      <Input ref={input} id={`${id}-input`} type="file" accept={PHOTO_ACCEPT} className="sr-only h-px w-px" tabIndex={-1} aria-label={t("add")} onChange={pick} />
+      <Input ref={input} id={`${id}-input`} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1} aria-label={t("add")} onChange={pick} />
       <div className="mt-3 flex items-start gap-4">
         {shot ? (
           <div className="relative aspect-[3/4] w-[132px] overflow-hidden rounded-tile bg-mist" data-status={shot.status}>

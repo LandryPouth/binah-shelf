@@ -5,6 +5,7 @@ import type { OrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedOrSuspendedShop, ownApprovedShop } from '../shops/public/index.js';
 import { transition } from './order-transitions.js';
+import { pickupWindow } from './pickup-window.js';
 import { orderAcceptHours } from './payment.config.js';
 import type { SellerOrderCountsDto, SellerOrderRowDto, SellerOrdersDto } from './seller-orders.dto.js';
 
@@ -38,7 +39,11 @@ const ROW_SELECT = {
   recipientName: true,
   district: true,
   delayLabel: true,
+  delay: true,
   pickupSlot: true,
+  pickupDay: true,
+  pickupFrom: true,
+  pickupTo: true,
   acceptBy: true,
   acceptedAt: true,
   buyer: { select: { name: true } },
@@ -58,6 +63,8 @@ function rowDto(row: Row): SellerOrderRowDto {
     totalXaf: row.totalXaf,
     mode: row.mode,
     handoverLabel: row.mode === 'CUSTOMER_PICKUP' ? row.pickupSlot : row.delayLabel,
+    delay: row.mode === 'CUSTOMER_PICKUP' ? null : row.delay,
+    pickupWindow: row.mode === 'CUSTOMER_PICKUP' ? pickupWindow(row) : null,
     // Null only for an order set PAID by hand (never through `markPaid`): no countdown then.
     acceptBy: row.acceptBy,
     acceptedAt: row.acceptedAt,
