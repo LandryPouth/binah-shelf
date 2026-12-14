@@ -3531,6 +3531,270 @@
         ]
       }
     },
+    "/v1/admin/reports": {
+      "get": {
+        "operationId": "AdminReportsController_queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportedCopyListDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{listingId}/remove": {
+      "post": {
+        "operationId": "AdminReportsController_remove",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListingModerationReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The copy REMOVED (10-04, journaled with the reason) and its open reports closed REMOVED, together; a copy already REMOVED stays so, its reports closed with one REPORT_CLOSED_REMOVED line carrying the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportsClosedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of 5 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy (nothing changed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/reports/{listingId}/dismiss": {
+      "post": {
+        "operationId": "AdminReportsController_dismiss",
+        "parameters": [
+          {
+            "name": "listingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its open reports closed DISMISSED, one REPORT_DISMISSED journal line; the copy stays as it is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportsClosedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND; REPORT_NOT_FOUND: no open report left on the copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/listings/{id}/reports": {
+      "post": {
+        "operationId": "ReportsController_report",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostListingReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reader’s open report of this copy: no second row",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReportSentDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingReportSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a reason of the list; a note of 1 to 300 characters, required for OTHER",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LISTING_NOT_FOUND: unknown, or not on sale (draft, withdrawn, removed, shop not approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "OWN_LISTING: a copy of the reader’s own shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 10 reports a day per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -4136,6 +4400,96 @@
         ]
       }
     },
+    "/v1/orders/{ref}/handover-code/renew": {
+      "post": {
+        "operationId": "OrdersController_renewHandoverCode",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Obtenir un nouveau code » (story 09-03): the order with its new `handoverCode`; the old one no longer hands over, the lock and the block are cleared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not waiting for its handover; HANDOVER_CODE_RENEW_LIMIT: 3 new codes already asked (nothing changes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (`Retry-After`): more than 10 new codes a minute from one account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/{ref}/back-to-cart": {
       "post": {
         "operationId": "OrdersController_backToCart",
@@ -4612,6 +4966,16 @@
           },
           "422": {
             "description": "HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "HANDOVER_CODE_BLOCKED (story 09-03): the code was locked 3 times; refused, the right code too, until the reader asks a new code",
             "content": {
               "application/json": {
                 "schema": {
@@ -9530,6 +9894,136 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/orders/{ref}": {
+      "get": {
+        "operationId": "AdminOrdersController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/orders/{ref}/handover": {
+      "post": {
+        "operationId": "AdminOrdersController_confirm",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "HANDED_OVER by the owner: « Remise confirmée par Binah Shelf » on both order pages; journaled with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: no reason, or not 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -13466,6 +13960,251 @@
           "status"
         ]
       },
+      "ListingReportReason": {
+        "type": "string",
+        "enum": [
+          "OTHER_COPY_PHOTOS",
+          "MISLEADING_CONDITION",
+          "PIRATED",
+          "OTHER"
+        ]
+      },
+      "ReportReasonCountDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "count": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ]
+      },
+      "ReportNoteDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "As the reader typed it: plain text, never HTML"
+          },
+          "reporter": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "First name and initial; null when the account is deleted. Never shown to the seller"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "reporter"
+        ]
+      },
+      "ReportedCopyDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Its status now: WITHDRAWN once its shop withdrew it (« retiré par la boutique »), REMOVED if the owner already did",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookSlug": {
+            "type": "string"
+          },
+          "shopName": {
+            "type": "string"
+          },
+          "shopSlug": {
+            "type": "string"
+          },
+          "condition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookCondition"
+              }
+            ]
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 4300
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its main photo, else the edition’s cover its seller kept"
+          },
+          "photos": {
+            "description": "Its photos in order, for the thumbnails",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "number",
+            "example": 3,
+            "description": "Open reports on the copy"
+          },
+          "reasons": {
+            "description": "Each reason given, with how many readers gave it, the most given first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReasonCountDto"
+            }
+          },
+          "notes": {
+            "description": "The notes readers added, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportNoteDto"
+            }
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The first open report"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last open report"
+          }
+        },
+        "required": [
+          "listingId",
+          "status",
+          "title",
+          "author",
+          "bookSlug",
+          "shopName",
+          "shopSlug",
+          "condition",
+          "priceXaf",
+          "photoUrl",
+          "photos",
+          "count",
+          "reasons",
+          "notes",
+          "since",
+          "lastAt"
+        ]
+      },
+      "ReportedCopyListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One row per copy with open reports, the oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedCopyDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "How many copies have open reports, all of them (items stop at 200)"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ListingReportOutcome": {
+        "type": "string",
+        "enum": [
+          "REMOVED",
+          "DISMISSED"
+        ]
+      },
+      "ReportsClosedDto": {
+        "type": "object",
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportOutcome"
+              }
+            ]
+          },
+          "closed": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "listingId",
+          "outcome",
+          "closed"
+        ]
+      },
+      "PostListingReportDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "example": "OTHER_COPY_PHOTOS",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListingReportReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "example": "La couverture n’est pas celle de cette édition",
+            "description": "Plain text, trimmed; required (1 to 300 characters) for OTHER, optional otherwise"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ListingReportSentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "ListingCopyDto": {
         "type": "object",
         "properties": {
@@ -14711,11 +15450,26 @@
             "example": "0427",
             "description": "The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route"
           },
+          "handoverCodeRenewalsLeft": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3,
+            "description": "New codes the reader may still ask (story 09-03): only while READY_FOR_HANDOVER; null before and after"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The shop’s wrong codes blocked this code (story 09-03): the reader asks a new one. False unless READY_FOR_HANDOVER"
+          },
           "handedOverAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
+            "description": "When the shop checked the code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER"
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »"
           },
           "timeline": {
             "$ref": "#/components/schemas/OrderTimelineDto"
@@ -14736,7 +15490,10 @@
           "history",
           "contact",
           "handoverCode",
+          "handoverCodeRenewalsLeft",
+          "handoverBlocked",
           "handedOverAt",
+          "handedOverByAdmin",
           "timeline"
         ]
       },
@@ -15243,7 +16000,15 @@
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
+            "description": "When the shop checked the reader’s code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER"
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The code is blocked after 3 locks (story 09-03): « Le client doit demander un nouveau code. » until the reader renews it. Never the code"
           },
           "timeline": {
             "description": "The order’s timeline, the same as the reader’s (story 09-02)",
@@ -15281,6 +16046,8 @@
           "acceptedAt",
           "readyAt",
           "handedOverAt",
+          "handedOverByAdmin",
+          "handoverBlocked",
           "timeline",
           "items",
           "buyer",
@@ -19405,6 +20172,106 @@
             "maxLength": 500
           }
         }
+      },
+      "OwnerOrderDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-0712-0001",
+            "pattern": "^BNH-\\d{4}-\\d{4}$"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop, as the order froze it"
+          },
+          "shopDistrict": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "titles": {
+            "example": [
+              "L’Aventure ambiguë"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalXaf": {
+            "type": "number",
+            "example": 13000
+          },
+          "readyAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "« Colis prêt »"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "Confirmed by the owner by hand"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The code is blocked after 3 locks: only a new code, or the owner, ends it"
+          },
+          "renewalsLeft": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3,
+            "description": "New codes the reader may still ask (review 2, P3): 0 means only the owner can end a blocked code. Null unless READY_FOR_HANDOVER"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "mode",
+          "shopName",
+          "shopDistrict",
+          "titles",
+          "totalXaf",
+          "readyAt",
+          "handedOverAt",
+          "handedOverByAdmin",
+          "handoverBlocked",
+          "renewalsLeft"
+        ]
+      },
+      "OwnerHandoverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Client sans téléphone, remise vue en boutique"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       }
     }
   }

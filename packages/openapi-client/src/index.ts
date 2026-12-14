@@ -164,11 +164,17 @@ export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
 /** Story 10-04: the guichet's « Catalogue », the owner's removal of a copy, and why its seller reads. */
 export type AdminListing = components['schemas']['AdminListingDto'];
 export type AdminListingList = components['schemas']['AdminListingListDto'];
+/** « Signalement » rows of « À traiter » (story 10-05): one per reported copy. */
+export type ReportedCopyList = components['schemas']['ReportedCopyListDto'];
+export type ReportedCopy = components['schemas']['ReportedCopyDto'];
+export type ListingReportReason = components['schemas']['ListingReportReason'];
 export type ListingRemoval = components['schemas']['ListingRemovalDto'];
 /** The owner's « Journal » (story 10-02). */
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
+/** An order as the owner reads it to confirm its handover by hand (story 09-03): never the code nor the reader's contact. */
+export type OwnerOrder = components['schemas']['OwnerOrderDto'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];

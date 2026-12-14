@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'COVER_STATE_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT', 'COVER_STATE_ACCOUNT_LIMIT', 'HANDOVER_ACCOUNT_LIMIT', 'HANDOVER_RENEW_ACCOUNT_LIMIT', 'DRAFT_SAVE_ACCOUNT_LIMIT', 'ISBN_LOOKUP_ACCOUNT_LIMIT', 'FACTS_REPORT_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -174,6 +174,18 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
       expect(res.status).toBe(404);
     }
     const refused = await from(http().post('/v1/seller/orders/BNH-0101-0001/handover').set('Cookie', who.cookie).send({ code: '1234' }), '192.0.2.141');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('new handover codes across IPs (story 09-03): the 11th in a minute is 429 RATE_LIMITED, refused calls counted too', async () => {
+    const who = await world.reader('renew-reader');
+    // An unknown order: each call is « introuvable », and still counts (walking the reader's refs is what the limit stops).
+    for (let i = 0; i < 10; i++) {
+      const res = await from(http().post('/v1/orders/BNH-0101-0001/handover-code/renew').set('Cookie', who.cookie).send(), `192.0.2.${i + 161}`);
+      expect(res.status).toBe(404);
+    }
+    const refused = await from(http().post('/v1/orders/BNH-0101-0001/handover-code/renew').set('Cookie', who.cookie).send(), '192.0.2.171');
     expect(refused.status).toBe(429);
     expect(refused.body.error).toMatchObject({ code: 'RATE_LIMITED' });
   });

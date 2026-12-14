@@ -37,6 +37,12 @@ export const PER_USER_LIMITS = {
    */
   perUserIdea: { ttl: 86_400_000, limit: () => limitFrom('IDEA_ACCOUNT_LIMIT', 5) },
   /**
+   * « Signaler » a copy (`POST /v1/listings/{id}/reports`, story 10-05): 10 a day (24 h). Every
+   * attempt counts, refused ones too; the web shows the 429 as « 10 signalements par jour »
+   * (`book.report.errors.REPORT_LIMIT`).
+   */
+  perUserReport: { ttl: 86_400_000, limit: () => limitFrom('REPORT_ACCOUNT_LIMIT', 10) },
+  /**
    * Cover lookups (`GET /v1/seller/editions/cover`, story 15-01 review P2-2): 10 a minute. A seller
    * typing ISBNs stays below; one account cannot drain the process's 15 a minute for every other
    * seller, nor fill Cloudinary by walking ISBNs.
@@ -60,6 +66,11 @@ export const PER_USER_LIMITS = {
    * against guessing one code, this one against walking many orders.
    */
   perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
+  /**
+   * New handover codes asked (`POST /v1/orders/{ref}/handover-code/renew`, story 09-03): 10 a minute.
+   * Each order takes 3 at most; this one keeps a script from walking the reader's orders.
+   */
+  perUserHandoverRenew: { ttl: 60_000, limit: () => limitFrom('HANDOVER_RENEW_ACCOUNT_LIMIT', 10) },
   /**
    * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
    * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
@@ -102,10 +113,12 @@ export const PER_USER_LIMIT_VARIABLES = [
   'REQUEST_REPORT_ACCOUNT_LIMIT',
   'REQUEST_SUPPORT_ACCOUNT_LIMIT',
   'IDEA_ACCOUNT_LIMIT',
+  'REPORT_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'COVER_STATE_ACCOUNT_LIMIT',
   'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
+  'HANDOVER_RENEW_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
   'TASTES_ACCOUNT_LIMIT',
   'VIEW_ACCOUNT_LIMIT',

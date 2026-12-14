@@ -82,6 +82,21 @@ export class OrdersController {
     return this.mine.cancel(user.id, ref.toUpperCase());
   }
 
+  @Post(':ref/handover-code/renew')
+  @HttpCode(HttpStatus.OK)
+  // Per account (story 14-03 limits, story 09-03): 10 a minute, whatever the order.
+  @PerUserLimit('perUserHandoverRenew')
+  @ApiOkResponse({
+    type: OrderDto,
+    description: '« Obtenir un nouveau code » (story 09-03): the order with its new `handoverCode`; the old one no longer hands over, the lock and the block are cleared',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_READY: not waiting for its handover; HANDOVER_CODE_RENEW_LIMIT: 3 new codes already asked (nothing changes)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED (`Retry-After`): more than 10 new codes a minute from one account' })
+  renewHandoverCode(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: NoFieldsDto, @Body() _body: NoFieldsDto): Promise<OrderDto> {
+    return this.mine.renewHandoverCode(user.id, ref.toUpperCase());
+  }
+
   @Post(':ref/back-to-cart')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: BackToCartDto, description: '« Remettre dans le panier » (story 07-05): the copies still available are in the cart, each up to what is available; the others are named' })
