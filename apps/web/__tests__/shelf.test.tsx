@@ -410,6 +410,24 @@ describe("/shelf (boards Favoris, Favoris-mobile)", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it("a refresh in the same visit keeps the drop shown (review 11-06 round 2)", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const dropped = { ...copy(8), priceXaf: 7500, priceDropFromXaf: 9000 };
+    const { rerender, onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[dropped, copy(3)]} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    // A heart taken off refreshes the page: the server now reads the drop as seen.
+    rerender(
+      <NextIntlClientProvider locale="fr" messages={pickMessages(messages, CLIENT_NAMESPACES.shelf)} onError={onError}>
+        <ShelfView userId={READER_A} firstName="Aïcha" items={[{ ...dropped, priceDropFromXaf: null }, copy(3)]} />
+      </NextIntlClientProvider>,
+    );
+    const [card] = within(screen.getByRole("list", { name: "Mon étagère" })).getAllByRole("link");
+    expect(card!.querySelector("[data-slot=price-drop-chip]")).toHaveTextContent("Prix en baisse");
+    // Told once only.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("a withdrawn copy shows « Plus disponible », dimmed, with no link to buy (story 04-06)", () => {
     const withdrawn = { ...copy(2, false), withdrawn: true };
     const { container, onError } = renderShelf(<ShelfView userId={READER_A} firstName="Aïcha" items={[copy(1), withdrawn]} />);

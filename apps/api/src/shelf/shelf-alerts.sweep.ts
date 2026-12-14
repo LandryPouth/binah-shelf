@@ -6,7 +6,7 @@ import { formatPrice } from '../common/format.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type CopyNow, priceDropAllowed, shelfChange } from './shelf-alerts.rules.js';
+import { backInStockAllowed, type CopyNow, priceDropAllowed, shelfChange } from './shelf-alerts.rules.js';
 import { lockReader } from './shelf.service.js';
 
 export const SHELF_ALERTS_JOB = 'shelf-alerts';
@@ -21,9 +21,9 @@ export const SHELF_PRICE_DROP_REF = 'ShelfPriceDrop';
 /** What a back-in-stock message is about: the copy. */
 export const SHELF_BACK_IN_STOCK_REF = 'Listing';
 
-type Item = { userId: string; listingId: string; seenPriceXaf: number | null; seenInStock: boolean | null };
+type Item = { userId: string; listingId: string; seenPriceXaf: number | null; seenInStock: boolean | null; backInStockNotifiedAt: Date | null };
 /** A kept copy whose baselines are known (set at keep time, or by a sweep since). */
-type Known = { userId: string; listingId: string; seenPriceXaf: number; seenInStock: boolean };
+type Known = Item & { seenPriceXaf: number; seenInStock: boolean };
 
 const known = (item: Item): item is Known => item.seenPriceXaf !== null && item.seenInStock !== null;
 
@@ -35,7 +35,7 @@ const copyNow = (copy: ListingCopyDto | undefined): CopyNow | undefined =>
  * The shelf's alerts (story 11-06): every 15 minutes, each kept copy against the catalog. A copy
  * that got at least 5 % and 200 F cheaper is announced (all of a reader's drops in one
  * `SHELF_PRICE_DROP`, at most once a week); a copy back in stock gets one `SHELF_BACK_IN_STOCK`
- * each time it comes back. Prices and stock are read through `catalog/public` only, messages go
+ * each time it comes back, at most once a day. Prices and stock are read through `catalog/public` only, messages go
  * through `notifications/public`, which applies consent, the reader's switches and « STOP » at
  * send time: the baselines move here whatever becomes of the message, so turning a switch on
  * never releases a backlog. Every write is conditional on the baseline it read, under the
@@ -81,7 +81,7 @@ export class ShelfAlertsSweep {
       if (readers.length === 0) break;
       const items: Item[] = await this.prisma.shelfItem.findMany({
         where: { userId: { in: readers.map((reader) => reader.userId) } },
-        select: { userId: true, listingId: true, seenPriceXaf: true, seenInStock: true },
+        select: { userId: true, listingId: true, seenPriceXaf: true, seenInStock: true, backInStockNotifiedAt: true },
       });
       const copies = new Map((await this.catalog.copies([...new Set(items.map((item) => item.listingId))])).map((copy) => [copy.listingId, copy]));
       const byReader = new Map<string, Item[]>();
@@ -126,25 +126,34 @@ export class ShelfAlertsSweep {
   /**
    * A copy kept by code from before 11-06 (a deploy window, a revert) has no baselines: they start
    * from the copy as it is, silently, as the migration started the copies kept before it. A copy
-   * the catalog no longer has waits as it is.
+   * the catalog no longer has waits as it is. A copy no one may reach (withdrawn, shop not
+   * approved) starts in stock: its shop coming back, or the copy put back on sale, is never
+   * itself a « back in stock », as for a copy that was in stock when its shop was suspended
+   * (the rules freeze its baselines then); it is told once it runs out and comes back.
    */
   private async startFrom(item: Item, copy: CopyNow | undefined): Promise<void> {
     if (!copy) return;
     const where = { userId: item.userId, listingId: item.listingId };
     await this.prisma.shelfItem.updateMany({ where: { ...where, seenPriceXaf: null }, data: { seenPriceXaf: copy.priceXaf } });
-    await this.prisma.shelfItem.updateMany({ where: { ...where, seenInStock: null }, data: { seenInStock: copy.announceable && copy.inStock } });
+    await this.prisma.shelfItem.updateMany({ where: { ...where, seenInStock: null }, data: { seenInStock: copy.announceable ? copy.inStock : true } });
   }
 
   /**
    * `seenInStock` false → true, once: whoever moves it queues the message. The message gives the
    * price, so a copy back cheaper is not a drop as well: its baseline goes down to that price
-   * (never up: a rise is no deal, criterion 2).
+   * (never up: a rise is no deal, criterion 2). Within 24 hours of the copy's last message, it
+   * comes back silently (a checkout's hold that expires, again and again): its price baseline
+   * stays, so a drop meanwhile is still told as a drop.
    */
-  private backInStock(item: Known, priceXaf: number, now: Date): Promise<QueuedNotification[]> {
+  private async backInStock(item: Known, priceXaf: number, now: Date): Promise<QueuedNotification[]> {
     const { userId, listingId } = item;
+    if (!backInStockAllowed(item.backInStockNotifiedAt, now)) {
+      await this.prisma.shelfItem.updateMany({ where: { userId, listingId, seenInStock: false }, data: { seenInStock: true } });
+      return [];
+    }
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.shelfItem.updateMany({
-        where: { userId, listingId, seenInStock: false },
+        where: { userId, listingId, seenInStock: false, backInStockNotifiedAt: item.backInStockNotifiedAt },
         data: { seenInStock: true, backInStockNotifiedAt: now, seenPriceXaf: Math.min(item.seenPriceXaf, priceXaf) },
       });
       if (count === 0) return [];

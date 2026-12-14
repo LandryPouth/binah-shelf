@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { ShelfAlertsSweep } from '../src/shelf/shelf-alerts.sweep.js';
+import { SHELF_ALERTS_JOB, ShelfAlertsSweep } from '../src/shelf/shelf-alerts.sweep.js';
 import { eventually, requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
 
@@ -34,6 +35,9 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await app.init();
     prisma = app.get(PrismaService);
     alerts = app.get(ShelfAlertsSweep);
+    // This app's own quarter-hour run would take the lock in the middle of a test (and sweep the
+    // tests' copies at its own time): the tests run the sweep themselves.
+    await app.get(SchedulerRegistry).getCronJob(SHELF_ALERTS_JOB).stop();
   });
 
   afterAll(async () => {
@@ -139,6 +143,21 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
   });
 
+  it('a copy of a suspended shop kept by code from before the story is not « back » when the shop is reinstated', async () => {
+    const aicha = await world.reader('unknown-suspended');
+    await world.consentedNumber(aicha.id, '+237677110611');
+    const { shop } = await world.sellerShop('unknown-suspended', 'Page 237', 'YAOUNDE');
+    const listing = await copy(shop.id, 'Americanah', 9000);
+    await prisma.shelfItem.create({ data: { userId: aicha.id, listingId: listing.id } });
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    await alerts.sweep();
+    // Started as a copy in stock, as one kept in stock before the suspension stays.
+    expect(await item(aicha.id, listing.id)).toMatchObject({ seenPriceXaf: 9000, seenInStock: true });
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED', suspendedAt: null } });
+    await alerts.sweep();
+    expect(await rows(aicha.id, 'SHELF_BACK_IN_STOCK')).toHaveLength(0);
+  });
+
   it('small drop and rise then fall are silent', async () => {
     const paul = await world.reader('paul');
     await world.consentedNumber(paul.id, '+237677110602');
@@ -177,21 +196,49 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     const [once] = await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 1);
     expect(once).toMatchObject({ refId: listing.id, status: 'SENT' });
 
-    // Out again, then back again: one more.
+    // Out again, then back again the next day: one more.
+    const nextDay = new Date(Date.now() + DAY_MS);
     await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 0 } });
-    await alerts.sweep();
+    await alerts.sweep(nextDay);
     await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 1 } });
-    await alerts.sweep();
+    await alerts.sweep(nextDay);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
 
-    // Out, then back cheaper: one message, the one that gives the price; the baseline follows it down.
+    // Out, then back cheaper a day later: one message, the one that gives the price; the baseline follows it down.
+    const dayAfter = new Date(nextDay.getTime() + DAY_MS);
     await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 0 } });
-    await alerts.sweep();
+    await alerts.sweep(dayAfter);
     await prisma.listing.update({ where: { id: listing.id }, data: { quantity: 1, priceXaf: 3000 } });
-    await alerts.sweep();
+    await alerts.sweep(dayAfter);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 3);
     expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(0);
     expect((await item(aicha.id, listing.id)).seenPriceXaf).toBe(3000);
+  });
+
+  it('a checkout hold that expires again and again sends one back-in-stock message a day', async () => {
+    const aicha = await world.reader('hold-loop');
+    await world.consentedNumber(aicha.id, '+237677110610');
+    const { shop } = await world.sellerShop('hold-loop', 'Page 237', 'YAOUNDE');
+    const listing = await copy(shop.id, 'Half of a Yellow Sun', 4000, 1);
+    await keep(aicha.cookie, listing.id);
+    const t0 = new Date();
+    const at = (minutes: number) => new Date(t0.getTime() + minutes * 60_000);
+
+    // Held, released, held, released, a quarter of an hour apart: one message.
+    for (const [minutes, reservedQuantity] of [[0, 1], [15, 0], [30, 1], [45, 0], [60, 1], [75, 0]] as const) {
+      await prisma.listing.update({ where: { id: listing.id }, data: { reservedQuantity } });
+      await alerts.sweep(at(minutes));
+    }
+    await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 1);
+    // Each return in the day was silent: the copy reads in stock, nothing waits to be told.
+    expect((await item(aicha.id, listing.id)).seenInStock).toBe(true);
+
+    // A day after the message, a hold that expires is told again.
+    await prisma.listing.update({ where: { id: listing.id }, data: { reservedQuantity: 1 } });
+    await alerts.sweep(at(15 + 24 * 60));
+    await prisma.listing.update({ where: { id: listing.id }, data: { reservedQuantity: 0 } });
+    await alerts.sweep(at(30 + 24 * 60));
+    await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
   });
 
   it('kind off moves baseline', async () => {
@@ -302,11 +349,18 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     await settled(aicha.id, 'SHELF_PRICE_DROP', 1);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 1);
 
-    // Two instances, the same scheduled run: the lock lets one through, and nothing is told again.
+    // Two instances, the same scheduled run a day later: the lock lets one through, and nothing is told again.
     await prisma.listing.update({ where: { id: back.id }, data: { quantity: 0 } });
     await alerts.sweep();
+    await prisma.shelfItem.update({ where: { userId_listingId: { userId: aicha.id, listingId: back.id } }, data: { backInStockNotifiedAt: new Date(Date.now() - DAY_MS) } });
     await prisma.listing.update({ where: { id: back.id }, data: { quantity: 1 } });
-    const runs = await Promise.all([alerts.run({ minHoldMs: 500 }), alerts.run({ minHoldMs: 500 })]);
+    // Another test file's app may hold the same lock for its own quarter-hour run (30 s at least):
+    // both of these are then skipped, and the pair is tried again once it is free.
+    let runs = await Promise.all([alerts.run({ minHoldMs: 500 }), alerts.run({ minHoldMs: 500 })]);
+    for (let attempt = 0; attempt < 8 && runs.every((run) => run.status === 'skipped'); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      runs = await Promise.all([alerts.run({ minHoldMs: 500 }), alerts.run({ minHoldMs: 500 })]);
+    }
     expect(runs.map((run) => run.status).sort()).toEqual(['ran', 'skipped']);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
     expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(1);

@@ -40,4 +40,4 @@
 
 ### Rollback Notes
 
-Revert the merge, then run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one transaction (see `plan.md` → Rollback); proven by `apps/api/test/migrations/shelf-alerts.e2e-spec.ts::rolls back in one transaction, and applies again`.
+Run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one transaction right before the reverted code starts, as the reverted release's pre-deploy step, never after it is up (see `plan.md` → Rollback); proven by `apps/api/test/migrations/shelf-alerts.e2e-spec.ts::rolls back in one transaction, and applies again`.

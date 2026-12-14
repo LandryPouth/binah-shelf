@@ -99,8 +99,10 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await baselines()).toEqual([
       { listingId: IN_STOCK, seenPriceXaf: 9000, seenInStock: true },
       { listingId: HELD, seenPriceXaf: 7500, seenInStock: false },
-      { listingId: WITHDRAWN, seenPriceXaf: 6000, seenInStock: false },
-      { listingId: PENDING, seenPriceXaf: 5000, seenInStock: false },
+      // No one may reach them: they start in stock, so the copy put back on sale, or its shop
+      // approved, is never itself a « back in stock » (review 11-06 round 2).
+      { listingId: WITHDRAWN, seenPriceXaf: 6000, seenInStock: true },
+      { listingId: PENDING, seenPriceXaf: 5000, seenInStock: true },
     ]);
     // Code from before the story (a deploy window, a revert) still keeps a copy: both stay null, for the sweep to set.
     await db.query(`DELETE FROM "ShelfItem" WHERE "listingId" = '${HELD}'`);

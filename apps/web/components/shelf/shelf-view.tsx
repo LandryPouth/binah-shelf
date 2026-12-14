@@ -42,7 +42,13 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
   // Re-rendered whenever a copy turns; every copy listed is kept on the server, so it shows
   // unless a removal is on its way or done.
   useShelfSyncVersion();
-  const items = initial.filter((copy) => keptState(userId, copy.listingId, true));
+  // The drops as this visit first read them: a later `router.refresh()` (a heart taken off) reads
+  // them already seen, and the badge stays until the reader comes back (review 11-06 round 2).
+  // A copy the visit had not listed yet shows what the server says.
+  const [visitDrops] = useState(() => new Map(initial.map((copy) => [copy.listingId, copy.priceDropFromXaf])));
+  const items = initial
+    .filter((copy) => keptState(userId, copy.listingId, true))
+    .map((copy) => (visitDrops.has(copy.listingId) ? { ...copy, priceDropFromXaf: visitDrops.get(copy.listingId) ?? null } : copy));
   const [announcement, setAnnouncement] = useState("");
   /** Where the keyboard goes once a copy has left: the next heart, else the previous, else the list's heading. */
   const focusNext = useRef<string | null>(null);
@@ -53,7 +59,7 @@ export function ShelfView({ userId, firstName, items: initial }: { userId: strin
   // The drops shown on this visit are seen: they are gone at the next one (story 11-06). Only
   // those: a drop that comes after this page was read is shown next time.
   // (`ListingCard` shows a drop on a copy in stock, under its old price.)
-  const shownDrops = initial
+  const shownDrops = items
     .flatMap((copy) => (copy.inStock && !copy.withdrawn && copy.priceDropFromXaf !== null && copy.priceDropFromXaf > copy.priceXaf ? [copy.listingId] : []))
     .join(",");
   useEffect(() => {

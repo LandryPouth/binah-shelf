@@ -9,6 +9,12 @@ export const PRICE_DROP_MIN_PERCENT = 5;
 export const PRICE_DROP_MIN_XAF = 200;
 /** At most one price-drop message per reader in this time. */
 export const PRICE_DROP_INTERVAL_MS = 7 * 24 * 60 * 60_000;
+/**
+ * At most one back-in-stock message per kept copy in this time: a copy held whole by a checkout
+ * is « out », and the hold expires after 15 minutes, so anyone could otherwise send a paid
+ * WhatsApp message to every reader who keeps it at each sweep (review 11-06 round 2).
+ */
+export const BACK_IN_STOCK_INTERVAL_MS = 24 * 60 * 60_000;
 
 /** What the shelf remembers of a kept copy: the price last announced (or kept at), and whether it was in stock. */
 export type ShelfBaseline = { seenPriceXaf: number; seenInStock: boolean };
@@ -48,4 +54,9 @@ export function shelfChange(baseline: ShelfBaseline, copy: CopyNow | undefined):
 /** The reader's last price-drop message (`null`: none yet) is at least 7 days old. */
 export function priceDropAllowed(lastNotifiedAt: Date | null, now: Date): boolean {
   return lastNotifiedAt === null || now.getTime() - lastNotifiedAt.getTime() >= PRICE_DROP_INTERVAL_MS;
+}
+
+/** The copy's last back-in-stock message (`null`: none yet) is at least 24 hours old. */
+export function backInStockAllowed(lastNotifiedAt: Date | null, now: Date): boolean {
+  return lastNotifiedAt === null || now.getTime() - lastNotifiedAt.getTime() >= BACK_IN_STOCK_INTERVAL_MS;
 }

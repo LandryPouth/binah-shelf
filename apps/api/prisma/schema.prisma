@@ -575,11 +575,12 @@ model ShelfItem {
   /// Story 11-06: the price when kept, then the last price announced; it never climbs with a rise.
   /// Null: kept by code from before 11-06 (deploy window, revert); the sweep sets it silently.
   seenPriceXaf          Int?
-  /// Story 11-06: whether the copy was in stock when last looked at (rule P3, approved shop); null as above.
+  /// Story 11-06: whether the copy was in stock when last looked at (rule P3, approved shop); a copy
+  /// no one may reach (withdrawn, shop not approved) starts true and stays as it was; null as above.
   seenInStock           Boolean?
-  /// The last « Prix en baisse » message for this copy (at most one per reader per 7 days).
+  /// The last « Prix en baisse » message naming this copy (the weekly limit itself is read from the outbox).
   priceDropNotifiedAt   DateTime?
-  /// The last « De retour en stock » message for this copy.
+  /// The last « De retour en stock » message for this copy: at most one per copy per 24 hours.
   backInStockNotifiedAt DateTime?
   /// The price before the last announced drop: struck through on /shelf until the reader has seen it.
   droppedFromXaf        Int?
@@ -588,6 +589,7 @@ model ShelfItem {
 
   @@id([userId, listingId])
   @@index([listingId])
+  /// Read only by `priceDropMessage`: the reader's copies of their last price-drop message.
   @@index([userId, priceDropNotifiedAt])
 }
 

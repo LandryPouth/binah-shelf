@@ -1,4 +1,6 @@
 import {
+  BACK_IN_STOCK_INTERVAL_MS,
+  backInStockAllowed,
   isPriceDrop,
   PRICE_DROP_INTERVAL_MS,
   PRICE_DROP_MIN_PERCENT,
@@ -62,5 +64,14 @@ describe('shelf alert rules (story 11-06)', () => {
     expect(priceDropAllowed(new Date(now.getTime() - 2 * DAY), now)).toBe(false);
     expect(priceDropAllowed(new Date(now.getTime() - 7 * DAY + 1), now)).toBe(false);
     expect(priceDropAllowed(new Date(now.getTime() - 7 * DAY), now)).toBe(true);
+  });
+
+  it('at most one back-in-stock message per copy per 24 hours (review 11-06 round 2)', () => {
+    const now = new Date('2026-12-14T10:00:00Z');
+    expect(BACK_IN_STOCK_INTERVAL_MS).toBe(DAY);
+    expect(backInStockAllowed(null, now)).toBe(true);
+    expect(backInStockAllowed(new Date(now.getTime() - 15 * 60_000), now)).toBe(false);
+    expect(backInStockAllowed(new Date(now.getTime() - DAY + 1), now)).toBe(false);
+    expect(backInStockAllowed(new Date(now.getTime() - DAY), now)).toBe(true);
   });
 });
