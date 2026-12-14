@@ -114,3 +114,12 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): every `
 - [x] P3 plan.md ## Rollback + tasks.md ### Rollback Notes — say every REMOVED copy goes back to WITHDRAWN, down.sql now returns never-published copies to DRAFT — fix: align both texts with the down.sql CASE
 - [x] P3 apps/api/test/listing-removal.e2e-spec.ts (« active hold survives removal », last part) — PUT /v1/cart/items/:id accepts 200|404|409 — fix: assert the single code cart.service.ts:148 copyUnavailable gives
 - [x] P3 apps/api/src/catalog/in-stock-copies.ts:321-322 — comment says a removed copy's photo is served nowhere; copyFacts (l.446) and order snapshots keep it for paid orders — fix: nuance the comment
+
+### Round 4 — PASS (tests/spec) — 0 P1 (2nd consecutive PASS: fix and close)
+- [ ] P2 apps/web/app/[locale]/(seller)/seller/books/[id]/page.tsx:29-40 — no page-level test of the removed state on the edit page (criteria 2, 7) — fix: page test like studio-page-removed.test.tsx for EditBookPage (heading, « Raison : … », « Nous contacter », 404 never opens the studio); cite it on traceability rows 2 and 7
+- [ ] P3 plan.md:74 — traceability row 7 misses studio-page-removed.test.tsx and the listing-studio round-3 test — fix: add both
+- [ ] P3 apps/api/test/listing-removal.e2e-spec.ts — DRAFT remove → restore → DRAFT not tested; no chain pinning "last LISTING_REMOVED line wins" — fix: add DRAFT case and chain (WITHDRAWN, removed, restored, republish, removed with reason B → restore gives PUBLISHED, Mes livres shows reason B)
+- [ ] P3 apps/web/components/seller/studio/listing-studio.tsx:295 — publish 409 LISTING_REMOVED shows a form error instead of refreshing to the removed page — fix: router.refresh() as for save; test
+- [ ] P3 apps/web/lib/draft-autosave.ts:209-212 — "removed" stop leaves the indicator on « Enregistrement… » (offline leave guard then blocks) — fix: set a neutral/saved state on stop; test
+- [ ] P3 listing-removal.e2e-spec.ts last test — "online" filter: DRAFT/WITHDRAWN exclusion not proven — fix: add a WITHDRAWN copy and assert it never appears
+- [ ] P3 listing-removal.e2e-spec.ts — 403 check on restore reuses the remove reason — fix: distinct restore reason in the 403 case
