@@ -100,8 +100,15 @@ Round 2 fixes: develop merged in 37077f19 (conflicts kept on both sides; Prisma 
 
 Plafond de 4 tours atteint : STRICT demande deux PASS consécutifs, le tour 3 était FAIL (P1 d'intégration 10-07, corrigé et revérifié ici, AC5 compris). Pas de 5e tour (règle du run) : corrections ci-dessous puis clôture, écart consigné dans la note du run.
 
-- [ ] P2 tasks.md `## Human to-do` — le lien d'aide « plus de nouveau code » dépend de SUPPORT_WHATSAPP / SUPPORT_PHONE, écrit seulement en prose — fix: ligne `- [ ] (before: deploy) Renseigner SUPPORT_WHATSAPP / SUPPORT_PHONE (carte Trello « 🙋 Vos actions ») …`
-- [ ] P3 apps/api/src/orders/owner-handover.service.ts (confirm) — l'erreur « crochet manquant » n'a pas de test — fix: test unitaire, confirm sans crochet lève avant toute transaction
-- [ ] P3 epics/epic-09-handover-and-disputes/index.md:117 — « ~45 essais » — fix: 60 par commande (15 par code × 4 codes, 0,6 %)
-- [ ] P3 tasks.md `## Result` (AC6) — guichet vu seulement /fr 390 et /en 1440, rien de revu après la fusion 10-07 et le tour 3 — fix: passage binah-serve + cdt du guichet /fr 1440 et /en 390, second facteur prouvé, un refus OWN_ORDER ; mettre à jour `## Result`
-- [ ] P3 apps/web/lib/admin-orders.ts confirmHandover + handoverReasonFits — un caractère invisible collé donne le message générique — fix: retirer `\p{Cf}` dans tidyReason, ou VALIDATION_FAILED → « motif invalide » fr/en
+- [x] P2 tasks.md `## Human to-do` — le lien d'aide « plus de nouveau code » dépend de SUPPORT_WHATSAPP / SUPPORT_PHONE, écrit seulement en prose — fix: ligne `- [ ] (before: deploy) Renseigner SUPPORT_WHATSAPP / SUPPORT_PHONE (carte Trello « 🙋 Vos actions ») …`
+- [x] P3 apps/api/src/orders/owner-handover.service.ts (confirm) — l'erreur « crochet manquant » n'a pas de test — fix: test unitaire, confirm sans crochet lève avant toute transaction
+- [x] P3 epics/epic-09-handover-and-disputes/index.md:117 — « ~45 essais » — fix: 60 par commande (15 par code × 4 codes, 0,6 %)
+- [x] P3 tasks.md `## Result` (AC6) — guichet vu seulement /fr 390 et /en 1440, rien de revu après la fusion 10-07 et le tour 3 — fix: passage binah-serve + cdt du guichet /fr 1440 et /en 390, second facteur prouvé, un refus OWN_ORDER ; mettre à jour `## Result`
+- [x] P3 apps/web/lib/admin-orders.ts confirmHandover + handoverReasonFits — un caractère invisible collé donne le message générique — fix: retirer `\p{Cf}` dans tidyReason, ou VALIDATION_FAILED → « motif invalide » fr/en
+
+Round 4 fixes (184bf379 + this pass):
+- P2: `## Human to-do` line `(before: deploy)` for `SUPPORT_WHATSAPP` / `SUPPORT_PHONE`.
+- P3 hook: `owner-handover.spec.ts` — `confirm` without the hook throws before `$transaction` and the journal; with it, the transaction opens.
+- P3 index: « at most 60 wrong codes per order (15 per code × 4 codes, 0.6 %) ».
+- P3 browser: see tasks.md `## Result`, round 4 pass.
+- P3 hidden character: the web's `tidyHandoverReason` collapses spaces then drops `\p{Cc}`/`\p{Cf}` before counting and sending (web test `admin-orders.test.tsx`). The API keeps refusing them (`PLAIN_TEXT`, 400): a client that sends one is refused, the desk never does. Stripping on the API too was not chosen: the refusal is the guard against direction marks in the journal, and the shared bounds (10–300 code points) are counted on the same tidied text on both sides.

@@ -42,3 +42,7 @@
   - Console: only Next's font preload warnings; no error.
 
 ### Rollback Notes
+- Browser re-check, review round 4 (14/12, agents' Chrome, host `e0903a.localhost`, servers via `binah-heavy binah-serve` then stopped, tab closed; API on `binah_s0903_browser`, migrated with an explicit DATABASE_URL to the merged migrations incl. 10-07's `admin_second_factor`; BNH-1112-0005 set ready, BNH-1112-0004 set ready with `test.admin` as buyer, in the copy only). Seen:
+  - Desk `/fr` 1440 before the second factor: « Protégez le guichet », the QR code and « Code à 6 chiffres », no order data. Second factor proven in the copy (`Session.secondFactorAt`, as the e2e fixture does) → the order: « Prête · à retirer », shop, mode, book, total, ready since; no code.
+  - « Confirmer la remise » at 1440: centred alertdialog; reason pasted with a zero-width space (46 code points) → « Remise le 14 déc. à 19 h 36 · Remise confirmée par Binah Shelf », toast « Commande BNH-1112-0005 remise. »; journal reason stored without it (45). Console: no error.
+  - Desk `/en` 390, the admin's own order BNH-1112-0004: « Ready · to collect », « 13,500 FCFA »; no horizontal overflow (scroll width 390); « Confirm the handover » opens a bottom drawer (top 405 → bottom 844); confirmed → toast « You are this order’s buyer or shop: another admin confirms it. »; the order stays `READY_FOR_HANDOVER`. Console: only the 409 of that refusal.
