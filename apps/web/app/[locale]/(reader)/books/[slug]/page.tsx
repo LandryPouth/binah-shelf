@@ -17,6 +17,7 @@ import { EditionLabel } from "@/components/catalog/edition-label";
 import { ShopWords } from "@/components/catalog/shop-words";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
+import { ReportCopy } from "@/components/catalog/report-copy";
 import { CoverCredit } from "@/components/catalog/cover-credit";
 import { BookCard } from "@/components/catalog/book-card";
 import { BookTitles } from "@/components/catalog/book-titles";
@@ -274,6 +275,13 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                       label={t("offers.addToCart", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
                     />
                   </ClientMessages>
+                }
+                report={
+                  <ReportCopy
+                    listingId={offer.listingId}
+                    userId={hearts.userId}
+                    label={t("report.linkOf", { shop: offer.store.name, condition: t(`conditions.${offer.condition}`), price: format.price(offer.priceXaf) })}
+                  />
                 }
                 marked={offer.listingId === marked}
                 lastCopy={offer.quantity === 1 && perShop.get(offer.store.slug) === 1}
