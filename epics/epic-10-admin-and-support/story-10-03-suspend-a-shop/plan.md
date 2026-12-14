@@ -61,7 +61,7 @@ Validation focus:
 
 ## Test Plan
 
-- Unit: the status transitions of `suspendShop` / `reinstateShop`.
+- The status transitions of `suspendShop` / `reinstateShop` are proven end to end in `shop-suspension.e2e-spec.ts` (suspend, reinstate, repeat, 409 from PENDING/REFUSED, concurrent double suspend); no separate unit test (review 2, P3: the transitions live in SQL under a row lock, a unit test would only mock it).
 - e2e `shop-suspension.e2e-spec.ts`: public reads (search, book offers, stores, storefront), seller writes, reinstate, refusals, idempotence, roles.
 - Web: admin shop list and reason overlay; seller suspended state.
 - Browser (`cdt`): 390 px and 1440 px.
@@ -110,10 +110,10 @@ Run the `.down.sql` files right after the revert is deployed, newest first, in a
 
 ### Round 2 — PASS (tests / spec) — 0 P1 — second consecutive PASS (STRICT met)
 
-- [ ] P2 apps/api/src/orders/seller-parcel.service.ts:69 — parcel() still reads via ownApprovedShop: a suspended owner opening /seller/orders/<ref> gets 403 and the onboarding state — fix: parcel() via ownApprovedOrSuspendedShop, lock() (pick, ready) stays on ownApprovedShop; [ref] page shows SuspendedNotice and ParcelView read-only; e2e GET 200, PUT pick / POST ready 403
-- [ ] P2 apps/api/test/shop-suspension.e2e-spec.ts:232-233 — "owner writes refused" shop has no orders — fix: a PAID and an ACCEPTED order, suspend, listed (toAccept 1, toPrepare 1), accept / pick / ready each 403 SHOP_NOT_APPROVED, status and pickedAt unchanged
+- [x] P2 apps/api/src/orders/seller-parcel.service.ts:69 — parcel() still reads via ownApprovedShop: a suspended owner opening /seller/orders/<ref> gets 403 and the onboarding state — fix: parcel() via ownApprovedOrSuspendedShop, lock() (pick, ready) stays on ownApprovedShop; [ref] page shows SuspendedNotice and ParcelView read-only; e2e GET 200, PUT pick / POST ready 403 — done: parcel() reads via ownApprovedOrSuspendedShop, lock() unchanged; [ref] page shows SuspendedNotice and ParcelView readOnly (no « Accepter », ticks disabled, no « Colis prêt »); seller-parcel.e2e-spec.ts « a suspended shop reads its parcels but can act on none of them » (red before), seller-suspended.test.tsx two parcel cases (red before)
+- [x] P2 apps/api/test/shop-suspension.e2e-spec.ts:232-233 — "owner writes refused" shop has no orders — fix: a PAID and an ACCEPTED order, suspend, listed (toAccept 1, toPrepare 1), accept / pick / ready each 403 SHOP_NOT_APPROVED, status and pickedAt unchanged — done in the same seller-parcel e2e test: PAID + ACCEPTED orders, suspended, listed (toAccept 1, toPrepare 1), accept / pick / ready each 403 SHOP_NOT_APPROVED, statuses and pickedAt unchanged
 - [x] P2 spec edge case on caches narrowed to a bound — fix: line in the run note's « Au retour » (done by the orchestrator)
-- [ ] P3 sitemap — assert a suspended shop leaves the sitemap (visible() or sitemap e2e)
-- [ ] P3 second suspension's reason — suspend, reinstate, suspend with a new reason → GET /v1/seller/store/suspension returns the new one
-- [ ] P3 plan promised unit tests for transitions — add them or drop the promise
-- [ ] P3 other seller writes — add POST /v1/seller/listings to "owner writes refused"
+- [x] P3 sitemap — assert a suspended shop leaves the sitemap (visible() or sitemap e2e) — done: visible() reads /v1/sitemap/stores from just before the slug: true before, false while suspended, true after reinstating
+- [x] P3 second suspension's reason — suspend, reinstate, suspend with a new reason → GET /v1/seller/store/suspension returns the new one — done in « reinstated shop shows again »
+- [~] P3 plan promised unit tests for transitions — add them or drop the promise — promise dropped: the transitions are SQL under a row lock, proven end to end; Test Plan says so
+- [x] P3 other seller writes — add POST /v1/seller/listings to "owner writes refused" — done: a draft create answers 403 SHOP_NOT_APPROVED, no row written

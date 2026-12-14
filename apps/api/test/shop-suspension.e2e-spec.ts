@@ -140,7 +140,9 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     );
     const stores = (await http().get('/v1/stores').expect(200)).body.items as Array<{ slug: string }>;
     const storefront = (await http().get(`/v1/stores/${shop.slug}`)).status;
-    return { searched, suggested, offered, listed: stores.some((s) => s.slug === shop.slug), storefront };
+    // The sitemap's shops, read from just before this shop's slug (review 2, P3).
+    const sitemap = (await http().get('/v1/sitemap/stores').query({ cursor: shop.slug.slice(0, -1) }).expect(200)).body.items as Array<{ slug: string }>;
+    return { searched, suggested, offered, listed: stores.some((s) => s.slug === shop.slug), storefront, sitemapped: sitemap.some((s) => s.slug === shop.slug) };
   }
 
   async function cleanUp(): Promise<void> {
@@ -179,7 +181,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
   it('suspended shop leaves search, book page, list and storefront', async () => {
     const { shop } = await seller('feuillets');
     const copies = [await copy(shop.id), await copy(shop.id), await copy(shop.id)];
-    expect(await visible(shop, copies)).toEqual({ searched: [true, true, true], suggested: [true, true, true], offered: [true, true, true], listed: true, storefront: 200 });
+    expect(await visible(shop, copies)).toEqual({ searched: [true, true, true], suggested: [true, true, true], offered: [true, true, true], listed: true, storefront: 200, sitemapped: true });
 
     const res = await suspend(admin, shop.id).expect(200);
     expect(res.body).toMatchObject({ id: shop.id, status: 'SUSPENDED' });
@@ -188,7 +190,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     expect(suspended).toHaveLength(1);
     expect(suspended[0]).toMatchObject({ actorId: admin.id, subjectType: 'Store', reason: PIRATED, before: { status: 'APPROVED' }, after: { status: 'SUSPENDED' } });
 
-    expect(await visible(shop, copies)).toEqual({ searched: [false, false, false], suggested: [false, false, false], offered: [false, false, false], listed: false, storefront: 404 });
+    expect(await visible(shop, copies)).toEqual({ searched: [false, false, false], suggested: [false, false, false], offered: [false, false, false], listed: false, storefront: 404, sitemapped: false });
     // The home as computed now (its 60 s memo aside, bounded in the Decisions) names neither the shop nor its books.
     const home = JSON.stringify(await app.get(HomeService).home());
     expect(home).not.toContain(shop.slug);
@@ -217,6 +219,17 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
       ),
     ).toBe('SHOP_NOT_APPROVED');
     expect(code(await http().patch('/v1/seller/store').set('Cookie', who.cookie).send({ changes: { hours: 'Lun – sam · 9 h – 19 h' } }).expect(403))).toBe('SHOP_NOT_APPROVED');
+    // A new copy, even a draft (review 2, P3).
+    expect(
+      code(
+        await http()
+          .post('/v1/seller/listings')
+          .set('Cookie', who.cookie)
+          .send({ book: { title: `Kalabanda ${word()}`, author: 'Mongo Beti' }, condition: 'GOOD', priceXaf: 2500, publish: false })
+          .expect(403),
+      ),
+    ).toBe('SHOP_NOT_APPROVED');
+    expect(await prisma.listing.count({ where: { storeId: shop.id } })).toBe(2);
     // Nothing changed.
     expect(await prisma.listing.findMany({ where: { storeId: shop.id }, select: { id: true, status: true, quantity: true }, orderBy: { status: 'asc' } })).toEqual(
       expect.arrayContaining([
@@ -242,7 +255,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
   });
 
   it('reinstated shop shows again', async () => {
-    const { shop } = await seller('back');
+    const { who, shop } = await seller('back');
     const copies = [await copy(shop.id)];
     await suspend(admin, shop.id).expect(200);
     const res = await reinstate(admin, shop.id).expect(200);
@@ -251,10 +264,15 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
     const back = await lines(shop.id, 'SHOP_REINSTATED');
     expect(back).toHaveLength(1);
     expect(back[0]).toMatchObject({ actorId: admin.id, reason: PROVIDED, before: { status: 'SUSPENDED' }, after: { status: 'APPROVED' } });
-    expect(await visible(shop, copies)).toEqual({ searched: [true], suggested: [true], offered: [true], listed: true, storefront: 200 });
+    expect(await visible(shop, copies)).toEqual({ searched: [true], suggested: [true], offered: [true], listed: true, storefront: 200, sitemapped: true });
     // Reinstating again: the same state, no new line.
     await reinstate(admin, shop.id).expect(200);
     expect(await lines(shop.id, 'SHOP_REINSTATED')).toHaveLength(1);
+
+    // Suspended again for another reason: the seller reads the new one, never the first (review 2, P3).
+    const again = 'stock fictif signalé deux fois';
+    await suspend(admin, shop.id, again).expect(200);
+    expect((await http().get('/v1/seller/store/suspension').set('Cookie', who.cookie).expect(200)).body).toMatchObject({ reason: again });
   });
 
   it('pending shop and short reason refused', async () => {

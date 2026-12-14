@@ -36,6 +36,7 @@ const { default: SellerPage } = await import("@/app/[locale]/(seller)/seller/pag
 const { default: MyBooksPage } = await import("@/app/[locale]/(seller)/seller/books/page");
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
 const { default: NewBookPage } = await import("@/app/[locale]/(seller)/seller/books/new/page");
+const { default: SellerParcelPage } = await import("@/app/[locale]/(seller)/seller/orders/[ref]/page");
 
 beforeEach(() => {
   pageLocale.value = "fr";
@@ -97,6 +98,22 @@ const COPY = {
   useEditionCover: false,
   photos: [],
 };
+const PARCEL = {
+  ref: "BNH-2412-0002",
+  status: "ACCEPTED",
+  mode: "CUSTOMER_PICKUP",
+  shopName: "L’Escale",
+  itemCount: 1,
+  handoverLabel: "Samedi · 9 h – 12 h",
+  pickupAddress: "Rue 1.839",
+  paidAt: "2026-12-23T15:02:00.000Z",
+  acceptBy: "2026-12-23T19:02:00.000Z",
+  acceptedAt: "2026-12-23T15:40:00.000Z",
+  readyAt: null,
+  items: [{ id: "0b6f3c1e-0000-4000-8000-000000000009", title: "Ville cruelle", author: "Mongo Beti", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 2500, photoUrl: null, shelfRef: null, pickedAt: null }],
+  buyer: { name: "Aïcha Ndongo", district: "Bastos", addressLine: null, landmark: null, phone: "+237690123434", nthOrder: 1 },
+  money: { booksXaf: 2500, deliveryFeeXaf: 0, commissionRateBps: 1000, commissionXaf: 250, payoutXaf: 2250 },
+};
 const ROW = {
   ref: "BNH-2412-0001",
   status: "PAID",
@@ -139,6 +156,24 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     renderWithIntl(await SellerOrdersPage());
     expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
     expect(screen.getByText("Ville cruelle")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: messages.sellerParcels.accept })).toBeNull();
+  });
+
+  it("« Préparer un colis »: the parcel reads under the band, with no « Accepter », no tick and no « Colis prêt » (review 2)", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
+    answers["/v1/seller/orders/{ref}"] = { status: 200, data: PARCEL };
+    renderWithIntl(await SellerParcelPage({ params: Promise.resolve({ ref: PARCEL.ref }) }));
+    expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
+    expect(screen.getAllByText("Ville cruelle").length).toBeGreaterThan(0);
+    expect(screen.getByRole("checkbox", { name: "Ville cruelle, en main" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: messages.sellerParcel.ready.pickup })).toBeNull();
+  });
+
+  it("« Préparer un colis » of a paid order: readable, no « Accepter » (review 2)", async () => {
+    answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
+    answers["/v1/seller/orders/{ref}"] = { status: 200, data: { ...PARCEL, status: "PAID", acceptedAt: null } };
+    renderWithIntl(await SellerParcelPage({ params: Promise.resolve({ ref: PARCEL.ref }) }));
+    expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: messages.sellerParcels.accept })).toBeNull();
   });
 
