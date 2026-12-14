@@ -356,17 +356,17 @@ export function bookOffers(bookId: string): Prisma.Sql {
 }
 
 /** A copy's photo, as `offerPhotos` reads it. */
-export type OfferPhoto = { listingId: string; url: string };
+export type OfferPhoto = { listingId: string; url: string; tableOfContents: boolean };
 
 /**
  * The photos of the copies `listingIds` (story 04-03), each copy's main one first (story 15-02:
  * the seller's `isMain`, else the first by position, = `Listing.photoUrl`), then the others in
- * their order. For the book page's offers, once `bookOffers` chose them (so only public copies).
+ * their order, each saying whether it is the table of contents (story 11-05). For the book page's offers, once `bookOffers` chose them (so only public copies).
  * The values are bound parameters.
  */
 export function offerPhotos(listingIds: string[]): Prisma.Sql {
   return Prisma.sql`
-    SELECT p."listingId", p."url" FROM "ListingPhoto" p
+    SELECT p."listingId", p."url", p."kind" = 'TABLE_OF_CONTENTS' AS "tableOfContents" FROM "ListingPhoto" p
     WHERE p."listingId" = ANY(${listingIds}::uuid[])
     ORDER BY p."listingId", p."isMain" DESC, p."position"`;
 }

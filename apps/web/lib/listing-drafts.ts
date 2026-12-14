@@ -23,6 +23,8 @@ export type StudioValues = {
   other: OtherTitleValues;
   /** The ready photos in order, and the seller's « Photo principale » (15-02, null: the first). */
   photos: { ids: string[]; mainUploadId: string | null };
+  /** « Table des matières (si possible) » (story 11-05): its ready upload, a new copy's only. */
+  tableOfContents: string | null;
   /** « Utiliser cette couverture » (15-01). */
   useEditionCover: boolean;
   /** What the ISBN lookup said (15-07): CATALOGUE or FOUND lock the facts filled; null: none kept. */
@@ -36,6 +38,7 @@ export type StudioPatch = {
   copy?: Partial<CopyValues>;
   other?: OtherTitleValues;
   photos?: { ids: string[]; mainUploadId: string | null };
+  tableOfContents?: string | null;
   useEditionCover?: boolean;
   isbnLookup?: KeptLookup | null;
 };
@@ -70,6 +73,7 @@ export function valuesOfDraft(draft: ListingDraft): StudioValues {
     },
     other: draft.otherTitle ? { title: draft.otherTitle.title ?? "", language: draft.otherTitle.language ?? null } : EMPTY_OTHER_TITLE,
     photos: { ids: draft.photos.map((photo) => photo.id), mainUploadId: draft.mainUploadId },
+    tableOfContents: draft.tableOfContents?.id ?? null,
     useEditionCover: draft.useEditionCover,
     isbnLookup: draft.isbnLookup ?? null,
   };
@@ -82,6 +86,7 @@ export const EMPTY_STUDIO: StudioValues = {
   copy: { condition: null, description: "", price: "", quantity: 1, sellerRef: "" },
   other: EMPTY_OTHER_TITLE,
   photos: { ids: [], mainUploadId: null },
+  tableOfContents: null,
   useEditionCover: true,
   isbnLookup: null,
 };
@@ -104,6 +109,7 @@ export function applyPatch(values: StudioValues, patch: StudioPatch): StudioValu
     copy: { ...values.copy, ...patch.copy },
     other: patch.other ?? values.other,
     photos: patch.photos ?? values.photos,
+    tableOfContents: patch.tableOfContents !== undefined ? patch.tableOfContents : values.tableOfContents,
     useEditionCover: patch.useEditionCover ?? values.useEditionCover,
     isbnLookup: patch.isbnLookup !== undefined ? patch.isbnLookup : values.isbnLookup,
   };
@@ -173,6 +179,7 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
     body.photoUploadIds = patch.photos.ids;
     body.mainUploadId = patch.photos.mainUploadId;
   }
+  if (patch.tableOfContents !== undefined) body.tableOfContentsUploadId = patch.tableOfContents;
   if (patch.useEditionCover !== undefined) body.useEditionCover = patch.useEditionCover;
   return body;
 }

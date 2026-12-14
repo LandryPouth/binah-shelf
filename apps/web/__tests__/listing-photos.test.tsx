@@ -406,6 +406,7 @@ const READY: ListingDraft = {
   copy: { condition: "GOOD", priceXaf: 2500 },
   photos: [],
   mainUploadId: null,
+  tableOfContents: null,
   useEditionCover: false,
   otherTitle: null,
   isbnLookup: null,

@@ -592,6 +592,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/requests/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerRequestsController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/requests/{id}/answer": {
         parameters: {
             query?: never;
@@ -602,6 +618,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SellerRequestsController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/seller/requests/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellerRequestsController_report"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2109,6 +2141,8 @@ export interface components {
             photos: string[];
             /** @description Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » » */
             coverIncluded: boolean;
+            /** @description « Table des matières » (story 11-05): the copy's photo of its table of contents, under the rules of `SearchItemDto.photoUrl`, never in `photos`; the page shows it last. null: none */
+            tableOfContentsUrl: string | null;
             /** @description The shop's own words on the copy (« Défauts à signaler »), plain text (line breaks kept), never HTML; in the reader's language when translated (story 12-04: `Accept-Language` fr or en), the original always in `original`. null: no description */
             description: components["schemas"]["LocalizedDto"] | null;
             handover: components["schemas"]["OfferHandoverDto"];
@@ -2771,6 +2805,11 @@ export interface components {
              */
             photoId?: string;
         };
+        /**
+         * @description « En rayon » or on order (story 11-05); null for an answer of 11-01
+         * @enum {string}
+         */
+        AnswerAvailability: "IN_SHOP" | "ORDER_7_DAYS" | "ORDER_15_DAYS";
         RequestAnswerDto: {
             /** @example Page 237 */
             shopName: string;
@@ -2778,6 +2817,12 @@ export interface components {
             priceXaf: number;
             /** Format: date-time */
             answeredAt: string;
+            /** @description The copy’s condition (story 11-05); null for an answer of 11-01 */
+            condition: components["schemas"]["BookCondition"] | null;
+            /** @description « En rayon » or on order (story 11-05); null for an answer of 11-01 */
+            availability: components["schemas"]["AnswerAvailability"] | null;
+            /** @description Over the request’s budget (story 11-05): allowed, and said to the reader */
+            overBudget: boolean;
         };
         MyRequestDto: {
             /** Format: uuid */
@@ -2816,28 +2861,80 @@ export interface components {
             supportCount: number;
             supportedByMe: boolean;
         };
+        SellerRequestBookDto: {
+            slug: string;
+            title: string;
+            author: string;
+        };
+        MySellerAnswerDto: {
+            priceXaf: number;
+            condition: components["schemas"]["BookCondition"] | null;
+            availability: components["schemas"]["AnswerAvailability"] | null;
+            /** Format: date-time */
+            answeredAt: string;
+        };
         SellerRequestDto: {
             /** Format: uuid */
             id: string;
             title: string;
+            author: string | null;
+            /** @description « Édition, ISBN ou précision », shown as typed */
+            details: string | null;
             city: components["schemas"]["City"];
             /** Format: date-time */
             createdAt: string;
+            /** @description The readers waiting for it: its reader and every « moi aussi » (« Envoyer aux N lecteurs ») */
+            readers: number;
+            /** @description « Budget ≤ 5 000 F »; null: any price */
+            budgetXaf: number | null;
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            /** @description « Programme scolaire » */
+            school: boolean;
+            /** @description The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history */
+            onMyShelves: boolean;
+            /** @description « Votre prix » prefilled: the median of the book’s offers in stock, else the budget, rounded down to 100 F; null: neither (an empty field). A hint: the shop’s price is free */
+            suggestedPriceXaf: number | null;
+            book: components["schemas"]["SellerRequestBookDto"] | null;
             /** @description Whether the caller’s shop answered it already */
             answeredByMe: boolean;
+            /** @description Whether the caller already reported it (« Signaler », story 11-05): the button stays « Signalée » */
+            reportedByMe: boolean;
             /** @description The price of the caller’s answer, in XAF; null before it answered */
             myPriceXaf: number | null;
+            myAnswer: components["schemas"]["MySellerAnswerDto"] | null;
+        };
+        SellerRequestCountsDto: {
+            popular: number;
+            mineShelves: number;
+            school: number;
+            answered: number;
         };
         SellerRequestsDto: {
-            /** @description The open requests of the shop’s city, newest first, at most 100 */
+            /** @description The open requests of the shop’s city in the tab, most wanted first (then newest), at most 100 */
             items: components["schemas"]["SellerRequestDto"][];
+            counts: components["schemas"]["SellerRequestCountsDto"];
+            /** @description The shop’s city: « On cherche · Yaoundé » */
+            city: components["schemas"]["City"];
+        };
+        SellerRequestsCountDto: {
+            /** @description Open requests of the city posted since the shop last opened « Demandes », the ones it answered left out */
+            fresh: number;
         };
         AnswerRequestDto: {
             /**
-             * @description Whole francs CFA
+             * @description Whole francs CFA; over the reader’s budget is allowed (the reader sees it as such)
              * @example 5500
              */
             priceXaf: number;
+            /** @description « État de votre exemplaire » (story 11-05): one the request accepts (« Neuf seulement »: NEW; « Occasion »: any but NEW), else 422 `CONDITION_NOT_ACCEPTED` */
+            condition: components["schemas"]["BookCondition"];
+            /** @description « Disponible » (story 11-05): in the shop now, or on order within 7 or 15 days */
+            availability: components["schemas"]["AnswerAvailability"];
+            /**
+             * @description The book the shop says it is, picked among the suggestions (its `slug`, as `/v1/search/suggest` gives it; story 11-05): it links the request when the reader linked none, so it turns FOUND once a shop of its city has it in stock. Unknown: 400 `BOOK_NOT_FOUND`
+             * @example l-aventure-ambigue
+             */
+            bookSlug?: string;
         };
         PostIdeaDto: {
             /** @example Pouvoir réserver un livre pour samedi */
@@ -4236,6 +4333,11 @@ export interface components {
              * @description « Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one
              */
             mainUploadId?: string;
+            /**
+             * Format: uuid
+             * @description « Table des matières (si possible) » (story 11-05, owner decision 5): one more ready upload of the shop, not in `photoUploadIds`, stored as the copy's last photo, marked as its table of contents. Optional: a copy publishes without it, and it never stands for the photo `PHOTO_REQUIRED` asks. It counts among the 6 pictures (`VALIDATION_FAILED` `picturesWithCover` past 6). It is the main photo only if `mainUploadId` names it
+             */
+            tableOfContentsUploadId?: string;
             /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out */
             useEditionCover?: boolean;
             /** @description true: PUBLISHED now, public at once (no book sheet is reviewed, story 04-08); false: DRAFT (« Garder en brouillon ») */
@@ -4324,6 +4426,8 @@ export interface components {
             url: string;
             /** @description Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one */
             isMain: boolean;
+            /** @description « Table des matières » (story 11-05): kept as such while it stays in `photoUploadIds`, always last */
+            tableOfContents: boolean;
         };
         MyListingDto: {
             /** Format: uuid */
@@ -4687,6 +4791,8 @@ export interface components {
             photos: components["schemas"]["DraftPhotoDto"][];
             /** Format: uuid */
             mainUploadId: string | null;
+            /** @description « Table des matières » (story 11-05), apart from `photos`; null: none, or no longer available */
+            tableOfContents: components["schemas"]["DraftPhotoDto"] | null;
             useEditionCover: boolean;
             otherTitle: components["schemas"]["DraftOtherTitleDto"] | null;
             /** @description What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up */
@@ -4739,6 +4845,11 @@ export interface components {
              * @description One of the photos (else 400 MAIN_PHOTO_NOT_IN_PHOTOS); null: none chosen
              */
             mainUploadId?: string | null;
+            /**
+             * Format: uuid
+             * @description « Table des matières (si possible) » (story 11-05): one more ready upload, not among `photoUploadIds`, kept as the copy’s last photo; null drops it. A new copy’s only: a change keeps or drops the copy’s own (400 VALIDATION_FAILED otherwise)
+             */
+            tableOfContentsUploadId?: string | null;
             useEditionCover?: boolean;
             /** @description Replaces the draft’s; null: none */
             otherTitle?: components["schemas"]["DraftOtherTitleDto"] | null;
@@ -6728,6 +6839,56 @@ export interface operations {
     };
     SellerRequestsController_list: {
         parameters: {
+            query?: {
+                /** @description popular: every open request; mine-shelves: the green dot; school; answered: « Mes réponses » */
+                tab?: "popular" | "mine-shelves" | "school" | "answered";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open requests of the shop’s city in the tab (story 11-05), most wanted first, with the four tabs’ counts; never the reader. Opening it is the shop’s visit: the navigation’s count starts again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerRequestsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown tab */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_count: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -6735,13 +6896,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The open requests of the shop’s city: title, city and date, never the reader */
+            /** @description « Demandes » in the navigation (story 11-05): new open requests of the city since the shop’s last visit, not answered */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SellerRequestsDto"];
+                    "application/json": components["schemas"]["SellerRequestsCountDto"];
                 };
             };
             /** @description UNAUTHENTICATED */
@@ -6788,7 +6949,7 @@ export interface operations {
                     "application/json": components["schemas"]["RequestAnswerDto"];
                 };
             };
-            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; an unknown field */
+            /** @description VALIDATION_FAILED: priceXaf a whole number of francs, 100–500 000; no condition or availability; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6815,7 +6976,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, or past its 60 days */
+            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6833,7 +6994,72 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
+            /** @description CONDITION_NOT_ACCEPTED: the request does not accept a copy in this condition */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
             /** @description RATE_LIMITED: more than 30 answers a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerRequestsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « Signaler » (story 11-05): the owner reads it in the journal; the request stays (only the owner hides one). Reported twice: one line */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND: unknown, of another city, no longer open, hidden, or past its 60 days */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`) */
             429: {
                 headers: {
                     [name: string]: unknown;

@@ -81,6 +81,7 @@ model Store {
   deliveryZones     DeliveryZone[]
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
+  requestVisit      RequestVisit?
   pickupNote        String?
   ordersPausedFrom  DateTime?               @db.Date
   ordersPausedUntil DateTime?               @db.Date
@@ -176,6 +177,8 @@ model Book {
   listings       Listing[]
   /// Readers' requests linked to this book (story 11-04).
   bookRequests   BookRequest[]
+  /// The shops' answers that named this book (story 11-05).
+  requestAnswers RequestAnswer[]
   /// Its stock summary (story 05-06), kept by the database's triggers; none while no public copy is in stock.
   stockSummary   BookStockSummary?
   offerSummaries BookOfferSummary[]
@@ -323,22 +326,32 @@ model PhotoUpload {
 
 /// A copy's photo at its place (story 04-03): 0 is the main one, at most 6 (CHECK ListingPhoto_position_range).
 model ListingPhoto {
-  id        String      @id @default(uuid()) @db.Uuid
-  listingId String      @db.Uuid
-  listing   Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  uploadId  String      @unique @db.Uuid
-  upload    PhotoUpload @relation(fields: [uploadId], references: [id], onDelete: Restrict)
+  id        String           @id @default(uuid()) @db.Uuid
+  listingId String           @db.Uuid
+  listing   Listing          @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  uploadId  String           @unique @db.Uuid
+  upload    PhotoUpload      @relation(fields: [uploadId], references: [id], onDelete: Restrict)
   position  Int
   /// The delivery URL the API built (CHECK ListingPhoto_url_allowed, the shape of Listing_photoUrl_allowed).
   url       String
   /// The seller's main photo (story 15-02): at most one per copy, by the partial unique index
   /// ListingPhoto_one_main `(listingId) WHERE "isMain"` (declared below, so migrate diff keeps it).
   /// No choice: the first by position is the main photo.
-  isMain    Boolean     @default(false)
-  createdAt DateTime    @default(now())
+  isMain    Boolean          @default(false)
+  /// Story 11-05 (owner decision 5): « Table des matières (si possible) », at most one per copy
+  /// (partial unique ListingPhoto_one_table_of_contents), one of its 1 to 6 pictures, shown last.
+  kind      ListingPhotoKind @default(PHOTO)
+  createdAt DateTime         @default(now())
 
   @@unique([listingId, position])
   @@unique([listingId], map: "ListingPhoto_one_main", where: raw("\"isMain\""))
+  @@unique([listingId], map: "ListingPhoto_one_table_of_contents", where: raw("\"kind\" = 'TABLE_OF_CONTENTS'"))
+}
+
+/// What a copy's photo shows (story 11-05).
+enum ListingPhotoKind {
+  PHOTO
+  TABLE_OF_CONTENTS
 }
 
 /// The five conditions of the technical brief §5.4 (story 06-02; epic 01's FAIR became ACCEPTABLE).
@@ -1281,17 +1294,41 @@ model RequestSupport {
 
 /// A shop's « Je l'ai » to a request (story 11-01): one per shop and request. Written by `requests` only.
 model RequestAnswer {
-  id        String      @id @default(uuid()) @db.Uuid
-  requestId String      @db.Uuid
-  request   BookRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  storeId   String      @db.Uuid
-  store     Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  id           String              @id @default(uuid()) @db.Uuid
+  requestId    String              @db.Uuid
+  request      BookRequest         @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  storeId      String              @db.Uuid
+  store        Store               @relation(fields: [storeId], references: [id], onDelete: Restrict)
   /// Whole francs, 100–500 000 (CHECK RequestAnswer_price_range).
-  priceXaf  Int
-  createdAt DateTime    @default(now())
+  priceXaf     Int
+  /// Story 11-05: the shop's copy, one the request accepts; null for an answer of 11-01.
+  condition    BookCondition?
+  /// Story 11-05: « En rayon, tout de suite » or on order; null for an answer of 11-01.
+  availability AnswerAvailability?
+  /// Story 11-05: the book the shop says it is, picked among the suggestions; it links an unlinked request.
+  bookId       String?             @db.Uuid
+  book         Book?               @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
 
   @@unique([requestId, storeId])
   @@index([storeId])
+  @@index([bookId])
+}
+
+/// When a shop last opened « Demandes » (story 11-05): its navigation counts the city's open
+/// requests posted since, the ones it answered left out. None: never opened, every open one is new.
+/// Written by `requests` only.
+model RequestVisit {
+  storeId String   @id @db.Uuid
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  seenAt  DateTime
+}
+
+/// « Disponible » of a shop's answer (story 11-05).
+enum AnswerAvailability {
+  IN_SHOP
+  ORDER_7_DAYS
+  ORDER_15_DAYS
 }
 
 /// What a notification tells (story 11-01); each kind has one WhatsApp template per language.
@@ -1489,6 +1526,8 @@ model ListingDraft {
   /// Its photos in order: ready uploads of the shop, kept from the daily cleanup while the draft holds them.
   photoUploadIds  String[] @default([]) @db.Uuid
   mainUploadId    String?  @db.Uuid
+  /// « Table des matières (si possible) » (story 11-05): one of `photoUploadIds`, always the last; a new copy's only.
+  tableOfContentsUploadId String? @db.Uuid
   useEditionCover Boolean  @default(false)
   /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
   otherTitle      Json?

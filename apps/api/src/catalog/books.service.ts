@@ -129,7 +129,8 @@ export class BooksService {
         priceXaf: o.priceXaf,
         condition: o.condition as BookCondition,
         quantity: o.quantity,
-        photos: photos.get(o.listingId) ?? [],
+        photos: photos.get(o.listingId)?.photos ?? [],
+        tableOfContentsUrl: photos.get(o.listingId)?.tableOfContentsUrl ?? null,
         coverIncluded: o.keptCoverUrl !== null && allowedPhotoUrl(o.keptCoverUrl) !== null,
         description: descriptions.get(o.listingId) ?? null,
         handover: handovers.get(o.storeId) ?? NO_HANDOVER,
@@ -156,7 +157,7 @@ export class BooksService {
    * cover of the cheapest offer's edition that has one, credited to Open Library; else the
    * cheapest offer's main photo; else none (the web draws a cover).
    */
-  private async picture(offers: BookOffer[], editions: Edition[], photos: Map<string, string[]>): Promise<Pick<BookPageDto, 'picture' | 'coverCredit'>> {
+  private async picture(offers: BookOffer[], editions: Edition[], photos: Map<string, { photos: string[] }>): Promise<Pick<BookPageDto, 'picture' | 'coverCredit'>> {
     const isbnOf = new Map(editions.map((e) => [e.id, e.isbn]));
     const isbns = [...new Set(offers.map((o) => isbnOf.get(o.editionId)).filter((isbn): isbn is string => !!isbn))];
     const covers = isbns.length
@@ -169,7 +170,7 @@ export class BooksService {
       if (isbn && url) return { picture: url, coverCredit: { editionId: offer.editionId, openLibraryUrl: `https://openlibrary.org/isbn/${isbn}` } };
     }
     const cheapest = offers[0];
-    return { picture: (cheapest && photos.get(cheapest.listingId)?.[0]) ?? null, coverCredit: null };
+    return { picture: (cheapest && photos.get(cheapest.listingId)?.photos[0]) ?? null, coverCredit: null };
   }
 
   /** Every offer of the book, in stock, ordered (`bookOffers`). */
@@ -180,18 +181,25 @@ export class BooksService {
   /**
    * Each offer's pictures in order (story 04-03), in one read, each one a reader may see
    * (`allowedPhotoUrl`): its photos, then its edition's cover when its seller kept it (story
-   * 15-01). A copy listed before photos had places (the seed) shows its one photo.
+   * 15-01), and apart its table of contents (story 11-05), which the page shows last. A copy
+   * listed before photos had places (the seed) shows its one photo.
    */
-  private async photos(offers: BookOffer[]): Promise<Map<string, string[]>> {
+  private async photos(offers: BookOffer[]): Promise<Map<string, { photos: string[]; tableOfContentsUrl: string | null }>> {
     const rows = offers.length ? await this.prisma.$queryRaw<OfferPhoto[]>(offerPhotos(offers.map((o) => o.listingId))) : [];
     const byOffer = new Map<string, string[]>();
-    for (const row of rows) byOffer.set(row.listingId, [...(byOffer.get(row.listingId) ?? []), row.url]);
+    const tocOf = new Map<string, string>();
+    for (const row of rows) {
+      if (row.tableOfContents) tocOf.set(row.listingId, row.url);
+      else byOffer.set(row.listingId, [...(byOffer.get(row.listingId) ?? []), row.url]);
+    }
+    const allowed = (urls: string[]) => urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null);
     return new Map(
       offers.map((o) => {
+        const toc = tocOf.get(o.listingId) ?? null;
         // `photoUrl` falls back on the kept cover (rule 2): a copy with no photo row then has none of its own.
-        const own = byOffer.get(o.listingId) ?? (o.photoUrl && o.photoUrl !== o.keptCoverUrl ? [o.photoUrl] : []);
+        const own = byOffer.get(o.listingId) ?? (toc === null && o.photoUrl && o.photoUrl !== o.keptCoverUrl ? [o.photoUrl] : []);
         const urls = o.keptCoverUrl ? [...own, o.keptCoverUrl] : own;
-        return [o.listingId, urls.map((url) => allowedPhotoUrl(url)).filter((url): url is string => url !== null)];
+        return [o.listingId, { photos: allowed(urls), tableOfContentsUrl: toc === null ? null : (allowed([toc])[0] ?? null) }];
       }),
     );
   }

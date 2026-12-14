@@ -105,4 +105,26 @@ export class AuditService {
       },
     });
   }
+
+  /**
+   * Records `entry` inside `tx` unless the same actor already has a line of this action on this
+   * subject (story 11-05: « Signaler », one line per shop and request). Answers whether it wrote one.
+   * The caller serializes concurrent calls (a lock it holds), as the check and the write are two statements.
+   */
+  /**
+   * Of `subjectIds`, the ones `actorId` already has a line of `action` on (story 11-05: the requests
+   * a shop reported, so « Signaler » stays « Signalée » after a reload).
+   */
+  async recordedBy(actorId: string, action: AuditRecord['action'], subjectType: string, subjectIds: readonly string[]): Promise<Set<string>> {
+    if (subjectIds.length === 0) return new Set();
+    const rows = await this.prisma.auditEntry.findMany({ where: { actorId, action, subjectType, subjectId: { in: [...subjectIds] } }, select: { subjectId: true }, distinct: ['subjectId'] });
+    return new Set(rows.map((row) => row.subjectId));
+  }
+
+  async recordOnce(tx: Prisma.TransactionClient, entry: AuditRecord): Promise<boolean> {
+    const already = await tx.auditEntry.count({ where: { action: entry.action, subjectType: entry.subjectType, subjectId: entry.subjectId, actorId: entry.actorId } });
+    if (already > 0) return false;
+    await this.record(tx, entry);
+    return true;
+  }
 }

@@ -188,6 +188,18 @@ export class SaveDraftDto {
   @IsUUID()
   mainUploadId?: string | null;
 
+  @ApiProperty({
+    required: false,
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      '« Table des matières (si possible) » (story 11-05): one more ready upload, not among `photoUploadIds`, kept as the copy’s last photo; null drops it. A new copy’s only: a change keeps or drops the copy’s own (400 VALIDATION_FAILED otherwise)',
+  })
+  @IsOptional()
+  @IsUUID()
+  tableOfContentsUploadId?: string | null;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsBoolean()
@@ -239,6 +251,8 @@ export class DraftDto {
   @ApiProperty({ type: DraftCopyDto }) copy: DraftCopyDto;
   @ApiProperty({ type: [DraftPhotoDto], description: 'In order; a photo no longer available is left out' }) photos: DraftPhotoDto[];
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) mainUploadId: string | null;
+  @ApiProperty({ type: DraftPhotoDto, nullable: true, description: '« Table des matières » (story 11-05), apart from `photos`; null: none, or no longer available' })
+  tableOfContents: DraftPhotoDto | null;
   @ApiProperty() useEditionCover: boolean;
   @ApiProperty({ type: DraftOtherTitleDto, nullable: true }) otherTitle: DraftOtherTitleDto | null;
   @ApiProperty({ type: DraftIsbnLookupDto, nullable: true, description: 'What the ISBN lookup said (story 15-07); null: none kept, the studio looks the ISBN up' })

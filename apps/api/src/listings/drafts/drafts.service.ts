@@ -10,7 +10,7 @@ import type { SessionUser } from '../../identity/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
 import { editionCoverFound } from '../covers/edition-covers.service.js';
-import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice } from '../listing-photos.js';
+import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice, TABLE_OF_CONTENTS } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
 import { CreateListingDto, type MyListingDto, UpdateListingDto } from '../seller-listings.dto.js';
 import { lostARace, retriedOnRace, SellerListingsService } from '../seller-listings.service.js';
@@ -29,6 +29,9 @@ const draftChanged = (draft: DraftDto) =>
   new ApiError(HttpStatus.CONFLICT, 'DRAFT_CHANGED', 'Ce brouillon a été modifié ailleurs : la dernière version est affichée.', { draft });
 const draftIncomplete = (missing: MissingCode[]) =>
   new ApiError(HttpStatus.CONFLICT, 'DRAFT_INCOMPLETE', 'Ce brouillon n’est pas complet.', { missing });
+/** Story 11-05: the table of contents is no photo of the list, and a change keeps or drops the copy's own, never adds one. */
+const tableOfContentsRefused = (rule: 'notAmongPhotos' | 'newCopyOnly') =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Certaines informations envoyées sont invalides.', [{ field: 'tableOfContentsUploadId', rules: [rule] }]);
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 
@@ -40,13 +43,16 @@ export const DRAFT_REUSE_MS = 10_000;
 
 const BOOK_KEYS = ['title', 'author', 'publisher', 'publishedYear', 'isbn', 'language', 'rayon', 'pages'] as const;
 
+/** The draft as stored: its table of contents (11-05) is held among `photoUploadIds`, the last, so the photo cleanup keeps it. */
 function contentOf(row: DraftRow): DraftContent {
+  const toc = row.tableOfContentsUploadId && row.photoUploadIds.includes(row.tableOfContentsUploadId) ? row.tableOfContentsUploadId : null;
   return {
     book: (row.book ?? {}) as DraftBook,
     fromEditionId: row.fromEditionId,
     copy: (row.copy ?? {}) as DraftContent['copy'],
-    photoUploadIds: row.photoUploadIds,
+    photoUploadIds: row.photoUploadIds.filter((uploadId) => uploadId !== toc),
     mainUploadId: row.mainUploadId,
+    tableOfContentsUploadId: toc,
     useEditionCover: row.useEditionCover,
     otherTitle: (row.otherTitle ?? null) as DraftContent['otherTitle'],
   };
@@ -152,7 +158,7 @@ export class DraftsService {
           useEditionCover: true,
           book: { select: { title: true, author: true, language: true, rayon: true } },
           edition: { select: { publisher: true, publishedYear: true, isbn: true, pages: true } },
-          photos: { orderBy: { position: 'asc' }, select: { uploadId: true, isMain: true } },
+          photos: { orderBy: { position: 'asc' }, select: { uploadId: true, isMain: true, kind: true } },
         },
       });
       if (!copy) throw listingNotFound();
@@ -168,6 +174,7 @@ export class DraftsService {
           copy: { condition: copy.condition, priceXaf: copy.priceXaf, description: copy.description, sellerRef: copy.sellerRef },
           photoUploadIds: copy.photos.map((photo) => photo.uploadId),
           mainUploadId: copy.photos.find((photo) => photo.isMain)?.uploadId ?? null,
+          tableOfContentsUploadId: copy.photos.find((photo) => photo.kind === TABLE_OF_CONTENTS)?.uploadId ?? null,
           useEditionCover: copy.useEditionCover,
           otherTitle: otherTitle ?? Prisma.DbNull,
         },
@@ -195,7 +202,9 @@ export class DraftsService {
       const photos = await this.photosOf(tx, rows.flatMap((row) => row.photoUploadIds));
       const items: DraftSummaryDto[] = [];
       for (const row of rows) {
-        const content = contentOf(row);
+        const stored = contentOf(row);
+        // As `liveContent`: a table of contents no longer READY is left out (`photos` holds only READY uploads).
+        const content = stored.tableOfContentsUploadId && !photos.has(stored.tableOfContentsUploadId) ? { ...stored, tableOfContentsUploadId: null } : stored;
         const main = content.mainUploadId ?? content.photoUploadIds.find((uploadId) => photos.has(uploadId));
         items.push({
           id: row.id,
@@ -216,9 +225,18 @@ export class DraftsService {
       const shop = await ownUnsuspendedShop(tx, user.id);
       const row = await this.lock(tx, shop.id, id);
       if (row.revision !== dto.revision) throw draftChanged(await this.toDto(tx, row));
-      const content = contentOf(row);
-      const photoUploadIds = dto.photoUploadIds ?? content.photoUploadIds;
-      if (dto.photoUploadIds !== undefined) await this.checkNewPhotos(tx, shop.id, row, dto.photoUploadIds);
+      const content = await this.liveContent(tx, row);
+      const photos = dto.photoUploadIds ?? content.photoUploadIds;
+      // Story 11-05: the table of contents, held last among the draft's uploads.
+      const toc = dto.tableOfContentsUploadId === undefined ? content.tableOfContentsUploadId : dto.tableOfContentsUploadId;
+      if (toc && photos.includes(toc)) throw tableOfContentsRefused('notAmongPhotos');
+      if (toc && row.listingId !== null && toc !== content.tableOfContentsUploadId) throw tableOfContentsRefused('newCopyOnly');
+      // A change keeps the copy's own table of contents apart: never among its photos, where it would count as the required one.
+      if (row.listingId !== null && dto.photoUploadIds !== undefined && (await this.ownTableOfContentsAmong(tx, row.listingId, photos))) {
+        throw tableOfContentsRefused('notAmongPhotos');
+      }
+      const photoUploadIds = toc ? [...photos, toc] : photos;
+      if (dto.photoUploadIds !== undefined || dto.tableOfContentsUploadId !== undefined) await this.checkNewPhotos(tx, shop.id, row, photoUploadIds);
       // The main photo stays while its photo does; a new choice must be one of them (15-02).
       const mainUploadId = mainChoice(photoUploadIds, dto.mainUploadId, content.mainUploadId);
       const otherTitle = dto.otherTitle === undefined ? content.otherTitle : dto.otherTitle === null ? null : merged({}, { ...dto.otherTitle });
@@ -230,6 +248,7 @@ export class DraftsService {
           ...(dto.fromEditionId !== undefined && { fromEditionId: dto.fromEditionId }),
           photoUploadIds,
           mainUploadId,
+          tableOfContentsUploadId: toc,
           ...(dto.useEditionCover !== undefined && { useEditionCover: dto.useEditionCover }),
           otherTitle: otherTitle ?? Prisma.DbNull,
           ...(dto.isbnLookup !== undefined && { isbnLookup: dto.isbnLookup ? { status: dto.isbnLookup.status, source: dto.isbnLookup.source ?? null } : Prisma.DbNull }),
@@ -262,7 +281,7 @@ export class DraftsService {
         discarded = [];
         const shop = await ownApprovedShop(tx, user.id);
         const row = await this.lock(tx, shop.id, id);
-        const content = contentOf(row);
+        const content = await this.liveContent(tx, row);
         // Review round 2 (P2): the draft saved meanwhile with another ISBN, one the lookup above never
         // asked about and nothing covers yet, would be written unchecked: 409 DRAFT_CHANGED, the
         // studio shows the draft as it now is and « Publier » again looks it up first.
@@ -272,7 +291,7 @@ export class DraftsService {
         if (missing.length) throw draftIncomplete(missing);
         // An edition deleted meanwhile: the hint is dropped, the book is resolved from what was typed.
         const hint = content.fromEditionId && (await tx.bookEdition.findUnique({ where: { id: content.fromEditionId }, select: { id: true } })) ? content.fromEditionId : null;
-        const held = content.photoUploadIds;
+        const held = [...content.photoUploadIds, ...(content.tableOfContentsUploadId ? [content.tableOfContentsUploadId] : [])];
         let published: string;
         if (row.listingId === null) {
           const dto = checked(CreateListingDto, createBodyOf({ ...content, fromEditionId: hint }));
@@ -346,7 +365,8 @@ export class DraftsService {
       priceXaf: content.copy.priceXaf,
       ...(!keptDescription(row, content) && { description: text(content.copy.description) }),
       sellerRef: text(content.copy.sellerRef),
-      photoUploadIds: content.photoUploadIds,
+      // The copy's own table of contents stays marked while it stays (11-05).
+      photoUploadIds: [...content.photoUploadIds, ...(content.tableOfContentsUploadId ? [content.tableOfContentsUploadId] : [])],
       mainUploadId: content.mainUploadId,
       useEditionCover: content.useEditionCover,
     };
@@ -393,6 +413,24 @@ export class DraftsService {
   }
 
   /** The URLs of the ready uploads among `uploadIds`. */
+  /**
+   * The draft as it stands: a table of contents whose upload is no longer READY (thrown away before the
+   * save that dropped it landed) is left out, so it neither counts nor blocks publishing unseen.
+   */
+  private async liveContent(tx: Tx, row: DraftRow): Promise<DraftContent> {
+    const content = contentOf(row);
+    const toc = content.tableOfContentsUploadId;
+    if (!toc) return content;
+    const ready = await tx.photoUpload.count({ where: { id: toc, status: 'READY' } });
+    return ready ? content : { ...content, tableOfContentsUploadId: null };
+  }
+
+  /** Whether the copy's own table of contents is among `uploadIds`. */
+  private async ownTableOfContentsAmong(tx: Tx, listingId: string, uploadIds: string[]): Promise<boolean> {
+    if (uploadIds.length === 0) return false;
+    return (await tx.listingPhoto.count({ where: { listingId, kind: TABLE_OF_CONTENTS, uploadId: { in: uploadIds } } })) > 0;
+  }
+
   private async photosOf(tx: Tx, uploadIds: string[]): Promise<Map<string, string>> {
     if (uploadIds.length === 0) return new Map();
     const rows = await tx.photoUpload.findMany({ where: { id: { in: uploadIds }, status: 'READY' }, select: { id: true, publicId: true, version: true } });
@@ -408,9 +446,10 @@ export class DraftsService {
   }
 
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {
-    const content = contentOf(row);
+    const content = await this.liveContent(tx, row);
     const errors = errorsOf(row, content);
-    const urls = await this.photosOf(tx, content.photoUploadIds);
+    const toc = content.tableOfContentsUploadId;
+    const urls = await this.photosOf(tx, [...content.photoUploadIds, ...(toc ? [toc] : [])]);
     return {
       id: row.id,
       listingId: row.listingId,
@@ -421,6 +460,7 @@ export class DraftsService {
       copy: content.copy,
       photos: content.photoUploadIds.filter((uploadId) => urls.has(uploadId)).map((uploadId) => ({ id: uploadId, url: urls.get(uploadId)! })),
       mainUploadId: content.mainUploadId,
+      tableOfContents: toc && urls.has(toc) ? { id: toc, url: urls.get(toc)! } : null,
       useEditionCover: content.useEditionCover,
       otherTitle: content.otherTitle,
       isbnLookup: (row.isbnLookup as DraftDto['isbnLookup']) ?? null,

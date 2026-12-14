@@ -386,12 +386,12 @@ module.exports = {
     },
     {
       name: 'requests-boundaries',
-      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
+      comment: 'Epic 11 (approuvé le 11/12) : requests n\'utilise que identity/public, catalog/public, shops/public, listings/public, notifications/public, audit/public (11-05 : « Signaler » écrit au journal), prisma, common et, du client Prisma généré, client et enums ; jamais orders, cart, inventory ni les internes des autres modules.',
       severity: 'error',
       from: { path: '^apps/api/src/requests/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(requests/|identity/public/|catalog/public/|shops/public/|listings/public/|notifications/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {
