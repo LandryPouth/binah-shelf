@@ -101,3 +101,12 @@ Owner's request (14/12/2026): « pour les livres proposés, retire le budget. On
 - [ ] P3 packages/shared/src/errors.ts:10 + messages — `ALREADY_ANSWERED` unused — fix: remove
 - [ ] P3 drafts.dto.ts, drafts.service.ts, requests.module.ts, per-user-limits.ts, request-sweeps.service.ts — line-wrap churn — fix: restore base formatting outside the real changes
 - [ ] P3 « Demandé N fois » counts per request, not per book — fix: one line in `## Result` stating it (two separate requests for one book = two rows); idea card if the owner wants a per-book count
+### Browser check (AC8, run's browser agent, 14/12) — scenarios 1-5 pass, defects:
+- [ ] P2 apps/web/messages/fr.json + en.json `requests.form.privacy`, `requests.form.linked` — still say « budget » (« …l'état et le budget », « dans votre état et votre budget »), against AC7 — fix: drop budget from both keys in fr and en; widen the AC7 check to messages
+- [ ] P2 my-requests (« Mes demandes ») + public « Trouvés » tab — after the shop withdraws the copy, the 11-04 green banner (fed by the request's found* columns) still says « Trouvé chez … · 3 500 F — Voir l'offre », while the row below says « Plus disponible chez … » — fix: when the request has copy answers, the banner is replaced by the copy rows (or follows the copy's state); same for the public « Trouvés » line; web test
+- [ ] P3 studio — nothing says the draft answers a request — fix: covered by the P2 above (« Pour la demande « … » » + unlink)
+- [ ] P3 « Je l'ai » — no pending state, double tap easy — fix: pending/disabled state on the link until the studio opens
+- [ ] P3 reader counter « 1 votre demande » vs shop « Demandé 2 fois » — fix: align wording so the reader's count reads as the same number (requester + « moi aussi »), or label each clearly
+- [ ] P3 « moi aussi » readers see only the old banner on a found request, not the book row — fix: show the copy rows in « Demandes que vous soutenez » too
+- [ ] P3 seller row heading carries « Vous l'avez déjà eu en rayon » while the copy is on sale now (also in the heading's accessible name) — fix: hide that badge when the shop answered with a live copy; keep it out of the heading's name
+- [ ] P3 old-answer request reads « Trouvé » to its owner but status OPEN and « En recherche » publicly (existing behaviour) — fix: make both views agree, or record the reason in Decisions if left
