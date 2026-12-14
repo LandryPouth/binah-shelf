@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T15:04:37.478Z",
+  "story": "epics/epic-09-handover-and-disputes/story-09-02-order-tracking",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-14T15:04:32.321Z",
+    "git": {
+      "commit": "e948066ccfcf2fb0f57cd871ce21a4415898e269",
+      "shortCommit": "e948066",
+      "branch": "story-09-02-order-tracking",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "1ef77d6c5e2a78fcae45b897cfdfcec655ecbe1c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

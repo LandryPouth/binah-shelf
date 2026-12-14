@@ -1,6 +1,6 @@
 # Story 09-02 — Suivre sa commande
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (reads and messages on existing statuses; no new rule). Scout: no. Starts once **09-01** has landed (it adds `HANDED_OVER`).
 
@@ -16,12 +16,12 @@ Status history: the dates come from columns the order already has or gains here 
 
 ## Acceptance Criteria
 
-- [ ] Given an order accepted then ready, When the reader opens it, Then the timeline reads « Payée · Acceptée · Prête » with times, « Remise » muted; the same on the shop's parcel page.
-- [ ] Given a pickup order and a delivery order, When ready, Then the step reads « Prête au retrait » and « Prête à être livrée » respectively (fr) and their English keys in `/en`.
-- [ ] Given « Suivi de commande sur WhatsApp » on and a verified number, When the shop marks the order ready, Then one `ORDER_READY` outbox row is `SENT` in the reader's language, and its parameters hold no code; Given the preference off, Then the row is `SKIPPED` with its reason and nothing is sent.
-- [ ] Given a send failure, When the shop marks ready, Then the transition still succeeds and the row is `FAILED · PROVIDER_ERROR`.
-- [ ] Given a cancelled or expired order, When opened, Then the timeline shows its end and no later step.
-- [ ] Given both pages at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match board Suivi / Suivi-mobile with shadcn components only.
+- [x] Given an order accepted then ready, When the reader opens it, Then the timeline reads « Payée · Acceptée · Prête » with times, « Remise » muted; the same on the shop's parcel page.
+- [x] Given a pickup order and a delivery order, When ready, Then the step reads « Prête au retrait » and « Prête à être livrée » respectively (fr) and their English keys in `/en`.
+- [x] Given « Suivi de commande sur WhatsApp » on and a verified number, When the shop marks the order ready, Then one `ORDER_READY` outbox row is `SENT` in the reader's language, and its parameters hold no code; Given the preference off, Then the row is `SKIPPED` with its reason and nothing is sent.
+- [x] Given a send failure, When the shop marks ready, Then the transition still succeeds and the row is `FAILED · PROVIDER_ERROR`.
+- [x] Given a cancelled or expired order, When opened, Then the timeline shows its end and no later step.
+- [x] Given both pages at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match board Suivi / Suivi-mobile with shadcn components only.
 
 ## Decisions
 
