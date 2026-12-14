@@ -95,3 +95,13 @@ Round 2 fixes: develop merged in 37077f19 (conflicts kept on both sides; Prisma 
 - [x] P1 apps/api/test/order-handover-recovery.e2e-spec.ts:52,336-355 + apps/web/lib/admin-orders.ts:19-21,49-51 + app/[locale]/(admin)/admin/orders/[ref]/page.tsx:20-22 — écrit contre l'ancienne garde admin : après 10-07 (442adc83, absente de la branche) les non-admins reçoivent 404 et l'admin sans second facteur 403 SECOND_FACTOR_REQUIRED, l'e2e casse sur develop — fix: fusionner develop ; e2e : `proveSecondFactor(prisma, admin.id)`, 404 pour lecteur/boutique/déconnecté sur les deux routes, un cas admin sans second facteur → 403 SECOND_FACTOR_REQUIRED sans écriture ; web : motif `refused` de admin/journal/page.tsx, SECOND_FACTOR_REQUIRED avec son message ou un rafraîchissement ; ligne AC5 de traçabilité ; lancer roles-coverage.spec.ts et test/identity/roles.e2e-spec.ts
 - [x] P3 apps/api/src/orders/owner-handover.service.ts:94 — `this.handedOver?.(…)` saute « Colis remis » en silence si le crochet manque — fix: lever une erreur si le crochet n'est pas enregistré
 - [x] P3 OwnerHandover.confirm — l'admin peut confirmer une commande dont il est l'acheteur ou le propriétaire de la boutique — fix: 409 quand adminId = buyerId ou propriétaire de la boutique (recommandation retenue, propriétaire absent), test e2e
+
+### Round 4 — PASS (tests/spec, relecteur neuf) — 0 P1
+
+Plafond de 4 tours atteint : STRICT demande deux PASS consécutifs, le tour 3 était FAIL (P1 d'intégration 10-07, corrigé et revérifié ici, AC5 compris). Pas de 5e tour (règle du run) : corrections ci-dessous puis clôture, écart consigné dans la note du run.
+
+- [ ] P2 tasks.md `## Human to-do` — le lien d'aide « plus de nouveau code » dépend de SUPPORT_WHATSAPP / SUPPORT_PHONE, écrit seulement en prose — fix: ligne `- [ ] (before: deploy) Renseigner SUPPORT_WHATSAPP / SUPPORT_PHONE (carte Trello « 🙋 Vos actions ») …`
+- [ ] P3 apps/api/src/orders/owner-handover.service.ts (confirm) — l'erreur « crochet manquant » n'a pas de test — fix: test unitaire, confirm sans crochet lève avant toute transaction
+- [ ] P3 epics/epic-09-handover-and-disputes/index.md:117 — « ~45 essais » — fix: 60 par commande (15 par code × 4 codes, 0,6 %)
+- [ ] P3 tasks.md `## Result` (AC6) — guichet vu seulement /fr 390 et /en 1440, rien de revu après la fusion 10-07 et le tour 3 — fix: passage binah-serve + cdt du guichet /fr 1440 et /en 390, second facteur prouvé, un refus OWN_ORDER ; mettre à jour `## Result`
+- [ ] P3 apps/web/lib/admin-orders.ts confirmHandover + handoverReasonFits — un caractère invisible collé donne le message générique — fix: retirer `\p{Cf}` dans tidyReason, ou VALIDATION_FAILED → « motif invalide » fr/en
