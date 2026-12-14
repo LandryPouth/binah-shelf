@@ -4,10 +4,12 @@ import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ListingForm } from "@/components/seller/listing-form";
+import { SuspendedState } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { getListingShop, getPhotosAvailable } from "@/lib/seller-listings-server";
+import { getMySuspension } from "@/lib/shops";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("listingForm");
@@ -17,7 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * `/seller/books/new` (story 04-02): « Ajouter un livre », for a seller of an approved shop only,
  * read from `@Roles('SELLER')` with the visitor's cookies. A shop not approved (none yet, or
- * under review) → the state that leads to its application.
+ * under review) → the state that leads to its application; a suspended one (story 10-03) → its
+ * suspension, never an offer to apply again.
  */
 export default async function NewBookPage() {
   const api = await visitorApi();
@@ -25,6 +28,15 @@ export default async function NewBookPage() {
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBookNew} />;
   // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
   const t = await getTranslations("listingForm");
+  if (mine.kind === "notApproved") {
+    const suspension = await getMySuspension(api);
+    if (suspension)
+      return (
+        <ClientMessages segment="myBooks">
+          <SuspendedState since={suspension.since} reason={suspension.reason} />
+        </ClientMessages>
+      );
+  }
   if (mine.kind === "forbidden" || mine.kind === "notApproved")
     return (
       <EmptyState

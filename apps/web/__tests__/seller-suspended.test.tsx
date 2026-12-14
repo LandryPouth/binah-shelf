@@ -23,11 +23,11 @@ vi.mock("next-intl/server", () => ({
 vi.mock("@/lib/session", () => ({ getSessionUser: async () => ({ name: "Brice Mballa" }) }));
 
 const REASON = "Vend des copies piratées — vu le 23 déc.";
-const answers: Record<string, { status: number; data?: unknown }> = {};
+const answers: Record<string, { status: number; data?: unknown; error?: unknown }> = {};
 const client = {
   GET: async (path: string) => {
     const answer = answers[path] ?? { status: 404 };
-    return { data: answer.data, response: new Response(null, { status: answer.status }) };
+    return { data: answer.data, error: answer.error, response: new Response(null, { status: answer.status }) };
   },
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
@@ -35,6 +35,7 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 const { default: SellerPage } = await import("@/app/[locale]/(seller)/seller/page");
 const { default: MyBooksPage } = await import("@/app/[locale]/(seller)/seller/books/page");
 const { default: SellerOrdersPage } = await import("@/app/[locale]/(seller)/seller/orders/page");
+const { default: NewBookPage } = await import("@/app/[locale]/(seller)/seller/books/new/page");
 
 beforeEach(() => {
   pageLocale.value = "fr";
@@ -139,6 +140,14 @@ describe("« Mes livres » and « Vos colis » of a suspended shop: readable, no
     expect(screen.getByRole("region", { name: messages.storefront.suspended.label })).toBeInTheDocument();
     expect(screen.getByText("Ville cruelle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: messages.sellerParcels.accept })).toBeNull();
+  });
+
+  it("« Ajouter un livre »: the suspension, never an offer to apply for a shop", async () => {
+    answers["/v1/seller/listings/shop"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
+    answers["/v1/seller/store/suspension"] = { status: 200, data: SUSPENSION };
+    renderWithIntl(await NewBookPage());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre boutique est suspendue depuis le 24 déc.");
+    expect(screen.queryByRole("link", { name: messages.listingForm.notApproved.action })).toBeNull();
   });
 
   it("an API failure on the suspension is an error, never « no shop yet » (review P3)", async () => {
