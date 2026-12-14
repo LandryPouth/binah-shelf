@@ -30,13 +30,13 @@ A reader keeps copies on their shelf because they are not ready to buy yet. When
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha's shelf holds « Americanah » at 9 000 F, when Page 237 lowers it to 7 500 F and the sweep runs, then one `SHELF_PRICE_DROP` is queued for her naming 7 500 F; given another drop two days later, then nothing is sent until 7 days have passed since the first.
-- [ ] Given a drop of 100 F on 9 000 F, then nothing is sent; given a rise to 10 000 F then a fall to 9 500 F, then nothing is sent (no drop below 9 000 F minus the threshold).
-- [ ] Given a shelf copy whose available stock went to 0, when Page 237 restocks it, then one `SHELF_BACK_IN_STOCK` is queued; given it runs out and comes back twice, then one message each time it comes back.
-- [ ] Given Aïcha turned « Prix en baisse » off (11-03), when a drop happens, then the row is `SKIPPED · KIND_OFF` and `seenPriceXaf` still moves, so no backlog is sent when she turns it on.
-- [ ] Given `pnpm run lint:deps`, when `shelf` imports `listings` or `inventory` internals, then it fails.
+- [x] Given Aïcha's shelf holds « Americanah » at 9 000 F, when Page 237 lowers it to 7 500 F and the sweep runs, then one `SHELF_PRICE_DROP` is queued for her naming 7 500 F; given another drop two days later, then nothing is sent until 7 days have passed since the first.
+- [x] Given a drop of 100 F on 9 000 F, then nothing is sent; given a rise to 10 000 F then a fall to 9 500 F, then nothing is sent (no drop below 9 000 F minus the threshold).
+- [x] Given a shelf copy whose available stock went to 0, when Page 237 restocks it, then one `SHELF_BACK_IN_STOCK` is queued; given it runs out and comes back twice, then one message each time it comes back, at most one a day per copy (review round 2: a checkout hold that keeps expiring sends one message a day).
+- [x] Given Aïcha turned « Prix en baisse » off (11-03), when a drop happens, then the row is `SKIPPED · KIND_OFF` and `seenPriceXaf` still moves, so no backlog is sent when she turns it on.
+- [x] Given `pnpm run lint:deps`, when `shelf` imports `listings` or `inventory` internals, then it fails.
 - [x] Given `/shelf` at 390 px and 1440 px with a dropped copy, when rendered, then it shows the struck-through price and « Prix en baisse ».
-- [ ] Given two instances running the sweep at the same moment, when both start, then one sends and the other skips, and no reader gets the same alert twice.
+- [x] Given two instances running the sweep at the same moment, when both start, then one sends and the other skips, and no reader gets the same alert twice.
 
 ## Edge Cases
 

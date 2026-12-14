@@ -1,6 +1,6 @@
 # Tasks — Story 11-06
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -42,6 +42,8 @@
 - Verify after review round 1, on the private `binah29_test`: the first run (`2026-12-14T10-07-11-455Z-verify.json`) failed on one web test outside this story (`storefront.test.tsx` « a 2xx answer that is not JSON fails cleanly », a `findByRole` timeout under two suites' load; 3/3 green alone); the second passed: typecheck, test (905 s), lint, lint:deps (`2026-12-14T10-38-10-254Z-verify.json`).
 - Verify: the first run (`.coding-flow/runs/2026-12-14T09-05-55-736Z-verify.json`) hit the 1200 s limit on `pnpm run test` with no failing test; the limit went to 1800 s (`chore(flow)`, as on develop's chore PR), and the second run passed: typecheck, test (1 123 s), lint, lint:deps (`2026-12-14T09-29-06-112Z-verify.json`). Coverage: evidence only (no lcov emitted).
 - Review round 1 fixed: compatible migration (nullable baselines, set silently by the sweep), weekly cap read from the outbox, keyset paging, per-reader failure isolated, back-cheaper is one message, highest unseen struck price, only shown drops marked seen (`{ listingIds }`), render-time checks. Targeted tests green on `binah29_test` (migration replayed through its rollback): rules + notifications unit (27), `test/shelf-alerts.e2e-spec.ts` + `test/migrations/shelf-alerts.e2e-spec.ts` + `test/shelf.e2e-spec.ts` (27), notifications e2e (32), web `shelf.test.tsx` (30); API and web typecheck; `generate:api`.
+
+- Verify after review round 2 and the browser check, on `binah29_test`: typecheck, test (1 214 s), lint, lint:deps green (`2026-12-14T12-11-52-336Z-verify.json`).
 
 ### Rollback Notes
 
