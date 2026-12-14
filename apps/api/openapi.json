@@ -2193,7 +2193,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book",
+            "description": "VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field (story 11-09: a budget too). BOOK_NOT_FOUND: `bookSlug` names no book",
             "content": {
               "application/json": {
                 "schema": {
@@ -11754,6 +11754,10 @@
               }
             ]
           },
+          "byCopy": {
+            "type": "boolean",
+            "description": "Story 11-09 review: the answer is a copy put on sale; with `copy` null, that copy is deleted (« Plus disponible »), not an answer of before (« Prix proposé »)"
+          },
           "copy": {
             "nullable": true,
             "description": "Story 11-09: the copy the shop put on sale, as it is now (`inStock`, `withdrawn`); null for an answer of before, or once the copy is deleted",
@@ -11771,6 +11775,7 @@
           "answeredAt",
           "condition",
           "availability",
+          "byCopy",
           "copy"
         ]
       },
@@ -11867,6 +11872,95 @@
           "answers"
         ]
       },
+      "SupportedRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown as typed, never translated"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookRequestStatus"
+              }
+            ]
+          },
+          "acceptedCondition": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestCondition"
+              }
+            ]
+          },
+          "school": {
+            "type": "boolean"
+          },
+          "supportCount": {
+            "type": "number",
+            "description": "« moi aussi » count"
+          },
+          "found": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RequestFoundDto"
+              }
+            ]
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover photo the reader sent, if any; never who sent it"
+          },
+          "answers": {
+            "description": "Answers by a copy only (`byCopy`), oldest first; never an answer of before",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "details",
+          "city",
+          "createdAt",
+          "status",
+          "acceptedCondition",
+          "school",
+          "supportCount",
+          "found",
+          "photoUrl",
+          "answers"
+        ]
+      },
       "MyRequestsDto": {
         "type": "object",
         "properties": {
@@ -11888,7 +11982,7 @@
             "description": "The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PublicRequestDto"
+              "$ref": "#/components/schemas/SupportedRequestDto"
             }
           },
           "supportedIds": {
@@ -11944,7 +12038,8 @@
         "type": "object",
         "properties": {
           "priceXaf": {
-            "type": "number"
+            "type": "number",
+            "description": "Its copy’s price as it is now (story 11-09 review), as the reader sees it; the price recorded for an answer of before or once the copy is deleted"
           },
           "condition": {
             "nullable": true,
@@ -12026,6 +12121,10 @@
             "type": "boolean",
             "description": "« Programme scolaire »"
           },
+          "found": {
+            "type": "boolean",
+            "description": "Story 11-09 review: a shop’s copy found it already (« Trouvé »): still answerable by a second shop, never a new demand"
+          },
           "onMyShelves": {
             "type": "boolean",
             "description": "The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history"
@@ -12077,6 +12176,7 @@
           "readers",
           "acceptedCondition",
           "school",
+          "found",
           "onMyShelves",
           "suggestedPriceXaf",
           "book",
@@ -17566,6 +17666,49 @@
           }
         }
       },
+      "DraftRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The catalogue book’s title when the request names one, else as the reader typed it"
+          },
+          "acceptedCondition": {
+            "type": "string",
+            "enum": [
+              "NEW_ONLY",
+              "USED",
+              "ANY"
+            ],
+            "description": "The conditions the reader accepts"
+          },
+          "readers": {
+            "type": "number",
+            "minimum": 1,
+            "description": "The request and every « moi aussi »"
+          },
+          "mismatch": {
+            "type": "string",
+            "enum": [
+              "BOOK",
+              "CONDITION"
+            ],
+            "nullable": true,
+            "description": "Why the draft as saved would be published alone, without answering: BOOK, another title than the book the request names; CONDITION, a condition its reader refuses; null: it answers"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "acceptedCondition",
+          "readers",
+          "mismatch"
+        ]
+      },
       "DraftCopyDto": {
         "type": "object",
         "properties": {
@@ -17740,6 +17883,16 @@
             "nullable": true,
             "description": "Story 11-09: the request this new copy answers once published; null: none"
           },
+          "request": {
+            "nullable": true,
+            "description": "Story 11-09 review: the request as the studio shows it (« Pour la demande « … » »); null: none, or one the shop may no longer answer",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DraftRequestDto"
+              }
+            ]
+          },
           "copy": {
             "$ref": "#/components/schemas/DraftCopyDto"
           },
@@ -17816,6 +17969,7 @@
           "book",
           "fromEditionId",
           "requestId",
+          "request",
           "copy",
           "photos",
           "mainUploadId",
@@ -17936,7 +18090,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy"
+            "description": "Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, its book, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy"
           },
           "copy": {
             "description": "The copy fields changed, as `book`",

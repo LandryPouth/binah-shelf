@@ -24,15 +24,9 @@ export const PER_USER_LIMITS = {
   /** Listing creation (`POST /v1/seller/listings`): 30 a minute, above a seller entering a pile of books. */
   perUserListing: { ttl: 60_000, limit: () => limitFrom('LISTING_ACCOUNT_LIMIT', 30) },
   /** « On cherche… » (`POST /v1/requests`, story 11-01): 10 a minute, above a reader asking for a few books at once. */
-  perUserRequest: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10),
-  },
+  perUserRequest: { ttl: 60_000, limit: () => limitFrom('REQUEST_ACCOUNT_LIMIT', 10) },
   /** « Signaler » (`POST /v1/seller/requests/{id}/report`, story 11-05 review): 10 a minute, its own bucket. */
-  perUserRequestReport: {
-    ttl: 60_000,
-    limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10),
-  },
+  perUserRequestReport: { ttl: 60_000, limit: () => limitFrom('REQUEST_REPORT_ACCOUNT_LIMIT', 10) },
   /** « moi aussi » (`POST|DELETE /v1/requests/{id}/support`, story 11-04): 60 a minute, above a reader going down the list. */
   perUserSupport: { ttl: 60_000, limit: () => limitFrom('REQUEST_SUPPORT_ACCOUNT_LIMIT', 60) },
   /**

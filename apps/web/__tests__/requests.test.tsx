@@ -1,6 +1,8 @@
 import type { MyRequest, SellerRequest } from "@binah/openapi-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import french from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -45,6 +47,7 @@ const ASKED: SellerRequest = {
   readers: 1,
   acceptedCondition: "ANY",
   school: false,
+  found: false,
   onMyShelves: false,
   suggestedPriceXaf: null,
   book: null,
@@ -72,16 +75,26 @@ describe("ask, answer by a copy, see the answer (stories 11-01, 11-09)", () => {
     expect(toast.success).toHaveBeenCalledWith("Demande publiée. Les boutiques de Yaoundé la voient.");
     expect(screen.getByLabelText("Titre du livre")).toHaveValue("");
 
-    // Before an answer: « En recherche »; after Page 237's of before 11-09 (a price, no copy): « Trouvé », its price still read.
+    // Before an answer: « En recherche »; after Page 237's of before 11-09 (a price, no copy, the request still OPEN):
+    // « En recherche » still, as everyone else reads it (review 11-09), its price read below; FOUND: « Trouvé ».
     const before = renderWithIntl(<MyRequests items={[REQUEST]} signInHref="/requests" now={NOW} />);
     expect(screen.getByText("En recherche")).toBeInTheDocument();
     before.unmount();
     renderWithIntl(
-      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z", condition: null, availability: null, copy: null }] }]} signInHref="/requests" now={NOW} />,
+      <MyRequests items={[{ ...REQUEST, answers: [{ shopName: "Page 237", priceXaf: 5500, answeredAt: "2026-12-13T10:00:00.000Z", condition: null, availability: null, byCopy: false, copy: null }] }]} signInHref="/requests" now={NOW} />,
     );
-    expect(screen.getByText("Trouvé")).toBeInTheDocument();
+    expect(screen.getByText("En recherche")).toBeInTheDocument();
+    expect(screen.queryByText("Trouvé")).not.toBeInTheDocument();
     expect(screen.getByText(/^Page 237 · Prix proposé · 5\s500\sF$/)).toBeInTheDocument();
+    cleanup();
+    renderWithIntl(<MyRequests items={[{ ...REQUEST, status: "FOUND" }]} signInHref="/requests" now={NOW} />);
+    expect(screen.getByText("Trouvé")).toBeInTheDocument();
     expect(screen.queryByText("En recherche")).not.toBeInTheDocument();
+  });
+
+  it("no budget in any word of the requests, the shops' requests or the studio, fr and en (criterion 7, review 11-09)", () => {
+    for (const messages of [french, english])
+      for (const words of [messages.requests, messages.sellerRequests, messages.studio]) expect(JSON.stringify(words)).not.toMatch(/budget/i);
   });
 
   it("signed out, « Publier ma demande » opens the sign-in modal and comes back to /requests", async () => {

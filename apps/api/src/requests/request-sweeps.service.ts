@@ -5,10 +5,7 @@ import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../comm
 import { formatPrice } from '../common/format.js';
 import { webLink } from '../common/mail/templates.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import {
-  NotificationsService,
-  type QueuedNotification,
-} from '../notifications/public/index.js';
+import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type AcceptedCondition, foundShownSince, offerFits, REQUEST_REF } from './request-rules.js';
 
@@ -18,17 +15,10 @@ export const REQUEST_FOUND_JOB = 'request-found';
 /** The requests one « found » query reads; a run pages on (oldest first) until it has checked them all. */
 export const FOUND_BATCH = 500;
 
-type Candidate = {
-  id: string;
-  userId: string;
-  createdAt: Date;
-  city: string;
-  acceptedCondition: AcceptedCondition;
-  bookId: string;
-};
+type Candidate = { id: string; userId: string; createdAt: Date; city: string; acceptedCondition: AcceptedCondition; bookId: string };
 
-/** What a found request snapshots of the offers that fit, for « Trouvé chez … ». */
-function foundFacts(fitting: InStockOffer[]) {
+/** What a found request snapshots of the offers that fit, for « Trouvé chez … »; read live by the lists too (story 11-09 review). */
+export function foundFacts(fitting: InStockOffer[]) {
   const cheapest = fitting.reduce((low, offer) => (offer.priceXaf < low.priceXaf ? offer : low));
   const shops = new Set(fitting.map((offer) => offer.storeId)).size;
   return { foundShops: shops, foundPriceXaf: cheapest.priceXaf, foundShopName: shops === 1 ? cheapest.storeName : null, foundCondition: shops === 1 ? cheapest.condition : null };
@@ -47,28 +37,12 @@ export async function turnFound(
   fitting: InStockOffer[],
   now: Date,
 ): Promise<QueuedNotification[]> {
-  const { count } = await tx.bookRequest.updateMany({
-    where: { id: request.id, status: 'OPEN', hiddenAt: null },
-    data: { status: 'FOUND', foundAt: now, ...foundFacts(fitting) },
-  });
+  const { count } = await tx.bookRequest.updateMany({ where: { id: request.id, status: 'OPEN', hiddenAt: null }, data: { status: 'FOUND', foundAt: now, ...foundFacts(fitting) } });
   if (count === 0) return [];
-  const supporters = await tx.requestSupport.findMany({
-    where: { requestId: request.id },
-    select: { userId: true },
-  });
-  const people = [
-    request.userId,
-    ...supporters.map((support) => support.userId),
-  ];
+  const supporters = await tx.requestSupport.findMany({ where: { requestId: request.id }, select: { userId: true } });
+  const people = [request.userId, ...supporters.map((support) => support.userId)];
   const sent: QueuedNotification[] = [];
-  for (const userId of new Set(people))
-    sent.push(
-      await notifications.notify(tx, {
-        userId,
-        kind: 'REQUEST_FOUND',
-        ref: { type: REQUEST_REF, id: request.id },
-      }),
-    );
+  for (const userId of new Set(people)) sent.push(await notifications.notify(tx, { userId, kind: 'REQUEST_FOUND', ref: { type: REQUEST_REF, id: request.id } }));
   return sent;
 }
 
@@ -137,14 +111,7 @@ export class RequestSweeps {
         where: { status: 'OPEN', hiddenAt: null, expiresAt: { gt: now }, bookId: { not: null }, ...keyset },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: FOUND_BATCH,
-        select: {
-          id: true,
-          userId: true,
-          createdAt: true,
-          city: true,
-          acceptedCondition: true,
-          bookId: true,
-        },
+        select: { id: true, userId: true, createdAt: true, city: true, acceptedCondition: true, bookId: true },
       })) as Candidate[];
       for (const request of candidates) if (await this.foundOne(request, offersOf, now)) found++;
       const last = candidates.at(-1);
@@ -160,9 +127,7 @@ export class RequestSweeps {
     if (!offersOf.has(request.bookId)) offersOf.set(request.bookId, await inStockOffersOf(this.prisma, request.bookId));
     const fitting = offersOf.get(request.bookId)!.filter((offer) => offerFits(request, offer));
     if (fitting.length === 0) return false;
-    const queued = await this.prisma.$transaction((tx) =>
-      turnFound(tx, this.notifications, request, fitting, now),
-    );
+    const queued = await this.prisma.$transaction((tx) => turnFound(tx, this.notifications, request, fitting, now));
     // After the commit, without waiting: the sweep never waits on WhatsApp (the outbox sweep retries).
     for (const notification of queued) void notification.deliver();
     return queued.length > 0;
@@ -176,41 +141,17 @@ export class RequestSweeps {
   async foundMessage(requestId: string, language: 'fr' | 'en'): Promise<string[] | null> {
     const request = await this.prisma.bookRequest.findUnique({
       where: { id: requestId },
-      select: {
-        title: true,
-        status: true,
-        hiddenAt: true,
-        foundShops: true,
-        foundPriceXaf: true,
-        foundShopName: true,
-        book: { select: { slug: true } },
-      },
+      select: { title: true, status: true, hiddenAt: true, foundShops: true, foundPriceXaf: true, foundShopName: true, book: { select: { slug: true } } },
     });
     if (!request || request.status !== 'FOUND' || request.hiddenAt || request.foundShops === null || request.foundPriceXaf === null) return null;
     const price = formatPrice(language, request.foundPriceXaf);
     // The book's page (P5: every offer); a book gone since, « Mes demandes ».
-    const link = webLink(
-      request.book
-        ? `/books/${encodeURIComponent(request.book.slug)}`
-        : '/requests',
-      language,
-    );
+    const link = webLink(request.book ? `/books/${encodeURIComponent(request.book.slug)}` : '/requests', language);
     // One shop: its price; several: the lowest, said as such (« dès 3 000 F », as the list says it).
-    if (request.foundShopName)
-      return [request.title, request.foundShopName, price, link];
+    if (request.foundShopName) return [request.title, request.foundShopName, price, link];
     return language === 'en'
-      ? [
-          request.title,
-          `${request.foundShops} bookshops`,
-          `from ${price}`,
-          link,
-        ]
-      : [
-          request.title,
-          `${request.foundShops} boutiques`,
-          `dès ${price}`,
-          link,
-        ];
+      ? [request.title, `${request.foundShops} bookshops`, `from ${price}`, link]
+      : [request.title, `${request.foundShops} boutiques`, `dès ${price}`, link];
   }
 
   private async guarded(key: CronLockKey, run: () => Promise<CronRun<number>>): Promise<CronRun<number> | { status: 'failed' }> {

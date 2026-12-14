@@ -3032,6 +3032,8 @@ export interface components {
             condition: components["schemas"]["BookCondition"] | null;
             /** @description « En rayon » or on order: answers of 11-05 only; null since 11-09 */
             availability: components["schemas"]["AnswerAvailability"] | null;
+            /** @description Story 11-09 review: the answer is a copy put on sale; with `copy` null, that copy is deleted (« Plus disponible »), not an answer of before (« Prix proposé ») */
+            byCopy: boolean;
             /** @description Story 11-09: the copy the shop put on sale, as it is now (`inStock`, `withdrawn`); null for an answer of before, or once the copy is deleted */
             copy: components["schemas"]["ListingCopyDto"] | null;
         };
@@ -3057,13 +3059,34 @@ export interface components {
             expiresAt: string;
             answers: components["schemas"]["RequestAnswerDto"][];
         };
+        SupportedRequestDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            author: string | null;
+            /** @description Shown as typed, never translated */
+            details: string | null;
+            city: components["schemas"]["City"];
+            /** Format: date-time */
+            createdAt: string;
+            status: components["schemas"]["BookRequestStatus"];
+            acceptedCondition: components["schemas"]["RequestCondition"];
+            school: boolean;
+            /** @description « moi aussi » count */
+            supportCount: number;
+            found: components["schemas"]["RequestFoundDto"] | null;
+            /** @description The cover photo the reader sent, if any; never who sent it */
+            photoUrl: string | null;
+            /** @description Answers by a copy only (`byCopy`), oldest first; never an answer of before */
+            answers: components["schemas"]["RequestAnswerDto"][];
+        };
         MyRequestsDto: {
             /** @description Newest first; hidden ones left out */
             items: components["schemas"]["MyRequestDto"][];
             /** @description The reader’s own open requests (never « moi aussi » on them) */
             ownOpenIds: string[];
             /** @description The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most */
-            supported: components["schemas"]["PublicRequestDto"][];
+            supported: components["schemas"]["SupportedRequestDto"][];
             /** @description The requests still open the reader said « moi aussi » to (« vous aussi ») */
             supportedIds: string[];
         };
@@ -3077,6 +3100,7 @@ export interface components {
             author: string;
         };
         MySellerAnswerDto: {
+            /** @description Its copy’s price as it is now (story 11-09 review), as the reader sees it; the price recorded for an answer of before or once the copy is deleted */
             priceXaf: number;
             condition: components["schemas"]["BookCondition"] | null;
             availability: components["schemas"]["AnswerAvailability"] | null;
@@ -3103,6 +3127,8 @@ export interface components {
             acceptedCondition: components["schemas"]["RequestCondition"];
             /** @description « Programme scolaire » */
             school: boolean;
+            /** @description Story 11-09 review: a shop’s copy found it already (« Trouvé »): still answerable by a second shop, never a new demand */
+            found: boolean;
             /** @description The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history */
             onMyShelves: boolean;
             /** @description The price the studio opens with after « Je l’ai » (story 11-09): the median of the book’s offers in stock, rounded down to 100 F; null: none (an empty field). A hint: the shop’s price is free */
@@ -5187,6 +5213,24 @@ export interface components {
             /** @description The pages as typed when they are no number: kept, named in `errors`, `pages` null */
             pagesText?: string | null;
         };
+        DraftRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The catalogue book’s title when the request names one, else as the reader typed it */
+            title: string;
+            /**
+             * @description The conditions the reader accepts
+             * @enum {string}
+             */
+            acceptedCondition: "NEW_ONLY" | "USED" | "ANY";
+            /** @description The request and every « moi aussi » */
+            readers: number;
+            /**
+             * @description Why the draft as saved would be published alone, without answering: BOOK, another title than the book the request names; CONDITION, a condition its reader refuses; null: it answers
+             * @enum {string|null}
+             */
+            mismatch: "BOOK" | "CONDITION" | null;
+        };
         DraftCopyDto: {
             condition?: components["schemas"]["BookCondition"] | null;
             /** @description Whole francs CFA; 100–500 000 to publish */
@@ -5256,6 +5300,8 @@ export interface components {
              * @description Story 11-09: the request this new copy answers once published; null: none
              */
             requestId: string | null;
+            /** @description Story 11-09 review: the request as the studio shows it (« Pour la demande « … » »); null: none, or one the shop may no longer answer */
+            request: components["schemas"]["DraftRequestDto"] | null;
             copy: components["schemas"]["DraftCopyDto"];
             /** @description In order; a photo no longer available is left out */
             photos: components["schemas"]["DraftPhotoDto"][];
@@ -5308,7 +5354,7 @@ export interface components {
             fromEditionId?: string | null;
             /**
              * Format: uuid
-             * @description Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy
+             * @description Story 11-09: the reader’s request « Je l’ai » opened this draft for; publishing a new copy then answers it (checked at publish: an open request of the shop’s city, its book, a condition it accepts; else the copy is published alone). Null drops it; ignored on a change of a copy
              */
             requestId?: string | null;
             /** @description The copy fields changed, as `book` */
@@ -7352,7 +7398,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyRequestDto"];
                 };
             };
-            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; budget 500–200 000; an unknown field. BOOK_NOT_FOUND: `bookSlug` names no book */
+            /** @description VALIDATION_FAILED, `details` naming each field: title 2–120 characters once trimmed, author ≤ 80, details ≤ 160, no hidden character, no phone, link, email or HTML (`TEXT_CONTAINS_*`, story 14-02); city one of `City`; an unknown field (story 11-09: a budget too). BOOK_NOT_FOUND: `bookSlug` names no book */
             400: {
                 headers: {
                     [name: string]: unknown;

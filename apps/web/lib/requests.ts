@@ -101,7 +101,9 @@ export function putOnSaleHref(request: {
   const author = request.book?.author ?? request.author;
   if (author) query.set("author", author);
   if (request.suggestedPriceXaf !== null) query.set("price", String(request.suggestedPriceXaf));
+  // A condition the reader accepts (review 11-09): « Neuf seulement » new, « Occasion » good, the most common used one; the shop changes it freely.
   if (request.acceptedCondition === "NEW_ONLY") query.set("condition", "NEW");
+  if (request.acceptedCondition === "USED") query.set("condition", "GOOD");
   return `${routes.sellerBookNew}?${query.toString()}`;
 }
 

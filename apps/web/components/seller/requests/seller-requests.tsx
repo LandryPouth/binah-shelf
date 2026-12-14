@@ -73,6 +73,8 @@ function RequestRow({ request, report }: { request: SellerRequest; report: typeo
   // Reported already (story 11-05 review): the list says so, the button stays « Signalée » after a reload.
   const [reported, setReported] = useState(request.reportedByMe);
   const [confirmingReport, setConfirmingReport] = useState(false);
+  // « Je l'ai » opens the studio on the server (a draft is made): said at once, and a second tap does nothing (review 11-09).
+  const [opening, setOpening] = useState(false);
 
   async function signal() {
     const outcome = await report(request.id);
@@ -89,6 +91,8 @@ function RequestRow({ request, report }: { request: SellerRequest; report: typeo
   const price = request.myAnswer?.priceXaf ?? request.myPriceXaf;
   // An answer of before 11-09 (a price, no copy) may still put its copy on sale for the request.
   const byCopy = request.myAnswer?.copyId != null;
+  // « Vous l'avez déjà eu en rayon » is the shelf history: not while the shop's own copy answers it now.
+  const hadIt = request.onMyShelves && !byCopy;
   const byline = [request.author, request.details].filter(Boolean).join(" · ");
   return (
     <li data-slot="seller-request" className="border-b border-line py-5 desktop:py-6">
@@ -100,15 +104,20 @@ function RequestRow({ request, report }: { request: SellerRequest; report: typeo
           })}
         </p>
         <div className="min-w-0">
-          <h2 className="m-0 font-serif text-[23px] leading-[1.1] font-normal text-ink desktop:text-[28px]">
-            {request.title}
-            {request.onMyShelves ? (
-              <>
-                <span data-slot="shelf-dot" aria-hidden="true" className="ml-2 inline-block size-[9px] translate-y-[-4px] rounded-full bg-ok" />
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 className="m-0 font-serif text-[23px] leading-[1.1] font-normal text-ink desktop:text-[28px]">{request.title}</h2>
+            {/* Beside the heading, never in its name (review 11-09). */}
+            {hadIt ? (
+              <span data-slot="shelf-dot" className="inline-block size-[9px] translate-y-[-4px] rounded-full bg-ok">
                 <span className="sr-only">{t("hadIt")}</span>
-              </>
+              </span>
             ) : null}
-          </h2>
+            {request.found ? (
+              <span data-slot="found" className="inline-flex h-6 items-center rounded-full bg-ok-soft px-2.5 text-[12px] font-semibold text-ok">
+                {t("found")}
+              </span>
+            ) : null}
+          </div>
           {byline ? <p className="mt-1 text-[14px] text-muted">{byline}</p> : null}
           <p className="mt-1 text-[13px] text-muted">
             {t("asked", { date: format.date(request.createdAt) })}
@@ -125,8 +134,16 @@ function RequestRow({ request, report }: { request: SellerRequest; report: typeo
             </p>
           ) : null}
           {!request.answeredByMe || !byCopy ? (
-            <Link href={putOnSaleHref(request)} className={buttonVariants({ variant: "ink", className: "h-11 px-5 text-[14px]" })}>
-              {request.answeredByMe ? t("putOnSale") : t("have")}
+            <Link
+              href={putOnSaleHref(request)}
+              aria-disabled={opening || undefined}
+              onClick={(event) => {
+                if (opening) event.preventDefault();
+                setOpening(true);
+              }}
+              className={buttonVariants({ variant: "ink", className: cn("h-11 px-5 text-[14px]", opening && "pointer-events-none opacity-70") })}
+            >
+              {opening ? t("opening") : request.answeredByMe ? t("putOnSale") : t("have")}
             </Link>
           ) : null}
           <Button

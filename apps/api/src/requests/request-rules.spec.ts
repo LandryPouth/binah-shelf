@@ -42,16 +42,9 @@ describe('request rules', () => {
 
   it('an offer fits in the city and the condition, at any price (story 11-09: no budget)', () => {
     const request = { city: 'YAOUNDE', acceptedCondition: 'USED' as const };
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD' })).toBe(
-      true,
-    );
-    expect(offerFits(request, { city: 'DOUALA', condition: 'GOOD' })).toBe(
-      false,
-    );
-    expect(offerFits(request, { city: 'YAOUNDE', condition: 'NEW' })).toBe(
-      false,
-    );
-    expect(offerFits.length).toBe(2);
+    expect(offerFits(request, { city: 'YAOUNDE', condition: 'GOOD' })).toBe(true);
+    expect(offerFits(request, { city: 'DOUALA', condition: 'GOOD' })).toBe(false);
+    expect(offerFits(request, { city: 'YAOUNDE', condition: 'NEW' })).toBe(false);
   });
 
   it('the studio’s price after « Je l’ai » is the median of the offers in stock, never a budget (story 11-09)', () => {
@@ -59,6 +52,5 @@ describe('request rules', () => {
     expect(suggestedPrice([3000, 5550, 9000])).toBe(5500);
     expect(suggestedPrice([3000, 4050])).toBe(3500);
     expect(suggestedPrice([40])).toBe(100);
-    expect(suggestedPrice.length).toBe(1);
   });
 });

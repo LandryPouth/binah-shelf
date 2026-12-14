@@ -1,4 +1,4 @@
-import type { MyRequest, PublicRequest, PublicRequests } from "@binah/openapi-client";
+import type { ListingCopy, MyRequest, PublicRequest, PublicRequests } from "@binah/openapi-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "./intl";
@@ -91,10 +91,12 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     expect(screen.getAllByRole("link", { name: /Voir l’offre/ })[0]).toHaveAttribute("href", expect.stringContaining("/books/l-aventure-ambigue"));
     expect(screen.getAllByText("Trouvé")).toHaveLength(2);
 
-    // « Mes demandes »: her own count, never a « moi aussi » button on it.
+    // « Mes demandes »: her own count, never a « moi aussi » button on it. It counts every reader, her
+    // and her 3 « moi aussi », the number the shops read as « Demandé 4 fois » (review 11-09).
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Mes demandes · 1" }));
     expect(await screen.findByRole("heading", { name: "Ville cruelle" })).toBeInTheDocument();
-    expect(screen.getByText("votre demande")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("lecteurs")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Moi aussi/ })).toBeNull();
   });
 
@@ -171,7 +173,7 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const found = FOUND.items[0]!;
     const own = POPULAR.items[1]!;
     renderWithIntl(
-      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [own.id], supported: [found], supportedIds: [] }} signInHref="/requests" now={NOW} />,
+      <RequestsBoard popular={POPULAR} mine={{ items: [], ownOpenIds: [own.id], supported: [{ ...found, answers: [] }], supportedIds: [] }} signInHref="/requests" now={NOW} />,
     );
     // Her open request, though not among the listed « Mes demandes »: « votre demande », no button.
     expect(screen.queryByRole("button", { name: /« Le Pauvre Christ de Bomba »/ })).toBeNull();
@@ -179,6 +181,34 @@ describe("« On cherche… » (story 11-04, board Demande)", () => {
     const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
     expect(within(supported).getByRole("heading", { name: "L'Aventure ambiguë" })).toBeInTheDocument();
     expect(within(supported).getByText(/^Trouvé chez Kiosque Mokolo/)).toBeInTheDocument();
+  });
+
+  it("a « moi aussi » sees the book the shops put on sale, as the reader does, without the « Trouvé chez » line it repeats (review 11-09)", async () => {
+    const found = FOUND.items[0]!;
+    const copy: ListingCopy = {
+      listingId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      book: { slug: "l-aventure-ambigue", title: "L’Aventure ambiguë", author: "Cheikh Hamidou Kane" } as ListingCopy["book"],
+      store: null,
+      condition: "GOOD",
+      photoUrl: null,
+      photoIsCover: false,
+      priceXaf: 3500,
+      inStock: true,
+      withdrawn: false,
+    };
+    renderWithIntl(
+      <RequestsBoard
+        popular={POPULAR}
+        mine={{ items: [], ownOpenIds: [], supported: [{ ...found, answers: [{ shopName: "Le Comptoir", priceXaf: 3500, answeredAt: NOW, condition: "GOOD", availability: null, byCopy: true, copy }] }], supportedIds: [] }}
+        signInHref="/requests"
+        now={NOW}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Mes demandes/ }));
+    const supported = await screen.findByRole("list", { name: "Les demandes que vous soutenez" });
+    expect(within(supported).getByText(/^Le Comptoir · Bon état · 3\s500\sF$/)).toBeInTheDocument();
+    expect(within(supported).getByRole("link", { name: "Voir le livre" })).toHaveAttribute("href", expect.stringContaining("/books/l-aventure-ambigue?listing="));
+    expect(within(supported).queryByText(/^Trouvé chez/)).toBeNull();
   });
 
   it("the full form sends what the reader typed; a book on sale is offered, or linked", async () => {

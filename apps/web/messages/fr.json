@@ -1933,6 +1933,12 @@
       "title": "Binah Shelf a retiré ce livre de la vente",
       "description": "Il ne peut plus être modifié. Pour en savoir plus ou le faire remettre en ligne, contactez-nous.",
       "action": "Revenir à mes livres"
+    },
+    "request": {
+      "for": "Pour la demande « {title} » · {count, plural, one {# lecteur} other {# lecteurs}}",
+      "unlink": "Ne plus lier",
+      "otherBook": "Ce livre n’est pas celui de la demande : l’exemplaire sera mis en vente seul, sans y répondre.",
+      "otherCondition": "Le lecteur accepte « {accepted} » : dans cet état, l’exemplaire sera mis en vente seul, sans répondre à la demande."
     }
   },
   "listingPhotos": {
@@ -2711,7 +2717,6 @@
     "ALIAS_NOT_FOUND": "Ce titre n’existe plus.",
     "ALIAS_SAME_AS_TITLE": "C’est déjà le titre du livre.",
     "ALIAS_SAME_LANGUAGE": "Ce titre doit être dans une autre langue que le livre.",
-    "ALREADY_ANSWERED": "Votre boutique a déjà répondu à cette demande.",
     "ALREADY_PUBLISHED": "Ce livre est déjà en ligne.",
     "APPLICATION_EXISTS": "Vous avez déjà demandé une boutique : un compte en a une seule.",
     "APPLICATION_INCOMPLETE": "La demande est incomplète : complétez la présentation de la boutique.",
@@ -2729,7 +2734,6 @@
     "CHECK_NOT_APPLICABLE": "Cette vérification ne concerne pas ce type de boutique.",
     "CODE_DEAD": "Ce code ne marche plus : demandez-en un nouveau.",
     "CODE_INVALID": "Ce code ne correspond pas. {attemptsLeft, plural, =0 {Plus d’essai : demandez un nouveau code.} one {Encore # essai.} other {Encore # essais.}}",
-    "CONDITION_NOT_ACCEPTED": "Le lecteur n’accepte pas cet état : choisissez l’état d’un exemplaire qu’il accepte.",
     "CONFIRM_TOKEN_INVALID": "Ce lien n’est plus valable. Demandez-en un nouveau.",
     "CONFLICT": "Cette action entre en conflit avec l’état actuel.",
     "COPIES_UNAVAILABLE": "Un livre de votre panier n’est plus disponible en cette quantité.",
@@ -3089,7 +3093,7 @@
       "city": "Ville",
       "submit": "Publier ma demande",
       "sending": "Publication…",
-      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville, l’état et le budget.",
+      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville et l’état.",
       "published": "Demande publiée. Les boutiques de {city} la voient.",
       "tooShort": "Écrivez au moins {min} caractères.",
       "tooLong": "{max} caractères au plus.",
@@ -3116,7 +3120,7 @@
       "onSaleSee": "voir",
       "onSaleShops": "{shops, plural, one {# boutique} other {# boutiques}} · dès {price}",
       "askAnyway": "Le demander quand même",
-      "linked": "Lié à « {title} » : la demande passe en « Trouvé » dès qu’une boutique de la ville l’a, dans votre état et votre budget.",
+      "linked": "Lié à « {title} » : la demande passe en « Trouvé » dès qu’une boutique de la ville l’a, dans l’état que vous acceptez.",
       "unlink": "Retirer le lien",
       "tooLongField": "{max} caractères au plus.",
       "cover": {
@@ -3174,7 +3178,7 @@
       "meToo": "moi aussi",
       "youToo": "vous aussi",
       "meTooLabel": "Moi aussi, je cherche « {title} » ({count})",
-      "yours": "votre demande",
+      "yours": "{count, plural, one {lecteur} other {lecteurs}}",
       "more": "Voir la suite",
       "loading": "Chargement des demandes…",
       "failed": "Les demandes n’ont pas pu être chargées.",
@@ -3260,7 +3264,9 @@
       "description": "L’équipe la lira dans son journal. La demande reste visible tant qu’elle ne la retire pas."
     },
     "reportDone": "Signalée",
-    "reported": "Merci : la demande est signalée à l’équipe."
+    "reported": "Merci : la demande est signalée à l’équipe.",
+    "found": "Trouvé",
+    "opening": "Ouverture…"
   },
   "devWhatsapp": {
     "label": "Développement",

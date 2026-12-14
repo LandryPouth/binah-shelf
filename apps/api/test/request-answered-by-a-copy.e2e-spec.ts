@@ -21,6 +21,7 @@ type MineAnswer = {
   shopName: string;
   priceXaf: number;
   condition: string | null;
+  byCopy: boolean;
   copy: {
     listingId: string;
     book: { slug: string };
@@ -124,6 +125,8 @@ describe('a request answered by a copy (story 11-09)', () => {
       .send({ revision: draft.revision, requestId: id })
       .expect(200);
     expect(saved.body.requestId).toBe(id);
+    // The studio names it (review 11-09): « Pour la demande « … » · 1 lecteur », nothing typed yet.
+    expect(saved.body.request).toEqual({ id, title: 'Le Monde s’effondre', acceptedCondition: 'ANY', readers: 1, mismatch: null });
 
     // A change of a published copy: the request is not taken, the publish answers nothing.
     const { published } = await world.answerByCopy(page, id);
@@ -244,6 +247,15 @@ describe('a request answered by a copy (story 11-09)', () => {
       ['Kiosque Mokolo', 'VERY_GOOD', 4800, kiosqueCopy.id, book.slug],
       ['Page 237', 'GOOD', 5500, copy.id, book.slug],
     ]);
+    expect(mine?.answers.every((a) => a.byCopy)).toBe(true);
+    // A « moi aussi » sees the same copies under « Demandes que vous soutenez » (review 11-09).
+    const supported = (await http().get('/v1/requests/mine').set('Cookie', paul.cookie).expect(200)).body.supported as Array<{ id: string; answers: MineAnswer[] }>;
+    expect(
+      supported
+        .find((r) => r.id === id)
+        ?.answers.map((a) => a.copy?.listingId)
+        .sort(),
+    ).toEqual([copy.id, kiosqueCopy.id].sort());
   });
 
   it('criterion 5: a copy withdrawn or sold out reads « Plus disponible », and the request stays found', async () => {
@@ -263,16 +275,21 @@ describe('a request answered by a copy (story 11-09)', () => {
       .expect(200);
     const after = await answersOf(aicha.cookie, id);
     expect(after?.status).toBe('FOUND');
+    // « Trouvé chez Page 237 · 5 500 F » follows the copy (review 11-09): withdrawn, nobody reads it on sale, here or on « Trouvés ».
+    expect((after as { found?: unknown } | undefined)?.found).toBeNull();
+    const foundTab = (await http().get('/v1/requests?tab=found&city=YAOUNDE').expect(200)).body.items as Array<{ id: string; found: unknown }>;
+    expect(foundTab.find((r) => r.id === id)?.found ?? null).toBeNull();
     expect(after?.answers[0]).toMatchObject({
       shopName: 'Page 237',
       copy: { listingId: copy.id, inStock: false, withdrawn: true },
     });
-    // Deleted outright, the answer stays, without its copy (« Prix proposé »).
+    // Deleted outright, the answer stays, without its copy, and still a copy's (« Plus disponible », never « Prix proposé »).
     await prisma.listingPhoto.deleteMany({ where: { listingId: copy.id } });
     await prisma.listing.delete({ where: { id: copy.id } });
     expect((await answersOf(aicha.cookie, id))?.answers[0]).toMatchObject({
       shopName: 'Page 237',
       priceXaf: 5500,
+      byCopy: true,
       copy: null,
     });
   });
@@ -306,5 +323,67 @@ describe('a request answered by a copy (story 11-09)', () => {
     ]);
     const readers = items.map((item) => item.readers);
     expect(readers).toEqual([...readers].sort((a, b) => b - a));
+  });
+
+  it('review 11-09 P1: a copy of another book than the request names is published alone: no answer, no « found », nobody told', async () => {
+    const aicha = await world.reader('other-book');
+    const page = await world.sellerShop('other-book', 'Page 237', 'YAOUNDE');
+    const asked = await world.work('L’Aventure ambiguë');
+    const id = await ask(aicha.cookie, { title: 'L’Aventure ambiguë', bookSlug: asked.slug });
+    const other = await world.work('Les Bouts de bois de Dieu');
+
+    // The studio says it before « Publier »: the title typed is another book's.
+    const { draftId } = await world.readyDraft(page, id, { book: other });
+    const draft = (await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null; title: string } };
+    expect(draft.request).toMatchObject({ title: 'L’Aventure ambiguë', mismatch: 'BOOK' });
+
+    const published = await world.publish(page, draftId);
+    expect(published.status).toBe(200);
+    const copy = published.body as { id: string };
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: copy.id }, select: { status: true, bookId: true } })).toEqual({ status: 'PUBLISHED', bookId: other.id });
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true, bookId: true } })).toEqual({ status: 'OPEN', bookId: asked.id });
+    expect(await prisma.notification.count({ where: { refId: id } })).toBe(0);
+
+    // The same book answers it.
+    await world.answerByCopy(page, id, { book: asked });
+    expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id }, select: { status: true } })).toEqual({ status: 'FOUND' });
+  });
+
+  it('review 11-09 P2: a found request reads « found » to the shops and is no new demand in the navigation', async () => {
+    const aicha = await world.reader('fresh');
+    const page = await world.sellerShop('fresh-page', 'Page 237', 'YAOUNDE');
+    const kiosque = await world.sellerShop('fresh-kiosque', 'Kiosque Mokolo', 'YAOUNDE');
+    const count = async () => (await http().get('/v1/seller/requests/count').set('Cookie', kiosque.owner.cookie).expect(200)).body.fresh as number;
+    const before = await count();
+    const id = await ask(aicha.cookie, { title: 'Ville cruelle' });
+    expect(await count()).toBe(before + 1);
+    await world.answerByCopy(page, id);
+    expect(await count()).toBe(before);
+    const rows = (await http().get('/v1/seller/requests?tab=popular').set('Cookie', kiosque.owner.cookie).expect(200)).body.items as Array<{ id: string; found: boolean }>;
+    expect(rows.find((r) => r.id === id)).toMatchObject({ found: true });
+  });
+
+  it('review 11-09 P2: a condition the reader refuses publishes the copy alone, said beforehand; « Ne plus lier » drops the request', async () => {
+    const aicha = await world.reader('cond');
+    const page = await world.sellerShop('cond-page', 'Page 237', 'YAOUNDE');
+    const id = await ask(aicha.cookie, { title: 'Une si longue lettre', acceptedCondition: 'NEW_ONLY' });
+
+    const { draftId } = await world.readyDraft(page, id, { condition: 'GOOD' });
+    const draft = (await http().get(`/v1/seller/drafts/${draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { revision: number; request: { mismatch: string | null } };
+    expect(draft.request.mismatch).toBe('CONDITION');
+    const published = await world.publish(page, draftId);
+    expect(published.status).toBe(200);
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('OPEN');
+
+    // « Ne plus lier »: the draft no longer names it, and its publish answers nothing even in a condition it accepts.
+    const second = await world.readyDraft(page, id, { condition: 'NEW' });
+    const kept = (await http().get(`/v1/seller/drafts/${second.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { revision: number; request: { mismatch: string | null } };
+    expect(kept.request.mismatch).toBeNull();
+    const unlinked = await http().patch(`/v1/seller/drafts/${second.draftId}`).set('Cookie', page.owner.cookie).send({ revision: kept.revision, requestId: null }).expect(200);
+    expect(unlinked.body).toMatchObject({ requestId: null, request: null });
+    expect((await world.publish(page, second.draftId)).status).toBe(200);
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
   });
 });

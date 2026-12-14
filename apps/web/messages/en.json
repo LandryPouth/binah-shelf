@@ -2001,6 +2001,12 @@
       "title": "Binah Shelf took this book off sale",
       "description": "It can no longer be changed. To find out more or to have it put back on sale, contact us.",
       "action": "Back to my books"
+    },
+    "request": {
+      "for": "For the request “{title}” · {count, plural, one {# reader} other {# readers}}",
+      "unlink": "Unlink",
+      "otherBook": "This book is not the one the request asks for: the copy will be put on sale alone, without answering it.",
+      "otherCondition": "The reader accepts “{accepted}”: in this condition, the copy will be put on sale alone, without answering the request."
     }
   },
   "sellerSettings": {
@@ -2794,7 +2800,6 @@
     "ALIAS_NOT_FOUND": "This title no longer exists.",
     "ALIAS_SAME_AS_TITLE": "This is already the book’s title.",
     "ALIAS_SAME_LANGUAGE": "This title must be in another language than the book.",
-    "ALREADY_ANSWERED": "Your shop has already answered this request.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
     "APPLICATION_INCOMPLETE": "The request is incomplete: fill in the shop’s presentation.",
@@ -2812,7 +2817,6 @@
     "CHECK_NOT_APPLICABLE": "This check does not apply to this kind of shop.",
     "CODE_DEAD": "This code no longer works: ask for a new one.",
     "CODE_INVALID": "This code does not match. {attemptsLeft, plural, =0 {No tries left: ask for a new code.} one {# try left.} other {# tries left.}}",
-    "CONDITION_NOT_ACCEPTED": "The reader does not accept this condition: pick the condition of a copy they accept.",
     "CONFIRM_TOKEN_INVALID": "This link is no longer valid. Ask for a new one.",
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
@@ -3089,7 +3093,7 @@
       "city": "City",
       "submit": "Post my request",
       "sending": "Posting…",
-      "privacy": "Your name is not shown. Booksellers only see the title, the city, the condition and the budget.",
+      "privacy": "Your name is not shown. Booksellers only see the title, the city and the condition.",
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
@@ -3116,7 +3120,7 @@
       "onSaleSee": "see",
       "onSaleShops": "{shops, plural, one {# shop} other {# shops}} · from {price}",
       "askAnyway": "Ask for it anyway",
-      "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in your condition and budget.",
+      "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in a condition you accept.",
       "unlink": "Remove the link",
       "tooLongField": "{max} characters at most.",
       "cover": {
@@ -3174,7 +3178,7 @@
       "meToo": "me too",
       "youToo": "you too",
       "meTooLabel": "Me too, I’m looking for “{title}” ({count})",
-      "yours": "your request",
+      "yours": "{count, plural, one {reader} other {readers}}",
       "more": "See more",
       "loading": "Loading the requests…",
       "failed": "The requests could not be loaded.",
@@ -3260,7 +3264,9 @@
       "description": "The team reads it in its journal. The request stays visible unless the team removes it."
     },
     "reportDone": "Reported",
-    "reported": "Thank you: the request is reported to the team."
+    "reported": "Thank you: the request is reported to the team.",
+    "found": "Found",
+    "opening": "Opening…"
   },
   "devWhatsapp": {
     "label": "Development",

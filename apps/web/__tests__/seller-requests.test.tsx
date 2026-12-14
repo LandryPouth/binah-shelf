@@ -34,6 +34,7 @@ const EMPTY_DRAFT: ListingDraft = {
   listingId: null,
   listingStatus: null,
   requestId: null,
+  request: null,
   revision: 1,
   book: {},
   fromEditionId: null,
@@ -60,6 +61,7 @@ const WANTED: SellerRequest = {
   readers: 3,
   acceptedCondition: "USED",
   school: true,
+  found: false,
   onMyShelves: true,
   suggestedPriceXaf: 4500,
   book: null,
@@ -93,8 +95,41 @@ describe("seller requests (story 11-05)", () => {
     const link = screen.getByRole("link", { name: "Je l’ai" });
     const href = new URL(link.getAttribute("href")!, "http://x");
     expect(href.pathname).toMatch(/\/seller\/books\/new$/);
-    // « Occasion » accepted: no condition forced; the price the shop starts from is the suggested one.
-    expect(Object.fromEntries(href.searchParams)).toEqual({ request: WANTED.id, title: "Ville cruelle", author: "Eza Boto", price: "4500" });
+    // « Occasion » accepted: « Bon état », a condition the reader accepts (review 11-09); the price the shop starts from is the suggested one.
+    expect(Object.fromEntries(href.searchParams)).toEqual({ request: WANTED.id, title: "Ville cruelle", author: "Eza Boto", price: "4500", condition: "GOOD" });
+    // The heading is the title alone: the green dot is beside it, never in its name (review 11-09).
+    expect(screen.getByRole("heading", { name: "Ville cruelle" })).toBeInTheDocument();
+    expect(screen.queryByText("Trouvé")).toBeNull();
+    // A tap says the studio is opening; a second tap does nothing (review 11-09).
+    fireEvent.click(link);
+    expect(link).toHaveTextContent("Ouverture…");
+    expect(link).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("a request another shop's copy found reads « Trouvé »; the shop's own copy on sale hides « déjà eu en rayon » and shows its price now (review 11-09)", () => {
+    renderWithIntl(
+      <SellerRequests
+        items={[
+          { ...WANTED, found: true },
+          {
+            ...WANTED,
+            id: "8f1d2c3b-0000-4000-8000-000000000012",
+            title: "Le Pauvre Christ de Bomba",
+            found: true,
+            answeredByMe: true,
+            myPriceXaf: 5000,
+            myAnswer: { priceXaf: 4200, condition: "GOOD", availability: null, answeredAt: WANTED.createdAt, copyId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+          },
+        ]}
+        report={vi.fn()}
+      />,
+    );
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(within(first!).getByText("Trouvé")).toBeInTheDocument();
+    expect(within(first!).getByText("Vous l’avez déjà eu en rayon")).toBeInTheDocument();
+    expect(within(second!).queryByText("Vous l’avez déjà eu en rayon")).toBeNull();
+    expect(within(second!).getByText(/^Vous avez répondu · 4\s200\sF$/)).toBeInTheDocument();
+    expect(within(second!).queryByRole("link", { name: /Je l’ai|Mettre en vente/ })).toBeNull();
   });
 
   it("« Je l'ai » carries the linked book, « Neuf » for a new-only request, and no price when none is known", () => {
@@ -241,9 +276,11 @@ describe("seller requests (story 11-05)", () => {
       createdAt: WANTED.createdAt,
       expiresAt: "2027-02-11T09:00:00.000Z",
       answers: [
-        { shopName: "Page 237", priceXaf: 4500, answeredAt: WANTED.createdAt, condition: "GOOD", availability: null, copy: copy() },
-        { shopName: "Librairie du Lac", priceXaf: 4000, answeredAt: "2026-12-13T09:30:00.000Z", condition: "VERY_GOOD", availability: null, copy: copy({ listingId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", inStock: false }) },
-        { shopName: "Terre des livres", priceXaf: 3800, answeredAt: "2026-12-13T09:40:00.000Z", condition: null, availability: null, copy: null },
+        { shopName: "Page 237", priceXaf: 4500, answeredAt: WANTED.createdAt, condition: "GOOD", availability: null, byCopy: true, copy: copy() },
+        { shopName: "Librairie du Lac", priceXaf: 4000, answeredAt: "2026-12-13T09:30:00.000Z", condition: "VERY_GOOD", availability: null, byCopy: true, copy: copy({ listingId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", inStock: false }) },
+        { shopName: "Terre des livres", priceXaf: 3800, answeredAt: "2026-12-13T09:40:00.000Z", condition: null, availability: null, byCopy: false, copy: null },
+        // A copy deleted since (review 11-09 P3): never « Prix proposé », it is gone.
+        { shopName: "Kiosque Ngoa", priceXaf: 3000, answeredAt: "2026-12-13T09:50:00.000Z", condition: "GOOD", availability: null, byCopy: true, copy: null },
       ],
     };
     renderWithIntl(<MyRequests items={[request]} signInHref="/requests" now={new Date("2026-12-13T12:00:00.000Z")} />);
@@ -258,6 +295,7 @@ describe("seller requests (story 11-05)", () => {
     expect(within(shops[1]!).queryByRole("link")).toBeNull();
     // An answer of before 11-09: its price stays readable.
     expect(shops[2]).toHaveTextContent(/^Terre des livres · Prix proposé · 3\s800\sF$/);
+    expect(shops[3]).toHaveTextContent("Plus disponible chez Kiosque Ngoa");
     expect(screen.queryByText(/budget/i)).toBeNull();
   });
 

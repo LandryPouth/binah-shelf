@@ -88,6 +88,7 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
       readers: 1,
       acceptedCondition: 'ANY',
       school: false,
+      found: false,
       onMyShelves: false,
       suggestedPriceXaf: null,
       book: null,
@@ -125,7 +126,8 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
     const page = await world.sellerShop('page-a', 'Page 237', 'YAOUNDE');
     const feuillets = await world.sellerShop('feuillets-a', 'Feuillets', 'DOUALA');
 
-    const copy = (await byCopy(page, body.id, 5500)).body as { id: string };
+    const first = await world.answerByCopy(page, body.id, { priceXaf: 5500 });
+    const copy = first.published.body as { id: string };
     expect(
       await prisma.requestAnswer.findMany({
         where: { requestId: body.id },
@@ -158,8 +160,8 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
       ],
     });
 
-    // A second copy of the same shop: still one answer, now naming the last copy.
-    const again = (await byCopy(page, body.id, 5000)).body as { id: string };
+    // A second copy of the same shop, of the book found: still one answer, now naming the last copy.
+    const again = (await world.answerByCopy(page, body.id, { priceXaf: 5000, book: first.book })).published.body as { id: string };
     expect(
       await prisma.requestAnswer.findMany({
         where: { requestId: body.id },
@@ -201,11 +203,12 @@ describe('/v1/requests and /v1/seller/requests (stories 11-01, 11-09): ask, answ
     const { body } = await post(aicha.cookie, { title: 'Une vie de boy', city: 'YAOUNDE' }).expect(201);
     const page = await world.sellerShop('page-r', 'Page 237 r', 'YAOUNDE');
     const other = await world.sellerShop('other-r', 'Autre r', 'YAOUNDE');
-    // The drafts are ready one after the other; the three « Publier » land at once.
+    // The drafts are ready one after the other, all of one book; the three « Publier » land at once.
+    const book = await world.work('Une vie de boy');
     const drafts = [
-      await world.readyDraft(page, body.id, { priceXaf: 4000 }),
-      await world.readyDraft(page, body.id, { priceXaf: 4100 }),
-      await world.readyDraft(other, body.id, { priceXaf: 3900 }),
+      await world.readyDraft(page, body.id, { priceXaf: 4000, book }),
+      await world.readyDraft(page, body.id, { priceXaf: 4100, book }),
+      await world.readyDraft(other, body.id, { priceXaf: 3900, book }),
     ];
     const results = await Promise.all([
       world.publish(page, drafts[0]!.draftId),

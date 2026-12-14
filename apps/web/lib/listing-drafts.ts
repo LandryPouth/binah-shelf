@@ -41,6 +41,8 @@ export type StudioPatch = {
   tableOfContents?: string | null;
   useEditionCover?: boolean;
   isbnLookup?: KeptLookup | null;
+  /** « Ne plus lier » (story 11-09 review): the draft no longer answers the request it was opened for. */
+  requestId?: null;
 };
 
 /** The studio's values from a draft. A number the API keeps is shown as typed digits; one typed in letters, as typed. */
@@ -158,6 +160,7 @@ export function saveBodyOf(patch: StudioPatch, bookLanguage: string | null): Rec
   }
   if (patch.fromEditionId !== undefined) body.fromEditionId = patch.fromEditionId;
   if (patch.isbnLookup !== undefined) body.isbnLookup = patch.isbnLookup;
+  if (patch.requestId !== undefined) body.requestId = patch.requestId;
   if (patch.copy) {
     const copy: Record<string, unknown> = {};
     const sent = patch.copy;

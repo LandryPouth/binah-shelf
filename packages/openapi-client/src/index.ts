@@ -152,6 +152,8 @@ export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
 /** The studio's draft (story 15-06): a copy being written, new or changed, saved as typed. */
 export type ListingDraft = components['schemas']['DraftDto'];
+/** The request a studio draft answers (story 11-09 review). */
+export type DraftRequest = components['schemas']['DraftRequestDto'];
 export type DraftSummary = components['schemas']['DraftSummaryDto'];
 export type DraftMissingCode = components['schemas']['DraftMissingCode'];
 export type DraftFieldError = components['schemas']['DraftFieldErrorDto'];
@@ -171,6 +173,8 @@ export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
+/** A request the reader supports, with the copies shops put on sale for it (story 11-09 review). */
+export type SupportedRequest = components['schemas']['SupportedRequestDto'];
 export type SellerRequest = components['schemas']['SellerRequestDto'];
 export type SellerRequests = components['schemas']['SellerRequestsDto'];
 export type SellerRequestCounts = components['schemas']['SellerRequestCountsDto'];

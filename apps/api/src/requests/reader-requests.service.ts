@@ -1,17 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
-import {
-  bookIdOfSlug,
-  CatalogCopiesService,
-  type ListingCopyDto,
-} from '../catalog/public/index.js';
+import { bookIdOfSlug, CatalogCopiesService, type InStockOffer, inStockOffersOf, type ListingCopyDto } from '../catalog/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { RequestPhotos } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
-import { expiryOf, foundShownSince, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
-import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab } from './requests.dto.js';
+import { expiryOf, foundShownSince, offerFits, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
+import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab, SupportedRequestDto } from './requests.dto.js';
+import { foundFacts } from './request-sweeps.service.js';
 
 /** The most requests « Mes demandes » lists (newest first). */
 const MINE_MAX = 100;
@@ -35,26 +32,28 @@ const PUBLIC_SELECT = {
   foundPriceXaf: true,
   foundShopName: true,
   foundCondition: true,
-  book: { select: { slug: true } },
+  book: { select: { id: true, slug: true } },
   photoUrl: true,
 } satisfies Prisma.BookRequestSelect;
+
+/** The shops' answers a reader reads (theirs, or one they said « moi aussi » to): only approved shops speak to readers (decision of 01/12/2026); oldest first. */
+const ANSWERS_SELECT = {
+  where: { store: { status: 'APPROVED' } },
+  orderBy: { createdAt: 'asc' },
+  select: {
+    priceXaf: true,
+    condition: true,
+    availability: true,
+    copyId: true,
+    createdAt: true,
+    store: { select: { name: true } },
+  },
+} satisfies Prisma.BookRequest$answersArgs;
 
 const MINE_SELECT = {
   ...PUBLIC_SELECT,
   expiresAt: true,
-  // Only approved shops speak to readers (decision of 01/12/2026); oldest answer first.
-  answers: {
-    where: { store: { status: 'APPROVED' } },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      priceXaf: true,
-      condition: true,
-      availability: true,
-      copyId: true,
-      createdAt: true,
-      store: { select: { name: true } },
-    },
-  },
+  answers: ANSWERS_SELECT,
 } satisfies Prisma.BookRequestSelect;
 
 type PublicRow = Prisma.BookRequestGetPayload<{ select: typeof PUBLIC_SELECT }>;
@@ -112,7 +111,7 @@ export class ReaderRequestsService {
         select: MINE_SELECT,
       });
     });
-    return mineView(row, new Map());
+    return mineView(row, new Map(), new Map());
   }
 
   /**
@@ -122,7 +121,7 @@ export class ReaderRequestsService {
    * (« vous aussi »). A support stays once its request is found or closed: it can no longer be
    * withdrawn (`unsupport` answers 404), as the count is then the request's history.
    */
-  async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; ownOpenIds: string[]; supported: PublicRequestDto[]; supportedIds: string[] }> {
+  async mine(userId: string, now = new Date()): Promise<{ items: MyRequestDto[]; ownOpenIds: string[]; supported: SupportedRequestDto[]; supportedIds: string[] }> {
     const [rows, open, supports] = await Promise.all([
       this.prisma.bookRequest.findMany({ where: { userId, hiddenAt: null }, orderBy: { createdAt: 'desc' }, take: MINE_MAX, select: MINE_SELECT }),
       this.prisma.bookRequest.findMany({ where: { userId, ...live(now) }, take: OPEN_MAX, select: { id: true } }),
@@ -130,28 +129,20 @@ export class ReaderRequestsService {
         where: { userId, request: { hiddenAt: null } },
         orderBy: { createdAt: 'desc' },
         take: SUPPORTED_MAX,
-        select: { request: { select: { ...PUBLIC_SELECT, expiresAt: true } } },
+        select: { request: { select: MINE_SELECT } },
       }),
     ]);
     const isLive = (request: { status: string; expiresAt: Date }) =>
       request.status === 'OPEN' && request.expiresAt > now;
     // Story 11-09: the copies the shops answered with, as they are now (sold out, withdrawn), read through the catalog.
-    const copyIds = [
-      ...new Set(
-        rows.flatMap((row) =>
-          row.answers.flatMap((answer) =>
-            answer.copyId ? [answer.copyId] : [],
-          ),
-        ),
-      ),
-    ];
-    const copies = new Map(
-      (await this.copies.copies(copyIds)).map((copy) => [copy.listingId, copy]),
-    );
+    // Read for the requests the reader supports too (review 11-09): a « moi aussi » sees the book the shops put on sale.
+    const all = [...rows, ...supports.map((support) => support.request)];
+    const copyIds = [...new Set(all.flatMap((row) => row.answers.flatMap((answer) => (answer.copyId ? [answer.copyId] : []))))];
+    const [copies, offers] = await Promise.all([this.copies.copies(copyIds).then((list) => new Map(list.map((copy) => [copy.listingId, copy]))), this.liveOffers(all)]);
     return {
-      items: rows.map((row) => mineView(row, copies)),
+      items: rows.map((row) => mineView(row, copies, offers)),
       ownOpenIds: open.map((request) => request.id),
-      supported: supports.map((support) => publicView(support.request)),
+      supported: supports.map((support) => supportedView(support.request, copies, offers)),
       supportedIds: supports.filter((support) => isLive(support.request)).map((support) => support.request.id),
     };
   }
@@ -183,7 +174,17 @@ export class ReaderRequestsService {
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     const nextCursor = rows.length > limit && last ? encodeRequestCursor({ rank: ranked ? last.supportCount : 0, at: (tab === 'found' ? last.foundAt : last.createdAt) ?? last.createdAt, id: last.id }) : null;
-    return { items: page.map(publicView), nextCursor, counts: { found } };
+    const offers = await this.liveOffers(page);
+    return { items: page.map((row) => publicView(row, offers)), nextCursor, counts: { found } };
+  }
+
+  /**
+   * The offers in stock now of the books of the found requests among `rows` (story 11-09 review):
+   * « Trouvé chez … » follows them, so a copy withdrawn or sold out is never announced as on sale.
+   */
+  private async liveOffers(rows: PublicRow[]): Promise<Map<string, InStockOffer[]>> {
+    const bookIds = [...new Set(rows.flatMap((row) => (row.status === 'FOUND' && row.book ? [row.book.id] : [])))];
+    return new Map(await Promise.all(bookIds.map(async (bookId) => [bookId, await inStockOffersOf(this.prisma, bookId)] as const)));
   }
 
   /**
@@ -235,7 +236,21 @@ export class ReaderRequestsService {
   }
 }
 
-function publicView(row: PublicRow): PublicRequestDto {
+/**
+ * « Trouvé chez … » of a found request: the offers of its book that still fit (its city, a condition
+ * it accepts), read now (story 11-09 review); none left, no line (the request stays found). A request
+ * with no book keeps what was recorded when it was found.
+ */
+function foundView(row: PublicRow, offers: Map<string, InStockOffer[]>): PublicRequestDto['found'] {
+  if (row.status !== 'FOUND' || row.foundShops === null || row.foundPriceXaf === null) return null;
+  if (!row.book) return { shops: row.foundShops, priceXaf: row.foundPriceXaf, shopName: row.foundShopName, condition: row.foundCondition, bookSlug: null };
+  const fitting = (offers.get(row.book.id) ?? []).filter((offer) => offerFits(row, offer));
+  if (fitting.length === 0) return null;
+  const facts = foundFacts(fitting);
+  return { shops: facts.foundShops, priceXaf: facts.foundPriceXaf, shopName: facts.foundShopName, condition: facts.foundCondition, bookSlug: row.book.slug };
+}
+
+function publicView(row: PublicRow, offers: Map<string, InStockOffer[]>): PublicRequestDto {
   return {
     id: row.id,
     title: row.title,
@@ -247,30 +262,33 @@ function publicView(row: PublicRow): PublicRequestDto {
     acceptedCondition: row.acceptedCondition,
     school: row.school,
     supportCount: row.supportCount,
-    found:
-      row.status === 'FOUND' && row.foundShops !== null && row.foundPriceXaf !== null
-        ? { shops: row.foundShops, priceXaf: row.foundPriceXaf, shopName: row.foundShopName, condition: row.foundCondition, bookSlug: row.book?.slug ?? null }
-        : null,
+    found: foundView(row, offers),
     photoUrl: row.photoUrl,
   };
 }
 
-function mineView(
-  row: MineRow,
-  copies: Map<string, ListingCopyDto>,
-): MyRequestDto {
-  return Object.assign(publicView(row), {
-    expiresAt: row.expiresAt.toISOString(),
-    // Story 11-09: the copy each shop put on sale, as it is now; an answer of before reads « Prix proposé ».
-    answers: row.answers.map((answer) => ({
-      shopName: answer.store.name,
-      priceXaf: answer.priceXaf,
-      answeredAt: answer.createdAt.toISOString(),
-      condition: answer.condition,
-      availability: answer.availability,
-      copy: answer.copyId
-        ? (copies.get(answer.copyId.toLowerCase()) ?? null)
-        : null,
-    })),
-  });
+type AnswerRow = MineRow['answers'][number];
+
+/** A shop's answer as the reader reads it (story 11-09): the copy as it is now; an answer of before reads « Prix proposé ». */
+function answerView(answer: AnswerRow, copies: Map<string, ListingCopyDto>) {
+  return {
+    shopName: answer.store.name,
+    priceXaf: answer.priceXaf,
+    answeredAt: answer.createdAt.toISOString(),
+    condition: answer.condition,
+    availability: answer.availability,
+    // An answer by a copy has its condition and no availability (CHECK availability_needs_condition), even once the copy is deleted.
+    byCopy: answer.condition !== null && answer.availability === null,
+    copy: answer.copyId ? (copies.get(answer.copyId.toLowerCase()) ?? null) : null,
+  };
+}
+
+function mineView(row: MineRow, copies: Map<string, ListingCopyDto>, offers: Map<string, InStockOffer[]>): MyRequestDto {
+  return Object.assign(publicView(row, offers), { expiresAt: row.expiresAt.toISOString(), answers: row.answers.map((answer) => answerView(answer, copies)) });
+}
+
+/** A request the reader said « moi aussi » to (review 11-09): what anyone sees, and the copies shops put on sale for it (never an answer of before, a price for its reader). */
+function supportedView(row: MineRow, copies: Map<string, ListingCopyDto>, offers: Map<string, InStockOffer[]>): SupportedRequestDto {
+  const answers = row.answers.map((answer) => answerView(answer, copies)).filter((answer) => answer.byCopy);
+  return Object.assign(publicView(row, offers), { answers });
 }

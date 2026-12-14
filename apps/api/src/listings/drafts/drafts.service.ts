@@ -9,15 +9,8 @@ import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { SessionUser } from '../../identity/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  ownApprovedShop,
-  ownShop,
-  ownUnsuspendedShop,
-} from '../../shops/public/index.js';
-import {
-  type AfterCommit,
-  CopyPublishedHooks,
-} from '../copy-published-hooks.js';
+import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
+import { type AfterCommit, CopyPublishedHooks, type DraftForRequest } from '../copy-published-hooks.js';
 import { editionCoverFound } from '../covers/edition-covers.service.js';
 import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice, TABLE_OF_CONTENTS } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
@@ -261,12 +254,9 @@ export class DraftsService {
         data: {
           book: merged(content.book, dto.book && { ...dto.book }),
           copy: merged(content.copy, dto.copy && { ...dto.copy }),
-          ...(dto.fromEditionId !== undefined && {
-            fromEditionId: dto.fromEditionId,
-          }),
+          ...(dto.fromEditionId !== undefined && { fromEditionId: dto.fromEditionId }),
           // A change of a copy answers no request (story 11-09): only a new copy's draft keeps one.
-          ...(dto.requestId !== undefined &&
-            row.listingId === null && { requestId: dto.requestId }),
+          ...(dto.requestId !== undefined && row.listingId === null && { requestId: dto.requestId }),
           photoUploadIds,
           mainUploadId,
           tableOfContentsUploadId: toc,
@@ -319,24 +309,12 @@ export class DraftsService {
         const held = [...content.photoUploadIds, ...(content.tableOfContentsUploadId ? [content.tableOfContentsUploadId] : [])];
         let published: string;
         if (row.listingId === null) {
-          const dto = checked(
-            CreateListingDto,
-            createBodyOf({ ...content, fromEditionId: hint }),
-          );
-          const copy = await this.listings.createCopy(
-            tx,
-            user,
-            dto,
-            acceptLanguage,
-            held,
-          );
+          const dto = checked(CreateListingDto, createBodyOf({ ...content, fromEditionId: hint }));
+          const copy = await this.listings.createCopy(tx, user, dto, acceptLanguage, held);
           published = copy.id;
           // Story 11-09: a draft opened by « Je l'ai » answers its request with this copy, in the same transaction.
           if (row.requestId) {
-            const { bookId } = await tx.listing.findUniqueOrThrow({
-              where: { id: copy.id },
-              select: { bookId: true },
-            });
+            const { bookId } = await tx.listing.findUniqueOrThrow({ where: { id: copy.id }, select: { bookId: true } });
             after = await this.published.run(tx, {
               requestId: row.requestId,
               listingId: copy.id,
@@ -511,6 +489,7 @@ export class DraftsService {
       book: content.book,
       fromEditionId: content.fromEditionId,
       requestId: row.requestId,
+      request: await this.requestOf(tx, row, content),
       copy: content.copy,
       photos: content.photoUploadIds.filter((uploadId) => urls.has(uploadId)).map((uploadId) => ({ id: uploadId, url: urls.get(uploadId)! })),
       mainUploadId: content.mainUploadId,
@@ -523,6 +502,15 @@ export class DraftsService {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /** The request a new copy's draft answers, as the studio shows it (story 11-09 review); null once its shop may no longer answer it. */
+  private async requestOf(tx: Tx, row: DraftRow, content: DraftContent): Promise<DraftDto['request']> {
+    if (!row.requestId || row.listingId !== null) return null;
+    const title = typeof content.book.title === 'string' && content.book.title.trim() ? content.book.title : null;
+    const condition = (content.copy.condition as DraftForRequest['condition'] | undefined) ?? null;
+    const request = await this.published.describe(tx, row.requestId, row.storeId, { title, condition });
+    return request && { id: request.id, title: request.title, acceptedCondition: request.acceptedCondition, readers: request.readers, mismatch: request.mismatch };
   }
 
   private async destroy(publicIds: string[]): Promise<void> {

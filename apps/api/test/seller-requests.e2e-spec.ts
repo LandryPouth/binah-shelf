@@ -185,7 +185,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     await tab(page.owner.cookie, 'everything').expect(400);
   });
 
-  it('condition must be accepted: a copy the request refuses is not published (11-09)', async () => {
+  it('condition must be accepted: a copy the request refuses answers nothing, and is published alone (review 11-09)', async () => {
     const reader = await world.reader('condition');
     const page = await world.sellerShop('page-cond', 'Page 237', 'YAOUNDE');
     const newOnly = await ask(reader.cookie, {
@@ -197,25 +197,19 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
       acceptedCondition: 'USED',
     });
 
-    expect(
-      (await byCopy(page, newOnly, { condition: 'GOOD', status: 422 })).body
-        .error.code,
-    ).toBe('CONDITION_NOT_ACCEPTED');
-    expect(
-      (await byCopy(page, used, { condition: 'NEW', status: 422 })).body.error
-        .code,
-    ).toBe('CONDITION_NOT_ACCEPTED');
+    const refusedNew = (await byCopy(page, newOnly, { condition: 'GOOD' })).body as { id: string };
+    const refusedUsed = (await byCopy(page, used, { condition: 'NEW' })).body as { id: string };
     expect(
       await prisma.requestAnswer.count({
         where: { requestId: { in: [newOnly, used] } },
       }),
     ).toBe(0);
-    // The publish rolled back whole: no copy, the drafts kept to fix the condition.
+    // Both copies on sale, the requests still open, no draft left to fix.
     expect(
-      await prisma.listing.count({ where: { storeId: page.shop.id } }),
-    ).toBe(0);
+      await prisma.listing.count({ where: { id: { in: [refusedNew.id, refusedUsed.id] }, status: 'PUBLISHED' } }),
+    ).toBe(2);
     expect(
-      await prisma.listingDraft.count({ where: { storeId: page.shop.id } }),
+      await prisma.bookRequest.count({ where: { id: { in: [newOnly, used] }, status: 'OPEN' } }),
     ).toBe(2);
 
     const created = (
@@ -237,6 +231,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
         condition: 'NEW',
         priceXaf: 5500,
         availability: null,
+        byCopy: true,
         answeredAt: expect.any(String),
         copy: expect.objectContaining({
           listingId: created.id,
@@ -252,6 +247,7 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
         condition: 'VERY_GOOD',
         priceXaf: 3000,
         availability: null,
+        byCopy: true,
         answeredAt: expect.any(String),
         copy: expect.objectContaining({ listingId: second.id }),
       },

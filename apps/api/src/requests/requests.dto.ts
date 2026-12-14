@@ -202,6 +202,8 @@ export class RequestAnswerDto {
       '« En rayon » or on order: answers of 11-05 only; null since 11-09',
   })
   availability: AnswerAvailability | null;
+  @ApiProperty({ description: 'Story 11-09 review: the answer is a copy put on sale; with `copy` null, that copy is deleted (« Plus disponible »), not an answer of before (« Prix proposé »)' })
+  byCopy: boolean;
   @ApiProperty({
     type: ListingCopyDto,
     nullable: true,
@@ -217,17 +219,22 @@ export class MyRequestDto extends PublicRequestDto {
   @ApiProperty({ type: [RequestAnswerDto] }) answers: RequestAnswerDto[];
 }
 
+/** A request the reader supports (« Demandes que vous soutenez »): what anyone sees, and (story 11-09 review) the copies shops put on sale for it. */
+export class SupportedRequestDto extends PublicRequestDto {
+  @ApiProperty({ type: [RequestAnswerDto], description: 'Answers by a copy only (`byCopy`), oldest first; never an answer of before' }) answers: RequestAnswerDto[];
+}
+
 export class MyRequestsDto {
   @ApiProperty({ type: [MyRequestDto], description: 'Newest first; hidden ones left out' }) items: MyRequestDto[];
   @ApiProperty({ type: [String], description: 'The reader’s own open requests (never « moi aussi » on them)' }) ownOpenIds: string[];
-  @ApiProperty({ type: [PublicRequestDto], description: 'The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most' })
-  supported: PublicRequestDto[];
+  @ApiProperty({ type: [SupportedRequestDto], description: 'The requests the reader supports, open, found or closed; newest « moi aussi » first, 100 at most' })
+  supported: SupportedRequestDto[];
   @ApiProperty({ type: [String], description: 'The requests still open the reader said « moi aussi » to (« vous aussi »)' }) supportedIds: string[];
 }
 
 /** The caller's shop's answer, as « Vous avez répondu · 3 800 F » says it (story 11-05). */
 export class MySellerAnswerDto {
-  @ApiProperty() priceXaf: number;
+  @ApiProperty({ description: 'Its copy’s price as it is now (story 11-09 review), as the reader sees it; the price recorded for an answer of before or once the copy is deleted' }) priceXaf: number;
   @ApiProperty({ enum: BookCondition, enumName: 'BookCondition', nullable: true }) condition: BookCondition | null;
   @ApiProperty({ enum: AnswerAvailability, enumName: 'AnswerAvailability', nullable: true }) availability: AnswerAvailability | null;
   @ApiProperty({ format: 'date-time' }) answeredAt: string;
@@ -264,6 +271,8 @@ export class SellerRequestDto {
   @ApiProperty({ enum: RequestCondition, enumName: 'RequestCondition' })
   acceptedCondition: RequestCondition;
   @ApiProperty({ description: '« Programme scolaire »' }) school: boolean;
+  @ApiProperty({ description: 'Story 11-09 review: a shop’s copy found it already (« Trouvé »): still answerable by a second shop, never a new demand' })
+  found: boolean;
   @ApiProperty({ description: 'The green dot: the caller’s shop has published a copy of this book before (« vous l’avez déjà eu en stock »); never another shop’s history' })
   onMyShelves: boolean;
   @ApiProperty({

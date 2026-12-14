@@ -5,11 +5,8 @@ import { ApiError } from '../common/errors/api-error.js';
 import { formatPrice } from '../common/format.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
-import type {
-  AfterCommit,
-  PublishedForRequest,
-} from '../listings/public/index.js';
 import type { City } from '../generated/prisma/enums.js';
+import type { AfterCommit, DraftForRequest, PublishedForRequest, RequestForDraft } from '../listings/public/index.js';
 import { everListedBy } from '../listings/public/index.js';
 import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -39,12 +36,6 @@ export const requestNotFound = () =>
     HttpStatus.NOT_FOUND,
     'REQUEST_NOT_FOUND',
     'Cette demande est introuvable.',
-  );
-const conditionNotAccepted = () =>
-  new ApiError(
-    HttpStatus.UNPROCESSABLE_ENTITY,
-    'CONDITION_NOT_ACCEPTED',
-    'Le lecteur n’accepte pas cet état : choisissez l’état d’un exemplaire qu’il accepte.',
   );
 
 /**
@@ -113,6 +104,7 @@ export class SellerRequestsService {
           supportCount: true,
           acceptedCondition: true,
           school: true,
+          status: true,
           book: { select: { id: true, slug: true, title: true, author: true } },
           answers: {
             where: { storeId: shop.id },
@@ -121,6 +113,7 @@ export class SellerRequestsService {
               condition: true,
               availability: true,
               copyId: true,
+              copy: { select: { priceXaf: true } },
               createdAt: true,
               book: {
                 select: { id: true, slug: true, title: true, author: true },
@@ -157,6 +150,7 @@ export class SellerRequestsService {
         readers: row.supportCount + 1,
         acceptedCondition: row.acceptedCondition,
         school: row.school,
+        found: row.status === 'FOUND',
         onMyShelves: shelved.has(row.id),
         suggestedPriceXaf: suggestedPrice(
           row.book ? (offerPrices.get(row.book.id) ?? []) : [],
@@ -170,7 +164,8 @@ export class SellerRequestsService {
         reportedByMe: reported.has(row.id),
         myPriceXaf: mine?.priceXaf ?? null,
         myAnswer: mine && {
-          priceXaf: mine.priceXaf,
+          // The copy's price as it is now (review 11-09 P3), as the reader sees it; the price recorded once the copy is gone.
+          priceXaf: mine.copy?.priceXaf ?? mine.priceXaf,
           condition: mine.condition,
           availability: mine.availability,
           answeredAt: mine.createdAt.toISOString(),
@@ -183,13 +178,14 @@ export class SellerRequestsService {
 
   /**
    * « Demandes » in the seller navigation: the city's open requests posted since the shop last
-   * opened « Demandes » (every open one before its first visit), the ones it answered left out.
+   * opened « Demandes » (every open one before its first visit), the ones it answered left out, and
+   * the ones another shop's copy found already (review 11-09: a found request is no new demand).
    */
   async freshCount(ownerId: string, now = new Date()): Promise<number> {
     const shop = await ownApprovedShop(this.prisma, ownerId);
     const visit = await this.prisma.requestVisit.findUnique({ where: { storeId: shop.id }, select: { seenAt: true } });
     return this.prisma.bookRequest.count({
-      where: { ...visibleTo(shop.city, now), ...(visit && { createdAt: { gt: visit.seenAt } }), answers: { none: { storeId: shop.id } } },
+      where: { ...visibleTo(shop.city, now), status: 'OPEN', ...(visit && { createdAt: { gt: visit.seenAt } }), answers: { none: { storeId: shop.id } } },
     });
   }
 
@@ -200,8 +196,9 @@ export class SellerRequestsService {
    * turns FOUND with one `REQUEST_FOUND` to each waiting reader when it was still open. A request
    * found meanwhile gets the answer only (the shop joins the reader's row; nobody is told twice).
    * A request the shop may no longer answer (another city, closed, past its 60 days, hidden, its
-   * reader's account going) answers nothing: the copy is published alone. A condition the reader
-   * does not accept is 422 `CONDITION_NOT_ACCEPTED`, and the publish rolls back.
+   * reader's account going) answers nothing: the copy is published alone. So is a copy the request
+   * does not ask for (review 11-09): another book than the one it names, or a condition its reader
+   * does not accept. The studio says so before « Publier » (`describeForDraft`).
    */
   async answerWithCopy(
     tx: Prisma.TransactionClient,
@@ -233,8 +230,8 @@ export class SellerRequestsService {
           OR (r."status" = 'FOUND' AND r."foundAt" > (${foundShownSince(now).toISOString()}::timestamptz AT TIME ZONE 'UTC')))
       FOR NO KEY UPDATE`);
     if (!request) return [];
-    if (!conditionFits(request.acceptedCondition, copy.condition))
-      throw conditionNotAccepted();
+    if (request.bookId !== null && request.bookId !== copy.bookId) return [];
+    if (!conditionFits(request.acceptedCondition, copy.condition)) return [];
     // One answer per shop and request: an answer of before (price only) now points to the copy.
     const answer = {
       priceXaf: copy.priceXaf,
@@ -269,6 +266,32 @@ export class SellerRequestsService {
       now,
     );
     return queued.map((notification) => () => void notification.deliver());
+  }
+
+  /**
+   * The request a studio draft answers, as its shop sees it (story 11-09 review): « Pour la demande
+   * « … » », its accepted condition, and whether the draft as it is would be published alone (the
+   * same rules as `answerWithCopy`: the title folded as the catalogue folds it, `binah_normalise`,
+   * against the book the request names; the condition against what its reader accepts). Null once
+   * the shop may no longer answer it (`visibleTo`).
+   */
+  async describeForDraft(tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest, now = new Date()): Promise<RequestForDraft | null> {
+    const shop = await tx.store.findUnique({ where: { id: storeId }, select: { city: true } });
+    if (!shop) return null;
+    const request = await tx.bookRequest.findFirst({
+      where: { id: requestId, ...visibleTo(shop.city, now) },
+      select: { id: true, title: true, acceptedCondition: true, bookId: true, supportCount: true, book: { select: { title: true } } },
+    });
+    if (!request) return null;
+    let mismatch: RequestForDraft['mismatch'] = null;
+    if (request.bookId && draft.title) {
+      // The fold the catalogue matches titles with (`Book.searchTitle`), so « l'aventure ambigue » is the book.
+      const [same] = await tx.$queryRaw<Array<{ same: boolean }>>(Prisma.sql`
+        SELECT public.binah_normalise(${draft.title}) = b."searchTitle" AS "same" FROM "Book" b WHERE b."id" = ${request.bookId}::uuid`);
+      if (!same?.same) mismatch = 'BOOK';
+    }
+    if (!mismatch && draft.condition && !conditionFits(request.acceptedCondition, draft.condition)) mismatch = 'CONDITION';
+    return { id: request.id, title: request.book?.title ?? request.title, acceptedCondition: request.acceptedCondition, readers: request.supportCount + 1, mismatch };
   }
 
   /**

@@ -35,5 +35,7 @@ export {
   type AfterCommit,
   CopyPublishedHooks,
   CopyPublishedHooksModule,
+  type DraftForRequest,
   type PublishedForRequest,
+  type RequestForDraft,
 } from '../copy-published-hooks.js';

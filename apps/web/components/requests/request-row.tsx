@@ -26,9 +26,26 @@ export type MeToo = {
  * condition, « Programme scolaire » (no price asked since 11-09); once found, « Trouvé chez Page 237 · Bon état ·
  * 5 500 F » or « Trouvé chez 2 boutiques · dès 3 000 F » with « Voir l'offre → »; and the « moi
  * aussi » square, « vous aussi » once tapped. Never the reader's name. `children`: what follows
- * (the shops' answers, under « Mes demandes »); `answered`: a shop said « Je l'ai », so it reads « Trouvé ».
+ * (the shops’ answers, under « Mes demandes »); `answered`: the request is found (a copy on sale answered it), so it reads « Trouvé »;
+ * `byCopies`: the copies shops put on sale follow as rows (story 11-09 review), so the « Trouvé chez »
+ * line, which would say the same, is left out. The reader's own square counts every reader (the
+ * request and each « moi aussi »), the number the shops read as « Demandé N fois ».
  */
-export function RequestRow({ request, now, meToo, answered = false, children }: { request: PublicRequest; now: Date; meToo: MeToo; answered?: boolean; children?: ReactNode }) {
+export function RequestRow({
+  request,
+  now,
+  meToo,
+  answered = false,
+  byCopies = false,
+  children,
+}: {
+  request: PublicRequest;
+  now: Date;
+  meToo: MeToo;
+  answered?: boolean;
+  byCopies?: boolean;
+  children?: ReactNode;
+}) {
   const t = useTranslations("requests.list");
   const tForm = useTranslations("requests.form");
   const tCity = useTranslations("search.filters");
@@ -36,7 +53,7 @@ export function RequestRow({ request, now, meToo, answered = false, children }: 
   const format = useFormat();
   const relative = useFormatter();
   const found = request.found;
-  const foundText = found
+  const foundText = found && !byCopies
     ? found.shopName && found.condition
       ? t("foundOne", { shop: found.shopName, condition: tBook(`conditions.${found.condition}`), price: format.price(found.priceXaf) })
       : t("foundMany", { shops: found.shops, price: format.price(found.priceXaf) })
@@ -44,8 +61,10 @@ export function RequestRow({ request, now, meToo, answered = false, children }: 
   const shown = found !== null || answered;
   const count = (
     <>
-      <b className="font-mono text-[22px] leading-none font-medium">{request.supportCount}</b>
-      <small className={cn("text-[11px]", meToo.supported ? "text-line" : "text-muted")}>{meToo.own ? t("yours") : meToo.supported ? t("youToo") : t("meToo")}</small>
+      <b className="font-mono text-[22px] leading-none font-medium">{meToo.own ? request.supportCount + 1 : request.supportCount}</b>
+      <small className={cn("text-[11px]", meToo.supported ? "text-line" : "text-muted")}>
+        {meToo.own ? t("yours", { count: request.supportCount + 1 }) : meToo.supported ? t("youToo") : t("meToo")}
+      </small>
     </>
   );
   const squareClass =

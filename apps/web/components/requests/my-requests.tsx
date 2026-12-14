@@ -38,7 +38,7 @@ export function MyRequests({ items, signedOut = false, signInHref, now }: { item
   return (
     <ul aria-label={t("title")} className="m-0 list-none p-0">
       {items.map((request) => (
-        <RequestRow key={request.id} request={request} now={now} meToo={OWN} answered={request.answers.length > 0}>
+        <RequestRow key={request.id} request={request} now={now} meToo={OWN} answered={request.status === "FOUND"} byCopies={request.answers.some((answer) => answer.byCopy)}>
           {request.answers.length > 0 ? <FoundBook answers={request.answers} /> : null}
         </RequestRow>
       ))}
@@ -46,8 +46,11 @@ export function MyRequests({ items, signedOut = false, signInHref, now }: { item
   );
 }
 
-/** The book the shops answered with (a row, never a card), then one line per shop. */
-function FoundBook({ answers }: { answers: RequestAnswer[] }) {
+/**
+ * The book the shops answered with (a row, never a card), then one line per shop. Also under a
+ * request the reader said « moi aussi » to (story 11-09 review): the same book, the same shops.
+ */
+export function FoundBook({ answers }: { answers: RequestAnswer[] }) {
   const t = useTranslations("requests.mine");
   const tBook = useTranslations("book");
   const format = useFormat();
@@ -77,9 +80,9 @@ function FoundBook({ answers }: { answers: RequestAnswer[] }) {
           const available = copy !== null && copy.inStock && !copy.withdrawn;
           return (
             <li key={`${answer.shopName}-${answer.answeredAt}`} data-slot="found-shop" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2.5 text-[14.5px] last:border-b-0">
-              {copy === null ? (
+              {copy === null && !answer.byCopy ? (
                 <span className="text-ink-2">{t("proposed", { shop: answer.shopName, price: format.price(answer.priceXaf) })}</span>
-              ) : available ? (
+              ) : copy !== null && available ? (
                 <>
                   <span className="flex-1 text-ink">
                     {t("offer", { shop: answer.shopName, condition: tBook(`conditions.${copy.condition}`), price: format.price(copy.priceXaf) })}

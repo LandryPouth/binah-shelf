@@ -1,4 +1,4 @@
-import type { ApiClient, MyRequest, PublicRequest, PublicRequests, SellerRequests } from "@binah/openapi-client";
+import type { ApiClient, MyRequest, PublicRequests, SellerRequests, SupportedRequest } from "@binah/openapi-client";
 import { visitorApi } from "@/lib/api";
 
 /**
@@ -6,7 +6,7 @@ import { visitorApi } from "@/lib/api";
  * answers; their open ones' ids; the requests they said « moi aussi » to, and the open ones' ids
  * (story 11-04).
  */
-export type MyRequestsBoard = { items: MyRequest[]; ownOpenIds: string[]; supported: PublicRequest[]; supportedIds: string[] };
+export type MyRequestsBoard = { items: MyRequest[]; ownOpenIds: string[]; supported: SupportedRequest[]; supportedIds: string[] };
 export type MyRequestsRead = ({ signedOut: false } & MyRequestsBoard) | { signedOut: true };
 
 /** `GET /v1/requests/mine` with the visitor's cookies. Throws when the API fails. */

@@ -15,6 +15,24 @@ export type PublishedForRequest = {
   priceXaf: number;
 };
 
+/** What the studio shows of the request a draft answers (story 11-09 review): the seller sees which one, and whether the copy fits it. */
+export type RequestForDraft = {
+  id: string;
+  /** As the reader typed it, or the catalogue book's title when the request names one. */
+  title: string;
+  acceptedCondition: 'NEW_ONLY' | 'USED' | 'ANY';
+  /** The request and every « moi aussi ». */
+  readers: number;
+  /** Why the draft as it is would be published alone, without answering: another book than the one the request names, a condition its reader refuses; null: it answers. */
+  mismatch: 'BOOK' | 'CONDITION' | null;
+};
+
+/** What the draft holds now, to say whether its copy would answer the request. */
+export type DraftForRequest = { title: string | null; condition: BookCondition | null };
+
+/** Reads the request a draft answers, for its shop; null once that shop may no longer answer it. */
+export type RequestDescriber = (tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest) => Promise<RequestForDraft | null>;
+
 /** What runs once the publish committed (a message to send): never inside it, never failing it. */
 export type AfterCommit = () => void;
 
@@ -35,9 +53,20 @@ export type CopyPublishedHook = (
 @Injectable()
 export class CopyPublishedHooks {
   private readonly hooks: CopyPublishedHook[] = [];
+  private describer: RequestDescriber | null = null;
 
   register(hook: CopyPublishedHook): void {
     this.hooks.push(hook);
+  }
+
+  /** The module that owns requests says what the studio shows of one (one describer). */
+  describeWith(describer: RequestDescriber): void {
+    this.describer = describer;
+  }
+
+  /** The request a draft answers, as its shop sees it; null without a describer or once it may not be answered. */
+  describe(tx: Prisma.TransactionClient, requestId: string, storeId: string, draft: DraftForRequest): Promise<RequestForDraft | null> {
+    return this.describer ? this.describer(tx, requestId, storeId, draft) : Promise.resolve(null);
   }
 
   /** Called by the studio's publish only, inside its transaction; the returned work runs after the commit. */
