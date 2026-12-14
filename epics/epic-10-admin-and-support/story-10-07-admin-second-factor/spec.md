@@ -30,7 +30,7 @@ Someone who types `/admin`, by curiosity or by a typo, lands on the site's ordin
 - **First time (no factor set):** the same screen shows the setup: a QR code (`otpauth://totp/Binah%20Shelf:<email>?secret=…&issuer=Binah%20Shelf`, SHA-1, 6 digits, 30 s), the secret in text to copy, and a code field to confirm. On a correct code: the factor is saved, the session gets its second factor, and **10 recovery codes** are shown once (« Notez-les : chacun sert une fois »), with « Copier » and « J'ai noté mes codes ».
 - Routes (`identity`, ADMIN with a confirmed address; the only admin routes reachable without the second factor):
   - `GET /v1/me/second-factor`: `{ enrolled: boolean, validUntil: string | null }`.
-  - `POST /v1/me/second-factor/setup`: a new pending secret and its `otpauth` URI (409 when already enrolled).
+  - `POST /v1/me/second-factor/setup`: the pending secret and its `otpauth` URI, the same one until the first code confirms it (another tab or a reload keeps the QR already scanned; review 3), 409 when already enrolled.
   - `POST /v1/me/second-factor/confirm` `{ code }`: enrols, returns the recovery codes once.
   - `POST /v1/me/second-factor/verify` `{ code }` or `{ recoveryCode }`: marks the session.
 - **Codes:** a TOTP code is accepted at ±1 step (30 s) and **never twice** (the last used step is stored). A recovery code is 10 characters from an unambiguous alphabet, stored hashed (SHA-256 with a pepper, as refresh tokens), used once; « Il vous reste N codes de secours » after use, a warning under 3.

@@ -46,15 +46,20 @@ export class SecondFactorService {
     return { enrolled: !!factor?.confirmedAt, validUntil: secondFactorValidUntil(session)?.toISOString() ?? null };
   }
 
-  /** A new pending secret, replacing an unconfirmed one; 409 once an app is confirmed. */
+  /**
+   * The pending secret: the one already set if the app is not confirmed yet (another tab, a reload
+   * after scanning: the QR already scanned keeps working, review 3), else a new one; 409 once an app
+   * is confirmed.
+   */
   async setup(user: SessionUser): Promise<{ secret: string; otpauthUri: string }> {
-    const secret = newTotpSecret();
-    const sealed = sealSecret(this.key, secret);
-    await this.prisma.$transaction(async (tx) => {
+    const secret = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockFactor(tx, user.id);
       if (current?.confirmedAt) throw new ApiError(HttpStatus.CONFLICT, 'SECOND_FACTOR_ENROLLED', 'Une application d’authentification est déjà enregistrée sur ce compte.');
-      const data = { secretCiphertext: Uint8Array.from(sealed.ciphertext), secretIv: Uint8Array.from(sealed.iv), confirmedAt: null, lastUsedStep: null };
-      await tx.secondFactor.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+      if (current) return this.open(current);
+      const fresh = newTotpSecret();
+      const sealed = sealSecret(this.key, fresh);
+      await tx.secondFactor.create({ data: { userId: user.id, secretCiphertext: Uint8Array.from(sealed.ciphertext), secretIv: Uint8Array.from(sealed.iv), confirmedAt: null, lastUsedStep: null } });
+      return fresh;
     });
     const text = base32Encode(secret);
     return { secret: text, otpauthUri: otpauthUri(user.email, text) };

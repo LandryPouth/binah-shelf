@@ -13,6 +13,8 @@ const MAX_KEYS = 10_000;
 export interface SecondFactorAttempt {
   key: string;
   at: number;
+  /** Set when this attempt locked the account: only that lock is ever taken back (review 3). */
+  lock?: { at: number; previousLockedUntil: number };
 }
 
 /**
@@ -36,9 +38,11 @@ export class SecondFactorAttempts {
     if (account.lockedUntil > now) return null;
     account.failures.push(now);
     if (account.failures.length >= this.limit) {
+      const previousLockedUntil = account.lockedUntil;
       account.locks.push(now);
       const long = account.locks.length >= SECOND_FACTOR_LOCKS_BEFORE_LONG_LOCK;
       account.lockedUntil = now + (long ? SECOND_FACTOR_LONG_LOCK_MS : this.lockMs);
+      return { key, at: now, lock: { at: now, previousLockedUntil } };
     }
     return { key, at: now };
   }
@@ -46,18 +50,19 @@ export class SecondFactorAttempts {
   /**
    * The attempt ended without a wrong code (another error: no factor, already enrolled, a lost
    * session): it was not a failure, and a lock it set is taken back. Earlier locks stay (review 2:
-   * an error reachable on demand must never reset the count toward the 24-hour lock).
+   * an error reachable on demand must never reset the count toward the 24-hour lock), and so does a
+   * lock another attempt set while this one ran (review 3: a 409 raced with a wrong code).
    */
   forgive(attempt: SecondFactorAttempt, now = Date.now()): void {
     const account = this.current(attempt.key, now);
     const index = account.failures.lastIndexOf(attempt.at);
     if (index < 0) return;
     account.failures.splice(index, 1);
-    if (account.failures.length < this.limit && account.lockedUntil > now) {
-      const lock = account.locks.lastIndexOf(attempt.at);
-      if (lock >= 0) account.locks.splice(lock, 1);
-      account.lockedUntil = 0;
-    }
+    if (!attempt.lock || account.failures.length >= this.limit) return;
+    const lock = account.locks.lastIndexOf(attempt.lock.at);
+    if (lock < 0) return;
+    account.locks.splice(lock, 1);
+    account.lockedUntil = attempt.lock.previousLockedUntil;
   }
 
   /** The right code: not a failure, and the owner is back, so the earlier locks no longer count. */

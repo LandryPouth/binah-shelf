@@ -19,11 +19,12 @@ const redirect = vi.fn((to: string) => {
   throw new Error(`NEXT_REDIRECT ${to}`);
 });
 const push = vi.fn();
+const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
   notFound: () => notFound(),
   redirect: (to: string) => redirect(to),
   usePathname: () => "/books/les-impatientes",
-  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), prefetch: vi.fn(), refresh }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -465,6 +466,19 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
       await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez."));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("an admin whose session ended (the guichet's 404): the page is read again, never « removal failed » (story 10-07, review 3)", async () => {
+      getSessionUser.mockResolvedValue({ id: id(93), name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true });
+      fetchMock.mockImplementation(async () => Response.json({ error: { code: "NOT_FOUND", message: "…" } }, { status: 404 }));
+      refresh.mockClear();
+      await renderPage(covered);
+      await userEvent.click(screen.getByRole("button", { name: "Retirer cette couverture" }));
+      const dialog = await screen.findByRole("alertdialog", { name: "Retirer cette couverture ?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Retirer" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(toast.error).not.toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
     });
 

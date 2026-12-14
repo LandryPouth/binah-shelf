@@ -103,6 +103,39 @@ describe('SecondFactorAttempts: 5 wrong codes in 15 minutes per account, then 15
     expect(attempts.lockedFor('u1', 3)).toBe(15 * MIN - 1);
   });
 
+  it('an error never lifts a lock another attempt set while it ran (review 3: a 409 raced with a wrong code)', () => {
+    const attempts = new SecondFactorAttempts();
+    lockAt(attempts, 0);
+    lockAt(attempts, 15 * MIN);
+    for (let i = 0; i < 3; i++) attempts.begin('u1', 30 * MIN);
+    // A (a confirm that will answer 409) starts, then W (a wrong verify) reaches the limit: the third lock.
+    const a = attempts.begin('u1', 30 * MIN + 1)!;
+    expect(attempts.begin('u1', 30 * MIN + 2)).not.toBeNull();
+    attempts.forgive(a, 30 * MIN + 3);
+    // W's 24-hour lock holds.
+    expect(attempts.begin('u1', 30 * MIN + 4)).toBeNull();
+    expect(attempts.lockedFor('u1', 30 * MIN + 2)).toBe(24 * 60 * MIN);
+  });
+
+  it('the race lifts no first lock either: the 15 minutes hold', () => {
+    const attempts = new SecondFactorAttempts();
+    for (let i = 0; i < 3; i++) attempts.begin('u1', 0);
+    const a = attempts.begin('u1', 1)!;
+    expect(attempts.begin('u1', 2)).not.toBeNull();
+    attempts.forgive(a, 3);
+    expect(attempts.begin('u1', 4)).toBeNull();
+    expect(attempts.lockedFor('u1', 2)).toBe(15 * MIN);
+  });
+
+  it('two attempts in the same millisecond: only the one that locked can take its lock back', () => {
+    const attempts = new SecondFactorAttempts();
+    for (let i = 0; i < 3; i++) attempts.begin('u1', 0);
+    const a = attempts.begin('u1', 5)!;
+    expect(attempts.begin('u1', 5)).not.toBeNull();
+    attempts.forgive(a, 5);
+    expect(attempts.begin('u1', 6)).toBeNull();
+  });
+
   it('lockedFor says how long the account stays locked: the real wait, 15 minutes or 24 hours', () => {
     const attempts = new SecondFactorAttempts();
     expect(attempts.lockedFor('u1', 0)).toBe(0);

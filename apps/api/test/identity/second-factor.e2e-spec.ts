@@ -135,6 +135,9 @@ describe('the admin second factor (story 10-07)', () => {
     expect(row.confirmedAt).toBeNull();
     expect(Buffer.from(row.secretCiphertext).includes(base32Decode(setup.secret))).toBe(false);
     expect(Buffer.from(row.secretCiphertext).toString('latin1')).not.toContain(setup.secret);
+    // A second setup before the first code (another tab, a reload after scanning) gives the same pending
+    // secret: the QR already scanned keeps working (review 3).
+    expect((await as(who.device).post('/v1/me/second-factor/setup').expect(200)).body).toEqual(setup);
 
     const right = totpAt(base32Decode(setup.secret), stepAt(Date.now()));
     const wrong = right === '000000' ? '000001' : '000000';
