@@ -4,6 +4,7 @@ import type { OpenDataIdentity } from '../../common/open-library/open-library-id
 import { checkPlainText } from '../../common/text-guard/text-guard.js';
 import { isbn13Of } from '../isbn.js';
 import { openLibraryLanguage, publishedTitle } from '../title-links/sure-links.js';
+import type { Allowance } from './account-allowance.js';
 import { type BookFacts, BookFactsSource, BookFactsUnavailable, type FoundFacts } from './book-facts-source.js';
 
 /** An author's key as Open Library writes it; anything else is never fetched. */
@@ -42,25 +43,30 @@ const pagesOf = (raw: unknown): number | null => (Number.isInteger(raw) && (raw 
  */
 export class OpenLibraryFacts extends BookFactsSource {
   readonly configured: boolean;
-  private readonly reader: OpenLibraryReader;
 
-  constructor(identity: OpenDataIdentity, budget: Pick<OpenLibraryBudget, 'take'>, send: typeof fetch = fetch) {
+  constructor(
+    private readonly identity: OpenDataIdentity,
+    private readonly budget: Pick<OpenLibraryBudget, 'take'>,
+    private readonly send: typeof fetch = fetch,
+  ) {
     super();
-    this.reader = new OpenLibraryReader(identity, budget, send, 'all');
-    this.configured = this.reader.configured;
+    this.configured = identity.contact !== null;
   }
 
-  async find(isbn13: string, deadline?: AbortSignal): Promise<FoundFacts | null> {
+  async find(isbn13: string, deadline?: AbortSignal, allowance?: Allowance): Promise<FoundFacts | null> {
     if (!/^\d{13}$/.test(isbn13) || isbn13Of(isbn13) !== isbn13) throw new Error('Not a valid ISBN-13: never sent');
     if (!this.configured) throw new BookFactsUnavailable('not configured');
+    // Each request takes from the account's share first, then from the process's budget (review P1).
+    const budget = allowance ? { take: (now?: number, share?: 'all' | 'half') => allowance.take(now) && this.budget.take(now, share) } : this.budget;
+    const reader = new OpenLibraryReader(this.identity, budget, this.send, 'all');
     try {
-      const record = (await this.reader.edition(isbn13, deadline)) as Record<string, unknown> | null;
+      const record = (await reader.edition(isbn13, deadline)) as Record<string, unknown> | null;
       if (!record || typeof record !== 'object') return null;
       const key = typeof record.key === 'string' && EDITION_KEY.test(record.key) ? record.key : null;
       const title = publishedTitle(record.title);
       // A title or an author with contact details: nothing found, the seller types the sheet.
       if (!key || !clean(title)) return null;
-      const author = await this.authors(record.authors, deadline);
+      const author = await this.authors(reader, record.authors, deadline);
       if (!author) return null;
       const publisher = Array.isArray(record.publishers) ? shortText(record.publishers[0]) : null;
       const facts: BookFacts & { title: string; author: string } = {
@@ -80,14 +86,14 @@ export class OpenLibraryFacts extends BookFactsSource {
   }
 
   /** The names of the edition's first 3 well-formed author keys, joined « A, B », within 200 characters; null when none has a name or one holds contact details. */
-  private async authors(raw: unknown, deadline?: AbortSignal): Promise<string | null> {
+  private async authors(reader: OpenLibraryReader, raw: unknown, deadline?: AbortSignal): Promise<string | null> {
     const keys = (Array.isArray(raw) ? raw : [])
       .map((entry) => (entry as { key?: unknown } | null)?.key)
       .filter((key): key is string => typeof key === 'string' && AUTHOR_KEY.test(key))
       .slice(0, AUTHORS_MAX);
     const names: string[] = [];
     for (const key of keys) {
-      const author = (await this.reader.get(`${key}.json`, deadline)) as { name?: unknown } | null;
+      const author = (await reader.get(`${key}.json`, deadline)) as { name?: unknown } | null;
       const name = shortText(author?.name);
       if (name && !clean(name)) return null;
       if (name && [...names, name].join(', ').length <= TEXT_MAX) names.push(name);

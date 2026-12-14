@@ -248,9 +248,11 @@ export class DraftsService {
    */
   async publish(user: SessionUser, id: string, acceptLanguage?: string): Promise<MyListingDto> {
     // The draft's ISBN, never looked up, is looked up first, outside the transaction: the lock reads its facts inside (story 15-07).
-    const typed = await this.prisma.listingDraft.findUnique({ where: { id }, select: { book: true } });
+    // Only the shop's own draft (review P1: another shop's id asks no source; the transaction then answers 404).
+    const shop = await this.prisma.$transaction((tx) => ownApprovedShop(tx, user.id));
+    const typed = await this.prisma.listingDraft.findFirst({ where: { id, storeId: shop.id }, select: { book: true } });
     const isbn = (typed?.book as { isbn?: unknown } | undefined)?.isbn;
-    await this.facts.prepare(typeof isbn === 'string' ? isbn : null);
+    if (typed) await this.facts.prepare(typeof isbn === 'string' ? isbn : null, { accountId: user.id, storeId: shop.id });
     let discarded: string[] = [];
     let listingId: string;
     try {

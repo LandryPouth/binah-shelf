@@ -1,3 +1,5 @@
+import type { Allowance } from './account-allowance.js';
+
 /** A book's own facts, as a source gives them (story 15-07): each one null when the source has none. */
 export type BookFacts = {
   title: string | null;
@@ -28,6 +30,7 @@ export abstract class BookFactsSource {
   /**
    * The facts of `isbn13` (a valid ISBN-13, else it throws), null when the source does not know it
    * or knows it without a title and an author; throws `BookFactsUnavailable` when it could not answer.
+   * `allowance`: the asking account's share (each request takes one unit, refused: unavailable).
    */
-  abstract find(isbn13: string, deadline?: AbortSignal): Promise<FoundFacts | null>;
+  abstract find(isbn13: string, deadline?: AbortSignal, allowance?: Allowance): Promise<FoundFacts | null>;
 }

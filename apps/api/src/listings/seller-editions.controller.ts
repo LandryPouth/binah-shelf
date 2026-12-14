@@ -52,9 +52,9 @@ export class SellerEditionsController {
   @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 10 ISBN lookups a minute for this account' })
   async byIsbn(@CurrentUser() user: SessionUser, @Query('isbn') isbn: unknown): Promise<IsbnFactsLookupDto> {
-    await this.listings.shop(user);
+    const shop = await this.listings.shop(user);
     // The cover stays its own route (15-01; 15-08 moves it to the background): no Cloudinary copy from a lookup.
-    return this.facts.lookup(isbn);
+    return this.facts.lookup(isbn, { accountId: user.id, storeId: shop.id });
   }
 
   @Get('cover')

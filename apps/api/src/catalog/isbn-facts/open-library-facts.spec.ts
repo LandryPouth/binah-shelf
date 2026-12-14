@@ -1,4 +1,5 @@
 import { OpenLibraryBudget } from '../../common/open-library/open-library-budget.js';
+import { AccountAllowances } from './account-allowance.js';
 import { BookFactsUnavailable } from './book-facts-source.js';
 import { OpenLibraryFacts } from './open-library-facts.js';
 
@@ -173,6 +174,18 @@ describe('OpenLibraryFacts (story 15-07)', () => {
     expect((await facts(undefined, send).find(ISBN))?.facts.author).toBe('Real Author');
     expect(calls.every((url) => url.startsWith('https://openlibrary.org/'))).toBe(true);
     expect(calls.filter((url) => url.includes('/authors/'))).toEqual(['https://openlibrary.org/authors/OL5A.json']);
+  });
+
+  it('review P1: each request takes from the asking account\'s share first; past it, unavailable, and the process\'s budget is left for others', async () => {
+    const budget = new OpenLibraryBudget(50);
+    const allowances = new AccountAllowances(5);
+    const { send, calls } = known();
+    // One lookup is 4 requests: the second one stops at the 5th, unavailable.
+    expect(await facts(budget, send).find(ISBN, undefined, allowances.for('a'))).not.toBeNull();
+    await expect(facts(budget, send).find(ISBN, undefined, allowances.for('a'))).rejects.toBeInstanceOf(BookFactsUnavailable);
+    expect(calls).toHaveLength(5);
+    // Another account still has its share.
+    expect(await facts(budget, send).find(ISBN, undefined, allowances.for('b'))).not.toBeNull();
   });
 
   it('not configured (no contact): nothing is ever sent', async () => {

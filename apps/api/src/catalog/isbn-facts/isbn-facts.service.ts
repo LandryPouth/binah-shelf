@@ -7,7 +7,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SUGGESTED_EDITION, toSellerEdition } from '../book-resolution.js';
 import { isbn13Of } from '../isbn.js';
 import type { SellerEditionDto } from '../seller-editions.dto.js';
-import { type BookFacts, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type FactName } from './book-facts-source.js';
+import { checkPlainText } from '../../common/text-guard/text-guard.js';
+import { AccountAllowances } from './account-allowance.js';
+import { type BookFacts, BookFactsSource, BookFactsUnavailable, FACT_NAMES, type FactName, type FoundFacts } from './book-facts-source.js';
 
 /** NONE is asked again after this long (15-01's rule); FOUND never. */
 export const FACTS_RETRY_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -62,6 +64,24 @@ const noOpenReport = () => new ApiError(HttpStatus.NOT_FOUND, 'FACTS_REPORT_NOT_
 
 const lockedOf = (facts: BookFacts): FactName[] => FACT_NAMES.filter((name) => facts[name] !== null);
 
+/** Who asks: the account (its share of the source's budget) and its shop (the automatic report). */
+export type LookupAsker = { accountId: string; storeId: string };
+
+const plain = (text: string | null): boolean => text === null || checkPlainText(text, { max: Number.MAX_SAFE_INTEGER }).ok;
+
+/**
+ * A source's answer as Binah keeps it (story 15-07 review, P1): a source is edited by anyone, so a
+ * title or an author holding contact details (14-02's guard) is no answer (NONE: the seller types
+ * the sheet), and such a publisher is dropped. Every source, not only the Open Library adapter.
+ */
+export function guardedFacts(found: FoundFacts | null): FoundFacts | null {
+  if (!found || !plain(found.facts.title) || !plain(found.facts.author)) return null;
+  return plain(found.facts.publisher) ? found : { ...found, facts: { ...found.facts, publisher: null } };
+}
+
+/** The note of the automatic report (review P1): what the source says of an ISBN a shop typed first. */
+const checkNote = (facts: BookFacts) => `Vérification automatique : la source donne « ${facts.title} » de ${facts.author}.`;
+
 /** The facts of an edition and its work, as the studio fills them. */
 function editionFacts(edition: SellerEditionDto): BookFacts {
   return {
@@ -93,6 +113,8 @@ const storedFacts = (row: StoredFacts): BookFacts => ({
 @Injectable()
 export class IsbnFactsService implements OnModuleInit {
   private readonly logger = new Logger(IsbnFactsService.name);
+  /** Each account's share of the source's budget (review P1). */
+  private readonly allowances = new AccountAllowances();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -111,25 +133,76 @@ export class IsbnFactsService implements OnModuleInit {
     return isbn;
   }
 
-  /** The studio's lookup of `typed`: the catalogue, then the stored facts, then Open Library. */
-  async lookup(typed: unknown, now = new Date()): Promise<IsbnLookup> {
+  /**
+   * The studio's lookup of `typed`: the catalogue, then the stored facts, then Open Library, within
+   * the asking account's share (`asker`). An edition a shop typed while the source could not answer
+   * is checked against it once, later (review P1): see `checkTyped`.
+   */
+  async lookup(typed: unknown, asker?: LookupAsker, now = new Date()): Promise<IsbnLookup> {
     const isbn13 = this.isbn13(typed);
     const known = await this.catalogue(isbn13);
-    if (known) return known;
+    if (known) {
+      if (asker) await this.checkTyped(isbn13, known, asker, now);
+      return known;
+    }
     const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 } });
     if (kept?.status === 'FOUND') return this.found(isbn13, kept);
     if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS) return this.none(isbn13);
+    const row = await this.ask(isbn13, asker, now);
+    if (row === 'UNKNOWN') return this.unknown(isbn13);
+    return row.status === 'FOUND' ? this.found(isbn13, row) : this.none(isbn13);
+  }
+
+  /** One question to the source, within the account's share, its answer kept; `UNKNOWN` when it could not answer (nothing kept). */
+  private async ask(isbn13: string, asker: LookupAsker | undefined, now: Date): Promise<StoredFacts | 'UNKNOWN'> {
     // Not configured: nothing sent, nothing kept (« could not ask »).
-    if (!this.source.configured) return this.unknown(isbn13);
+    if (!this.source.configured) return 'UNKNOWN';
     let found;
     try {
-      found = await this.source.find(isbn13, AbortSignal.timeout(FACTS_LOOKUP_DEADLINE_MS));
+      found = await this.source.find(isbn13, AbortSignal.timeout(FACTS_LOOKUP_DEADLINE_MS), asker && this.allowances.for(asker.accountId));
     } catch (error) {
-      if (error instanceof BookFactsUnavailable) return this.unknown(isbn13);
+      if (error instanceof BookFactsUnavailable) return 'UNKNOWN';
       throw error;
     }
-    const row = await this.keep(isbn13, found, now);
-    return row.status === 'FOUND' ? this.found(isbn13, row) : this.none(isbn13);
+    return this.keep(isbn13, guardedFacts(found), now);
+  }
+
+  /**
+   * Review P1: an edition a shop typed (`SELLER`) whose ISBN the source was never asked about (no
+   * `IsbnFacts`, or NONE past its 30 days) may have been typed while the source was down, with a
+   * wrong title, and it now locks every other seller. The first lookup by another shop asks the
+   * source once; when its title or author differ (normalised), an open report « Vérification
+   * automatique » reaches the guichet's « Fiche à corriger », so the owner corrects it once for
+   * everyone. The catalogue's answer itself is unchanged (a correction desk after the fact).
+   */
+  private async checkTyped(isbn13: string, known: IsbnLookup, asker: LookupAsker, now: Date): Promise<void> {
+    if (known.source !== 'CATALOGUE' || !known.edition) return;
+    const edition = await this.prisma.bookEdition.findUnique({ where: { isbn: isbn13 }, select: { factsSource: true, proposedByStoreId: true } });
+    // The catalogue's own editions (no shop behind them) stay as they are: Open Library never asked (criterion 2).
+    if (edition?.factsSource !== 'SELLER' || !edition.proposedByStoreId || edition.proposedByStoreId === asker.storeId) return;
+    const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { status: true, checkedAt: true } });
+    if (kept?.status === 'FOUND' || (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS)) return;
+    const row = await this.ask(isbn13, asker, now);
+    if (row === 'UNKNOWN' || row.status !== 'FOUND' || !row.title || !row.author) return;
+    const differ: FactName[] = [];
+    if (!(await this.sameText(row.title, known.edition.title))) differ.push('title');
+    if (!(await this.sameText(row.author, known.edition.author))) differ.push('author');
+    if (differ.length === 0) return;
+    const open = await this.prisma.isbnFactsReport.findFirst({ where: { isbn: isbn13, storeId: asker.storeId, status: 'OPEN' }, select: { id: true } });
+    if (open) return;
+    try {
+      await this.prisma.isbnFactsReport.create({ data: { isbn: isbn13, storeId: asker.storeId, reportedById: null, fields: differ, note: checkNote(storedFacts(row)) } });
+    } catch (error) {
+      // Another lookup of the same shop opened it meanwhile (IsbnFactsReport_one_open).
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+    }
+  }
+
+  /** Whether two texts are the same once normalised as the search normalises them. */
+  private async sameText(a: string, b: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ same: boolean }>>`
+      SELECT public.binah_normalise(btrim(regexp_replace(${a}, '\\s+', ' ', 'g'))) = public.binah_normalise(btrim(regexp_replace(${b}, '\\s+', ' ', 'g'))) AS "same"`;
+    return rows[0]?.same === true;
   }
 
   /**
@@ -137,14 +210,14 @@ export class IsbnFactsService implements OnModuleInit {
    * answer covers is looked up now, outside the transaction, so the lock (`resolveBook`, rule 1b)
    * reads its facts inside. An invalid ISBN is left to `resolveBook` (400); UNKNOWN keeps the body.
    */
-  async prepare(typed: string | null | undefined, now = new Date()): Promise<void> {
+  async prepare(typed: string | null | undefined, asker: LookupAsker, now = new Date()): Promise<void> {
     const isbn13 = typeof typed === 'string' ? isbn13Of(typed) : null;
     if (!isbn13) return;
     if (await this.prisma.bookEdition.findUnique({ where: { isbn: isbn13 }, select: { id: true } })) return;
     const kept = await this.prisma.isbnFacts.findUnique({ where: { isbn: isbn13 }, select: { status: true, checkedAt: true } });
     if (kept?.status === 'FOUND') return;
     if (kept?.status === 'NONE' && now.getTime() - kept.checkedAt.getTime() < FACTS_RETRY_AFTER_MS) return;
-    await this.lookup(isbn13, now);
+    await this.lookup(isbn13, asker, now);
   }
 
   /**
@@ -222,6 +295,9 @@ export class IsbnFactsService implements OnModuleInit {
     };
     await this.prisma.$transaction(async (tx) => {
       const open = await this.openOf(tx, isbn13);
+      // Review P2: a publish reading these facts holds them `FOR SHARE` (`withSourceFacts`) while it
+      // creates the edition. Locked first, the edition such a publish made is seen and corrected.
+      await tx.$queryRaw`SELECT 1 FROM "IsbnFacts" WHERE "isbn" = ${isbn13} FOR UPDATE`;
       const before = await this.current(tx, isbn13);
       await tx.isbnFacts.upsert({
         where: { isbn: isbn13 },

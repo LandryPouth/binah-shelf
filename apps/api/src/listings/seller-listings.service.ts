@@ -80,8 +80,10 @@ export class SellerListingsService {
    * condition (`PHOTO_REQUIRED`). Races lost on every run answer 409 `REFERENCE_DECIDED`.
    */
   async create(user: SessionUser, dto: CreateListingDto, acceptLanguage?: string): Promise<SellerListingDto> {
-    // An ISBN never looked up is looked up first, outside the transaction: the lock reads its facts inside (story 15-07).
-    await this.facts.prepare(dto.book.isbn);
+    // An ISBN never looked up is looked up first, outside the transaction: the lock reads its facts inside (story 15-07),
+    // only for a seller of an approved shop, within the account's share (review P1).
+    const shop = await this.shop(user);
+    await this.facts.prepare(dto.book.isbn, { accountId: user.id, storeId: shop.id });
     try {
       return await retriedOnRace(this.prisma, (tx) => this.createCopy(tx, user, dto, acceptLanguage));
     } catch (error) {

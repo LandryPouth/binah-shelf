@@ -40,7 +40,9 @@ class FakeFacts extends BookFactsSource {
   asked: string[] = [];
   answers = new Map<string, FoundFacts | null | 'down'>();
 
-  find(isbn13: string): Promise<FoundFacts | null> {
+  /** One request per question, taken from the asking account's share (review P1) as the real adapter does. */
+  find(isbn13: string, _deadline?: AbortSignal, allowance?: { take(): boolean }): Promise<FoundFacts | null> {
+    if (allowance && !allowance.take()) return Promise.reject(new BookFactsUnavailable('account share spent'));
     this.asked.push(isbn13);
     const answer = this.answers.get(isbn13) ?? null;
     if (answer === 'down') return Promise.reject(new BookFactsUnavailable('timeout'));
@@ -487,6 +489,76 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     await http().post(`/v1/admin/isbn-facts/${dismissed}/dismiss`).set('Cookie', admin.cookie).send({}).expect(404);
     // Reported again after a dismissal: a new open report.
     await report(me, dismissed, { fields: ['pages'] }).expect(201);
+  });
+
+  it('review P1: another shop\'s copy or draft, or an unknown id, asks no source; the answer is 404', async () => {
+    const owner = await seller('portee');
+    const intruder = await seller('portee-2');
+    const mine = (await create(owner, { title: `${PREFIX}portee`, author: 'Auteur Témoin' }).expect(201)).body;
+    const draft = (await http().post('/v1/seller/drafts').set('Cookie', owner.cookie).expect(201)).body;
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    await http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', owner.cookie).send({ revision: draft.revision, book: { isbn, title: GOGGINS.title, author: GOGGINS.author } }).expect(200);
+    const asked = facts.asked.length;
+    await http().patch(`/v1/seller/listings/${mine.id}`).set('Cookie', intruder.cookie).send({ book: { isbn, title: GOGGINS.title, author: GOGGINS.author } }).expect(404);
+    await http().patch(`/v1/seller/listings/${randomUUID()}`).set('Cookie', intruder.cookie).send({ book: { isbn, title: GOGGINS.title, author: GOGGINS.author } }).expect(404);
+    await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', intruder.cookie).expect(404);
+    await http().post(`/v1/seller/drafts/${randomUUID()}/publish`).set('Cookie', intruder.cookie).expect(404);
+    expect(facts.asked.length).toBe(asked);
+    expect(await prisma.isbnFacts.findUnique({ where: { isbn } })).toBeNull();
+  });
+
+  it('review P1: one account spends at most its share of the source a minute, whatever the route; another account still gets FOUND', async () => {
+    const greedy = await seller('part');
+    const fair = await seller('part-2');
+    for (let i = 0; i < 6; i++) {
+      const isbn = newIsbn();
+      sourceHas(isbn, {}, `/books/OL6000000${i}M`);
+      expect((await lookup(greedy, isbn).expect(200)).body.status).toBe('FOUND');
+    }
+    const past = newIsbn();
+    sourceHas(past, {}, '/books/OL60000009M');
+    expect((await lookup(greedy, past).expect(200)).body.status).toBe('UNKNOWN');
+    // The create route spends the same share: the copy is written as typed, nothing kept.
+    const typed = newIsbn();
+    sourceHas(typed, {}, '/books/OL60000010M');
+    await create(greedy, { isbn: typed, title: `${PREFIX}part`, author: 'Auteur Témoin' }).expect(201);
+    expect(await prisma.isbnFacts.findUnique({ where: { isbn: typed } })).toBeNull();
+    expect((await lookup(fair, past).expect(200)).body.status).toBe('FOUND');
+  });
+
+  it('review P1: an edition typed while the source was down is checked once by the next shop\'s lookup; a different title opens « Vérification automatique »', async () => {
+    const first = await seller('panne');
+    const next = await seller('panne-2');
+    const isbn = newIsbn();
+    facts.answers.set(isbn, 'down');
+    await create(first, { isbn, title: `${PREFIX}titre faux`, author: 'Auteur Témoin' }).expect(201);
+    sourceHas(isbn, {}, '/books/OL60000011M');
+    // The shop that typed it is not asked again; the next one is, once.
+    expect((await lookup(first, isbn).expect(200)).body.status).toBe('CATALOGUE');
+    expect(await prisma.isbnFactsReport.count({ where: { isbn } })).toBe(0);
+    const asked = facts.asked.length;
+    expect((await lookup(next, isbn).expect(200)).body.status).toBe('CATALOGUE');
+    expect(facts.asked.length).toBe(asked + 1);
+    const opened = await prisma.isbnFactsReport.findFirstOrThrow({ where: { isbn, status: 'OPEN' } });
+    expect(opened).toMatchObject({ storeId: next.store.id, reportedById: null, fields: ['title', 'author'] });
+    expect(opened.note).toContain(GOGGINS.title);
+    await lookup(next, isbn).expect(200);
+    expect(facts.asked.length).toBe(asked + 1);
+    expect(await prisma.isbnFactsReport.count({ where: { isbn } })).toBe(1);
+  });
+
+  it('review P1: a source\'s title or author with contact details is NONE; such a publisher is dropped, never on an edition', async () => {
+    const me = await seller('garde');
+    const isbn = newIsbn();
+    sourceHas(isbn, { publisher: 'Écrivez sur WhatsApp 6 99 99 99 99' }, '/books/OL60000012M');
+    const found = (await lookup(me, isbn).expect(200)).body;
+    expect(found).toMatchObject({ status: 'FOUND', facts: { title: GOGGINS.title, publisher: null } });
+    const made = (await create(me, { isbn, title: GOGGINS.title, author: GOGGINS.author, publisher: 'Lioncrest Publishing' }).expect(201)).body;
+    expect((await editionOf(made.id)).publisher).toBe('Lioncrest Publishing');
+    const linked = newIsbn();
+    sourceHas(linked, { title: 'Achetez sur www.exemple.com' }, '/books/OL60000013M');
+    expect((await lookup(me, linked).expect(200)).body.status).toBe('NONE');
   });
 
   it('criterion 14: roles, shops apart, invalid ISBN, and the 11th lookup in a minute is 429', async () => {
