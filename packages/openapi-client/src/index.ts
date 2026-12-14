@@ -134,6 +134,11 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** Story 10-03: « Toutes les boutiques » of the guichet, and the owner's suspension. */
+export type AdminShop = components['schemas']['AdminShopDto'];
+export type AdminShopList = components['schemas']['AdminShopListDto'];
+export type ShopStanding = components['schemas']['ShopStandingDto'];
+export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
 /** The owner's « Journal » (story 10-02). */
 export type JournalLine = components['schemas']['JournalLineDto'];
 export type JournalPage = components['schemas']['JournalPageDto'];

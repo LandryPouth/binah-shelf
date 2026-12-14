@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T04:32:51.274Z",
+  "story": "epics/epic-10-admin-and-support/story-10-03-suspend-a-shop",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 4
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-14T04:32:48.278Z",
+    "git": {
+      "commit": "155078c06f467f7569a7dde46c5dbf3f440a192f",
+      "shortCommit": "155078c",
+      "branch": "story-10-03-suspend-a-shop",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "545144202e96395aeb0c4e2266c450c89dd3a07c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

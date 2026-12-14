@@ -228,4 +228,26 @@ describe('/v1/seller/orders/{ref} (story 07-07): « Préparer un colis », the p
     expect(res.items[0].shelfRef).toBeNull();
     await parcel(owner.cookie, 'BNH-0000').expect(404);
   });
+  it('a suspended shop reads its parcels but can act on none of them (story 10-03, review 2)', async () => {
+    const { owner, shop } = await sellerShop('suspended', 'Feuillets suspendus');
+    const paid = await paidOrderAt(shop.id, 'suspended-paid');
+    const accepted = await paidOrderAt(shop.id, 'suspended-accepted', ['Petit Pays']);
+    await accept(owner.cookie, accepted.ref);
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+
+    // « Vos colis » lists both, and each parcel opens, read only (the buyer may write on WhatsApp once accepted).
+    expect((await http().get('/v1/seller/orders').set('Cookie', owner.cookie).expect(200)).body).toMatchObject({ counts: { toAccept: 1, toPrepare: 1 } });
+    expect((await parcel(owner.cookie, paid.ref).expect(200)).body).toMatchObject({ ref: paid.ref, status: 'PAID' });
+    const read = (await parcel(owner.cookie, accepted.ref).expect(200)).body as { status: string; items: Array<{ id: string }> };
+    expect(read.status).toBe('ACCEPTED');
+
+    // Every action is refused with the suspension's words, and nothing moves.
+    const code = (res: { body: { error: { code: string } } }) => res.body.error.code;
+    expect(code(await http().post(`/v1/seller/orders/${paid.ref}/accept`).set('Cookie', owner.cookie).send().expect(403))).toBe('SHOP_NOT_APPROVED');
+    expect(code(await pick(owner.cookie, accepted.ref, read.items[0]!.id, true).expect(403))).toBe('SHOP_NOT_APPROVED');
+    expect(code(await ready(owner.cookie, accepted.ref).expect(403))).toBe('SHOP_NOT_APPROVED');
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: paid.id }, select: { status: true } })).status).toBe('PAID');
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: accepted.id }, select: { status: true } })).status).toBe('ACCEPTED');
+    expect(await prisma.orderItem.count({ where: { orderId: accepted.id, pickedAt: { not: null } } })).toBe(0);
+  });
 });

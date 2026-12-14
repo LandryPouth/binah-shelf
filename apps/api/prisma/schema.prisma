@@ -37,6 +37,9 @@ model Store {
   reviewedBy   User?       @relation("StoreReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
   /// The admin's reason for a refusal or a change request (story 03-04).
   reviewNote   String?
+  /// Since when the shop is suspended (story 10-03); set exactly when `status` is SUSPENDED
+  /// (CHECK Store_suspended_dated). The reason is in the journal only.
+  suspendedAt  DateTime?
 
   /// The profile of board Vendeur-inscription step 2, filled by stories 03-02 and 03-03.
   /// At most 120 characters (CHECK Store_tagline_length).
@@ -81,7 +84,8 @@ model Store {
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
-  @@unique([phone], map: "Store_phone_approved_key", where: raw("\"status\" = 'APPROVED'"))
+  /// A suspended shop keeps its number (story 10-03), so reinstating it never clashes.
+  @@unique([phone], map: "Store_phone_approved_key", where: raw("status = ANY (ARRAY['APPROVED'::\"StoreStatus\", 'SUSPENDED'::\"StoreStatus\"])"))
   @@index([status, submittedAt])
   /// The other-language titles its copies vouched for (story 15-03).
   titleAliasClaims  BookTitleAliasClaim[]
@@ -96,6 +100,9 @@ enum StoreStatus {
   APPROVED
   REFUSED
   CHANGES_REQUESTED
+  /// Suspended by the owner (story 10-03): hidden from every public read and closed to every
+  /// seller write, as any status but APPROVED; reinstated to APPROVED. Why: the journal's SHOP_SUSPENDED line.
+  SUSPENDED
 }
 
 /// « Ce que vous vendez surtout » (board Vendeur-inscription step 2), several per shop.

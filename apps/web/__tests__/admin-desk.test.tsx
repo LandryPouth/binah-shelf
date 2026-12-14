@@ -120,6 +120,8 @@ function browser(reply: (url: string, init?: RequestInit) => Response = () => Re
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = input as string;
     if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/shop-applications/")) return Response.json(DETAIL);
+    // `?kind=shops` also draws story 10-03's « Toutes les boutiques », which reads its own list.
+    if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/shops")) return Response.json({ items: [], nextCursor: null });
     return reply(url, init);
   });
 }

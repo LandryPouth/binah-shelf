@@ -200,4 +200,12 @@ describe('order contact (story 11-08): WhatsApp opens at the confirmation, for t
     expect(read.body.contact).toBeNull();
     expect(read.text).not.toContain(local(phone!));
   });
+
+  it('a suspended shop (story 10-03): the buyer of an accepted order still reaches it on WhatsApp', async () => {
+    const { owner, shop, phone } = await sellerShop('suspended-1003', 'Librairie suspendue 10-03');
+    const order = await paidOrderAt(shop.id, 'suspended-1003-reader');
+    await accept(owner.cookie, order.ref);
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    expect((await readOrder(order.reader.cookie, order.ref).expect(200)).body.contact).toEqual({ whatsapp: phone!.slice(1) });
+  });
 });
