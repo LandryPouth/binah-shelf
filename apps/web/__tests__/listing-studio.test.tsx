@@ -564,6 +564,7 @@ describe("the draft as the studio holds it", () => {
 /** Story 15-07, « L'ISBN d'abord »: the ISBN comes first; what it finds fills and locks the facts. */
 describe("the ISBN first (story 15-07)", () => {
   const ISBN = "9781544512280";
+  const OTHER_ISBN = "9782070360024";
   const FACTS = { title: "Can't Hurt Me", author: "David Goggins", publisher: "Lioncrest Publishing", publishedYear: 2018, pages: 366, language: "en" };
   const byIsbn = (reply: Record<string, unknown> | Response) => {
     const asked: string[] = [];
@@ -660,29 +661,46 @@ describe("the ISBN first (story 15-07)", () => {
     await waitFor(() => expect(asked).toHaveLength(2));
   });
 
-  it("criterion 11: changing a locked ISBN asks first; « Changer » clears what it filled, « Annuler » keeps all", async () => {
+  it("criterion 11, review P3: a locked ISBN is read-only; « Changer l'ISBN » asks first; « Changer » clears what it filled and the new ISBN is looked up, « Annuler » keeps all", async () => {
     const user = userEvent.setup();
     studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));
-    byIsbn({ status: "NONE", source: null, edition: null, facts: null });
     expect(title()).toHaveAttribute("readonly");
+    expect(isbn()).toHaveAttribute("readonly");
+    // A keystroke never opens the overlay nor changes the ISBN.
     await user.type(isbn(), "1");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(isbn()).toHaveValue(ISBN);
+    await user.click(screen.getByRole("button", { name: "Changer l'ISBN" }));
     const confirm = await screen.findByRole("alertdialog");
     expect(confirm).toHaveTextContent("Changer d'ISBN efface la fiche remplie");
     await user.click(within(confirm).getByRole("button", { name: "Annuler" }));
     expect(isbn()).toHaveValue(ISBN);
     expect(screen.getByLabelText("Titre")).toHaveValue("Can't Hurt Me");
-    await user.type(isbn(), "1");
+    // The drawer's closing animation never ends in jsdom: the page is still marked hidden.
+    await user.click(screen.getByRole("button", { name: "Changer l'ISBN", hidden: true }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Changer" }));
-    expect(isbn()).toHaveValue(`${ISBN}1`);
+    expect(isbn()).toHaveValue("");
+    expect(isbn()).not.toHaveAttribute("readonly");
     expect(screen.getByLabelText("Titre")).toHaveValue("");
     expect(screen.getByLabelText("Titre")).not.toHaveAttribute("readonly");
+    // Every keystroke of the new ISBN is kept, then it is looked up.
+    const asked: string[] = [];
+    answer = (url) => {
+      if (!url.startsWith("/api/v1/seller/editions/by-isbn")) return null;
+      asked.push(url);
+      return Response.json({ isbn13: OTHER_ISBN, status: "NONE", source: null, edition: null, facts: null, locked: [] });
+    };
+    await user.type(isbn(), OTHER_ISBN);
+    expect(isbn()).toHaveValue(OTHER_ISBN);
+    await waitFor(() => expect(asked.some((url) => url.includes(OTHER_ISBN))).toBe(true));
   });
 
-  it("criterion 11: erasing a locked ISBN unlocks the facts, values kept", async () => {
+  it("criterion 11: « Pas d'ISBN ? » on a locked ISBN erases it and unlocks the facts, values kept", async () => {
     const user = userEvent.setup();
     studio(draftOf({ book: { ...FACTS, isbn: ISBN }, isbnLookup: { status: "FOUND", source: "OPEN_LIBRARY" } }));
-    await user.clear(isbn());
+    await user.click(screen.getByRole("button", { name: "Pas d'ISBN ?" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(isbn()).toHaveValue("");
     expect(title()).toHaveValue("Can't Hurt Me");
     expect(title()).not.toHaveAttribute("readonly");
   });

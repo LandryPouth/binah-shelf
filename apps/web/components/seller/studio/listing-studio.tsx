@@ -252,20 +252,23 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
           } }
         : { status: "LOADING" };
   const locked = lockedFields(kept, values.book);
-  // Changing a locked ISBN erases the facts it filled: asked first. Erasing it unlocks them, values kept.
-  const [pendingIsbn, setPendingIsbn] = useState<string | null>(null);
+  // A locked ISBN is read-only (review 15-07, P3: never an overlay per keystroke). « Changer l'ISBN »
+  // asks first, then erases it with the facts it filled, and the new one typed is looked up.
+  // « Pas d'ISBN ? » erases it alone: the facts unlocked, values kept.
+  const [askingIsbnChange, setAskingIsbnChange] = useState(false);
   const changeIsbn = (isbn: string) => {
     const same = isbn13Of(isbn) !== null && isbn13Of(isbn) === isbn13;
-    if (locks(kept) && isbn.trim() !== "" && !same) return setPendingIsbn(isbn);
     update({ book: { isbn }, ...(!same && kept && { isbnLookup: null }) });
   };
+  const eraseIsbn = () => update({ book: { isbn: "" }, isbnLookup: null });
   const confirmIsbnChange = () => {
-    const isbn = pendingIsbn ?? "";
-    setPendingIsbn(null);
+    setAskingIsbnChange(false);
     setFilled(false);
-    const cleared: Partial<BookValues> = { isbn };
+    const cleared: Partial<BookValues> = { isbn: "" };
     for (const field of Object.values(FACT_FIELDS)) if (locked.has(field)) Object.assign(cleared, { [field]: field === "language" ? null : "" });
     update({ book: cleared, fromEditionId: null, isbnLookup: null });
+    // After the overlay gives the focus back: the ISBN field, now editable.
+    setTimeout(() => document.getElementById(`${id}-book-isbn`)?.focus(), 0);
   };
   const changeCopy = (patch: Partial<CopyValues>) => update({ copy: patch });
   const photosChanged = useCallback(
@@ -463,6 +466,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
                 lookup={lookupView}
                 locked={locked}
                 onIsbnChange={changeIsbn}
+                onAskIsbnChange={locks(kept) && isbn13 ? () => setAskingIsbnChange(true) : undefined}
+                onEraseIsbn={locks(kept) ? eraseIsbn : undefined}
                 report={isbn13 ? <FactsReport key={isbn13} isbn={isbn13} facts={factsShown(values.book)} /> : null}
                 afterTitle={
                   <OtherTitleField
@@ -612,8 +617,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       </div>
 
       <AlertOverlay
-        open={pendingIsbn !== null}
-        onOpenChange={(open) => !open && setPendingIsbn(null)}
+        open={askingIsbnChange}
+        onOpenChange={setAskingIsbnChange}
         title={tAll("isbnFirst.change.title")}
         description={tAll("isbnFirst.change.description")}
         cancelLabel={tAll("isbnFirst.change.cancel")}

@@ -69,6 +69,8 @@ export function BookFields({
   lookup = { status: "IDLE" },
   locked = new Set(),
   onIsbnChange,
+  onAskIsbnChange,
+  onEraseIsbn,
   report,
 }: {
   id: string;
@@ -89,8 +91,14 @@ export function BookFields({
   lookup?: IsbnLookupView;
   /** The fields a lookup filled: read-only, with a lock. */
   locked?: ReadonlySet<BookField>;
-  /** The ISBN typed (the studio asks first when it would erase locked facts); `onChange` otherwise. */
+  /** The ISBN typed; `onChange` otherwise. */
   onIsbnChange?: (isbn: string) => void;
+  /**
+   * Given when the ISBN filled locked facts (review 15-07, P3): the ISBN is read-only, « Changer l'ISBN »
+   * asks first (never a keystroke), « Pas d'ISBN ? » erases it and unlocks the facts, values kept.
+   */
+  onAskIsbnChange?: () => void;
+  onEraseIsbn?: () => void;
   /** « Signaler une erreur » and its overlay, beside the source line. */
   report?: ReactNode;
 }) {
@@ -217,21 +225,32 @@ export function BookFields({
           inputMode="numeric"
           value={values.isbn}
           onChange={(event) => (onIsbnChange ?? ((isbn: string) => onChange({ isbn })))(event.target.value)}
+          readOnly={Boolean(onAskIsbnChange)}
           maxLength={REFERENCE_RULES.isbnTypedMax}
           invalid={Boolean(errors.isbn || isbnOther)}
           describedBy={isbnOther ? `${id}-isbn-other` : errorId("isbn")}
           autoComplete="off"
-          className="font-mono"
+          className={onAskIsbnChange ? "bg-mist font-mono text-ink-2" : "font-mono"}
           aria-describedby={errors.isbn || isbnOther ? (isbnOther ? `${id}-isbn-other` : errorId("isbn")) : `${id}-isbn-hint`}
           labelAside={
-            <Button
-              variant="link"
-              type="button"
-              className="h-auto px-0 py-1 text-[13px]"
-              onClick={() => document.getElementById(`${id}-title`)?.focus()}
-            >
-              {tIsbn("noIsbn")}
-            </Button>
+            <span className="flex items-center gap-3">
+              {onAskIsbnChange ? (
+                <Button variant="link" type="button" className="h-auto px-0 py-1 text-[13px]" onClick={onAskIsbnChange}>
+                  {tIsbn("changeIsbn")}
+                </Button>
+              ) : null}
+              <Button
+                variant="link"
+                type="button"
+                className="h-auto px-0 py-1 text-[13px]"
+                onClick={() => {
+                  onEraseIsbn?.();
+                  document.getElementById(`${id}-title`)?.focus();
+                }}
+              >
+                {tIsbn("noIsbn")}
+              </Button>
+            </span>
           }
         >
           <p id={`${id}-isbn-hint`} className="mt-1.5 text-[13px] text-muted">

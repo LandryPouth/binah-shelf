@@ -2777,6 +2777,7 @@
   "isbnFirst": {
     "hint": "On the back of the book, above the barcode.",
     "noIsbn": "No ISBN?",
+    "changeIsbn": "Change the ISBN",
     "looking": "Looking this book up…",
     "none": "We don't know this ISBN: fill in the details.",
     "unknown": "Can't look it up right now.",

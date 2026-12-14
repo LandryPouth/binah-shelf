@@ -43,7 +43,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
 const { default: AdminPage } = await import("@/app/[locale]/(admin)/admin/page");
-const { approveShop, refuseShop, markCallbackDone, reasonFits } = await import("@/lib/admin-shops");
+const { approveShop, refuseShop, markCallbackDone, reasonFits, correctFacts } = await import("@/lib/admin-shops");
 
 const NOW = new Date("2026-12-02T10:05:00.000Z");
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -538,6 +538,8 @@ describe("the guichet's calls, in the browser", () => {
     expect(await approveShop("s-1", refusing(404))).toEqual({ ok: false, error: "notPending" });
     expect(await refuseShop("s-1", "Une raison assez longue.", refusing(403, "OWN_APPLICATION"))).toEqual({ ok: false, error: "own" });
     expect(await markCallbackDone("c-1", refusing(409, "CALLBACK_CLOSED"))).toEqual({ ok: false, error: "closed" });
+    // Review 15-07 P3: a correction to another work's title and author.
+    expect(await correctFacts("9781544512280", { title: "T", author: "A", publisher: null, publishedYear: null, pages: null, language: null, reason: "r" }, refusing(409, "FACTS_SAME_AS_OTHER_BOOK"))).toEqual({ ok: false, error: "sameAsOtherBook" });
     expect(await refuseShop("s-1", "x", refusing(500))).toEqual({ ok: false, error: "failed" });
   });
 
