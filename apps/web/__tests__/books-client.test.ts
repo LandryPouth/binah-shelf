@@ -43,6 +43,7 @@ const page: BookPage = {
   ],
   shopsCount: 1,
   minPriceXaf: 7500,
+  maxPriceXaf: 7500,
   sameRayon: [],
   otherTitles: [],
 };

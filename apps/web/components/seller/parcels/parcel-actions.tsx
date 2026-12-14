@@ -1,7 +1,8 @@
 "use client";
 
 import { Button } from "@binah/ui/components/button";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
+import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,16 +15,17 @@ import { acceptOrder } from "@/lib/seller-orders";
  */
 export function AcceptButton({ orderRef }: { orderRef: string }) {
   const t = useTranslations("sellerParcels");
-  const router = useRouter();
+  const refresh = useRefreshWithLoading();
+  const trackLoading = useTrackLoading();
   const [busy, setBusy] = useState(false);
   async function accept() {
     setBusy(true);
-    const outcome = await acceptOrder(orderRef);
+    const outcome = await trackLoading(acceptOrder(orderRef));
     setBusy(false);
     if (outcome.ok) toast.success(t("accepted", { ref: orderRef }));
     else if (!outcome.signedOut) toast.error(t(`errors.${outcome.form ?? "failed"}`));
     // Accepted, signed out (the page then asks to sign in again), or gone: the page reads again.
-    if (outcome.ok || outcome.signedOut || outcome.form === "gone") router.refresh();
+    if (outcome.ok || outcome.signedOut || outcome.form === "gone") refresh();
   }
   return (
     <Button type="button" size="lg" className="h-10 rounded-full px-5 text-[14px]" disabled={busy} aria-busy={busy || undefined} onClick={accept}>

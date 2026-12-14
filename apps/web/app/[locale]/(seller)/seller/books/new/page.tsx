@@ -17,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * `/seller/books/new` (story 04-02), « Ajouter un livre », now the studio's entry (story 15-06): a
  * draft is made on the server (`POST /v1/seller/drafts` with the visitor's cookies; the seller's
  * empty one, never typed in, is given again), then the page is the studio's. A shop not approved
- * leads to its application, as before.
+ * leads to its application, as before. A suspended shop (story 10-03) reads its
+ * suspension, never an offer to apply again (in `DraftUnavailable`).
  */
 export default async function NewBookPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

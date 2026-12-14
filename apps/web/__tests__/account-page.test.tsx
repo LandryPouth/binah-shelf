@@ -42,16 +42,17 @@ const ME = {
   memberSince: "2026-03-04T10:00:00.000Z",
 };
 const HOUR = 60 * 60 * 1000;
+const NOTIFICATIONS = { phone: null, consent: null, optedOut: false, kinds: [] };
 
 /** The props the page gave the view, found in its tree. */
-function viewProps(tree: unknown): { devices: unknown } {
+function viewProps(tree: unknown): { devices: unknown; notifications: unknown } {
   const stack = [tree];
   while (stack.length) {
     const node = stack.pop();
     if (Array.isArray(node)) stack.push(...node);
     else if (isValidElement(node)) {
       const element = node as ReactElement<{ children?: unknown }>;
-      if (element.type === AccountView) return element.props as { devices: unknown };
+      if (element.type === AccountView) return element.props as { devices: unknown; notifications: unknown };
       stack.push(element.props.children);
     }
   }
@@ -61,6 +62,7 @@ function viewProps(tree: unknown): { devices: unknown } {
 describe("/account page", () => {
   beforeEach(() => {
     answers["/v1/me"] = { status: 200, data: ME };
+    answers["/v1/me/notifications"] = { status: 200, data: NOTIFICATIONS };
   });
 
   it("« Cet appareil » reads « maintenant », however long ago its tokens last renewed", async () => {
@@ -83,6 +85,13 @@ describe("/account page", () => {
     answers["/v1/me/sessions"] = { status: 500 };
     const { devices } = viewProps(await AccountPage());
     expect(devices).toBeNull();
+  });
+
+  it("« Ce qu’on vous envoie » is read with the visitor's cookies; failing, it is null (its own error state), the page still renders (story 11-03)", async () => {
+    answers["/v1/me/sessions"] = { status: 200, data: [] };
+    expect(viewProps(await AccountPage()).notifications).toEqual(NOTIFICATIONS);
+    answers["/v1/me/notifications"] = { status: 500 };
+    expect(viewProps(await AccountPage()).notifications).toBeNull();
   });
 
   it("a 401 on either call (a token that does not name its session included) renews first", async () => {

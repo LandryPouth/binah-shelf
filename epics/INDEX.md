@@ -79,7 +79,7 @@ the proof-derived state comes from `ai-flow status`.
 - 07-05 · Mes commandes · done
 - 07-06 · Vos colis · done
 - 07-07 · Préparer un colis · done
-- 07-08 · Deux modes de remise et prix de livraison par quartier · planned
+- 07-08 · Deux modes de remise et prix de livraison par quartier · done
 
 ### Epic 09 — Remise & litiges (`epics/epic-09-handover-and-disputes/`)
 
@@ -118,7 +118,7 @@ the proof-derived state comes from `ai-flow status`.
 - 12-04 · A copy's description, translated on the book page · done
 - 12-05 · Translation guardrails and the owner's switch · done
 - 12-06 · Shop texts and book summaries, translated · planned
-- 12-07 · The CI goes red on missing or hard-coded text · planned
+- 12-07 · The CI goes red on missing or hard-coded text · done
 - 12-08 · An order's handover and the deletion word read in the reader's language · done
 
 ### Epic 13 — Mise en ligne (`epics/epic-13-go-live/`)
@@ -148,6 +148,12 @@ the proof-derived state comes from `ai-flow status`.
 - 15-04 · 100 à 300 paires de titres, prises aux sources ouvertes (en tout dernier) · planned
 - 15-05 · Les titres trouvés dans les sources ouvertes · planned
 - 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul · planned
+
+### Epic 16 — Une app qui paraît rapide et jamais vide (`epics/epic-16-feels-fast-and-full/`)
+
+- 16-01 · « N boutiques · min – max » sur la page livre · planned
+- 16-02 · La barre de chargement en haut de l'app · planned
+- 16-03 · « Livres » jamais vide : des rayons et des badges · planned
 
 <!-- coding-flow:index:end -->
 

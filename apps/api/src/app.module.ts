@@ -24,6 +24,10 @@ import { ReportingModule } from './common/reporting/reporting.module.js';
 import { PhoneVerificationModule } from './phone-verification/public/index.js';
 import { SellerModule } from './seller/seller.module.js';
 import { ShelfModule } from './shelf/shelf.module.js';
+import { NotificationsModule } from './notifications/public/index.js';
+import { RequestsModule } from './requests/public/index.js';
+import { SupportModule } from './support/public/index.js';
+import { ModerationModule } from './moderation/public/index.js';
 import { CartModule } from './cart/public/index.js';
 import { OrdersModule } from './orders/public/index.js';
 import { ShopsModule } from './shops/shops.module.js';
@@ -43,6 +47,10 @@ import { ShopsModule } from './shops/shops.module.js';
     CatalogModule,
     IdentityModule,
     ShelfModule,
+    NotificationsModule,
+    RequestsModule,
+    SupportModule,
+    ModerationModule,
     CartModule,
     OrdersModule,
     PhoneVerificationModule,

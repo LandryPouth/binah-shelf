@@ -162,14 +162,14 @@ export type SaveOutcome =
   | { ok: true; application: ShopApplication; unsaved?: FieldErrors }
   | { ok: false; signedOut?: true; fields: FieldErrors; form?: ApplicationError };
 
-async function call(path: string, method: "POST" | "PATCH", body: unknown, send: typeof fetch, keepalive = false): Promise<Response | null> {
+async function call(path: string, method: "POST" | "PATCH", body: unknown, send: typeof fetch, keepalive = false, locale?: string): Promise<Response | null> {
   try {
     return await fetchWithSession(
       `/api/v1/shop-application${path}`,
       {
         method,
         credentials: "same-origin",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(locale && { "accept-language": locale }) },
         body: JSON.stringify(body),
         ...(keepalive && { keepalive }),
       },
@@ -218,13 +218,14 @@ async function refusal(res: Response | null): Promise<{ ok: false; signedOut?: t
  * A field `checkDraft` refuses is left out and named in `unsaved` (review 2: never dropped
  * silently). A draft created meanwhile in another tab (`APPLICATION_EXISTS`) is saved instead,
  * and one gone (`NO_APPLICATION`) is created again: the last write wins. `keepalive` lets the
- * request outlive the page (a tab closed, the app switched).
+ * request outlive the page (a tab closed, the app switched). `locale`: the page's language, sent as
+ * `accept-language`, the tagline's language when the account has none (story 12-06, review 1).
  */
 export async function saveDraft(
   values: ShopProfile,
   exists: boolean,
   send: typeof fetch = fetch,
-  { keepalive = false }: { keepalive?: boolean } = {},
+  { keepalive = false, locale }: { keepalive?: boolean; locale?: string } = {},
 ): Promise<SaveOutcome> {
   const unsaved = checkDraft(values, true);
   // Story 14-02: a name, tagline, district or address with a contact detail is left out of the draft and
@@ -241,13 +242,13 @@ export async function saveDraft(
   const blocking = Object.fromEntries(Object.entries(unsaved).filter(([field]) => (CREATES as readonly string[]).includes(field))) as FieldErrors;
   if (!exists && Object.keys(blocking).length) return { ok: false, fields: blocking };
   const body = draftBody(values, unsaved);
-  let res = await call("", exists ? "PATCH" : "POST", body, send, keepalive);
+  let res = await call("", exists ? "PATCH" : "POST", body, send, keepalive, locale);
   if (res && res.status === 409 && !exists) {
     const code = ((await res.clone().json().catch(() => ({}))) as ApiErrorBody).error?.code;
-    if (code === "APPLICATION_EXISTS") res = await call("", "PATCH", body, send, keepalive);
+    if (code === "APPLICATION_EXISTS") res = await call("", "PATCH", body, send, keepalive, locale);
   } else if (res && res.status === 404 && exists) {
     if (Object.keys(blocking).length) return { ok: false, fields: blocking };
-    res = await call("", "POST", body, send, keepalive);
+    res = await call("", "POST", body, send, keepalive, locale);
   }
   if (res?.ok) return { ok: true, application: (await res.json()) as ShopApplication, unsaved };
   const { code: _code, ...outcome } = await refusal(res);
@@ -288,4 +289,16 @@ export async function reopenApplication(send: typeof fetch = fetch): Promise<{ o
   if (res?.status === 401) return { ok: false, signedOut: true, form: "failed" };
   if (res?.status === 409) return { ok: false, form: "locked" };
   return { ok: false, form: "failed" };
+}
+
+/** The caller's suspension, as « Ma boutique » reads it (story 10-03): since when and why, or null (not suspended, or unreadable). */
+export async function readMySuspension(send: typeof fetch = fetch): Promise<{ since: string; reason: string } | null> {
+  try {
+    const res = await fetchWithSession("/api/v1/seller/store/suspension", { credentials: "same-origin", cache: "no-store" }, send);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { since?: unknown; reason?: unknown };
+    return typeof body.since === "string" && typeof body.reason === "string" ? { since: body.since, reason: body.reason } : null;
+  } catch {
+    return null;
+  }
 }

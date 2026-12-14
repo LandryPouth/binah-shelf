@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-13T21:12:33.443Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you",
+  "provenance": {
+    "capturedAt": "2026-12-13T21:12:31.617Z",
+    "git": {
+      "commit": "327db787abed8a6285f134c1a6fc85cac1958dbf",
+      "shortCommit": "327db78",
+      "branch": "story-11-03-what-we-send-you",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "bc22b0446667e8af279c4ef4fac9983b764dd6eb"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-03-what-we-send-you",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "c05f741f7137516c1ad1b53333efff8dea7d3c6a",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "story-11-02-shared-meta-webhook",
+    "mergeBase": "bf665e7a6db0605972f25aafb226fdd618cc515c",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given Aïcha with no verified number, when she opens « Ce qu'on vous envoie », then she is offered the code step; after a verified code and consent, all four kinds are on.",
+      "Given Aïcha turns « Réponses à mes demandes » off, when Page 237 answers her request, then the notification is `SKIPPED · KIND_OFF`; given she turns it back on, then the next is `SENT`.",
+      "Given a reader who never consented but verified a number for a shop application, when a shop answers their request, then `SKIPPED · NO_CONSENT`.",
+      "Given Aïcha's consent for number A, when she verifies number B, then nothing is sent until she consents for B.",
+      "Given reader B, when calling `PUT /v1/me/notifications`, then only B's preferences change.",
+      "Given « Mon compte » at 390 px (drawer) and 1440 px, when rendered, then it matches boards Compte and Compte-notifs-mobile, and the Phase 2 rows are disabled."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "bf665e7a6db0605972f25aafb226fdd618cc515c",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 536,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/shared:build: cache hit, replaying logs cae82c11d9a71b7c\n@binah/openapi-client:build: cache hit, replaying logs f0a5bd3f51b848f1\n@binah/ui:typecheck: cache hit, replaying logs d138e5971d175f73\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/shared:typecheck: cache hit, replaying logs 1fb150fdee61d259\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs a633adabc25620d0\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-02-shared-meta-webhook/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:build: cache hit, replaying logs 9b1f26aff9cbb375\n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 1fd5b7cc817609f1\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs cee96bf1a90de682\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    42ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 874694,
+      "cache": "partial",
+      "cached": 7,
+      "total": 10,
+      "stdoutTail": "  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 591.778307\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when notifications imports a domain module (story 11-01), naming the rule\nok 97 - lint:deps fails when notifications imports a domain module (story 11-01), naming the rule\n  ---\n  duration_ms: 608.63445\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 553.378716\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 563.895832\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 497.146492\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 101 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 620.820338\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 102 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 780.446673\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nnot ok 103 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3400.264389\n  type: 'test'\n  location: '/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/scripts/lint-deps.test.mjs:65:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    \n      error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/whatsapp-message-sender.ts\n      error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/dev-whatsapp-message-sender.ts\n    \n    x 2 dependency violations (2 errors, 0 warnings). 1300 modules, 5114 dependencies cruised.\n    \n    \n    \n    2 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 2\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you/scripts/lint-deps.test.mjs:70:10)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 104 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 190.343175\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 105 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 129.796304\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 106 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 119.297429\n  type: 'test'\n  ...\n1..106\n# tests 106\n# suites 0\n# pass 105\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10850.048778\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/global-error.test.tsx \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 138\u001b[2mms\u001b[22m\u001b[39m",
+        "not ok 103 - lint:deps passes on the real tree",
+        "failureType: 'testCodeFailure'",
+        "error: |-",
+        "error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/whatsapp-message-sender.ts",
+        "error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/dev-whatsapp-message-sender.ts",
+        "x 2 dependency violations (2 errors, 0 warnings). 1300 modules, 5114 dependencies cruised.",
+        "code: 'ERR_ASSERTION'",
+        "name: 'AssertionError'",
+        "expected: 0",
+        "# fail 1",
+        "ELIFECYCLE  Test failed. See above for more details."
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5271,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "xpect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 25 warnings and 0 errors.\n@binah/api:lint: Finished in 3.1s on 488 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs bc05029b782ec0ff\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.\n@binah/ui:lint:      ,-[src/components/overlay.test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 754ms on 72 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    57ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 2,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2736,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-03-what-we-send-you\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n  error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/whatsapp-message-sender.ts\n  error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/dev-whatsapp-message-sender.ts\n\nx 2 dependency violations (2 errors, 0 warnings). 1300 modules, 5114 dependencies cruised.\n\n ELIFECYCLE  Command failed with exit code 2.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/whatsapp-message-sender.ts",
+        "error phone-messages-via-verification-only: apps/api/test/notification-preferences.e2e-spec.ts → apps/api/src/common/phone-messages/dev-whatsapp-message-sender.ts",
+        "x 2 dependency violations (2 errors, 0 warnings). 1300 modules, 5114 dependencies cruised.",
+        "ELIFECYCLE  Command failed with exit code 2."
+      ]
+    }
+  ]
+}

@@ -29,6 +29,8 @@ const chip = cn(
  * below the wide layout), then « Derniers mouvements » (05-03: in the panel, or a link above the
  * table where the panel is hidden); the eyebrow's totals over the title and the shelf view under
  * the head (05-05: one spine per copy of the filter, each a link to its row). « Scanner » is Phase 2.
+ * `readOnly` (a suspended shop, story 10-03): no « Ajouter un livre », no stock panel; rendered
+ * outside the stock providers, the rows show their stock and title as plain text.
  */
 export function MyBooks({
   items,
@@ -36,6 +38,7 @@ export function MyBooks({
   summary = null,
   drafts = [],
   draftsFailed = false,
+  readOnly = false,
 }: {
   items: MyListing[];
   filter: BookFilter;
@@ -43,6 +46,7 @@ export function MyBooks({
   drafts?: DraftSummary[];
   /** The drafts could not be read: said under the head, never shown as « none » (review P3-6). */
   draftsFailed?: boolean;
+  readOnly?: boolean;
 }) {
   const t = useTranslations("myBooks");
   const shown = items.filter((item) => keeps(filter, item));
@@ -55,12 +59,14 @@ export function MyBooks({
         <StockTotals summary={summary} />
         <h1 className={cn("text-ink", sectionTitleClass)}>{t("title")}</h1>
       </div>
-      <Link
-        href={routes.sellerBookNew}
-        className={cn("inline-flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-medium text-paper no-underline hover:bg-accent-strong", focusRing)}
-      >
-        {t("add")}
-      </Link>
+      {readOnly ? null : (
+        <Link
+          href={routes.sellerBookNew}
+          className={cn("inline-flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-medium text-paper no-underline hover:bg-accent-strong", focusRing)}
+        >
+          {t("add")}
+        </Link>
+      )}
     </header>
   );
   const draftsNotice = draftsFailed ? (
@@ -81,7 +87,7 @@ export function MyBooks({
           label={t("empty.label")}
           title={t("empty.title")}
           description={t("empty.description")}
-          actions={[{ href: routes.sellerBookNew, label: t("empty.action"), variant: "ink" }]}
+          actions={readOnly ? [] : [{ href: routes.sellerBookNew, label: t("empty.action"), variant: "ink" }]}
         />}
       </div>
     );
@@ -91,7 +97,7 @@ export function MyBooks({
       {draftsNotice}
       <DraftsPanel drafts={newDrafts} />
       <StockShelf items={items} shown={shown} />
-      <div className="grid grid-cols-1 items-start gap-7 pb-16 wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12">
+      <div className={cn("grid grid-cols-1 items-start gap-7 pb-16", !readOnly && "wide:grid-cols-[minmax(0,1.45fr)_minmax(0,0.95fr)] wide:gap-12")}>
         <section aria-label={t("tableLabel")} className="min-w-0">
           <nav aria-label={t("filtersLabel")} className="mb-4.5 flex flex-wrap gap-2">
             {chipsOf(items, filter, summary, newDrafts.length).map(({ filter: key, count }) => (
@@ -100,7 +106,7 @@ export function MyBooks({
               </Link>
             ))}
           </nav>
-          <LatestMovementsLink />
+          {readOnly ? null : <LatestMovementsLink />}
           <BookRowsHead />
           {shown.length ? (
             <ul aria-label={t("tableLabel")}>
@@ -118,13 +124,15 @@ export function MyBooks({
           )}
         </section>
         {/* The board's right column (`.aside.side`): « Corriger un stock » (05-01), then the movements (05-03). */}
-        <aside data-slot="stock-panel" className="hidden self-stretch wide:block">
-          <StockCorrectionAside>
-            <LatestMovements />
-          </StockCorrectionAside>
-        </aside>
+        {readOnly ? null : (
+          <aside data-slot="stock-panel" className="hidden self-stretch wide:block">
+            <StockCorrectionAside>
+              <LatestMovements />
+            </StockCorrectionAside>
+          </aside>
+        )}
       </div>
-      <StockCorrectionOverlay />
+      {readOnly ? null : <StockCorrectionOverlay />}
     </div>
   );
 }

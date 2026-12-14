@@ -1,6 +1,6 @@
 # Tasks — Story 15-07
 
-## Status: done
+## Status: in-progress
 
 ## Pre-Implementation
 
@@ -21,7 +21,7 @@
 
 ## Validation
 
-- [x] Commands of `plan.md` green, through `heavy ai-flow verify --story`
+- [ ] Commands of `plan.md` green, through `heavy ai-flow verify --story` (re-proof owed after the merge of develop, 14/12)
 
 ## Acceptance Traceability
 

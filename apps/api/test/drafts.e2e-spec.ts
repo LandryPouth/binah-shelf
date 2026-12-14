@@ -401,6 +401,27 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
     expect((await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
   });
 
+  it('integration with 10-03: a suspended shop writes no draft (no new one, no save, no delete), each refused as its other writes; it still reads them', async () => {
+    const me = await seller('suspendue');
+    const book = await work('suspendue');
+    const draft = await completeDraft(me, book);
+    await prisma.store.update({ where: { id: me.store.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    const refusals = [
+      await http().post('/v1/seller/drafts').set('Cookie', me.cookie).expect(403),
+      await save(me, draft.id, { revision: draft.revision, copy: { priceXaf: 2600 } }).expect(403),
+      await http().delete(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).expect(403),
+    ];
+    for (const refused of refusals) {
+      // The same code and words as every seller write of a suspended shop (10-03, review P3).
+      expect(refused.body.error.code).toBe('SHOP_NOT_APPROVED');
+      expect(refused.body.error.message).toMatch(/suspendue/);
+    }
+    const row = await prisma.listingDraft.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(row.revision).toBe(draft.revision);
+    expect(await prisma.listingDraft.count({ where: { storeId: me.store.id } })).toBe(1);
+    await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).expect(200);
+  });
+
   it('criterion 11: 100 open drafts at most; the 121st save in a minute is 429', async () => {
     const me = await seller('limite');
     await prisma.listingDraft.createMany({ data: Array.from({ length: DRAFTS_MAX }, () => ({ storeId: me.store.id, createdBy: me.id, revision: 2, book: { title: 'Typé' } })) });

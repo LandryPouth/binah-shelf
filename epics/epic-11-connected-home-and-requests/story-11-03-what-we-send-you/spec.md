@@ -36,12 +36,12 @@ In « Mon compte », the reader sees what Binah Shelf may send them on WhatsApp 
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha with no verified number, when she opens « Ce qu'on vous envoie », then she is offered the code step; after a verified code and consent, all four kinds are on.
-- [ ] Given Aïcha turns « Réponses à mes demandes » off, when Page 237 answers her request, then the notification is `SKIPPED · KIND_OFF`; given she turns it back on, then the next is `SENT`.
-- [ ] Given a reader who never consented but verified a number for a shop application, when a shop answers their request, then `SKIPPED · NO_CONSENT`.
-- [ ] Given Aïcha's consent for number A, when she verifies number B, then nothing is sent until she consents for B.
-- [ ] Given reader B, when calling `PUT /v1/me/notifications`, then only B's preferences change.
-- [ ] Given « Mon compte » at 390 px (drawer) and 1440 px, when rendered, then it matches boards Compte and Compte-notifs-mobile, and the Phase 2 rows are disabled.
+- [x] Given Aïcha with no verified number, when she opens « Ce qu'on vous envoie », then she is offered the code step; after a verified code and consent, all four kinds are on.
+- [x] Given Aïcha turns « Réponses à mes demandes » off, when Page 237 answers her request, then the notification is `SKIPPED · KIND_OFF`; given she turns it back on, then the next is `SENT`.
+- [x] Given a reader who never consented but verified a number for a shop application, when a shop answers their request, then `SKIPPED · NO_CONSENT`.
+- [x] Given Aïcha's consent for number A, when she verifies number B, then nothing is sent until she consents for B.
+- [x] Given reader B, when calling `PUT /v1/me/notifications`, then only B's preferences change.
+- [x] Given « Mon compte » at 390 px (drawer) and 1440 px, when rendered, then it matches boards Compte and Compte-notifs-mobile, and the Phase 2 rows are disabled.
 
 ## Edge Cases
 

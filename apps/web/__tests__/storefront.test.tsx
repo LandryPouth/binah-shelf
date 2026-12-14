@@ -265,6 +265,16 @@ describe("/seller « Ma vitrine » (stories 03-07, 04-11)", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it("the editor publishes in its page's language: under /en the request says en (story 12-06, review 2)", async () => {
+    const fetchSpy = api();
+    const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
+    renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />, "en");
+    await editField("Changer le nom", "Nom de la boutique", "Page 237 bis");
+    fireEvent.click(screen.getByRole("button", { name: "Publier les changements · 1" }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(new Headers(fetchSpy.mock.calls[0]![1]!.headers).get("accept-language")).toBe("en");
+  });
+
   it("a new live shop from the page resyncs the storefront, keeping the seller's own edits; « rien n’a changé » reloads it (review 1, P3-4)", async () => {
     const cityNames = { YAOUNDE: "Yaoundé", DOUALA: "Douala" };
     const { rerender } = renderWithIntl(<StorefrontEditor store={STORE as never} greeting="Bonjour" cityNames={cityNames} />);
@@ -314,6 +324,15 @@ describe("the storefront's changes", () => {
     const current = { ...base, name: "Page 237 bis" };
     const server = { ...live, hours: "Tous les jours", name: "Page 237" } as Parameters<typeof valuesOf>[0];
     expect(rebaseValues(current, base, server)).toEqual({ ...base, name: "Page 237 bis", hours: "Tous les jours" });
+  });
+
+  it("a publish sends the page's language, never the browser's, so the API stores the texts' language (story 12-06, review 1)", async () => {
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(live));
+    await publishStorefront({ about: "About us" }, send as typeof fetch, { locale: "en" });
+    expect(new Headers(send.mock.calls[0]![1]!.headers).get("accept-language")).toBe("en");
+    // Without a page language the browser's own header is left alone (nothing forced).
+    await publishStorefront({ about: "About us" }, send as typeof fetch);
+    expect(new Headers(send.mock.calls[1]![1]!.headers).get("accept-language")).toBeNull();
   });
 
   it("a publish whose 2xx body is not JSON is « failed », never a throw", async () => {

@@ -24,6 +24,11 @@ import {
   withoutFilters,
 } from "@/lib/search";
 import { SearchIdle } from "./idle";
+import { Suspense } from "react";
+import { DiscoverShelves } from "@/components/search/discover-shelves";
+import { ShelvesLoading } from "@/components/search/shelves";
+import { RecentShelves } from "@/components/search/recent-shelves";
+import { getDiscover } from "@/lib/discover";
 import type { Metadata } from "next";
 import { pageAlternates } from "@/lib/seo";
 
@@ -44,7 +49,24 @@ export default async function SearchPage({ params: route, searchParams }: Props)
   // The API's bounds (`INVALID_QUERY`, `INVALID_FILTER`, page cap), shared: out of them, a value
   // is dropped; with neither words nor a filter left, the page stays the search's start.
   const address = readSearchAddress(params);
-  if (address.q === null && !hasSearchFilter(address)) return <SearchIdle />;
+  if (address.q === null && !hasSearchFilter(address)) {
+    // Under the chips (story 16-03): the shelves of this browser's recent searches, drawn in the
+    // browser with the search's words, then the server's, streamed in: the page does not wait.
+    return (
+      <SearchIdle
+        shelves={
+          <>
+            <ClientMessages segment="search">
+              <RecentShelves />
+            </ClientMessages>
+            <Suspense fallback={<ShelvesLoading />}>
+              <DiscoverShelves answer={getDiscover()} />
+            </Suspense>
+          </>
+        }
+      />
+    );
+  }
   const page = Math.min(Math.max(Number.parseInt(first(params.page) ?? "1", 10) || 1, 1), SEARCH_RULES.maxPage);
 
   let results: SearchResults;

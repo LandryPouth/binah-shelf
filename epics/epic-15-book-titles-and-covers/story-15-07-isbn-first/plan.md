@@ -34,7 +34,7 @@
 - **Shared Open Library reader** (`common/open-library/open-library-editions.ts`): the title links (15-05) and the facts share the URL, redirect and budget rules; the facts take the whole budget share, the background job half.
 - **The facts adapter returns null (NONE) when the edition has no title or no author**: FOUND always means both (CHECK `IsbnFacts_found_complete`).
 - **`IsbnFactsModule` with no controller:** the guichet imports it alone (importing `CatalogModule` would put the public catalogue routes in the admin space, roles coverage). The dependency rule `admin-no-catalog-listings` now lets `admin` reach `catalog/public` only.
-- **The draft's `isbnLookup`** is its own column (`ListingDraft.isbnLookup`, additive migration `20261214091000_draft_isbn_lookup`) rather than a key of the `book` JSON, so the create body built from `book` never carries it.
+- **The draft's `isbnLookup`** is its own column (`ListingDraft.isbnLookup`, additive migration `20261214180100_draft_isbn_lookup`, first named `20261214091000_…`) rather than a key of the `book` JSON, so the create body built from `book` never carries it.
 - **Plan files taken without merging `develop`**: the plan branch was cut from a newer develop; only the story folder and the epic index line were brought. `develop` is merged when the stacked bases (15-01, 15-05, 15-06) land.
 
 - **Decision (owner 13/12): the ISBN is the first field;** a known ISBN fills the book's facts and locks them; the seller keeps the copy's condition, price, description and photos; no ISBN or an unknown one: manual entry as today.

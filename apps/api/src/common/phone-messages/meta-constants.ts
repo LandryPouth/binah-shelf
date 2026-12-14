@@ -13,3 +13,13 @@ export const WHATSAPP_VARIABLES = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMB
 export function cloudApiConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return WHATSAPP_VARIABLES.every((name) => Boolean(env[name]?.trim()));
 }
+
+/** The Cloud API connection the message sender shares with the code sender (story 11-01). */
+export const WHATSAPP_CONNECTION_VARIABLES = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID'] as const;
+
+/** The approved Meta template of each message kind (story 11-01): all of them, or none. */
+export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
+  request_answered: 'WHATSAPP_TEMPLATE_REQUEST_ANSWERED',
+  /** Story 11-04: « Votre livre « {title} » est en vente chez {shop} : {price} ». */
+  request_found: 'WHATSAPP_TEMPLATE_REQUEST_FOUND',
+} as const;

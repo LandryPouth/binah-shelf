@@ -4,12 +4,12 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261214091000_draft_isbn_lookup (story 15-07): `ListingDraft.isbnLookup`, null on
+ * Migration 20261214180100_draft_isbn_lookup (story 15-07): `ListingDraft.isbnLookup`, null on
  * existing drafts. Then its rollback (review 15-07, P3): the column dropped, the drafts kept, and the
  * migration applies again. On a scratch database of its own
  * (`<test db>_draft_isbn_lookup_migration_test`), built by replaying every migration before it.
  */
-const MIGRATION = '20261214091000_draft_isbn_lookup';
+const MIGRATION = '20261214180100_draft_isbn_lookup';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })

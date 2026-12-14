@@ -4,14 +4,14 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migration 20261214090000_isbn_facts (story 15-07): `IsbnFacts`, `IsbnFactsReport` and
+ * Migration 20261214180000_isbn_facts (story 15-07): `IsbnFacts`, `IsbnFactsReport` and
  * `BookEdition.factsSource` (SELLER on every existing edition). Its CHECKs refuse a FOUND row without
  * a title and an author, a NONE row holding a fact, an ISBN-10, a source key of another shape, an
  * unknown fact name, a second open report of one shop for one ISBN. Then its rollback: all dropped,
  * existing editions untouched, and the migration applies again. On a scratch database of its own
  * (`<test db>_isbn_facts_migration_test`), built by replaying every migration before it.
  */
-const MIGRATION = '20261214090000_isbn_facts';
+const MIGRATION = '20261214180000_isbn_facts';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const before = readdirSync(`${PRISMA_DIR}migrations`, { withFileTypes: true })

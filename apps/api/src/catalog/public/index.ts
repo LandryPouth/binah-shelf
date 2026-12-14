@@ -12,6 +12,7 @@
  * (the one module that talks to Cloudinary).
  * Story 15-07: a book's facts by ISBN (`IsbnFactsService`: the studio's lookup, the lock's
  * preparation before a write, the shops' reports, the owner's correction) and its source port.
+ * Story 16-03: `RecentSales`, where `orders` registers the copies of its paid orders (counts only).
  * Everything else is internal.
  */
 export { CatalogModule } from '../catalog.module.js';
@@ -23,6 +24,7 @@ export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '.
 export { BookFieldsDto } from '../book-fields.dto.js';
 export { othersPriceRange, PRICE_RANGE_MIN_SHOPS, type PriceRange } from '../price-range.js';
 export { hasStock } from '../in-stock-copies.js';
+export { bookIdOfSlug, type InStockOffer, inStockOffersOf } from '../book-offers-read.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
@@ -44,3 +46,4 @@ export {
   FACTS_ORIGINS,
   LOOKUP_STATUSES,
 } from '../isbn-facts/isbn-facts.dto.js';
+export { RecentSales, type RecentSalesSource } from '../recent-sales.js';

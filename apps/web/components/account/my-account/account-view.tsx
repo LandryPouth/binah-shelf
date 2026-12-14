@@ -18,12 +18,15 @@ import { localeMemory } from "@/lib/locale-client";
 import { routes } from "@/lib/navigation";
 import { signOut } from "@/lib/session-client";
 import { LanguageSwitcher } from "@/components/shell/language-switcher";
+import { NotificationSettings, useNotificationsSummary } from "@/components/account/notifications/notification-settings";
+import type { MyNotifications } from "@/lib/notifications-client";
 import { DeleteOverlay, NameOverlay, PasswordOverlay } from "./account-forms";
 import { type AccountDevice, type AccountOverlay, type AccountProfile, SOON_SECTIONS, type SoonSection } from "./types";
 
 /** `devices` is null when the list could not be read: the rest of the page still works. */
 /** `sellLabel`: « Ouvrir ma boutique sur Binah Shelf » (board Compte), the page's words (story 03-03). */
-type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string };
+/** `notifications`: « Ce qu'on vous envoie » (story 11-03), null when it could not be read. */
+type Props = { profile: AccountProfile; devices: AccountDevice[] | null; sellLabel: string; notifications: MyNotifications | null };
 
 /** The desktop sections, in page order: the ids the table of contents points at. */
 const SECTIONS = ["profile", "addresses", "payment", "notifications", "security"] as const;
@@ -45,17 +48,20 @@ function focusSoon(key: string) {
 
 /**
  * `/account` (story 02-06), boards Compte (desktop) and Compte-mobile: who the reader is,
- * their profile, password and devices, sign-out and deletion. Addresses, Mobile Money and
- * notifications are « à venir » until their epics; no figure is shown until real orders
- * exist (no sentence of zeros).
+ * their profile, password and devices, « Ce qu'on vous envoie » (story 11-03), sign-out and
+ * deletion. Addresses and Mobile Money are « à venir » until their epics; no figure is shown
+ * until real orders exist (no sentence of zeros).
  */
-export function AccountView({ profile, devices, sellLabel }: Props) {
+export function AccountView({ profile, devices, sellLabel, notifications: initialNotifications }: Props) {
   const t = useTranslations("myAccount");
   const session = useTranslations("auth.session");
   const close = useTranslations("shell")("close");
   const format = useFormatter();
   const router = useRouter();
   const [overlay, setOverlay] = useState<AccountOverlay | null>(null);
+  // Shared by the desktop section and the mobile drawer: a switch moved in one shows in the other.
+  const [notifications, setNotifications] = useState(initialNotifications);
+  const notificationsTitle = useTranslations("notificationPrefs")("title");
   // A form opened from the security drawer (mobile) goes back to it, on its row, when put away.
   const [returnTo, setReturnTo] = useState<SecurityChild | null>(null);
   // The security drawer reopened by such a form no longer knows the row that first opened it.
@@ -136,8 +142,16 @@ export function AccountView({ profile, devices, sellLabel }: Props) {
         </Button>
       </header>
 
-      <DesktopSections profile={profile} devices={devices} providers={providers} anyProvider={anyProvider} open={open} sellLabel={sellLabel} />
-      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} />
+      <DesktopSections
+        profile={profile}
+        devices={devices}
+        providers={providers}
+        anyProvider={anyProvider}
+        open={open}
+        sellLabel={sellLabel}
+        notifications={<NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} />}
+      />
+      <MobileSections profile={profile} providers={providers} open={open} sellLabel={sellLabel} notifications={notifications} />
 
       <NameOverlay
         name={profile.name}
@@ -195,6 +209,9 @@ export function AccountView({ profile, devices, sellLabel }: Props) {
           <TapRow value={t("delete.label")} hint={t("delete.hint")} onClick={openFromSecurity("delete")} className="text-danger" />
         </div>
       </Overlay>
+      <Overlay open={overlay === "notifications"} onOpenChange={openChange("notifications")} title={notificationsTitle} closeLabel={close}>
+        <NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} compact />
+      </Overlay>
       {SOON_SECTIONS.map((section) => (
         <Overlay
           key={section}
@@ -217,6 +234,7 @@ function DesktopSections({
   anyProvider,
   open,
   sellLabel,
+  notifications,
 }: {
   profile: AccountProfile;
   devices: AccountDevice[] | null;
@@ -224,8 +242,10 @@ function DesktopSections({
   anyProvider: string;
   open: (name: AccountOverlay) => () => void;
   sellLabel: string;
+  notifications: ReactNode;
 }) {
   const t = useTranslations("myAccount");
+  const tNotifications = useTranslations("notificationPrefs");
   const current = useCurrentSection();
   return (
     <div data-slot="account-desktop" className="hidden pt-7.5 desktop:grid desktop:grid-cols-[minmax(0,1fr)] desktop:gap-0 wide:grid-cols-[220px_minmax(0,1fr)] wide:gap-14">
@@ -268,6 +288,9 @@ function DesktopSections({
             <SoonBody section={section} />
           </Group>
         ))}
+        <Group id="notifications" title={tNotifications("title")}>
+          {notifications}
+        </Group>
         <Group id="security" title={t("security.title")}>
           <PasswordRow profile={profile} anyProvider={anyProvider} onOpen={open("password")} />
           <div className="border-b border-line py-4.5">
@@ -296,13 +319,17 @@ function MobileSections({
   providers,
   open,
   sellLabel,
+  notifications,
 }: {
   profile: AccountProfile;
   providers: string;
   open: (name: AccountOverlay) => () => void;
   sellLabel: string;
+  notifications: MyNotifications | null;
 }) {
   const t = useTranslations("myAccount");
+  const tNotifications = useTranslations("notificationPrefs");
+  const summary = useNotificationsSummary(notifications);
   return (
     <div data-slot="account-mobile" className="desktop:hidden">
       <MobileGroup title={t("groups.profile")}>
@@ -319,7 +346,7 @@ function MobileSections({
       </MobileGroup>
       <MobileGroup title={t("groups.preferences")}>
         <LanguageRow compact />
-        <TapRow value={t("soon.notifications.tap")} hint={t("soon.notifications.hint")} onClick={open("notifications")} />
+        <TapRow value={tNotifications("title")} hint={summary} onClick={open("notifications")} />
       </MobileGroup>
       <MobileGroup title={t("groups.help")}>
         <TapRow value={t("security.help")} hint={t("security.helpHint")} href={routes.help} linkAs={Link} />

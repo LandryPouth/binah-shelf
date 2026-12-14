@@ -354,7 +354,8 @@ export class ShopReviewService {
       if (pending.ownerDeleted) throw ownerGone();
       if (pending.phone) {
         const taken = await tx.store.findFirst({
-          where: { phone: pending.phone, status: 'APPROVED', id: { not: id } },
+          // A suspended shop keeps its number (story 10-03).
+          where: { phone: pending.phone, status: { in: ['APPROVED', 'SUSPENDED'] }, id: { not: id } },
           select: { id: true },
         });
         if (taken) throw phoneInUse();

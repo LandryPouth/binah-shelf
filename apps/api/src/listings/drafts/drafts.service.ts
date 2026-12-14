@@ -8,7 +8,7 @@ import { ImageHost } from '../../common/images/image-host.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { SessionUser } from '../../identity/public/index.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ownApprovedShop, ownShop } from '../../shops/public/index.js';
+import { ownApprovedShop, ownShop, ownUnsuspendedShop } from '../../shops/public/index.js';
 import { editionCoverFound } from '../covers/edition-covers.service.js';
 import { ATTACH_WITHIN_MS, destroyDiscarded, mainChoice } from '../listing-photos.js';
 import { listingNotFound, MyListingsService } from '../my-listings.service.js';
@@ -92,8 +92,9 @@ function checked<T extends object>(cls: new () => T, body: object): T {
 /**
  * The studio's drafts (story 15-06): a copy written as it is typed, private to its shop, until
  * « Publier » applies it with today's create or update rules and deletes it, in one transaction.
- * Saves need the caller's shop, whatever its status (a shop suspended meanwhile keeps its typing);
- * opening a draft and publishing it need it approved. Another shop's draft answers 404 as an unknown
+ * Saves and deletes need the caller's shop, whatever its status but suspended (a change asked keeps
+ * its typing; a suspended shop writes nothing, story 10-03); creating, opening a copy's draft and
+ * publishing need it approved; reads need only a shop. Another shop's draft answers 404 as an unknown
  * one. A draft's row is locked (`FOR UPDATE`) by each write, so saves are served one after the other
  * and a save from an older revision is 409 `DRAFT_CHANGED`.
  */
@@ -212,7 +213,7 @@ export class DraftsService {
   /** A save as typed: the fields sent, from the revision `dto.revision`; answers the draft with its next revision. */
   save(user: SessionUser, id: string, dto: SaveDraftDto): Promise<DraftDto> {
     return this.prisma.$transaction(async (tx) => {
-      const shop = await ownShop(tx, user.id);
+      const shop = await ownUnsuspendedShop(tx, user.id);
       const row = await this.lock(tx, shop.id, id);
       if (row.revision !== dto.revision) throw draftChanged(await this.toDto(tx, row));
       const content = contentOf(row);
@@ -298,7 +299,7 @@ export class DraftsService {
    */
   async remove(user: SessionUser, id: string): Promise<void> {
     const freed = await this.prisma.$transaction(async (tx) => {
-      const shop = await ownShop(tx, user.id);
+      const shop = await ownUnsuspendedShop(tx, user.id);
       const row = await this.lock(tx, shop.id, id);
       await tx.listingDraft.delete({ where: { id } });
       if (row.photoUploadIds.length === 0) return [];

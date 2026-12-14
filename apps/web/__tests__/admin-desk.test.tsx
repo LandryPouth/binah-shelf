@@ -120,6 +120,8 @@ function browser(reply: (url: string, init?: RequestInit) => Response = () => Re
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = input as string;
     if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/shop-applications/")) return Response.json(DETAIL);
+    // `?kind=shops` also draws story 10-03's « Toutes les boutiques », which reads its own list.
+    if ((!init?.method || init.method === "GET") && url.startsWith("/api/v1/admin/shops")) return Response.json({ items: [], nextCursor: null });
     return reply(url, init);
   });
 }
@@ -313,6 +315,26 @@ describe("/admin: the guichet (story 03-04)", () => {
     const history = within(dialog).getByRole("heading", { name: "Historique" }).parentElement!;
     expect(history).toHaveTextContent("Complément demandé");
     expect(history).toHaveTextContent("Mireille");
+  });
+
+  it("?shop=<id> from « Journal » opens that shop's detail; closing it drops ?shop= and keeps the chip (story 10-02)", async () => {
+    queue([BAOBAB]);
+    browser();
+    url.params = new URLSearchParams("kind=shops&shop=s-1");
+    await desk();
+    const dialog = await screen.findByRole("dialog", { name: "Librairie Le Baobab" });
+    await within(dialog).findByText("aicha@example.com");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false }));
+  });
+
+  it("?shop= naming a shop the queue does not hold opens nothing, says so and drops ?shop= (story 10-02, review 1)", async () => {
+    queue([BAOBAB]);
+    url.params = new URLSearchParams("kind=shops&shop=gone");
+    await desk();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Cette demande n’est plus dans la file : elle a été tranchée, ou elle attend plus loin dans la liste."));
+    expect(replace).toHaveBeenCalledWith("/admin?kind=shops", { scroll: false });
   });
 
   it("a tick is sent and shown with who ticked it", async () => {

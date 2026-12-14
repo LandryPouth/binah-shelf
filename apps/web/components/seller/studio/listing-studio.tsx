@@ -7,13 +7,13 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of } from "@binah/shared";
 import { useTranslations } from "next-intl";
-import { useRouter as usePlainRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { errorText, validationText } from "@/lib/api-errors";
 import { type BookValues, bookOf, EMPTY_BOOK, isEmptyBook } from "@/lib/book-fields";
 import { DraftSaver, type SaveState } from "@/lib/draft-autosave";
+import { useTrackLoading } from "@/lib/loading";
 import {
   applyPatch,
   discardDraft,
@@ -33,6 +33,8 @@ import {
 import { deleteListing, withdrawListing } from "@/lib/my-books";
 import { routes } from "@/lib/navigation";
 import { type BookRefusal, type CopyValues, copyRefusalTexts, readPrice, readRefusal } from "@/lib/seller-listings";
+import type { MySuspension } from "@/lib/shops";
+import { readMySuspension } from "@/lib/shops-client";
 import { BookFields, type IsbnLookupView } from "../book-fields";
 import { FactsReport } from "../facts-report";
 import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
@@ -43,6 +45,7 @@ import { ListingPreview } from "../listing-preview";
 import { OtherTitleField } from "../other-title-field";
 import { SaveIndicator } from "./save-indicator";
 import { useLeaveGuard } from "../../storefront/use-leave-guard";
+import { SuspendedNotice } from "../suspended-state";
 import { ClearBook, previewOf, Section } from "./studio-parts";
 
 type Busy = "publish" | "discard" | "remove" | "withdraw";
@@ -83,14 +86,25 @@ function subscribeOnline(onChange: () => void) {
   };
 }
 
-export function ListingStudio({ draft: initial, shopName, photosAvailable = true }: { draft: ListingDraft; shopName: string; photosAvailable?: boolean }) {
+export function ListingStudio({
+  draft: initial,
+  shopName,
+  photosAvailable = true,
+  suspension: suspendedAtOpening = null,
+}: {
+  draft: ListingDraft;
+  shopName: string;
+  photosAvailable?: boolean;
+  /** The shop's suspension when the page was read (story 10-03): the studio says so, as « Mes livres » does. */
+  suspension?: MySuspension;
+}) {
   const t = useTranslations("studio");
   const tForm = useTranslations("listingForm");
   const tBooks = useTranslations("myBooks.editor");
   const tAll = useTranslations();
   const router = useRouter();
-  // The leave guard hands an address with its locale (`/fr/...`): pushed as it is.
-  const plainRouter = usePlainRouter();
+  // The top loading bar around « Publier », « Retirer », « Supprimer » and « Abandonner » (story 16-02); the autosave stays quiet.
+  const trackLoading = useTrackLoading();
   const id = useId();
   const [draft, setDraft] = useState(initial);
   const [values, setValues] = useState(() => valuesOfDraft(initial));
@@ -110,6 +124,16 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [suspension, setSuspension] = useState<MySuspension>(suspendedAtOpening);
+  // A write refused with SHOP_NOT_APPROVED: a shop suspended meanwhile reads its suspension (10-03's band), any other the sentence.
+  function refused() {
+    void readMySuspension().then((found) => {
+      if (found) {
+        setSuspension(found);
+        setFormError(null);
+      } else setFormError(tAll("errors.SHOP_NOT_APPROVED"));
+    });
+  }
   const [refusal, setRefusal] = useState<BookRefusal | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -143,6 +167,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
         onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
           if (reason === "signedOut") router.refresh();
+          else if (reason === "refused") refused();
           else setFormError(t("errors.gone"));
         },
       }),
@@ -215,7 +240,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       lookUpIsbn(isbn13, controller.signal).then(
         (answer) => {
           setAsked(null);
-          if (answer.status === "NOT_APPROVED") setFormError(tAll("errors.SHOP_NOT_APPROVED"));
+          if (answer.status === "NOT_APPROVED") refused();
           // Not answered (or refused): the seller fills the sheet, « Réessayer » asks again.
           if (answer.status === "NOT_APPROVED" || answer.status === "INVALID" || answer.status === "UNKNOWN") return setAsked({ isbn: isbn13, status: "UNKNOWN" });
           const isbnLookup = { status: answer.status, source: answer.source };
@@ -330,11 +355,12 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
       setFormError(t("errors.notSaved"));
       return;
     }
-    const outcome = await publishDraft(draft.id);
+    const outcome = await trackLoading(publishDraft(draft.id));
     setBusy(null);
     setAttempt((n) => n + 1);
     if (outcome.ok) return leave(isChange ? t("toasts.changed", { title: outcome.listing.book.title }) : t("toasts.published", { title: outcome.listing.book.title }));
     if (outcome.signedOut) return router.refresh();
+    if (outcome.code === "SHOP_NOT_APPROVED") return refused();
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;
@@ -361,7 +387,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     if (busy) return;
     if (action === "withdraw" && draft.listingId) {
       setBusy("withdraw");
-      const outcome = await withdrawListing(draft.listingId);
+      const outcome = await trackLoading(withdrawListing(draft.listingId));
       setBusy(null);
       if (outcome.ok) {
         toast.success(tBooks("toasts.withdrawn", { title }));
@@ -373,7 +399,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     if (action === "removeListing" && draft.listingId) {
       setBusy("remove");
       saver.dispose();
-      const outcome = await deleteListing(draft.listingId);
+      const outcome = await trackLoading(deleteListing(draft.listingId));
       setBusy(null);
       if (outcome.ok) return leave(tBooks("toasts.removed", { title }));
       saver.revive();
@@ -382,7 +408,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
     }
     setBusy(action === "discard" ? "discard" : "remove");
     saver.dispose();
-    const done = await discardDraft(draft.id);
+    const done = await trackLoading(discardDraft(draft.id));
     setBusy(null);
     if (done) return leave(action === "discard" ? t("toasts.discarded") : t("toasts.removed"));
     saver.revive();
@@ -419,6 +445,11 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
 
   return (
     <div data-slot="listing-studio" data-step={step}>
+      {suspension ? (
+        <div className="mb-6">
+          <SuspendedNotice since={suspension.since} reason={suspension.reason} />
+        </div>
+      ) : null}
       <header className="mb-6 desktop:mb-10">
         <p className="text-[13px] text-muted">
           <Link href={routes.sellerBooks} className={cn("rounded-sm text-muted underline-offset-4 hover:underline", focusRing)}>
@@ -474,7 +505,7 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
                 isbnOther={refusal?.isbnOther ?? null}
                 onChange={changeBook}
                 onPick={pickBook}
-                onNotApproved={() => setFormError(tAll("errors.SHOP_NOT_APPROVED"))}
+                onNotApproved={() => refused()}
                 lookup={lookupView}
                 locked={locked}
                 onIsbnChange={changeIsbn}
@@ -650,7 +681,8 @@ export function ListingStudio({ draft: initial, shopName, photosAvailable = true
           const href = leaving;
           setLeaving(null);
           if (!href) return;
-          if (href.startsWith("/")) plainRouter.push(href);
+          // The href the guard caught already carries its language: the app router leaves it as it is (16-02).
+          if (href.startsWith("/")) router.push(href);
           else window.location.assign(href);
         }}
       />

@@ -24,10 +24,11 @@ import {
 } from './code-rules.js';
 import { type DeliveryFailure, FREED_BY_DELIVERY_FAILURE } from '../common/phone-messages/whatsapp-errors.js';
 import type { PhoneDeliveryStatus } from './whatsapp-webhook/delivery-rules.js';
-import { WhatsAppWebhookService } from './whatsapp-webhook/whatsapp-webhook.service.js';
+import { MetaWebhookPending } from '../meta-webhook/public/index.js';
 import type { CurrentPhoneCodeDto, MyPhoneDto, PhoneCallbackRequestedDto, PhoneCodeSentDto, PhoneVerifiedDto } from './phone-verification.dto.js';
 import { normalizeCameroonPhone } from '../common/phone/cameroon-phone.js';
 import { lockCallbacks, openRequests, PHONE_CALLBACK_DONE, PHONE_CALLBACK_REQUESTED } from './callback-journal.js';
+import { lockNumberFacts, PhoneVerifiedHooks } from './phone-verified-hooks.js';
 
 /** The window of the send a callback answers: the team calls back « sous 24 h ». */
 const CALLBACK_WINDOW_MS = 24 * HOUR_MS;
@@ -88,7 +89,8 @@ export class PhoneVerificationService {
     private readonly prisma: PrismaService,
     private readonly sender: PhoneCodeSender,
     private readonly audit: AuditService,
-    private readonly webhook: WhatsAppWebhookService,
+    private readonly webhook: MetaWebhookPending,
+    private readonly verifiedHooks: PhoneVerifiedHooks,
   ) {}
 
   /**
@@ -198,12 +200,16 @@ export class PhoneVerificationService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Before the row turns verified: a yes being written for this account or number waits, then sees it (11-03 round 2).
+      await lockNumberFacts(tx, user.id, row.phoneE164);
       const spent = await tx.phoneVerification.updateMany({
         where: { id: row.id, consumedAt: null },
         data: { consumedAt: now, verifiedAt: now },
       });
       if (spent.count !== 1) throw dead();
       await this.closeCallbacks(tx, user.id);
+      // Other modules' facts about numbers (a reader's yes, story 11-03) change now, not on a later read.
+      await this.verifiedHooks.run(tx, user.id, row.phoneE164);
     });
     return { phoneMasked: maskPhone(row.phoneE164), verifiedAt: now.toISOString() };
   }

@@ -79,12 +79,15 @@ const LIST: PublicStoreList = {
   ],
 };
 
+/** A shop's words as a French reader reads them, written in French (story 12-06). */
+const asWritten = (text: string) => ({ value: text, original: text, sourceLang: "fr", lang: "fr", status: "same-language" as const });
+
 const STORE: PublicStore = {
   slug: "page-237",
   name: "Page 237",
   city: "YAOUNDE",
   district: "Bastos",
-  tagline: "Littérature africaine, jeunesse et nouveautés, à Bastos depuis 2016.",
+  tagline: asWritten("Littérature africaine, jeunesse et nouveautés, à Bastos depuis 2016."),
   address: "Rue 1.839, en face de la pharmacie",
   about: null,
   hours: null,
@@ -266,7 +269,7 @@ describe("/stores/[slug]", () => {
     expect(screen.getByRole("button", { name: "Partager la boutique" })).toBeInTheDocument();
     expect(screen.getByText("25 livres")).toBeInTheDocument();
     expect(screen.getByText("dont 6 d’occasion")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "À propos" }).parentElement).toHaveTextContent(STORE.tagline!);
+    expect(screen.getByRole("heading", { name: "À propos" }).parentElement).toHaveTextContent(STORE.tagline!.value);
     expect(screen.getByRole("heading", { name: "Retrait à la boutique" }).parentElement).toHaveTextContent(STORE.address!);
     // Not shown for lack of data: follow and clips (Phase 2), delivery and prices (epic 07), hours (03-07: none written yet).
     expect(screen.queryByText(/Suivre|clips|Livraison|Préparation|Horaires|Lun – Ven/)).toBeNull();
@@ -305,11 +308,13 @@ describe("/stores/[slug]", () => {
 
   it("« À propos » and « Horaires » once an approved change wrote them (story 03-07), as text", async () => {
     const about = "<b>Page 237</b> est une petite librairie de Bastos.\n\nOuverte en 2016.";
-    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, about, hours: "Lun – sam · 9 h – 19 h · dimanche fermé" } };
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, about: asWritten(about), hours: "Lun – sam · 9 h – 19 h · dimanche fermé" } };
     renderWithIntl(await StorePage(params("page-237")));
     const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
     expect(aboutBlock).toHaveTextContent("<b>Page 237</b> est une petite librairie de Bastos.");
-    expect(aboutBlock).not.toHaveTextContent(STORE.tagline!);
+    expect(aboutBlock).not.toHaveTextContent(STORE.tagline!.value);
+    // Not translated: no label, no toggle (story 12-06).
+    expect(within(aboutBlock).queryByText(/Traduit automatiquement/)).toBeNull();
     expect(aboutBlock.querySelector("b")).toBeNull();
     const pickup = screen.getByRole("heading", { name: "Retrait à la boutique" }).parentElement!;
     expect(pickup).toHaveTextContent(STORE.address!);
@@ -379,5 +384,95 @@ describe("the shop page's client messages", () => {
   it("send what « Partager » and « Le rayon » read in the browser", async () => {
     const { CLIENT_NAMESPACES } = await import("@/lib/client-messages");
     expect(CLIENT_NAMESPACES.stores).toEqual(expect.arrayContaining(["stores", "book", "search"]));
+  });
+});
+
+describe("a shop's words translated (story 12-06)", () => {
+  const ABOUT = "Une petite librairie tenue en famille.";
+  const translated = (text: string) => ({ value: `[en] ${text}`, original: text, sourceLang: "fr", lang: "en", status: "translated" as const });
+
+  it("translated about toggles: the translation with its label and lang, one tap shows the original in French", async () => {
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, about: translated(ABOUT) } };
+    renderWithIntl(await StorePage(params("page-237")));
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    const text = within(aboutBlock).getByText(`[en] ${ABOUT}`);
+    expect(text).toHaveAttribute("lang", "en");
+    expect(aboutBlock).toHaveTextContent("Traduit automatiquement · Voir l’original");
+    fireEvent.click(within(aboutBlock).getByRole("button", { name: "Voir l’original" }));
+    expect(within(aboutBlock).getByText(ABOUT)).toHaveAttribute("lang", "fr");
+    expect(within(aboutBlock).getByRole("button", { name: "Voir la traduction" })).toBeInTheDocument();
+    // One label for the block.
+    expect(aboutBlock.querySelectorAll('[data-slot="translation-label"]')).toHaveLength(1);
+  });
+
+  it("a shop with both texts: the tagline in the header and « À propos » below, each translated with its own label and toggle (review 1)", async () => {
+    const tagline = "Livres d’occasion à Bastos";
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: translated(tagline), about: translated(ABOUT) } };
+    renderWithIntl(await StorePage(params("page-237")));
+    const header = screen.getByRole("heading", { level: 1, name: "Page 237" }).closest("header")!;
+    const headerText = within(header).getByText(`[en] ${tagline}`);
+    expect(headerText).toHaveAttribute("lang", "en");
+    expect(header.querySelectorAll('[data-slot="translation-label"]')).toHaveLength(1);
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    expect(within(aboutBlock).getByText(`[en] ${ABOUT}`)).toHaveAttribute("lang", "en");
+    expect(within(aboutBlock).queryByText(`[en] ${tagline}`)).not.toBeInTheDocument();
+    fireEvent.click(within(header).getByRole("button", { name: "Voir l’original" }));
+    expect(within(header).getByText(tagline)).toHaveAttribute("lang", "fr");
+    // The « À propos » block keeps its translation: each text toggles on its own.
+    expect(within(aboutBlock).getByText(`[en] ${ABOUT}`)).toBeInTheDocument();
+  });
+
+  it("a shop with a tagline only: the sentence fills « À propos », never twice on the page", async () => {
+    const tagline = "Livres d’occasion à Bastos";
+    answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: translated(tagline), about: null } };
+    renderWithIntl(await StorePage(params("page-237")));
+    expect(screen.getAllByText(`[en] ${tagline}`)).toHaveLength(1);
+    const aboutBlock = screen.getByRole("heading", { name: "À propos" }).parentElement!;
+    expect(within(aboutBlock).getByText(`[en] ${tagline}`)).toBeInTheDocument();
+  });
+
+  it("the page asks the API in its own language, and the metadata reads the translated tagline", async () => {
+    const tagline = "Livres d’occasion à Bastos";
+    const calls: unknown[] = [];
+    const GET = client.GET;
+    client.GET = async (path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+      calls.push(init?.params);
+      return GET(path, init);
+    };
+    try {
+      answers["/v1/stores/{slug}"] = { status: 200, data: { ...STORE, tagline: translated(tagline) } };
+      const metadata = await storeMetadata({ params: Promise.resolve({ slug: "page-237-en", locale: "en" }) });
+      expect(metadata.description).toBe(`[en] ${tagline}`);
+      expect(calls.at(-1)).toMatchObject({ header: { "accept-language": "en" } });
+    } finally {
+      client.GET = GET;
+    }
+  });
+
+  it("a list row shows its tagline: as written without a label, translated with « Traduit automatiquement » and no toggle inside the link", async () => {
+    const [first, second] = LIST.items;
+    answers["/v1/stores"] = {
+      status: 200,
+      data: { ...LIST, items: [{ ...first!, tagline: { ...asWritten("Livres scolaires"), status: "original" } }, { ...second!, tagline: translated("Romans et polars") }] },
+    };
+    const calls: unknown[] = [];
+    const GET = client.GET;
+    client.GET = async (path: string, init?: { params?: { query?: Record<string, unknown> } }) => {
+      calls.push(init?.params);
+      return GET(path, init);
+    };
+    try {
+      renderWithIntl(await StoresPage({ params: Promise.resolve({ locale: "en" }), ...search({}) }));
+    } finally {
+      client.GET = GET;
+    }
+    // The list asks the API in the page's language (review 2): `/en/stores` reads the English memory.
+    expect(calls.at(-1)).toMatchObject({ header: { "accept-language": "en" } });
+    const shops = within(screen.getByRole("region", { name: "Les boutiques" })).getAllByRole("link");
+    expect(shops[0]).toHaveTextContent("Livres scolaires");
+    expect(shops[0]).not.toHaveTextContent("Traduit automatiquement");
+    expect(within(shops[1]!).getByText("[en] Romans et polars")).toHaveAttribute("lang", "en");
+    expect(shops[1]).toHaveTextContent("Traduit automatiquement");
+    expect(within(shops[1]!).queryByRole("button")).toBeNull();
   });
 });
