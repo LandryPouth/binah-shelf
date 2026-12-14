@@ -51,6 +51,17 @@ for (const [file, what, rule] of [
   });
 }
 
+for (const [file, what, rule] of [
+  ['apps/api/src/meta-webhook/imports-a-domain.ts', 'meta-webhook imports a domain module', /meta-webhook-boundaries/],
+  ['apps/api/src/notifications/imports-meta-webhook-internals.ts', 'a domain imports the internals of meta-webhook', /meta-webhook-public-only/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-02), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
 for (const [file, what] of [
   ['apps/api/src/catalog/reaches-cloudinary.ts', 'catalog imports the Cloudinary client'],
   ['apps/api/src/catalog/covers/reaches-cloudinary.ts', 'catalog/covers imports the Cloudinary client'],

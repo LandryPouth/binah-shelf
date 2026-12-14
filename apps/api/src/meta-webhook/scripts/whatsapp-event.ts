@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { WAMID } from '../../common/phone-messages/meta-constants.js';
-import { DEV_PHONE_NUMBER_ID } from '../whatsapp-webhook/config.js';
-import { signMetaBody } from '../whatsapp-webhook/signature.js';
-import type { WebhookTally } from '../whatsapp-webhook/whatsapp-webhook.service.js';
+import { DEV_PHONE_NUMBER_ID } from '../config.js';
+import { devEventBody } from '../dev-player.js';
+import { signMetaBody } from '../signature.js';
+import type { WebhookTally } from '../meta-webhook.service.js';
 
 /** The fixtures Meta's statuses are copied from (`test/fixtures/whatsapp/<name>.json`). */
 export const FIXTURES_DIR = new URL('../../../test/fixtures/whatsapp/', import.meta.url);
@@ -11,15 +13,21 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export interface EventArgs {
   fixture: string;
+  /** Empty for `inbound`, which makes its own message id. */
   wamid: string;
+  /** `inbound` only: the sender's number (E.164) and the text. */
+  inbound?: { fromE164: string; text: string };
   /** Unix seconds; now by default. */
   timestamp: number;
   url: URL;
 }
 
+const E164 = /^\+[1-9][0-9]{5,14}$/;
+
 /**
- * `<fixture> --wamid <id> [--timestamp <unix seconds>] [--url http://localhost:<port>]`. Only a
- * local API: this signs with the dev app secret, never towards a deployed server.
+ * `<fixture> --wamid <id> [--timestamp <unix seconds>] [--url http://localhost:<port>]`, or
+ * `inbound --from +2376… --text STOP [--timestamp …] [--url …]` (a reply, as Meta would send it).
+ * Only a local API: this signs with the dev app secret, never towards a deployed server.
  */
 export function parseArgs(argv: readonly string[], env: NodeJS.ProcessEnv, now = Date.now()): EventArgs {
   const args = argv.filter((a) => a !== '--');
@@ -28,14 +36,22 @@ export function parseArgs(argv: readonly string[], env: NodeJS.ProcessEnv, now =
     return i === -1 ? undefined : args[i + 1];
   };
   const fixture = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
-  if (!fixture || !/^[a-z0-9-]+$/.test(fixture)) throw new Error('usage: whatsapp:event -- <fixture> --wamid <id> [--timestamp <s>] [--url <local API>]');
-  const wamid = flag('wamid') ?? '';
-  if (!WAMID.test(wamid)) throw new Error('--wamid: the id the dev sender printed (`[wamid] wamid.dev-…`)');
+  if (!fixture || !/^[a-z0-9-]+$/.test(fixture))
+    throw new Error('usage: whatsapp:event -- <fixture> --wamid <id> | inbound --from <+237…> --text <text> [--timestamp <s>] [--url <local API>]');
+  let inbound: EventArgs['inbound'];
+  const wamid = fixture === 'inbound' ? '' : (flag('wamid') ?? '');
+  if (fixture === 'inbound') {
+    const fromE164 = flag('from') ?? '';
+    const text = (flag('text') ?? '').trim();
+    if (!E164.test(fromE164)) throw new Error('--from: the sender\'s number in E.164 (+2376…)');
+    if (!text) throw new Error('--text: the reply (STOP, ARRÊT, START…)');
+    inbound = { fromE164, text };
+  } else if (!WAMID.test(wamid)) throw new Error('--wamid: the id the dev sender printed (`[wamid] wamid.dev-…`)');
   const timestamp = flag('timestamp') === undefined ? Math.floor(now / 1000) : Number(flag('timestamp'));
   if (!Number.isInteger(timestamp) || timestamp < 0) throw new Error('--timestamp: Unix seconds');
   const url = new URL(flag('url') ?? `http://localhost:${env.PORT ?? 8000}`);
   if (!LOCAL_HOSTS.has(url.hostname)) throw new Error('--url: a local API only (localhost)');
-  return { fixture, wamid, timestamp, url: new URL('/webhooks/whatsapp', url) };
+  return { fixture, wamid, ...(inbound ? { inbound } : {}), timestamp, url: new URL('/webhooks/whatsapp', url) };
 }
 
 /** Fixtures the webhook must leave alone: nothing applied is their success. */
@@ -63,6 +79,7 @@ export function outcomeOf(fixture: string, httpStatus: number, tally: WebhookTal
   if (IGNORED_FIXTURES.has(fixture)) return { ok: tally.applied === 0, line: `${head}, ignored as expected` };
   if (tally.applied > 0) return { ok: true, line: `${head}, applied` };
   if (tally.duplicates > 0) return { ok: true, line: `${head}, already received (a replay changes nothing)` };
+  if (fixture === 'inbound') return { ok: false, line: `${head} but not applied (not STOP, ARRÊT or START, or older than the number's last word)` };
   if (tally.foreign > 0)
     return { ok: false, line: `${head} but not applied (another phone number id: set WHATSAPP_PHONE_NUMBER_ID as the API reads it)` };
   return { ok: false, line: `${head} but not applied (unknown message id, not forward, or too old)` };
@@ -72,8 +89,11 @@ export function outcomeOf(fixture: string, httpStatus: number, tally: WebhookTal
 async function main(): Promise<void> {
   const secret = process.env.WHATSAPP_APP_SECRET?.trim();
   if (!secret) throw new Error('WHATSAPP_APP_SECRET is missing in apps/api/.env (any dev value; the API reads the same one)');
-  const { fixture, wamid, timestamp, url } = parseArgs(process.argv.slice(2), process.env);
-  const body = fixtureBody(fixture, wamid, timestamp, process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || undefined);
+  const { fixture, wamid, inbound, timestamp, url } = parseArgs(process.argv.slice(2), process.env);
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || undefined;
+  const body = inbound
+    ? devEventBody({ kind: 'inbound', ...inbound }, phoneNumberId ?? DEV_PHONE_NUMBER_ID, timestamp, `wamid.dev-in-${randomUUID()}`)
+    : fixtureBody(fixture, wamid, timestamp, phoneNumberId);
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMetaBody(body, secret) },

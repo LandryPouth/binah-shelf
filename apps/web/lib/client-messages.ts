@@ -87,6 +87,8 @@ export const CLIENT_NAMESPACES = {
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
+  /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
+  devWhatsapp: ["devWhatsapp"],
 } as const;
 
 /**

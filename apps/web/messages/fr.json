@@ -2431,6 +2431,7 @@
     "UPLOAD_NOT_VERIFIED": "Cette photo n’a pas pu être vérifiée. Envoyez-la de nouveau.",
     "VALIDATION_FAILED": "Certaines informations envoyées sont invalides.",
     "WEBHOOK_BODY_INVALID": "Corps invalide.",
+    "WEBHOOK_RETRY": "Réessayez plus tard.",
     "WEBHOOK_SIGNATURE_INVALID": "Signature invalide.",
     "WEBHOOK_VERIFY_REFUSED": "Vérification refusée.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
@@ -2687,6 +2688,37 @@
       "description": "Les demandes des lecteurs s’affichent dès que votre boutique est en ligne.",
       "action": "Voir ma demande d’ouverture"
     }
+  },
+  "devWhatsapp": {
+    "label": "Développement",
+    "title": "Messages WhatsApp simulés",
+    "description": "Ce que l’API aurait envoyé sur WhatsApp. Jouez ici ce que Meta répondrait : remis, lu, échec, ou une réponse du numéro (STOP, ARRÊT, START).",
+    "loading": "Chargement des messages",
+    "errorTitle": "Messages indisponibles",
+    "errorDescription": "L’API ne répond pas ou n’est pas en développement.",
+    "retry": "Réessayer",
+    "emptyTitle": "Aucun message simulé",
+    "emptyDescription": "Les codes et notifications envoyés en développement s’afficheront ici.",
+    "number": "Numéro",
+    "message": "Message",
+    "language": "Langue",
+    "status": "Statut",
+    "play": "Jouer",
+    "code": "Code de vérification",
+    "text": "Réponse texte",
+    "statuses": {
+      "SENT": "Envoyé",
+      "DELIVERED": "Remis",
+      "READ": "Lu",
+      "FAILED": "Échec",
+      "SKIPPED": "Ignoré"
+    },
+    "markDelivered": "Marquer remis",
+    "markRead": "Marquer lu",
+    "markFailed": "Échec 131026",
+    "replyLabel": "Réponse du numéro",
+    "reply": "Répondre",
+    "refused": "L’API a refusé cet évènement."
   },
   "help": {
     "eyebrow": "Aide & questions",

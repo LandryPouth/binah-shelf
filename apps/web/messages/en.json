@@ -2508,6 +2508,7 @@
     "UPLOAD_NOT_VERIFIED": "This photo could not be checked. Send it again.",
     "VALIDATION_FAILED": "Some of the information sent is invalid.",
     "WEBHOOK_BODY_INVALID": "Invalid body.",
+    "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
@@ -2687,6 +2688,37 @@
       "description": "Readers’ requests show here as soon as your shop is live.",
       "action": "See my application"
     }
+  },
+  "devWhatsapp": {
+    "label": "Development",
+    "title": "Simulated WhatsApp messages",
+    "description": "What the API would have sent on WhatsApp. Play what Meta would answer here: delivered, read, failed, or a reply from the number (STOP, ARRÊT, START).",
+    "loading": "Loading messages",
+    "errorTitle": "Messages unavailable",
+    "errorDescription": "The API does not answer or is not in development.",
+    "retry": "Try again",
+    "emptyTitle": "No simulated message",
+    "emptyDescription": "Codes and notifications sent in development will show here.",
+    "number": "Number",
+    "message": "Message",
+    "language": "Language",
+    "status": "Status",
+    "play": "Play",
+    "code": "Verification code",
+    "text": "Text reply",
+    "statuses": {
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "READ": "Read",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped"
+    },
+    "markDelivered": "Mark delivered",
+    "markRead": "Mark read",
+    "markFailed": "Fail 131026",
+    "replyLabel": "Reply from the number",
+    "reply": "Reply",
+    "refused": "The API refused this event."
   },
   "help": {
     "eyebrow": "Help & questions",
