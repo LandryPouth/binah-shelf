@@ -1,0 +1,303 @@
+{
+  "generatedAt": "2026-12-14T15:22:05.211Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code",
+  "provenance": {
+    "capturedAt": "2026-12-14T15:22:01.601Z",
+    "git": {
+      "commit": "48a3ecc5a32d9092ed9c490a5185f91475431067",
+      "shortCommit": "48a3ecc",
+      "branch": "story-09-03-lost-or-refused-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "dccb04abde1d115fcdf2e4c113f28c0473440ab0"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-03-lost-or-refused-code",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "b88b12e032442b89b924e825fd0845fba3c2c50d",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "ca2a8f596d00fadd394b4584d50e97a76a1ab57f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "12 test file(s) strengthened alongside 44 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261214230000_handover_code_recovery/migration.sql",
+      "apps/api/prisma/rollbacks/20261214230000_handover_code_recovery.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/admin/admin.module.ts",
+      "apps/api/src/admin/journal-kinds.ts",
+      "apps/api/src/admin/orders.controller.ts",
+      "apps/api/src/common/errors/error-codes.ts",
+      "apps/api/src/common/throttler/per-user-limits.ts",
+      "apps/api/src/orders/handover-lock.spec.ts",
+      "apps/api/src/orders/handover-lock.ts",
+      "apps/api/src/orders/orders.controller.ts",
+      "apps/api/src/orders/orders.dto.ts",
+      "apps/api/src/orders/orders.module.ts",
+      "apps/api/src/orders/orders.service.ts",
+      "apps/api/src/orders/owner-handover.dto.ts",
+      "apps/api/src/orders/owner-handover.module.ts",
+      "apps/api/src/orders/owner-handover.service.ts",
+      "apps/api/src/orders/owner-handover.spec.ts",
+      "apps/api/src/orders/public/index.ts",
+      "apps/api/src/orders/reader-orders.service.ts",
+      "apps/api/src/orders/seller-orders.controller.ts",
+      "apps/api/src/orders/seller-parcel.dto.ts",
+      "apps/api/src/orders/seller-parcel.service.ts",
+      "apps/api/test/migrations/handover-code-recovery.e2e-spec.ts",
+      "apps/api/test/order-handover-recovery.e2e-spec.ts",
+      "apps/api/test/per-account-limits.e2e-spec.ts",
+      "apps/api/vitest.config.e2e.ts",
+      "apps/web/__tests__/admin-ideas.test.tsx",
+      "apps/web/__tests__/admin-journal.test.tsx",
+      "apps/web/__tests__/admin-orders.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/handover-code.test.tsx",
+      "apps/web/__tests__/order-contact.test.tsx",
+      "apps/web/__tests__/orders.test.tsx",
+      "apps/web/__tests__/seller-parcel.test.tsx",
+      "apps/web/app/[locale]/(admin)/admin/orders/[ref]/page.tsx",
+      "apps/web/app/[locale]/(admin)/admin/orders/page.tsx",
+      "apps/web/components/admin/orders/order-search.tsx",
+      "apps/web/components/admin/orders/owner-order.tsx",
+      "apps/web/components/orders/handover-code.tsx",
+      "apps/web/components/seller/parcel/handover-entry.tsx",
+      "apps/web/components/seller/parcel/parcel-view.tsx",
+      "apps/web/lib/admin-nav.ts",
+      "apps/web/lib/admin-orders.ts",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/navigation.ts",
+      "apps/web/lib/orders.ts",
+      "apps/web/lib/seller-parcel.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "epics/epic-09-handover-and-disputes/story-09-03-lost-or-refused-code/plan.md",
+      "epics/epic-09-handover-and-disputes/story-09-03-lost-or-refused-code/tasks.md",
+      "packages/openapi-client/src/index.ts",
+      "packages/openapi-client/src/schema.ts",
+      "packages/shared/src/audit.ts",
+      "packages/shared/src/errors.ts",
+      "packages/shared/src/index.ts",
+      "packages/shared/src/orders.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/orders/handover-lock.spec.ts",
+      "apps/api/src/orders/owner-handover.spec.ts",
+      "apps/api/test/migrations/handover-code-recovery.e2e-spec.ts",
+      "apps/api/test/order-handover-recovery.e2e-spec.ts",
+      "apps/api/test/per-account-limits.e2e-spec.ts",
+      "apps/web/__tests__/admin-ideas.test.tsx",
+      "apps/web/__tests__/admin-journal.test.tsx",
+      "apps/web/__tests__/admin-orders.test.tsx",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/handover-code.test.tsx",
+      "apps/web/__tests__/order-contact.test.tsx",
+      "apps/web/__tests__/orders.test.tsx",
+      "apps/web/__tests__/seller-parcel.test.tsx"
+    ],
+    "neutralTests": [
+      "apps/web/__tests__/admin-ideas.test.tsx",
+      "apps/web/__tests__/admin-journal.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given a ready order, When the reader renews the code, Then the old code answers 422 and the new one is accepted, and one `HANDOVER_CODE_RENEWED` line exists.",
+      "Given 3 renewals, When the reader asks a 4th, Then 409 and the code is unchanged.",
+      "Given 3 locks on one generation, When the shop tries again (even the right code), Then 423 `HANDOVER_CODE_BLOCKED` until the reader renews.",
+      "Given the owner confirms a ready order with « client sans téléphone, remise vue en boutique », When it runs, Then the order is `HANDED_OVER` by the owner, one `ORDER_HANDED_OVER_BY_ADMIN` line holds the reason, and both pages read « Remise confirmée par Binah Shelf ».",
+      "Given a reader, a shop or the owner without a reason, When they call the admin route, Then 403 or 400 and nothing changes; no route ever returns the code to the shop or the owner.",
+      "Given the reader's page and the admin page at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then shadcn components only, reason in an `AlertOverlay`."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given a ready order, When the reader renews the code, Then the old code answers 422 and the new one is accepted, and one `HANDOVER_CODE_RENEWED` line exists.",
+        "Given 3 renewals, When the reader asks a 4th, Then 409 and the code is unchanged.",
+        "Given 3 locks on one generation, When the shop tries again (even the right code), Then 423 `HANDOVER_CODE_BLOCKED` until the reader renews.",
+        "Given the owner confirms a ready order with « client sans téléphone, remise vue en boutique », When it runs, Then the order is `HANDED_OVER` by the owner, one `ORDER_HANDED_OVER_BY_ADMIN` line holds the reason, and both pages read « Remise confirmée par Binah Shelf ».",
+        "Given a reader, a shop or the owner without a reason, When they call the admin route, Then 403 or 400 and nothing changes; no route ever returns the code to the shop or the owner.",
+        "Given the reader's page and the admin page at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then shadcn components only, reason in an `AlertOverlay`."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [
+        "apps/api/vitest.config.e2e.ts"
+      ],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "ca2a8f596d00fadd394b4584d50e97a76a1ab57f",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 295,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "binah-shelf-worktrees/story-09-03-lost-or-refused-code\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs 6eb6d82ccb182ab4\n@binah/shared:build: cache hit, replaying logs d428effe2f31f830\n@binah/shared:typecheck: cache hit, replaying logs cdc2de9ee67ab9ae\n@binah/openapi-client:typecheck: cache hit, replaying logs ce9876ab378b5357\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs 440dccfd3ee82ce5\n@binah/api:typecheck: cache hit, replaying logs 519f513a07516d28\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    40ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1062298,
+      "cache": "partial",
+      "cached": 4,
+      "total": 11,
+      "stdoutTail": " of requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 702.351887\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 709.780068\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 814.477456\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\nok 101 - lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\n  ---\n  duration_ms: 825.88327\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\nok 102 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 884.21152\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 103 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 866.026674\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 104 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 603.107827\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 105 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 667.911878\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 106 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 532.780196\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 107 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 508.887271\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 108 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 494.095648\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 109 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 529.07381\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 110 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1076.198644\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 111 - lint:deps passes on the real tree\n  ---\n  duration_ms: 3667.423229\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 112 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 232.458875\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 113 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 134.502747\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 114 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 163.834582\n  type: 'test'\n  ...\n1..114\n# tests 114\n# suites 0\n# pass 114\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 18970.347762\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5349,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": " other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/cart-one-shop.test.tsx:113:30]\n@binah/web:lint:  112 |     expect(fetchMock).toHaveBeenCalledTimes(1);\n@binah/web:lint:  113 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ quantity: 2 });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  114 | \n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:142:30]\n@binah/web:lint:  141 |     expect(url).toBe(\"/api/v1/ideas\");\n@binah/web:lint:  142 |     expect(JSON.parse(String(init?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^\n@binah/web:lint:  143 |     expect(field).toHaveValue(\"\");\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:185:30]\n@binah/web:lint:  184 |     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(\"Thank you, the team will read it.\"));\n@binah/web:lint:  185 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  186 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:533:50]\n@binah/web:lint:  532 |       const original = window.matchMedia;\n@binah/web:lint:  533 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  534 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 15 warnings and 0 errors.\n@binah/web:lint: Finished in 2.6s on 412 files with 172 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    43ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4038,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-03-lost-or-refused-code\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1564 modules, 6397 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

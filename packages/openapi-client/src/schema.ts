@@ -1024,6 +1024,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/handover-code/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrdersController_renewHandoverCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orders/{ref}/back-to-cart": {
         parameters: {
             query?: never;
@@ -2106,6 +2122,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["IsbnFactsController_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminOrdersController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{ref}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminOrdersController_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3973,11 +4021,17 @@ export interface components {
              * @example 0427
              */
             handoverCode: string | null;
+            /** @description New codes the reader may still ask (story 09-03): only while READY_FOR_HANDOVER; null before and after */
+            handoverCodeRenewalsLeft: number | null;
+            /** @description The shop’s wrong codes blocked this code (story 09-03): the reader asks a new one. False unless READY_FOR_HANDOVER */
+            handoverBlocked: boolean;
             /**
              * Format: date-time
-             * @description When the shop checked the code (story 09-01); null until HANDED_OVER
+             * @description When the shop checked the code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            /** @description The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf » */
+            handedOverByAdmin: boolean;
             timeline: components["schemas"]["OrderTimelineDto"];
         };
         RestoredLineDto: {
@@ -4214,9 +4268,13 @@ export interface components {
             readyAt: string | null;
             /**
              * Format: date-time
-             * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
+             * @description When the shop checked the reader’s code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            /** @description The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf » */
+            handedOverByAdmin: boolean;
+            /** @description The code is blocked after 3 locks (story 09-03): « Le client doit demander un nouveau code. » until the reader renews it. Never the code */
+            handoverBlocked: boolean;
             /** @description The order’s timeline, the same as the reader’s (story 09-02) */
             timeline: components["schemas"]["OrderTimelineDto"];
             items: components["schemas"]["SellerParcelItemDto"][];
@@ -5679,6 +5737,44 @@ export interface components {
         };
         FactsDismissDto: {
             reason?: string | null;
+        };
+        OwnerOrderDto: {
+            /** @example BNH-0712-0001 */
+            ref: string;
+            status: components["schemas"]["OrderStatus"];
+            mode: components["schemas"]["HandoverMode"];
+            /**
+             * @description The shop, as the order froze it
+             * @example Page 237
+             */
+            shopName: string;
+            /** @example Bastos */
+            shopDistrict: string;
+            /**
+             * @example [
+             *       "L’Aventure ambiguë"
+             *     ]
+             */
+            titles: string[];
+            /** @example 13000 */
+            totalXaf: number;
+            /**
+             * Format: date-time
+             * @description « Colis prêt »
+             */
+            readyAt: string | null;
+            /** Format: date-time */
+            handedOverAt: string | null;
+            /** @description Confirmed by the owner by hand */
+            handedOverByAdmin: boolean;
+            /** @description The code is blocked after 3 locks: only a new code, or the owner, ends it */
+            handoverBlocked: boolean;
+            /** @description New codes the reader may still ask (review 2, P3): 0 means only the owner can end a blocked code. Null unless READY_FOR_HANDOVER */
+            renewalsLeft: number | null;
+        };
+        OwnerHandoverDto: {
+            /** @example Client sans téléphone, remise vue en boutique */
+            reason: string;
         };
     };
     responses: never;
@@ -8922,6 +9018,77 @@ export interface operations {
             };
         };
     };
+    OrdersController_renewHandoverCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoFieldsDto"];
+            };
+        };
+        responses: {
+            /** @description « Obtenir un nouveau code » (story 09-03): the order with its new `handoverCode`; the old one no longer hands over, the lock and the block are cleared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_READY: not waiting for its handover; HANDOVER_CODE_RENEW_LIMIT: 3 new codes already asked (nothing changes) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED (`Retry-After`): more than 10 new codes a minute from one account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
     OrdersController_backToCart: {
         parameters: {
             query?: never;
@@ -9334,6 +9501,15 @@ export interface operations {
             };
             /** @description HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HANDOVER_CODE_BLOCKED (story 09-03): the code was locked 3 times; refused, the right code too, until the reader asks a new code */
+            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13228,6 +13404,107 @@ export interface operations {
             };
             /** @description FACTS_REPORT_NOT_FOUND: no open report for this ISBN */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOrdersController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOrderDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminOrdersController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerHandoverDto"];
+            };
+        };
+        responses: {
+            /** @description HANDED_OVER by the owner: « Remise confirmée par Binah Shelf » on both order pages; journaled with the reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOrderDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no reason, or not 10 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

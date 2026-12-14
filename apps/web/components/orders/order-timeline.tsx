@@ -14,12 +14,31 @@ type Step = Timeline["steps"][number];
  * retrait ». A cancelled or expired order shows its end, never a step. Nothing while the order
  * awaits payment: the page says how long the books are held. `list`: the reader's vertical line
  * (the board's `.tl`); `bar`: the shop's four columns above its parcel (board Vendeur-commande).
+ * Story 09-03: when the owner confirmed the handover by hand (`handedOverByAdmin`), its step reads
+ * « Remise confirmée par Binah Shelf », never a code, on both pages.
  */
-export function OrderTimeline({ timeline, mode, layout = "list", className }: { timeline: Timeline; mode: Order["mode"]; layout?: "list" | "bar"; className?: string }) {
+export function OrderTimeline({
+  timeline,
+  mode,
+  handedOverByAdmin = false,
+  layout = "list",
+  className,
+}: {
+  timeline: Timeline;
+  mode: Order["mode"];
+  handedOverByAdmin?: boolean;
+  layout?: "list" | "bar";
+  className?: string;
+}) {
   const t = useTranslations("orderTimeline");
   const format = useFormat();
   const when = (at: string) => `${format.dayMonth(at)} · ${format.clockAt(at)}`;
-  const label = (step: Step) => (step.key === "READY_FOR_HANDOVER" ? t(`steps.READY_FOR_HANDOVER.${mode}`) : t(`steps.${step.key}`));
+  const label = (step: Step) =>
+    step.key === "READY_FOR_HANDOVER"
+      ? t(`steps.READY_FOR_HANDOVER.${mode}`)
+      : step.key === "HANDED_OVER" && handedOverByAdmin && step.state === "done"
+        ? t("steps.HANDED_OVER_BY_ADMIN")
+        : t(`steps.${step.key}`);
 
   if (timeline.end)
     return (

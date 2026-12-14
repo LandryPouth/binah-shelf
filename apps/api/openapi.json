@@ -4136,6 +4136,96 @@
         ]
       }
     },
+    "/v1/orders/{ref}/handover-code/renew": {
+      "post": {
+        "operationId": "OrdersController_renewHandoverCode",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoFieldsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "« Obtenir un nouveau code » (story 09-03): the order with its new `handoverCode`; the old one no longer hands over, the lock and the block are cleared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: a missing key, terms not accepted, a field the mode does not take or lacks, a phone not from Cameroon (« Numéro camerounais attendu (6XX XX XX XX). »), or an unknown field (the buyer comes from the session)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not waiting for its handover; HANDOVER_CODE_RENEW_LIMIT: 3 new codes already asked (nothing changes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (`Retry-After`): more than 10 new codes a minute from one account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/v1/orders/{ref}/back-to-cart": {
       "post": {
         "operationId": "OrdersController_backToCart",
@@ -4612,6 +4702,16 @@
           },
           "422": {
             "description": "HANDOVER_CODE_WRONG: not the reader’s code; `details.triesLeft` before the lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "HANDOVER_CODE_BLOCKED (story 09-03): the code was locked 3 times; refused, the right code too, until the reader asks a new code",
             "content": {
               "application/json": {
                 "schema": {
@@ -9316,6 +9416,136 @@
           },
           "404": {
             "description": "FACTS_REPORT_NOT_FOUND: no open report for this ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/orders/{ref}": {
+      "get": {
+        "operationId": "AdminOrdersController_read",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/orders/{ref}/handover": {
+      "post": {
+        "operationId": "AdminOrdersController_confirm",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "HANDED_OVER by the owner: « Remise confirmée par Binah Shelf » on both order pages; journaled with the reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: no reason, or not 10 to 300 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop",
             "content": {
               "application/json": {
                 "schema": {
@@ -14510,11 +14740,26 @@
             "example": "0427",
             "description": "The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route"
           },
+          "handoverCodeRenewalsLeft": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3,
+            "description": "New codes the reader may still ask (story 09-03): only while READY_FOR_HANDOVER; null before and after"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The shop’s wrong codes blocked this code (story 09-03): the reader asks a new one. False unless READY_FOR_HANDOVER"
+          },
           "handedOverAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
+            "description": "When the shop checked the code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER"
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »"
           },
           "timeline": {
             "$ref": "#/components/schemas/OrderTimelineDto"
@@ -14535,7 +14780,10 @@
           "history",
           "contact",
           "handoverCode",
+          "handoverCodeRenewalsLeft",
+          "handoverBlocked",
           "handedOverAt",
+          "handedOverByAdmin",
           "timeline"
         ]
       },
@@ -15042,7 +15290,15 @@
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
+            "description": "When the shop checked the reader’s code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER"
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The code is blocked after 3 locks (story 09-03): « Le client doit demander un nouveau code. » until the reader renews it. Never the code"
           },
           "timeline": {
             "description": "The order’s timeline, the same as the reader’s (story 09-02)",
@@ -15080,6 +15336,8 @@
           "acceptedAt",
           "readyAt",
           "handedOverAt",
+          "handedOverByAdmin",
+          "handoverBlocked",
           "timeline",
           "items",
           "buyer",
@@ -19197,6 +19455,106 @@
             "maxLength": 500
           }
         }
+      },
+      "OwnerOrderDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-0712-0001",
+            "pattern": "^BNH-\\d{4}-\\d{4}$"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop, as the order froze it"
+          },
+          "shopDistrict": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "titles": {
+            "example": [
+              "L’Aventure ambiguë"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalXaf": {
+            "type": "number",
+            "example": 13000
+          },
+          "readyAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "« Colis prêt »"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "handedOverByAdmin": {
+            "type": "boolean",
+            "description": "Confirmed by the owner by hand"
+          },
+          "handoverBlocked": {
+            "type": "boolean",
+            "description": "The code is blocked after 3 locks: only a new code, or the owner, ends it"
+          },
+          "renewalsLeft": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3,
+            "description": "New codes the reader may still ask (review 2, P3): 0 means only the owner can end a blocked code. Null unless READY_FOR_HANDOVER"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "mode",
+          "shopName",
+          "shopDistrict",
+          "titles",
+          "totalXaf",
+          "readyAt",
+          "handedOverAt",
+          "handedOverByAdmin",
+          "handoverBlocked",
+          "renewalsLeft"
+        ]
+      },
+      "OwnerHandoverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300,
+            "example": "Client sans téléphone, remise vue en boutique"
+          }
+        },
+        "required": [
+          "reason"
+        ]
       }
     }
   }

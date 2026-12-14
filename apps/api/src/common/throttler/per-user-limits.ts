@@ -55,6 +55,11 @@ export const PER_USER_LIMITS = {
    */
   perUserHandover: { ttl: 60_000, limit: () => limitFrom('HANDOVER_ACCOUNT_LIMIT', 20) },
   /**
+   * New handover codes asked (`POST /v1/orders/{ref}/handover-code/renew`, story 09-03): 10 a minute.
+   * Each order takes 3 at most; this one keeps a script from walking the reader's orders.
+   */
+  perUserHandoverRenew: { ttl: 60_000, limit: () => limitFrom('HANDOVER_RENEW_ACCOUNT_LIMIT', 10) },
+  /**
    * Studio draft saves (`PATCH /v1/seller/drafts/:id`, story 15-06): 120 a minute. The studio sends
    * 800 ms after the last keystroke and on each step change, so a seller typing without a pause
    * stays near 75; a script writing in a loop does not.
@@ -99,6 +104,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'COVER_ACCOUNT_LIMIT',
   'SECOND_FACTOR_SETUP_ACCOUNT_LIMIT',
   'HANDOVER_ACCOUNT_LIMIT',
+  'HANDOVER_RENEW_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
   'TASTES_ACCOUNT_LIMIT',
   'VIEW_ACCOUNT_LIMIT',

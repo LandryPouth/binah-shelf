@@ -14,6 +14,8 @@ import { OrderPayments } from './mark-paid.js';
 import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
 import { OrderTracking } from './order-tracking.js';
+import { OwnerHandoverModule } from './owner-handover.module.js';
+import { OwnerHandover } from './owner-handover.service.js';
 import { SellerOrdersController } from './seller-orders.controller.js';
 import { SellerParcelService } from './seller-parcel.service.js';
 import { SellerOrdersService } from './seller-orders.service.js';
@@ -28,11 +30,12 @@ import { ReaderOrdersService } from './reader-orders.service.js';
  * (orders-writes.spec.ts); its statuses move only through `order-transitions.ts`. Story 07-05:
  * « Mes commandes », the cancel and « Remettre dans le panier » (`cart/public`), the expiry of an
  * unpaid order on read and by the sweep `ORDER_EXPIRY_SWEEP_JOB`. Story 09-01: the handover by
- * code, written in the journal (`audit/public`). Story 09-02: the reader's order tracking on
- * WhatsApp, through epic 11's outbox (`notifications/public`).
+ * code, written in the journal (`audit/public`). Story 09-03: the reader's new code, the lock's
+ * escalation, and the owner's handover by hand (`OwnerHandoverModule`, for the admin desk).
+ * Story 09-02: the reader's order tracking on WhatsApp, through epic 11's outbox (`notifications/public`).
  */
 @Module({
-  imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule],
+  imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule, OwnerHandoverModule],
   controllers: [CheckoutController, OrdersController, SellerOrdersController],
   providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments, OrderTracking],
   // Epic 08's payment webhook calls `OrderPayments.markPaid` (story 07-06).
@@ -43,6 +46,7 @@ export class OrdersModule implements OnModuleInit {
     private readonly hooks: AccountDeletionHooks,
     private readonly sales: RecentSales,
     private readonly tracking: OrderTracking,
+    private readonly ownerHandover: OwnerHandover,
   ) {}
 
   /** A deleted account is anonymised, never removed (02-06): its saved addresses go; its orders keep their snapshot. */
@@ -52,5 +56,7 @@ export class OrdersModule implements OnModuleInit {
     this.sales.register(recentSalesSql);
     // What each order step's WhatsApp message says (story 09-02).
     this.tracking.register();
+    // The owner's handover by hand sends the same « Colis remis » as the shop's (story 09-03, review 2).
+    this.ownerHandover.onHandedOver((tx, orderId, at) => this.tracking.queue(tx, orderId, 'ORDER_HANDED_OVER', at));
   }
 }

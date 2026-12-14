@@ -123,7 +123,12 @@ export class OrderDto {
     description: 'The 4-digit code the reader gives at handover (story 09-01): only on the reader’s own order while READY_FOR_HANDOVER; null before and after. Never on a seller or admin route',
   })
   handoverCode: string | null;
-  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ type: Number, nullable: true, minimum: 0, maximum: 3, description: 'New codes the reader may still ask (story 09-03): only while READY_FOR_HANDOVER; null before and after' })
+  handoverCodeRenewalsLeft: number | null;
+  @ApiProperty({ description: 'The shop’s wrong codes blocked this code (story 09-03): the reader asks a new one. False unless READY_FOR_HANDOVER' })
+  handoverBlocked: boolean;
+  @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the code (story 09-01), or the owner confirmed the handover (story 09-03); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ description: 'The owner confirmed the handover by hand (story 09-03): « Remise confirmée par Binah Shelf »' }) handedOverByAdmin: boolean;
   @ApiProperty({ type: OrderTimelineDto }) timeline: OrderTimelineDto;
 }
 

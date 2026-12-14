@@ -51,7 +51,7 @@ export {
   type DeliveryDelay,
   type PickupSlot,
 } from './delivery.ts';
-export { HANDOVER_MODES, type HandoverModeName, ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, ORDER_TAB_NAMES, ORDER_TABS, type OrderStatusName, type OrderTab } from './orders.ts';
+export { HANDOVER_MODES, type HandoverModeName, ORDER_HANDOVER_RULES, ORDER_REF_PATTERN, ORDER_STATUS_LABELS, ORDER_STATUSES, ORDER_TAB_NAMES, ORDER_TABS, type OrderStatusName, type OrderTab } from './orders.ts';
 export { ERROR_SCRUB_CASES, LOOSE_TEXT_SECRETS, scrubErrorBreadcrumb, scrubErrorEvent, scrubErrorSpan, scrubErrorText } from './error-scrub.ts';
 export { DOUALA_TIME_ZONE, PARCEL_URGENT_MINUTES, acceptCountdown, doualaWeekday, type AcceptCountdown } from './parcels.ts';
 export {

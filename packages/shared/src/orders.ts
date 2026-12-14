@@ -40,3 +40,12 @@ export const ORDER_TAB_NAMES = ['all', 'active', 'received'] as const satisfies 
  */
 export const HANDOVER_MODES = ['CUSTOMER_PICKUP', 'SELLER_DELIVERY'] as const;
 export type HandoverModeName = (typeof HANDOVER_MODES)[number];
+
+/**
+ * The owner's reason to confirm a handover by hand (story 09-03): the API's bounds, in code points
+ * (`apps/api/src/orders/owner-handover.dto.ts`; owner-handover.spec.ts checks they agree).
+ */
+export const ORDER_HANDOVER_RULES = {
+  reasonMin: 10,
+  reasonMax: 300,
+} as const;

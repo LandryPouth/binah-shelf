@@ -5,6 +5,7 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
@@ -24,8 +25,9 @@ const itemId = new ParseUUIDPipe({ exceptionFactory: itemNotFound });
 /**
  * « Vos colis » (story 07-06): the caller's own approved shop's paid orders, and « Accepter »; one
  * parcel, its checklist and « Colis prêt » (story 07-07); « Valider la remise » with the reader's
- * code (story 09-01), the only way an order is HANDED_OVER. No route here carries the code. The parcel's `GET :ref` comes after
- * `count` so that path stays the count's.
+ * code (story 09-01), the shop's only way to hand an order over; the owner's handover by hand
+ * (story 09-03) is the admin desk's, in `OwnerHandover`. No route here carries the code. The
+ * parcel's `GET :ref` comes after `count` so that path stays the count's.
  * No shop id anywhere: the shop comes from the session. No route here, nor anywhere, marks an
  * order paid (rule A4: only the payment provider does, epic 08).
  */
@@ -87,6 +89,11 @@ export class SellerOrdersController {
   @ApiTooManyRequestsResponse({
     type: ApiErrorDto,
     description: 'HANDOVER_CODE_LOCKED: 5 wrong codes within 15 minutes, `details.until` when a try is possible again; RATE_LIMITED: the per-account limit',
+  })
+  @ApiResponse({
+    status: HttpStatus.LOCKED,
+    type: ApiErrorDto,
+    description: 'HANDOVER_CODE_BLOCKED (story 09-03): the code was locked 3 times; refused, the right code too, until the reader asks a new code',
   })
   handover(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Body() body: HandOverDto): Promise<SellerParcelDto> {
     return this.parcels.handover(user.id, ref.toUpperCase(), body.code);

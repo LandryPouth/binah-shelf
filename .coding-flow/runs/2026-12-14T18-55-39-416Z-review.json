@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-14T18:55:39.416Z",
+  "story": "epics/epic-09-handover-and-disputes/story-09-03-lost-or-refused-code",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-14T18:55:32.185Z",
+    "git": {
+      "commit": "aa4a5cb4aed18f38a53252910bf6733e6ebd6f76",
+      "shortCommit": "aa4a5cb",
+      "branch": "story-09-03-lost-or-refused-code",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "8248b903c2950c2a59d4a26bff9cbb7234426ac5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

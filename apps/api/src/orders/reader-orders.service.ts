@@ -1,11 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/public/index.js';
 import { CartService } from '../cart/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { OrderStatus } from '../generated/prisma/enums.js';
 import { StockHolds } from '../inventory/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { shopSlugs } from '../shops/public/index.js';
 import { decodeOrderCursor, encodeOrderCursor } from './order-cursor.js';
+import { HANDOVER_RENEWALS_MAX } from './handover-lock.js';
 import { OrderExpiry } from './order-expiry.service.js';
 import { ORDER_TABS, type OrderTab } from './order-tabs.js';
 import { transition } from './order-transitions.js';
@@ -21,6 +24,8 @@ const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND'
 const notCancellable = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_CANCELLABLE', 'Cette commande ne peut plus être annulée.');
 const notRestorable = () =>
   new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_RESTORABLE', 'Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.');
+const notWaitingForHandover = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_READY', 'Cette commande n’attend pas sa remise : pas de nouveau code.');
+const renewLimit = () => new ApiError(HttpStatus.CONFLICT, 'HANDOVER_CODE_RENEW_LIMIT', 'Vous avez déjà demandé 3 nouveaux codes pour cette commande.');
 const invalidCursor = () => new ApiError(HttpStatus.BAD_REQUEST, 'INVALID_CURSOR', 'Cette suite de commandes n’est plus valable : rechargez la page.');
 
 const SUMMARY_SELECT = {
@@ -50,6 +55,7 @@ export class ReaderOrdersService {
     private readonly expiry: OrderExpiry,
     private readonly holds: StockHolds,
     private readonly cart: CartService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -145,5 +151,40 @@ export class ReaderOrdersService {
     if (status !== 'PAYMENT_EXPIRED' && status !== 'CANCELLED') throw notRestorable();
     const { added, unavailable } = await this.cart.restore(buyerId, order.items);
     return { added, unavailable: unavailable.map((item) => ({ listingId: item.listingId, title: item.title })) };
+  }
+
+  /**
+   * « Obtenir un nouveau code » (story 09-03): while the parcel waits (READY_FOR_HANDOVER), the
+   * reader's own order takes a new code generation: the old code stops working at once (the shop's
+   * next try with it is 422), the current lock and the blocked state go (only the new generation's
+   * wrong codes count), and one `HANDOVER_CODE_RENEWED` line is journaled, in one transaction under
+   * the order's row lock. At most 3 per order (409 `HANDOVER_CODE_RENEW_LIMIT`, nothing changes);
+   * any other status is 409 `ORDER_NOT_READY`. The code is never journaled.
+   */
+  async renewHandoverCode(buyerId: string, ref: string, now: Date = new Date()): Promise<OrderDto> {
+    const refused = await this.prisma.$transaction(async (tx) => {
+      const [order] = await tx.$queryRaw<Array<{ id: string; status: OrderStatus; handoverCodeGeneration: number; handoverCodeRenewals: number }>>(Prisma.sql`
+        SELECT "id", "status"::text AS "status", "handoverCodeGeneration", "handoverCodeRenewals" FROM "Order"
+        WHERE "ref" = ${ref} AND "buyerId" = ${buyerId}::uuid FOR UPDATE`);
+      if (!order) return orderNotFound();
+      if (order.status !== 'READY_FOR_HANDOVER') return notWaitingForHandover();
+      if (order.handoverCodeRenewals >= HANDOVER_RENEWALS_MAX) return renewLimit();
+      const renewals = order.handoverCodeRenewals + 1;
+      await tx.order.update({
+        where: { id: order.id },
+        data: { handoverCodeGeneration: order.handoverCodeGeneration + 1, handoverCodeRenewals: renewals, handoverCodeLocks: 0 },
+      });
+      await this.audit.record(tx, {
+        actorId: buyerId,
+        action: 'HANDOVER_CODE_RENEWED',
+        subjectType: 'Order',
+        subjectId: order.id,
+        before: { renewals: order.handoverCodeRenewals },
+        after: { renewals, orderRef: ref },
+      });
+      return null;
+    });
+    if (refused) throw refused;
+    return this.orders.read(buyerId, ref, now);
   }
 }
