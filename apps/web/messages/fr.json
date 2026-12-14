@@ -2368,17 +2368,6 @@
       "READY_FOR_HANDOVER_PICKUP": "Prête · à retirer",
       "HANDED_OVER": "Remise"
     },
-    "history": {
-      "title": "Suivi",
-      "created": "Commande passée",
-      "PENDING_PAYMENT": "Commande passée",
-      "PAYMENT_EXPIRED": "Paiement non reçu : livres remis en rayon",
-      "CANCELLED": "Commande annulée",
-      "PAID": "Paiement reçu",
-      "ACCEPTED": "Acceptée par la boutique",
-      "READY_FOR_HANDOVER": "Prête",
-      "HANDED_OVER": "Remise · code vérifié"
-    },
     "cancel": {
       "action": "Annuler la commande",
       "title": "Annuler la commande ?",
@@ -2453,6 +2442,27 @@
         "pickup": "retrait à la boutique",
         "delivery": "livraison"
       }
+    }
+  },
+  "orderTimeline": {
+    "title": "Où en est la commande",
+    "states": {
+      "done": "étape faite",
+      "current": "étape en cours",
+      "upcoming": "étape à venir"
+    },
+    "steps": {
+      "PAID": "Payée",
+      "ACCEPTED": "Acceptée",
+      "READY_FOR_HANDOVER": {
+        "SELLER_DELIVERY": "Prête à être livrée",
+        "CUSTOMER_PICKUP": "Prête au retrait"
+      },
+      "HANDED_OVER": "Remise"
+    },
+    "ends": {
+      "CANCELLED": "Commande annulée",
+      "PAYMENT_EXPIRED": "Paiement non reçu : livres remis en rayon"
     }
   },
   "orderContact": {
@@ -2803,17 +2813,6 @@
     "modes": {
       "pickup": "retrait",
       "delivery": "livraison"
-    },
-    "progress": "Avancement",
-    "steps": {
-      "paid": "Payée",
-      "accepted": "Acceptée",
-      "prepare": "À préparer",
-      "handover": "Remise · code"
-    },
-    "stepState": {
-      "now": "maintenant",
-      "next": "ensuite"
     },
     "gather": {
       "title": "Rassemblez les livres",

@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsString, Matches } from 'class-validator';
 import { BookCondition, DeliveryDelay, HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
-import { OrderPickupWindowDto } from './orders.dto.js';
+import { OrderPickupWindowDto, OrderTimelineDto } from './orders.dto.js';
 
 /** One book of the parcel (story 07-07): the order's snapshot, the seller's own shelf note, and whether it is in hand. */
 export class SellerParcelItemDto {
@@ -64,6 +64,7 @@ export class SellerParcelDto {
   @ApiProperty({ type: Date, nullable: true }) acceptedAt: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When « Colis prêt » was tapped' }) readyAt: Date | null;
   @ApiProperty({ type: Date, nullable: true, description: 'When the shop checked the reader’s code (story 09-01); null until HANDED_OVER' }) handedOverAt: Date | null;
+  @ApiProperty({ type: OrderTimelineDto, description: 'The order’s timeline, the same as the reader’s (story 09-02)' }) timeline: OrderTimelineDto;
   @ApiProperty({ type: [SellerParcelItemDto] }) items: SellerParcelItemDto[];
   @ApiProperty({ type: SellerParcelBuyerDto }) buyer: SellerParcelBuyerDto;
   @ApiProperty({ type: SellerParcelMoneyDto }) money: SellerParcelMoneyDto;

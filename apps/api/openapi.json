@@ -13024,6 +13024,108 @@
           "whatsapp"
         ]
       },
+      "OrderTimelineStepKey": {
+        "type": "string",
+        "enum": [
+          "PAID",
+          "ACCEPTED",
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
+        ]
+      },
+      "OrderTimelineStepState": {
+        "type": "string",
+        "enum": [
+          "done",
+          "current",
+          "upcoming"
+        ],
+        "description": "`current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted"
+      },
+      "OrderTimelineStepDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineStepKey"
+              }
+            ]
+          },
+          "state": {
+            "description": "`current`: where the order stands (none once handed over); `upcoming`: not reached, shown muted",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineStepState"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the step was reached; null while upcoming, or on an order older than its column"
+          }
+        },
+        "required": [
+          "key",
+          "state",
+          "at"
+        ]
+      },
+      "OrderTimelineEndStatus": {
+        "type": "string",
+        "enum": [
+          "CANCELLED",
+          "PAYMENT_EXPIRED"
+        ]
+      },
+      "OrderTimelineEndDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineEndStatus"
+              }
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "at"
+        ]
+      },
+      "OrderTimelineDto": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "description": "Paid, accepted, ready, handed over; empty when the order ended unpaid",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTimelineStepDto"
+            }
+          },
+          "end": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineEndDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "steps",
+          "end"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -13115,6 +13217,9 @@
             "type": "string",
             "nullable": true,
             "description": "When the shop checked the code (story 09-01); null until HANDED_OVER"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/OrderTimelineDto"
           }
         },
         "required": [
@@ -13132,7 +13237,8 @@
           "history",
           "contact",
           "handoverCode",
-          "handedOverAt"
+          "handedOverAt",
+          "timeline"
         ]
       },
       "RestoredLineDto": {
@@ -13640,6 +13746,14 @@
             "nullable": true,
             "description": "When the shop checked the reader’s code (story 09-01); null until HANDED_OVER"
           },
+          "timeline": {
+            "description": "The order’s timeline, the same as the reader’s (story 09-02)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderTimelineDto"
+              }
+            ]
+          },
           "items": {
             "type": "array",
             "items": {
@@ -13668,6 +13782,7 @@
           "acceptedAt",
           "readyAt",
           "handedOverAt",
+          "timeline",
           "items",
           "buyer",
           "money"

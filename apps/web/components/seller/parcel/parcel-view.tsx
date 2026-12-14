@@ -10,23 +10,23 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useHandoverWords } from "@/components/orders/handover-words";
+import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ShopWhatsApp } from "@/components/orders/whatsapp-contact";
 import { AcceptButton } from "@/components/seller/parcels/parcel-actions";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useRefreshWithLoading, useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
-import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, parcelSteps, pickItem } from "@/lib/seller-parcel";
+import { type HandoverOutcome, maskedPhone, markReady, type ParcelOutcome, pickItem } from "@/lib/seller-parcel";
 import { HandoverEntry } from "./handover-entry";
-
-const DOUALA = "Africa/Douala";
 
 /**
  * « Préparer un colis » (story 07-07; boards Vendeur-commande and Vendeur-commande-mobile): where
  * the order stands, the books to gather ticked one by one (saved per book by the API), « Colis
  * prêt » once all are in hand, the buyer and the money. A paid order not yet accepted shows
  * « Accepter » instead of the checklist. Every write answers the parcel read again. Story 09-01:
- * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». `readOnly` (a
+ * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». Story 09-02:
+ * the progress bar is the order's timeline, the same as the reader's (`OrderTimeline`). `readOnly` (a
  * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
  */
 export function ParcelView({ parcel: initial, readOnly = false }: { parcel: SellerParcel; readOnly?: boolean }) {
@@ -92,7 +92,7 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
         <p className="mt-3 text-[16px] text-ink-2">{t("summary", { count: parcel.itemCount, mode: t(`modes.${way}`) })}</p>
       </header>
 
-      <Steps parcel={parcel} />
+      <OrderTimeline timeline={parcel.timeline} mode={parcel.mode} layout="bar" className="mt-7" />
 
       <div className="mt-8 grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <section aria-labelledby="parcel-books" className="min-w-0">
@@ -161,25 +161,6 @@ function HandedOver({ parcel }: { parcel: SellerParcel }) {
       </span>
       <span className="mt-1 block text-[14.5px] text-ink-2">{t("handedOverHint")}</span>
     </output>
-  );
-}
-
-function Steps({ parcel }: { parcel: SellerParcel }) {
-  const t = useTranslations("sellerParcel");
-  const format = useFormatter();
-  const steps = parcelSteps(parcel);
-  return (
-    <ol aria-label={t("progress")} className="mt-7 grid grid-cols-4 gap-2 border-t-2 border-ink pt-3">
-      {steps.map((step) => (
-        <li key={step.key} aria-current={step.state === "now" ? "step" : undefined} className="min-w-0">
-          <span className={cn("block h-1 rounded-full", step.state === "done" ? "bg-ink" : step.state === "now" ? "bg-accent" : "bg-line")} />
-          <span className={cn("mt-2 block text-[13px] font-semibold", step.state === "next" ? "text-muted" : "text-ink")}>{t(`steps.${step.key}`)}</span>
-          <span className="block text-[12px] text-muted">
-            {step.at ? format.dateTime(new Date(step.at), { timeZone: DOUALA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : step.state === "done" ? "" : t(`stepState.${step.state}`)}
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
