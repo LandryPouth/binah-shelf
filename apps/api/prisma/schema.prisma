@@ -76,8 +76,8 @@ model Store {
   pickupHours       PickupHours[]
   requestAnswers    RequestAnswer[]
   pickupNote        String?
-  ordersPausedFrom  DateTime?      @db.Date
-  ordersPausedUntil DateTime?      @db.Date
+  ordersPausedFrom  DateTime?       @db.Date
+  ordersPausedUntil DateTime?       @db.Date
   ordersPausedNote  String?
 
   /// One approved shop per number (story 03-02): the last word at approval, and the PHONE_IN_USE lookup.
@@ -573,11 +573,27 @@ model WhatsAppEvent {
   errorCode     Int?
   /// What was done: APPLIED, NOT_FORWARD, UNKNOWN, STALE, FUTURE or IGNORED (CHECK WhatsAppEvent_outcome).
   outcome       String
+  /// The length of an inbound text (story 11-02): never the text itself.
+  textLength    Int?
   receivedAt    DateTime @default(now())
 
   @@unique([wamid, status, metaTimestamp])
+  /// An inbound message is recorded once by its id (story 11-02), whatever time Meta's retry carries.
+  @@unique([wamid], map: "WhatsAppEvent_inbound_wamid_key", where: raw("\"status\" = 'inbound'"))
   /// The daily cleanup.
   @@index([receivedAt])
+}
+
+/// A number that answered « STOP » (or « ARRÊT ») on WhatsApp (story 11-02): no notification goes to
+/// it until it answers « START ». Never blocks epic 03's codes, which the person asks for. Written by
+/// `notifications` only. Kept indefinitely, account deletion included: the person's instruction about
+/// a number, not account data (story 11-02, privacy decision).
+model WhatsAppOptOut {
+  phoneE164 String   @id
+  /// True after « STOP »; false after « START » (the row stays, so a late older word changes nothing).
+  optedOut  Boolean  @default(true)
+  /// When the person sent the last word (Meta's time).
+  at        DateTime @default(now())
 }
 
 /// What moved a copy's stock (epic 05): brief §6.2's types plus RESTOCK. Story 05-01 writes the first five.
@@ -1162,13 +1178,16 @@ enum NotificationChannel {
 }
 
 /// QUEUED when written (in the transaction of what caused it), SENDING once a delivery claimed it,
-/// then once SENT, SKIPPED or FAILED.
+/// then once SENT, SKIPPED or FAILED. Meta's statuses (story 11-02) move a SENT row forward only:
+/// SENT → DELIVERED → READ, and FAILED from SENT.
 enum NotificationStatus {
   QUEUED
   SENDING
   SENT
   SKIPPED
   FAILED
+  DELIVERED
+  READ
 }
 
 /// Why a notification was not sent: SKIPPED for the first three, FAILED for the last two.
@@ -1180,6 +1199,8 @@ enum NotificationSkipReason {
   PROVIDER_ERROR
   /// Its sending threw before any outcome (a read or the renderer), MAX_ATTEMPTS times.
   TOO_MANY_ATTEMPTS
+  /// The reader's number answered « STOP » (story 11-02): nothing is sent to it until « START ».
+  OPTED_OUT
 }
 
 /// The outbox (story 11-01): one row per message Binah sends a reader, whatever became of it. No
@@ -1206,6 +1227,8 @@ model Notification {
   claimedAt         DateTime?
   /// How many times a delivery claimed it.
   attempts          Int                     @default(0)
+  /// Meta's numeric error code when Meta said the sent message failed (story 11-02); a constant, never personal.
+  failedCode        Int?
 
   @@index([status, createdAt])
   @@index([userId])

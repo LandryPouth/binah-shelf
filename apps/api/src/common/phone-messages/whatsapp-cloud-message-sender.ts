@@ -26,24 +26,33 @@ export class WhatsAppCloudMessageSender extends WhatsAppMessageSender {
     super();
   }
 
-  async send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
+  send(phoneE164: string, template: WhatsAppMessageTemplate, language: WhatsAppLanguage, params: readonly string[]): Promise<SentMessage> {
+    return this.post({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: phoneE164,
+      type: 'template',
+      template: {
+        name: this.config.templates[template],
+        language: { code: language },
+        components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }],
+      },
+    });
+  }
+
+  /** A plain text, allowed by Meta only within 24 h of the person's own message (story 11-02's « STOP » reply). */
+  sendText(phoneE164: string, text: string, _language: WhatsAppLanguage): Promise<SentMessage> {
+    return this.post({ messaging_product: 'whatsapp', recipient_type: 'individual', to: phoneE164, type: 'text', text: { body: text } });
+  }
+
+  private async post(message: Record<string, unknown>): Promise<SentMessage> {
     const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(this.config.phoneNumberId)}/messages`;
     let res: Response;
     try {
       res = await this.send_(url, {
         method: 'POST',
         headers: { authorization: `Bearer ${this.config.accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          recipient_type: 'individual',
-          to: phoneE164,
-          type: 'template',
-          template: {
-            name: this.config.templates[template],
-            language: { code: language },
-            components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }],
-          },
-        }),
+        body: JSON.stringify(message),
         signal: AbortSignal.timeout(this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS),
       });
     } catch (error) {

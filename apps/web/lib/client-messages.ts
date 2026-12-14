@@ -55,6 +55,8 @@ export const CLIENT_NAMESPACES = {
   adminTranslation: ["adminTranslation"],
   /** /admin/ideas (story 10-01): the rows, their author line, « Marquer lue » and its toasts. */
   adminIdeas: ["adminIdeas"],
+  /** /admin/journal (story 10-02): the chips, the rows, « avant → après » and « Plus ancien ». */
+  adminJournal: ["journal"],
   /**
    * /seller/books/new (story 04-02): the form, its edition search (the editions' labels), the
    * condition names, its toasts; its photo section (story 04-03); « Pas dans le catalogue ? » and the
@@ -87,6 +89,8 @@ export const CLIENT_NAMESPACES = {
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order. */
   sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact"],
+  /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */
+  devWhatsapp: ["devWhatsapp"],
 } as const;
 
 /**

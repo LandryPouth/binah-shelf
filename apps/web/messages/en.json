@@ -952,7 +952,8 @@
     "translation": "Translation",
     "mobile": "Desk, mobile navigation",
     "ideas": "Ideas",
-    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}"
+    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
+    "journal": "Journal"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2221,7 +2222,8 @@
       "closed": "This call back has already been handled.",
       "signedOut": "Your session has expired: please sign in again.",
       "failed": "The action did not go through. Please try again."
-    }
+    },
+    "linkedGone": "This application is no longer in the queue: it was decided, or it waits further down the list."
   },
   "onboarding": {
     "title": "Open my bookshop",
@@ -2554,6 +2556,7 @@
     "UPLOAD_NOT_VERIFIED": "This photo could not be checked. Send it again.",
     "VALIDATION_FAILED": "Some of the information sent is invalid.",
     "WEBHOOK_BODY_INVALID": "Invalid body.",
+    "WEBHOOK_RETRY": "Try again later.",
     "WEBHOOK_SIGNATURE_INVALID": "Invalid signature.",
     "WEBHOOK_VERIFY_REFUSED": "Verification refused.",
     "HANDOVER_CODE_LOCKED": "Too many wrong codes: the handover is on hold for a while.",
@@ -2738,6 +2741,37 @@
       "action": "See my application"
     }
   },
+  "devWhatsapp": {
+    "label": "Development",
+    "title": "Simulated WhatsApp messages",
+    "description": "What the API would have sent on WhatsApp. Play what Meta would answer here: delivered, read, failed, or a reply from the number (STOP, ARRÊT, START).",
+    "loading": "Loading messages",
+    "errorTitle": "Messages unavailable",
+    "errorDescription": "The API does not answer or is not in development.",
+    "retry": "Try again",
+    "emptyTitle": "No simulated message",
+    "emptyDescription": "Codes and notifications sent in development will show here.",
+    "number": "Number",
+    "message": "Message",
+    "language": "Language",
+    "status": "Status",
+    "play": "Play",
+    "code": "Verification code",
+    "text": "Text reply",
+    "statuses": {
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "READ": "Read",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped"
+    },
+    "markDelivered": "Mark delivered",
+    "markRead": "Mark read",
+    "markFailed": "Fail 131026",
+    "replyLabel": "Reply from the number",
+    "reply": "Reply",
+    "refused": "The API refused this event."
+  },
   "help": {
     "eyebrow": "Help & questions",
     "title": "Straight answers,<br></br>no runaround.",
@@ -2889,6 +2923,186 @@
       "label": "Ideas",
       "title": "No idea yet.",
       "description": "Ideas sent from the Help page arrive here."
+    }
+  },
+  "journal": {
+    "eyebrow": "Desk · journal",
+    "title": "Who did what",
+    "lead": "Every decision and change recorded, newest first: who, when, why, before and after.",
+    "list": "Journal lines",
+    "filters": {
+      "label": "Filter the journal",
+      "all": "All",
+      "shops": "Shops",
+      "callbacks": "Callbacks",
+      "moderation": "Moderation",
+      "settings": "Settings"
+    },
+    "kinds": {
+      "shops": "Shop",
+      "callbacks": "Callback",
+      "moderation": "Moderation",
+      "settings": "Setting",
+      "other": "Other"
+    },
+    "actions": {
+      "SHOP_APPROVED": "Shop approved",
+      "SHOP_REFUSED": "Shop refused",
+      "SHOP_CHANGES_REQUESTED": "Changes requested",
+      "SHOP_REOPENED": "Application reopened",
+      "SHOP_CHECK_SEEN": "Check ticked",
+      "SHOP_CHECK_CLEARED": "Check unticked",
+      "SHOP_PROFILE_CHANGED": "Shop page edited",
+      "PHONE_CALLBACK_REQUESTED": "Callback requested",
+      "PHONE_CALLBACK_DONE": "Callback done",
+      "SHOP_SUSPENDED": "Shop suspended",
+      "SHOP_REINSTATED": "Shop reinstated",
+      "LISTING_REMOVED": "Copy withdrawn",
+      "LISTING_RESTORED": "Copy back online",
+      "REPORT_DISMISSED": "Report dismissed",
+      "EDITION_COVER_REMOVED": "Cover removed",
+      "TITLE_ALIAS_REMOVED": "Title link removed",
+      "TRANSLATION_SWITCHED": "Automatic translation switched",
+      "COMMISSION_RATE_CHANGED": "Commission rate changed",
+      "REFERENCE_APPROVED": "Reference approved",
+      "REFERENCE_CORRECTED": "Reference corrected",
+      "REFERENCE_MERGED": "Reference merged",
+      "REFERENCE_REFUSED": "Reference refused",
+      "SHOP_PROFILE_CHANGE_REFUSED": "Shop page change refused"
+    },
+    "actors": {
+      "you": "You",
+      "system": "System",
+      "deleted": "Deleted account"
+    },
+    "subjects": {
+      "deleted": "Deleted account",
+      "setting": "Platform setting",
+      "edition": "Edition {isbn}",
+      "unknown": "Deleted item"
+    },
+    "byline": "By {actor} · {date}",
+    "reason": "Reason: {reason}",
+    "openShop": "Open the application of {name}",
+    "showChanges": "See what changed: {action}",
+    "overlay": {
+      "title": "What changed",
+      "close": "Close",
+      "none": "No before / after recorded for this line.",
+      "empty": "empty",
+      "change": "{field}: {before} → {after}"
+    },
+    "fields": {
+      "status": "Status",
+      "enabled": "On",
+      "phone": "Number",
+      "check": "Check",
+      "name": "Name",
+      "tagline": "Tagline",
+      "about": "About",
+      "city": "City",
+      "district": "District",
+      "address": "Address",
+      "hours": "Hours",
+      "specialities": "Specialities",
+      "activityType": "Kind of business",
+      "isbn": "ISBN",
+      "value": "Value",
+      "ownerRole": "Account role",
+      "fields": "Fields",
+      "title": "Title",
+      "author": "Author",
+      "publisher": "Publisher",
+      "publishedYear": "Year",
+      "pages": "Pages",
+      "language": "Language",
+      "format": "Format",
+      "rayon": "Shelf",
+      "workStatus": "Work status",
+      "refusedIsbn": "Refused ISBN"
+    },
+    "values": {
+      "status": {
+        "DRAFT": "Draft",
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused",
+        "CHANGES_REQUESTED": "Changes requested",
+        "SUSPENDED": "Suspended",
+        "REMOVED": "Withdrawn",
+        "PENDING_REVIEW": "Awaiting review",
+        "FOUND": "Found",
+        "NONE": "None"
+      },
+      "enabled": {
+        "true": "Yes",
+        "false": "No"
+      },
+      "check": {
+        "IDENTITY": "ID document",
+        "RCCM": "RCCM",
+        "STAND_PHOTO": "Stand photo"
+      },
+      "workStatus": {
+        "PENDING_REVIEW": "Awaiting review",
+        "APPROVED": "Approved",
+        "REFUSED": "Refused"
+      },
+      "ownerRole": {
+        "READER": "Reader",
+        "SELLER": "Bookseller",
+        "ADMIN": "Team"
+      },
+      "city": {
+        "DOUALA": "Douala",
+        "YAOUNDE": "Yaoundé",
+        "KRIBI": "Kribi",
+        "LIMBE": "Limbe",
+        "BUEA": "Buea",
+        "BAFANG": "Bafang",
+        "BAFOUSSAM": "Bafoussam"
+      },
+      "activityType": {
+        "SHOP_WITH_PREMISES": "Bookshop with premises",
+        "MARKET_STAND": "Market stand or second-hand bookseller"
+      },
+      "specialities": {
+        "LITTERATURE_AFRICAINE": "African literature",
+        "JEUNESSE": "Children’s books",
+        "NEUF": "New",
+        "OCCASION": "Used",
+        "SCOLAIRE": "School books",
+        "BD_MANGAS": "Comics & manga",
+        "UNIVERSITAIRE": "University",
+        "ANGLAIS": "English-language"
+      },
+      "format": {
+        "BROCHE": "Paperback",
+        "POCHE": "Pocket",
+        "RELIE": "Hardcover"
+      },
+      "rayon": {
+        "ROMANS": "Novels",
+        "SCOLAIRE": "School books",
+        "JEUNESSE": "Children’s books",
+        "BUSINESS": "Business & self-help",
+        "BD_MANGAS": "Comics & manga",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essays & non-fiction"
+      }
+    },
+    "older": "Older",
+    "loading": "Loading…",
+    "olderFailed": "Couldn’t load more. Try again.",
+    "empty": {
+      "label": "Journal",
+      "title": "Nothing recorded yet",
+      "description": "The desk’s decisions and the shops’ changes will show here."
+    },
+    "emptyKind": {
+      "label": "Journal",
+      "title": "Nothing under this filter",
+      "description": "No line of this kind yet."
     }
   }
 }

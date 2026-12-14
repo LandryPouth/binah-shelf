@@ -1,13 +1,13 @@
 import { Controller, Get, Header, HttpCode, HttpStatus, Inject, Logger, NotFoundException, Post, Query, Req } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
-import { ApiError } from '../../common/errors/api-error.js';
-import type { RawBodyRequest } from '../../common/http/raw-body.js';
-import { clientIp } from '../../common/client-ip.js';
+import { ApiError } from '../common/errors/api-error.js';
+import type { RawBodyRequest } from '../common/http/raw-body.js';
+import { clientIp } from '../common/client-ip.js';
 import { WHATSAPP_WEBHOOK_CONFIG, type WhatsAppWebhookConfig } from './config.js';
 import { FailureLimiter } from './failure-limiter.js';
 import { verifyMetaSignature, verifyTokenMatches } from './signature.js';
-import { type WebhookTally, WhatsAppWebhookService } from './whatsapp-webhook.service.js';
+import { MetaWebhookService, type WebhookTally } from './meta-webhook.service.js';
 
 /** What Meta sends as `hub.challenge` (an integer); anything else is not echoed. */
 const CHALLENGE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -23,7 +23,7 @@ const tooManyFailures = () => new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_L
 const failureLimit = () => Number(process.env.WHATSAPP_WEBHOOK_FAILURE_LIMIT) || 60;
 
 /**
- * Meta's WhatsApp webhook (story 03-06), at the root (`/webhooks/whatsapp`, not a resource of
+ * Meta's WhatsApp webhook (story 03-06, shared by every domain since 11-02), at the root (`/webhooks/whatsapp`, not a resource of
  * the client, out of the OpenAPI document). Anyone on the internet can call it: only a body
  * signed with the app secret is read. No throttling (Meta's bursts come from its own
  * addresses): the signature is the gate. Refused requests are counted per address (60 a minute,
@@ -33,13 +33,13 @@ const failureLimit = () => Number(process.env.WHATSAPP_WEBHOOK_FAILURE_LIMIT) ||
 @ApiExcludeController()
 @SkipThrottle()
 @Controller('webhooks/whatsapp')
-export class WhatsAppWebhookController {
-  private readonly logger = new Logger(WhatsAppWebhookController.name);
+export class MetaWebhookController {
+  private readonly logger = new Logger(MetaWebhookController.name);
   private readonly failures = new FailureLimiter({ limit: failureLimit(), windowMs: 60_000 });
 
   constructor(
     @Inject(WHATSAPP_WEBHOOK_CONFIG) private readonly config: WhatsAppWebhookConfig | null,
-    private readonly webhook: WhatsAppWebhookService,
+    private readonly webhook: MetaWebhookService,
   ) {}
 
   /** The verify handshake: `hub.mode=subscribe` and our token → the challenge as text; else 403. */
@@ -66,7 +66,8 @@ export class WhatsAppWebhookController {
   /**
    * An event: the signature over the raw bytes first (401, nothing read), then the JSON (400 when
    * a signed body is not JSON), then 200 whatever the content, so Meta does not retry what we
-   * chose to drop. Processing errors are logged without the payload.
+   * chose to drop; but 503 when an inbound message could not be processed (a transient error, its
+   * replay row rolled back), so Meta sends it again. Processing errors are logged without the payload.
    */
   @Post()
   @HttpCode(HttpStatus.OK)
@@ -83,7 +84,9 @@ export class WhatsAppWebhookController {
       this.logger.warn('WhatsApp webhook body is not JSON', { errorCode: 'WEBHOOK_BODY_INVALID' });
       throw new ApiError(HttpStatus.BAD_REQUEST, 'WEBHOOK_BODY_INVALID', 'Corps invalide.');
     }
-    return this.webhook.receive(body, config.phoneNumberId);
+    const tally = await this.webhook.receive(body, config.phoneNumberId);
+    if (tally.retry > 0) throw new ApiError(HttpStatus.SERVICE_UNAVAILABLE, 'WEBHOOK_RETRY', 'Réessayez plus tard.');
+    return tally;
   }
 
   /** Counts a refused request for its address: 429 past the limit; the log is sampled. */
