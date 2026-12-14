@@ -2470,6 +2470,7 @@
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
+    "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
@@ -2501,6 +2502,7 @@
     "STOCK_RESERVED": "{reservedQuantity, plural, one {# copy reserved} other {# copies reserved}} by a payment in progress.",
     "STORE_NOT_FOUND": "This shop cannot be found.",
     "TOO_MANY_CODES": "3 codes an hour at most, to protect your account.",
+    "TOO_MANY_OPEN_REQUESTS": "You already have 10 open requests: wait until one is found or ends.",
     "TOO_MANY_PENDING_ORDERS": "You already have too many orders waiting for payment. Pay one or wait for its reservation to end.",
     "TOO_MANY_UPLOADS": "Too many photos sent: try again later.",
     "UNAUTHENTICATED": "You must be signed in.",
@@ -2624,7 +2626,7 @@
     "metaTitle": "Wanted: ask for a book",
     "eyebrow": "Readers’ requests",
     "title": "Wanted…",
-    "intro": "Can’t find a book on Binah Shelf? Ask for it. The city’s shops see your request; as soon as one has it, its answer shows here, and on WhatsApp if your number is verified.",
+    "intro": "Can’t find a book on Binah Shelf? Ask for it. Every shop in the city sees your request; as soon as one puts it on sale, the request turns “Found”.",
     "form": {
       "label": "Ask for a book",
       "title": "Book title",
@@ -2632,21 +2634,59 @@
       "city": "City",
       "submit": "Post my request",
       "sending": "Posting…",
-      "privacy": "Your name is not shown. Booksellers only see the title, the city and the date.",
+      "privacy": "Your name is not shown. Booksellers only see the title, the city, the condition and the budget.",
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
-      "tooLong": "{max} characters at most."
+      "tooLong": "{max} characters at most.",
+      "open": "Ask for a book",
+      "author": "Author",
+      "authorHint": "(if you know it)",
+      "authorPlaceholder": "Chinua Achebe",
+      "details": "Edition, ISBN or detail",
+      "detailsHint": "(optional)",
+      "detailsPlaceholder": "E.g. CLÉ edition, Form 2 syllabus",
+      "condition": "Condition accepted",
+      "conditions": {
+        "NEW_ONLY": "New only",
+        "USED": "Used",
+        "ANY": "Either"
+      },
+      "budget": "Max budget",
+      "budgetUnit": "FCFA",
+      "budgetRange": "A budget between {min} and {max}.",
+      "school": "School syllabus",
+      "onSale": "It’s already on sale:",
+      "onSaleSee": "see",
+      "onSaleShops": "{shops, plural, one {# shop} other {# shops}} · from {price}",
+      "askAnyway": "Ask for it anyway",
+      "linked": "Linked to “{title}”: the request turns “Found” as soon as a shop in the city has it, in your condition and budget.",
+      "unlink": "Remove the link",
+      "tooLongField": "{max} characters at most.",
+      "cover": {
+        "label": "A photo of the cover?",
+        "hint": "(optional)",
+        "add": "Add a photo",
+        "sending": "Sending… {percent}%",
+        "remove": "Remove the photo",
+        "preview": "Cover photo",
+        "wait": "Wait for the photo to finish sending.",
+        "errors": {
+          "type": "Format refused: JPEG, PNG, WebP or HEIC.",
+          "large": "Photo too heavy: 10 MB at most.",
+          "unavailable": "Photos are unavailable for now.",
+          "tooMany": "Too many photos sent for now: try again later.",
+          "failed": "The upload did not go through.",
+          "notApproved": "The upload did not go through."
+        }
+      }
     },
     "mine": {
       "title": "My requests",
-      "searching": "Searching",
       "found": "Found at {shop} · {price}",
-      "meta": "{city} · {date}",
-      "lifetime": "A request stays open for {days} days.",
       "empty": {
         "label": "My requests",
         "title": "No request yet.",
-        "description": "Can’t find the book you want anywhere? Ask for it above: shops’ answers will show here."
+        "description": "Can’t find the book you want anywhere? Ask for it: shops’ answers will show here."
       },
       "signedOut": {
         "label": "My requests",
@@ -2654,6 +2694,52 @@
         "description": "Your requests and the shops’ answers show here once you’re signed in.",
         "action": "Sign in"
       }
+    },
+    "list": {
+      "tabsLabel": "Filter the requests",
+      "tabs": {
+        "popular": "Most wanted",
+        "recent": "Recent",
+        "found": "Found · {count}",
+        "mine": "My requests · {count}"
+      },
+      "searching": "Searching",
+      "foundStatus": "Found",
+      "meta": "{city} · {when}",
+      "budget": "Budget · {price}",
+      "school": "School syllabus",
+      "foundOne": "Found at {shop} · {condition} · {price}",
+      "foundMany": "Found at {shops} shops · from {price}",
+      "seeOffer": "See the offer →",
+      "meToo": "me too",
+      "youToo": "you too",
+      "meTooLabel": "Me too, I’m looking for “{title}” ({count})",
+      "yours": "your request",
+      "more": "See more",
+      "loading": "Loading the requests…",
+      "failed": "The requests could not be loaded.",
+      "retry": "Try again",
+      "footnote": "A request stays open for {days} days. The more “me too” it gets, the higher it rises for booksellers.",
+      "empty": {
+        "popular": {
+          "label": "Wanted…",
+          "title": "No open request yet.",
+          "description": "Can’t find the book you want anywhere? Be the first to ask: the city’s shops will see it."
+        },
+        "recent": {
+          "label": "Recent",
+          "title": "No recent request.",
+          "description": "Readers’ new requests show here as soon as they are posted."
+        },
+        "found": {
+          "label": "Found",
+          "title": "No request found yet.",
+          "description": "As soon as a shop puts a wanted book on sale, the request shows here with its price."
+        }
+      },
+      "supported": "Requests you support",
+      "moreFailed": "The next requests could not be loaded.",
+      "cover": "Cover of “{title}”"
     }
   },
   "sellerRequests": {
@@ -2912,6 +2998,7 @@
       "REPORT_DISMISSED": "Report dismissed",
       "EDITION_COVER_REMOVED": "Cover removed",
       "TITLE_ALIAS_REMOVED": "Title link removed",
+      "REQUEST_HIDDEN": "Request hidden",
       "TRANSLATION_SWITCHED": "Automatic translation switched",
       "COMMISSION_RATE_CHANGED": "Commission rate changed",
       "REFERENCE_APPROVED": "Reference approved",

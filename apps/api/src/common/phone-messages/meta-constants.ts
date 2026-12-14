@@ -20,4 +20,6 @@ export const WHATSAPP_CONNECTION_VARIABLES = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP
 /** The approved Meta template of each message kind (story 11-01): all of them, or none. */
 export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
   request_answered: 'WHATSAPP_TEMPLATE_REQUEST_ANSWERED',
+  /** Story 11-04: « Votre livre « {title} » est en vente chez {shop} : {price} ». */
+  request_found: 'WHATSAPP_TEMPLATE_REQUEST_FOUND',
 } as const;

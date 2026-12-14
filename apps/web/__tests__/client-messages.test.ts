@@ -141,6 +141,7 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
     "components/requests/request-form.tsx": "requests",
+    "components/requests/requests-board.tsx": "requests",
     "components/seller/requests/seller-requests.tsx": "sellerRequests",
   };
 
