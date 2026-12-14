@@ -75,3 +75,14 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run the rollback file in one transaction. It drops the added columns, and deletes the migration's `_prisma_migrations` row. Answers keep their price.
+
+### Round 1 — PASS (fresh reviewer, all angles) — 0 P1
+- [ ] P2 apps/api/src/listings/seller-listings.service.ts:124-142 + listing-photos.ts:65-66 + my-listings.service.ts setPhotos — the table-of-contents photo becomes `Listing.photoUrl` when no other own photo exists (kept edition cover + TOC only, or an edit that removes the last ordinary photo) — fix: compute the main photo from the non-TOC photos only, on publish and edit; e2e « kept cover + TOC only → photoUrl null, card shows the cover »
+- [ ] P2 apps/web/messages/{fr,en}.json sellerRequests.availabilities — the select labels drift from spec/board (« En rayon, tout de suite » / « Sur commande, sous 7 jours » / « Sur commande, sous 15 jours ») and from `request-rules.ts` ANSWER_WORDS — fix: separate form labels (board wording) and short reader-line words, aligned with ANSWER_WORDS, fr and en
+- [ ] P2 criterion 7 — boards at 390 and 1440 px unproven (curl only) — fix: `cdt` pass at both widths (seller page, inline form, tabs ScrollArea, green dot, TOC upload, reader « Mes demandes » line) recorded in Result; if Chrome stays unreachable, say so in Result and keep the line « owed »
+- [ ] P3 seller-requests.controller.ts report — « Signaler » uses the answer budget (`perUserRequestAnswer`) — fix: own limit, or record the choice in Decisions
+- [ ] P3 seller-requests.service.ts:202 — reads `auditEntry` directly to dedupe reports — fix: an « already recorded? » helper in `audit/public`, or record the exception in Decisions
+- [ ] P3 request-writes.spec.ts — boundary guard misses `requestVisit`/`RequestVisit` — fix: add it
+- [ ] P3 seller layout — « Demandes · N » stays stale after soft navigation — fix: `router.refresh()` after the page marks the visit, or say why not
+- [ ] P3 « Signaler » forgets its reported state after reload, no confirmation — fix: return `reported` per request in the list, or record as accepted cosmetic
+- [ ] P3 web test « put on sale prefills the form » — never asserts the price value nor `prefillOf` drops bad condition/price — fix: assert them
