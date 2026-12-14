@@ -392,5 +392,9 @@ describe("« Le client doit demander un nouveau code » (story 09-03): the shop'
     expect(screen.getByText("Remise confirmée par Binah Shelf.")).toBeTruthy();
     expect(screen.queryByText("Code vérifié : la commande est terminée.")).toBeNull();
     expect(screen.queryByLabelText("Code de remise à 4 chiffres")).toBeNull();
+    // The last step names Binah Shelf, not a code (review 1, P3).
+    const steps = text(screen.getByRole("list", { name: "Avancement" }));
+    expect(steps).toContain("Remise · Binah Shelf");
+    expect(steps).not.toContain("Remise · code");
   });
 });

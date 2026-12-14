@@ -5,8 +5,9 @@ import { Button } from "@binah/ui/components/button";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useTrackLoading } from "@/lib/loading";
+import { routes } from "@/lib/navigation";
 import { renewHandoverCode } from "@/lib/orders";
 
 /**
@@ -106,7 +107,19 @@ function RenewCode({ order, primary = false }: { order: Order; primary?: boolean
     router.refresh();
   }
 
-  if (left === 0) return <p className="mt-4 border-t border-line pt-3 text-[13.5px] text-ink-2">{t("none")}</p>;
+  // No renewal left (review 1, P3): the way to reach Binah Shelf, the help page's contact block.
+  if (left === 0)
+    return (
+      <p className="mt-4 border-t border-line pt-3 text-[13.5px] text-ink-2">
+        {t.rich("none", {
+          help: (chunks) => (
+            <Link href={`${routes.help}#contact`} className="font-semibold text-ink underline underline-offset-2">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
+    );
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
       <Button

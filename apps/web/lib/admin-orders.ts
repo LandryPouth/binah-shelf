@@ -30,7 +30,7 @@ export function handoverReasonFits(value: string): boolean {
 }
 
 /** Keys of `adminOrders.errors`. */
-export type OwnerHandoverError = "signedOut" | "alreadyHandedOver" | "notReady" | "missing" | "failed";
+export type OwnerHandoverError = "signedOut" | "forbidden" | "alreadyHandedOver" | "notReady" | "missing" | "failed";
 export type OwnerHandoverOutcome = { ok: true; order: OwnerOrder } | { ok: false; error: OwnerHandoverError };
 
 /** « Confirmer la remise », from the browser: `POST /v1/admin/orders/{ref}/handover { reason }`. */
@@ -48,6 +48,8 @@ export async function confirmHandover(ref: string, reason: string, send: typeof 
   }
   if (res.ok) return { ok: true, order: (await res.json()) as OwnerOrder };
   if (res.status === 401) return { ok: false, error: "signedOut" };
+  // The owner's role went between the page and the click (review 1, P3): said plainly, not "try again".
+  if (res.status === 403) return { ok: false, error: "forbidden" };
   if (res.status === 404) return { ok: false, error: "missing" };
   const code = ((await res.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
   if (code === "ORDER_ALREADY_HANDED_OVER") return { ok: false, error: "alreadyHandedOver" };

@@ -146,6 +146,8 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
     renderOrder(order({ handoverCodeRenewalsLeft: 0 }));
     expect(screen.queryByRole("button", { name: "Obtenir un nouveau code" })).toBeNull();
     expect(text(codeBlock())).toContain("Vous avez déjà demandé 3 nouveaux codes.");
+    // The way to reach Binah Shelf (review 1, P3): the help page's contact block.
+    expect(screen.getByRole("link", { name: "l’aide" })).toHaveAttribute("href", expect.stringMatching(/\/help#contact$/));
   });
 
   it("blocked: the code hides, the notice says why, the new code is the main action; English too", () => {
@@ -170,5 +172,16 @@ describe("« Obtenir un nouveau code » (story 09-03, board Suivi-mobile): the c
   it("handed over by the owner, in English", () => {
     renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: "2026-12-16T14:04:00.000Z", handedOverByAdmin: true }), "en");
     expect(text(screen.getByRole("status"))).toContain("Handover confirmed by Binah Shelf");
+  });
+
+  it("the history names Binah Shelf, not a checked code, when the owner confirmed (review 1, P3)", () => {
+    const steps = [
+      { from: null, to: "PENDING_PAYMENT", at: "2026-12-12T09:00:00.000Z" },
+      { from: "READY_FOR_HANDOVER", to: "HANDED_OVER", at: "2026-12-16T14:04:00.000Z" },
+    ] as Order["history"];
+    renderOrder(order({ status: "HANDED_OVER", handoverCode: null, handedOverAt: "2026-12-16T14:04:00.000Z", handedOverByAdmin: true, history: steps }));
+    const history = document.querySelector("[data-slot=order-history]")!;
+    expect(text(history as HTMLElement)).toContain("Remise confirmée par Binah Shelf");
+    expect(text(history as HTMLElement)).not.toContain("code vérifié");
   });
 });

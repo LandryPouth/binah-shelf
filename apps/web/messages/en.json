@@ -870,7 +870,8 @@
       "PAID": "Payment received",
       "ACCEPTED": "Accepted by the shop",
       "READY_FOR_HANDOVER": "Ready",
-      "HANDED_OVER": "Handed over · code checked"
+      "HANDED_OVER": "Handed over · code checked",
+      "handedOverByAdmin": "Handover confirmed by Binah Shelf"
     },
     "cancel": {
       "action": "Cancel the order",
@@ -955,7 +956,7 @@
         "left": "{count, plural, one {# more new code possible.} other {# more new codes possible.}}",
         "done": "New code ready. The old one no longer works.",
         "failed": "The new code could not be created. Try again.",
-        "none": "You have already asked for 3 new codes. If the handover is still stuck, write to Binah Shelf from the help page: we can confirm it."
+        "none": "You have already asked for 3 new codes. If the handover is still stuck, write to Binah Shelf from <help>the help page</help>: we can confirm it."
       }
     }
   },
@@ -2591,7 +2592,8 @@
       "paid": "Paid",
       "accepted": "Accepted",
       "prepare": "To prepare",
-      "handover": "Handover · code"
+      "handover": "Handover · code",
+      "handoverByAdmin": "Handover · Binah Shelf"
     },
     "stepState": {
       "now": "now",
@@ -3544,6 +3546,7 @@
     },
     "errors": {
       "signedOut": "Your session ended. Sign in again.",
+      "forbidden": "This account no longer has the admin role: nothing changed.",
       "alreadyHandedOver": "This order is already handed over.",
       "notReady": "This order is no longer ready: nothing changed.",
       "missing": "This order cannot be found.",

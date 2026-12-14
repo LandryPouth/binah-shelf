@@ -2318,7 +2318,8 @@
       "PAID": "Paiement reçu",
       "ACCEPTED": "Acceptée par la boutique",
       "READY_FOR_HANDOVER": "Prête",
-      "HANDED_OVER": "Remise · code vérifié"
+      "HANDED_OVER": "Remise · code vérifié",
+      "handedOverByAdmin": "Remise confirmée par Binah Shelf"
     },
     "cancel": {
       "action": "Annuler la commande",
@@ -2403,7 +2404,7 @@
         "left": "{count, plural, one {Encore # nouveau code possible.} other {Encore # nouveaux codes possibles.}}",
         "done": "Nouveau code prêt. L’ancien ne marche plus.",
         "failed": "Le nouveau code n’a pas pu être créé. Réessayez.",
-        "none": "Vous avez déjà demandé 3 nouveaux codes. Si la remise bloque encore, écrivez à Binah Shelf depuis l’aide : nous pouvons la confirmer."
+        "none": "Vous avez déjà demandé 3 nouveaux codes. Si la remise bloque encore, écrivez à Binah Shelf depuis <help>l’aide</help> : nous pouvons la confirmer."
       }
     }
   },
@@ -2759,7 +2760,8 @@
       "paid": "Payée",
       "accepted": "Acceptée",
       "prepare": "À préparer",
-      "handover": "Remise · code"
+      "handover": "Remise · code",
+      "handoverByAdmin": "Remise · Binah Shelf"
     },
     "stepState": {
       "now": "maintenant",
@@ -3544,6 +3546,7 @@
     },
     "errors": {
       "signedOut": "Votre session a pris fin. Reconnectez-vous.",
+      "forbidden": "Ce compte n’a plus le rôle d’administrateur : rien n’a changé.",
       "alreadyHandedOver": "Cette commande est déjà remise.",
       "notReady": "Cette commande n’est plus prête : rien n’a changé.",
       "missing": "Cette commande est introuvable.",

@@ -87,7 +87,7 @@ function ReasonOverlay({ order, onClose }: { order: OwnerOrder; onClose: () => v
   async function send() {
     const outcome = await trackLoading(confirmHandover(order.ref, reason));
     if (outcome.ok) toast.success(t("confirm.done", { ref: order.ref }));
-    else toast[outcome.error === "failed" ? "error" : "info"](t(`errors.${outcome.error}`));
+    else toast[outcome.error === "failed" || outcome.error === "forbidden" ? "error" : "info"](t(`errors.${outcome.error}`));
     onClose();
     router.refresh();
   }

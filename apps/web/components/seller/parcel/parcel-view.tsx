@@ -173,7 +173,9 @@ function Steps({ parcel }: { parcel: SellerParcel }) {
       {steps.map((step) => (
         <li key={step.key} aria-current={step.state === "now" ? "step" : undefined} className="min-w-0">
           <span className={cn("block h-1 rounded-full", step.state === "done" ? "bg-ink" : step.state === "now" ? "bg-accent" : "bg-line")} />
-          <span className={cn("mt-2 block text-[13px] font-semibold", step.state === "next" ? "text-muted" : "text-ink")}>{t(`steps.${step.key}`)}</span>
+          <span className={cn("mt-2 block text-[13px] font-semibold", step.state === "next" ? "text-muted" : "text-ink")}>{/* The last step names Binah Shelf when the owner confirmed it, never a code (review 1, P3). */}
+            {step.key === "handover" && parcel.handedOverByAdmin ? t("steps.handoverByAdmin") : t(`steps.${step.key}`)}
+          </span>
           <span className="block text-[12px] text-muted">
             {step.at ? format.dateTime(new Date(step.at), { timeZone: DOUALA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : step.state === "done" ? "" : t(`stepState.${step.state}`)}
           </span>

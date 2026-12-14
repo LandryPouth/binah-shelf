@@ -132,6 +132,19 @@ describe("the owner’s order page (story 09-03)", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("the admin role went between the page and the click: an error toast that says so, and the page is read again (review 1, P3)", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    postReply = () => Response.json({ error: { code: "FORBIDDEN" } }, { status: 403 });
+    await page();
+    await user.click(screen.getByRole("button", { name: "Confirmer la remise" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.type(within(alert).getByRole("textbox", { name: "Motif" }), "client sans téléphone, remise vue en boutique");
+    await user.click(within(alert).getByRole("button", { name: "Confirmer la remise" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ce compte n’a plus le rôle d’administrateur : rien n’a changé."));
+    expect(refresh).toHaveBeenCalled();
+  });
+
   it("handed over by the owner: « Remise confirmée par Binah Shelf », no button", async () => {
     getReply = { status: 200, body: { ...READY, status: "HANDED_OVER", handedOverAt: "2026-12-16T14:04:00.000Z", handedOverByAdmin: true } };
     await page();
@@ -197,6 +210,7 @@ describe("the owner’s handover helpers and tab (story 09-03)", () => {
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "ORDER_NOT_READY" } }, 409))).toEqual({ ok: false, error: "notReady" });
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 404))).toEqual({ ok: false, error: "missing" });
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 401))).toMatchObject({ ok: false, error: "signedOut" });
+    expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({ error: { code: "FORBIDDEN" } }, 403))).toEqual({ ok: false, error: "forbidden" });
     expect(await confirmHandover("BNH-1612-0042", "motif valable", answer({}, 500))).toEqual({ ok: false, error: "failed" });
     const never = vi.fn();
     expect(await confirmHandover("../x", "motif valable", never as unknown as typeof fetch)).toEqual({ ok: false, error: "missing" });

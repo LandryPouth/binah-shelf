@@ -120,7 +120,11 @@ function History({ order }: { order: Order }) {
       <ol data-slot="order-history" className="mt-2.5 space-y-2 text-[13.5px]">
         {order.history.map((step, index) => (
           <li key={`${step.to}-${index}`} className="flex items-baseline justify-between gap-4">
-            <span className="text-ink-2">{step.from === null ? t("history.created") : t(`history.${step.to}`)}</span>
+            <span className="text-ink-2">{step.from === null
+                ? t("history.created")
+                : step.to === "HANDED_OVER" && order.handedOverByAdmin
+                  ? t("history.handedOverByAdmin")
+                  : t(`history.${step.to}`)}</span>
             <span className="font-mono text-[12.5px] whitespace-nowrap text-muted">
               {format.dayMonth(step.at)} · {doualaTime(step.at, format.locale)}
             </span>
