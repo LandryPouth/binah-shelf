@@ -87,6 +87,7 @@ export function CopyFields({
           label={t("price")}
           labelAside={<span className="text-[12px] text-muted">{t("priceUnit")}</span>}
           inputMode="numeric"
+          maxLength={32}
           placeholder="2 500"
           value={values.price}
           onChange={(event) => onChange({ price: event.target.value })}

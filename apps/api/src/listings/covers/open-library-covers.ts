@@ -1,4 +1,5 @@
 import { isbn13Of } from '../../catalog/public/index.js';
+import { userAgentOf } from '../../common/open-library/open-library-identity.js';
 import { imageFacts } from './image-facts.js';
 import { COVER_MIN_BYTES, COVER_MIN_HEIGHT, COVER_MIN_WIDTH, CoverSource, CoverSourceUnavailable, type FoundCover } from './cover-source.js';
 
@@ -41,7 +42,7 @@ export class OpenLibraryCovers extends CoverSource {
     if (!this.configured) return null;
     const own = AbortSignal.timeout(this.timeoutMs);
     const signal = deadline ? AbortSignal.any([own, deadline]) : own;
-    const headers = { 'user-agent': `BinahShelf/${this.config.version} (+${this.config.contact})` };
+    const headers = { 'user-agent': userAgentOf(this.config) };
 
     const first = await this.call(`https://${COVERS_HOST}/b/isbn/${isbn13}-L.jpg?default=false`, { headers, signal, redirect: 'manual' });
     if (first.status === 404) return null;

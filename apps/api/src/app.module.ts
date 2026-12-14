@@ -23,7 +23,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ReportingModule } from './common/reporting/reporting.module.js';
 import { PhoneVerificationModule } from './phone-verification/public/index.js';
 import { SellerModule } from './seller/seller.module.js';
-import { ShelfModule } from './shelf/shelf.module.js';
+import { ShelfModule } from './shelf/public/index.js';
 import { NotificationsModule } from './notifications/public/index.js';
 import { RequestsModule } from './requests/public/index.js';
 import { SupportModule } from './support/public/index.js';

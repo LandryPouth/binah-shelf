@@ -351,7 +351,10 @@
       "unavailable": "Plus disponible",
       "shops": "{count, plural, one {# boutique} other {# boutiques}}",
       "from": "dès",
-      "coverAlt": "Couverture de « {title} »"
+      "coverAlt": "Couverture de « {title} »",
+      "priceDrop": "Prix en baisse",
+      "priceDropBy": "Prix en baisse · −{amount}",
+      "was": "au lieu de"
     },
     "pastLast": {
       "label": "Fin des résultats",
@@ -449,6 +452,29 @@
       "storesLimited": "Les {shown} boutiques les mieux fournies, sur {total}",
       "currencyShort": "F",
       "countStatus": "{count, plural, =0 {Aucun livre} one {# livre} other {# livres}} avec ces filtres"
+    },
+    "discover": {
+      "forQuery": "Pour « {query} »",
+      "popular": "Les plus demandés",
+      "seeAll": "Tout voir",
+      "seeAllOf": "Tout voir : {shelf}",
+      "shelf": "Livres : {shelf}",
+      "loading": "Chargement des rayons…",
+      "badges": {
+        "MUCH_ASKED": "Très demandé",
+        "NEW": "Nouveau",
+        "MANY_SHOPS": "Dans {count} boutiques"
+      },
+      "empty": {
+        "label": "Les rayons",
+        "title": "Aucun livre en vente pour l’instant",
+        "description": "Les librairies ajoutent leurs livres ici dès qu’ils sont en stock.",
+        "action": "Vendre un livre"
+      },
+      "sellTile": {
+        "title": "Votre livre ici ?",
+        "action": "Vendre un livre"
+      }
     }
   },
   "home": {
@@ -733,7 +759,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {aucun livre gardé} one {# livre gardé} other {# livres gardés}}",
     "title": "Mon étagère",
-    "lead": "Les livres que vous gardez de côté.",
+    "lead": "Les livres que vous gardez de côté. On vous prévient quand un prix baisse ou qu’un livre revient en stock.",
     "books": "Livres · {count}",
     "keep": "Garder sur mon étagère",
     "removeNamed": "Retirer « {title} » de mon étagère",
@@ -869,13 +895,6 @@
         "hint": "À venir, avec le paiement",
         "description": "Orange Money et MTN Mobile Money, toujours validés sur votre téléphone. Binah Shelf n’enregistre jamais votre code secret.",
         "arrives": "Ils arrivent avec le paiement."
-      },
-      "notifications": {
-        "title": "Ce qu’on vous envoie",
-        "tap": "Ce qu’on vous envoie",
-        "hint": "À venir, avec les alertes",
-        "description": "Suivi de commande par SMS, prix en baisse sur votre étagère, livres de retour en stock.",
-        "arrives": "Elles arrivent avec les alertes."
       }
     },
     "errors": {
@@ -898,7 +917,8 @@
     "orders": {
       "tap": "Mes commandes",
       "hint": "Suivre, annuler ou remettre dans le panier"
-    }
+    },
+    "sellerSpace": "Aller à mon espace vendeur"
   },
   "onboarding": {
     "title": "Ouvrir ma boutique",
@@ -1470,7 +1490,9 @@
       "lead": "Le numéro où l’équipe et vos clients vous joignent, jamais affiché publiquement. On y envoie un code à 6 chiffres sur WhatsApp.",
       "label": "Numéro (+237)",
       "send": "Recevoir le code sur WhatsApp",
-      "emailFirst": "Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp."
+      "emailFirst": "Confirmez d’abord votre adresse email : le code part ensuite sur WhatsApp.",
+      "readerEyebrow": "Votre numéro",
+      "readerLead": "Le numéro où Binah Shelf vous écrit sur WhatsApp, jamais affiché. On y envoie un code à 6 chiffres."
     },
     "code": {
       "eyebrow": "Vérifier votre numéro",
@@ -1697,7 +1719,6 @@
       "description": "Vous livrez vous-même ou le lecteur passe à la boutique : vous choisirez bientôt comment vos lecteurs reçoivent leurs livres."
     },
     "publish": "Publier sur ma vitrine",
-    "draft": "Garder en brouillon",
     "sending": "Envoi…",
     "preview": {
       "title": "Ce que verront les lecteurs",
@@ -1734,8 +1755,7 @@
     },
     "toasts": {
       "published": "« {title} » est en vente sur votre vitrine.",
-      "view": "Voir sa page",
-      "drafted": "« {title} » est gardé en brouillon. Les lecteurs ne le voient pas."
+      "view": "Voir sa page"
     },
     "notApproved": {
       "label": "Boutique en attente",
@@ -1758,6 +1778,112 @@
         "languageMissing": "Choisissez la langue de ce titre."
       },
       "afterWithdrawal": "Le retrait a ôté l’autre titre de ce livre : tapez-le à nouveau, il reparaîtra quand le livre sera remis en ligne."
+    }
+  },
+  "studio": {
+    "titleNew": "Ajouter un livre",
+    "titleChange": "Modifier le livre",
+    "crumb": "Mes livres",
+    "crumbNew": "nouveau livre",
+    "crumbChange": "modifier",
+    "stepsLabel": "Étapes",
+    "stepOf": "Étape {current} sur {total}",
+    "steps": {
+      "book": "Le livre",
+      "copy": "L'exemplaire",
+      "photos": "Photos",
+      "publish": "Vérifier et publier"
+    },
+    "previous": "Précédent",
+    "next": "Suivant",
+    "saving": {
+      "saved": "Enregistré",
+      "savedAgo": "Enregistré {ago}",
+      "saving": "Enregistrement…",
+      "offline": "Hors ligne : vos changements seront envoyés",
+      "failed": "Échec de l'enregistrement",
+      "retry": "Réessayer"
+    },
+    "conflict": "Ce brouillon a été modifié ailleurs : la dernière version est affichée.",
+    "untitled": "Sans titre",
+    "missing": {
+      "title": "Ce qu'il manque pour publier",
+      "none": "Tout est prêt : vous pouvez publier.",
+      "TITLE": "Le titre du livre",
+      "AUTHOR": "L'auteur",
+      "CONDITION": "L'état de l'exemplaire",
+      "PRICE": "Le prix",
+      "PICTURES": "Entre 1 et 6 photos (la couverture gardée compte pour une)",
+      "CONTACT_IN_TEXT": "Un texte contient un numéro, un lien ou une adresse : retirez-le",
+      "INVALID_FIELDS": "Un champ est à corriger"
+    },
+    "missingShort": {
+      "TITLE": "titre",
+      "AUTHOR": "auteur",
+      "CONDITION": "état",
+      "PRICE": "prix",
+      "PICTURES": "photos",
+      "CONTACT_IN_TEXT": "coordonnées à retirer",
+      "INVALID_FIELDS": "champ à corriger"
+    },
+    "publishNew": "Publier sur ma vitrine",
+    "publishChange": "Publier les modifications",
+    "publishing": "Publication…",
+    "discard": "Abandonner les modifications",
+    "remove": "Supprimer le brouillon",
+    "discardConfirm": {
+      "title": "Abandonner les modifications ?",
+      "description": "« {title} » reste tel qu'il est sur votre vitrine.",
+      "cancel": "Continuer",
+      "confirm": "Abandonner"
+    },
+    "removeConfirm": {
+      "title": "Supprimer ce brouillon ?",
+      "description": "« {title} » et ses photos seront effacés. Cette action est définitive.",
+      "cancel": "Garder",
+      "confirm": "Supprimer"
+    },
+    "toasts": {
+      "published": "« {title} » est en vente sur votre vitrine.",
+      "changed": "« {title} » est à jour sur votre vitrine.",
+      "discarded": "Les modifications sont abandonnées.",
+      "removed": "Le brouillon est supprimé."
+    },
+    "errors": {
+      "notSaved": "Vos derniers changements ne sont pas encore enregistrés : réessayez.",
+      "rateLimited": "Trop d'envois d'un coup : réessayez dans un instant.",
+      "failed": "L'envoi n'a pas abouti. Votre brouillon est gardé : réessayez.",
+      "gone": "Ce brouillon n'existe plus : il a été publié ou supprimé ailleurs."
+    },
+    "notFound": {
+      "label": "Introuvable",
+      "title": "Ce brouillon n'est pas dans votre boutique",
+      "description": "Il a peut-être été publié ou supprimé.",
+      "action": "Revenir à mes livres"
+    },
+    "limit": {
+      "label": "Brouillons",
+      "title": "Vous avez déjà 100 brouillons ouverts",
+      "description": "Publiez-en ou supprimez-en depuis « Mes livres » avant d'en commencer un autre.",
+      "action": "Voir mes livres"
+    },
+    "unavailable": {
+      "label": "Indisponible",
+      "title": "Le studio ne répond pas pour l'instant",
+      "description": "Réessayez dans un instant : rien de ce que vous avez saisi n'est perdu.",
+      "action": "Revenir à mes livres"
+    },
+    "leaveConfirm": {
+      "title": "Vos derniers changements ne sont pas enregistrés",
+      "description": "La connexion manque ou l'enregistrement a échoué : si vous quittez le studio maintenant, ce que vous venez de taper sera perdu.",
+      "cancel": "Rester",
+      "confirm": "Quitter quand même"
+    },
+    "removed": {
+      "label": "Retiré par Binah Shelf",
+      "title": "Binah Shelf a retiré ce livre de la vente",
+      "description": "Il ne peut plus être modifié. Pour en savoir plus ou le faire remettre en ligne, contactez-nous.",
+      "action": "Revenir à mes livres"
     }
   },
   "listingPhotos": {
@@ -1900,6 +2026,18 @@
       "action": "Nous contacter",
       "back": "Retour à mes livres",
       "openNamed": "« {title} », retiré par Binah Shelf : voir pourquoi"
+    },
+    "drafts": {
+      "title": "À compléter",
+      "label": "Brouillons à compléter",
+      "missing": "Manque : {list}",
+      "ready": "Prêt à publier",
+      "savedAgo": "Enregistré {ago}",
+      "resume": "Reprendre",
+      "resumeNamed": "Reprendre « {title} »",
+      "untitled": "Sans titre",
+      "pendingChange": "Modifications non publiées",
+      "failed": "Vos brouillons n'ont pas pu être chargés. Rechargez la page dans un instant."
     }
   },
   "stock": {
@@ -2313,7 +2451,8 @@
   },
   "orderContact": {
     "readerButton": "Écrire à {shop} sur WhatsApp",
-    "readerHint": "Convenez du lieu de livraison ou demandez votre chemin.",
+    "readerHintDelivery": "Convenez du lieu et de l’heure de la livraison.",
+    "readerHintPickup": "Confirmez votre passage ou demandez votre chemin.",
     "readerWait": "Vous pourrez écrire à la boutique sur WhatsApp dès qu’elle aura accepté la commande.",
     "readerDelivery": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. On convient du lieu et de l’heure de la livraison ?",
     "readerPickup": "Bonjour {shop}, c’est {firstName} pour la commande {ref} sur Binah Shelf. Je passe la retirer : comment trouver la boutique ?",
@@ -2498,6 +2637,7 @@
     "CONFLICT": "Cette action entre en conflit avec l’état actuel.",
     "COPIES_UNAVAILABLE": "Un livre de votre panier n’est plus disponible en cette quantité.",
     "COPY_UNAVAILABLE": "Cet exemplaire n’est plus disponible en cette quantité.",
+    "DISCOVER_TOO_SLOW": "Les rayons ont pris trop de temps à charger. Réessayez dans un instant.",
     "DISTRICT_TWICE": "Ce quartier est déjà dans une autre zone : un quartier ne peut avoir qu’un tarif.",
     "EDITION_NOT_FOUND": "Ce livre est introuvable dans le catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirmez d’abord votre adresse email.",
@@ -2591,7 +2731,13 @@
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
     "PARCEL_NOT_IN_PREPARATION": "Ce colis ne se prépare pas maintenant : acceptez la commande d’abord, ou il est déjà prêt.",
     "UPSTREAM_UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
-    "IDEA_NOT_FOUND": "Cette idée est introuvable."
+    "DRAFT_CHANGED": "Ce brouillon a été modifié ailleurs : la dernière version est affichée.",
+    "DRAFT_INCOMPLETE": "Ce brouillon n’est pas complet : voyez ce qu’il manque.",
+    "DRAFT_LIMIT": "Vous avez déjà 100 brouillons ouverts : publiez-en ou supprimez-en avant d’en commencer un autre.",
+    "DRAFT_NOT_FOUND": "Ce brouillon est introuvable dans votre boutique.",
+    "LISTING_RESERVED": "Ce livre est réservé : vous pourrez changer d’édition après la réservation.",
+    "IDEA_NOT_FOUND": "Cette idée est introuvable.",
+    "PHONE_CHANGED": "Votre numéro a changé entre-temps : rechargez la page pour voir lequel accepter."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -2661,11 +2807,11 @@
       "pickup": "Colis prêt pour le retrait",
       "delivery": "Colis prêt pour la livraison",
       "busy": "Un instant…",
-      "done": "Colis {ref} prêt : la cliente le voit."
+      "done": "Colis {ref} prêt : c’est affiché dans sa commande."
     },
     "isReady": {
       "title": "Colis prêt",
-      "pickup": "Il attend la cliente à la boutique.",
+      "pickup": "Il attend son retrait à la boutique.",
       "delivery": "Il attend la livraison."
     },
     "toAccept": {
@@ -2673,7 +2819,7 @@
       "description": "La liste des livres à rassembler s’ouvre une fois la commande acceptée."
     },
     "buyer": {
-      "title": "La cliente",
+      "title": "Destinataire",
       "place": "{district} · {nth}",
       "nth": "{count, selectordinal, one {#re commande chez vous} other {#e commande chez vous}}",
       "landmark": "Repère : {landmark}",
@@ -2787,6 +2933,11 @@
       "published": "Demande publiée. Les boutiques de {city} la voient.",
       "tooShort": "Écrivez au moins {min} caractères.",
       "tooLong": "{max} caractères au plus.",
+      "whatsapp": "Me prévenir sur WhatsApp au <number></number>",
+      "whatsappConfirm": "Confirmer mon numéro",
+      "whatsappConfirmHint": "pour être prévenu sur WhatsApp quand un libraire a le livre.",
+      "whatsappStopped": "Vous avez répondu STOP sur WhatsApp : rien ne part.",
+      "whatsappSettings": "Ce qu’on vous envoie",
       "open": "Demander un livre",
       "author": "Auteur",
       "authorHint": "(si vous le connaissez)",
@@ -3108,6 +3259,75 @@
       "label": "Idées",
       "title": "Pas encore d’idée.",
       "description": "Les idées envoyées depuis la page Aide arrivent ici."
+    }
+  },
+  "notificationPrefs": {
+    "title": "Ce qu’on vous envoie",
+    "summary": "{count, plural, =0 {Aucune alerte active} one {# alerte active sur {total}} other {# alertes actives sur {total}}}",
+    "summaryNoNumber": "Confirmez votre numéro WhatsApp",
+    "summaryStopped": "Arrêtées : vous avez répondu STOP",
+    "number": "Numéro WhatsApp",
+    "change": "Changer",
+    "changeLabel": "Changer le numéro WhatsApp",
+    "confirmNumber": "Confirmer mon numéro",
+    "noNumber": "Aucun numéro confirmé. Tout part sur WhatsApp.",
+    "cancel": "Annuler",
+    "consent": {
+      "ask": "Recevoir ces messages sur WhatsApp au <number></number> ?",
+      "changed": "Nouveau numéro : redites oui pour recevoir ces messages au <number></number>.",
+      "hint": "Le dernier numéro confirmé sur Binah Shelf, y compris pour une boutique. Vous choisissez ensuite, ligne par ligne. Rien ne part sans votre accord.",
+      "accept": "Oui, sur WhatsApp",
+      "accepted": "C’est noté : ces messages arrivent sur WhatsApp."
+    },
+    "stop": {
+      "title": "Vous avez répondu STOP sur WhatsApp",
+      "hint": "Plus rien ne part vers ce numéro.",
+      "reactivate": "Réactiver",
+      "dialogTitle": "Réactiver les messages",
+      "dialogBody": "Envoyez START à Binah Shelf sur WhatsApp, depuis le <number></number>. C’est le seul moyen : vous vous êtes désabonné sur WhatsApp, et seul WhatsApp peut vous réabonner.",
+      "ok": "Compris"
+    },
+    "withdraw": {
+      "action": "Ne plus rien recevoir",
+      "title": "Ne plus rien recevoir ?",
+      "description": "Plus aucun message WhatsApp de Binah Shelf. Vous pourrez redire oui ici.",
+      "keep": "Garder",
+      "done": "Plus aucun message ne vous sera envoyé."
+    },
+    "kinds": {
+      "ORDER_TRACKING": {
+        "title": "Suivi de commande sur WhatsApp",
+        "hint": "Acceptée, en route, code prêt"
+      },
+      "SHELF_PRICE_DROP": {
+        "title": "Prix en baisse sur mon étagère",
+        "hint": "Une fois par semaine au maximum"
+      },
+      "SHELF_BACK_IN_STOCK": {
+        "title": "Livre de retour en stock",
+        "hint": "Dès qu’un libraire le remet en rayon"
+      },
+      "REQUEST_ANSWERED": {
+        "title": "Réponses à mes demandes",
+        "hint": "Quand un libraire a le livre que vous cherchez"
+      }
+    },
+    "later": {
+      "follow": {
+        "title": "Nouveautés de mes libraires",
+        "hint": "Phase 2 · quand vous suivez une boutique"
+      },
+      "events": {
+        "title": "Rencontres et dédicaces près de chez moi",
+        "hint": "Phase 2 · Yaoundé"
+      }
+    },
+    "errors": {
+      "failed": "Le changement n’a pas été enregistré. Réessayez.",
+      "notVerified": "Confirmez d’abord votre numéro : le code part sur WhatsApp.",
+      "changed": "Votre numéro a changé entre-temps : voici celui à accepter.",
+      "load": "Vos préférences n’ont pas pu être lues. Rechargez la page.",
+      "retry": "Réessayer"
     }
   },
   "journal": {

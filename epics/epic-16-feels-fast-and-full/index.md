@@ -41,10 +41,10 @@ Order: s1 now, in parallel with epic 15; s2 and s3 right after epic 15, before e
   - `GET /v1/discover` (public, cached 60 s): « Les plus demandés » and one shelf per rayon in stock, with badges.
   - The idle page adds « Pour « <recherche> » » shelves from the browser's last 3 searches, then the server's shelves.
 
-Migrations: none (s3 reads existing tables; an index only if its plan shows the need, additive).
+Migrations: s3 adds one index, `Order_status_paidAt_idx` (additive), for its paid-orders read.
 
 Shared files:
-- `apps/web/messages/{fr,en}.json`: s1 `book.offers`, s2 none (an accessible label), s3 `search.idle.shelves`, `badges`. Same keys in both, 12-07's checks.
+- `apps/web/messages/{fr,en}.json`: s1 `book.offers`, s2 none (an accessible label), s3 `search.discover.*` (`forQuery`, `popular`, `seeAll`, `seeAllOf`, `shelf`, `loading`, `badges.*`, `empty`, `sellTile`). Same keys in both, 12-07's checks.
 - `apps/web/app/[locale]/(reader)/books/[slug]/page.tsx`: s1 only.
 - `apps/web/app/[locale]/(reader)/search/idle.tsx`: s3 only.
 - `apps/web/components/catalog/book-card.tsx`: s3 adds the badge slot (after 15-01 and 15-03 have landed their changes).

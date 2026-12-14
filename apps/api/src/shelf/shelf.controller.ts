@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, type PipeTransform, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, type PipeTransform, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -12,7 +12,7 @@ import {
 } from '@nestjs/swagger';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from '../identity/public/index.js';
-import { NoFieldsDto, SHELF_MAX, ShelfDto } from './shelf.dto.js';
+import { NoFieldsDto, SeeDropsDto, SHELF_MAX, ShelfDto } from './shelf.dto.js';
 import { ShelfService } from './shelf.service.js';
 
 /** A listing id that is not a UUID: the same answer as an unknown one. */
@@ -40,6 +40,15 @@ export class ShelfController {
   @ApiOkResponse({ type: ShelfDto })
   async list(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto): Promise<ShelfDto> {
     return { items: await this.shelf.list(user.id) };
+  }
+
+  /** The reader opened their shelf (story 11-06): the « Prix en baisse » badges they saw are gone. */
+  @Post('price-drops/seen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBody({ type: SeeDropsDto })
+  @ApiNoContentResponse({ description: 'The drops shown are seen (the others stay); the alerts themselves are not changed' })
+  async seeDrops(@CurrentUser() user: SessionUser, @Query() _query: NoFieldsDto, @Body() body: SeeDropsDto): Promise<void> {
+    await this.shelf.seeDrops(user.id, body.listingIds.map((id) => id.toLowerCase()));
   }
 
   @Put(':listingId')

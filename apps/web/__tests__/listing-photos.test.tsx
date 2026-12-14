@@ -2,16 +2,15 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ListingForm } from "@/components/seller/listing-form";
+import type { ListingDraft } from "@binah/openapi-client";
 import { ListingPhotos } from "@/components/seller/listing-photos";
+import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { checkPhotoFile, PHOTO_ACCEPT, sendToCloudinary, uploadPhoto } from "@/lib/photo-upload";
-import { EMPTY_BOOK } from "@/lib/book-fields";
-import { checkPhotos, createListing, EMPTY_COPY } from "@/lib/seller-listings";
 import en from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/seller/studio/d" }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 const TICKET = {
   uploadUrl: "https://api.cloudinary.com/v1_1/demo/image/upload",
@@ -61,9 +60,22 @@ let ticketCount = 0;
 /** The edition's cover the API finds for an ISBN (story 15-01); NONE unless a test says otherwise. */
 const COVER_URL = "https://res.cloudinary.com/demo/image/upload/v1/binah-shelf/covers/9782266261548";
 let coverAnswer: { status: string; url: string | null } = { status: "NONE", url: null };
-/** « Ville cruelle » with an ISBN: picking it asks for its edition's cover. */
-const VILLE_ISBN = { ...VILLE, isbn: "9782266261548" };
 let editions: unknown[] = [VILLE];
+/** The studio's draft as the API keeps it (story 15-06): a picture is missing until a photo or the kept cover. */
+let draftServer: ListingDraft;
+let publishAnswer: Response | null = null;
+function saveDraftOn(body: Record<string, unknown>): ListingDraft {
+  const next = {
+    ...draftServer,
+    revision: draftServer.revision + 1,
+    ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/demo/image/upload/v1/${id}` })) }),
+    ...("mainUploadId" in body && { mainUploadId: body.mainUploadId as string | null }),
+    ...("useEditionCover" in body && { useEditionCover: body.useEditionCover as boolean }),
+  };
+  const picture = next.photos.length > 0 || (next.useEditionCover && coverAnswer.status === "FOUND");
+  draftServer = { ...next, missing: picture ? [] : ["PICTURES"] };
+  return draftServer;
+}
 function api({ available = true, listing = {} as Record<string, unknown> } = {}) {
   calls = [];
   ticketCount = 0;
@@ -79,6 +91,8 @@ function api({ available = true, listing = {} as Record<string, unknown> } = {})
     const confirm = /^\/api\/v1\/seller\/photo-uploads\/(upload-\d+)\/confirm$/.exec(url);
     if (confirm) return Response.json({ id: confirm[1], url: `https://res.cloudinary.com/demo/image/upload/v1/${confirm[1]}`, width: 3, height: 4 });
     if (method === "DELETE") return new Response(null, { status: 204 });
+    if (url.startsWith("/api/v1/seller/drafts/") && method === "PATCH") return Response.json(saveDraftOn(JSON.parse(init!.body as string)));
+    if (url.endsWith("/publish")) return publishAnswer ?? Response.json({ id: "l1", book: { title: "Ville cruelle" } });
     if (url.startsWith("/api/v1/seller/editions/cover?")) return Response.json(coverAnswer);
     if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: editions });
     if (url === "/api/v1/seller/listings")
@@ -99,6 +113,7 @@ const picker = () => document.querySelector<HTMLInputElement>('input[type="file"
 const photoNames = () => within(screen.getByRole("list", { name: "Photos, dans l'ordre des lecteurs" })).queryAllByRole("img").map((img) => img.getAttribute("alt"));
 
 beforeEach(() => {
+  publishAnswer = null;
   coverAnswer = { status: "NONE", url: null };
   editions = [VILLE];
   posted.length = 0;
@@ -379,104 +394,115 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
   });
 });
 
-describe("the form with its photos", () => {
-  async function fill(user: ReturnType<typeof userEvent.setup>, condition = "Bon état") {
-    await user.type(screen.getByRole("combobox", { name: "Titre" }), "ville cruelle");
-    await user.click(await screen.findByRole("option", { name: /Ville cruelle/ }));
-    await user.click(screen.getByRole("radio", { name: condition }));
-    await user.type(screen.getByLabelText(/^Prix/), "2500");
-  }
+/** The studio's « Photos » step (story 15-06): the photos save with the draft, « Publier » waits for them. */
+const DRAFT_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const READY: ListingDraft = {
+  id: DRAFT_ID,
+  listingId: null,
+  listingStatus: null,
+  revision: 1,
+  book: { title: "Ville cruelle", author: "Eza Boto" },
+  fromEditionId: null,
+  copy: { condition: "GOOD", priceXaf: 2500 },
+  photos: [],
+  mainUploadId: null,
+  useEditionCover: false,
+  otherTitle: null,
+  missing: ["PICTURES"],
+  errors: [],
+  createdAt: "2026-12-13T10:00:00.000Z",
+  updatedAt: "2026-12-13T10:00:00.000Z",
+};
+const saved = () => calls.filter((c) => c.method === "PATCH").map((c) => c.body as Record<string, unknown>);
+const published = () => calls.filter((c) => c.url === `/api/v1/seller/drafts/${DRAFT_ID}/publish`);
 
-  it("a copy is published with its cover, the photos in order; the preview shows it", async () => {
+function studio(draft: Partial<ListingDraft> = {}, photosAvailable = true) {
+  draftServer = { ...READY, ...draft };
+  return renderWithIntl(<ListingStudio draft={draftServer} shopName="Page 237" photosAvailable={photosAvailable} />);
+}
+const go = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(within(screen.getByRole("navigation", { name: "Étapes" })).getByRole("button", { name: new RegExp(name) }));
+
+describe("the studio with its photos (story 15-06)", () => {
+  it("the photos are saved in order with the draft, the preview shows them, then « Publier » sends nothing but the draft", async () => {
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos de l'exemplaire");
-    await fill(user);
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
-    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
-
+    studio();
+    await go(user, "Photos");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos");
     await user.upload(picker(), [jpeg("dos.jpg"), jpeg("couverture.jpg")]);
     await screen.findByText("Dos ✓");
     await user.click(screen.getByRole("button", { name: "Avancer la photo 2" }));
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-2");
+    await go(user, "Vérifier");
+    await waitFor(() => expect(saved().at(-1)).toMatchObject({ photoUploadIds: ["upload-2", "upload-1"] }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
-    expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", photoUploadIds: ["upload-2", "upload-1"], publish: true });
+    await waitFor(() => expect(published()).toHaveLength(1));
+    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
   });
 
-  it("the chosen main photo is sent and shown in the preview (story 15-02)", async () => {
+  it("the chosen main photo is saved and shown in the preview (story 15-02)", async () => {
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
+    studio();
+    await go(user, "Photos");
     await user.upload(picker(), [jpeg("couverture.jpg"), jpeg("table.jpg")]);
     await screen.findByText("Dos ✓");
     await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-2");
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
-    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1", "upload-2"], mainUploadId: "upload-2", publish: true });
+    await go(user, "Vérifier");
+    await waitFor(() => expect(saved().at(-1)).toMatchObject({ photoUploadIds: ["upload-1", "upload-2"], mainUploadId: "upload-2" }));
   });
 
-  it("a failed photo stops the send until it is sent again or removed", async () => {
+  it("a failed photo stops « Publier » until it is sent again or removed", async () => {
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
+    studio();
+    await go(user, "Photos");
     await user.upload(picker(), jpeg("couverture.jpg"));
     await screen.findByText("Couverture ✓");
     cloudinaryAnswers = false;
     await user.upload(picker(), jpeg("dos.jpg"));
     await screen.findByText(/L'envoi n'a pas abouti\./);
-    // The preview keeps the ready cover.
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-1");
-    for (const action of ["Publier sur ma vitrine", "Garder en brouillon"]) {
-      await user.click(screen.getByRole("button", { name: action }));
-      expect(await screen.findByText("Une photo n'a pas été envoyée : réessayez-la ou retirez-la.")).toBeInTheDocument();
-    }
-    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
+    await go(user, "Vérifier");
+    expect(await screen.findByText("Une photo n'a pas été envoyée : réessayez-la ou retirez-la.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeDisabled();
+    await go(user, "Photos");
     await user.click(screen.getByRole("button", { name: "Retirer la photo 2" }));
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
-    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1"], publish: true });
+    await go(user, "Vérifier");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeEnabled());
+    expect(saved().at(-1)).toMatchObject({ photoUploadIds: ["upload-1"] });
   });
 
-  it("no copy publishes without a photo, « Neuf » included (story 04-07); it may wait as a draft, even with photos unavailable", async () => {
+  it("no copy publishes without a picture, « Neuf » included; with photos unavailable the draft simply waits", async () => {
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" photosAvailable={false} />);
+    studio({ copy: { condition: "NEW", priceXaf: 2500 } }, false);
+    await go(user, "Photos");
     expect(screen.getByText(/Les photos sont indisponibles pour le moment/)).toBeInTheDocument();
-    await fill(user, "Neuf");
+    await go(user, "Vérifier");
+    expect(screen.getByRole("button", { name: "Entre 1 et 6 photos (la couverture gardée compte pour une)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeDisabled();
+    expect(screen.getByText("Enregistré")).toBeInTheDocument();
+  });
+
+  it("the API's « 6 photos au plus, couverture comprise. » is said under the photos, the step opened", async () => {
+    api();
+    publishAnswer = Response.json(
+      { error: { code: "VALIDATION_FAILED", message: "6 photos au plus, couverture comprise.", details: [{ field: "photoUploadIds", rules: ["picturesWithCover"], limits: { max: 6 } }] } },
+      { status: 400 },
+    );
+    const user = userEvent.setup();
+    studio({ photos: [{ id: "upload-9", url: "https://res.cloudinary.com/demo/image/upload/v1/upload-9" }], missing: [] });
+    await go(user, "Vérifier");
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Les photos sont indisponibles pour l'instant : gardez ce livre en brouillon, et publiez-le plus tard.")).toBeInTheDocument();
-    expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Garder en brouillon" }));
-    await waitFor(() => expect(calls.at(-1)!.body).toMatchObject({ condition: "NEW", publish: false }));
-    expect(calls.at(-1)!.body).not.toHaveProperty("photoUploadIds");
-  });
-
-  it("waits for a photo on its way, refuses a failed one, wants one to publish", () => {
-    const none = { ids: [], busy: false, failed: false };
-    expect(checkPhotos(false, { ids: ["a"], busy: true, failed: false }, true)).toBe("photosBusy");
-    expect(checkPhotos(true, { ids: ["a"], busy: false, failed: true }, true)).toBe("photosFailed");
-    expect(checkPhotos(false, { ids: [], busy: false, failed: true }, true)).toBe("photosFailed");
-    expect(checkPhotos(true, none, true)).toBe("photoMissing");
-    expect(checkPhotos(true, none, false)).toBe("photosUnavailable");
-    expect(checkPhotos(false, none, true)).toBeUndefined();
-    expect(checkPhotos(true, { ...none, ids: ["a"] }, true)).toBeUndefined();
-  });
-
-  it("maps the API's photo refusals", async () => {
-    const good = { ...EMPTY_COPY, condition: "GOOD" as const, price: "2500" };
-    const answer = (status: number, body: unknown) => (async () => Response.json(body, { status })) as typeof fetch;
-    const book = { values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null };
-    expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_REQUIRED" } }))).toEqual({ ok: false, fields: { photos: "photoMissing" }, book: {} });
-    expect(await createListing(book, good, true, answer(400, { error: { code: "PHOTO_NOT_AVAILABLE" } }), ["u"])).toEqual({ ok: false, fields: { photos: "photoGone" }, book: {} });
+    await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos"));
+    expect(screen.getAllByText("6 photos au plus, couverture comprise.").length).toBeGreaterThan(0);
   });
 });
 
@@ -517,63 +543,50 @@ describe("the photo client", () => {
   });
 });
 
-describe("the edition's cover in the form (story 15-01)", () => {
-  async function fill(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByRole("combobox", { name: "Titre" }), "ville cruelle");
-    await user.click(await screen.findByRole("option", { name: /Ville cruelle/ }));
-    await user.click(screen.getByRole("radio", { name: "Bon état" }));
-    await user.type(screen.getByLabelText(/^Prix/), "2500");
-  }
-  const listingCalls = () => calls.filter((c) => c.url === "/api/v1/seller/listings");
+describe("the edition's cover in the studio (story 15-01)", () => {
+  const WITH_ISBN = { book: { title: "Ville cruelle", author: "Eza Boto", isbn: "9782266261548" }, useEditionCover: true };
 
-  it("a cover found: the box, checked; published with no photo, the cover kept; unchecked: « Ajoutez au moins une photo »", async () => {
+  it("a cover found: the box, checked; the cover alone is enough to publish; unchecked: a picture is missing again", async () => {
     coverAnswer = { status: "FOUND", url: COVER_URL };
-    editions = [VILLE_ISBN];
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
-    // Asked once, by its 13 digits.
+    studio({ ...WITH_ISBN, missing: [] });
+    await go(user, "Photos");
     expect(await screen.findByText("Couverture de l'édition")).toBeInTheDocument();
     expect(calls.filter((c) => c.url.startsWith("/api/v1/seller/editions/cover?")).map((c) => c.url)).toEqual(["/api/v1/seller/editions/cover?isbn=9782266261548"]);
     expect(screen.getByRole("img", { name: "Couverture de l'édition trouvée pour cet ISBN" })).toHaveAttribute("src", COVER_URL);
     const box = screen.getByRole("checkbox", { name: "Utiliser cette couverture" });
     expect(box).toBeChecked();
-    expect(screen.getByText("Ajoutez des photos de votre exemplaire")).toBeInTheDocument();
-    // The preview shows the cover while there is no photo, named as the cover: no « Photo de l'exemplaire » tag.
+    // The preview shows the cover while there is no photo, named as the cover.
     const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
     expect(within(preview).getByRole("img", { name: "Couverture de l'édition" })).toHaveAttribute("src", COVER_URL);
     expect(preview.querySelector('[data-slot="preview-tag"]')).toBeNull();
 
-    // Unchecked: no picture, the rule is said and nothing is sent.
     await user.click(box);
     expect(box).not.toBeChecked();
+    await go(user, "Vérifier");
+    await waitFor(() => expect(saved().at(-1)).toMatchObject({ useEditionCover: false }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeDisabled());
+    await go(user, "Photos");
+    await user.click(screen.getByRole("checkbox", { name: "Utiliser cette couverture" }));
+    await go(user, "Vérifier");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
-    expect(listingCalls()).toHaveLength(0);
-
-    // Checked again: published with the cover alone.
-    await user.click(box);
-    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    await waitFor(() => expect(listingCalls()).toHaveLength(1));
-    expect(listingCalls()[0]!.body).toMatchObject({ useEditionCover: true, publish: true });
-    expect(listingCalls()[0]!.body).not.toHaveProperty("photoUploadIds");
+    await waitFor(() => expect(published()).toHaveLength(1));
   });
 
-  it("no cover found, or none known: no box, a photo is still required, and the cover is not sent", async () => {
+  it("no cover found, or none known: no box, a picture is still missing", async () => {
     for (const answer of [{ status: "NONE", url: null }, { status: "UNKNOWN", url: null }]) {
       coverAnswer = answer;
-      editions = [VILLE_ISBN];
       api();
       const user = userEvent.setup();
-      const { unmount } = renderWithIntl(<ListingForm shopName="Page 237" />);
-      await fill(user);
+      const { unmount } = studio(WITH_ISBN);
+      await go(user, "Photos");
       await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/v1/seller/editions/cover?"))).toBe(true));
       expect(screen.queryByText("Couverture de l'édition")).not.toBeInTheDocument();
       expect(screen.queryByRole("checkbox", { name: "Utiliser cette couverture" })).not.toBeInTheDocument();
-      await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-      expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
-      expect(listingCalls()).toHaveLength(0);
+      await go(user, "Vérifier");
+      expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeDisabled();
       unmount();
       vi.restoreAllMocks();
     }
@@ -581,11 +594,10 @@ describe("the edition's cover in the form (story 15-01)", () => {
 
   it("not known now: « Réessayer » asks again, and the cover found then is offered (review P3)", async () => {
     coverAnswer = { status: "UNKNOWN", url: null };
-    editions = [VILLE_ISBN];
     api();
     const user = userEvent.setup();
-    renderWithIntl(<ListingForm shopName="Page 237" />);
-    await fill(user);
+    studio(WITH_ISBN);
+    await go(user, "Photos");
     const retry = await screen.findByRole("button", { name: "Réessayer" });
     expect(screen.getByText("La couverture de l'édition n'a pas pu être cherchée pour l'instant.")).toBeInTheDocument();
     coverAnswer = { status: "FOUND", url: COVER_URL };
@@ -607,25 +619,4 @@ describe("the edition's cover in the form (story 15-01)", () => {
     expect(screen.queryByRole("button", { name: /^Ajouter : / })).not.toBeInTheDocument();
   });
 
-  it("checkPhotos: between 1 and 6 pictures, the kept cover counting as one", () => {
-    const photos = (n: number) => ({ ids: Array.from({ length: n }, (_, i) => `p${i}`), busy: false, failed: false });
-    expect(checkPhotos(true, photos(0), true, true)).toBeUndefined();
-    expect(checkPhotos(true, photos(0), true, false)).toBe("photoMissing");
-    expect(checkPhotos(true, photos(5), true, true)).toBeUndefined();
-    expect(checkPhotos(true, photos(6), true, true)).toBe("picturesWithCover");
-    expect(checkPhotos(false, photos(6), true, true)).toBe("picturesWithCover");
-    expect(checkPhotos(true, photos(6), true, false)).toBeUndefined();
-  });
-
-  it("the API's « 6 photos au plus, couverture comprise. » is said under the photos", async () => {
-    const send = vi.fn(async () =>
-      Response.json(
-        { error: { code: "VALIDATION_FAILED", message: "6 photos au plus, couverture comprise.", details: [{ field: "photoUploadIds", rules: ["picturesWithCover"], limits: { max: 6 } }] } },
-        { status: 400 },
-      ),
-    );
-    const outcome = await createListing({ values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null }, { ...EMPTY_COPY, condition: "GOOD", price: "2500" }, true, send as typeof fetch, ["a"], null, true);
-    expect(outcome).toMatchObject({ ok: false, fields: { photos: "picturesWithCover" } });
-    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ useEditionCover: true, photoUploadIds: ["a"] });
-  });
 });

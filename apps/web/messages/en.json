@@ -578,7 +578,10 @@
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
       "from": "from",
-      "coverAlt": "Cover of “{title}”"
+      "coverAlt": "Cover of “{title}”",
+      "priceDrop": "Price drop",
+      "priceDropBy": "Price drop · −{amount}",
+      "was": "instead of"
     },
     "title": "Results for <q>“{query}”</q>",
     "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
@@ -694,6 +697,29 @@
       "storesLimited": "The {shown} best-stocked bookshops, out of {total}",
       "currencyShort": "FCFA",
       "countStatus": "{count, plural, =0 {No book} one {# book} other {# books}} with these filters"
+    },
+    "discover": {
+      "forQuery": "For “{query}”",
+      "popular": "Most asked for",
+      "seeAll": "See all",
+      "seeAllOf": "See all: {shelf}",
+      "shelf": "Books: {shelf}",
+      "loading": "Loading the shelves…",
+      "badges": {
+        "MUCH_ASKED": "Much asked for",
+        "NEW": "New",
+        "MANY_SHOPS": "In {count} shops"
+      },
+      "empty": {
+        "label": "The shelves",
+        "title": "No books for sale yet",
+        "description": "Bookshops add their books here as soon as they are in stock.",
+        "action": "Sell a book"
+      },
+      "sellTile": {
+        "title": "Your book here?",
+        "action": "Sell a book"
+      }
     }
   },
   "sellerParcels": {
@@ -895,7 +921,8 @@
   },
   "orderContact": {
     "readerButton": "Message {shop} on WhatsApp",
-    "readerHint": "Agree on where to deliver, or ask the way.",
+    "readerHintDelivery": "Agree on where and when to deliver.",
+    "readerHintPickup": "Confirm when you’ll come by, or ask the way.",
     "readerWait": "You can message the shop on WhatsApp as soon as it accepts the order.",
     "readerDelivery": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. Shall we agree on a place and time for the delivery?",
     "readerPickup": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. I’m coming to collect it: how do I find the shop?",
@@ -930,7 +957,7 @@
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
     "title": "My shelf",
-    "lead": "The books you are keeping aside.",
+    "lead": "The books you are keeping aside. We let you know when a price drops or a book is back in stock.",
     "books": "Books · {count}",
     "keep": "Keep on my shelf",
     "removeNamed": "Remove “{title}” from my shelf",
@@ -1126,7 +1153,9 @@
       "lead": "The number where the team and your customers reach you, never shown publicly. We send a 6-digit code to it on WhatsApp.",
       "label": "Number (+237)",
       "send": "Get the code on WhatsApp",
-      "emailFirst": "Confirm your email address first: the code is then sent on WhatsApp."
+      "emailFirst": "Confirm your email address first: the code is then sent on WhatsApp.",
+      "readerEyebrow": "Your number",
+      "readerLead": "The number Binah Shelf writes to on WhatsApp, never shown. We send a 6-digit code to it."
     },
     "code": {
       "eyebrow": "Verify your number",
@@ -1679,6 +1708,18 @@
       "action": "Contact us",
       "back": "Back to my books",
       "openNamed": "“{title}”, removed by Binah Shelf: see why"
+    },
+    "drafts": {
+      "title": "To finish",
+      "label": "Drafts to finish",
+      "missing": "Missing: {list}",
+      "ready": "Ready to publish",
+      "savedAgo": "Saved {ago}",
+      "resume": "Resume",
+      "resumeNamed": "Resume “{title}”",
+      "untitled": "Untitled",
+      "pendingChange": "Unpublished changes",
+      "failed": "Your drafts could not be loaded. Reload the page in a moment."
     }
   },
   "listingForm": {
@@ -1748,7 +1789,6 @@
       "description": "You deliver yourself or the reader comes to the shop: you will soon choose how your readers receive their books."
     },
     "publish": "Publish on my storefront",
-    "draft": "Keep as a draft",
     "sending": "Sending…",
     "preview": {
       "title": "What readers will see",
@@ -1785,8 +1825,7 @@
     },
     "toasts": {
       "published": "“{title}” is on sale on your storefront.",
-      "view": "See its page",
-      "drafted": "“{title}” is kept as a draft. Readers don’t see it."
+      "view": "See its page"
     },
     "notApproved": {
       "label": "Bookshop pending",
@@ -1809,6 +1848,112 @@
         "languageMissing": "Choose the language of this title."
       },
       "afterWithdrawal": "Withdrawing the book removed its other title: type it again, it will show once the book is back online."
+    }
+  },
+  "studio": {
+    "titleNew": "Add a book",
+    "titleChange": "Edit the book",
+    "crumb": "My books",
+    "crumbNew": "new book",
+    "crumbChange": "edit",
+    "stepsLabel": "Steps",
+    "stepOf": "Step {current} of {total}",
+    "steps": {
+      "book": "The book",
+      "copy": "The copy",
+      "photos": "Photos",
+      "publish": "Review and publish"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "saving": {
+      "saved": "Saved",
+      "savedAgo": "Saved {ago}",
+      "saving": "Saving…",
+      "offline": "Offline: your changes will be sent",
+      "failed": "Saving failed",
+      "retry": "Try again"
+    },
+    "conflict": "This draft was changed elsewhere: the latest version is shown.",
+    "untitled": "Untitled",
+    "missing": {
+      "title": "Still needed to publish",
+      "none": "All set: you can publish.",
+      "TITLE": "The book's title",
+      "AUTHOR": "The author",
+      "CONDITION": "The copy's condition",
+      "PRICE": "The price",
+      "PICTURES": "Between 1 and 6 photos (the kept cover counts as one)",
+      "CONTACT_IN_TEXT": "A text holds a number, a link or an address: remove it",
+      "INVALID_FIELDS": "A field needs fixing"
+    },
+    "missingShort": {
+      "TITLE": "title",
+      "AUTHOR": "author",
+      "CONDITION": "condition",
+      "PRICE": "price",
+      "PICTURES": "photos",
+      "CONTACT_IN_TEXT": "contact details to remove",
+      "INVALID_FIELDS": "field to fix"
+    },
+    "publishNew": "Publish on my shopfront",
+    "publishChange": "Publish the changes",
+    "publishing": "Publishing…",
+    "discard": "Discard the changes",
+    "remove": "Delete the draft",
+    "discardConfirm": {
+      "title": "Discard the changes?",
+      "description": "“{title}” stays as it is on your shopfront.",
+      "cancel": "Keep editing",
+      "confirm": "Discard"
+    },
+    "removeConfirm": {
+      "title": "Delete this draft?",
+      "description": "“{title}” and its photos will be erased. This cannot be undone.",
+      "cancel": "Keep",
+      "confirm": "Delete"
+    },
+    "toasts": {
+      "published": "“{title}” is on sale on your shopfront.",
+      "changed": "“{title}” is up to date on your shopfront.",
+      "discarded": "The changes are discarded.",
+      "removed": "The draft is deleted."
+    },
+    "errors": {
+      "notSaved": "Your latest changes are not saved yet: try again.",
+      "rateLimited": "Too many sends at once: try again in a moment.",
+      "failed": "That did not go through. Your draft is kept: try again.",
+      "gone": "This draft no longer exists: it was published or deleted elsewhere."
+    },
+    "notFound": {
+      "label": "Not found",
+      "title": "This draft is not in your shop",
+      "description": "It may have been published or deleted.",
+      "action": "Back to my books"
+    },
+    "limit": {
+      "label": "Drafts",
+      "title": "You already have 100 open drafts",
+      "description": "Publish or delete some from “My books” before starting another.",
+      "action": "See my books"
+    },
+    "unavailable": {
+      "label": "Unavailable",
+      "title": "The studio is not answering right now",
+      "description": "Try again in a moment: nothing you typed is lost.",
+      "action": "Back to my books"
+    },
+    "leaveConfirm": {
+      "title": "Your latest changes are not saved",
+      "description": "The connection is gone or the save failed: if you leave the studio now, what you just typed will be lost.",
+      "cancel": "Stay",
+      "confirm": "Leave anyway"
+    },
+    "removed": {
+      "label": "Removed by Binah Shelf",
+      "title": "Binah Shelf took this book off sale",
+      "description": "It can no longer be changed. To find out more or to have it put back on sale, contact us.",
+      "action": "Back to my books"
     }
   },
   "sellerSettings": {
@@ -2036,13 +2181,6 @@
         "hint": "Coming soon, with payment",
         "description": "Orange Money and MTN Mobile Money, always confirmed on your phone. Binah Shelf never stores your PIN.",
         "arrives": "They arrive with payment."
-      },
-      "notifications": {
-        "title": "What we send you",
-        "tap": "What we send you",
-        "hint": "Coming soon, with alerts",
-        "description": "Order tracking by SMS, price drops on your shelf, books back in stock.",
-        "arrives": "They arrive with alerts."
       }
     },
     "errors": {
@@ -2065,7 +2203,8 @@
     "orders": {
       "tap": "My orders",
       "hint": "Track, cancel or put back in the cart"
-    }
+    },
+    "sellerSpace": "Go to my seller space"
   },
   "adminDesk": {
     "brief": {
@@ -2575,6 +2714,7 @@
     "CONFLICT": "This action conflicts with the current state.",
     "COPIES_UNAVAILABLE": "A book in your cart is no longer available in this quantity.",
     "COPY_UNAVAILABLE": "This copy is no longer available in this quantity.",
+    "DISCOVER_TOO_SLOW": "The shelves took too long to load. Try again in a moment.",
     "DISTRICT_TWICE": "This district is already in another zone: a district can have only one rate.",
     "EDITION_NOT_FOUND": "This book cannot be found in the catalogue.",
     "EMAIL_NOT_CONFIRMED": "Confirm your email address first.",
@@ -2668,7 +2808,13 @@
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
     "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment.",
-    "IDEA_NOT_FOUND": "This idea cannot be found."
+    "DRAFT_CHANGED": "This draft was changed elsewhere: the latest version is shown.",
+    "DRAFT_INCOMPLETE": "This draft is not complete: see what is missing.",
+    "DRAFT_LIMIT": "You already have 100 open drafts: publish or delete some before starting another.",
+    "DRAFT_NOT_FOUND": "This draft cannot be found in your shop.",
+    "LISTING_RESERVED": "This book is reserved: you can change its edition once the reservation ends.",
+    "IDEA_NOT_FOUND": "This idea cannot be found.",
+    "PHONE_CHANGED": "Your number changed in the meantime: reload the page to see which one to accept."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -2787,6 +2933,11 @@
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
+      "whatsapp": "Tell me on WhatsApp at <number></number>",
+      "whatsappConfirm": "Confirm my number",
+      "whatsappConfirmHint": "to hear on WhatsApp when a bookseller has the book.",
+      "whatsappStopped": "You replied STOP on WhatsApp: nothing is sent.",
+      "whatsappSettings": "What we send you",
       "open": "Ask for a book",
       "author": "Author",
       "authorHint": "(if you know it)",
@@ -2896,7 +3047,7 @@
     "eyebrow": "Wanted · {city}",
     "eyebrowNoCity": "Wanted",
     "title": "What readers couldn’t find.",
-    "intro": "Answer « I have it » with a price: the reader sees your answer in « My requests ».",
+    "intro": "Answer “I have it” with a price: the reader sees your answer in “My requests”.",
     "listLabel": "Open requests",
     "asked": "Asked on {date}",
     "have": "I have it",
@@ -2907,7 +3058,7 @@
     "cancel": "Cancel",
     "answered": "You answered",
     "answeredAt": "You answered · {price}",
-    "sent": "Answer sent: the reader sees it in « My requests ».",
+    "sent": "Answer sent: the reader sees it in “My requests”.",
     "priceInvalid": "A price between {min} and {max}.",
     "empty": {
       "label": "Requests",
@@ -3108,6 +3259,75 @@
       "label": "Ideas",
       "title": "No idea yet.",
       "description": "Ideas sent from the Help page arrive here."
+    }
+  },
+  "notificationPrefs": {
+    "title": "What we send you",
+    "summary": "{count, plural, =0 {No alerts on} one {# alert on out of {total}} other {# alerts on out of {total}}}",
+    "summaryNoNumber": "Confirm your WhatsApp number",
+    "summaryStopped": "Stopped: you replied STOP",
+    "number": "WhatsApp number",
+    "change": "Change",
+    "changeLabel": "Change the WhatsApp number",
+    "confirmNumber": "Confirm my number",
+    "noNumber": "No number confirmed yet. Everything goes by WhatsApp.",
+    "cancel": "Cancel",
+    "consent": {
+      "ask": "Get these messages on WhatsApp at <number></number>?",
+      "changed": "New number: say yes again to get these messages at <number></number>.",
+      "hint": "The last number confirmed on Binah Shelf, a shop's included. You then choose, line by line. Nothing is sent without your yes.",
+      "accept": "Yes, on WhatsApp",
+      "accepted": "Done: these messages come on WhatsApp."
+    },
+    "stop": {
+      "title": "You replied STOP on WhatsApp",
+      "hint": "Nothing is sent to this number any more.",
+      "reactivate": "Turn back on",
+      "dialogTitle": "Turn messages back on",
+      "dialogBody": "Send START to Binah Shelf on WhatsApp, from <number></number>. It is the only way: you unsubscribed on WhatsApp, and only WhatsApp can subscribe you again.",
+      "ok": "Got it"
+    },
+    "withdraw": {
+      "action": "Stop everything",
+      "title": "Stop everything?",
+      "description": "No more WhatsApp messages from Binah Shelf. You can say yes again here.",
+      "keep": "Keep",
+      "done": "No more messages will be sent to you."
+    },
+    "kinds": {
+      "ORDER_TRACKING": {
+        "title": "Order tracking on WhatsApp",
+        "hint": "Accepted, on its way, code ready"
+      },
+      "SHELF_PRICE_DROP": {
+        "title": "Price drops on my shelf",
+        "hint": "Once a week at most"
+      },
+      "SHELF_BACK_IN_STOCK": {
+        "title": "Book back in stock",
+        "hint": "As soon as a bookseller puts it back on the shelf"
+      },
+      "REQUEST_ANSWERED": {
+        "title": "Answers to my requests",
+        "hint": "When a bookseller has the book you are looking for"
+      }
+    },
+    "later": {
+      "follow": {
+        "title": "New arrivals at my bookshops",
+        "hint": "Phase 2 · when you follow a shop"
+      },
+      "events": {
+        "title": "Meetings and signings near me",
+        "hint": "Phase 2 · Yaoundé"
+      }
+    },
+    "errors": {
+      "failed": "The change was not saved. Try again.",
+      "notVerified": "Confirm your number first: the code goes by WhatsApp.",
+      "changed": "Your number changed in the meantime: here is the one to accept.",
+      "load": "Your preferences could not be read. Reload the page.",
+      "retry": "Try again"
     }
   },
   "journal": {

@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MyBooks } from "@/components/seller/my-books";
 import { RemovedState } from "@/components/seller/removed-state";
 import { StockHistoryProvider } from "@/components/seller/stock-history";
-import { actionsOf, chipsOf } from "@/lib/my-books";
+import { chipsOf } from "@/lib/my-books";
+import { openListingDraft } from "@/lib/seller-drafts-server";
 import { renderWithIntl } from "./intl";
 
 /** Story 10-04: a copy the owner removed, as its seller sees it in « Mes livres ». */
@@ -12,6 +13,15 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const REMOVAL = { reason: "photos d’un autre exemplaire", removedAt: "2026-12-14T09:30:00.000Z" };
+/** A change of the copy, opened in the studio before the owner removed it (story 15-06). */
+const OPEN_CHANGE = {
+  id: "22222222-2222-4222-8222-000000000101",
+  listingId: "00000000-0000-4000-8000-000000000101",
+  title: "Ville cruelle",
+  photoUrl: null,
+  missing: [],
+  updatedAt: "2026-12-14T09:00:00.000Z",
+};
 const REMOVED: MyListing = {
   id: "00000000-0000-4000-8000-000000000101",
   status: "REMOVED",
@@ -39,7 +49,7 @@ describe("a copy removed by Binah Shelf (story 10-04)", () => {
   it("removed row shows reason", () => {
     renderWithIntl(
       <StockHistoryProvider listings={[REMOVED]}>
-        <MyBooks items={[REMOVED]} filter="tout" />
+        <MyBooks items={[REMOVED]} filter="tout" drafts={[OPEN_CHANGE]} />
       </StockHistoryProvider>,
     );
     const row = within(screen.getByRole("list", { name: "Mes livres" })).getByRole("listitem");
@@ -51,7 +61,10 @@ describe("a copy removed by Binah Shelf (story 10-04)", () => {
     expect(row.querySelector("[data-slot=stock-cell]")).toHaveTextContent("2");
     // Counted with the copies off sale.
     expect(chipsOf([REMOVED], "tout").find((chip) => chip.filter === "retires")?.count).toBe(1);
-    expect(actionsOf(REMOVED)).toEqual({ withdraw: false, publish: null, remove: null });
+    // A change left open in the studio (story 15-06) is never offered on it: no « Reprendre », no studio link (review round 2, P2-2).
+    expect(row.querySelector("[data-slot=pending-change]")).toBeNull();
+    expect(within(row).queryByRole("link", { name: /reprendre/i })).toBeNull();
+    for (const link of within(row).getAllByRole("link")) expect(link.getAttribute("href")).not.toContain("/seller/studio");
 
     renderWithIntl(<RemovedState title="Ville cruelle" removal={REMOVAL} />);
     // The page names the book: a seller may have several copies removed (browser pass, review round 1).
@@ -59,5 +72,16 @@ describe("a copy removed by Binah Shelf (story 10-04)", () => {
     expect(screen.getByText("Raison : photos d’un autre exemplaire")).toBeInTheDocument();
     expect(screen.getByText("Retiré le 14 déc.", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nous contacter" })).toHaveAttribute("href", "/help#contact");
+  });
+
+  it("edit page shows why, never the studio", async () => {
+    // « Modifier » (`/seller/books/{id}`) asks the studio for the copy's draft; a removed copy answers 409 LISTING_REMOVED.
+    const refused = { error: { code: "LISTING_REMOVED" } };
+    const client = { POST: vi.fn(async () => ({ data: undefined, error: refused, response: new Response(null, { status: 409 }) })) };
+    expect(await openListingDraft(client as never, REMOVED.id)).toEqual({ kind: "removed" });
+    expect(client.POST).toHaveBeenCalledWith("/v1/seller/listings/{id}/draft", expect.objectContaining({ params: { path: { id: REMOVED.id } } }));
+    // Any other 409 is not taken for a removal.
+    client.POST.mockResolvedValueOnce({ data: undefined, error: { error: { code: "DRAFT_LIMIT" } }, response: new Response(null, { status: 409 }) });
+    expect(await openListingDraft(client as never, REMOVED.id)).toEqual({ kind: "limit" });
   });
 });

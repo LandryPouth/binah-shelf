@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
+import fr from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const refresh = vi.fn();
@@ -16,6 +17,7 @@ vi.mock("sonner", () => ({ toast }));
 
 const { ParcelView } = await import("@/components/seller/parcel/parcel-view");
 const { maskedPhone, markReady, parcelSteps, pickItem } = await import("@/lib/seller-parcel");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
 
 const ITEM_IDS = ["0b6f3c1e-0000-4000-8000-000000000001", "0b6f3c1e-0000-4000-8000-000000000002", "0b6f3c1e-0000-4000-8000-000000000003"];
 const PICKED_AT = "2026-11-27T09:10:00Z";
@@ -28,6 +30,8 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     shopName: "Librairie des Peuples",
     itemCount: 3,
     handoverLabel: "Demain",
+    delay: "NEXT_DAY",
+    pickupWindow: null,
     pickupAddress: null,
     paidAt: "2026-11-26T15:02:00Z",
     acceptBy: "2026-11-26T17:02:00Z",
@@ -82,10 +86,13 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
     vi.stubGlobal("fetch", vi.fn(async () => json(parcel({ status: "READY_FOR_HANDOVER", readyAt: "2026-11-27T09:20:00Z" }, [true, true, true]))));
     renderWithIntl(<ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", handoverLabel: "Samedi · 9 h – 12 h" }, [true, true, true])} />);
     fireEvent.click(screen.getByRole("button", { name: "Colis prêt pour le retrait" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 prêt : la cliente le voit."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Colis BNH-2611-0469 prêt : c’est affiché dans sa commande."));
     expect(refresh).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toContain("Colis prêt");
     expect(screen.getAllByRole("checkbox").every((box) => box.hasAttribute("disabled"))).toBe(true);
+    // Story 16-04: the words never assume the buyer's gender (« la cliente » before).
+    expect(screen.getByRole("region", { name: "Destinataire" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bclient(e)?\b/i);
 
     const refused = vi.fn(async () => json({ error: { code: "ITEMS_NOT_PICKED" } }, 409));
     expect(await markReady("BNH-2611-0469", refused as unknown as typeof fetch)).toEqual({ ok: false, form: "notPicked" });
@@ -131,6 +138,61 @@ describe("« Préparer un colis » (story 07-07, boards Vendeur-commande and Ven
 
     expect(maskedPhone("+237690123434")).toBe("6 •• •• •• 34");
     expect(maskedPhone("+33612345678")).toBe("•• 78");
+  });
+
+  it("in English, the pickup half-day and the money are English (story 16-04)", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView
+          parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Lundi 14 déc. · 9 h – 12 h", pickupWindow: { day: "2026-12-14", weekday: 1, from: 540, to: 720 } })}
+        />
+      </NextIntlClientProvider>,
+    );
+    const page = text(document.body);
+    expect(page).not.toMatch(/Lundi|déc\.| h /);
+    expect(screen.getByText(/^Pickup: Monday/).textContent).toBe("Pickup: Monday 14 Dec · 09:00 – 12:00");
+    const money = screen.getByRole("region", { name: /money/i });
+    expect(within(money).getAllByRole("definition").map((dd) => text(dd))).toEqual(["11,800 FCFA", "2,000 FCFA", "− 1,180 FCFA", "12,620 FCFA"]);
+  });
+
+  it("a delivery shows its delay in the page's language: « Livraison le lendemain », « Delivery within 48 hours » (review 16-04)", () => {
+    const { unmount } = renderWithIntl(<ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "NEXT_DAY", handoverLabel: "Demain" })} />);
+    expect(screen.getByText("Livraison le lendemain")).toBeTruthy();
+    expect(screen.queryByText(/^Retrait :/)).toBeNull();
+    unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "WITHIN_48H", handoverLabel: "Sous 48 h" })} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(en.orders.delays.WITHIN_48H)).toBeTruthy();
+    expect(text(document.body)).not.toMatch(/Sous 48 h/);
+  });
+
+  it("with only the messages the page sends the browser, the half-day and the delay are words, never a key (browser pass 16-04)", () => {
+    for (const [locale, all] of [["fr", fr], ["en", en]] as const) {
+      const messages = pickMessages(all, CLIENT_NAMESPACES.sellerParcel);
+      const { unmount } = render(
+        <NextIntlClientProvider locale={locale} messages={messages} onError={() => undefined}>
+          <ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Lundi 14 déc. · 9 h – 12 h", pickupWindow: { day: "2026-12-14", weekday: 1, from: 540, to: 720 } })} />
+        </NextIntlClientProvider>,
+      );
+      expect(text(document.body)).not.toMatch(/orders\.(slot|weekdays|delays)/);
+      expect(screen.getByText(locale === "fr" ? /^Retrait : lundi|^Retrait : Lundi/ : /^Pickup: Monday/)).toBeTruthy();
+      unmount();
+      const delivery = render(
+        <NextIntlClientProvider locale={locale} messages={messages} onError={() => undefined}>
+          <ParcelView parcel={parcel({ mode: "SELLER_DELIVERY", delay: "NEXT_DAY", handoverLabel: "Demain" })} />
+        </NextIntlClientProvider>,
+      );
+      expect(screen.getByText(all.orders.delays.NEXT_DAY)).toBeTruthy();
+      delivery.unmount();
+    }
+  });
+
+  it("an old order without the facts keeps its French label (story 16-04)", () => {
+    renderWithIntl(<ParcelView parcel={parcel({ mode: "CUSTOMER_PICKUP", delay: null, handoverLabel: "Samedi · 9 h – 12 h", pickupWindow: null })} />);
+    expect(screen.getByText("Retrait : Samedi · 9 h – 12 h")).toBeTruthy();
   });
 
   it("the steps: done with their moment, « maintenant », « ensuite »; English too", () => {

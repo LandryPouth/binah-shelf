@@ -401,7 +401,12 @@ describe("TopNav with the live search", () => {
     // Without JavaScript it is still the search page.
     expect(icon).toHaveAttribute("href", "/search");
     expect(icon).toHaveAttribute("aria-haspopup", "dialog");
+    // Its click stops before the document, where the app's top loading bar listens (story 16-02).
+    const seen = vi.fn();
+    document.addEventListener("click", seen);
     await user.click(icon);
+    document.removeEventListener("click", seen);
+    expect(seen).not.toHaveBeenCalled();
     const drawer = await screen.findByRole("dialog", { name: "Rechercher" });
     const input = within(drawer).getByRole("combobox", { name: "Rechercher un livre" });
     await waitFor(() => expect(input).toHaveFocus());

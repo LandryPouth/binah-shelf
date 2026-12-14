@@ -194,13 +194,19 @@ describe("the live search at 390 px", () => {
     for (const entry of entries) {
       expect(entry).toHaveAttribute("href", "/search");
       expect(entry).toHaveAttribute("aria-haspopup", "dialog");
-      // The click's default (following the link) is prevented: no navigation.
-      const followed = vi.fn();
-      const watch = (event: Event) => followed(event.defaultPrevented);
-      document.addEventListener("click", watch);
+      // The click's default (following the link) is prevented: no navigation. And it stops
+      // before the document, where the top loading bar listens (story 16-02): seen on its way
+      // down only, its final state read once it is done.
+      const clicks: Event[] = [];
+      const down = (event: Event) => clicks.push(event);
+      const up = vi.fn();
+      document.addEventListener("click", down, true);
+      document.addEventListener("click", up);
       await user.click(entry);
-      document.removeEventListener("click", watch);
-      expect(followed).toHaveBeenLastCalledWith(true);
+      document.removeEventListener("click", down, true);
+      document.removeEventListener("click", up);
+      expect(clicks.at(-1)?.defaultPrevented).toBe(true);
+      expect(up).not.toHaveBeenCalled();
       expect(push).not.toHaveBeenCalled();
       // The open one (vaul keeps a closing drawer mounted for its exit animation).
       const drawer = await waitFor(() => screen.getAllByRole("dialog", { name: "Rechercher" }).find((d) => d.getAttribute("data-state") === "open")!);

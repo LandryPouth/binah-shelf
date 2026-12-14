@@ -1,8 +1,10 @@
 import type { SellerOrderRow, SellerOrders } from "@binah/openapi-client";
 import { Badge } from "@binah/ui/components/badge";
 import { cn } from "@binah/ui/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { sectionTitleClass } from "@/components/home/section-head";
+import { useHandoverWords } from "@/components/orders/handover-words";
+import { useFormat } from "@/lib/format";
 import { dueOf } from "@/lib/seller-orders";
 import { AcceptButton, PrepareLink } from "./parcel-actions";
 
@@ -52,10 +54,11 @@ function Lane({ id, title, hint, rows, now, readOnly }: { id: string; title: str
 /** One order (`.parcel`): the box with its count, the titles, who, ref and total, the mode and when, the action. */
 export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow; now: Date; readOnly?: boolean }) {
   const t = useTranslations("sellerParcels");
-  const format = useFormatter();
+  const format = useFormat();
+  const words = useHandoverWords();
   const due = row.status === "PAID" ? dueOf(row.acceptBy, now) : null;
   const who = row.district ? `${row.buyer}, ${row.district}` : row.buyer;
-  const mode = [t(`modes.${row.mode}`), row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
+  const mode = handoverOf(row, t(`modes.${row.mode}`), words, format.locale);
   return (
     <li
       data-slot="parcel"
@@ -70,7 +73,7 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
         <span className="block truncate font-serif text-[22px] leading-[1.1] text-ink">{row.titles.join(", ")}</span>
         <span className="mt-1 block text-[13px] text-muted">
           <span className="sr-only">{t("copies", { count: row.itemCount })} · </span>
-          {who} · <span className="font-mono">{row.ref}</span> · <span>{format.number(row.totalXaf, { maximumFractionDigits: 0 })} F</span>
+          {who} · <span className="font-mono">{row.ref}</span> · <span>{format.price(row.totalXaf)}</span>
         </span>
         {/* Under the wide layout the board drops the mode column; its words stay, under the row's line. */}
         <span className="mt-1 block text-[13px] text-ink-2 desktop:hidden">
@@ -87,4 +90,19 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
       </span>
     </li>
   );
+}
+
+/**
+ * « Retrait à la boutique · lundi 14 déc. · 9 h – 12 h » / « Pickup at the shop · Monday 14 Dec · 9:00–12:00 », or the
+ * delivery's delay (« Next-day delivery »): written in the page's language from the order's facts (story 16-04);
+ * the label frozen in French at the checkout only when they are missing (an old order).
+ */
+function handoverOf(row: SellerOrderRow, modeWords: string, words: ReturnType<typeof useHandoverWords>, locale: string): string {
+  if (row.mode === "CUSTOMER_PICKUP") {
+    const slot = words.slot({ pickupWindow: row.pickupWindow, pickupSlot: row.handoverLabel });
+    // French sets a weekday in lower case inside a line; English keeps its capital.
+    return [modeWords, locale === "fr" ? slot.charAt(0).toLocaleLowerCase("fr") + slot.slice(1) : slot].filter(Boolean).join(" · ");
+  }
+  if (row.delay) return words.delay({ delay: row.delay, delayLabel: null });
+  return [modeWords, row.handoverLabel?.toLocaleLowerCase()].filter(Boolean).join(" · ");
 }

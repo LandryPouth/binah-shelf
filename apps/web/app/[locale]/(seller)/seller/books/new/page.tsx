@@ -1,58 +1,29 @@
-import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
-import { Link } from "@/i18n/navigation";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
-import { ListingForm } from "@/components/seller/listing-form";
-import { SuspendedState } from "@/components/seller/suspended-state";
-import { ClientMessages } from "@/components/shell/client-messages";
+import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { visitorApi } from "@/lib/api";
-import { routes } from "@/lib/navigation";
-import { getListingShop, getPhotosAvailable } from "@/lib/seller-listings-server";
-import { getMySuspension } from "@/lib/shops";
+import { type Locale, withLocale } from "@/lib/locale";
+import { routes, studioHref } from "@/lib/navigation";
+import { startDraft } from "@/lib/seller-drafts-server";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("listingForm");
-  return { title: t("title") };
+  const t = await getTranslations("studio");
+  return { title: t("titleNew") };
 }
 
 /**
- * `/seller/books/new` (story 04-02): « Ajouter un livre », for a seller of an approved shop only,
- * read from `@Roles('SELLER')` with the visitor's cookies. A shop not approved (none yet, or
- * under review) → the state that leads to its application; a suspended one (story 10-03) → its
- * suspension, never an offer to apply again.
+ * `/seller/books/new` (story 04-02), « Ajouter un livre », now the studio's entry (story 15-06): a
+ * draft is made on the server (`POST /v1/seller/drafts` with the visitor's cookies; the seller's
+ * empty one, never typed in, is given again), then the page is the studio's. A shop not approved
+ * leads to its application, as before. A suspended shop (story 10-03) reads its
+ * suspension, never an offer to apply again (in `DraftUnavailable`).
  */
-export default async function NewBookPage() {
-  const api = await visitorApi();
-  const mine = await getListingShop(api);
-  if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerBookNew} />;
-  // An admin, or a reader: the layout shows « réservé » or the seller space without a shop.
-  const t = await getTranslations("listingForm");
-  if (mine.kind === "notApproved") {
-    const suspension = await getMySuspension(api);
-    if (suspension)
-      return (
-        <ClientMessages segment="myBooks">
-          <SuspendedState since={suspension.since} reason={suspension.reason} />
-        </ClientMessages>
-      );
-  }
-  if (mine.kind === "forbidden" || mine.kind === "notApproved")
-    return (
-      <EmptyState
-        linkAs={Link}
-        level={1}
-        label={t("notApproved.label")}
-        title={t("notApproved.title")}
-        description={t("notApproved.description")}
-        actions={[{ href: routes.sellOnboarding, label: t("notApproved.action"), variant: "ink" }]}
-      />
-    );
-  // Story 04-03: without Cloudinary on the API, the photo section says photos are unavailable.
-  const photosAvailable = await getPhotosAvailable(api);
-  return (
-    <ClientMessages segment="listingForm">
-      <ListingForm shopName={mine.shop.name} photosAvailable={photosAvailable} />
-    </ClientMessages>
-  );
+export default async function NewBookPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const read = await startDraft(await visitorApi());
+  if (read.kind === "signedOut") return <SessionRefresh next={routes.sellerBookNew} />;
+  if (read.kind !== "draft") return <DraftUnavailable kind={read.kind} />;
+  redirect(withLocale(studioHref(read.draft.id), locale as Locale));
 }

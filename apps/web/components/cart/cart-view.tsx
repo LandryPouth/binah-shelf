@@ -1,6 +1,6 @@
 "use client";
 
-import type { Cart, ShelfCopy as ListingCopy } from "@binah/openapi-client";
+import type { Cart, ListingCopy } from "@binah/openapi-client";
 import { errorText } from "@/lib/api-errors";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
@@ -9,6 +9,7 @@ import { EmptyState } from "@binah/ui/components/states";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useTrackLoading } from "@/lib/loading";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -234,11 +235,12 @@ function Suggestion({
   const t = useTranslations("cart");
   const [busy, setBusy] = useState(false);
   const price = format.price(copy.priceXaf);
+  const trackLoading = useTrackLoading();
 
   async function add() {
     setBusy(true);
     onStarted();
-    const outcome = await putCartItem(copy.listingId, 1);
+    const outcome = await trackLoading(putCartItem(copy.listingId, 1));
     setBusy(false);
     if (outcome.ok) {
       toast.success(t("added"));
