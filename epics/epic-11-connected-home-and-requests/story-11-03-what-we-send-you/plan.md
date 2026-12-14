@@ -77,3 +77,13 @@ Revert the merge, then run the rollback file in one transaction. It drops both t
 - [x] P3 « Ne plus rien recevoir » sits right under the switches in the 390 px drawer, easy mis-tap — fix: separate it visually (spacing/destructive styling) or a light confirm.
 - [x] P3 reader consent prompt offers a number verified only for a shop application without saying so — fix: say where the number was confirmed (or a neutral line that it is the last confirmed number).
 - [~] P3 drawer rows may sit under the fixed bottom bar at 390 px — fix: bottom padding + safe-area in the drawer, checked in the browser. — no change: checked at 390 px on binah17_browser (round 1 fix): the drawer is a modal above the tab bar with `pb-[calc(28px+safe-area)]`, « Ne plus rien recevoir » is hit-tested clear at its bottom; on the page, the tab bar covers only what is scrolled under it and the page end leaves room (`heldRoom`), so every row is reachable by scrolling. The implementer's mis-click was cdt clicking a row lying under the bar before scrolling.
+
+### Round 2 — PASS (full diff, round 1 re-check) — 0 P1
+
+- [ ] P2 apps/api/src/notifications/preferences.service.ts:55-69 — consent() reads currentOf / PHONE_CHANGED outside a transaction then upserts; a verification of the same number by another account between read and upsert leaves a consent that supersede missed, back to HELD after the purge — fix: one transaction with pg_advisory_xact_lock(hashtext(phoneE164)) taken in both check() and consent(), re-read currentOf/holdingSince inside the lock; test interleaving (or stale read stub); correct plan's "No residual risk" sentence
+- [ ] P2 tasks.md Result/Risks — "purge window of the residual consent" contradicts plan.md — fix: update once P2-1 is closed
+- [ ] P3 apps/api/src/phone-verification/phone-verified-hooks.ts:9-12 — hook failure rollback untested — fix: e2e with a throwing hook: check fails, verifiedAt stays null, consent untouched
+- [ ] P3 NotificationConsent has no index on phoneE164 (supersede deleteMany per verification) — fix: @@index([phoneE164]) in the story's migration
+- [ ] P3 no queued-then-withdrawn sweep test — fix: queue a row, withdraw consent / turn the kind off, sweep → skipped
+- [ ] P3 a shop-number verification ends the reader's consent silently — fix: one-line decision in plan.md plus a test fixing the behaviour
+- [ ] P3 a new yes turns all four kinds back on (board defaults, decided) — fix: keep, restate as deliberate in Decisions (product risk, owner absent)
