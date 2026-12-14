@@ -1,0 +1,278 @@
+{
+  "generatedAt": "2026-12-14T14:23:50.774Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking",
+  "provenance": {
+    "capturedAt": "2026-12-14T14:23:47.031Z",
+    "git": {
+      "commit": "7b1e87b9af3cdfd0887fe1aa3d6e59d0ac93d478",
+      "shortCommit": "7b1e87b",
+      "branch": "story-09-02-order-tracking",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "83d06d9fb7b60848cce067774a0e24392d444c23"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-02-order-tracking",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "4217e7981b1c2abe29765677a5603e3d95f20828",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": true,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "ca2a8f596d00fadd394b4584d50e97a76a1ab57f",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": true,
+    "ok": true,
+    "mode": "test-file",
+    "reason": "13 test file(s) strengthened alongside 25 behavior file(s)",
+    "riskSource": "diff",
+    "changedFiles": [
+      ".dependency-cruiser.cjs",
+      "apps/api/openapi.json",
+      "apps/api/prisma/migrations/20261214220000_order_tracking_notifications/migration.sql",
+      "apps/api/prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/common/phone-messages/meta-constants.ts",
+      "apps/api/src/common/phone-messages/whatsapp-message-sender.ts",
+      "apps/api/src/common/phone-messages/whatsapp-messages.spec.ts",
+      "apps/api/src/notifications/notifications.service.ts",
+      "apps/api/src/notifications/preference-kind.spec.ts",
+      "apps/api/src/orders/order-timeline.spec.ts",
+      "apps/api/src/orders/order-timeline.ts",
+      "apps/api/src/orders/order-tracking.ts",
+      "apps/api/src/orders/orders.dto.ts",
+      "apps/api/src/orders/orders.module.ts",
+      "apps/api/src/orders/orders.service.ts",
+      "apps/api/src/orders/seller-orders.service.ts",
+      "apps/api/src/orders/seller-parcel.dto.ts",
+      "apps/api/src/orders/seller-parcel.service.ts",
+      "apps/api/test/order-tracking.e2e-spec.ts",
+      "apps/api/vitest.config.e2e.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/handover-code.test.tsx",
+      "apps/web/__tests__/order-contact.test.tsx",
+      "apps/web/__tests__/order-timeline-fixture.ts",
+      "apps/web/__tests__/order-timeline.test.tsx",
+      "apps/web/__tests__/orders.test.tsx",
+      "apps/web/__tests__/seller-parcel.test.tsx",
+      "apps/web/__tests__/seller-suspended.test.tsx",
+      "apps/web/components/cart/order-view.tsx",
+      "apps/web/components/orders/order-timeline.tsx",
+      "apps/web/components/seller/parcel/parcel-view.tsx",
+      "apps/web/lib/client-messages.ts",
+      "apps/web/lib/seller-parcel.ts",
+      "apps/web/messages/en.json",
+      "apps/web/messages/fr.json",
+      "epics/epic-09-handover-and-disputes/story-09-02-order-tracking/story.md",
+      "packages/openapi-client/src/schema.ts"
+    ],
+    "testFiles": [
+      "apps/api/src/common/phone-messages/whatsapp-messages.spec.ts",
+      "apps/api/src/notifications/preference-kind.spec.ts",
+      "apps/api/src/orders/order-timeline.spec.ts",
+      "apps/api/test/order-tracking.e2e-spec.ts",
+      "apps/web/__tests__/cart.test.tsx",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/handover-code.test.tsx",
+      "apps/web/__tests__/order-contact.test.tsx",
+      "apps/web/__tests__/order-timeline-fixture.ts",
+      "apps/web/__tests__/order-timeline.test.tsx",
+      "apps/web/__tests__/orders.test.tsx",
+      "apps/web/__tests__/seller-parcel.test.tsx",
+      "apps/web/__tests__/seller-suspended.test.tsx"
+    ],
+    "tier": "evidence"
+  },
+  "acceptanceCriteria": {
+    "total": 6,
+    "unchecked": [
+      "Given an order accepted then ready, When the reader opens it, Then the timeline reads « Payée · Acceptée · Prête » with times, « Remise » muted; the same on the shop's parcel page.",
+      "Given a pickup order and a delivery order, When ready, Then the step reads « Prête au retrait » and « Prête à être livrée » respectively (fr) and their English keys in `/en`.",
+      "Given « Suivi de commande sur WhatsApp » on and a verified number, When the shop marks the order ready, Then one `ORDER_READY` outbox row is `SENT` in the reader's language, and its parameters hold no code; Given the preference off, Then the row is `SKIPPED` with its reason and nothing is sent.",
+      "Given a send failure, When the shop marks ready, Then the transition still succeeds and the row is `FAILED · PROVIDER_ERROR`.",
+      "Given a cancelled or expired order, When opened, Then the timeline shows its end and no later step.",
+      "Given both pages at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match board Suivi / Suivi-mobile with shadcn components only."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [
+        "Given an order accepted then ready, When the reader opens it, Then the timeline reads « Payée · Acceptée · Prête » with times, « Remise » muted; the same on the shop's parcel page.",
+        "Given a pickup order and a delivery order, When ready, Then the step reads « Prête au retrait » and « Prête à être livrée » respectively (fr) and their English keys in `/en`.",
+        "Given « Suivi de commande sur WhatsApp » on and a verified number, When the shop marks the order ready, Then one `ORDER_READY` outbox row is `SENT` in the reader's language, and its parameters hold no code; Given the preference off, Then the row is `SKIPPED` with its reason and nothing is sent.",
+        "Given a send failure, When the shop marks ready, Then the transition still succeeds and the row is `FAILED · PROVIDER_ERROR`.",
+        "Given a cancelled or expired order, When opened, Then the timeline shows its end and no later step.",
+        "Given both pages at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match board Suivi / Suivi-mobile with shadcn components only."
+      ],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [
+        ".dependency-cruiser.cjs",
+        "apps/api/vitest.config.e2e.ts"
+      ],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "ca2a8f596d00fadd394b4584d50e97a76a1ab57f",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": true,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 665,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "helf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:typecheck: cache hit, replaying logs ca55b406a32e6d30\n@binah/shared:build: cache hit, replaying logs 607a2738e3fbda3a\n@binah/openapi-client:build: cache hit, replaying logs 534692ebd76a879a\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/shared:typecheck: cache hit, replaying logs 64e0accf49ef5059\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/api:typecheck: cache hit, replaying logs 99dd06029f91ee23\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs be5c916f33119f81\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    80ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1454866,
+      "cache": "partial",
+      "cached": 4,
+      "total": 11,
+      "stdoutTail": " requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 1128.919968\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 1210.375245\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 918.297113\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\nok 101 - lint:deps fails when shelf imports listings internals (story 11-06), naming the rule\n  ---\n  duration_ms: 911.525514\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\nok 102 - lint:deps fails when shelf imports inventory internals (story 11-06), naming the rule\n  ---\n  duration_ms: 859.37163\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\nok 103 - lint:deps fails when a module imports the internals of shelf (story 11-06), naming the rule\n  ---\n  duration_ms: 718.844547\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\nok 104 - lint:deps fails when meta-webhook imports a domain module (story 11-02), naming the rule\n  ---\n  duration_ms: 806.965188\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\nok 105 - lint:deps fails when a domain imports the internals of meta-webhook (story 11-02), naming the rule\n  ---\n  duration_ms: 720.87288\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 106 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 599.134866\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 107 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 526.883676\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 108 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 624.266226\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 109 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 500.983965\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 110 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1160.945742\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nok 111 - lint:deps passes on the real tree\n  ---\n  duration_ms: 4303.760801\n  type: 'test'\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 112 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 356.544831\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 113 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 279.981165\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 114 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 252.113809\n  type: 'test'\n  ...\n1..114\n# tests 114\n# suites 0\n# pass 114\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 24588.132354\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6793,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  186 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:533:50]\n@binah/web:lint:  532 |       const original = window.matchMedia;\n@binah/web:lint:  533 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  534 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 15 warnings and 0 errors.\n@binah/web:lint: Finished in 8.1s on 409 files with 172 rules using 8 threads.\n@binah/translation:lint: cache hit, replaying logs 2f9d3776ed922626\n@binah/shared:lint: cache hit, replaying logs e4c7324c8b26b85a\n@binah/translation:lint: \n@binah/translation:lint: > @binah/translation@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:lint: > oxlint --type-aware src\n@binah/translation:lint: \n@binah/translation:lint: \n@binah/translation:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/translation:lint:      ,-[src/server/server.test.ts:165:48]\n@binah/translation:lint:  164 |     const results = await new DeepLProvider({ authKey: \"test-only\", client: fake }).translate(['Appelez le <x id=\"0\"/> 😀'], { sourceLang: \"fr\", targetLang: \"en\" });\n@binah/translation:lint:  165 |     expect(results[0]!.billedCharacters).toBe([...'Appelez le <x id=\"0\"/> 😀'].length);\n@binah/translation:lint:      :                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/translation:lint:  166 |   });\n@binah/translation:lint:      `----\n@binah/translation:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/translation:lint: \n@binah/translation:lint: Found 1 warning and 0 errors.\n@binah/translation:lint: Finished in 2.3s on 30 files with 111 rules using 8 threads.\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-01-handover-code/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 594ms on 33 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    58ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6021,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-02-order-tracking\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1552 modules, 6345 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
