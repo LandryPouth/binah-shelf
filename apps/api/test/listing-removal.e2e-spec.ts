@@ -11,6 +11,7 @@ import { StockHolds } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cookieHeader } from './identity/account-email-helpers.js';
 import { createWork } from './fixtures/works.js';
+import { proveSecondFactor } from './fixtures/second-factor.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-remove-';
@@ -46,6 +47,7 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     const address = email(label);
     const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email: address, password: PASS }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { role, emailVerifiedAt: new Date() } });
+    if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };
   }
 
@@ -353,7 +355,7 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     await http().delete('/v1/cart').set('Cookie', reader.cookie);
   });
 
-  it('double remove one line, non-admin 403', async () => {
+  it('double remove one line, non-admin 404', async () => {
     const { who, shop } = await seller('twice');
     const c = await copy(shop.id);
 
@@ -362,14 +364,15 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     await remove(admin, c.id).expect(200);
     expect(await lines(c.id, 'LISTING_REMOVED')).toHaveLength(1);
 
-    // Readers, sellers (its own seller included) and visitors never reach the routes.
+    // Readers, sellers (its own seller included) and visitors never reach the routes: admin routes
+    // answer 404 to anyone who is not a confirmed ADMIN, signed out included (story 10-07).
     for (const who_ of [reader, who]) {
-      await list(who_).expect(403);
-      await remove(who_, c.id).expect(403);
-      await restore(who_, c.id, 'remis en vente par erreur').expect(403);
+      await list(who_).expect(404);
+      await remove(who_, c.id).expect(404);
+      await restore(who_, c.id, 'remis en vente par erreur').expect(404);
     }
-    await list(null).expect(401);
-    await remove(null, c.id).expect(401);
+    await list(null).expect(404);
+    await remove(null, c.id).expect(404);
     expect((await facts(c.id)).status).toBe('REMOVED');
 
     // The reason is 5 to 300 characters; an unknown or malformed id is 404.
