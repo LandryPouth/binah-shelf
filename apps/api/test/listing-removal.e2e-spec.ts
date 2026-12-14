@@ -32,6 +32,9 @@ type Account = { id: string; cookie: string };
 type Shop = { id: string; slug: string };
 type Copy = { id: string; bookSlug: string; word: string };
 
+/** A copy photo the API serves: under our Cloudinary cloud (`allowedPhotoUrl`). */
+const OUR_PHOTO = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/v1/binah-test/other-copy.jpg`;
+
 describe('remove a copy (story 10-04): the owner removes and restores, the copy leaves every public read', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -152,6 +155,39 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     expect(gone).toEqual([
       expect.objectContaining({ id: misleading.id, status: 'REMOVED', title: `Ville cruelle ${misleading.word}`, author: 'Mongo Beti', shopSlug: shop.slug, priceXaf: 4300, removal: expect.objectContaining({ reason: OTHER_COPY_PHOTOS }) }),
     ]);
+  });
+
+  it("a reader's shelf keeps a removed copy as « Plus disponible », without its picture", async () => {
+    const { shop } = await seller('shelf');
+    const c = await copy(shop.id);
+    await prisma.listing.update({ where: { id: c.id }, data: { photoUrl: OUR_PHOTO } });
+    await http().put(`/v1/shelf/${c.id}`).set('Cookie', reader.cookie).expect(201);
+    const row = async () =>
+      ((await http().get('/v1/shelf').set('Cookie', reader.cookie).expect(200)).body.items as Array<Record<string, unknown>>).find((item) => item.listingId === c.id);
+    expect(await row()).toMatchObject({ photoUrl: OUR_PHOTO, inStock: true, withdrawn: false });
+
+    await remove(admin, c.id).expect(200);
+    expect(await row()).toMatchObject({ photoUrl: null, photoIsCover: false, inStock: false, withdrawn: true });
+
+    await restore(admin, c.id).expect(200);
+    expect(await row()).toMatchObject({ photoUrl: OUR_PHOTO, inStock: true, withdrawn: false });
+  });
+
+  it("« Catalogue » shows the picture readers see: the edition's cover a seller kept, when the copy has no photo", async () => {
+    const { shop } = await seller('cover');
+    const c = await copy(shop.id);
+    const isbn = `979${String(Date.now()).slice(-10)}`;
+    const url = `https://res.cloudinary.com/demo/image/upload/covers/${isbn}.jpg`;
+    const { editionId } = await prisma.listing.findUniqueOrThrow({ where: { id: c.id }, select: { editionId: true } });
+    await prisma.bookEdition.update({ where: { id: editionId }, data: { isbn } });
+    await prisma.editionCover.create({ data: { isbn, status: 'FOUND', source: 'OPEN_LIBRARY', sourceId: '42', url, publicId: `binah-test/covers/${isbn}`, width: 600, height: 900, checkedAt: new Date() } });
+    try {
+      await prisma.listing.update({ where: { id: c.id }, data: { photoUrl: null, useEditionCover: true } });
+      const rows = (await list(admin, { q: c.word }).expect(200)).body.items as Array<{ id: string; photoUrl: string | null }>;
+      expect(rows).toEqual([expect.objectContaining({ id: c.id, photoUrl: url })]);
+    } finally {
+      await prisma.editionCover.delete({ where: { isbn } });
+    }
   });
 
   it('seller writes refused', async () => {

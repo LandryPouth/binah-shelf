@@ -246,7 +246,7 @@ enum ListingStatus {
   DRAFT
   PUBLISHED
   WITHDRAWN
-  /// Removed by the owner (story 10-04): hidden everywhere, its seller cannot write it; only the owner restores it.
+  /// Removed by the owner (story 10-04): out of every public read; a reader's shelf or cart keeps its row as « Plus disponible », without its picture. Its seller cannot write it; only the owner restores it.
   REMOVED
 }
 

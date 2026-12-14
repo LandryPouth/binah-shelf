@@ -155,6 +155,17 @@ const COPY_PICTURE = Prisma.sql`COALESCE(l."photoUrl", ${KEPT_COVER}) AS "photoU
            (l."photoUrl" IS NULL AND ${KEPT_COVER} IS NOT NULL) AS "photoIsCover"`;
 
 /**
+ * A copy's picture URL alone, as `COPY_PICTURE` reads it (its main photo, else its edition's cover
+ * when its seller kept it), from `l` (Listing): for the owner's « Catalogue » (story 10-04), which
+ * shows the picture readers see.
+ */
+export const COPY_PICTURE_URL = Prisma.sql`COALESCE(l."photoUrl", ${KEPT_COVER})`;
+
+/** `COPY_PICTURE`, except that a copy the owner removed (story 10-04) has no picture at all. */
+const REMOVED_HIDES_PICTURE = Prisma.sql`CASE WHEN l."status" = 'REMOVED'::"ListingStatus" THEN NULL ELSE COALESCE(l."photoUrl", ${KEPT_COVER}) END AS "photoUrl",
+           (l."status" <> 'REMOVED'::"ListingStatus" AND l."photoUrl" IS NULL AND ${KEPT_COVER} IS NOT NULL) AS "photoIsCover"`;
+
+/**
  * Each book's edition cover for its card (story 15-01, rules 1.1 and 1.2): among the counted
  * copies of the CTE `copies` (`listingId`, `bookId`, `priceXaf`, `createdAt`), the FOUND cover of
  * the cheapest copy's edition that has one (then the oldest, then by id), whether its seller kept
@@ -306,11 +317,13 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * `inStock = false` and no shop: such a shop is named nowhere public, so neither its slug, nor
  * its name, nor its district leaves this fragment (see the note on `topShops`). A draft is left
  * out altogether: it was never public. A copy its seller withdrew (story 04-06), or the owner removed
- * (story 10-04), stays, with `withdrawn` (« Plus disponible »), never in stock.
+ * (story 10-04), stays, with `withdrawn` (« Plus disponible »), never in stock. A removed copy
+ * keeps its row but not its picture (review 10-04 round 1): the owner may have removed it for
+ * that very photo, so it is served nowhere.
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`
-    SELECT c."listingId", l."bookId", l."priceXaf", l."condition", ${COPY_PICTURE},
+    SELECT c."listingId", l."bookId", l."priceXaf", l."condition", ${REMOVED_HIDES_PICTURE},
            (${IN_STOCK} AND ${approvedShop()}) AS "inStock",
            (l."status" IN ('WITHDRAWN'::"ListingStatus", 'REMOVED'::"ListingStatus")) AS "withdrawn",
            CASE WHEN ${approvedShop()} THEN s."slug" END AS "storeSlug",

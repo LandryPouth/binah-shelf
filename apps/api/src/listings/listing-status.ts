@@ -1,5 +1,3 @@
-import { HttpStatus } from '@nestjs/common';
-import { ApiError } from '../common/errors/api-error.js';
 import type { ListingStatus } from '../generated/prisma/enums.js';
 
 /**
@@ -32,10 +30,5 @@ export function deletable(copy: { status: ListingStatus; publishedAt: Date | nul
   return copy.status === 'DRAFT' && copy.publishedAt === null;
 }
 
-/**
- * Every seller write on a copy the owner removed (story 10-04: edit, publish, withdraw, delete,
- * photos, stock): 409, nothing changes. Only the owner restores it. `inventory` answers the same
- * code for its own writes (stock-movements.service.ts).
- */
-export const listingRemoved = () =>
-  new ApiError(HttpStatus.CONFLICT, 'LISTING_REMOVED', 'Binah Shelf a retiré ce livre de la vente : il ne peut plus être modifié. Contactez-nous pour en savoir plus.');
+/** Every seller write on a copy the owner removed (story 10-04): 409, one definition shared with `inventory`. */
+export { listingRemoved } from '../common/errors/listing-removed.js';

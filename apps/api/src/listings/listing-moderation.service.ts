@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/public/index.js';
+import { COPY_PICTURE_URL } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -161,7 +162,7 @@ export class ListingModerationService {
     >(Prisma.sql`
       SELECT l."id", l."status"::text AS "status", b."title", b."author", b."slug" AS "bookSlug",
              s."name" AS "shopName", s."slug" AS "shopSlug", l."condition"::text AS "condition",
-             l."priceXaf", l."photoUrl", l."createdAt"
+             l."priceXaf", ${COPY_PICTURE_URL} AS "photoUrl", l."createdAt"
       FROM "Listing" l
       JOIN "Book" b ON b."id" = l."bookId"
       JOIN "Store" s ON s."id" = l."storeId"

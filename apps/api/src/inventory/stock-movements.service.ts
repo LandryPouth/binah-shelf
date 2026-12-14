@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error.js';
+import { listingRemoved } from '../common/errors/listing-removed.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SessionUser } from '../identity/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -9,9 +10,8 @@ import type { CreateStockMovementDto, StockCorrectionDto } from './stock-movemen
 import { STOCK_MAX, STOCK_MIN, STOCK_REASONS } from './stock-rules.js';
 
 export const listingNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'LISTING_NOT_FOUND', 'Ce livre est introuvable dans votre boutique.');
-/** The owner removed the copy (story 10-04): its seller corrects nothing on it. Same code as `listings`' `listingRemoved`. */
-export const listingRemoved = () =>
-  new ApiError(HttpStatus.CONFLICT, 'LISTING_REMOVED', 'Binah Shelf a retiré ce livre de la vente : il ne peut plus être modifié. Contactez-nous pour en savoir plus.');
+/** The owner removed the copy (story 10-04): its seller corrects nothing on it. */
+export { listingRemoved };
 export const stockChanged = () => new ApiError(HttpStatus.CONFLICT, 'STOCK_CHANGED', 'Le stock de ce livre vient de changer.');
 /** The correction would leave fewer copies than a checkout holds (story 05-02, decided by the human on 05/12/2026). */
 export const stockReserved = (reservedQuantity: number) =>
