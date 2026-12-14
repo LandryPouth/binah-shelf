@@ -1,0 +1,148 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { inStockOffersOf, type InStockOffer } from '../catalog/public/index.js';
+import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../common/cron-lock.js';
+import { formatPrice } from '../common/format.js';
+import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { type AcceptedCondition, foundShownSince, offerFits, REQUEST_REF } from './request-rules.js';
+
+export const REQUEST_EXPIRY_JOB = 'request-expiry';
+export const REQUEST_FOUND_JOB = 'request-found';
+
+/** The requests one « found » query reads; a run pages on (oldest first) until it has checked them all. */
+export const FOUND_BATCH = 500;
+
+type Candidate = { id: string; userId: string; createdAt: Date; city: string; acceptedCondition: AcceptedCondition; budgetXaf: number | null; bookId: string };
+
+/** What a found request snapshots of the offers that fit, for « Trouvé chez … ». */
+function foundFacts(fitting: InStockOffer[]) {
+  const cheapest = fitting.reduce((low, offer) => (offer.priceXaf < low.priceXaf ? offer : low));
+  const shops = new Set(fitting.map((offer) => offer.storeId)).size;
+  return { foundShops: shops, foundPriceXaf: cheapest.priceXaf, foundShopName: shops === 1 ? cheapest.storeName : null, foundCondition: shops === 1 ? cheapest.condition : null };
+}
+
+/**
+ * The life of a request (story 11-04): the daily sweep closes the open ones past their 60 days,
+ * and the found ones 60 days after they were found;
+ * every ten minutes, an open request linked to a book turns FOUND once a shop of its city has the
+ * book in stock in a condition it accepts and within its budget (read through `catalog/public`, so
+ * `listings` never calls `requests`). The requester and every supporter get one `REQUEST_FOUND`.
+ * Each runs once across instances (story 14-04's lock).
+ */
+@Injectable()
+export class RequestSweeps {
+  private readonly logger = new Logger(RequestSweeps.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  @Cron(CronExpression.EVERY_DAY_AT_2AM, { name: REQUEST_EXPIRY_JOB, timeZone: 'UTC' })
+  async expiry(): Promise<CronRun<number> | { status: 'failed' }> {
+    return this.guarded(CRON_LOCK.REQUEST_EXPIRY_SWEEP, () => withCronLock(this.prisma, CRON_LOCK.REQUEST_EXPIRY_SWEEP, () => this.closeExpired()));
+  }
+
+  @Cron(CronExpression.EVERY_10_MINUTES, { name: REQUEST_FOUND_JOB })
+  async found(): Promise<CronRun<number> | { status: 'failed' }> {
+    return this.guarded(CRON_LOCK.REQUEST_FOUND_SWEEP, () => withCronLock(this.prisma, CRON_LOCK.REQUEST_FOUND_SWEEP, () => this.markFound(), { timeoutMs: 5 * 60_000, minHoldMs: 30_000 }));
+  }
+
+  /** The expiry sweep under its lock, as the daily run takes it: run, or skipped when another instance runs it. */
+  runExpiry(hold: { minHoldMs?: number } = {}): Promise<CronRun<number>> {
+    return withCronLock(this.prisma, CRON_LOCK.REQUEST_EXPIRY_SWEEP, () => this.closeExpired(), hold);
+  }
+
+  /**
+   * OPEN past its 60 days → CLOSED (the lists already leave it out from that moment); FOUND 60 days
+   * after it was found → CLOSED too, so « Trouvés » does not grow for ever (its found facts go, as
+   * the database wants them only on FOUND). Their covers go with them: let go here, destroyed by the
+   * daily photo cleanup (`listings`).
+   */
+  async closeExpired(now = new Date()): Promise<number> {
+    const letGo = { status: 'CLOSED', photoUploadId: null, photoUrl: null } as const;
+    const open = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: letGo });
+    const found = await this.prisma.bookRequest.updateMany({
+      where: { status: 'FOUND', foundAt: { lte: foundShownSince(now) } },
+      data: { ...letGo, foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null },
+    });
+    const count = open.count + found.count;
+    if (count > 0) this.logger.log(`Requests closed: ${open.count} open past 60 days, ${found.count} found more than 60 days ago`);
+    return count;
+  }
+
+  /**
+   * The open requests linked to a book that a shop of their city now sells as they asked → FOUND.
+   * Every such request is checked each run: the run pages through them by `(createdAt, id)`, so
+   * many requests no shop answers yet never keep a later one from being found.
+   */
+  async markFound(now = new Date()): Promise<number> {
+    const offersOf = new Map<string, InStockOffer[]>();
+    let found = 0;
+    let after: { createdAt: Date; id: string } | null = null;
+    for (;;) {
+      const keyset = after ? { OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }] } : {};
+      const candidates = (await this.prisma.bookRequest.findMany({
+        where: { status: 'OPEN', hiddenAt: null, expiresAt: { gt: now }, bookId: { not: null }, ...keyset },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: FOUND_BATCH,
+        select: { id: true, userId: true, createdAt: true, city: true, acceptedCondition: true, budgetXaf: true, bookId: true },
+      })) as Candidate[];
+      for (const request of candidates) if (await this.foundOne(request, offersOf, now)) found++;
+      const last = candidates.at(-1);
+      if (candidates.length < FOUND_BATCH || !last) break;
+      after = { createdAt: last.createdAt, id: last.id };
+    }
+    if (found > 0) this.logger.log(`Requests found: ${found}`);
+    return found;
+  }
+
+  /** One request: FOUND (and its people told) when an offer of the book fits it; true if it turned. */
+  private async foundOne(request: Candidate, offersOf: Map<string, InStockOffer[]>, now: Date): Promise<boolean> {
+    if (!offersOf.has(request.bookId)) offersOf.set(request.bookId, await inStockOffersOf(this.prisma, request.bookId));
+    const fitting = offersOf.get(request.bookId)!.filter((offer) => offerFits(request, offer));
+    if (fitting.length === 0) return false;
+    const queued = await this.prisma.$transaction(async (tx) => {
+      // Only from OPEN: a request found, closed or hidden meanwhile is left alone, and no one is told twice.
+      const { count } = await tx.bookRequest.updateMany({ where: { id: request.id, status: 'OPEN', hiddenAt: null }, data: { status: 'FOUND', foundAt: now, ...foundFacts(fitting) } });
+      if (count === 0) return [];
+      const supporters = await tx.requestSupport.findMany({ where: { requestId: request.id }, select: { userId: true } });
+      const people = [request.userId, ...supporters.map((support) => support.userId)];
+      const sent: QueuedNotification[] = [];
+      for (const userId of new Set(people)) sent.push(await this.notifications.notify(tx, { userId, kind: 'REQUEST_FOUND', ref: { type: REQUEST_REF, id: request.id } }));
+      return sent;
+    });
+    // After the commit, without waiting: the sweep never waits on WhatsApp (the outbox sweep retries).
+    for (const notification of queued) void notification.deliver();
+    return queued.length > 0;
+  }
+
+  /**
+   * What a `request_found` message says, in the reader's language: the title, where (the shop, or
+   * how many shops) and the lowest price; null once the request is gone or hidden.
+   */
+  async foundMessage(requestId: string, language: 'fr' | 'en'): Promise<string[] | null> {
+    const request = await this.prisma.bookRequest.findUnique({
+      where: { id: requestId },
+      select: { title: true, status: true, hiddenAt: true, foundShops: true, foundPriceXaf: true, foundShopName: true },
+    });
+    if (!request || request.status !== 'FOUND' || request.hiddenAt || request.foundShops === null || request.foundPriceXaf === null) return null;
+    const price = formatPrice(language, request.foundPriceXaf);
+    // One shop: its price; several: the lowest, said as such (« dès 3 000 F », as the list says it).
+    if (request.foundShopName) return [request.title, request.foundShopName, price];
+    return language === 'en'
+      ? [request.title, `${request.foundShops} bookshops`, `from ${price}`]
+      : [request.title, `${request.foundShops} boutiques`, `dès ${price}`];
+  }
+
+  private async guarded(key: CronLockKey, run: () => Promise<CronRun<number>>): Promise<CronRun<number> | { status: 'failed' }> {
+    try {
+      return await run();
+    } catch (error) {
+      // `withCronLock` has already reported it (once, with the run's id): only logged here.
+      this.logger.error(`Request sweep ${key} failed: ${error instanceof Error ? error.message : String(error)}`);
+      return { status: 'failed' };
+    }
+  }
+}

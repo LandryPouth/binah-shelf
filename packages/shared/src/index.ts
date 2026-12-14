@@ -20,6 +20,7 @@ export {
   tidyAbout,
   type StoreChangeField,
   SHOP_REVIEW_RULES,
+  SHOP_SUSPENSION_RULES,
   SHOP_RULES,
   SHOP_TEXT_FORBIDDEN,
   shopChecksFor,
