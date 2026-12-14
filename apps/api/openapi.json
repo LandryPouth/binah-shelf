@@ -3207,8 +3207,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3217,8 +3217,8 @@
               }
             }
           },
-          "403": {
-            "description": "FORBIDDEN",
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3278,18 +3278,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
@@ -3359,18 +3349,8 @@
               }
             }
           },
-          "401": {
-            "description": "UNAUTHENTICATED",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            }
-          },
           "403": {
-            "description": "FORBIDDEN",
+            "description": "SECOND_FACTOR_REQUIRED",
             "content": {
               "application/json": {
                 "schema": {
