@@ -3,6 +3,7 @@ import { ImageHostUnavailable } from '../common/images/cloudinary-client.js';
 import type { ImageHost } from '../common/images/image-host.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PHOTOS_MAX } from './listing-rules.js';
 
 /**
  * How long a ready upload may wait for its listing (story 04-03): the daily cleanup destroys
@@ -15,10 +16,51 @@ export const ATTACH_WITHIN_MS = UPLOAD_TTL_MS - 60 * 60 * 1000;
 
 export const photoRequired = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_REQUIRED', 'Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.');
+const picturesTooMany = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', `${PHOTOS_MAX} photos au plus, couverture comprise.`, [
+    { field: 'photoUploadIds', rules: ['picturesWithCover'], limits: { max: PHOTOS_MAX } },
+  ]);
+
+/**
+ * A copy's pictures (story 15-01, owner 13/12: « Donc on a entre 1 et 6 »): its `photos` plus its
+ * edition's cover when the seller keeps it and it is FOUND (`coverKept`), at most `PHOTOS_MAX` in
+ * all (400 `VALIDATION_FAILED` on `photoUploadIds`, rule `picturesWithCover`), and at least one to
+ * publish (400 `PHOTO_REQUIRED`). A draft may have none. `before`, the copy's pictures before
+ * the write: past `PHOTOS_MAX` is refused only when the total grows (review P3), so a copy that
+ * reached 7 because its kept cover was found after its 6 photos is never stuck: it can still be
+ * edited, published and lose a photo.
+ */
+export function checkPictures(publish: boolean, photos: number, coverKept: boolean, before = 0): void {
+  const total = photos + (coverKept ? 1 : 0);
+  if (total > PHOTOS_MAX && total > before) throw picturesTooMany();
+  if (publish && total === 0) throw photoRequired();
+}
+
 const photosUnavailable = () =>
   new ApiError(HttpStatus.BAD_REQUEST, 'PHOTO_NOT_AVAILABLE', 'Une des photos n’est plus disponible. Retirez-la et envoyez-la de nouveau.');
 
+export const mainPhotoNotInPhotos = () =>
+  new ApiError(HttpStatus.BAD_REQUEST, 'MAIN_PHOTO_NOT_IN_PHOTOS', 'La photo principale doit être l’une des photos du livre.');
+
 export type AttachablePhoto = { uploadId: string; url: string };
+
+/**
+ * The copy's main photo choice (story 15-02) once its photos are `uploadIds`: `chosen` when given
+ * (one of them, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`), null for no choice. `kept` is the current
+ * choice on an edit that leaves `chosen` out: it stays while its photo stays, and is cleared when
+ * its photo is removed (never handed to another photo: the first is the fallback by rule).
+ */
+export function mainChoice(uploadIds: readonly string[], chosen: string | null | undefined, kept: string | null = null): string | null {
+  if (chosen === undefined) return kept !== null && uploadIds.includes(kept) ? kept : null;
+  if (chosen === null) return null;
+  if (!uploadIds.includes(chosen)) throw mainPhotoNotInPhotos();
+  return chosen;
+}
+
+/** The copy's main photo URL (`Listing.photoUrl`, story 15-02): the chosen one, else the first by position; none: null. */
+export function mainPhotoUrl(photos: readonly AttachablePhoto[], mainUploadId: string | null): string | null {
+  return (mainUploadId === null ? undefined : photos.find((photo) => photo.uploadId === mainUploadId))?.url ?? photos[0]?.url ?? null;
+}
 
 /**
  * The photos `uploadIds` in their order, each a ready upload of the shop `storeId`, recent, and on

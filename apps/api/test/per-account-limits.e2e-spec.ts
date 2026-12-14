@@ -9,7 +9,7 @@ import { cartWorld } from './fixtures/cart-world.js';
 const PREFIX = 'per-account-limits-e2e-';
 const PROOF = process.env.EDGE_PROXY_SECRET!;
 /** The suite raises these for every other file; this one runs the real limits (read on each request). */
-const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT'] as const;
+const LIMIT_VARIABLES = ['CART_ACCOUNT_LIMIT', 'ORDER_ACCOUNT_LIMIT_MINUTE', 'ORDER_ACCOUNT_LIMIT_HOUR', 'LISTING_ACCOUNT_LIMIT', 'COVER_ACCOUNT_LIMIT'] as const;
 
 describe('per-account limits (story 14-03): an account cannot hold stock in a loop, whatever its address', () => {
   let app: INestApplication;
@@ -107,6 +107,22 @@ describe('per-account limits (story 14-03): an account cannot hold stock in a lo
       expect(res.status).toBe(400);
     }
     const refused = await from(http().post('/v1/seller/listings').set('Cookie', who.cookie).send({}), '192.0.2.31');
+    expect(refused.status).toBe(429);
+    expect(refused.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('cover lookups across IPs (story 15-01 review P2-2): the 11th in a minute is 429 RATE_LIMITED', async () => {
+    const who = await world.reader('cover-seller');
+    await prisma.user.update({ where: { id: who.id }, data: { role: 'SELLER' } });
+    await prisma.store.create({
+      data: { slug: `${PREFIX}cover-shop`, name: 'Les Couvertures', district: 'Bastos', ownerId: who.id, status: 'APPROVED', reviewedAt: new Date(), reviewedById: who.id },
+    });
+    // No contact in tests: each lookup answers « none » without sending anything; the limiter still counts.
+    for (let i = 0; i < 10; i++) {
+      const res = await from(http().get('/v1/seller/editions/cover?isbn=9782266261548').set('Cookie', who.cookie), `192.0.2.${i + 101}`);
+      expect(res.status).toBe(200);
+    }
+    const refused = await from(http().get('/v1/seller/editions/cover?isbn=9782266261548').set('Cookie', who.cookie), '192.0.2.111');
     expect(refused.status).toBe(429);
     expect(refused.body.error.code).toBe('RATE_LIMITED');
   });

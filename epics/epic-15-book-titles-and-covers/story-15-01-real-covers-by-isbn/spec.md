@@ -8,13 +8,13 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 ### Lookup: API, module `catalog`, adapter behind a port
 
-- Port `CoverSource.find(isbn13)` → `{ imageUrl, sourceId, width, height } | null`.
+- Port `CoverSource.find(isbn13, deadline?)` → `{ imageUrl, sourceId, width, height, bytes, type } | null` (review round 1: the bytes checked are what Cloudinary stores).
   - The adapter is `OpenLibraryCovers`.
   - Tests use a fake. No test reaches the network.
 - Open Library request: `https://covers.openlibrary.org/b/isbn/<isbn13>-L.jpg?default=false`.
   - Only an ISBN-13 that passes its check digit is ever sent, and the host is fixed: no URL comes from a user.
   - Identified User-Agent: `BinahShelf/<version> (+<OPEN_LIBRARY_CONTACT>)`.
-  - `OPEN_LIBRARY_CONTACT=landryp.dev@gmail.com`, the address the owner gave on 13/12: in `apps/api/.env.example`, in the local `.env` and in the API's config schema. It is sent to Open Library only, in the User-Agent.
+  - `OPEN_LIBRARY_CONTACT=contact@example.org`, the address the owner gave on 13/12: in `apps/api/.env.example`, in the local `.env` and in the API's config schema. It is sent to Open Library only, in the User-Agent.
   - Without `OPEN_LIBRARY_CONTACT`, the adapter answers `null` for everything, logs once at start-up, and calls nothing.
 - These count as « no cover »:
   - an answer 404 or 403;
@@ -94,15 +94,15 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 ## Acceptance Criteria
 
-- [ ] Given the fake source returns a 600×900 JPEG for ISBN 9782266261548, when a seller asks `GET /v1/seller/editions/cover?isbn=9782266261548`, then the answer is `FOUND` with a Cloudinary URL, the edition stores `coverStatus FOUND`, its provenance and the size, and a second request does not call the source again.
-- [ ] Given the source returns 404, a 128×212 image, a 600-byte body, or times out after 8 s, when the cover is asked, then the answer is `NONE` (the timeout: `UNKNOWN`), nothing is uploaded, and `NONE` is not looked up again before 30 days.
-- [ ] Given an invalid ISBN, or a valid ISBN-10, when the cover is asked, then 400 and no request leaves the API; given `OPEN_LIBRARY_CONTACT` unset, then `NONE`/`UNKNOWN` and no request leaves.
-- [ ] Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, or the box is unchecked, then 400 `PHOTO_REQUIRED` as today (create, edit and publish again); when the edition has a `FOUND` cover and « Utiliser cette couverture » is kept, then it is published; given that copy, when its edition's cover is later removed by the admin, then it stays published and shows the generated cover until the seller adds a photo.
-- [ ] Given a book whose cheapest copy has a seller photo and whose edition has a cover, when it appears in `/fr/search?q=…`, the no-word search, the live search and the home, then its card shows the cover; given no counted copy's edition has a cover, then the card shows the cheapest copy's photo; given neither, the generated cover.
-- [ ] Given the 1-to-6 rule: 0 pictures (no photo, box unchecked or no cover) → 400 `PHOTO_REQUIRED`; the kept cover alone → published; 7 pictures in all → refused. Given an edition with a `FOUND` cover kept by the seller, when the copy is sent with 6 photos, then 400 with the sentence « 6 photos au plus, couverture comprise. » in the seller's language and nothing changes; with 5 photos, then it is published and shows 6 pictures (the 5 photos, then the cover); with the box unchecked, 6 photos are accepted.
-- [ ] Given that book's page, then each offer shows its own photos first, the header and the Open Graph image show the cover, and « Couverture : Open Library » links to openlibrary.org.
-- [ ] Given the admin removes an edition's cover, then the card falls back to the photo, the edition is never looked up again, and an audit row names the admin.
-- [ ] Browser check at 390 px and 1440 px: the listing form with a found cover (box checked, then unchecked → « Ajoutez au moins une photo »), a search page with covers, a book page with the attribution.
+- [x] Given the fake source returns a 600×900 JPEG for ISBN 9782266261548, when a seller asks `GET /v1/seller/editions/cover?isbn=9782266261548`, then the answer is `FOUND` with a Cloudinary URL, the edition stores `coverStatus FOUND`, its provenance and the size, and a second request does not call the source again.
+- [x] Given the source returns 404, a 128×212 image, a 600-byte body, or times out after 8 s, when the cover is asked, then the answer is `NONE` (the timeout: `UNKNOWN`), nothing is uploaded, and `NONE` is not looked up again before 30 days.
+- [x] Given an invalid ISBN, or a valid ISBN-10, when the cover is asked, then 400 and no request leaves the API; given `OPEN_LIBRARY_CONTACT` unset, then `NONE`/`UNKNOWN` and no request leaves.
+- [x] Given a seller publishing a copy with no photo, when its edition has no valid cover or no ISBN, or the box is unchecked, then 400 `PHOTO_REQUIRED` as today (create, edit and publish again); when the edition has a `FOUND` cover and « Utiliser cette couverture » is kept, then it is published; given that copy, when its edition's cover is later removed by the admin, then it stays published and shows the generated cover until the seller adds a photo.
+- [x] Given a book whose cheapest copy has a seller photo and whose edition has a cover, when it appears in `/fr/search?q=…`, the no-word search, the live search and the home, then its card shows the cover; given no counted copy's edition has a cover, then the card shows the cheapest copy's photo; given neither, the generated cover.
+- [x] Given the 1-to-6 rule: 0 pictures (no photo, box unchecked or no cover) → 400 `PHOTO_REQUIRED`; the kept cover alone → published; 7 pictures in all → refused. Given an edition with a `FOUND` cover kept by the seller, when the copy is sent with 6 photos, then 400 with the sentence « 6 photos au plus, couverture comprise. » in the seller's language and nothing changes; with 5 photos, then it is published and shows 6 pictures (the 5 photos, then the cover); with the box unchecked, 6 photos are accepted.
+- [x] Given that book's page, then each offer shows its own photos first, the header and the Open Graph image show the cover, and « Couverture : Open Library » links to openlibrary.org.
+- [x] Given the admin removes an edition's cover, then the card falls back to the photo, the edition is never looked up again, and an audit row names the admin.
+- [x] Browser check at 390 px and 1440 px: the listing form with a found cover (box checked, then unchecked → « Ajoutez au moins une photo »), a search page with covers, a book page with the attribution.
 
 ## Edge Cases
 
@@ -135,6 +135,6 @@ A reader scrolling the search sees each book's real cover, the one printed on th
 
 None left. Settled by the owner on 13/12:
 - no « Photo de l'édition » label on an offer that shows the edition's cover;
-- `OPEN_LIBRARY_CONTACT` is `landryp.dev@gmail.com`;
+- `OPEN_LIBRARY_CONTACT` is `contact@example.org`;
 - the cover counts in the 6 photos;
 - a lawyer's opinion comes later and does not block, as long as the sources are free and open.

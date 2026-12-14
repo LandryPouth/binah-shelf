@@ -24,7 +24,6 @@
     "lastCopy": "Last copy",
     "offers": {
       "shops": "{count, plural, one {# shop} other {# shops}}",
-      "from": "from {price}",
       "title": "Where to buy it",
       "order": "Cheapest first",
       "marked": "The one you opened",
@@ -39,7 +38,7 @@
       "shopWords": "A word from the shop",
       "edition": "Edition",
       "seeShop": "See the shop",
-      "photosNote": "Each shop posts its own photos: for a used book, they show the very copy you will receive.",
+      "photosNote": "Each shop posts its own photos: for a used book, they show the very copy you will receive. The edition's cover, when a shop adds it, shows the book, not the copy.",
       "seeOffers": "See the offers",
       "seeOffer": "See the offer",
       "keep": "Keep the copy from {shop}, {condition}, {price}",
@@ -112,6 +111,18 @@
         "WITHIN_48H": "Within 48 hours",
         "THREE_TO_FOUR_DAYS": "3 to 4 days"
       }
+    },
+    "coverAlt": "Cover of “{title}”",
+    "cover": {
+      "alt": "Cover of “{title}”",
+      "credit": "Cover: Open Library",
+      "remove": "Remove this cover",
+      "removeTitle": "Remove this cover?",
+      "removeDescription": "It will no longer be shown or looked up again. Copies that only had it show the drawn cover.",
+      "removeCancel": "Keep",
+      "removeConfirm": "Remove",
+      "removed": "Cover removed.",
+      "removeFailed": "The cover could not be removed. Try again."
     }
   },
   "nav": {
@@ -199,11 +210,6 @@
       "label": "Coming soon",
       "title": "The booksellers",
       "description": "Here: the partner bookshops, their neighbourhood and their books."
-    },
-    "help": {
-      "label": "Coming soon",
-      "title": "Help is on its way.",
-      "description": "Here: answers about orders, handover by code and disputes."
     },
     "sellerOrders": {
       "label": "Coming soon",
@@ -571,7 +577,8 @@
       "soldOut": "Out of stock",
       "unavailable": "No longer available",
       "shops": "{count, plural, one {# shop} other {# shops}}",
-      "from": "from"
+      "from": "from",
+      "coverAlt": "Cover of “{title}”"
     },
     "title": "Results for <q>“{query}”</q>",
     "count": "<strong>{total, plural, one {# book} other {# books}}</strong> in {shops, plural, one {# bookshop} other {# bookshops}}",
@@ -886,6 +893,17 @@
       "SHOP_PAUSED": "This shop is paused: its books cannot go back to the cart for now."
     }
   },
+  "orderContact": {
+    "readerButton": "Message {shop} on WhatsApp",
+    "readerHint": "Agree on where to deliver, or ask the way.",
+    "readerWait": "You can message the shop on WhatsApp as soon as it accepts the order.",
+    "readerDelivery": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. Shall we agree on a place and time for the delivery?",
+    "readerPickup": "Hello {shop}, this is {firstName} about order {ref} on Binah Shelf. I’m coming to collect it: how do I find the shop?",
+    "shopButton": "Message {firstName} on WhatsApp",
+    "shopWait": "{firstName}’s number shows once you accept the order.",
+    "shopDelivery": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Where and when should we deliver?",
+    "shopPickup": "Hello {firstName}, this is {shop} about your order {ref} on Binah Shelf. Your order is waiting for you at the shop: {pickupAddress}."
+  },
   "contactGuard": {
     "phone": "Remove the phone number: readers order on Binah.",
     "link": "Remove the link: readers order on Binah.",
@@ -903,7 +921,9 @@
     "shops": "Bookshops",
     "menu": "Desk, sections",
     "translation": "Translation",
-    "mobile": "Desk, mobile navigation"
+    "mobile": "Desk, mobile navigation",
+    "ideas": "Ideas",
+    "unread": "{count, plural, one {# idea to read} other {# ideas to read}}"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1069,6 +1089,10 @@
     "later": "Move photo {n} later",
     "retry": "Try again",
     "full": "{max} photos at most: the others were not added.",
+    "main": "Main photo",
+    "mainBadge": "Main",
+    "mainFor": "Main photo: photo {n}",
+    "mainHint": "Choose the photo readers see first.",
     "listLabel": "Photos, in the order readers see them",
     "unavailable": "Photos are unavailable for now: keep this book as a draft and publish it when they are back.",
     "errors": {
@@ -1078,6 +1102,18 @@
       "tooMany": "Too many photos sent for now: publish the books in progress, or try again later.",
       "failed": "The upload did not go through.",
       "notApproved": "Your bookshop is not approved yet."
+    },
+    "cover": {
+      "title": "Edition cover",
+      "use": "Use this cover",
+      "alt": "Edition cover found for this ISBN",
+      "looking": "Looking for the edition's cover…",
+      "unknown": "The edition's cover could not be looked up just now.",
+      "retry": "Try again",
+      "counts": "It counts as one of the 6 photos.",
+      "addOwn": "Add photos of your copy",
+      "add": "Add a photo",
+      "full": "{max} photos at most, cover included."
     }
   },
   "phoneCode": {
@@ -1700,7 +1736,8 @@
       "noPrice": "Price to set",
       "receive": "You will receive",
       "commission": "Commission · {rate}%",
-      "note": "Taken only once the reader has given their code."
+      "note": "Taken only once the reader has given their code.",
+      "cover": "Edition cover"
     },
     "errors": {
       "conditionMissing": "Choose the copy’s condition.",
@@ -1712,11 +1749,12 @@
       "priceHigh": "500,000 FCFA at most.",
       "refLong": "40 characters at most.",
       "refHidden": "This reference contains an invisible character: type it again.",
-      "photoMissing": "Add at least one photo of the book to publish it: readers buy from the photo.",
+      "photoMissing": "Add at least one photo of your copy.",
       "photoGone": "A photo is no longer available: remove it and add it again.",
       "photosBusy": "Wait for the photos to finish uploading.",
       "photosFailed": "A photo was not sent: retry it or remove it.",
-      "photosUnavailable": "Photos are unavailable for now: keep this book as a draft and publish it later."
+      "photosUnavailable": "Photos are unavailable for now: keep this book as a draft and publish it later.",
+      "picturesWithCover": "6 photos at most, cover included."
     },
     "formErrors": {
       "notApproved": "Your bookshop is not approved yet: you cannot put books on sale.",
@@ -2322,9 +2360,7 @@
       "landmark": "Landmark: {landmark}",
       "address": "Address: {address}",
       "pickupAt": "Pickup: {slot}",
-      "call": "Call · {number}",
-      "whatsapp": "WhatsApp",
-      "phoneLater": "Their number shows once you accept the order."
+      "call": "Call · {number}"
     },
     "money": {
       "title": "The money",
@@ -2395,6 +2431,7 @@
     "LAST_COPY_TAKEN": "This book was just reserved.",
     "LISTING_NOT_DELETABLE": "This book has been online already: take it off sale rather than delete it.",
     "LISTING_NOT_FOUND": "This copy cannot be found.",
+    "MAIN_PHOTO_NOT_IN_PHOTOS": "The main photo must be one of the book’s photos.",
     "METHOD_NOT_ALLOWED": "This method is not allowed.",
     "NOT_FOUND": "Not found.",
     "NOT_PENDING": "This request is no longer waiting for approval.",
@@ -2458,7 +2495,8 @@
     "ITEMS_NOT_PICKED": "Tick every book before marking the parcel ready.",
     "ORDER_ITEM_NOT_FOUND": "This book is not part of the order.",
     "PARCEL_NOT_IN_PREPARATION": "This parcel can’t be prepared right now: accept the order first, or it is already ready.",
-    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment."
+    "UPSTREAM_UNAVAILABLE": "The service is briefly unavailable. Try again in a moment.",
+    "IDEA_NOT_FOUND": "This idea cannot be found."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -2490,7 +2528,8 @@
     "closesAfterOpens": "Closing time comes after opening, before midnight.",
     "pauseDates": "Check the pause’s dates: it starts today or later, ends after it starts and lasts 60 days at most.",
     "districtOnce": "A district can have only one rate.",
-    "invalid": "Invalid value."
+    "invalid": "Invalid value.",
+    "picturesWithCover": "{max, number} photos at most, cover included."
   },
   "adminTranslation": {
     "eyebrow": "Desk · Translation",
@@ -2646,5 +2685,158 @@
     "replyLabel": "Reply from the number",
     "reply": "Reply",
     "refused": "The API refused this event."
+  },
+  "help": {
+    "eyebrow": "Help & questions",
+    "title": "Straight answers,<br></br>no runaround.",
+    "topicsLabel": "Help topics",
+    "topics": {
+      "order": {
+        "title": "Ordering",
+        "hint": "Cart, one shop, fees"
+      },
+      "pay": {
+        "title": "Paying",
+        "hint": "Mobile payment, soon"
+      },
+      "receive": {
+        "title": "Receiving",
+        "hint": "Delivery, pickup, code"
+      },
+      "problem": {
+        "title": "A problem?",
+        "hint": "Dispute, refund"
+      }
+    },
+    "faq": {
+      "title": "The questions we get most",
+      "items": {
+        "oneShop": {
+          "q": "Why can I only order from one shop at a time?",
+          "a": "Each bookseller packs and hands over their own parcel. One cart per shop means one parcel and clear fees. For a book from another shop, finish the first order or keep the book on your shelf."
+        },
+        "reserved": {
+          "q": "Are my books held while I order?",
+          "a": "Yes: when you place the order, its books are held for you for 15 minutes. If it is not paid by then, they become available to other readers again."
+        },
+        "conditions": {
+          "q": "What do “Like new”, “Very good”, “Good” mean?",
+          "a": "The shop chooses the condition of each copy and describes its flaws. New: never read. Like new: barely read. Very good: read with care. Good: signs of use. Acceptable: readable, visible flaws."
+        },
+        "pay": {
+          "q": "How do I pay for my order?",
+          "a": "Soon: payment with Orange Money and MTN MoMo is coming to the app. A payment is confirmed only by the operator, never by the app alone."
+        },
+        "delivery": {
+          "q": "How much does delivery cost?",
+          "a": "Each shop delivers itself and sets its fee for each district in advance. You can also pick your books up at the shop. Binah Shelf takes no commission on delivery."
+        },
+        "code": {
+          "q": "What is the 4-digit code for?",
+          "a": "Soon: at handover, you will give a 4-digit code to the courier or the bookseller, only after checking your books. It proves you received them; the shop never sees it before."
+        },
+        "problem": {
+          "q": "The book I received is not as described. What do I do?",
+          "a": "Soon: you will be able to report a problem from your order’s tracking. Until then, write to us on WhatsApp: the team looks into it with you and the shop."
+        },
+        "notFound": {
+          "q": "I can’t find a book. What can I do?",
+          "a": "Search by title, author or ISBN, in French or in English. Keep the copies you like on your shelf: you find them again at a glance."
+        }
+      }
+    },
+    "reach": {
+      "title": "Still stuck?",
+      "whatsapp": {
+        "title": "WhatsApp",
+        "action": "Write on WhatsApp",
+        "actionNamed": "Write to the team on WhatsApp, {phone}"
+      },
+      "call": {
+        "title": "Call",
+        "hint": "For a handover under way, with the courier in front of you",
+        "action": "Call",
+        "actionNamed": "Call the team, {phone}"
+      },
+      "hours": "{from}:00 – {to}:00, 7 days a week",
+      "missing": "Contact available soon",
+      "sellers": {
+        "title": "Booksellers",
+        "hint": "Commission, stock, approval",
+        "action": "Seller help"
+      }
+    },
+    "sellers": {
+      "title": "Booksellers",
+      "lead": "Commission, stock and your shop’s review.",
+      "items": {
+        "commission": {
+          "q": "What commission does Binah Shelf take?",
+          "a": "10% of the books’ price, never on delivery. The rate is copied onto the order when it is paid and never changes afterwards."
+        },
+        "stock": {
+          "q": "Who manages my stock?",
+          "a": "You do. Each copy has its quantity, which never goes below zero; an order under way holds its books for 15 minutes."
+        },
+        "review": {
+          "q": "How is my shop approved?",
+          "a": "The team checks your application at the desk: a complete presentation and a verified WhatsApp number. Once the shop is approved, your books go online as soon as you publish them."
+        }
+      }
+    }
+  },
+  "ideas": {
+    "title": "An idea?",
+    "lead": "Two lines are enough. The team reads every idea.",
+    "label": "Your idea",
+    "placeholder": "What you miss, what we could do better…",
+    "left": "{count, plural, one {# character left} other {# characters left}}",
+    "min": "At least {count} characters.",
+    "send": "Send",
+    "sent": "Thank you, the team will read it.",
+    "errors": {
+      "IDEA_LIMIT": "You have already sent 5 ideas today. Come back tomorrow.",
+      "invalid": "Your idea must hold between 10 and 1,000 characters.",
+      "failed": "It could not be sent. Try again in a moment."
+    }
+  },
+  "adminIdeas": {
+    "eyebrow": "Desk",
+    "title": "Ideas",
+    "lead": "What readers and booksellers suggest. Nothing to answer: mark them read.",
+    "unread": "{count, plural, =0 {All read.} one {# idea to read} other {# ideas to read}}",
+    "list": "Ideas received",
+    "kind": "Idea",
+    "read": "Read",
+    "byline": "{name} · {role} · {ago}",
+    "deleted": "Account deleted",
+    "roles": {
+      "READER": "reader",
+      "SELLER": "bookseller",
+      "ADMIN": "team"
+    },
+    "languages": {
+      "fr": "in French",
+      "en": "in English"
+    },
+    "page": "Sent from {page}",
+    "ago": {
+      "now": "just now",
+      "minutes": "{count} min ago",
+      "hours": "{count} h ago",
+      "days": "{count} d ago"
+    },
+    "markRead": "Mark read",
+    "markReadNamed": "Mark read the idea “{text}”",
+    "readToast": "Idea marked read.",
+    "errors": {
+      "failed": "The desk is not answering. Try again in a moment.",
+      "IDEA_NOT_FOUND": "This idea cannot be found."
+    },
+    "empty": {
+      "label": "Ideas",
+      "title": "No idea yet.",
+      "description": "Ideas sent from the Help page arrive here."
+    }
   }
 }

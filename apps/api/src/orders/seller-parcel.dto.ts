@@ -50,6 +50,7 @@ export class SellerParcelDto {
   @ApiProperty({ example: 'BNH-2611-0469', pattern: '^BNH-\\d{4}-\\d{4}$' }) ref: string;
   @ApiProperty({ enum: OrderStatus, enumName: 'OrderStatus', description: 'PAID, ACCEPTED or READY_FOR_HANDOVER' }) status: OrderStatus;
   @ApiProperty({ enum: HandoverMode, enumName: 'HandoverMode' }) mode: HandoverMode;
+  @ApiProperty({ example: 'Page 237', description: 'The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)' }) shopName: string;
   @ApiProperty({ type: 'integer', minimum: 1, example: 3, description: 'Copies in the order (sum of the quantities)' }) itemCount: number;
   @ApiProperty({ type: String, nullable: true, example: 'Demain', description: 'Delivery: the delay promised; pickup: the half-day chosen' }) handoverLabel: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Pickup: the shop’s address as the order froze it' }) pickupAddress: string | null;

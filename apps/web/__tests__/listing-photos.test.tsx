@@ -1,11 +1,13 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ListingForm } from "@/components/seller/listing-form";
 import { ListingPhotos } from "@/components/seller/listing-photos";
 import { checkPhotoFile, PHOTO_ACCEPT, sendToCloudinary, uploadPhoto } from "@/lib/photo-upload";
 import { EMPTY_BOOK } from "@/lib/book-fields";
 import { checkPhotos, createListing, EMPTY_COPY } from "@/lib/seller-listings";
+import en from "../messages/en.json";
 import { renderWithIntl } from "./intl";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -56,6 +58,12 @@ class FakeXhr {
 /** The API: tickets numbered in order, each confirmed ready; `photos` says which calls were made. */
 let calls: Array<{ url: string; method: string; body?: unknown }> = [];
 let ticketCount = 0;
+/** The edition's cover the API finds for an ISBN (story 15-01); NONE unless a test says otherwise. */
+const COVER_URL = "https://res.cloudinary.com/demo/image/upload/v1/binah-shelf/covers/9782266261548";
+let coverAnswer: { status: string; url: string | null } = { status: "NONE", url: null };
+/** « Ville cruelle » with an ISBN: picking it asks for its edition's cover. */
+const VILLE_ISBN = { ...VILLE, isbn: "9782266261548" };
+let editions: unknown[] = [VILLE];
 function api({ available = true, listing = {} as Record<string, unknown> } = {}) {
   calls = [];
   ticketCount = 0;
@@ -71,7 +79,8 @@ function api({ available = true, listing = {} as Record<string, unknown> } = {})
     const confirm = /^\/api\/v1\/seller\/photo-uploads\/(upload-\d+)\/confirm$/.exec(url);
     if (confirm) return Response.json({ id: confirm[1], url: `https://res.cloudinary.com/demo/image/upload/v1/${confirm[1]}`, width: 3, height: 4 });
     if (method === "DELETE") return new Response(null, { status: 204 });
-    if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: [VILLE] });
+    if (url.startsWith("/api/v1/seller/editions/cover?")) return Response.json(coverAnswer);
+    if (url.startsWith("/api/v1/seller/editions")) return Response.json({ items: editions });
     if (url === "/api/v1/seller/listings")
       return Response.json(
         { id: "l1", status: "PUBLISHED", condition: "GOOD", priceXaf: 2500, quantity: 1, description: null, sellerRef: null, publishedAt: null, createdAt: "", book: { slug: "ville-cruelle", title: "Ville cruelle" }, photos: [], ...listing },
@@ -90,6 +99,8 @@ const picker = () => document.querySelector<HTMLInputElement>('input[type="file"
 const photoNames = () => within(screen.getByRole("list", { name: "Photos, dans l'ordre des lecteurs" })).queryAllByRole("img").map((img) => img.getAttribute("alt"));
 
 beforeEach(() => {
+  coverAnswer = { status: "NONE", url: null };
+  editions = [VILLE];
   posted.length = 0;
   cloudinaryAnswers = true;
   cloudinaryHolds = false;
@@ -148,7 +159,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
       ["POST", "/api/v1/seller/photo-uploads", undefined],
       ["POST", "/api/v1/seller/photo-uploads/upload-1/confirm", { version: 1796411361, signature: "b".repeat(40) }],
     ]);
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1"], busy: false, failed: false, main: "blob:preview-1", mainUploadId: null });
   });
 
   it("orders, reorders and removes: the first is the main one", async () => {
@@ -166,7 +177,7 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     expect(screen.getByRole("button", { name: "Reculer la photo 3" })).toBeDisabled();
     // Removing the cover: the next one is the main one, and the API destroys the removed one.
     await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
-    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3" });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-3", "upload-2"], busy: false, failed: false, main: "blob:preview-3", mainUploadId: null });
     expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/v1/seller/photo-uploads/upload-1" });
   });
 
@@ -213,10 +224,120 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     cloudinaryAnswers = false;
     await user.upload(picker(), jpeg("rate.jpg"));
     expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
-    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null });
+    expect(onChange).toHaveBeenLastCalledWith({ ids: [], busy: false, failed: true, main: null, mainUploadId: null });
     cloudinaryAnswers = true;
     await user.upload(picker(), jpeg("dos.jpg"));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2" }));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-2"], busy: false, failed: true, main: "blob:preview-2", mainUploadId: null }));
+  });
+
+  describe("« Photo principale » (story 15-02)", () => {
+    const tiles = () => within(screen.getByRole("list", { name: "Photos, dans l'ordre des lecteurs" })).getAllByRole("listitem").filter((li) => li.dataset.slot === "photo");
+    const badgeOn = () =>
+      tiles().flatMap((tile, index) => {
+        const badge = tile.querySelector<HTMLElement>("[data-slot=main-badge]");
+        return badge ? [{ photo: index + 1, text: badge.textContent, fallback: badge.dataset.fallback !== undefined }] : [];
+      });
+
+    it("says what it is for; with no choice the first wears « Principale », muted", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      expect(screen.getByText("Choisissez la photo que les lecteurs verront en premier.")).toBeInTheDocument();
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-2"], busy: false })));
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: true }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-1", mainUploadId: null }));
+      for (const n of [1, 2]) expect(screen.getByRole("button", { name: `Photo principale : photo ${n}` })).toHaveAttribute("aria-pressed", "false");
+    });
+
+    // Review round 1 (P3): the muted badge follows the photo readers will see, never a failed one.
+    it("no choice and photo 1 failed: the muted badge is on the first ready photo; each toggle says what it is for", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      cloudinaryAnswers = false;
+      await user.upload(picker(), jpeg("rate.jpg"));
+      expect(await screen.findByText(/L'envoi n'a pas abouti\./)).toBeInTheDocument();
+      expect(badgeOn()).toEqual([]);
+      cloudinaryAnswers = true;
+      await user.upload(picker(), jpeg("dos.jpg"));
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-2"], main: "blob:preview-2" })));
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: true }]);
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAccessibleDescription("Choisissez la photo que les lecteurs verront en premier.");
+    });
+
+    it("one at a time; moving photos keeps it; removing it falls back to the first", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-1", "upload-2", "upload-3"], busy: false })));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "true");
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: false }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-2", mainUploadId: "upload-2" }));
+      // Another choice replaces it: one at a time.
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 3" }));
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "false");
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ mainUploadId: "upload-3" }));
+      // Moved first: still the main one (order and choice are independent).
+      await user.click(screen.getByRole("button", { name: "Avancer la photo 3" }));
+      await user.click(screen.getByRole("button", { name: "Avancer la photo 2" }));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ ids: ["upload-3", "upload-1", "upload-2"], mainUploadId: "upload-3" }));
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: false }]);
+      // Removed: no choice left, the first photo wears the muted badge.
+      await user.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
+      expect(onChange).toHaveBeenLastCalledWith({ ids: ["upload-1", "upload-2"], busy: false, failed: false, main: "blob:preview-1", mainUploadId: null });
+      expect(badgeOn()).toEqual([{ photo: 1, text: "Principale", fallback: true }]);
+    });
+
+    it("pressed again: no choice", async () => {
+      api();
+      const onChange = vi.fn();
+      const user = userEvent.setup();
+      renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} />);
+      await user.upload(picker(), [jpeg("a.jpg"), jpeg("b.jpg")]);
+      await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ busy: false, ids: ["upload-1", "upload-2"] })));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "blob:preview-1", mainUploadId: null }));
+    });
+
+    it("the edit view starts from the copy's choice", () => {
+      const onChange = vi.fn();
+      renderWithIntl(
+        <ListingPhotos
+          id="p"
+          available
+          onChange={onChange}
+          attempt={0}
+          initial={[
+            { id: "u1", url: "https://res.cloudinary.com/x/image/upload/v1/a.jpg", isMain: false },
+            { id: "u2", url: "https://res.cloudinary.com/x/image/upload/v1/b.jpg", isMain: true },
+          ]}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Photo principale : photo 2" })).toHaveAttribute("aria-pressed", "true");
+      expect(badgeOn()).toEqual([{ photo: 2, text: "Principale", fallback: false }]);
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ main: "https://res.cloudinary.com/x/image/upload/v1/b.jpg", mainUploadId: "u2" }));
+    });
+
+    it("in English", async () => {
+      api();
+      const user = userEvent.setup();
+      render(
+        <NextIntlClientProvider locale="en" messages={en}>
+          <ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />
+        </NextIntlClientProvider>,
+      );
+      expect(screen.getByText("Choose the photo readers see first.")).toBeInTheDocument();
+      await user.upload(picker(), jpeg("a.jpg"));
+      expect(await screen.findByRole("button", { name: "Main photo: photo 1" })).toBeInTheDocument();
+      expect(screen.getByText("Main")).toBeInTheDocument();
+    });
   });
 
   it("six at most; a failed send says so and can be sent again", async () => {
@@ -247,6 +368,14 @@ describe("« Photos de l'exemplaire » (story 04-03)", () => {
     renderWithIntl(<ListingPhotos id="p" available={false} onChange={vi.fn()} attempt={0} />);
     expect(screen.getByRole("status")).toHaveTextContent("Les photos sont indisponibles pour le moment : gardez ce livre en brouillon");
     expect(document.querySelector('input[type="file"]')).toBeNull();
+    // Review round 2 (P3): no « Photo principale » hint when there is no photo to choose from.
+    expect(screen.queryByText("Choisissez la photo que les lecteurs verront en premier.")).toBeNull();
+  });
+
+  it("shows the main-photo hint when photos can be added", () => {
+    api();
+    renderWithIntl(<ListingPhotos id="p" available onChange={vi.fn()} attempt={0} />);
+    expect(screen.getByText("Choisissez la photo que les lecteurs verront en premier.")).toBeInTheDocument();
   });
 });
 
@@ -265,7 +394,7 @@ describe("the form with its photos", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toContain("03Photos de l'exemplaire");
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
-    expect(await screen.findByText("Ajoutez au moins une photo du livre pour le publier : les lecteurs achètent sur photo.")).toBeInTheDocument();
+    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
     expect(calls.some((c) => c.url === "/api/v1/seller/listings")).toBe(false);
 
     await user.upload(picker(), [jpeg("dos.jpg"), jpeg("couverture.jpg")]);
@@ -276,6 +405,21 @@ describe("the form with its photos", () => {
     await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
     await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
     expect(calls.at(-1)!.body).toMatchObject({ condition: "GOOD", photoUploadIds: ["upload-2", "upload-1"], publish: true });
+  });
+
+  it("the chosen main photo is sent and shown in the preview (story 15-02)", async () => {
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    await user.upload(picker(), [jpeg("couverture.jpg"), jpeg("table.jpg")]);
+    await screen.findByText("Dos ✓");
+    await user.click(screen.getByRole("button", { name: "Photo principale : photo 2" }));
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Photo de l'exemplaire" })).toHaveAttribute("src", "blob:preview-2");
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(calls.at(-1)!.url).toBe("/api/v1/seller/listings"));
+    expect(calls.at(-1)!.body).toMatchObject({ photoUploadIds: ["upload-1", "upload-2"], mainUploadId: "upload-2", publish: true });
   });
 
   it("a failed photo stops the send until it is sent again or removed", async () => {
@@ -370,5 +514,118 @@ describe("the photo client", () => {
     expect(answer).toEqual({ version: 1796411361, signature: "b".repeat(40) });
     expect(progress).toHaveBeenCalledWith(0.5);
     expect(Object.keys(posted.at(-1)!.fields).sort()).toEqual(["api_key", "asset_folder", "file", "public_id", "signature", "timestamp", "upload_preset"]);
+  });
+});
+
+describe("the edition's cover in the form (story 15-01)", () => {
+  async function fill(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole("combobox", { name: "Titre" }), "ville cruelle");
+    await user.click(await screen.findByRole("option", { name: /Ville cruelle/ }));
+    await user.click(screen.getByRole("radio", { name: "Bon état" }));
+    await user.type(screen.getByLabelText(/^Prix/), "2500");
+  }
+  const listingCalls = () => calls.filter((c) => c.url === "/api/v1/seller/listings");
+
+  it("a cover found: the box, checked; published with no photo, the cover kept; unchecked: « Ajoutez au moins une photo »", async () => {
+    coverAnswer = { status: "FOUND", url: COVER_URL };
+    editions = [VILLE_ISBN];
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    // Asked once, by its 13 digits.
+    expect(await screen.findByText("Couverture de l'édition")).toBeInTheDocument();
+    expect(calls.filter((c) => c.url.startsWith("/api/v1/seller/editions/cover?")).map((c) => c.url)).toEqual(["/api/v1/seller/editions/cover?isbn=9782266261548"]);
+    expect(screen.getByRole("img", { name: "Couverture de l'édition trouvée pour cet ISBN" })).toHaveAttribute("src", COVER_URL);
+    const box = screen.getByRole("checkbox", { name: "Utiliser cette couverture" });
+    expect(box).toBeChecked();
+    expect(screen.getByText("Ajoutez des photos de votre exemplaire")).toBeInTheDocument();
+    // The preview shows the cover while there is no photo, named as the cover: no « Photo de l'exemplaire » tag.
+    const preview = screen.getByRole("complementary", { name: "Ce que verront les lecteurs" });
+    expect(within(preview).getByRole("img", { name: "Couverture de l'édition" })).toHaveAttribute("src", COVER_URL);
+    expect(preview.querySelector('[data-slot="preview-tag"]')).toBeNull();
+
+    // Unchecked: no picture, the rule is said and nothing is sent.
+    await user.click(box);
+    expect(box).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
+    expect(listingCalls()).toHaveLength(0);
+
+    // Checked again: published with the cover alone.
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+    await waitFor(() => expect(listingCalls()).toHaveLength(1));
+    expect(listingCalls()[0]!.body).toMatchObject({ useEditionCover: true, publish: true });
+    expect(listingCalls()[0]!.body).not.toHaveProperty("photoUploadIds");
+  });
+
+  it("no cover found, or none known: no box, a photo is still required, and the cover is not sent", async () => {
+    for (const answer of [{ status: "NONE", url: null }, { status: "UNKNOWN", url: null }]) {
+      coverAnswer = answer;
+      editions = [VILLE_ISBN];
+      api();
+      const user = userEvent.setup();
+      const { unmount } = renderWithIntl(<ListingForm shopName="Page 237" />);
+      await fill(user);
+      await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/v1/seller/editions/cover?"))).toBe(true));
+      expect(screen.queryByText("Couverture de l'édition")).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Utiliser cette couverture" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Publier sur ma vitrine" }));
+      expect(await screen.findByText("Ajoutez au moins une photo de votre exemplaire.")).toBeInTheDocument();
+      expect(listingCalls()).toHaveLength(0);
+      unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("not known now: « Réessayer » asks again, and the cover found then is offered (review P3)", async () => {
+    coverAnswer = { status: "UNKNOWN", url: null };
+    editions = [VILLE_ISBN];
+    api();
+    const user = userEvent.setup();
+    renderWithIntl(<ListingForm shopName="Page 237" />);
+    await fill(user);
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    expect(screen.getByText("La couverture de l'édition n'a pas pu être cherchée pour l'instant.")).toBeInTheDocument();
+    coverAnswer = { status: "FOUND", url: COVER_URL };
+    await user.click(retry);
+    expect(await screen.findByRole("checkbox", { name: "Utiliser cette couverture" })).toBeChecked();
+    expect(calls.filter((c) => c.url.startsWith("/api/v1/seller/editions/cover?"))).toHaveLength(2);
+  });
+
+  it("the cover kept: 5 photos at most, « Ajouter une photo » disabled at the limit and said", async () => {
+    api();
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithIntl(<ListingPhotos id="p" available onChange={onChange} attempt={0} cover={{ box: null, shown: true, kept: true }} />);
+    await user.upload(picker(), Array.from({ length: 6 }, (_, i) => jpeg(`${i}.jpg`)));
+    await waitFor(() => expect(onChange.mock.lastCall![0].ids).toHaveLength(5));
+    expect(photoNames()).toHaveLength(5);
+    expect(screen.getByRole("button", { name: /Ajouter une photo/ })).toBeDisabled();
+    expect(screen.getByText("6 photos au plus, couverture comprise.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ajouter : / })).not.toBeInTheDocument();
+  });
+
+  it("checkPhotos: between 1 and 6 pictures, the kept cover counting as one", () => {
+    const photos = (n: number) => ({ ids: Array.from({ length: n }, (_, i) => `p${i}`), busy: false, failed: false });
+    expect(checkPhotos(true, photos(0), true, true)).toBeUndefined();
+    expect(checkPhotos(true, photos(0), true, false)).toBe("photoMissing");
+    expect(checkPhotos(true, photos(5), true, true)).toBeUndefined();
+    expect(checkPhotos(true, photos(6), true, true)).toBe("picturesWithCover");
+    expect(checkPhotos(false, photos(6), true, true)).toBe("picturesWithCover");
+    expect(checkPhotos(true, photos(6), true, false)).toBeUndefined();
+  });
+
+  it("the API's « 6 photos au plus, couverture comprise. » is said under the photos", async () => {
+    const send = vi.fn(async () =>
+      Response.json(
+        { error: { code: "VALIDATION_FAILED", message: "6 photos au plus, couverture comprise.", details: [{ field: "photoUploadIds", rules: ["picturesWithCover"], limits: { max: 6 } }] } },
+        { status: 400 },
+      ),
+    );
+    const outcome = await createListing({ values: { ...EMPTY_BOOK, title: "Ville cruelle", author: "Eza Boto" }, fromEditionId: null }, { ...EMPTY_COPY, condition: "GOOD", price: "2500" }, true, send as typeof fetch, ["a"], null, true);
+    expect(outcome).toMatchObject({ ok: false, fields: { photos: "picturesWithCover" } });
+    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ useEditionCover: true, photoUploadIds: ["a"] });
   });
 });

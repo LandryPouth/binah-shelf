@@ -1785,6 +1785,216 @@
         ]
       }
     },
+    "/v1/ideas": {
+      "post": {
+        "operationId": "IdeasController_send",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostIdeaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved; the same text again within a minute answers the same idea",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaSentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: text of 10 to 1 000 characters, page a path of the site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 ideas a day per account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/v1/admin/ideas": {
+      "get": {
+        "operationId": "AdminIdeasController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "unread",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/unread-count": {
+      "get": {
+        "operationId": "AdminIdeasController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaUnreadCountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/ideas/{id}/read": {
+      "post": {
+        "operationId": "AdminIdeasController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Read (again: nothing changes)"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "IDEA_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_read",
@@ -3576,7 +3786,17 @@
       },
       "post": {
         "operationId": "ShopApplicationController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3635,7 +3855,17 @@
       },
       "patch": {
         "operationId": "ShopApplicationController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3863,6 +4093,15 @@
             "schema": {
               "$ref": "#/components/schemas/StockCondition"
             }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): each tagline comes in it when the translation memory holds it",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3900,6 +4139,15 @@
             "name": "slug",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language, fr or en (anything else reads as fr): the tagline and « À propos » come in it when translated",
             "schema": {
               "type": "string"
             }
@@ -4068,7 +4316,17 @@
       },
       "patch": {
         "operationId": "SellerStoreController_update",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "required": false,
+            "in": "header",
+            "description": "The page's language (fr or en): the tagline's and « À propos »'s, when the account has none (story 12-06)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4396,7 +4654,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already",
+            "description": "VALIDATION_FAILED, `details` naming each field: `book.title` and `book.author` required, `book.*` within their bounds, price 100–500 000 whole, quantity 1–999, description ≤ 500 characters, reference ≤ 40, no hidden character, `photoUploadIds` at most 6 distinct uuids; an unknown field (`storeId`, `status`, `editionId`…). ISBN_INVALID: `book.isbn` is no ISBN-10 or ISBN-13. PHOTO_REQUIRED: published without a photo, whatever the condition (story 04-07). PHOTO_NOT_AVAILABLE: a photo unknown, another shop’s, not ready, removed, older than 23 h or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4633,7 +4891,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already",
+            "description": "VALIDATION_FAILED: the rules of `POST` (`details` naming each field; `quantity`, `status` or any unknown field refused). ISBN_INVALID: `book.isbn` is no ISBN. PHOTO_REQUIRED: a published copy left without a photo, whatever its condition; a copy published before story 04-07 without one is asked for one at its next save. PHOTO_NOT_AVAILABLE: a new photo unknown, another shop's, not ready or on a listing already. MAIN_PHOTO_NOT_IN_PHOTOS: `mainUploadId` not among the copy’s photos (story 15-02).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4885,6 +5143,75 @@
           },
           "409": {
             "description": "ALREADY_PUBLISHED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/v1/seller/editions/cover": {
+      "get": {
+        "operationId": "SellerEditionsController_cover",
+        "parameters": [
+          {
+            "name": "isbn",
+            "required": true,
+            "in": "query",
+            "description": "An ISBN-13 with a valid check digit (hyphens and spaces allowed); an ISBN-10 is refused",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« Couverture de l'édition » (story 15-01): the stored cover, or one lookup at Open Library within 8 s and the process's budget (15 a minute; 10 a minute per account), copied once to Cloudinary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionCoverDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_INVALID: not an ISBN-13 with a valid check digit; nothing is sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 10 cover lookups a minute for this account",
             "content": {
               "application/json": {
                 "schema": {
@@ -5308,6 +5635,59 @@
         },
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/v1/admin/editions/{id}/cover": {
+      "delete": {
+        "operationId": "EditionCoversController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The edition's cover is REMOVED (never looked up again), its Cloudinary copy destroyed, the journal names the admin (`EDITION_COVER_REMOVED`). Copies published with it alone stay published and show the generated cover"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EDITION_NOT_FOUND: unknown, or an edition without ISBN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -6111,58 +6491,6 @@
           "RELIE"
         ]
       },
-      "City": {
-        "type": "string",
-        "enum": [
-          "YAOUNDE",
-          "DOUALA",
-          "KRIBI",
-          "LIMBE",
-          "BUEA",
-          "BAFANG",
-          "BAFOUSSAM"
-        ]
-      },
-      "CopyStoreDto": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "example": "page-237"
-          },
-          "name": {
-            "type": "string",
-            "example": "Page 237"
-          },
-          "district": {
-            "type": "string",
-            "example": "Bastos"
-          },
-          "city": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/City"
-              }
-            ]
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "district",
-          "city"
-        ]
-      },
-      "BookCondition": {
-        "type": "string",
-        "enum": [
-          "NEW",
-          "LIKE_NEW",
-          "VERY_GOOD",
-          "GOOD",
-          "ACCEPTABLE"
-        ]
-      },
       "TranslationStatus": {
         "type": "string",
         "enum": [
@@ -6215,6 +6543,77 @@
           "sourceLang",
           "lang",
           "status"
+        ]
+      },
+      "CoverCreditDto": {
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition whose cover it is: the admin removes it with `DELETE /v1/admin/editions/{editionId}/cover`"
+          },
+          "openLibraryUrl": {
+            "type": "string",
+            "example": "https://openlibrary.org/isbn/9782266261548",
+            "description": "The edition on openlibrary.org"
+          }
+        },
+        "required": [
+          "editionId",
+          "openLibraryUrl"
+        ]
+      },
+      "City": {
+        "type": "string",
+        "enum": [
+          "YAOUNDE",
+          "DOUALA",
+          "KRIBI",
+          "LIMBE",
+          "BUEA",
+          "BAFANG",
+          "BAFOUSSAM"
+        ]
+      },
+      "CopyStoreDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "district": {
+            "type": "string",
+            "example": "Bastos"
+          },
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "district",
+          "city"
+        ]
+      },
+      "BookCondition": {
+        "type": "string",
+        "enum": [
+          "NEW",
+          "LIKE_NEW",
+          "VERY_GOOD",
+          "GOOD",
+          "ACCEPTABLE"
         ]
       },
       "DeliveryDelay": {
@@ -6482,11 +6881,15 @@
             "description": "Available at this shop: on hand minus the copies a checkout holds (story 05-02); 1 reads « Dernier exemplaire »"
           },
           "photos": {
-            "description": "The copy's photos in order (story 04-03), the first its main one, each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
+            "description": "The copy's pictures in order: its photos (story 04-03), the first its main one, then its edition's cover when its seller kept it (story 15-01), each under the rules of `SearchItemDto.photoUrl`; empty: the web draws a cover",
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "coverIncluded": {
+            "type": "boolean",
+            "description": "Whether the last of `photos` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web names it « Couverture de « titre » »"
           },
           "description": {
             "nullable": true,
@@ -6517,6 +6920,7 @@
           "condition",
           "quantity",
           "photos",
+          "coverIncluded",
           "description",
           "handover"
         ]
@@ -6539,8 +6943,13 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The main photo of the cheapest copy counted (then the oldest), under the rules of `SearchItemDto.photoUrl`; null: that copy has no photo the reader may see, the web draws a cover",
+            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+            "example": false
           },
           "shopsCount": {
             "type": "number",
@@ -6559,6 +6968,7 @@
           "title",
           "author",
           "photoUrl",
+          "photoIsCover",
           "shopsCount",
           "minPriceXaf"
         ]
@@ -6623,8 +7033,29 @@
             "example": 240
           },
           "summary": {
+            "nullable": true,
+            "description": "The work's summary, in the reader's language when translated (story 12-06); null when it has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
+          },
+          "picture": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The header picture and Open Graph image (story 15-01, the card rule): the edition cover of the cheapest offer whose edition has one, else the cheapest offer's main photo, under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover"
+          },
+          "coverCredit": {
+            "nullable": true,
+            "description": "`picture` is an edition cover: its credit, shown under it; null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoverCreditDto"
+              }
+            ]
           },
           "offers": {
             "description": "Every public copy in stock of the book (published, available stock above 0, i.e. on hand minus the copies a checkout holds, approved shop), every edition and shop, cheapest first then the oldest; not paged. Empty: no shop has it in stock",
@@ -6643,6 +7074,12 @@
             "nullable": true,
             "example": 2500,
             "description": "The cheapest offer's price; null with none"
+          },
+          "maxPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 7500,
+            "description": "The dearest offer's price (story 16-01: the header's range); null with none"
           },
           "sameRayon": {
             "maxItems": 8,
@@ -6665,9 +7102,12 @@
           "format",
           "pages",
           "summary",
+          "picture",
+          "coverCredit",
           "offers",
           "shopsCount",
           "minPriceXaf",
+          "maxPriceXaf",
           "sameRayon"
         ]
       },
@@ -6927,8 +7367,12 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo"
           },
           "priceXaf": {
             "type": "number",
@@ -6942,6 +7386,7 @@
           "store",
           "condition",
           "photoUrl",
+          "photoIsCover",
           "priceXaf"
         ]
       },
@@ -7640,8 +8085,12 @@
           "photoUrl": {
             "type": "string",
             "nullable": true,
-            "description": "The seller's photo of this copy: an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
+            "description": "The copy's picture: its main photo (story 15-02: the one its seller chose, else its first), else its edition's cover when its seller kept it (story 15-01); an uploaded image of the platform's Cloudinary cloud (https://res.cloudinary.com/<cloud>/image/upload/…), or a dev-seed file (/seed/listings/<name>.webp, development only), nothing else; null: the web draws a cover",
             "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover its seller kept (story 15-01, review P2-4), not a photo of the copy: the web then says nothing of a copy's photo"
           },
           "priceXaf": {
             "type": "number",
@@ -7672,6 +8121,7 @@
           "book",
           "condition",
           "photoUrl",
+          "photoIsCover",
           "priceXaf",
           "store",
           "inStock",
@@ -7882,6 +8332,147 @@
         },
         "required": [
           "priceXaf"
+        ]
+      },
+      "PostIdeaDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 1000,
+            "example": "Pouvoir réserver un livre pour samedi"
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "/help",
+            "description": "The path of the site it was sent from: no host"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "IdeaSentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "IdeaAuthorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aïcha N.",
+            "description": "First name and initial; null when the account is deleted"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "The account was deleted: the guichet shows « Compte supprimé »"
+          }
+        },
+        "required": [
+          "name",
+          "deleted"
+        ]
+      },
+      "IdeaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "description": "Shown as plain text, never as HTML or a link"
+          },
+          "page": {
+            "type": "string",
+            "nullable": true,
+            "example": "/help"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "READER",
+              "SELLER",
+              "ADMIN"
+            ],
+            "description": "The author's role when it was sent"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "nullable": true,
+            "description": "The author's language when it was sent; never translated"
+          },
+          "author": {
+            "$ref": "#/components/schemas/IdeaAuthorDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "page",
+          "role",
+          "locale",
+          "author",
+          "createdAt",
+          "readAt"
+        ]
+      },
+      "IdeaListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Unread first, then read; newest first in each",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdeaDto"
+            }
+          },
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "items",
+          "unreadCount"
+        ]
+      },
+      "IdeaUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "description": "Unread ideas, for the tab count"
+          }
+        },
+        "required": [
+          "unreadCount"
         ]
       },
       "CartLineState": {
@@ -8914,6 +9505,20 @@
           "at"
         ]
       },
+      "OrderContactDto": {
+        "type": "object",
+        "properties": {
+          "whatsapp": {
+            "type": "string",
+            "example": "237699123456",
+            "pattern": "^\\d{8,15}$",
+            "description": "The shop’s number, digits only (no `+`): `https://wa.me/<whatsapp>`"
+          }
+        },
+        "required": [
+          "whatsapp"
+        ]
+      },
       "OrderDto": {
         "type": "object",
         "properties": {
@@ -8982,6 +9587,16 @@
             "items": {
               "$ref": "#/components/schemas/OrderHistoryDto"
             }
+          },
+          "contact": {
+            "nullable": true,
+            "description": "The shop’s WhatsApp (story 11-08): only once it accepted the order (`ACCEPTED`, `READY_FOR_HANDOVER`) and while it is approved with a phone; null otherwise",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8996,7 +9611,8 @@
           "holdExpiresAt",
           "createdAt",
           "handover",
-          "history"
+          "history",
+          "contact"
         ]
       },
       "RestoredLineDto": {
@@ -9377,6 +9993,11 @@
               }
             ]
           },
+          "shopName": {
+            "type": "string",
+            "example": "Page 237",
+            "description": "The shop’s name as the order froze it (story 11-08: « ici Page 237 » in the WhatsApp message)"
+          },
           "itemCount": {
             "type": "integer",
             "minimum": 1,
@@ -9433,6 +10054,7 @@
           "ref",
           "status",
           "mode",
+          "shopName",
           "itemCount",
           "handoverLabel",
           "pickupAddress",
@@ -10300,10 +10922,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10401,10 +11027,14 @@
             "example": "Bastos"
           },
           "tagline": {
-            "type": "string",
             "nullable": true,
-            "description": "One sentence, at most 120 characters",
-            "example": "Librairie de quartier à Bastos."
+            "description": "One sentence, at most 120 characters, in the reader’s language when translated (story 12-06: the page’s; the list reads the translation memory only); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "specialities": {
             "type": "array",
@@ -10423,9 +11053,14 @@
             "description": "Address and landmark, as the seller writes them"
           },
           "about": {
-            "type": "string",
             "nullable": true,
-            "description": "« À propos »: plain text, paragraphs kept (story 03-07)"
+            "description": "« À propos »: plain text, paragraphs kept (story 03-07), in the reader’s language when translated (story 12-06); null when the shop has none",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalizedDto"
+              }
+            ]
           },
           "hours": {
             "type": "string",
@@ -10950,12 +11585,21 @@
           },
           "photoUploadIds": {
             "maxItems": 6,
-            "description": "The copy's photos in order, the first the main one (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. At least one to publish, whatever the condition (story 04-07)",
+            "description": "The copy's photos in order (story 04-03): ready uploads of the caller's shop (`POST /v1/seller/photo-uploads`), on no other listing. Between 1 and 6 pictures to publish, whatever the condition, the edition's cover counting as one when `useEditionCover` keeps it (story 15-01: 400 `PHOTO_REQUIRED` with none, `VALIDATION_FAILED` `picturesWithCover` past 6). The main photo is `mainUploadId`, else the first (story 15-02)",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "« Photo principale » (story 15-02): one of `photoUploadIds`, else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`. Left out: none chosen, the first photo is the main one"
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). false when left out"
           },
           "publish": {
             "type": "boolean",
@@ -11202,11 +11846,16 @@
           },
           "url": {
             "type": "string"
+          },
+          "isMain": {
+            "type": "boolean",
+            "description": "Chosen by the seller as « Photo principale » (story 15-02); none chosen: the first photo is the main one"
           }
         },
         "required": [
           "id",
-          "url"
+          "url",
+          "isMain"
         ]
       },
       "MyListingDto": {
@@ -11302,6 +11951,10 @@
             "items": {
               "$ref": "#/components/schemas/MyListingPhotoDto"
             }
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): the seller keeps the edition's cover"
           }
         },
         "required": [
@@ -11321,7 +11974,8 @@
           "deletable",
           "book",
           "edition",
-          "photos"
+          "photos",
+          "useEditionCover"
         ]
       },
       "MyListingsDto": {
@@ -11383,14 +12037,55 @@
           },
           "photoUploadIds": {
             "maxItems": 6,
-            "description": "The new list of photos in order, the first the main one: the copy's own (`photos[].id`) and new ready uploads of the shop",
+            "description": "The new list of photos in order: the copy's own (`photos[].id`) and new ready uploads of the shop. The current main photo stays main if it stays, and the choice is cleared if it is removed (story 15-02)",
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "mainUploadId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "« Photo principale » (story 15-02): one of the photos the copy has after this change (`photoUploadIds` when sent, else its current ones), else 400 `MAIN_PHOTO_NOT_IN_PHOTOS`; null: no choice, the first photo is the main one. Left out: the current choice is kept while its photo stays"
+          },
+          "useEditionCover": {
+            "type": "boolean",
+            "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out"
           }
         }
+      },
+      "EditionCoverStatus": {
+        "type": "string",
+        "enum": [
+          "FOUND",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later"
+      },
+      "EditionCoverDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "FOUND: a valid cover, kept at Cloudinary (`url`); NONE: none valid (photos required); UNKNOWN: not known now (the source slow or busy): photos required, ask again later",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EditionCoverStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "The cover at Cloudinary (never the source's own URL); null unless FOUND"
+          }
+        },
+        "required": [
+          "status",
+          "url"
+        ]
       },
       "SellerEditionDto": {
         "type": "object",

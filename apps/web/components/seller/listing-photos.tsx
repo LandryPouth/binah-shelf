@@ -1,19 +1,22 @@
 "use client";
 
 import { PHOTO_RULES } from "@binah/shared";
+import { Badge } from "@binah/ui/components/badge";
 import { Button } from "@binah/ui/components/button";
 import { Input } from "@binah/ui/components/input";
+import { Toggle } from "@binah/ui/components/toggle";
 import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { discardPhoto, PHOTO_ACCEPT, type PhotoError, uploadPhoto } from "@/lib/photo-upload";
 
 /**
  * What the form needs of the photos: the ready ones in order, whether one is still on its way or
- * failed (both stop the send), and the main one's preview: the first ready one, as readers will see.
+ * failed (both stop the send), the seller's « Photo principale » (story 15-02: `mainUploadId`, null
+ * for no choice) and the main one's preview as readers will see it: the chosen one, else the first ready one.
  */
-export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null };
+export type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null };
 
 type Item = {
   key: string;
@@ -45,12 +48,16 @@ const roundButton = cn(
  * Section 03 « Photos de l'exemplaire » (story 04-03, boards Vendeur-ajout and Vendeur-ajout-mobile):
  * four guided places (Couverture, Dos, Défaut, + Tranche) with the dashed framing guide, then free
  * ones up to six; each photo goes straight to Cloudinary as soon as it is picked, with its progress
- * or why it failed; reorder (the first is the main one), remove. The picker offers the phone's
+ * or why it failed; reorder, remove, and « Photo principale » (story 15-02): one photo at a time,
+ * with the « Principale » badge; with no choice, the first wears it muted, as the fallback. Order and
+ * choice are independent: moving a photo never changes which one is main; removing the main one clears it. The picker offers the phone's
  * camera (no `capture`: the gallery stays offered too). A file the API would refuse is said before
  * sending; the API decides. The board's « Peu importe le fond : Binah Shelf l'harmonise » and
  * « on l'a éclaircie automatiquement » are not said: nothing does it (decided by the human on 02/12/2026).
  * In the edit view (story 04-06) it starts from the copy's photos (`initial`); one removed there
  * is discarded by the save, not at once.
+ * Story 15-01: the edition's cover (`cover.box`) comes first when one was found; kept
+ * (`cover.kept`), it is one of the 6 pictures, so 5 photos at most, and « Ajouter une photo » stops there.
  */
 export function ListingPhotos({
   id,
@@ -59,20 +66,27 @@ export function ListingPhotos({
   error,
   attempt,
   initial = [],
+  cover,
 }: {
   id: string;
   available: boolean;
   onChange: (state: PhotosState) => void;
   error?: string;
   attempt: number;
-  /** The copy's photos in order (`MyListing.photos`). */
-  initial?: Array<{ id: string; url: string }>;
+  /** The copy's photos in order (`MyListing.photos`), the seller's main one marked `isMain`. */
+  initial?: Array<{ id: string; url: string; isMain?: boolean }>;
+  /** The edition's cover box (story 15-01): `shown` when a cover was found, `kept` when the seller keeps it. */
+  cover?: { box: ReactNode; shown: boolean; kept: boolean };
 }) {
   const t = useTranslations("listingPhotos");
   const [items, setItems] = useState<Item[]>(() =>
     initial.map((photo) => ({ key: photo.id, preview: photo.url, attached: true, status: "ready", progress: 1, uploadId: photo.id })),
   );
+  /** The chosen main photo's key (an attached photo's key is its upload id); null: no choice, the first is main. */
+  const [mainKey, setMainKey] = useState<string | null>(() => initial.find((photo) => photo.isMain)?.id ?? null);
   const [full, setFull] = useState(false);
+  // The kept cover is one of the pictures (story 15-01): one photo fewer.
+  const max = PHOTO_RULES.max - (cover?.kept ? 1 : 0);
   const input = useRef<HTMLInputElement>(null);
   const removed = useRef(new Set<string>());
   const live = useRef<Item[]>([]);
@@ -88,13 +102,15 @@ export function ListingPhotos({
   }, [items]);
 
   useEffect(() => {
+    const chosen = items.find((item) => item.key === mainKey && item.status === "ready" && item.uploadId);
     onChange({
       ids: items.flatMap((item) => (item.status === "ready" && item.uploadId ? [item.uploadId] : [])),
       busy: items.some((item) => item.status === "uploading"),
       failed: items.some((item) => item.status === "failed"),
-      main: items.find((item) => item.status === "ready")?.preview ?? null,
+      main: (chosen ?? items.find((item) => item.status === "ready"))?.preview ?? null,
+      mainUploadId: chosen?.uploadId ?? null,
     });
-  }, [items, onChange]);
+  }, [items, mainKey, onChange]);
 
   // Previews are freed with the section (the form starts again after a send).
   useEffect(() => () => live.current.forEach((item) => item.file && URL.revokeObjectURL(item.preview)), []);
@@ -116,7 +132,7 @@ export function ListingPhotos({
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    const room = PHOTO_RULES.max - items.length;
+    const room = max - items.length;
     setFull(files.length > room);
     const added = files.slice(0, Math.max(room, 0)).map<Item>((file) => ({
       key: crypto.randomUUID(),
@@ -133,6 +149,8 @@ export function ListingPhotos({
     removed.current.add(item.key);
     if (item.file) URL.revokeObjectURL(item.preview);
     if (item.uploadId && !item.attached) void discardPhoto(item.uploadId);
+    // The main photo removed: no choice left, the first photo is the fallback (never another one promoted).
+    if (item.key === mainKey) setMainKey(null);
     setFull(false);
     setItems((current) => current.filter((other) => other.key !== item.key));
   };
@@ -149,15 +167,24 @@ export function ListingPhotos({
     });
   };
 
+  /** Which photo wears « Principale »: the chosen one, else the first ready one (the fallback, muted),
+   *  the one the preview and the API fall back to; none while nothing is ready. */
+  const chosenIndex = items.findIndex((item) => item.key === mainKey);
+  const mainIndex = chosenIndex >= 0 ? chosenIndex : items.findIndex((item) => item.status === "ready");
   const slotName = (index: number) => (index < GUIDES ? t(`guides.${index as 0 | 1 | 2 | 3}`) : t("extra", { n: index + 1 }));
-  const empties = Math.min(PHOTO_RULES.max, Math.max(GUIDES, items.length + 1)) - items.length;
+  const empties = Math.max(Math.min(max, Math.max(GUIDES, items.length + 1)) - items.length, 0);
+  const atCoverLimit = Boolean(cover?.kept) && items.length >= max;
   const errorId = `${id}-photos-error`;
 
   return (
     <div className="mt-2.5">
       <p className="max-w-[620px] text-[14.5px] text-ink-2">{t("intro")}</p>
+      {cover?.box}
       {available ? (
         <>
+          {cover?.shown ? <p className="mt-5 font-sans text-[15px] font-semibold text-ink">{t("cover.addOwn")}</p> : null}
+          {/* The hint describes the « Photo principale » toggles: only when photos can be added (review round 2, P3). */}
+          <p id={`${id}-main-hint`} className="mt-1 max-w-[620px] text-[13px] text-muted">{t("mainHint")}</p>
           <Input
             ref={input}
             id={`${id}-input`}
@@ -205,6 +232,32 @@ export function ListingPhotos({
                     ×
                   </Button>
                 </div>
+                {index === mainIndex ? (
+                  <Badge
+                    variant="glass"
+                    data-slot="main-badge"
+                    data-fallback={mainKey === null ? "" : undefined}
+                    className={cn("absolute top-15 left-2", mainKey === null && "text-muted")}
+                  >
+                    {t("mainBadge")}
+                  </Badge>
+                ) : null}
+                {item.status === "ready" ? (
+                  // The glass sits on a wrapper: the Toggle's own transparent background would beat
+                  // `glass-panel` (and its solid fallback when the system asks for less transparency).
+                  <div className="absolute inset-x-2 bottom-12 overflow-hidden rounded-field glass-panel">
+                    <Toggle
+                      size="sm"
+                      pressed={item.key === mainKey}
+                      onPressedChange={(pressed) => setMainKey(pressed ? item.key : null)}
+                      aria-label={t("mainFor", { n: index + 1 })}
+                      aria-describedby={`${id}-main-hint`}
+                      className="h-8 w-full justify-center rounded-field text-[12px] font-semibold text-ink data-[state=on]:bg-accent data-[state=on]:text-paper"
+                    >
+                      {t("main")}
+                    </Toggle>
+                  </div>
+                ) : null}
                 <div className="absolute inset-x-2 bottom-2 rounded-field px-2.5 py-1.5 text-center text-[12px] font-semibold text-ink glass-panel" aria-live="polite">
                   {item.status === "ready" ? (
                     t("ready", { slot: slotName(index) })
@@ -252,9 +305,30 @@ export function ListingPhotos({
                 </li>
               );
             })}
+            {/* At the limit with the cover kept (story 15-01): « Ajouter une photo » stays, disabled, and the line below says why. */}
+            {atCoverLimit ? (
+              <li className="aspect-[3/4]">
+                <Button
+                  variant="bare"
+                  type="button"
+                  disabled
+                  aria-describedby={`${id}-cover-full`}
+                  className="flex size-full flex-col items-center justify-center gap-1.5 rounded-tile bg-mist text-[13.5px] text-muted opacity-60 ring-[1.5px] ring-line ring-inset"
+                >
+                  <span aria-hidden="true" className="text-[30px] leading-none">
+                    +
+                  </span>
+                  {t("cover.add")}
+                </Button>
+              </li>
+            ) : null}
           </ol>
-          {full ? (
-            <output className="mt-3 block text-[13px] text-ink-2">{t("full", { max: PHOTO_RULES.max })}</output>
+          {atCoverLimit ? (
+            <output id={`${id}-cover-full`} className="mt-3 block text-[13px] text-ink-2">
+              {t("cover.full", { max: PHOTO_RULES.max })}
+            </output>
+          ) : full ? (
+            <output className="mt-3 block text-[13px] text-ink-2">{t("full", { max })}</output>
           ) : null}
           <p className="mt-4 text-[13px] text-muted">{t("rule", { max: PHOTO_RULES.max })}</p>
           <p className="mt-1 text-[13px] text-ok">{t("tip")}</p>
