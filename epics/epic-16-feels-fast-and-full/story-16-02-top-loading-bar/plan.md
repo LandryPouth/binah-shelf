@@ -40,3 +40,16 @@
 5. apps/web/__tests__/top-loader.test.tsx::the heart over a shelf card does not light it; the card's own link does
 6. apps/web/__tests__/cart.test.tsx::signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart; apps/web/__tests__/listing-form.test.tsx::a book Binah does not know: title and author only, no hint; apps/web/__tests__/seller-parcels.test.tsx::« Accepter » posts, says so and reads the page again
 7. browser proof (cdt, 14/12): 390 px Slow 3G fr and 1440 px en with reduced motion; results in tasks.md `## Result`
+
+## Review findings
+
+### Round 1 — FAIL (full diff) — 1 P1
+
+- [ ] P1 apps/web/components/search/search-drawer-trigger.tsx:16, packages/ui/src/components/tab-bar.tsx:79-83 (via reader-navigation.tsx:94), packages/ui/src/components/top-nav.tsx:300-308 — anchors whose onClick preventDefault()s and opens the search drawer by state: the library ignores defaultPrevented, starts NProgress, and nothing finishes it (bar stuck at ~99 % until the next navigation) — fix: stopClick-style helper (nativeEvent.stopImmediatePropagation) in the three handlers, or done() right after opening the drawer; real-library regression test (click on trigger → isStarted() false); sweep other anchors that preventDefault without changing the URL; restore criterion 5's intent (a click on a link that does not navigate never lights or leaves the bar)
+- [ ] P2 apps/web/components/shell/top-loader.tsx:29-30 — target=_blank, modified clicks, hash anchors, same-URL links flash the bar; same-host <a download> sticks it (latent) — fix: showForHashAnchor={false}, guard what the spec says stays dark (or reword spec + Decisions for an accepted flash), guard downloads; tests for each kind
+- [ ] P3 apps/web/lib/loading.ts:21 — global done() ends a running navigation's bar early (checkout « Payer » jumps back) — fix: comment, or count pending work
+- [ ] P3 parcel-actions.tsx « Accepter », parcel-view.tsx « Colis prêt » — bar ends before router.refresh() data arrives — fix: wrap refresh in a transition tracked by the bar, or record the choice
+- [ ] P3 top-loader.tsx:12 — comment says above the toaster, Sonner's z-index is higher — fix: correct the comment
+- [ ] P3 top-loader.tsx:41 — reduced-motion remount via key re-patches history.pushState/replaceState — fix: avoid the remount or document it
+- [ ] P3 __tests__/top-loader.test.tsx "with reduced motion… (and no crawl)" asserts only box-shadow — fix: assert trickle off / speed 0
+- [ ] P3 spec.md criteria all `[ ]` — fix: tick once proven
