@@ -63,4 +63,4 @@ Risks for the reviewer: the order page's history list is replaced by the timelin
 
 ### Rollback Notes
 
-- Revert the commit; the timeline columns are nullable.
+- Revert the commits, then run `prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql` (deletes the three kinds' Notification rows and the migration row; Postgres keeps the enum values, which are harmless).
