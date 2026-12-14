@@ -46,6 +46,16 @@ export const PER_USER_LIMITS = {
    * stays near 75; a script writing in a loop does not.
    */
   perUserDraftSave: { ttl: 60_000, limit: () => limitFrom('DRAFT_SAVE_ACCOUNT_LIMIT', 120) },
+  /**
+   * « Vos goûts » (`PUT /v1/me/tastes`, story 11-07): 30 a minute. A reader trying chips and
+   * pressing « Mettre à jour » stays far below; each save also recomputes their picks.
+   */
+  perUserTastes: { ttl: 60_000, limit: () => limitFrom('TASTES_ACCOUNT_LIMIT', 30) },
+  /**
+   * Book pages opened (`POST /v1/me/views`, story 11-07): 120 a minute, above a reader flicking
+   * through books; at most one row per book and day is written anyway.
+   */
+  perUserView: { ttl: 60_000, limit: () => limitFrom('VIEW_ACCOUNT_LIMIT', 120) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -64,6 +74,8 @@ export const PER_USER_LIMIT_VARIABLES = [
   'IDEA_ACCOUNT_LIMIT',
   'COVER_ACCOUNT_LIMIT',
   'DRAFT_SAVE_ACCOUNT_LIMIT',
+  'TASTES_ACCOUNT_LIMIT',
+  'VIEW_ACCOUNT_LIMIT',
 ] as const;
 
 /**

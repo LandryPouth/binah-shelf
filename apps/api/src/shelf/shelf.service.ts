@@ -93,6 +93,20 @@ export class ShelfService {
   }
 
   /**
+   * The copies the reader keeps, the latest kept first, at most `limit` (story 11-07): the connected
+   * home reads their books (never suggested again; their rayons and authors are signals) and shops.
+   */
+  async keptCopies(userId: string, limit: number): Promise<{ listingId: string; keptAt: Date }[]> {
+    const rows = await this.prisma.shelfItem.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { listingId: 'asc' }],
+      take: limit,
+      select: { listingId: true, createdAt: true },
+    });
+    return rows.map((row) => ({ listingId: row.listingId, keptAt: row.createdAt }));
+  }
+
+  /**
    * Keeps `listingId` on the reader's shelf. `created`: a new row; `kept`: it was already
    * there (idempotent, even on a full shelf). The count and the insert run under a lock on
    * this reader, so two requests at once cannot pass 500 together. First, the account is

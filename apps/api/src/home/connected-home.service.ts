@@ -1,0 +1,260 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  bookCardsOf,
+  bookFactsOf,
+  booksOfCopies,
+  type HomeBookFact,
+  type HomeCopyFact,
+  pickCandidates,
+  shopArrivals,
+} from '../catalog/public/index.js';
+import type { Prisma } from '../generated/prisma/client.js';
+import type { Rayon } from '../generated/prisma/enums.js';
+import type { SessionUser } from '../identity/public/index.js';
+import { boughtCopies, lastDeliveryPlace, orderOnItsWay } from '../orders/public/index.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { lastRequestCity, latestFoundRequest } from '../requests/public/index.js';
+import { ShelfService } from '../shelf/public/index.js';
+import { cityShops } from '../shops/public/index.js';
+import type { ConnectedHomeDto, HomeCityTileDto, HomeFoundRequestTileDto, HomePlaceDto, HomeShelfTileDto, HomeShopDto, HomeSimilarDto } from './connected-home.dto.js';
+import { type Anchor, PICKS_MAX, rankPicks, rankSimilar, type Signals, SIMILAR_MAX, type Taste, TASTES } from './picks.rules.js';
+import { ReaderSignals, viewDay } from './reader-signals.service.js';
+
+/**
+ * Longest each of the home's statements may run before Postgres stops it, as the public home's
+ * (`HOME_STATEMENT_TIMEOUT_MS`): a pathological plan never holds a connection. Each block runs
+ * apart, so one stopped or failing block is left out (and logged) and the page still renders.
+ */
+export const HOME_STATEMENT_TIMEOUT_MS = 2_000;
+
+/** How many of the reader's copies (kept, bought) are read: all a shelf may hold. */
+const COPIES_READ = 500;
+/** How many recent authors count as signals: more would dilute « % pour vous » into noise. */
+const AUTHOR_SIGNALS = 10;
+/** The books opened over the last 30 days, at most 20, count as signals. */
+const VIEW_SIGNAL_DAYS = 30;
+const VIEW_SIGNALS = 20;
+/** How many books in stock the rules rank. */
+const POOL = 300;
+/** « Vos libraires »: at most 6 shops. */
+const SHOPS_MAX = 6;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Tx = Prisma.TransactionClient;
+
+/** The facts of a copy the reader keeps or bought, and when. */
+type OwnCopy = HomeCopyFact & { at: Date };
+
+/**
+ * The connected home (story 11-07): what concerns the signed-in reader, read through the other
+ * modules' public seams, keyed on the session's user only. Rules, not AI (owner decisions 4–6).
+ */
+@Injectable()
+export class ConnectedHomeService {
+  private readonly logger = new Logger(ConnectedHomeService.name);
+  /** Overridable by a test, to see a stopped block left out. */
+  statementTimeoutMs = HOME_STATEMENT_TIMEOUT_MS;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly signals: ReaderSignals,
+    private readonly shelf: ShelfService,
+  ) {}
+
+  async home(user: Pick<SessionUser, 'id' | 'name'>, now: Date = new Date()): Promise<ConnectedHomeDto> {
+    const userId = user.id;
+    const [tastes, kept, bought, viewed] = await Promise.all([
+      this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[]),
+      this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), []),
+      this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), []),
+      this.block('views', (tx) => this.signals.recentViews(tx, userId, new Date(now.getTime() - VIEW_SIGNAL_DAYS * DAY_MS), VIEW_SIGNALS), [] as string[]),
+    ]);
+    const [copyFacts, viewFacts] = await Promise.all([
+      this.block('copy books', (tx) => booksOfCopies(tx, [...kept.map((c) => c.listingId), ...bought.map((c) => c.listingId)]), []),
+      this.block('viewed books', (tx) => bookFactsOf(tx, viewed), []),
+    ]);
+    const factOf = new Map(copyFacts.map((fact) => [fact.listingId, fact]));
+    const withFact = (listingId: string, at: Date): OwnCopy[] => {
+      const fact = factOf.get(listingId);
+      return fact ? [{ ...fact, at }] : [];
+    };
+    const keptCopies = kept.flatMap((copy) => withFact(copy.listingId, copy.keptAt));
+    const boughtBooks = bought.flatMap((copy) => withFact(copy.listingId, copy.paidAt));
+    const ownCopies = [...keptCopies, ...boughtBooks].sort((a, b) => b.at.getTime() - a.at.getTime());
+    const excluded = new Set(ownCopies.map((copy) => copy.bookId));
+    const signals = readerSignals(tastes, ownCopies, viewFacts.sort((a, b) => viewed.indexOf(a.bookId) - viewed.indexOf(b.bookId)));
+    const hasSignals = signals.tastes.length + signals.rayons.length + signals.authorKeys.length > 0;
+
+    const [picks, similar, tiles, shops] = await Promise.all([
+      this.picks(userId, signals, excluded, now),
+      this.similar(userId, ownCopies[0], excluded, now),
+      this.tiles(userId, kept.length, ownCopies, now),
+      this.yourShops(ownCopies, now),
+    ]);
+    return {
+      greeting: { firstName: firstName(user.name), today: viewDay(now), place: tiles.place },
+      shelfCount: kept.length,
+      picks,
+      hasSignals,
+      tiles: { onItsWay: tiles.onItsWay, foundRequest: tiles.foundRequest, shelf: tiles.shelf, city: tiles.city },
+      similar,
+      tastes,
+      shops,
+    };
+  }
+
+  /** « Pour vous, cette semaine »: the rules' 4, as cards (a book sold out since is left out). */
+  private async picks(userId: string, signals: Signals, excluded: Set<string>, now: Date) {
+    if (signals.tastes.length + signals.rayons.length + signals.authorKeys.length === 0) return [];
+    const rayonTastes = signals.tastes.filter((taste): taste is Rayon => taste !== 'ENGLISH' && taste !== 'USED');
+    const candidates = await this.block(
+      'pick candidates',
+      (tx) =>
+        pickCandidates(tx, {
+          rayons: [...new Set([...rayonTastes, ...signals.rayons])],
+          authorKeys: signals.authorKeys,
+          english: signals.tastes.includes('ENGLISH'),
+          used: signals.tastes.includes('USED'),
+          excludedBookIds: [...excluded],
+          limit: POOL,
+        }),
+      [],
+    );
+    const ranked = rankPicks(candidates, signals, { excluded, readerId: userId, now, limit: PICKS_MAX });
+    const cards = await this.block('pick cards', (tx) => bookCardsOf(tx, ranked.map((pick) => pick.bookId)), new Map());
+    return ranked.flatMap((pick) => {
+      const card = cards.get(pick.bookId);
+      return card ? [{ ...card, matchPercent: pick.matchPercent }] : [];
+    });
+  }
+
+  /** « Parce que vous avez aimé <livre> »: the reader's latest bought or kept book. */
+  private async similar(userId: string, latest: OwnCopy | undefined, excluded: Set<string>, now: Date): Promise<HomeSimilarDto | null> {
+    if (!latest) return null;
+    const anchor: Anchor = { bookId: latest.bookId, rayon: latest.rayon, authorKey: latest.authorKey };
+    const candidates = await this.block(
+      'similar candidates',
+      (tx) =>
+        pickCandidates(tx, {
+          rayons: anchor.rayon ? [anchor.rayon] : [],
+          authorKeys: [anchor.authorKey],
+          english: false,
+          used: false,
+          excludedBookIds: [...excluded],
+          limit: POOL,
+        }),
+      [],
+    );
+    const ids = rankSimilar(candidates, anchor, { excluded, readerId: userId, now, limit: SIMILAR_MAX });
+    const cards = await this.block('similar cards', (tx) => bookCardsOf(tx, ids), new Map());
+    const books = ids.flatMap((id) => cards.get(id) ?? []);
+    return books.length > 0 ? { because: { slug: latest.slug, title: latest.title }, books } : null;
+  }
+
+  /** The bento's tiles and the greeting's place: each block on its own, left out when it fails. */
+  private async tiles(userId: string, keptCount: number, ownCopies: OwnCopy[], now: Date) {
+    const [onItsWay, found, shelf, place] = await Promise.all([
+      this.block('on its way', (tx) => orderOnItsWay(tx, userId), null),
+      this.foundRequest(userId),
+      keptCount > 0 ? this.shelfTile(userId) : Promise.resolve(null),
+      this.place(userId),
+    ]);
+    const ownShops = [...new Set(ownCopies.flatMap((copy) => (copy.storeId ? [copy.storeId] : [])))];
+    const city: HomeCityTileDto | null = place
+      ? await this.block(
+          'city shops',
+          async (tx) => {
+            const shops = await cityShops(tx, place.city, now, ownShops);
+            return shops.count > 0 ? { city: place.city, shops: shops.count, openShopName: shops.openNow?.name ?? null, openShopSlug: shops.openNow?.slug ?? null } : null;
+          },
+          null,
+        )
+      : null;
+    return { onItsWay, foundRequest: found, shelf, place, city };
+  }
+
+  private async foundRequest(userId: string): Promise<HomeFoundRequestTileDto | null> {
+    return this.block(
+      'found request',
+      async (tx) => {
+        const found = await latestFoundRequest(tx, userId);
+        if (!found) return null;
+        const [book] = found.bookId ? await bookFactsOf(tx, [found.bookId]) : [];
+        return { title: found.title, shops: found.shops, priceXaf: found.priceXaf, bookSlug: book?.slug ?? null };
+      },
+      null,
+    );
+  }
+
+  /** « Mon étagère »: the latest drop not seen yet, else the count alone. */
+  private async shelfTile(userId: string): Promise<HomeShelfTileDto | null> {
+    return this.block(
+      'shelf tile',
+      async () => {
+        const summary = await this.shelf.summary(userId);
+        if (summary.count === 0) return null;
+        const [latest] = summary.drops;
+        return { count: summary.count, drops: summary.drops.length, dropTitle: latest?.title ?? null, dropPriceXaf: latest?.priceXaf ?? null };
+      },
+      null,
+    );
+  }
+
+  /** Owner decision 6: the last delivery address, else the last request's city, else none. */
+  private async place(userId: string): Promise<HomePlaceDto | null> {
+    return this.block(
+      'place',
+      async (tx) => {
+        const address = await lastDeliveryPlace(tx, userId);
+        if (address) return { city: address.city, district: address.district };
+        const city = await lastRequestCity(tx, userId);
+        return city ? { city, district: null } : null;
+      },
+      null,
+    );
+  }
+
+  /** « Vos libraires »: the approved shops of the reader's latest copies, with this week's arrivals. */
+  private async yourShops(ownCopies: OwnCopy[], now: Date): Promise<HomeShopDto[]> {
+    const order = [...new Set(ownCopies.flatMap((copy) => (copy.storeId ? [copy.storeId] : [])))].slice(0, SHOPS_MAX);
+    if (order.length === 0) return [];
+    const since = new Date(now.getTime() - 7 * DAY_MS);
+    const shops = await this.block('your shops', (tx) => shopArrivals(tx, order, since), []);
+    return shops
+      .sort((a, b) => order.indexOf(a.storeId) - order.indexOf(b.storeId))
+      .map((shop) => ({ slug: shop.slug, name: shop.name, arrivals: shop.arrivals }));
+  }
+
+  /**
+   * Runs one block in its own read transaction, bounded by the statement limit. A failure (the
+   * limit, or any error) is logged without the reader's data and answers `fallback`: the block is
+   * left out, the page still renders (the public home's pattern, spec edge case).
+   */
+  private async block<T>(name: string, read: (tx: Tx) => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(this.statementTimeoutMs)}, true)`;
+        return read(tx);
+      });
+    } catch (error) {
+      this.logger.warn(`Connected home: block « ${name} » left out (${error instanceof Error ? error.name : 'error'}: ${error instanceof Error ? error.message.slice(0, 200) : ''})`);
+      return fallback;
+    }
+  }
+}
+
+/** The first word of the account's name (« Aïcha » of « Aïcha Mbarga »). */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? '';
+}
+
+/**
+ * The reader's signals: the tastes chosen, the rayons of every copy kept or bought and of the books
+ * opened, and the authors of the latest of them (at most 10), each once.
+ */
+export function readerSignals(tastes: readonly Taste[], ownCopies: readonly HomeBookFact[], viewed: readonly HomeBookFact[]): Signals {
+  const books = [...ownCopies, ...viewed];
+  const rayons = [...new Set(books.flatMap((book) => (book.rayon ? [book.rayon] : [])))];
+  const authorKeys = [...new Set(books.map((book) => book.authorKey).filter((key) => key !== ''))].slice(0, AUTHOR_SIGNALS);
+  return { tastes: TASTES.filter((taste) => tastes.includes(taste)), rayons, authorKeys };
+}

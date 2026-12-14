@@ -435,6 +435,30 @@ module.exports = {
       from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/(src/(meta-webhook/|app\\.module)|test/meta-webhook/)' },
       to: { path: '^apps/api/src/meta-webhook/', pathNot: '^apps/api/src/meta-webhook/public/' },
     },
+    {
+      name: 'home-boundaries',
+      comment: 'Epic 11 (story 11-07) : l\'accueil connecté n\'utilise que identity/public, catalog/public, shelf/public, requests/public, orders/public, shops/public, prisma, common et, du client Prisma généré, client et enums.',
+      severity: 'error',
+      from: { path: '^apps/api/src/home/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(home/|identity/public/|catalog/public/|shelf/public/|requests/public/|orders/public/|shops/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'home-no-importers',
+      comment: 'Epic 11 (story 11-07) : aucun module de l\'API n\'importe home, pas même home/public ; seul app.module le monte.',
+      severity: 'error',
+      from: { path: '^apps/api/src/', pathNot: '^apps/api/src/(home/|app\\.module)' },
+      to: { path: '^apps/api/src/home/' },
+    },
+    {
+      name: 'home-public-only',
+      comment: 'Epic 11 (story 11-07) : les tests n\'utilisent que home/public.',
+      severity: 'error',
+      from: { path: '^apps/api/test/' },
+      to: { path: '^apps/api/src/home/', pathNot: '^apps/api/src/home/public/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {
