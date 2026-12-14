@@ -319,7 +319,9 @@ export type CopyWithStock = Omit<CopyDetails, 'storeSlug' | 'storeName' | 'distr
  * out altogether: it was never public. A copy its seller withdrew (story 04-06), or the owner removed
  * (story 10-04), stays, with `withdrawn` (« Plus disponible »), never in stock. A removed copy
  * keeps its row but not its picture (review 10-04 round 1): the owner may have removed it for
- * that very photo, so it is served nowhere.
+ * that very photo, so no shelf or book page shows it. `copyFacts` still reads it, and an order
+ * copies it into its snapshot (`photoUrl`): an order paid before the removal keeps the photo in the
+ * reader's history and the seller's parcel, since the order is not touched (spec, edge cases).
  */
 export function copiesWithStock(copies: CteName): Prisma.Sql {
   return Prisma.sql`

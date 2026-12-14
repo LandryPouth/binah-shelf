@@ -164,7 +164,8 @@ export function ListingStudio({
         // Most likely the seller's own save, whose answer was lost: shown, without the sentence.
         onRefresh: (current, unsent) => showCurrent(current, unsent),
         onStop: (reason) => {
-          if (reason === "signedOut") router.refresh();
+          // signedOut: the page asks for the session again; removed: the page shows « Retiré par Binah Shelf » (story 10-04).
+          if (reason === "signedOut" || reason === "removed") router.refresh();
           else if (reason === "refused") refused();
           else setFormError(t("errors.gone"));
         },

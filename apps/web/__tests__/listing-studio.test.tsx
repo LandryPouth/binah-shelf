@@ -538,6 +538,20 @@ describe("the one studio (story 15-06)", () => {
     expect(saves()).toHaveLength(1);
   });
 
+  it("story 10-04 review round 3 P2: the copy removed while the studio is open, the save refused 409 LISTING_REMOVED stops the saves and refreshes the page to « Retiré par Binah Shelf », never « Échec »", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ listingId: "l1", listingStatus: "PUBLISHED", book: { title: "Ville cruelle", author: "Mongo Beti" } }));
+    answer = (_url, method) => (method === "PATCH" ? Response.json({ error: { code: "LISTING_REMOVED" } }, { status: 409 }) : null);
+    await user.type(screen.getByLabelText("Auteur"), "E");
+    await waitFor(() => expect(refresh).toHaveBeenCalled(), { timeout: 5000 });
+    expect(screen.queryByText("Échec de l'enregistrement")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    // Typing again sends nothing: every save would be refused.
+    await user.type(screen.getByLabelText("Auteur"), "za");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(saves()).toHaveLength(1);
+  });
+
   it("on /en, the studio and its indicator speak English", () => {
     server = draftOf();
     api();

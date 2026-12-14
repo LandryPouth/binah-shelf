@@ -325,12 +325,9 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     // A new checkout or a cart never takes a removed copy (review round 2, P3-3).
     const again = await app.get(StockHolds).reserve({ holderRef: `checkout-${randomUUID()}`, idempotencyKey: randomUUID(), lines: [{ listingId: c.id, quantity: 1 }] });
     expect(again).toEqual({ ok: false, unavailable: [c.id] });
-    await http().put(`/v1/cart/items/${c.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect((res) => {
-      if (res.status === 200) {
-        const line = (res.body.items as Array<{ copy: { listingId: string }; state: string; available: number }>).find((item) => item.copy.listingId === c.id);
-        expect(line).toMatchObject({ state: 'WITHDRAWN', available: 0 });
-      } else expect([404, 409]).toContain(res.status);
-    });
+    // cart.service put: a removed copy is not public, so `COPY_UNAVAILABLE` (409), nothing added (review round 3 P3).
+    const put = await http().put(`/v1/cart/items/${c.id}`).set('Cookie', reader.cookie).send({ quantity: 1 }).expect(409);
+    expect(put.body.error.code).toBe('COPY_UNAVAILABLE');
     await http().delete('/v1/cart').set('Cookie', reader.cookie);
   });
 

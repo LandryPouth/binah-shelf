@@ -41,4 +41,4 @@ Built on `c06eca34` (develop with 10-02 and 10-03).
 
 ### Rollback Notes
 
-`psql -1 -f apps/api/prisma/rollbacks/20261214150000_listing_removed.down.sql` after reverting the merge: removed copies become `WITHDRAWN` (their sellers could then republish them — say so first), the enum is rebuilt without `REMOVED`, the migration row is deleted; journal lines stay. Proved on a scratch database by `test/migrations/listing-removed.e2e-spec.ts`.
+`psql -1 -f apps/api/prisma/rollbacks/20261214150000_listing_removed.down.sql` after reverting the merge: a removed copy that was ever published becomes `WITHDRAWN` (its seller could then republish it — say so first), one never published becomes `DRAFT` again (`CASE WHEN "publishedAt" IS NULL`), the enum is rebuilt without `REMOVED`, the migration row is deleted; journal lines stay. Proved on a scratch database by `test/migrations/listing-removed.e2e-spec.ts`.

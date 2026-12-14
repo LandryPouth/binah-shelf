@@ -40,7 +40,7 @@ Validation focus:
 - **`REMOVED` is a status, not a flag**: every reader of `ListingStatus` already branches on it, and the seller's « Mes livres » vocabulary gains one word.
 - **Stock is never touched by moderation**: holds and orders in flight finish as they are. A removed copy simply stops being offered.
 - **Intended OpenAPI change (implementation, 14/12)**: `ListingStatus` gains `REMOVED` in every seller listing answer; the web app is updated in the same change (« Mes livres » reads `state`, which gains `REMOVED`).
-- **Rollback rebuilds the enum (implementation, 14/12)**: PostgreSQL cannot drop a value; the rollback turns REMOVED copies into WITHDRAWN, rebuilds the type and the one CHECK naming it (`Listing_published_dated`); the stock summary's plpgsql functions find the new type at their next call (proved by `test/migrations/listing-removed.e2e-spec.ts`).
+- **Rollback rebuilds the enum (implementation, 14/12)**: PostgreSQL cannot drop a value; the rollback turns REMOVED copies into WITHDRAWN (DRAFT when never published, review round 2), rebuilds the type and the one CHECK naming it (`Listing_published_dated`); the stock summary's plpgsql functions find the new type at their next call (proved by `test/migrations/listing-removed.e2e-spec.ts`).
 
 - **A `ListingModerationService` in `listings`, not bare tx functions (implementation, 14/12)**: it owns the lock, the idempotence and the audit line like 10-03's `ShopSuspensionService`; `moderation` reaches it through `listings/public` (`.dependency-cruiser.cjs` now allows it). The admin list reads `Book` and `Store` through SQL joins inside `listings` rather than through `catalog/public`, which has no listing-level read: one query, keyset on `createdAt, id`, 20 a page; no `status` means « En ligne ».
 - **The removal reason is read from the journal (implementation, 14/12)**: no new column; the last `LISTING_REMOVED` line per copy gives the reason, the date and the status to restore (fallback `WITHDRAWN` if the line was lost).
@@ -86,7 +86,7 @@ pnpm run test
 
 ## Rollback
 
-Revert the merge, then the rollback file in one transaction (`psql -1`): every `REMOVED` copy goes back to `WITHDRAWN` (say so before running it), the enum value is removed, and the migration's `_prisma_migrations` row is deleted. The journal lines stay.
+Revert the merge, then the rollback file in one transaction (`psql -1`): every `REMOVED` copy goes back to `WITHDRAWN`, or to `DRAFT` when it was never published (`CASE WHEN "publishedAt" IS NULL`; say so before running it), the enum value is removed, and the migration's `_prisma_migrations` row is deleted. The journal lines stay.
 
 ## Review findings
 
@@ -110,7 +110,7 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): every `
 - [x] P3 my-listings.service.ts:318-329 — PATCH with `book` on a removed copy runs `references` before the REMOVED check (may answer REFERENCE_DECIDED) — fix: add a `book` change to the refusals list, or check REMOVED on the unlocked `seen` read
 
 ### Round 3 — PASS (security/bypass) — 0 P1
-- [ ] P2 apps/web/lib/listing-drafts.ts:236-246, listing-studio.tsx:150-170, studio/[draftId]/page.tsx:31-38 — studio opened directly on a removed copy's draft stays editable; autosave shows « Échec » without reason, leave guard blocks, reload reopens the form (spec 13/12: show « Retiré par Binah Shelf » + reason) — fix: GET /drafts/:id (or the studio page via getMyListing) leads to RemovedState when draft.listingId is REMOVED; saveDraft maps 409 LISTING_REMOVED to a stop reason "removed" that refreshes to RemovedState; web tests for the studio page and the autosave
-- [ ] P3 plan.md ## Rollback + tasks.md ### Rollback Notes — say every REMOVED copy goes back to WITHDRAWN, down.sql now returns never-published copies to DRAFT — fix: align both texts with the down.sql CASE
-- [ ] P3 apps/api/test/listing-removal.e2e-spec.ts (« active hold survives removal », last part) — PUT /v1/cart/items/:id accepts 200|404|409 — fix: assert the single code cart.service.ts:148 copyUnavailable gives
-- [ ] P3 apps/api/src/catalog/in-stock-copies.ts:321-322 — comment says a removed copy's photo is served nowhere; copyFacts (l.446) and order snapshots keep it for paid orders — fix: nuance the comment
+- [x] P2 apps/web/lib/listing-drafts.ts:236-246, listing-studio.tsx:150-170, studio/[draftId]/page.tsx:31-38 — studio opened directly on a removed copy's draft stays editable; autosave shows « Échec » without reason, leave guard blocks, reload reopens the form (spec 13/12: show « Retiré par Binah Shelf » + reason) — fix: GET /drafts/:id (or the studio page via getMyListing) leads to RemovedState when draft.listingId is REMOVED; saveDraft maps 409 LISTING_REMOVED to a stop reason "removed" that refreshes to RemovedState; web tests for the studio page and the autosave
+- [x] P3 plan.md ## Rollback + tasks.md ### Rollback Notes — say every REMOVED copy goes back to WITHDRAWN, down.sql now returns never-published copies to DRAFT — fix: align both texts with the down.sql CASE
+- [x] P3 apps/api/test/listing-removal.e2e-spec.ts (« active hold survives removal », last part) — PUT /v1/cart/items/:id accepts 200|404|409 — fix: assert the single code cart.service.ts:148 copyUnavailable gives
+- [x] P3 apps/api/src/catalog/in-stock-copies.ts:321-322 — comment says a removed copy's photo is served nowhere; copyFacts (l.446) and order snapshots keep it for paid orders — fix: nuance the comment
