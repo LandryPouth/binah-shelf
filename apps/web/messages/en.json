@@ -1772,6 +1772,22 @@
       "title": "Your bookshop is not approved yet.",
       "description": "You can put your books on sale as soon as Binah Shelf has approved it.",
       "action": "See my application"
+    },
+    "otherTitle": {
+      "label": "This book also exists in {language} as…",
+      "labelAny": "This book also exists as…",
+      "optional": "optional",
+      "languageLabel": "Language of this title",
+      "hint": "The title it was published under in that language: readers will find it by that title too.",
+      "suggestions": "Suggestions",
+      "errors": {
+        "long": "The title is 200 characters at most.",
+        "invalid": "This title is not accepted.",
+        "sameAsTitle": "This is already the book’s title.",
+        "sameLanguage": "This title must be in another language than the book.",
+        "languageMissing": "Choose the language of this title."
+      },
+      "afterWithdrawal": "Withdrawing the book removed its other title: type it again, it will show once the book is back online."
     }
   },
   "sellerSettings": {
@@ -2389,6 +2405,9 @@
   "errors": {
     "generic": "Something went wrong. Try again later. Reference: {requestId}",
     "genericNoReference": "Something went wrong. Try again later.",
+    "ALIAS_NOT_FOUND": "This title no longer exists.",
+    "ALIAS_SAME_AS_TITLE": "This is already the book’s title.",
+    "ALIAS_SAME_LANGUAGE": "This title must be in another language than the book.",
     "ALREADY_ANSWERED": "Your shop has already answered this request.",
     "ALREADY_PUBLISHED": "This book is already online.",
     "APPLICATION_EXISTS": "You have already asked for a shop: an account has only one.",
@@ -2584,6 +2603,21 @@
       "signedOut": "Your session has expired. Sign in again.",
       "failed": "The change did not go through. Try again."
     }
+  },
+  "titleAlias": {
+    "languages": {
+      "fr": "French",
+      "en": "English"
+    },
+    "publishedAs": "Published in {language} as <i>{title}</i>",
+    "matchedShort": "<i>{title}</i> ({language})",
+    "listLabel": "Other titles of the book",
+    "remove": "Remove this title",
+    "removeTitle": "Remove “{title}”?",
+    "removeDescription": "This title will no longer be searched or shown, and nobody can create it again.",
+    "cancel": "Cancel",
+    "removed": "Title removed.",
+    "failed": "The title could not be removed. Try again."
   },
   "requests": {
     "metaTitle": "Wanted: ask for a book",

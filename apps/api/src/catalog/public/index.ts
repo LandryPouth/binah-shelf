@@ -23,4 +23,7 @@ export { hasStock } from '../in-stock-copies.js';
 export { CatalogCopiesService, type CopyFact, editionLabel } from '../catalog-copies.service.js';
 export { ListingCopyDto } from '../catalog-copies.dto.js';
 export { CopyStoreDto, StoreSummaryDto } from '../store-summary.dto.js';
+export { OtherTitleDto } from '../title-aliases/title-alias.dto.js';
+export { claimedTitles, releaseClaims, removeAlias as removeTitleAlias, setCopyOtherTitle, titleSuggestions } from '../title-aliases/title-aliases.js';
+export { TitleSuggestionsDto, TitleSuggestionsQueryDto } from '../title-aliases/title-alias.dto.js';
 export { isbn13Of } from '../isbn.js';

@@ -7,6 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { bookHref } from "@/lib/search";
 import { useFormat } from "@/lib/format";
+import { PublishedAs } from "./title-alias";
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
 const LAYOUT = {
@@ -72,6 +73,8 @@ export function BookCard({ book, layout = "responsive" }: { book: Book; layout?:
       </div>
       <div className="min-w-0">
         <p className={`truncate font-serif leading-tight text-ink ${l.title}`}>{book.title}</p>
+        {/* Found by another title (story 15-03): the book keeps its own, the line says which one matched. */}
+        {book.matchedAlias ? <PublishedAs alias={book.matchedAlias} className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-2" /> : null}
         <p className="mt-0.5 truncate text-sm text-muted">{book.author}</p>
         <p data-slot="book-offers" className={`mt-1.5 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 ${l.tileFlex}`}>
           {/* Spaces between the parts, so the words read « 3 boutiques · dès 2 500 F », not run together. */}

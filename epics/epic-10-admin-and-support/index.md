@@ -102,6 +102,7 @@ approved by: Landry Pouth, 11/12/2026 (Claude Code, questions epic 10)
 4. [story-10-04-withdraw-a-listing](story-10-04-withdraw-a-listing/spec.md) — « Catalogue »: find a shop's copy, withdraw it with a reason or restore it; the seller sees « Retirée par Binah Shelf » with the reason and cannot republish it *(STRICT)*
 5. [story-10-05-report-a-listing](story-10-05-report-a-listing/spec.md) — « Signaler » on a book page's offer: a signed-in reader reports a copy with a reason; reports reach « À traiter » as « Signalement » rows that end in « Retirer » or « Ignorer » *(STRICT)*
 6. [story-10-06-commission-rate](story-10-06-commission-rate/spec.md) — « Réglages » on the guichet: the commission rate, changed with a reason, applied to orders paid afterwards, its history shown *(STRICT)*
+7. [story-10-07-admin-second-factor](story-10-07-admin-second-factor/spec.md) — `/admin` is a 404 for everyone but a confirmed ADMIN; the guichet asks a TOTP code (authenticator app), 12 h per session, recovery codes and a reset script *(STRICT, added by the owner 14/12)*
 
 ## Context Strategy
 
@@ -195,3 +196,8 @@ Re-read against what landed since 11/12 (epics 07, 12 and 14, story 07-08) and t
 ready — owner decisions 1–8 confirmed and Boundaries approved on 11/12/2026; revised 13/12/2026 (see Revision). 10-06 parked: moves to epic 08 (assumption of 13/12, owner away).
 
 Order: the owner wants epic 11 to run before epic 10. Story 10-01 starts once epic 11 is under way or done; s1–s4 do not wait for epic 07, 10-05 waits for 07-02 and 07-03, 10-06 waits for 07-06.
+
+## Decisions (14/12/2026, owner)
+
+- `/admin` must not show the guichet to anyone else: the site's 404 for visitors, readers and sellers (pages and admin-only API, signed out included). The admin signs in in the same modal as everyone, then a second factor opens the guichet.
+- MVP second factor: an authenticator app (TOTP), valid 12 h on the session, 10 recovery codes, a reset script on the server (story 10-07, from develop). Later, in the Trello « 💡 Idées » list: fingerprint (passkeys), another admin approving a blocked admin's sign-in, trusted devices.

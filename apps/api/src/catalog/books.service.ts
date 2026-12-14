@@ -11,6 +11,7 @@ import { type BookOffer, type OfferPhoto, bookOffers, offerHandovers, offerPhoto
 import type { BookCardDto } from './search.dto.js';
 import { allowedPhotoUrl, stoppedByTimeout, toCard } from './search.service.js';
 import { BOOK_SUMMARY, ContentTranslation, LISTING_DESCRIPTION, NO_AUTHOR, type LocalizedDto, type ReaderLocale, shopAuthor } from '../translation/public/index.js';
+import { bookTitles } from './title-aliases/title-aliases.js';
 
 /** A shop the seam did not answer for (approved a moment ago): pickup only, as a shop with no zone. */
 const NO_HANDOVER = { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null };
@@ -105,11 +106,13 @@ export class BooksService {
     // How each shop hands its copies over (story 07-03): its cheapest delivery fee, pickup, a pause.
     // Each description in the reader's language (story 12-04): never throws, the original on any failure.
     // The book's summary too (story 12-06): one text shared by every shop selling it, one memory entry per language.
-    const [photos, handovers, descriptions, summary] = await Promise.all([
+    const [photos, handovers, descriptions, summary, titles] = await Promise.all([
       this.photos(offers),
       offerHandovers(this.prisma, offers.map((o) => o.storeId), new Date()),
       this.descriptions(offers, locale),
       work.summary ? this.translation.localize([{ field: BOOK_SUMMARY, text: work.summary, sourceLang: summaryLang, author: NO_AUTHOR }], locale).then(([field]) => field ?? null) : null,
+      // Its titles in other languages (story 15-03).
+      bookTitles(this.prisma, bookId),
     ]);
     const { shown, labelled } = editionOfThePage(offers, editions.map((e) => e.id));
     const header = await this.picture(offers, editions, photos);
@@ -134,6 +137,7 @@ export class BooksService {
       })),
       ...offerSummary(offers),
       sameRayon,
+      otherTitles: titles.map(({ id, title, language, linkedSlug, fullWeight }) => ({ id, title, language, linkedSlug, fullWeight })),
     };
   }
 
