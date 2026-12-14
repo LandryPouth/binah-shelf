@@ -107,3 +107,13 @@ Run the `.down.sql` files right after the revert is deployed, newest first, in a
 - [x] P3 components/admin/shops/all-shops.tsx:49-72 — stale responses not ignored (fast typing / filter change, readMore of old filter) — fix: request counter or AbortController
 - [x] P3 Rollback Notes — Prisma client without SUSPENDED crashes unfiltered reads until .down.sql; phone index window — fix: say SQL runs right after the revert, in a maintenance window
 - [~] P3 email banner hides main content at 390 px (pre-existing) — fix: record in the run note « Au retour » / separate PR, not in this story — not this story's diff: goes to « Au retour » of the run note
+
+### Round 2 — PASS (tests / spec) — 0 P1 — second consecutive PASS (STRICT met)
+
+- [ ] P2 apps/api/src/orders/seller-parcel.service.ts:69 — parcel() still reads via ownApprovedShop: a suspended owner opening /seller/orders/<ref> gets 403 and the onboarding state — fix: parcel() via ownApprovedOrSuspendedShop, lock() (pick, ready) stays on ownApprovedShop; [ref] page shows SuspendedNotice and ParcelView read-only; e2e GET 200, PUT pick / POST ready 403
+- [ ] P2 apps/api/test/shop-suspension.e2e-spec.ts:232-233 — "owner writes refused" shop has no orders — fix: a PAID and an ACCEPTED order, suspend, listed (toAccept 1, toPrepare 1), accept / pick / ready each 403 SHOP_NOT_APPROVED, status and pickedAt unchanged
+- [x] P2 spec edge case on caches narrowed to a bound — fix: line in the run note's « Au retour » (done by the orchestrator)
+- [ ] P3 sitemap — assert a suspended shop leaves the sitemap (visible() or sitemap e2e)
+- [ ] P3 second suspension's reason — suspend, reinstate, suspend with a new reason → GET /v1/seller/store/suspension returns the new one
+- [ ] P3 plan promised unit tests for transitions — add them or drop the promise
+- [ ] P3 other seller writes — add POST /v1/seller/listings to "owner writes refused"
