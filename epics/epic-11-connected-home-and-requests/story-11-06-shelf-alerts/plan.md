@@ -64,3 +64,24 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then run `apps/api/prisma/rollbacks/20261214130000_shelf_alerts.down.sql` in one transaction. It deletes the `SHELF_PRICE_DROP` and `SHELF_BACK_IN_STOCK` outbox rows, drops the added columns and index, and deletes the migration's `_prisma_migrations` row; the two enum labels stay (Postgres cannot drop them, harmless). The shelf itself is unchanged. Proven by `apps/api/test/migrations/shelf-alerts.e2e-spec.ts`.
+
+## Review findings
+
+### Round 1 — FAIL (STANDARD, angle général) — 1 P1
+
+- [ ] P1 apps/api/prisma/migrations/20261214130000_shelf_alerts/migration.sql:25-27 — `seenPriceXaf`/`seenInStock` NOT NULL sans défaut : l'ancien code (`shelf.service.ts:67` create sans ces colonnes) casse dès que la migration est passée (base de test partagée binah2_test cassée pour les autres branches ; en prod, fenêtre de déploiement ; revert sans rollback) — fix: migration compatible avec l'ancien code (colonnes nullables = référence inconnue posée en silence par le balayage, ou défauts sûrs), e2e « ligne sans référence → aucune alerte, référence posée » ; le rollback de binah2_test est fait par l'orchestrateur (14/12). Ne PAS renommer la migration (horodatage partagé avec 16-03 sans conséquence : tri sur le nom complet) ; les bases privées qui ont l'ancienne version (binah29_test) se rejouent via le rollback puis migrate avec DATABASE_URL explicite.
+- [ ] P2 tasks.md Result « Open risk » — action en prose — fix: retirer (le run l'a traitée), ou ligne `## Human to-do` si un reste humain existe.
+- [ ] P2 apps/api/src/shelf/shelf-alerts.sweep.ts:129-134 — la limite d'une baisse par semaine se lit sur les exemplaires encore gardés : retrait de l'exemplaire notifié (ou suppression par le libraire) → deuxième message 2 jours après — fix: lire le dernier SHELF_PRICE_DROP du lecteur via `notifications/public` (ex. `lastQueuedAt(userId, kind)`) ou état par lecteur qui survit au retrait ; e2e « retrait puis nouvelle baisse dans la semaine ».
+- [ ] P2 apps/api/src/shelf/shelf-alerts.sweep.ts:70-76 — `distinct` + `take` Prisma 7 relit toute la table à chaque page (OFFSET sans LIMIT) : coût quadratique toutes les 15 min — fix: `$queryRaw` `SELECT DISTINCT "userId" … WHERE "userId" > $after ORDER BY 1 LIMIT 200`.
+- [ ] P2 apps/api/test/shelf-alerts.e2e-spec.ts:220-224 — la partie « même sans le verrou » du critère 7 ne met rien en concurrence (le run a déjà tout déplacé) — fix: nouvelle baisse + rupture/retour, `Promise.all([sweep(), sweep()])` avant le run sous verrou, exactement une ligne de chaque type.
+- [ ] P2 (même cause que P1) — passage en prod sans interruption — fix: couvert par la migration compatible ; sinon note de déploiement en `## Human to-do`.
+- [ ] P3 critère 1 — le texte du premier message n'est pas vérifié (seul le second) — fix: asserter le texte (titre, « 7 500 F ») au premier envoi.
+- [ ] P3 apps/api/src/shelf/shelf-alerts.rules.ts:41-43 — retour en stock moins cher = deux messages pour le même exemplaire — fix: quand `stock === 'back'`, ne pas compter la baisse, déplacer seulement la référence (le message de retour donne le prix).
+- [ ] P3 — un message SKIPPED (KIND_OFF/NO_CONSENT) date `priceDropNotifiedAt` : rallumer l'alerte peut faire attendre 6 jours — fix: le noter en hypothèse dans Decisions (ou ne dater que les messages mis en file).
+- [ ] P3 apps/api/src/shelf/shelf-alerts.sweep.ts:139 — `droppedFromXaf` = référence précédente, pas le prix d'origine jamais barré — fix: garder le plus haut prix non vu depuis le dernier `priceDropSeenAt`, ou le noter en Decisions.
+- [ ] P3 `seeDrops` — marque vues toutes les lignes, y compris une baisse non affichée (épuisé) et une baisse arrivée entre GET et POST — fix: ne marquer que les ids affichés (envoyés par le client et vérifiés côté serveur), ou seulement celles antérieures au GET.
+- [ ] P3 rendu à l'envoi — `priceDropMessage` peut citer un exemplaire épuisé ; `backInStockMessage` ne vérifie pas que le lecteur garde encore l'exemplaire — fix: filtrer en stock / encore gardé au rendu.
+- [ ] P3 spec.md — « A price going up only moves seenPriceXaf up » contredit le critère 2 — fix: aligner la spec sur le critère.
+- [ ] P3 apps/web/__tests__/shelf.test.tsx:344 — assertion 06-06 inversée (légitime) — fix: ligne `## Test Exemption` avec la raison.
+- [ ] P3 apps/api/src/shelf/shelf-alerts.sweep.ts:83-86 — une erreur sur un lecteur arrête tout le balayage — fix: try par lecteur, journaliser, continuer ; test.
+- [ ] Reste dû : vérif navigateur du critère 6 (390/1440, fr/en) — faite par l'agent navigateur dédié après les corrections.
