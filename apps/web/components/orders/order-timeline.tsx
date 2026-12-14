@@ -42,6 +42,7 @@ export function OrderTimeline({ timeline, mode, layout = "list", className }: { 
           <li key={step.key} data-state={step.state} aria-current={step.state === "current" ? "step" : undefined} className="min-w-0">
             <span className={cn("block h-1 rounded-full", step.state === "done" ? "bg-ink" : step.state === "current" ? "bg-accent" : "bg-line")} />
             <span className={cn("mt-2 block text-[13px] leading-tight font-semibold text-pretty", step.state === "upcoming" ? "text-muted" : "text-ink")}>{label(step)}</span>
+            <span className="sr-only">{t(`states.${step.state}`)}</span>
             {step.at ? <span className="mt-0.5 block font-mono text-[12px] text-muted">{when(step.at)}</span> : null}
           </li>
         ))}
@@ -67,6 +68,7 @@ export function OrderTimeline({ timeline, mode, layout = "list", className }: { 
                 )}
               />
               <span className={cn("block text-[15px]", step.state === "upcoming" ? "text-muted" : "font-semibold text-ink")}>{label(step)}</span>
+              <span className="sr-only">{t(`states.${step.state}`)}</span>
               {step.at ? <span className="block font-mono text-[12.5px] text-muted">{when(step.at)}</span> : null}
             </li>
           );

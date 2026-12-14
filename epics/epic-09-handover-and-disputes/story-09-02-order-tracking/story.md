@@ -30,6 +30,7 @@ Status history: the dates come from columns the order already has or gains here 
 - **The shop's parcel page** keeps 07-07's four-column bar (board Vendeur-commande), now drawn by the same `OrderTimeline` (`layout="bar"`) from the API's timeline: the same words as the reader's (« Prête au retrait », « Remise ») in place of « À préparer » / « Remise · code », and `current` is where the order stands (07-07's « maintenant » marked the shop's next task). `parcelSteps` and the `sellerParcel.steps|stepState|progress` and `orders.history` messages are removed.
 - **Messages.** `OrderTracking` (`orders/order-tracking.ts`) queues `ORDER_ACCEPTED` / `ORDER_READY` / `ORDER_HANDED_OVER` for the order's buyer in the transaction that moves the order, only on a real transition (a repeated « Accepter », « Colis prêt » or right code queues nothing), and `deliver()`s it after the commit without awaiting it: the outbox records SKIPPED (`KIND_OFF`, consent, opt-out…) or FAILED · PROVIDER_ERROR, the order never waits for WhatsApp. All three follow `ORDER_TRACKING`. Parameters: the shop's name as the order froze it, the ref, for `ORDER_READY` the mode's ready words in the reader's language, and the order page's link (`webLink`, `/fr|en/orders/<ref>`); never the code nor an address. The template texts (« Votre code est dans l'application ») are in `meta-constants.ts` for the Meta submission (Human to-do).
 - **Migration** `20261214220000_order_tracking_notifications`: three `NotificationKind` values, `ADD VALUE IF NOT EXISTS` (idempotent); rollback `prisma/rollbacks/20261214220000_order_tracking_notifications.down.sql` deletes the order tracking outbox rows and the migration row (enum labels stay, as 11-06's).
+- **Review round 1 fixes.** Template texts written with numbered placeholders in the parameter order the API sends (link included as the last body parameter); `order_handed_over` no longer promises a dispute flow before 09-04. Each step carries a visually hidden state word (« étape faite / en cours / à venir »), so a done step without a time is not heard as upcoming. `.env.example` lists the seven message templates.
 - **Boundaries:** `orders` may now import `notifications/public` (dependency-cruiser `orders-boundaries`); `test/order-tracking.e2e-spec.ts` may import `common/phone-messages` to swap in a failing sender (as the 11-0x notification e2e do).
 - **Assumption (owner absent) — « Écrire à la boutique » after `HANDED_OVER`:** it stays closed (`contactOpen` unchanged: `ACCEPTED`, `READY_FOR_HANDOVER`). The owner's 12/12 decision opens the two numbers from the acceptance to serve the handover; once the books are handed over, a problem goes through 09-04's dispute (48 h window), in the app and traced, not a private chat. Recommended answer; a different one is a one-line change in `contact.ts`.
 - 11-07's « En route » tile is not on develop yet: when it lands it reads `orderTimeline.steps.*` (the same step names).
@@ -53,7 +54,8 @@ pnpm run test
 
 ## Human to-do
 
-- [ ] (before: deploy) Meta templates `order_accepted`, `order_ready`, `order_handed_over` in French and English, approved by Meta (with epic 11's templates).
+- [ ] (before: deploy) Meta templates `order_accepted`, `order_ready`, `order_handed_over` in French and English, approved by Meta (with epic 11's templates), using the texts with numbered placeholders in `apps/api/src/common/phone-messages/meta-constants.ts` (parameters: shop, ref, [ready words,] link).
+- [ ] (before: deploy) On Render, set `WHATSAPP_TEMPLATE_ORDER_ACCEPTED`, `WHATSAPP_TEMPLATE_ORDER_READY` and `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` in the same change as epic 11's four `WHATSAPP_TEMPLATE_*`: all seven or none, otherwise the API refuses to start (« WhatsApp messages are half configured »). List in `apps/api/.env.example`.
 
 ## Result
 
@@ -68,8 +70,8 @@ Risks for the reviewer: the order page's history list is replaced by the timelin
 ## Review findings
 
 ### Round 1 — PASS (security/spec) — 0 P1
-- [ ] P2 apps/api/src/common/phone-messages/meta-constants.ts:29-34 — proposed template texts have fewer placeholders than the parameters sent (shop, ref, link, + ready words) — fix: numbered placeholders {{1}}…{{3}}/{{4}} including the link (as 11-06), or link as URL button; settle before submitting to Meta
-- [ ] P2 story.md Human to-do — the 3 new env vars (WHATSAPP_TEMPLATE_ORDER_ACCEPTED/_READY/_HANDED_OVER) are not named; half-configured templates stop the API at boot (phone-messages.module.ts:56-64) — fix: name them in the to-do, set together with epic 11's; add commented entries (all 7) to apps/api/.env.example
-- [ ] P3 apps/web/__tests__/order-timeline-fixture.ts — fixture re-implements orderTimeline — fix: comment pointing to order-timeline.spec.ts as the rule's source of truth
-- [ ] P3 apps/web/components/orders/order-timeline.tsx — done-without-time vs upcoming differ only by colour/weight for screen readers — fix: visually hidden state word (i18n fr/en) + test
-- [ ] P3 meta-constants.ts order_handed_over text — « Dites-le dans l'application » points to disputes (09-04) not landed — fix: reword without promising the dispute flow
+- [x] P2 apps/api/src/common/phone-messages/meta-constants.ts:29-34 — proposed template texts have fewer placeholders than the parameters sent (shop, ref, link, + ready words) — fix: numbered placeholders {{1}}…{{3}}/{{4}} including the link (as 11-06), or link as URL button; settle before submitting to Meta
+- [x] P2 story.md Human to-do — the 3 new env vars (WHATSAPP_TEMPLATE_ORDER_ACCEPTED/_READY/_HANDED_OVER) are not named; half-configured templates stop the API at boot (phone-messages.module.ts:56-64) — fix: name them in the to-do, set together with epic 11's; add commented entries (all 7) to apps/api/.env.example
+- [x] P3 apps/web/__tests__/order-timeline-fixture.ts — fixture re-implements orderTimeline — fix: comment pointing to order-timeline.spec.ts as the rule's source of truth
+- [x] P3 apps/web/components/orders/order-timeline.tsx — done-without-time vs upcoming differ only by colour/weight for screen readers — fix: visually hidden state word (i18n fr/en) + test
+- [x] P3 meta-constants.ts order_handed_over text — « Dites-le dans l'application » points to disputes (09-04) not landed — fix: reword without promising the dispute flow

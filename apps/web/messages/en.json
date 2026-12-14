@@ -939,6 +939,11 @@
   },
   "orderTimeline": {
     "title": "Where the order stands",
+    "states": {
+      "done": "step done",
+      "current": "current step",
+      "upcoming": "step to come"
+    },
     "steps": {
       "PAID": "Paid",
       "ACCEPTED": "Accepted",

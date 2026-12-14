@@ -240,7 +240,7 @@ describe("« Remettre le colis » (story 09-01, board Vendeur-remise-mobile): th
     renderWithIntl(<ParcelView parcel={ready({ status: "HANDED_OVER", handedOverAt: HANDED_AT })} />);
     const steps = within(screen.getByRole("list", { name: "Où en est la commande" })).getAllByRole("listitem");
     expect(steps.map((step) => step.getAttribute("data-state"))).toEqual(["done", "done", "done", "done"]);
-    expect(text(steps[3]!)).toBe("Remise16 déc. · 15 h 04");
+    expect(text(steps[3]!)).toBe("Remiseétape faite16 déc. · 15 h 04");
   });
 
   it("handOver: the parcel, the tries left, the lock’s end, and each refusal by its code", async () => {

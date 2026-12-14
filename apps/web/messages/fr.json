@@ -2386,6 +2386,11 @@
   },
   "orderTimeline": {
     "title": "Où en est la commande",
+    "states": {
+      "done": "étape faite",
+      "current": "étape en cours",
+      "upcoming": "étape à venir"
+    },
     "steps": {
       "PAID": "Payée",
       "ACCEPTED": "Acceptée",

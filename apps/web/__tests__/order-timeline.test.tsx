@@ -29,11 +29,11 @@ describe("« Où en est la commande » (story 09-02, boards Suivi and Suivi-mobi
   it("an accepted then ready order: « Payée · Acceptée · Prête » with their day and time in Douala, the ready step current, « Remise » muted with no time", () => {
     renderWithIntl(<OrderTimeline timeline={ready} mode="CUSTOMER_PICKUP" />);
     const [paid, accepted, prepared, handedOver] = steps();
-    expect(text(paid!)).toBe("Payée26 nov. · 14 h 04");
-    expect(text(accepted!)).toBe("Acceptée26 nov. · 16 h 40");
-    expect(text(prepared!)).toBe("Prête au retrait27 nov. · 9 h 15");
+    expect(text(paid!)).toBe("Payéeétape faite26 nov. · 14 h 04");
+    expect(text(accepted!)).toBe("Acceptéeétape faite26 nov. · 16 h 40");
+    expect(text(prepared!)).toBe("Prête au retraitétape en cours27 nov. · 9 h 15");
     expect(prepared).toHaveAttribute("aria-current", "step");
-    expect(text(handedOver!)).toBe("Remise");
+    expect(text(handedOver!)).toBe("Remiseétape à venir");
     expect(handedOver).toHaveAttribute("data-state", "upcoming");
     expect(handedOver!.querySelector(".text-muted")).not.toBeNull();
   });
@@ -47,8 +47,8 @@ describe("« Où en est la commande » (story 09-02, boards Suivi and Suivi-mobi
     delivery.unmount();
     inEnglish(<OrderTimeline timeline={ready} mode="CUSTOMER_PICKUP" />);
     const [paid, , prepared] = steps("Where the order stands");
-    expect(text(prepared!)).toBe("Ready for pickup27 Nov · 09:15");
-    expect(text(paid!)).toBe("Paid26 Nov · 14:04");
+    expect(text(prepared!)).toBe("Ready for pickupcurrent step27 Nov · 09:15");
+    expect(text(paid!)).toBe("Paidstep done26 Nov · 14:04");
   });
 
   it.each([
@@ -74,5 +74,14 @@ describe("« Où en est la commande » (story 09-02, boards Suivi and Suivi-mobi
     renderWithIntl(<OrderTimeline timeline={timelineOf({ status: "HANDED_OVER", paidAt: PAID, acceptedAt: ACCEPTED, readyAt: READY, handedOverAt: "2026-11-27T09:12:00.000Z" })} mode="SELLER_DELIVERY" />);
     expect(steps().map((step) => step.getAttribute("data-state"))).toEqual(["done", "done", "done", "done"]);
     expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
+  });
+
+  it("a screen reader hears each step's state, even a done step with no time (an old order) beside an upcoming one", () => {
+    renderWithIntl(<OrderTimeline timeline={timelineOf({ status: "ACCEPTED" })} mode="SELLER_DELIVERY" />);
+    const [paid, accepted, prepared] = steps();
+    expect(text(paid!)).toBe("Payéeétape faite");
+    expect(text(accepted!)).toBe("Acceptéeétape en cours");
+    expect(text(prepared!)).toBe("Prête à être livréeétape à venir");
+    expect(within(paid!).getByText("étape faite")).toHaveClass("sr-only");
   });
 });
