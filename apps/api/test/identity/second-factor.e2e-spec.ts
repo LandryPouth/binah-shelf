@@ -6,7 +6,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { type MailMessage, MailSender } from '../../src/common/mail/mail-sender.js';
 import { openSecret, readSecondFactorKey } from '../../src/identity/second-factor/second-factor-secrets.js';
-import { base32Decode, stepAt, totpAt } from '../../src/identity/second-factor/totp.js';
+import { base32Decode, stepAt, TOTP_STEP_SECONDS, totpAt } from '../../src/identity/second-factor/totp.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
@@ -74,6 +74,16 @@ describe('the admin second factor (story 10-07)', () => {
     const row = await prisma.secondFactor.findUniqueOrThrow({ where: { userId: who.id } });
     const secret = openSecret(key, { ciphertext: Buffer.from(row.secretCiphertext), iv: Buffer.from(row.secretIv) });
     return totpAt(secret, step);
+  }
+
+  /**
+   * Waits, if needed, for a fresh step: a code computed `offset` steps from the test's clock must
+   * still be that far from the server's when it arrives, even on a loaded machine (the verify run of
+   * 14/12 crossed a step boundary between the two and saw « −1 » as « −2 »).
+   */
+  async function freshStep(margin = 10_000): Promise<void> {
+    const left = TOTP_STEP_SECONDS * 1000 - (Date.now() % (TOTP_STEP_SECONDS * 1000));
+    if (left < margin) await new Promise((resolve) => setTimeout(resolve, left + 50));
   }
 
   /** The step last accepted: its code, and earlier ones, are spent. */
@@ -176,14 +186,17 @@ describe('the admin second factor (story 10-07)', () => {
   it('accepts one step either side (±30 s), never two', async () => {
     const who = await enrolled('drift');
     const other = await signIn(who);
+    await freshStep();
     expect((await as(other).post('/v1/me/second-factor/verify', { code: await codeOf(who, 2) }).expect(400)).body.error.code).toBe('SECOND_FACTOR_INVALID');
     // The enrolment spent this step; one step later is still inside the window.
     await as(other).post('/v1/me/second-factor/verify', { code: await codeOf(who, 1) }).expect(200);
     const late = await enrolled('drift-late');
     // A code a step behind the server's clock, on a factor whose last step is older.
     await prisma.secondFactor.update({ where: { userId: late.id }, data: { lastUsedStep: BigInt(stepAt(Date.now()) - 5) } });
-    await as(await signIn(late)).post('/v1/me/second-factor/verify', { code: await codeOf(late, -1) }).expect(200);
-  });
+    const lateDevice = await signIn(late);
+    await freshStep();
+    await as(lateDevice).post('/v1/me/second-factor/verify', { code: await codeOf(late, -1) }).expect(200);
+  }, 60_000);
 
   it('a recovery code opens the desk once, then is refused; the count left comes back; typing is forgiving', async () => {
     const who = await enrolled('recovery');
