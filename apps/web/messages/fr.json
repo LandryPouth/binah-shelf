@@ -3847,5 +3847,143 @@
       "missing": "Cette commande est introuvable.",
       "failed": "La remise n’a pas pu être confirmée. Réessayez."
     }
+  },
+  "connectedHome": {
+    "hello": {
+      "eyebrow": "{date}{place, select, none {} other { · {place}}}",
+      "place": "{district}, {city}",
+      "title": "Bonjour, {name}.",
+      "titleNoName": "Bonjour.",
+      "tagline": "Acquiers l’intelligence, un livre à la fois.",
+      "shelf": "Mon étagère · {count, number}",
+      "search": "Chercher un livre"
+    },
+    "picks": {
+      "title": "Pour vous, cette semaine",
+      "why": "Pourquoi ?",
+      "rail": "Livres choisis pour vous",
+      "match": "pour vous",
+      "offers": "{count, plural, one {# boutique} other {# boutiques}}",
+      "from": "dès",
+      "ask": {
+        "title": "Dites-nous ce que vous aimez",
+        "body": "Choisissez quelques rayons : vos suggestions de la semaine suivront.",
+        "action": "Choisir mes goûts"
+      },
+      "none": {
+        "title": "Rien en stock pour vos goûts cette semaine",
+        "body": "Ajoutez un rayon ou deux : d’autres livres vous attendent.",
+        "action": "Affiner mes goûts"
+      }
+    },
+    "tiles": {
+      "onItsWay": {
+        "label": "En route",
+        "title": "{title}{others, plural, =0 {} one { et 1 autre livre} other { et # autres livres}}",
+        "meta": "{shop} · {mode}",
+        "action": "Suivre →"
+      },
+      "found": {
+        "label": "Demande exaucée",
+        "title": "{shops, plural, one {1 boutique a} other {# boutiques ont}} <em>{title}</em>",
+        "from": "dès {price}",
+        "action": "Voir →"
+      },
+      "shelf": {
+        "label": "Mon étagère",
+        "drop": "{title} baisse à {price}",
+        "count": "{count, plural, one {# livre vous attend} other {# livres vous attendent}}",
+        "meta": "{count, plural, one {# envie} other {# envies}}{drops, plural, =0 {} one { · 1 baisse} other { · # baisses}}",
+        "action": "Ouvrir →"
+      },
+      "city": {
+        "label": "Dans votre ville",
+        "title": "{shops, plural, one {1 libraire} other {# libraires}} à {city}",
+        "open": "{shop} est ouverte",
+        "closed": "Toutes fermées pour l’instant",
+        "action": "Voir →"
+      },
+      "actions": {
+        "ask": {
+          "label": "On cherche pour vous",
+          "title": "Un livre introuvable ? Les libraires le cherchent.",
+          "action": "Demander →"
+        },
+        "search": {
+          "label": "Catalogue",
+          "title": "Tous les livres en stock, au même endroit",
+          "action": "Chercher →"
+        },
+        "stores": {
+          "label": "Librairies",
+          "title": "Les boutiques et leurs vitrines",
+          "action": "Voir →"
+        },
+        "wishes": {
+          "label": "Vos envies",
+          "title": "Gardez les livres qui vous font envie",
+          "action": "Chercher →"
+        }
+      }
+    },
+    "similar": {
+      "title": "Parce que vous avez aimé <em>{title}</em>",
+      "all": "Tout voir →",
+      "rail": "Livres proches de {title}"
+    },
+    "retained": {
+      "title": "Ce qu’on retient",
+      "refine": "Affiner mes goûts",
+      "chips": "Vos goûts",
+      "empty": "Vous n’avez pas encore choisi de goûts : vos suggestions viennent de votre étagère, de vos commandes et des livres ouverts."
+    },
+    "sentence": {
+      "rayons": "Vous lisez surtout {rayons}{english, select, yes {, en anglais} other {}}{used, select, yes {, souvent d’occasion} other {}}.",
+      "noRayon": "{english, select, yes {Vous lisez surtout en anglais{used, select, yes {, souvent d’occasion} other {}}.} other {Vous aimez les livres d’occasion.}}",
+      "and": "et",
+      "andAlso": "ainsi que",
+      "words": {
+        "ROMANS": "des romans",
+        "SCOLAIRE": "des livres scolaires",
+        "JEUNESSE": "des livres jeunesse",
+        "BUSINESS": "du business et du développement personnel",
+        "BD_MANGAS": "des BD et des mangas",
+        "RELIGION": "des livres de religion",
+        "ESSAIS": "des essais et documents"
+      }
+    },
+    "shops": {
+      "title": "Vos libraires",
+      "arrivals": "{count, plural, =0 {Pas d’arrivage cette semaine} one {1 arrivage cette semaine} other {# arrivages cette semaine}}",
+      "showcase": "Vitrine",
+      "showcaseOf": "Vitrine de {shop}",
+      "empty": "Les boutiques de vos commandes et de votre étagère apparaîtront ici.",
+      "browse": "Voir les librairies →"
+    },
+    "tastes": {
+      "title": "Vos goûts",
+      "description": "Touchez pour ajouter ou retirer. Les suggestions changent tout de suite.",
+      "group": "Vos goûts",
+      "privacy": "Calculé à partir de vos goûts, de votre étagère, de vos commandes et des livres que vous avez ouverts. Rien n’est partagé avec les boutiques.",
+      "later": "Plus tard",
+      "save": "Mettre à jour",
+      "saving": "Mise à jour…",
+      "close": "Fermer",
+      "errors": {
+        "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
+        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez."
+      },
+      "names": {
+        "ROMANS": "Romans",
+        "SCOLAIRE": "Scolaire",
+        "JEUNESSE": "Jeunesse",
+        "BUSINESS": "Business & développement personnel",
+        "BD_MANGAS": "BD & mangas",
+        "RELIGION": "Religion",
+        "ESSAIS": "Essais & documents",
+        "ENGLISH": "En anglais",
+        "USED": "Livres d’occasion"
+      }
+    }
   }
 }

@@ -704,6 +704,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ConnectedHomeController_connectedHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tastes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ConnectedHomeController_putTastes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ConnectedHomeController_recordView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ideas": {
         parameters: {
             query?: never;
@@ -3139,6 +3187,235 @@ export interface components {
              */
             bookSlug?: string;
         };
+        HomePlaceDto: {
+            city: components["schemas"]["City"];
+            /**
+             * @description The district of their last delivery address; null when the city comes from a request
+             * @example Bastos
+             */
+            district: string | null;
+        };
+        HomeGreetingDto: {
+            /**
+             * @description The first word of the account's name
+             * @example Aïcha
+             */
+            firstName: string;
+            /**
+             * @description Today in Douala (YYYY-MM-DD): the web words it in the reader’s language
+             * @example 2026-11-27
+             */
+            today: string;
+            /** @description Null: no delivery address and no request yet (owner decision 6) */
+            place: components["schemas"]["HomePlaceDto"] | null;
+        };
+        HomePickDto: {
+            /** @example ville-cruelle */
+            slug: string;
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /**
+             * @description The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
+            /**
+             * @description Distinct shops with a copy counted
+             * @example 3
+             */
+            shopsCount: number;
+            /**
+             * @description The lowest price of the copies counted, whole CFA francs (XAF)
+             * @example 2500
+             */
+            minPriceXaf: number;
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The share of the reader’s signals the book meets (signals met ÷ signals, owner decision « only if honest »)
+             * @example 96
+             */
+            matchPercent: number;
+        };
+        /** @enum {string} */
+        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
+        /**
+         * @description Livraison or Retrait à la boutique; never a carrier
+         * @enum {string}
+         */
+        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY";
+        OrderPickupWindowDto: {
+            /**
+             * @description The day, in Douala
+             * @example 2026-12-12
+             */
+            day: string;
+            /**
+             * @description ISO weekday of `day` (1 = Monday)
+             * @example 6
+             */
+            weekday: number;
+            /**
+             * @description Start, minutes since midnight
+             * @example 540
+             */
+            from: number;
+            /**
+             * @description End, minutes since midnight
+             * @example 720
+             */
+            to: number;
+        };
+        HomeOrderTileDto: {
+            /**
+             * @description For « Suivre → », the order’s page
+             * @example BNH-2611-0042
+             */
+            ref: string;
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * @description The order’s first book
+             * @example Ville cruelle
+             */
+            title: string;
+            /**
+             * @description How many other books the order holds
+             * @example 0
+             */
+            otherBooks: number;
+            /** @example Page 237 */
+            storeName: string;
+            /** @description Livraison or Retrait à la boutique; never a carrier */
+            mode: components["schemas"]["HandoverMode"];
+            /** @description Delivery: the delay as data (12-08); null on a pickup or an old row */
+            delay: components["schemas"]["DeliveryDelay"] | null;
+            /** @description Delivery: the delay as frozen in French, shown only when `delay` is null */
+            delayLabel: string | null;
+            /** @description Pickup: the half-day chosen, as data */
+            pickupWindow: components["schemas"]["OrderPickupWindowDto"] | null;
+            /** @description Pickup: the half-day as frozen in French, shown only when `pickupWindow` is null */
+            pickupSlot: string | null;
+        };
+        HomeFoundRequestTileDto: {
+            /** @example Le Monde s’effondre */
+            title: string;
+            /** @example 2 */
+            shops: number;
+            /**
+             * @description The lowest price found, whole CFA francs
+             * @example 5500
+             */
+            priceXaf: number;
+            /** @description The book’s page, when the request names a book; else the web opens the reader’s requests */
+            bookSlug: string | null;
+        };
+        HomeShelfTileDto: {
+            /** @example 12 */
+            count: number;
+            /**
+             * @description Drops not seen yet on /shelf
+             * @example 1
+             */
+            drops: number;
+            /**
+             * @description The latest drop’s book; null: no drop, the count alone
+             * @example Americanah
+             */
+            dropTitle: string | null;
+            /** @example 7500 */
+            dropPriceXaf: number | null;
+        };
+        HomeCityTileDto: {
+            city: components["schemas"]["City"];
+            /**
+             * @description Approved shops of the city
+             * @example 3
+             */
+            shops: number;
+            /**
+             * @description A shop open now by its pickup hours; null: none
+             * @example Page 237
+             */
+            openShopName: string | null;
+            /** @example page-237 */
+            openShopSlug: string | null;
+        };
+        HomeTilesDto: {
+            onItsWay: components["schemas"]["HomeOrderTileDto"] | null;
+            foundRequest: components["schemas"]["HomeFoundRequestTileDto"] | null;
+            /** @description Null: nothing on the shelf */
+            shelf: components["schemas"]["HomeShelfTileDto"] | null;
+            /** @description Null: no city, or no shop in it */
+            city: components["schemas"]["HomeCityTileDto"] | null;
+        };
+        HomeBookRefDto: {
+            /** @example les-impatientes */
+            slug: string;
+            /** @example Les Impatientes */
+            title: string;
+        };
+        HomeSimilarDto: {
+            /** @description The reader’s latest bought or kept book */
+            because: components["schemas"]["HomeBookRefDto"];
+            books: components["schemas"]["BookCardDto"][];
+        };
+        /**
+         * @description The tastes the reader chose
+         * @enum {string}
+         */
+        ReaderTaste: "ROMANS" | "SCOLAIRE" | "JEUNESSE" | "BUSINESS" | "BD_MANGAS" | "RELIGION" | "ESSAIS" | "ENGLISH" | "USED";
+        HomeShopDto: {
+            /** @example page-237 */
+            slug: string;
+            /** @example Page 237 */
+            name: string;
+            /**
+             * @description Its copies in stock published this week (the last 7 days in Douala)
+             * @example 14
+             */
+            arrivals: number;
+        };
+        ConnectedHomeDto: {
+            greeting: components["schemas"]["HomeGreetingDto"];
+            /**
+             * @description Copies on the reader’s shelf (« Mon étagère · 12 »)
+             * @example 12
+             */
+            shelfCount: number;
+            /** @description Empty when the reader gave no signal yet (or nothing matches): the web asks for their tastes */
+            picks: components["schemas"]["HomePickDto"][];
+            /** @description Whether the reader gave any signal (tastes, shelf, orders, books opened) */
+            hasSignals: boolean;
+            tiles: components["schemas"]["HomeTilesDto"];
+            /** @description Null: no bought or kept book, or nothing like it in stock */
+            similar: components["schemas"]["HomeSimilarDto"] | null;
+            /** @description The tastes the reader chose */
+            tastes: components["schemas"]["ReaderTaste"][];
+            shops: components["schemas"]["HomeShopDto"][];
+        };
+        PutTastesDto: {
+            /**
+             * @example [
+             *       "ROMANS",
+             *       "USED"
+             *     ]
+             */
+            tastes: components["schemas"]["ReaderTaste"][];
+        };
+        TastesDto: {
+            tastes: components["schemas"]["ReaderTaste"][];
+        };
+        RecordViewDto: {
+            /** @example les-impatientes */
+            bookSlug: string;
+        };
         PostIdeaDto: {
             /** @example Pouvoir réserver un livre pour samedi */
             text: string;
@@ -3465,10 +3742,6 @@ export interface components {
             options: components["schemas"]["CheckoutOptionsDto"] | null;
             addresses: components["schemas"]["SavedAddressDto"][];
         };
-        /** @enum {string} */
-        OrderStatus: "PENDING_PAYMENT" | "PAYMENT_EXPIRED" | "CANCELLED" | "PAID" | "ACCEPTED" | "READY_FOR_HANDOVER" | "HANDED_OVER";
-        /** @enum {string} */
-        HandoverMode: "CUSTOMER_PICKUP" | "SELLER_DELIVERY";
         OrderShopDto: {
             /** @example page-237 */
             slug: string;
@@ -3635,28 +3908,6 @@ export interface components {
             condition: components["schemas"]["BookCondition"];
             /** @description Under the rules of `SearchItemDto.photoUrl`; null: the web draws a cover */
             photoUrl: string | null;
-        };
-        OrderPickupWindowDto: {
-            /**
-             * @description The day, in Douala
-             * @example 2026-12-12
-             */
-            day: string;
-            /**
-             * @description ISO weekday of `day` (1 = Monday)
-             * @example 6
-             */
-            weekday: number;
-            /**
-             * @description Start, minutes since midnight
-             * @example 540
-             */
-            from: number;
-            /**
-             * @description End, minutes since midnight
-             * @example 720
-             */
-            to: number;
         };
         OrderHandoverDto: {
             /**
@@ -7616,6 +7867,144 @@ export interface operations {
                 };
             };
             /** @description RATE_LIMITED: more than 10 reports a minute from one account (`Retry-After`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ConnectedHomeController_connectedHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader’s own home; `Cache-Control: private, no-store`. A block that fails is left out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedHomeDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ConnectedHomeController_putTastes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutTastesDto"];
+            };
+        };
+        responses: {
+            /** @description The reader’s tastes now; the picks follow at once (outside the weekly stability) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TastesDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown taste, one twice, or another field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 30 saves a minute from one account (`perUserTastes`) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ConnectedHomeController_recordView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordViewDto"];
+            };
+        };
+        responses: {
+            /** @description Recorded, at most once per book and Douala day; never shown to shops */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description BOOK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 300 a day from one account (`perUserView`) */
             429: {
                 headers: {
                     [name: string]: unknown;

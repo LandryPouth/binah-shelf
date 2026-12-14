@@ -74,6 +74,19 @@ for (const [file, what, rule] of [
   });
 }
 
+for (const [file, what, rule] of [
+  ['apps/api/src/home/imports-listings.ts', 'home imports listings internals', /home-boundaries/],
+  ['apps/api/src/home/imports-orders-internals.ts', 'home imports orders internals', /home-boundaries/],
+  ['apps/api/src/shelf/imports-home.ts', 'a module imports home, even its public seam', /home-no-importers/],
+  ['apps/api/src/requests/imports-home-internals.ts', 'a module imports home internals', /home-no-importers/],
+]) {
+  test(`lint:deps fails when ${what} (story 11-07), naming the rule`, () => {
+    const r = cruiseFixture(file);
+    assert.notEqual(r.status, 0, r.stdout);
+    assert.match(r.stdout, rule);
+  });
+}
+
 for (const [file, what] of [
   ['apps/api/src/catalog/reaches-cloudinary.ts', 'catalog imports the Cloudinary client'],
   ['apps/api/src/catalog/covers/reaches-cloudinary.ts', 'catalog/covers imports the Cloudinary client'],

@@ -15,7 +15,8 @@ vi.mock("@/lib/api", () => ({ api: {} }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-const { default: HomePage } = await import("@/app/[locale]/(reader)/page");
+// The signed-out home (story 11-07 moved it out of the page, which now branches on the session).
+const { PublicHome: HomePage } = await import("@/components/home/public-home");
 
 const STORES = [
   { slug: "page-237", name: "Page 237", district: "Bastos" },

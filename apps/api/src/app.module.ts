@@ -26,6 +26,7 @@ import { SellerModule } from './seller/seller.module.js';
 import { ShelfModule } from './shelf/public/index.js';
 import { NotificationsModule } from './notifications/public/index.js';
 import { RequestsModule } from './requests/public/index.js';
+import { HomeModule } from './home/public/index.js';
 import { SupportModule } from './support/public/index.js';
 import { ModerationModule } from './moderation/public/index.js';
 import { CartModule } from './cart/public/index.js';
@@ -49,6 +50,7 @@ import { ShopsModule } from './shops/shops.module.js';
     ShelfModule,
     NotificationsModule,
     RequestsModule,
+    HomeModule,
     SupportModule,
     ModerationModule,
     CartModule,

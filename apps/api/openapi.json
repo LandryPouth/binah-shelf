@@ -2679,6 +2679,162 @@
         ]
       }
     },
+    "/v1/me/home": {
+      "get": {
+        "operationId": "ConnectedHomeController_connectedHome",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The reader’s own home; `Cache-Control: private, no-store`. A block that fails is left out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedHomeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/v1/me/tastes": {
+      "put": {
+        "operationId": "ConnectedHomeController_putTastes",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutTastesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reader’s tastes now; the picks follow at once (outside the weekly stability)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TastesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown taste, one twice, or another field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 30 saves a minute from one account (`perUserTastes`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "home"
+        ]
+      }
+    },
+    "/v1/me/views": {
+      "post": {
+        "operationId": "ConnectedHomeController_recordView",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordViewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded, at most once per book and Douala day; never shown to shops"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "BOOK_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 300 a day from one account (`perUserView`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "home"
+        ]
+      }
+    },
     "/v1/ideas": {
       "post": {
         "operationId": "IdeasController_send",
@@ -12317,6 +12473,591 @@
           "availability"
         ]
       },
+      "HomePlaceDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "district": {
+            "type": "string",
+            "nullable": true,
+            "example": "Bastos",
+            "description": "The district of their last delivery address; null when the city comes from a request"
+          }
+        },
+        "required": [
+          "city",
+          "district"
+        ]
+      },
+      "HomeGreetingDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "example": "Aïcha",
+            "description": "The first word of the account's name"
+          },
+          "today": {
+            "type": "string",
+            "example": "2026-11-27",
+            "description": "Today in Douala (YYYY-MM-DD): the web words it in the reader’s language"
+          },
+          "place": {
+            "nullable": true,
+            "description": "Null: no delivery address and no request yet (owner decision 6)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomePlaceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "firstName",
+          "today",
+          "place"
+        ]
+      },
+      "HomePickDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "ville-cruelle"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          },
+          "photoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover",
+            "example": "/seed/listings/open-book-apples.webp"
+          },
+          "photoIsCover": {
+            "type": "boolean",
+            "description": "Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo",
+            "example": false
+          },
+          "shopsCount": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Distinct shops with a copy counted",
+            "example": 3
+          },
+          "minPriceXaf": {
+            "type": "number",
+            "description": "The lowest price of the copies counted, whole CFA francs (XAF)",
+            "example": 2500
+          },
+          "matchedAlias": {
+            "nullable": true,
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchedAliasDto"
+              }
+            ]
+          },
+          "matchPercent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 96,
+            "description": "The share of the reader’s signals the book meets (signals met ÷ signals, owner decision « only if honest »)"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "photoUrl",
+          "photoIsCover",
+          "shopsCount",
+          "minPriceXaf",
+          "matchedAlias",
+          "matchPercent"
+        ]
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING_PAYMENT",
+          "PAYMENT_EXPIRED",
+          "CANCELLED",
+          "PAID",
+          "ACCEPTED",
+          "READY_FOR_HANDOVER",
+          "HANDED_OVER"
+        ]
+      },
+      "HandoverMode": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER_PICKUP",
+          "SELLER_DELIVERY"
+        ],
+        "description": "Livraison or Retrait à la boutique; never a carrier"
+      },
+      "OrderPickupWindowDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "example": "2026-12-12",
+            "description": "The day, in Douala"
+          },
+          "weekday": {
+            "type": "number",
+            "example": 6,
+            "minimum": 1,
+            "maximum": 7,
+            "description": "ISO weekday of `day` (1 = Monday)"
+          },
+          "from": {
+            "type": "number",
+            "example": 540,
+            "description": "Start, minutes since midnight"
+          },
+          "to": {
+            "type": "number",
+            "example": 720,
+            "description": "End, minutes since midnight"
+          }
+        },
+        "required": [
+          "day",
+          "weekday",
+          "from",
+          "to"
+        ]
+      },
+      "HomeOrderTileDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "example": "BNH-2611-0042",
+            "description": "For « Suivre → », the order’s page"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle",
+            "description": "The order’s first book"
+          },
+          "otherBooks": {
+            "type": "number",
+            "example": 0,
+            "description": "How many other books the order holds"
+          },
+          "storeName": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "mode": {
+            "description": "Livraison or Retrait à la boutique; never a carrier",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverMode"
+              }
+            ]
+          },
+          "delay": {
+            "nullable": true,
+            "description": "Delivery: the delay as data (12-08); null on a pickup or an old row",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryDelay"
+              }
+            ]
+          },
+          "delayLabel": {
+            "type": "string",
+            "nullable": true,
+            "description": "Delivery: the delay as frozen in French, shown only when `delay` is null"
+          },
+          "pickupWindow": {
+            "nullable": true,
+            "description": "Pickup: the half-day chosen, as data",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPickupWindowDto"
+              }
+            ]
+          },
+          "pickupSlot": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup: the half-day as frozen in French, shown only when `pickupWindow` is null"
+          }
+        },
+        "required": [
+          "ref",
+          "status",
+          "title",
+          "otherBooks",
+          "storeName",
+          "mode",
+          "delay",
+          "delayLabel",
+          "pickupWindow",
+          "pickupSlot"
+        ]
+      },
+      "HomeFoundRequestTileDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Le Monde s’effondre"
+          },
+          "shops": {
+            "type": "number",
+            "example": 2,
+            "minimum": 1
+          },
+          "priceXaf": {
+            "type": "number",
+            "example": 5500,
+            "description": "The lowest price found, whole CFA francs"
+          },
+          "bookSlug": {
+            "type": "string",
+            "nullable": true,
+            "description": "The book’s page, when the request names a book; else the web opens the reader’s requests"
+          }
+        },
+        "required": [
+          "title",
+          "shops",
+          "priceXaf",
+          "bookSlug"
+        ]
+      },
+      "HomeShelfTileDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 12,
+            "minimum": 1
+          },
+          "drops": {
+            "type": "number",
+            "example": 1,
+            "description": "Drops not seen yet on /shelf"
+          },
+          "dropTitle": {
+            "type": "string",
+            "nullable": true,
+            "example": "Americanah",
+            "description": "The latest drop’s book; null: no drop, the count alone"
+          },
+          "dropPriceXaf": {
+            "type": "number",
+            "nullable": true,
+            "example": 7500
+          }
+        },
+        "required": [
+          "count",
+          "drops",
+          "dropTitle",
+          "dropPriceXaf"
+        ]
+      },
+      "HomeCityTileDto": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/City"
+              }
+            ]
+          },
+          "shops": {
+            "type": "number",
+            "example": 3,
+            "minimum": 1,
+            "description": "Approved shops of the city"
+          },
+          "openShopName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Page 237",
+            "description": "A shop open now by its pickup hours; null: none"
+          },
+          "openShopSlug": {
+            "type": "string",
+            "nullable": true,
+            "example": "page-237"
+          }
+        },
+        "required": [
+          "city",
+          "shops",
+          "openShopName",
+          "openShopSlug"
+        ]
+      },
+      "HomeTilesDto": {
+        "type": "object",
+        "properties": {
+          "onItsWay": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeOrderTileDto"
+              }
+            ]
+          },
+          "foundRequest": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeFoundRequestTileDto"
+              }
+            ]
+          },
+          "shelf": {
+            "nullable": true,
+            "description": "Null: nothing on the shelf",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeShelfTileDto"
+              }
+            ]
+          },
+          "city": {
+            "nullable": true,
+            "description": "Null: no city, or no shop in it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeCityTileDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "onItsWay",
+          "foundRequest",
+          "shelf",
+          "city"
+        ]
+      },
+      "HomeBookRefDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "les-impatientes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Les Impatientes"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ]
+      },
+      "HomeSimilarDto": {
+        "type": "object",
+        "properties": {
+          "because": {
+            "description": "The reader’s latest bought or kept book",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeBookRefDto"
+              }
+            ]
+          },
+          "books": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookCardDto"
+            }
+          }
+        },
+        "required": [
+          "because",
+          "books"
+        ]
+      },
+      "ReaderTaste": {
+        "type": "string",
+        "enum": [
+          "ROMANS",
+          "SCOLAIRE",
+          "JEUNESSE",
+          "BUSINESS",
+          "BD_MANGAS",
+          "RELIGION",
+          "ESSAIS",
+          "ENGLISH",
+          "USED"
+        ],
+        "description": "The tastes the reader chose"
+      },
+      "HomeShopDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "page-237"
+          },
+          "name": {
+            "type": "string",
+            "example": "Page 237"
+          },
+          "arrivals": {
+            "type": "number",
+            "example": 14,
+            "description": "Its copies in stock published this week (the last 7 days in Douala)"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "arrivals"
+        ]
+      },
+      "ConnectedHomeDto": {
+        "type": "object",
+        "properties": {
+          "greeting": {
+            "$ref": "#/components/schemas/HomeGreetingDto"
+          },
+          "shelfCount": {
+            "type": "number",
+            "example": 12,
+            "description": "Copies on the reader’s shelf (« Mon étagère · 12 »)"
+          },
+          "picks": {
+            "maxItems": 4,
+            "description": "Empty when the reader gave no signal yet (or nothing matches): the web asks for their tastes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomePickDto"
+            }
+          },
+          "hasSignals": {
+            "type": "boolean",
+            "description": "Whether the reader gave any signal (tastes, shelf, orders, books opened)"
+          },
+          "tiles": {
+            "$ref": "#/components/schemas/HomeTilesDto"
+          },
+          "similar": {
+            "nullable": true,
+            "description": "Null: no bought or kept book, or nothing like it in stock",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeSimilarDto"
+              }
+            ]
+          },
+          "tastes": {
+            "type": "array",
+            "description": "The tastes the reader chose",
+            "items": {
+              "$ref": "#/components/schemas/ReaderTaste"
+            }
+          },
+          "shops": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeShopDto"
+            }
+          }
+        },
+        "required": [
+          "greeting",
+          "shelfCount",
+          "picks",
+          "hasSignals",
+          "tiles",
+          "similar",
+          "tastes",
+          "shops"
+        ]
+      },
+      "PutTastesDto": {
+        "type": "object",
+        "properties": {
+          "tastes": {
+            "type": "array",
+            "maxItems": 9,
+            "example": [
+              "ROMANS",
+              "USED"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReaderTaste"
+            }
+          }
+        },
+        "required": [
+          "tastes"
+        ]
+      },
+      "TastesDto": {
+        "type": "object",
+        "properties": {
+          "tastes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderTaste"
+            }
+          }
+        },
+        "required": [
+          "tastes"
+        ]
+      },
+      "RecordViewDto": {
+        "type": "object",
+        "properties": {
+          "bookSlug": {
+            "type": "string",
+            "example": "les-impatientes",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "bookSlug"
+        ]
+      },
       "PostIdeaDto": {
         "type": "object",
         "properties": {
@@ -13285,25 +14026,6 @@
           "addresses"
         ]
       },
-      "OrderStatus": {
-        "type": "string",
-        "enum": [
-          "PENDING_PAYMENT",
-          "PAYMENT_EXPIRED",
-          "CANCELLED",
-          "PAID",
-          "ACCEPTED",
-          "READY_FOR_HANDOVER",
-          "HANDED_OVER"
-        ]
-      },
-      "HandoverMode": {
-        "type": "string",
-        "enum": [
-          "CUSTOMER_PICKUP",
-          "SELLER_DELIVERY"
-        ]
-      },
       "OrderShopDto": {
         "type": "object",
         "properties": {
@@ -13690,39 +14412,6 @@
           "isbn",
           "condition",
           "photoUrl"
-        ]
-      },
-      "OrderPickupWindowDto": {
-        "type": "object",
-        "properties": {
-          "day": {
-            "type": "string",
-            "example": "2026-12-12",
-            "description": "The day, in Douala"
-          },
-          "weekday": {
-            "type": "number",
-            "example": 6,
-            "minimum": 1,
-            "maximum": 7,
-            "description": "ISO weekday of `day` (1 = Monday)"
-          },
-          "from": {
-            "type": "number",
-            "example": 540,
-            "description": "Start, minutes since midnight"
-          },
-          "to": {
-            "type": "number",
-            "example": 720,
-            "description": "End, minutes since midnight"
-          }
-        },
-        "required": [
-          "day",
-          "weekday",
-          "from",
-          "to"
         ]
       },
       "OrderHandoverDto": {

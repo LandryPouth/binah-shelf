@@ -47,3 +47,17 @@ export {
   LOOKUP_STATUSES,
 } from '../isbn-facts/isbn-facts.dto.js';
 export { RecentSales, type RecentSalesSource } from '../recent-sales.js';
+// The connected home (story 11-07): the books behind the reader's copies and views, the books in stock its rules choose from, their cards, the new copies of the reader's shops.
+export {
+  bookCardsOf,
+  bookFactsOf,
+  booksOfCopies,
+  type HomeBookFact,
+  type HomeCopyFact,
+  pickCandidates,
+  type PickCandidateRow,
+  type PickPool,
+  shopArrivals,
+  type ShopArrivals,
+} from '../reader-home-read.js';
+export { BookCardDto } from '../search.dto.js';
