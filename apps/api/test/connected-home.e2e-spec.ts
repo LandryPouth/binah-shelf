@@ -7,6 +7,7 @@ import { pickCandidates } from '../src/catalog/public/index.js';
 import { configureApp } from '../src/app.setup.js';
 import { ConnectedHomeService, pickWeek, PRODUCT_VIEW_PURGE_JOB, ReaderSignals } from '../src/home/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ShelfService } from '../src/shelf/public/index.js';
 import { READER_PASS } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { createWork } from './fixtures/works.js';
@@ -36,6 +37,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
   let prisma: PrismaService;
   let homes: ConnectedHomeService;
   let signals: ReaderSignals;
+  let shelf: ShelfService;
   const world = requestWorld(PREFIX, () => app, () => prisma);
   const http = () => world.http();
   const bookIds: string[] = [];
@@ -48,6 +50,7 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     prisma = app.get(PrismaService);
     homes = app.get(ConnectedHomeService);
     signals = app.get(ReaderSignals);
+    shelf = app.get(ShelfService);
   });
 
   afterAll(async () => {
@@ -334,6 +337,30 @@ describe('connected home (story 11-07): the signed-in reader’s own home, taste
     // Every block answering: the list is held.
     await homes.home(user);
     expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(1);
+  });
+
+  it('without the reader’s own copies, no book is suggested that time (review 11-07 round 4, P3)', async () => {
+    const reader = await world.reader('nocopies');
+    const { shop } = await world.sellerShop('nocopies', 'Feuillets sans', 'DOUALA');
+    const kept = await copy(shop.id, 'Gardé en stock', { rayon: 'ROMANS' });
+    await keep(reader.cookie, kept.listing.id);
+    await copy(shop.id, 'Un autre roman', { rayon: 'ROMANS' });
+    await tastes(reader.cookie, ['ROMANS']).expect(200);
+    const user = { id: reader.id, name: 'Aïcha nocopies' };
+    // The shelf block stops: the kept book cannot be excluded, so neither picks nor similar books.
+    const spy = vi.spyOn(shelf, 'keptCopies').mockRejectedValueOnce(new Error('canceling statement due to statement timeout'));
+    try {
+      const home = await homes.home(user);
+      expect(home.picks).toEqual([]);
+      expect(home.similar).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await prisma.readerWeekPicks.count({ where: { userId: reader.id } })).toBe(0);
+    // Every block answering: picks again, never the kept book.
+    const home = await homes.home(user);
+    expect(home.picks.length).toBeGreaterThan(0);
+    expect(home.picks.map((pick) => pick.slug)).not.toContain(kept.book.slug);
   });
 
   it('tiles without data are absent', async () => {

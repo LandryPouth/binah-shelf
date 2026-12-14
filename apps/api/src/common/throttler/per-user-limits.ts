@@ -52,10 +52,12 @@ export const PER_USER_LIMITS = {
    */
   perUserTastes: { ttl: 60_000, limit: () => limitFrom('TASTES_ACCOUNT_LIMIT', 30) },
   /**
-   * Book pages opened (`POST /v1/me/views`, story 11-07): 120 a minute, above a reader flicking
-   * through books; at most one row per book and day is written anyway.
+   * Book pages opened (`POST /v1/me/views`, story 11-07): 300 a day (24 h), above a reader
+   * flicking through books all day. One row per book and day is written, so one account writes at
+   * most 300 rows a day, never ~170k by walking slugs (review 11-07 round 4). The web sends it as
+   * a beacon: a refused view is simply not counted.
    */
-  perUserView: { ttl: 60_000, limit: () => limitFrom('VIEW_ACCOUNT_LIMIT', 120) },
+  perUserView: { ttl: 86_400_000, limit: () => limitFrom('VIEW_ACCOUNT_LIMIT', 300) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;

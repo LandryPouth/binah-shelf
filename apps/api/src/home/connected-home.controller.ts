@@ -60,7 +60,7 @@ export class ConnectedHomeController {
   @ApiNoContentResponse({ description: 'Recorded, at most once per book and Douala day; never shown to shops' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'BOOK_NOT_FOUND' })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 120 a minute from one account (`perUserView`)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 300 a day from one account (`perUserView`)' })
   async recordView(@CurrentUser() user: SessionUser, @Body() body: RecordViewDto): Promise<void> {
     await this.signals.recordView(user.id, body.bookSlug);
   }

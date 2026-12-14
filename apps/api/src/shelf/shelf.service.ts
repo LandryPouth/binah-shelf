@@ -73,19 +73,20 @@ export class ShelfService {
 
   /**
    * For the connected home (story 11-07, through `shelf/public`): how many copies the reader keeps,
-   * and the drops they have not seen on their shelf yet, the latest first.
+   * and the drops they have not seen on their shelf yet, the latest first. Read through `db`, the
+   * home's bounded transaction (its statement limit applies).
    */
-  async summary(userId: string): Promise<{ count: number; drops: ShelfDropDto[] }> {
+  async summary(userId: string, db: Prisma.TransactionClient = this.prisma): Promise<{ count: number; drops: ShelfDropDto[] }> {
     const [count, unseen] = await Promise.all([
-      this.prisma.shelfItem.count({ where: { userId } }),
-      this.prisma.shelfItem.findMany({
+      db.shelfItem.count({ where: { userId } }),
+      db.shelfItem.findMany({
         where: { userId, droppedFromXaf: { not: null }, priceDropSeenAt: null },
         orderBy: [{ priceDropNotifiedAt: 'desc' }, { listingId: 'asc' }],
         select: { listingId: true, droppedFromXaf: true, priceDropSeenAt: true },
       }),
     ]);
     const byId = new Map(unseen.map((row) => [row.listingId, row]));
-    const drops = (await this.catalog.copies(unseen.map((row) => row.listingId))).flatMap((copy) => {
+    const drops = (await this.catalog.copies(unseen.map((row) => row.listingId), db)).flatMap((copy) => {
       const fromXaf = dropFrom(copy, byId.get(copy.listingId));
       return fromXaf === null ? [] : [{ listingId: copy.listingId, title: copy.book.title, fromXaf, priceXaf: copy.priceXaf }];
     });
@@ -95,9 +96,10 @@ export class ShelfService {
   /**
    * The copies the reader keeps, the latest kept first, at most `limit` (story 11-07): the connected
    * home reads their books (never suggested again; their rayons and authors are signals) and shops.
+   * Read through `db`, the home's bounded transaction (its statement limit applies).
    */
-  async keptCopies(userId: string, limit: number): Promise<{ listingId: string; keptAt: Date }[]> {
-    const rows = await this.prisma.shelfItem.findMany({
+  async keptCopies(userId: string, limit: number, db: Prisma.TransactionClient = this.prisma): Promise<{ listingId: string; keptAt: Date }[]> {
+    const rows = await db.shelfItem.findMany({
       where: { userId },
       orderBy: [{ createdAt: 'desc' }, { listingId: 'asc' }],
       take: limit,

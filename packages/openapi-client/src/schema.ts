@@ -6973,7 +6973,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: more than 120 a minute from one account (`perUserView`) */
+            /** @description RATE_LIMITED: more than 300 a day from one account (`perUserView`) */
             429: {
                 headers: {
                     [name: string]: unknown;

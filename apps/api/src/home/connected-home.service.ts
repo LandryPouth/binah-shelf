@@ -39,6 +39,8 @@ const POOL = 300;
 /** « Vos libraires »: at most 6 shops. */
 const SHOPS_MAX = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The blocks that read the reader's own copies: one left out and no book can be excluded safely. */
+const OWN_COPY_BLOCKS: readonly string[] = ['shelf', 'bought', 'copy books'];
 
 type Tx = Prisma.TransactionClient;
 
@@ -73,7 +75,7 @@ export class ConnectedHomeService {
     const failed: string[] = [];
     const [tastes, kept, bought, views] = await Promise.all([
       this.block('tastes', (tx) => this.signals.tastes(tx, userId), [] as Taste[], failed),
-      this.block('shelf', () => this.shelf.keptCopies(userId, COPIES_READ), [], failed),
+      this.block('shelf', (tx) => this.shelf.keptCopies(userId, COPIES_READ, tx), [], failed),
       this.block('bought', (tx) => boughtCopies(tx, userId, COPIES_READ), [], failed),
       this.block('views', (tx) => this.signals.recentViews(tx, userId, viewsSince, new Date(now.getTime() + 1), VIEW_SIGNALS), [] as Viewed[], failed),
     ]);
@@ -100,9 +102,12 @@ export class ConnectedHomeService {
     const signals = readerSignals(tastes, ownCopies, opened);
     const hasSignals = signalCount(signals) > 0;
 
+    // Without the reader's copies, a book they keep or bought could be suggested: no suggestion
+    // at all that time rather than one the spec forbids (review 11-07 round 4).
+    const ownUnknown = failed.some((name) => OWN_COPY_BLOCKS.includes(name));
     const [picks, similar, tiles, shops] = await Promise.all([
-      this.picks(userId, signals, excluded, now, tastes, failed),
-      this.similar(userId, ownCopies[0], excluded, now),
+      ownUnknown ? Promise.resolve([]) : this.picks(userId, signals, excluded, now, tastes, failed),
+      ownUnknown ? Promise.resolve(null) : this.similar(userId, ownCopies[0], excluded, now),
       this.tiles(userId, kept.length, ownCopies, now),
       this.yourShops(ownCopies, now),
     ]);
@@ -239,8 +244,8 @@ export class ConnectedHomeService {
   private async shelfTile(userId: string): Promise<HomeShelfTileDto | null> {
     return this.block(
       'shelf tile',
-      async () => {
-        const summary = await this.shelf.summary(userId);
+      async (tx) => {
+        const summary = await this.shelf.summary(userId, tx);
         if (summary.count === 0) return null;
         const [latest] = summary.drops;
         return { count: summary.count, drops: summary.drops.length, dropTitle: latest?.title ?? null, dropPriceXaf: latest?.priceXaf ?? null };
