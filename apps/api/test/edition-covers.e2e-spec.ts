@@ -9,6 +9,7 @@ import { AssetStore, ImageHostUnavailable, type AssetReport } from '../src/commo
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { AccountShareSpent, BookFactsSource, type FoundFacts, OPEN_LIBRARY_ACCOUNT_SHARES, OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE } from '../src/catalog/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-covers-';
@@ -50,6 +51,18 @@ class FakeCovers extends CoverSource {
     const answer = this.answers.get(isbn13) ?? null;
     if (answer === 'down') return Promise.reject(new CoverSourceUnavailable('timeout'));
     return Promise.resolve(answer);
+  }
+}
+
+/**
+ * Open Library's facts (story 15-07), played: a one-author book, charged to the asking account's
+ * share as the real adapter is (the `/isbn` redirect, the edition, its author: 3 requests).
+ */
+class OneAuthorFacts extends BookFactsSource {
+  configured = true;
+  find(isbn13: string, _deadline?: AbortSignal, allowance?: { take(): boolean }): Promise<FoundFacts | null> {
+    for (let request = 0; request < 3; request++) if (allowance && !allowance.take()) return Promise.reject(new AccountShareSpent('account share spent'));
+    return Promise.resolve({ facts: { title: "Un livre seul", author: "Autrice Seule", publisher: null, publishedYear: null, pages: null, language: null }, sourceId: '/books/OL1M' });
   }
 }
 
@@ -118,6 +131,8 @@ describe('edition covers by ISBN (story 15-01)', () => {
       .useValue(cloudinary)
       .overrideProvider(COVER_BUDGET)
       .useValue(budget)
+      .overrideProvider(BookFactsSource)
+      .useValue(new OneAuthorFacts())
       .compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
@@ -146,6 +161,7 @@ describe('edition covers by ISBN (story 15-01)', () => {
     await prisma.auditEntry.deleteMany({ where: { subjectType: 'BookEdition', subjectId: { in: editions.map((e) => e.id) } } });
     await prisma.book.deleteMany({ where: { OR: [{ id: { in: bookIds } }, { id: { in: editions.map((e) => e.bookId) } }] } });
     await prisma.editionCover.deleteMany({ where: { isbn: { in: usedIsbns } } });
+    await prisma.isbnFacts.deleteMany({ where: { isbn: { in: usedIsbns } } });
     const users = await prisma.user.findMany({ where: { email: { startsWith: PREFIX, endsWith: '@example.com' } }, select: { id: true } });
     const userIds = users.map((u) => u.id);
     await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
@@ -209,6 +225,36 @@ describe('edition covers by ISBN (story 15-01)', () => {
     expect((await ask(me, isbn).expect(200)).body).toEqual({ status: 'FOUND', url: coverUrl(isbn) });
     expect(source.asked.length).toBe(asked);
     expect(cloudinary.uploads.length).toBe(uploads);
+  });
+
+  it('story 15-07 review round 2 (P2): a cover lookup spends the account\'s Open Library share, the facts lookups\' own; past it UNKNOWN, nothing asked; another account still gets FOUND', async () => {
+    const greedy = await seller('part-couverture');
+    const fair = await seller('part-couverture-2');
+    // The facts lookups of the minute spent the whole share (10 requests).
+    const share = OPEN_LIBRARY_ACCOUNT_SHARES.for(greedy.id);
+    for (let i = 0; i < OPEN_LIBRARY_REQUESTS_PER_ACCOUNT_MINUTE; i++) expect(share.take()).toBe(true);
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    const asked = source.asked.length;
+    expect((await ask(greedy, isbn).expect(200)).body).toEqual({ status: 'UNKNOWN', url: null });
+    expect(source.asked.length).toBe(asked);
+    expect(await prisma.editionCover.findUnique({ where: { isbn } })).toBeNull();
+    expect((await ask(fair, isbn).expect(200)).body).toEqual({ status: 'FOUND', url: coverUrl(isbn) });
+  });
+
+  it('story 15-07 review round 3 (P2-3): a studio minute is facts and cover alike: 2 new books (3 + 1 requests each) of the 10, then the third\'s facts and cover are UNKNOWN', async () => {
+    const me = await seller('minute-studio');
+    const books = [newIsbn(), newIsbn(), newIsbn()];
+    for (const isbn of books) sourceHas(isbn);
+    const factsOf = (isbn: string) => http().get(`/v1/seller/editions/by-isbn?isbn=${isbn}`).set('Cookie', me.cookie).expect(200);
+    for (const isbn of books.slice(0, 2)) {
+      expect((await factsOf(isbn)).body.status).toBe('FOUND');
+      expect((await ask(me, isbn).expect(200)).body.status).toBe('FOUND');
+    }
+    // 8 of the 10 spent: the third book's facts do not fit (its first 2 requests take the last 2,
+    // the author's finds none, as the adapter takes request by request); its cover neither.
+    expect((await factsOf(books[2]!)).body.status).toBe('UNKNOWN');
+    expect((await ask(me, books[2]!).expect(200)).body.status).toBe('UNKNOWN');
   });
 
   it('criterion 2: no cover, or one Cloudinary finds too small, is NONE, nothing kept at Cloudinary, not looked up again for 30 days; a timeout is UNKNOWN and kept nowhere', async () => {

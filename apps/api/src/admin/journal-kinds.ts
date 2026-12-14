@@ -28,6 +28,9 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   ORDER_HANDED_OVER: 'orders',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
+  // A book's facts the owner corrects, or whose reports they set aside (story 15-07).
+  ISBN_FACTS_CORRECTED: 'moderation',
+  ISBN_FACTS_REPORT_DISMISSED: 'moderation',
   TRANSLATION_SWITCHED: 'settings',
   COMMISSION_RATE_CHANGED: 'settings',
 };
