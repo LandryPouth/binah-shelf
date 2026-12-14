@@ -56,8 +56,8 @@ Owner decision (Landry Pouth, 11/12/2026, Claude Code, questions epic 10): decis
 ## Edge Cases
 
 - A copy held in a reader's cart or checkout when the shop is suspended: epic 07's own checks refuse the order (`ownApprovedShop` / `approvedShop`); this story adds no cart code.
-- Paid orders of a suspended shop stay as they are (owner decision 7); the shop owner cannot act on them. Recorded for epic 09 in `docs/ideas.md`.
-- The search index or caches: the public reads are live queries; if any cache exists, the story proves it is not stale after the suspension.
+- Paid orders of a suspended shop stay as they are (owner decision 7); the shop owner reads them (« Vos colis », read only) but cannot act on them. An order still awaiting payment is not paid once the shop is suspended (`markPaid` answers `SHOP_SUSPENDED`, nothing sold); refunding a payment received meanwhile is epic 08/09's, recorded on the Trello card « Rembourser un paiement arrivé après la suspension d'une boutique » (https://trello.com/c/pgHYpiK4).
+- The search index or caches: the public reads are live queries, proven fresh after the suspension (search, suggestions, book page, stores, storefront, the home as computed); the HTTP and page caches on the way are bounded in plan.md's Decisions.
 
 ## UX
 

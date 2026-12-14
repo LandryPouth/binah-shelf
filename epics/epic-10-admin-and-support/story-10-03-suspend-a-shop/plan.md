@@ -46,6 +46,9 @@ Validation focus:
 - **`/help#contact`**: the help page's « Nous joindre » section gets `id="contact"` so « Nous contacter » lands on the contacts.
 - Assumption (owner absent): `AUDIT_KINDS` is story 10-02's and not on `develop`; the journal codes are the plain `SHOP_SUSPENDED` / `SHOP_REINSTATED` (exported from `shops/public`), and 10-02 maps them under « Modération ».
 - Assumption (owner absent): the admin may suspend their own shop; nothing in the spec forbids it and the journal names the actor.
+- **Caches after a suspension (review round 1 P2, owner absent: the bound is kept, not purged)**: every API read is live and proven so in the e2e (search, `/v1/search/suggest`, book offers, `/v1/stores`, storefront 404, the home as `HomeService.home()` computes it). What may still show the shop for a while: the home (`HomeService` memo 60 s, `Cache-Control` 60 s, Next ISR `HOME_REVALIDATE_S` 60 s: about 2 min at most), the suggestions (`s-maxage` 30 s), the sitemap (1 h; the storefront it names already answers 404). Purging them would make `shops` call the catalog and the web server (a revalidation hook), for minutes of exposure on a rare act; a copy is never sellable meanwhile (cart, checkout and payment check the status live).
+- **A suspended shop reads, never writes (review round 1 P2)**: « Mes livres » (`ownShop`, unchanged) and « Vos colis » (`ownApprovedOrSuspendedShop`, new in `shops/public`: approved or suspended, never pending or refused) stay readable; the web shows `SuspendedNotice` above them and renders them read-only (`MyBooks readOnly` outside the stock providers, `Parcels readOnly` without « Accepter » / « Préparer »). Every write still goes through `ownApprovedShop`, whose default refusal now says the shop is suspended (same code `SHOP_NOT_APPROVED`, review P3).
+- **A late payment (review round 1 P2)**: `OrderPayments.payIn` reads the shop `FOR SHARE` after the order's lock and answers `SHOP_SUSPENDED` with nothing sold; the refund is epic 08/09's (Trello https://trello.com/c/pgHYpiK4).
 
 ## Security Questions (for the STRICT review)
 
@@ -65,8 +68,8 @@ Validation focus:
 
 | # | Criterion | Proof |
 |---|---|---|
-| 1 | suspended shop hidden | `apps/api/test/shop-suspension.e2e-spec.ts::suspended shop leaves search, book page, list and storefront` |
-| 2 | owner blocked, sees why | `apps/api/test/shop-suspension.e2e-spec.ts::owner writes refused`; `apps/web/__tests__/seller-suspended.test.tsx::shows reason and contact` |
+| 1 | suspended shop hidden | `apps/api/test/shop-suspension.e2e-spec.ts::suspended shop leaves search, book page, list and storefront` (suggestions and the home included); `apps/api/test/checkout.e2e-spec.ts::a shop suspended after the cart was filled: the order is refused, nothing held, no order (story 10-03)`; `apps/api/test/mark-paid.e2e-spec.ts::a shop suspended after the order was placed: not paid, nothing sold (story 10-03)` |
+| 2 | owner blocked, sees why | `apps/api/test/shop-suspension.e2e-spec.ts::owner writes refused` (orders still readable); `apps/web/__tests__/seller-suspended.test.tsx::shows reason and contact`, `…::« Mes livres »: the band says why, the copies are listed, no « Ajouter un livre », no stock − / +`, `…::« Vos colis »: the paid order is listed, without « Accepter »`; browser check of `/seller`, `/seller/books`, `/seller/orders` (outside verify) |
 | 3 | reinstate | `apps/api/test/shop-suspension.e2e-spec.ts::reinstated shop shows again` |
 | 4 | refusals | `apps/api/test/shop-suspension.e2e-spec.ts::pending shop and short reason refused` |
 | 5 | idempotent | `apps/api/test/shop-suspension.e2e-spec.ts::double suspend writes one line` |
@@ -87,16 +90,18 @@ pnpm run test
 
 Revert the merge, then the rollback file in one transaction (`psql -1`): every `SUSPENDED` shop goes back to `APPROVED` (say so before running it), the enum value and `suspendedAt` are removed, and the migration's `_prisma_migrations` row is deleted. The journal lines stay.
 
+Run the `.down.sql` files right after the revert is deployed, newest first, in a maintenance window (review round 1 P3): the reverted Prisma client no longer knows `SUSPENDED`, so an unfiltered read of a suspended shop (`shopSlugs`, `shopContacts`, the admin queue) fails until they run. Between the phone index's step down and the `UPDATE` back to `APPROVED`, approving another shop with the same number would make the rollback fail cleanly (nothing lost): no approval during the window.
+
 ## Review findings
 
 ### Round 1 — PASS (security / bypass) — 0 P1
 
-- [ ] P2 apps/web/app/[locale]/(seller)/seller/books/page.tsx:34 + orders/page.tsx:30 — suspended seller sees MyBooks with live write controls (all 403 "must be approved"), empty shelf sends to onboarding, /seller/orders shows onboarding (seller-orders.service.ts:81,91 read via ownApprovedShop); suspended-state.tsx:12 comment claims reads stay open — fix: suspended state in getListingShop/seller layout, MyBooks read-only, SuspendedState/banner on /seller/orders and empty /seller/books; open order reads via ownShop (reads stay possible), browser check of both pages
-- [ ] P2 caches (home.service.ts:22 60 s + HOME_REVALIDATE_S 60, search.controller.ts:11 s-maxage 30, sitemap 1 h) — spec edge case "if any cache exists, prove it is not stale" unproved — fix: record the bound in Decisions (owner absent) or revalidate on suspension; extend e2e visible() to /v1/home and suggest
-- [ ] P2 apps/api/src/orders/mark-paid.ts:66-80 — a PENDING_PAYMENT order created before suspension still goes PAID and tellShop notifies a shop that cannot accept; spec says recorded for epic 09 but nothing recorded — fix: payIn reads Store.status → { ok:false, reason:'SHOP_SUSPENDED' } with test; note the refund on a Trello idea card (ideas live in Trello « 💡 Idées », not docs/ideas.md) and fix the spec line
-- [ ] P3 no e2e for cart → suspend → checkout COPIES_UNAVAILABLE without writes — fix: add it
-- [ ] P3 apps/web/lib/shops.ts:95-98 — getMySuspension returns null on any error (500 shows "no shop yet") — fix: only 404 NOT_SUSPENDED → null, throw otherwise
-- [ ] P3 SHOP_NOT_APPROVED message ("doit être validée…") served to a suspended shop — fix: suspension-specific message via ownApprovedShop refusal option
-- [ ] P3 components/admin/shops/all-shops.tsx:49-72 — stale responses not ignored (fast typing / filter change, readMore of old filter) — fix: request counter or AbortController
-- [ ] P3 Rollback Notes — Prisma client without SUSPENDED crashes unfiltered reads until .down.sql; phone index window — fix: say SQL runs right after the revert, in a maintenance window
-- [ ] P3 email banner hides main content at 390 px (pre-existing) — fix: record in the run note « Au retour » / separate PR, not in this story
+- [x] P2 apps/web/app/[locale]/(seller)/seller/books/page.tsx:34 + orders/page.tsx:30 — suspended seller sees MyBooks with live write controls (all 403 "must be approved"), empty shelf sends to onboarding, /seller/orders shows onboarding (seller-orders.service.ts:81,91 read via ownApprovedShop); suspended-state.tsx:12 comment claims reads stay open — fix: suspended state in getListingShop/seller layout, MyBooks read-only, SuspendedState/banner on /seller/orders and empty /seller/books; open order reads via ownShop (reads stay possible), browser check of both pages
+- [x] P2 caches (home.service.ts:22 60 s + HOME_REVALIDATE_S 60, search.controller.ts:11 s-maxage 30, sitemap 1 h) — spec edge case "if any cache exists, prove it is not stale" unproved — fix: record the bound in Decisions (owner absent) or revalidate on suspension; extend e2e visible() to /v1/home and suggest
+- [x] P2 apps/api/src/orders/mark-paid.ts:66-80 — a PENDING_PAYMENT order created before suspension still goes PAID and tellShop notifies a shop that cannot accept; spec says recorded for epic 09 but nothing recorded — fix: payIn reads Store.status → { ok:false, reason:'SHOP_SUSPENDED' } with test; note the refund on a Trello idea card (ideas live in Trello « 💡 Idées », not docs/ideas.md) and fix the spec line
+- [x] P3 no e2e for cart → suspend → checkout COPIES_UNAVAILABLE without writes — fix: add it
+- [x] P3 apps/web/lib/shops.ts:95-98 — getMySuspension returns null on any error (500 shows "no shop yet") — fix: only 404 NOT_SUSPENDED → null, throw otherwise
+- [x] P3 SHOP_NOT_APPROVED message ("doit être validée…") served to a suspended shop — fix: suspension-specific message via ownApprovedShop refusal option
+- [x] P3 components/admin/shops/all-shops.tsx:49-72 — stale responses not ignored (fast typing / filter change, readMore of old filter) — fix: request counter or AbortController
+- [x] P3 Rollback Notes — Prisma client without SUSPENDED crashes unfiltered reads until .down.sql; phone index window — fix: say SQL runs right after the revert, in a maintenance window
+- [~] P3 email banner hides main content at 390 px (pre-existing) — fix: record in the run note « Au retour » / separate PR, not in this story — not this story's diff: goes to « Au retour » of the run note
