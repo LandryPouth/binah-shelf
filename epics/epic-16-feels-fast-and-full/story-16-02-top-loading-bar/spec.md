@@ -28,10 +28,10 @@ Owner, 13/12: « il doit avoir la barre de chargement au dessus de l'app quand o
 ## Acceptance Criteria
 
 - [ ] Given the root layout, when rendered, then exactly one top loader is mounted with the accent token, 3 px, no spinner (web test on the layout).
-- [ ] Given `useNavigate()` called with `/fr/books/x`, then the bar's `start` runs before `router.push`; with `{ replace: true, locale: "en" }`, `router.replace(href, { locale: "en" })` (web test with the router and loader mocked).
+- [ ] Given the app router (`useRouter` of `i18n/navigation.tsx`, which every navigation already goes through; amended at implementation, see plan Decisions), when `push("/books/x")` is called on a French page, then the bar's `start` runs before Next's `router.push("/fr/books/x")`; and `replace` of the language switch's prefixed address starts it before `router.replace` (web test with the router and loader mocked).
 - [ ] Given `trackLoading` around a promise that resolves, and one that rejects, then `start` then `done` run in both cases and the rejection still reaches the caller (unit test).
-- [ ] Given the app's sources, when lint runs, then a raw `router.push` / `router.replace` outside the hook is an error (a lint test or the rule's own fixture), and none remains.
-- [ ] Given the heart inside a book card link, when clicked, then the card does not navigate and the loader's document listener is not reached (web test with a document-level listener spy).
+- [ ] Given the app's sources, when lint runs, then Next's raw router (`useRouter` from `next/navigation`, or `next/router`) outside `i18n/navigation.tsx` is an error (a lint test on a fixture), and none remains.
+- [ ] Given the heart over a book card (laid over it, never inside its link), when clicked, then the bar does not light, while the card's own link does (web test with the real loader).
 - [ ] Given add to cart, seller « Publier » and order « Accepter », when submitted, then `trackLoading` wraps their request (web tests on each, fake API).
 - [ ] Browser check at 390 px (« Slow 3G ») and 1440 px: the bar on a link to a book, on a filter change, on the language switch, on add to cart; none on the heart or on an external link; with reduced motion, no crawl.
 

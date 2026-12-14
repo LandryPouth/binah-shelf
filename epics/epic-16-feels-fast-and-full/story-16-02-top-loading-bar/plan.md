@@ -16,6 +16,14 @@
 - `Assumption (owner absent 13/12)`: `nextjs-toploader` rather than a hand-made bar: it is what the other app runs, it hooks App Router navigations, and it is not a « native component » (a styled div) so the shadcn-only rule holds.
 - `Assumption (owner absent 13/12)`: actions light the bar through one helper at the shared submit paths, not every button: one implementation, and quick toggles (heart) stay silent.
 - The lint restriction is the guard that keeps future `router.push` calls on the hook.
+- **Implementation (16-02, 13/12): the bar lives in the app's own router, not in a new `useNavigate`.** `apps/web/i18n/navigation.tsx` already wraps every `push` / `replace` of the app (story 12-01: the page's language). Its `useRouter` now starts the bar before calling Next's router, so the ~25 call sites keep their code and their tests, and there is one navigation API instead of two. The language switch passes an already-prefixed address (`pageInLocale`), which the router leaves as it is: no `{ locale }` option is needed. Criteria 2 and 4 are read on that router: start before `push` / `replace`; lint refuses `useRouter` imported from `next/navigation` (and `next/router`) everywhere but `i18n/navigation.tsx` (`no-restricted-imports` in `apps/web/.oxlintrc.json`, tests exempt). The two components that used Next's router directly (language switcher, locale sync) moved to the app's.
+- **`stopClick` not added.** No inert control sits inside a link today: the shelf's heart is laid over the card as a sibling (`ListingCard` `actionSpace`), and the book page's heart is outside any link. The library only reacts to a click whose target has an `<a>` ancestor, so the heart never lights it; `top-loader.test.tsx` proves it with the real library. A helper with no caller would be speculative (RULES.md).
+- **Cart line steppers stay silent.** « + » / « − » / « Retirer » are quick, repeatable toggles with their own pending state (like the heart); a bar per tap would flicker. The cart's suggestion « Ajouter » and every other shared submit path are wrapped: add to cart (and replace after the conflict), « Payer », « Accepter », order cancel and back-to-cart, seller « Publier » / « Enregistrer » (new and edit, withdraw, remove), « Colis prêt », account forms.
+- **z-index 1600** (the library's value): `packages/ui` has no z-index scale; dialogs and drawers are `z-50`, so the bar stays above them.
+- **Reduced motion**: read with `useSyncExternalStore`; the library reads its settings once on mount, so the loader is keyed on the preference and mounts again when it is known (after hydration): no crawl, no glow, no transition.
+- **Same-URL navigation**: the library finishes the bar on every `history.pushState` / `replaceState`, so a push to the current page does not leave it stuck.
+- **Overlays light the bar too.** A modal or drawer opens by a URL change (`?modal=…`, `?sheet=…`, `lib/overlays.ts`) through the app router, so the bar runs while Next fetches that address and stops when the overlay is shown. On a slow network that is a real wait, so the bar is honest; signed in, the heart opens nothing and stays silent (browser check). Exempting overlays would need a second router call; not done.
+- **Epic 15 not landed**: the story starts from develop as the run orders it. 15-06's studio replaces `listing-form.tsx`; its own submit must use `useTrackLoading` and the app router when it lands (the lint rule refuses a raw router; the publish wrap is a merge note for whoever merges second).
 
 ## Test Plan
 
@@ -25,12 +33,10 @@
 
 ## Acceptance Traceability
 
-| # | Criterion | Proof |
-|---|---|---|
-| 1 | one loader mounted | |
-| 2 | useNavigate | |
-| 3 | trackLoading | |
-| 4 | lint restriction | |
-| 5 | inert click silent | |
-| 6 | actions wrapped | |
-| 7 | browser check | |
+1. apps/web/__tests__/top-loader.test.tsx::the root layout mounts exactly one, in the accent token, 3 px, without a spinner
+2. apps/web/__tests__/navigation-loading.test.tsx::push: the bar starts first, then the page in the page's language (and ::replace to another language (the language switch): the bar starts, the prefixed address goes as it is)
+3. apps/web/__tests__/navigation-loading.test.tsx::a resolved action: start, then done, and the value comes back (and ::a rejected action: the bar still finishes, and the rejection reaches the caller)
+4. apps/web/__tests__/lint-router.test.ts::useRouter from next/navigation in a component is an error that names the app's router (and ::the app itself has none left)
+5. apps/web/__tests__/top-loader.test.tsx::the heart over a shelf card does not light it; the card's own link does
+6. apps/web/__tests__/cart.test.tsx::signed in: puts one copy, then « Livre ajouté à votre panier. » with « Voir » → /cart; apps/web/__tests__/listing-form.test.tsx::a book Binah does not know: title and author only, no hint; apps/web/__tests__/seller-parcels.test.tsx::« Accepter » posts, says so and reads the page again
+7. browser proof (cdt, 14/12): 390 px Slow 3G fr and 1440 px en with reduced motion; results in tasks.md `## Result`
