@@ -29,7 +29,7 @@ From the cart, the reader chooses how to receive their books among the shop's ow
 - « Payer » creates the order and leads to `/orders/{ref}`. That page reads « Commande créée · paiement à venir », says when the hold ends, and shows the mode, fee, address or pickup slot.
 - Before epic 08, « Payer » only creates the `PENDING_PAYMENT` order and its holds; no payment step follows. *(décidé par le propriétaire le 07/12/2026)*
 - The phone number is asked with the first delivery address, saved with it and copied on the order, with no code at checkout; it is not an identity field (`User` is unchanged). For a pickup, the phone is asked too and saved on the order only. *(décidé par le propriétaire le 07/12/2026)*
-- The phone is ready to be verified later: `DeliveryAddress.phoneVerifiedAt` (nullable, always null in this epic) and `Order.recipientPhoneVerified` (boolean copied at creation, false in this epic). A later story lets the buyer verify their WhatsApp number with epic 03's code (`phone-verification` module, `PhoneCodeSender` of `common/phone-messages`); it is listed in `docs/ideas.md`, not in this epic.
+- The phone is ready to be verified later: `DeliveryAddress.phoneVerifiedAt` (nullable, always null in this epic) and `Order.recipientPhoneVerified` (boolean copied at creation, false in this epic). A later story lets the buyer verify their WhatsApp number with epic 03's code (`phone-verification` module, `PhoneCodeSender` of `common/phone-messages`); it is listed in the Trello « 💡 Idées » list, not in this epic.
 
 ## Acceptance Criteria
 
@@ -55,4 +55,4 @@ Boards: Checkout, Checkout-mobile, Checkout-recevoir-mobile. shadcn only: `Radio
 
 ## Out of Scope
 
-« Payer avec » and any payment (epic 08, board Checkout-payer-mobile); managing addresses from « Mon compte »; delivery time slots (decided 07/12/2026: pickup only); verifying the buyer's phone by a WhatsApp code (later, `docs/ideas.md`); buyer fees (rule A3).
+« Payer avec » and any payment (epic 08, board Checkout-payer-mobile); managing addresses from « Mon compte »; delivery time slots (decided 07/12/2026: pickup only); verifying the buyer's phone by a WhatsApp code (later, the Trello « 💡 Idées » list); buyer fees (rule A3).
