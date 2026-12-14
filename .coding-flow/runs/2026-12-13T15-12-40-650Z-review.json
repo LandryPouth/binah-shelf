@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-13T15:12:40.650Z",
+  "story": "epics/epic-14-mvp-foundation/story-14-07-browser-journeys",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 3,
+    "p3": 7
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-13T15:12:32.328Z",
+    "git": {
+      "commit": "c23a96ad7e21a0335399c9e2f240cf3ea0b078b5",
+      "shortCommit": "c23a96a",
+      "branch": "story-14-07-browser-journeys",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c1effcc1aa05e371bb04c58a657e2efa50a2da90"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -19,3 +19,15 @@ export async function shopSlugs(db: Prisma.TransactionClient, storeIds: string[]
   const rows = await db.store.findMany({ where: { id: { in: storeIds } }, select: { id: true, slug: true } });
   return new Map(rows.map((row) => [row.id, row.slug]));
 }
+
+/**
+ * The number a buyer writes to on WhatsApp (story 11-08): the shop's `phone` as it is now (it may
+ * change it, 03-02), its digits without `+`, only while the shop is APPROVED or SUSPENDED (story
+ * 10-03: the buyer of an accepted order can still reach a suspended shop about it). Null otherwise, or
+ * without a phone. Only for `orders` once `contactOpen` says so: the number is never public.
+ */
+export async function shopWhatsApp(db: Prisma.TransactionClient, storeId: string): Promise<string | null> {
+  const shop = await db.store.findUnique({ where: { id: storeId }, select: { phone: true, status: true } });
+  if (!shop?.phone || (shop.status !== 'APPROVED' && shop.status !== 'SUSPENDED')) return null;
+  return shop.phone.replace(/\D/g, '');
+}

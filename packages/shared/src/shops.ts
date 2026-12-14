@@ -59,6 +59,12 @@ export const SHOP_REVIEW_RULES = {
   reasonMax: 500,
 } as const;
 
+/** The owner's reason to suspend or reinstate a shop (story 10-03): the API's bounds (shop-rules.spec.ts). */
+export const SHOP_SUSPENSION_RULES = {
+  reasonMin: 5,
+  reasonMax: 300,
+} as const;
+
 /**
  * What the team checked by a call or a visit before deciding (story 03-04; décidé par l'humain
  * le 01/12: no document is uploaded). `IDENTITY` for every shop, `RCCM` for a bookshop with

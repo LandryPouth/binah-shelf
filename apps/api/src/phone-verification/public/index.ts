@@ -10,3 +10,5 @@ export { PhoneCallbacksModule } from '../phone-callbacks.module.js';
 export { PhoneCallbacks, CALLBACK_QUEUE_MAX } from '../phone-callbacks.js';
 export { CallbackRequestDto, CallbackRequestListDto } from '../phone-callbacks.dto.js';
 export { VerifiedPhones, VerifiedPhonesModule, type PhoneOfAccount } from '../verified-phones.js';
+// The guichet's masked number (`+237 6•• •• •• 12`), for the owner's « Journal » (story 10-02): the masking stays the verification's.
+export { maskPhone } from '../../common/phone-messages/phone-mask.js';

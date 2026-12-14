@@ -62,7 +62,18 @@ describe("messages sent to the browser", () => {
   });
 
   it("« Mes livres » gets its own copy only (story 04-06, a refused row's « Supprimer »; story 05-01, « Corriger un stock »; story 05-02, « Réservé » and the refusal below the held copies; story 05-03, « Derniers mouvements »; story 05-04, « Stock bas » and « Alerte stock bas à »)", () => {
-    expect(Object.keys(pickMessages(messages, CLIENT_NAMESPACES.myBooks))).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts"]);
+    const myBooks = pickMessages(messages, CLIENT_NAMESPACES.myBooks);
+    expect(Object.keys(myBooks)).toEqual(["myBooks", "stock", "stockHistory", "stockHolds", "stockAlerts", "storefront"]);
+    // Story 10-03: the suspension's band only, never the rest of « Ma boutique ».
+    expect(myBooks.storefront).toEqual({ suspended: messages.storefront.suspended });
+  });
+
+  it("« Vos colis » gets its copy and the suspension's band only (story 10-03)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcels)).toEqual({ sellerParcels: messages.sellerParcels, storefront: { suspended: messages.storefront.suspended } });
+  });
+
+  it("« Préparer un colis » gets the suspension's band too: a suspended shop reads its parcel under it (story 10-03, review 2)", () => {
+    expect(pickMessages(messages, CLIENT_NAMESPACES.sellerParcel).storefront).toEqual({ suspended: messages.storefront.suspended });
   });
 
   it("seller pages get the seller bar instead of the reader's", () => {
@@ -140,6 +151,9 @@ describe("an API code's sentence reaches the browser (review 12-02 round 2)", ()
     "components/cart/cart-view.tsx": "cart",
     "components/checkout/checkout-view.tsx": "checkout",
     "components/seller/settings/delivery-settings.tsx": "sellerSettings",
+    "components/requests/request-form.tsx": "requests",
+    "components/requests/requests-board.tsx": "requests",
+    "components/seller/requests/seller-requests.tsx": "sellerRequests",
   };
 
   it("each segment whose component calls errorText carries the errors group", () => {

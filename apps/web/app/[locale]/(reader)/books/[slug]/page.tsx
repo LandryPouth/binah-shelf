@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { EditionLabel } from "@/components/catalog/edition-label";
+import { ShopWords } from "@/components/catalog/shop-words";
 import { AddToCart } from "@/components/cart/add-to-cart";
 import { KeepHeart } from "@/components/catalog/keep-heart";
 import { CoverCredit } from "@/components/catalog/cover-credit";
@@ -58,7 +59,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   if (!book) return {};
   const t = await getTranslations({ locale, namespace: "seo" });
   const description = plainDescription(
-    book.summary?.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
+    book.summary?.value.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
   );
   // The header picture (story 15-01: the edition cover first, else the cheapest offer's main photo).
   const image = book.picture ?? book.offers[0]?.photos[0];
@@ -156,7 +157,8 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
           {book.summary ? (
             <div className="mt-6.5 hidden max-w-[640px] desktop:block">
               <p className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">{t("rows.summary")}</p>
-              <p className="mt-2 text-base text-ink-2">{book.summary}</p>
+              {/* The work's summary, in the reader's language when translated (story 12-06). */}
+              <ShopWords field={book.summary} className="mt-2 text-base text-ink-2" />
             </div>
           ) : null}
 
@@ -169,9 +171,14 @@ function BookView({ book, marked, hearts, admin }: { book: BookPageData; marked:
                     {
                       key: "summary",
                       label: t("rows.summary"),
-                      value: teaser(book.summary),
+                      // The teaser is in the language shown: the translation's, else the summary's own (review 2).
+                      value: (
+                        <span lang={(book.summary.status === "translated" ? book.summary.lang : book.summary.sourceLang) ?? undefined}>
+                          {teaser(book.summary.value)}
+                        </span>
+                      ),
                       title: t("rows.summary"),
-                      children: <p className="text-[15px] leading-relaxed text-ink">{book.summary}</p>,
+                      children: <ShopWords field={book.summary} className="text-[15px] leading-relaxed text-ink" />,
                     },
                   ]
                 : []),

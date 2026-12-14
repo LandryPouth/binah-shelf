@@ -83,6 +83,13 @@ describe('per-user limits (story 14-03, ported)', () => {
     expect(headers['Retry-After']).toBe(42);
   });
 
+  it('a per-account refusal names its limit in details, so a client tells it from the per-address 429', async () => {
+    parentHandle.mockRejectedValueOnce(new ThrottlerException());
+    const refused = internals(userGuard()).handleRequest(props('perUserCart', CartLike.prototype.cart));
+    await expect(refused).rejects.toMatchObject({ code: 'RATE_LIMITED', details: { limit: 'perUserCart' } });
+    await expect(refused).rejects.toHaveProperty('status', 429);
+  });
+
   it('one bucket per account and limit, shared by every route naming it', () => {
     const options = throttlerOptions();
     const cart = options.throttlers.find((t) => t.name === 'perUserCart')!;
@@ -104,6 +111,8 @@ describe('per-user limits (story 14-03, ported)', () => {
       expect(limitOf('perUserOrderMinute')).toEqual([60_000, 5]);
       expect(limitOf('perUserOrderHour')).toEqual([3_600_000, 20]);
       expect(limitOf('perUserListing')).toEqual([60_000, 30]);
+      expect(limitOf('perUserRequest')).toEqual([60_000, 10]);
+      expect(limitOf('perUserRequestAnswer')).toEqual([60_000, 30]);
       expect(limitOf('perUserCoverLookup')).toEqual([60_000, 10]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
       expect(limitOf('perUserCart')).toEqual([60_000, 30]);

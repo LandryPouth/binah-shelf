@@ -62,7 +62,8 @@ export class PhotoCleanup {
     batch = BATCH,
     deadline = Number.POSITIVE_INFINITY,
   ): Promise<{ destroyed: number; kept: number; deferred: number; stuck: number }> {
-    const due = { createdAt: { lt: new Date(now.getTime() - UPLOAD_TTL_MS) }, listingPhoto: null };
+    // On no listing and no request (a closed or hidden request lets its cover go, story 11-04).
+    const due = { createdAt: { lt: new Date(now.getTime() - UPLOAD_TTL_MS) }, listingPhoto: null, bookRequest: null };
     const stale = await this.prisma.photoUpload.findMany({
       where: due,
       select: { id: true, publicId: true },
@@ -85,7 +86,7 @@ export class PhotoCleanup {
         kept += 1;
         continue;
       }
-      const gone = await this.prisma.photoUpload.deleteMany({ where: { id: upload.id, listingPhoto: null } });
+      const gone = await this.prisma.photoUpload.deleteMany({ where: { id: upload.id, listingPhoto: null, bookRequest: null } });
       destroyed += gone.count;
     }
     const stuck = await this.prisma.photoUpload.count({ where: { ...due, cleanupFailedAt: { not: null } } });

@@ -63,6 +63,9 @@ export type ShopDecisionLine = components['schemas']['ShopDecisionDto'];
 export type CallbackRequest = components['schemas']['CallbackRequestDto'];
 /** « Traduction » of the admin desk (`/v1/admin/translation`, story 12-05): the switch, the costs, the circuit. */
 export type TranslationOverview = components['schemas']['TranslationOverviewDto'];
+/** Story 10-01: an idea of the help page, as the desk reads it, and the desk's list. */
+export type Idea = components['schemas']['IdeaDto'];
+export type IdeaList = components['schemas']['IdeaListDto'];
 /** What a visitor sees of an approved shop (`/v1/stores/{slug}`). */
 export type PublicStore = components['schemas']['PublicStoreDto'];
 export type PublicStoreList = components['schemas']['PublicStoreListDto'];
@@ -135,3 +138,20 @@ export type SellerOrderRow = components['schemas']['SellerOrderRowDto'];
 export type SellerParcel = components['schemas']['SellerParcelDto'];
 export type SellerParcelItem = components['schemas']['SellerParcelItemDto'];
 export type SellerOrderCounts = components['schemas']['SellerOrderCountsDto'];
+/** Story 10-03: « Toutes les boutiques » of the guichet, and the owner's suspension. */
+export type AdminShop = components['schemas']['AdminShopDto'];
+export type AdminShopList = components['schemas']['AdminShopListDto'];
+export type ShopStanding = components['schemas']['ShopStandingDto'];
+export type SellerSuspension = components['schemas']['SellerSuspensionDto'];
+/** The owner's « Journal » (story 10-02). */
+export type JournalLine = components['schemas']['JournalLineDto'];
+export type JournalPage = components['schemas']['JournalPageDto'];
+export type JournalKind = components['schemas']['JournalKind'];
+export type MyRequest = components['schemas']['MyRequestDto'];
+export type RequestAnswer = components['schemas']['RequestAnswerDto'];
+export type SellerRequest = components['schemas']['SellerRequestDto'];
+export type PublicRequest = components['schemas']['PublicRequestDto'];
+export type PublicRequests = components['schemas']['PublicRequestsDto'];
+export type RequestFound = components['schemas']['RequestFoundDto'];
+export type RequestCondition = components['schemas']['RequestCondition'];
+export type RequestSupport = components['schemas']['RequestSupportDto'];

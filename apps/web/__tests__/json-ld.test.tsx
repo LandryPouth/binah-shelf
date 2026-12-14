@@ -99,7 +99,7 @@ describe("JSON-LD (story 14-06)", () => {
       name: "Page Neuve",
       city: "YAOUNDE",
       district: "Bastos",
-      tagline: "Librairie de quartier.",
+      tagline: { value: "Librairie de quartier.", original: "Librairie de quartier.", sourceLang: "fr", lang: "fr", status: "same-language" },
       specialities: [],
       inStock: 3,
       address: "Rue 1.839",

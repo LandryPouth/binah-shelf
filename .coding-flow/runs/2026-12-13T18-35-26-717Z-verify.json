@@ -1,0 +1,232 @@
+{
+  "generatedAt": "2026-12-13T18:35:26.717Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests",
+  "provenance": {
+    "capturedAt": "2026-12-13T18:35:23.007Z",
+    "git": {
+      "commit": "1639d696bb9b2670e36d75696a7a7c95a3b4d46a",
+      "shortCommit": "1639d69",
+      "branch": "story-11-04-reader-requests",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "49962d7781e403dbbc949a242d976efe68a7b7e2"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-11-connected-home-and-requests/story-11-04-reader-requests",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "1c45f1eef0e8d94d61ecdc84806a51c91db1a2f9",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "e46330ac98e85abbec528c50a2cd67a7053788dd3483e1c6c2a952f6a1f1bbb2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "story-11-01-ask-answer-notify",
+    "mergeBase": "67e25210e46f8f804e6a963af82086f6c72b7569",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [
+      "Given Aïcha publishes « Le Pauvre Christ de Bomba », Mongo Beti, Occasion, Douala, ≤ 4 000 F, when anyone opens `/requests`, then the row shows those facts and never her name; given her 11th open request, then 409 `TOO_MANY_OPEN_REQUESTS`.",
+      "Given Paul taps « moi aussi » twice, then the count rises once and his row reads « vous aussi »; given Aïcha on her own request, then 409.",
+      "Given Aïcha's request linked to « Le Monde s'effondre », Yaoundé, Occasion OK, ≤ 6 000 F, when Page 237 publishes an in-stock copy in good condition at 5 500 F, then after the sweep the request is `FOUND`, it reads « Trouvé chez Page 237 · Bon état · 5 500 F », and Aïcha and her supporters each get one `REQUEST_FOUND`; given a copy at 7 000 F, then it stays `OPEN`.",
+      "Given a request created 61 days ago, when the daily sweep runs, then it is `CLOSED` and leaves « Les plus demandés ».",
+      "Given the owner hides a request, then it disappears from every list, and an audit entry names the owner and the reason; given a reader calling the route, then 403.",
+      "Given `/requests` at 390 px and 1440 px, when rendered with the seed, then it matches boards Demande and Demande-mobile.",
+      "Given details « contact : wa.me/2376… », when the request is posted, then the 14-02 guard refuses it with its code and no row is written.",
+      "Given two runs of the expiry sweep at the same moment, when both start, then one runs and the other skips (14-04's lock)."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "67e25210e46f8f804e6a963af82086f6c72b7569",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 345,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 8 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/openapi-client:build: cache hit, replaying logs 3c02f79c6ac074f0\n@binah/shared:build: cache hit, replaying logs b6cd3b95afeeb203\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs da431e75b1c503a4\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs e3745d30d6bd5684\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs d138e5971d175f73\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs a03b09099e470a4d\n@binah/ui:build: cache hit, replaying logs 9b1f26aff9cbb375\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-01-ask-answer-notify/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/translation:build: cache hit, replaying logs d81b8ec1f385ee15\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-05-translation-guardrails-and-admin-switch/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs 1d8c997f80ab2078\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: cache hit, replaying logs 5fc1fff8857f34df\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    47ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 778617,
+      "cache": "partial",
+      "cached": 8,
+      "total": 10,
+      "stdoutTail": "e: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\nok 93 - lint:deps fails when apps/web imports a SQL driver (postgres), naming the rule\n  ---\n  duration_ms: 534.816979\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\nok 94 - lint:deps fails when apps/web imports a package that opens a connection (pg), naming the rule\n  ---\n  duration_ms: 648.945321\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the seller space imports the admin space, naming the rule\nok 95 - lint:deps fails when the seller space imports the admin space, naming the rule\n  ---\n  duration_ms: 649.544243\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when the admin space imports the seller space, naming the rule\nok 96 - lint:deps fails when the admin space imports the seller space, naming the rule\n  ---\n  duration_ms: 869.391726\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when notifications imports a domain module (story 11-01), naming the rule\nok 97 - lint:deps fails when notifications imports a domain module (story 11-01), naming the rule\n  ---\n  duration_ms: 1084.365059\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\nok 98 - lint:deps fails when a module imports the internals of requests (story 11-01), naming the rule\n  ---\n  duration_ms: 786.705045\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\nok 99 - lint:deps fails when requests imports the internals of notifications (story 11-01), naming the rule\n  ---\n  duration_ms: 1000.401358\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when requests imports orders (story 11-01), naming the rule\nok 100 - lint:deps fails when requests imports orders (story 11-01), naming the rule\n  ---\n  duration_ms: 1112.201748\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nnot ok 101 - lint:deps passes on the real tree\n  ---\n  duration_ms: 5754.65358\n  type: 'test'\n  location: '/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/scripts/lint-deps.test.mjs:54:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    \n      error requests-public-only: apps/api/test/reader-requests.e2e-spec.ts → apps/api/src/requests/request-sweeps.service.ts\n    \n    x 1 dependency violations (1 errors, 0 warnings). 1282 modules, 5046 dependencies cruised.\n    \n    \n    \n    1 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 1\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests/scripts/lint-deps.test.mjs:59:10)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 102 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 156.641929\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 103 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 128.922134\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 104 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 145.73204\n  type: 'test'\n  ...\n1..104\n# tests 104\n# suites 0\n# pass 103\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 13954.127614\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: This will cause a hydration error.",
+        "@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/global-error.test.tsx \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 132\u001b[2mms\u001b[22m\u001b[39m",
+        "not ok 101 - lint:deps passes on the real tree",
+        "failureType: 'testCodeFailure'",
+        "error: |-",
+        "error requests-public-only: apps/api/test/reader-requests.e2e-spec.ts → apps/api/src/requests/request-sweeps.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1282 modules, 5046 dependencies cruised.",
+        "code: 'ERR_ASSERTION'",
+        "name: 'AssertionError'",
+        "expected: 0",
+        "# fail 1",
+        "ELIFECYCLE  Test failed. See above for more details."
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4250,
+      "cache": "full",
+      "cached": 10,
+      "total": 10,
+      "stdoutTail": "notate it with `this: void`, or consider using an arrow function instead.\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/cart-one-shop.e2e-spec.ts:200:12]\n@binah/api:lint:  199 |     );\n@binah/api:lint:  200 |     expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  201 |     expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('CART_OTHER_SHOP');\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/requests.e2e-spec.ts:129:12]\n@binah/api:lint:  128 |     const statuses = (await Promise.all([answer(page.owner.cookie, body.id, 4000), answer(page.owner.cookie, body.id, 4100), answer(other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  129 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  130 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint: Found 24 warnings and 0 errors.\n@binah/api:lint: Finished in 3.2s on 477 files with 111 rules using 8 threads.\n\n Tasks:    10 successful, 10 total\nCached:    10 cached, 10 total\n  Time:    41ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 2573,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-11-04-reader-requests\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n  error requests-public-only: apps/api/test/reader-requests.e2e-spec.ts → apps/api/src/requests/request-sweeps.service.ts\n\nx 1 dependency violations (1 errors, 0 warnings). 1282 modules, 5046 dependencies cruised.\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "error requests-public-only: apps/api/test/reader-requests.e2e-spec.ts → apps/api/src/requests/request-sweeps.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1282 modules, 5046 dependencies cruised.",
+        "ELIFECYCLE  Command failed with exit code 1."
+      ]
+    }
+  ]
+}

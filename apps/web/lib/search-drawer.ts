@@ -1,3 +1,4 @@
+import { stopClick } from "@binah/ui/lib/stop-click";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -33,10 +34,13 @@ export function useSearchDrawerOpen(): boolean {
   );
 }
 
-/** A click that should open the drawer instead of following its link (not a new tab, not a download). */
-export function opensSearchDrawer(event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void }): boolean {
+/**
+ * A click that should open the drawer instead of following its link (not a new tab, not a
+ * download). Held with `stopClick`, so the top loading bar does not start on it (story 16-02).
+ */
+export function opensSearchDrawer(event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: Event }): boolean {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
-  event.preventDefault();
+  stopClick(event);
   openSearchDrawer();
   return true;
 }

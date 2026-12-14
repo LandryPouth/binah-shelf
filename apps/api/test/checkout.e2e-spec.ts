@@ -420,6 +420,21 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     expect(await prisma.deliveryAddress.count({ where: { userId: reader.id } })).toBe(0);
   });
 
+  it('a shop suspended after the cart was filled: the order is refused, nothing held, no order (story 10-03)', async () => {
+    const shop = await world.shop('Feuillets suspendus');
+    await setZones(shop.id, [{ districts: ['Bastos'], restOfCity: false, delay: 'NEXT_DAY', feeXaf: 1000 }]);
+    const copy = await world.copy(shop.id, 2, 3000);
+    const reader = await readerWithCart('suspended', [[copy.id, 1]]);
+    const zone = (await checkout(reader.cookie)).options!.zones[0]!;
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+
+    const res = await deliver(reader.cookie, zone).expect(409);
+    expect(res.body.error).toMatchObject({ code: 'COPIES_UNAVAILABLE', details: { listingIds: [copy.id] } });
+    expect((await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).reservedQuantity).toBe(0);
+    expect(await prisma.order.count({ where: { storeId: shop.id } })).toBe(0);
+    expect(await prisma.deliveryAddress.count({ where: { userId: reader.id } })).toBe(0);
+  });
+
   it('an empty cart reads no options; the order is still CART_EMPTY', async () => {
     const reader = await world.reader('empty');
     expect(await checkout(reader.cookie)).toMatchObject({ cart: { items: [], booksXaf: 0 }, options: null, addresses: [] });

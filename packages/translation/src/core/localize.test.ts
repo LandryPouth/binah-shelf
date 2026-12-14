@@ -194,4 +194,41 @@ describe("localize", () => {
       ["42", "skipped"],
     ]);
   });
+
+  describe("cacheOnly (story 12-06: a list never waits on the provider)", () => {
+    it("cacheOnly never calls provider: a miss is the original, status original, no label", async () => {
+      const { deps, provider } = setup();
+      const [field] = await localize([{ text: NOTES, sourceLang: "fr" }], "en", { ...deps, cacheOnly: true });
+      expect(field).toEqual({ value: NOTES, original: NOTES, sourceLang: "fr", lang: "fr", status: "original" });
+      expect(provider.calls).toHaveLength(0);
+    });
+
+    it("cacheOnly reads what the memory holds: a text translated before shows translated, cached", async () => {
+      const { deps, provider } = setup();
+      await localize([{ text: NOTES, sourceLang: "fr" }], "en", deps);
+      const fields = await localize(
+        [
+          { text: NOTES, sourceLang: "fr" },
+          { text: "Coins usés", sourceLang: "fr" },
+          { text: "Already English", sourceLang: "en" },
+        ],
+        "en",
+        { ...deps, cacheOnly: true },
+      );
+      expect(fields.map((f) => [f.value, f.status])).toEqual([
+        [`[en] ${NOTES}`, "cached"],
+        ["Coins usés", "original"],
+        ["Already English", "same-language"],
+      ]);
+      expect(provider.calls).toHaveLength(1);
+    });
+
+    it("cacheOnly with an unreadable memory: originals, nothing sent", async () => {
+      const { deps, provider, store } = setup();
+      vi.spyOn(store, "getMany").mockRejectedValue(new Error("down"));
+      const [field] = await localize([{ text: NOTES, sourceLang: "fr" }], "en", { ...deps, cacheOnly: true });
+      expect(field).toMatchObject({ value: NOTES, status: "original" });
+      expect(provider.calls).toHaveLength(0);
+    });
+  });
 });

@@ -1,0 +1,218 @@
+{
+  "generatedAt": "2026-12-14T03:05:02.155Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop",
+  "provenance": {
+    "capturedAt": "2026-12-14T03:04:58.114Z",
+    "git": {
+      "commit": "155078c06f467f7569a7dde46c5dbf3f440a192f",
+      "shortCommit": "155078c",
+      "branch": "story-10-03-suspend-a-shop",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "545144202e96395aeb0c4e2266c450c89dd3a07c"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-10-admin-and-support/story-10-03-suspend-a-shop",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "2c53e2a5dd98a1d3310fd007b79fe22d46e3a277",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "0ee2555ba2037f8229e97d23c9eec2254f0a1743",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "6605120fb8b79f5a960f26556d18629484fb4e10",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "74299bd5645c9fa4e783434200db43a86fa0f1dc349278beb79911060bc59bd8"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "064f6a87d45953bb569b7cacecf46452b85bbc03",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 8,
+    "unchecked": [],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "064f6a87d45953bb569b7cacecf46452b85bbc03",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 421,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "\n> binah-shelf@ typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/ui:build: cache hit, replaying logs fc2fb8c0ec365489\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/shared:typecheck: cache hit, replaying logs abc41d0642c5fec9\n@binah/shared:build: cache hit, replaying logs a2adbf22b9e0e460\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs 943d57be2646ae9f\n@binah/openapi-client:build: cache hit, replaying logs 7a5e3617055fd247\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 438fba96ee68af81\n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/web:typecheck: cache hit, replaying logs 7ac5afb4b6194b5b\n@binah/api:typecheck: cache hit, replaying logs 3f18bb65018162d5\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    51ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 124,
+      "ok": false,
+      "timedOut": true,
+      "timeoutMs": 1200000,
+      "toolError": null,
+      "durationMs": 1200222,
+      "cache": "unknown",
+      "stdoutTail": "/web:test: /* assert on the output */\n@binah/web:test: \n@binah/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n@binah/web:test: \n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/storefront.test.tsx \u001b[2m(\u001b[22m\u001b[2m22 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4072\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m /seller « Ma vitrine » (stories 03-07, 04-11) \u001b[2m(16)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m shows the shop without data-less blocks\u001b[33m 326\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m edits in place, counts them, and « Publier les changements · 2 » puts them online at once\u001b[33m 468\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m a contact detail in the name, district or address is said under the field while typing (14-02)\u001b[33m 1830\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/admin-desk.test.tsx\u001b[2m > \u001b[22m\u001b[2m/admin: the guichet (story 03-04)\u001b[2m > \u001b[22m\u001b[2mthe filter is the URL's: a chip replaces it, and the list, the chips and the bar follow it (review P2-2)\n@binah/web:test: \u001b[22m\u001b[39mAn update to AllShops inside a test was not wrapped in act(...).\n@binah/web:test: \n@binah/web:test: When testing, code that causes React state updates should be wrapped into act(...):\n@binah/web:test: \n@binah/web:test: act(() => {\n@binah/web:test:   /* fire events that update state */\n@binah/web:test: });\n@binah/web:test: /* assert on the output */\n@binah/web:test: \n@binah/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n@binah/web:test: \n@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/admin-desk.test.tsx\u001b[2m > \u001b[22m\u001b[2m/admin: the guichet (story 03-04)\u001b[2m > \u001b[22m\u001b[2m« Boutiques » with only callbacks waiting: its own empty state, never an empty list (review P3-4)\n@binah/web:test: \u001b[22m\u001b[39mAn update to AllShops inside a test was not wrapped in act(...).\n@binah/web:test: \n@binah/web:test: When testing, code that causes React state updates should be wrapped into act(...):\n@binah/web:test: \n@binah/web:test: act(() => {\n@binah/web:test:   /* fire events that update state */\n@binah/web:test: });\n@binah/web:test: /* assert on the output */\n@binah/web:test: \n@binah/web:test: This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act\n@binah/web:test: \n@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/live-search.test.tsx \u001b[2m(\u001b[22m\u001b[2m15 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 4602\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the live search in the bar at 1440 px \u001b[2m(2)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m dropdown rows and count match the full search: one row per book\u001b[33m 1050\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m ↓ ↓ Enter opens the second book; Escape closes and keeps the text; Enter with no row opens the results\u001b[33m 532\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the hero's search at 1440 px \u001b[2m(1)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m hero field opens the same dropdown\u001b[33m 391\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the live search at 390 px \u001b[2m(5)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the bar's search icon and the hero's field are triggers: each opens the drawer, field focused, results under it\u001b[33m 778\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m the bar's magnifier and the dock's « Chercher » open the drawer on every page, /search included, never navigate\u001b[33m 645\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:    \u001b[32m✓\u001b[39m the live search's source \u001b[2m(2)\u001b[22m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m an answer of the per-copy shape (cached across the deploy, review P3-1) skips its rows, never crashes\u001b[33m 317\u001b[2mms\u001b[22m\u001b[39m\n@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m offers no author row the search would refuse as a query, and the field takes no more than a query\u001b[33m 317\u001b[2mms\u001b[22m\u001b[39m\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m in the band: the count, the order, and the filters in force, each removed by its ✕\u001b[33m 385\u001b[2mms\u001b[22m\u001b[39m",
+        "@binah/web:test: \u001b[22m\u001b[39m<StockToday> is an async Client Component. Only Server Components can be async at the moment. This error is often caused by accidentally adding `'use client'` to a module that was originally written for the server.",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: \u001b[90mstderr\u001b[2m | __tests__/storefront.test.tsx\u001b[2m > \u001b[22m\u001b[2m/seller « Ma vitrine » (stories 03-07, 04-11)\u001b[2m > \u001b[22m\u001b[2ma 2xx answer that is not JSON fails cleanly: the button and the leave guard work again (review 1, P3-3)",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */",
+        "@binah/web:test: /* assert on the output */"
+      ],
+      "signal": "SIGTERM"
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6877,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "other.owner.cookie, body.id, 3900)])).map((r) => r.status);\n@binah/api:lint:  129 |     expect(statuses.sort()).toEqual([201, 201, 409]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  130 |     expect(await prisma.requestAnswer.count({ where: { requestId: body.id } })).toBe(2);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:560:14]\n@binah/api:lint:  559 |       const [only] = await worksTitled(title);\n@binah/api:lint:  560 |       expect(only!.editions.map((e) => e.publisher).sort()).toEqual(['Clé', null]);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  561 |       // An edited author: another book.\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/seller-listings.e2e-spec.ts:675:14]\n@binah/api:lint:  674 |       const editions = await prisma.bookEdition.findMany({ where: { bookId: book.id } });\n@binah/api:lint:  675 |       expect(editions.map((e) => e.publisher).sort()).toEqual(['Clé', 'Clé Poche']);\n@binah/api:lint:      :              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  676 |       await prisma.listing.deleteMany({ where: { bookId: hidden.id } });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/stock-holds.e2e-spec.ts:487:12]\n@binah/api:lint:  486 |     expect(statuses.filter((hold) => hold.status === 'ACTIVE')).toEqual([{ listingId: a.id, quantity: 1, status: 'ACTIVE' }]);\n@binah/api:lint:  487 |     expect((await linesOf(a.id)).filter(([type]) => type === 'RESERVATION_RELEASE').map(([, , held]) => held).sort()).toEqual([-1, -2]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/api:lint:  488 |     expect((await linesOf(b.id)).filter(([type]) => type === 'RESERVATION_RELEASE')).toEqual([['RESERVATION_RELEASE', 0, -1, 2]]);\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(require-array-sort-compare): Require 'compare' argument.\n@binah/api:lint:      ,-[test/identity/password-reset.e2e-spec.ts:366:12]\n@binah/api:lint:  365 |     const statuses = (await Promise.all([reset(token, 'premier8'), reset(token, 'second88')])).map((r) => r.status);\n@binah/api:lint:  366 |     expect(statuses.sort()).toEqual([204, 400]);\n@binah/api:lint:      :            ^^^^^^^^^^^^^^^\n@binah/api:lint:  367 |   });\n@binah/api:lint:      `----\n@binah/api:lint: \n@binah/api:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/api:lint:      ,-[test/title-aliases.e2e-spec.ts:634:16]\n@binah/api:lint:  633 | function isbn13(prefix12: string): string {\n@binah/api:lint:  634 |   const sum = [...prefix12].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);\n@binah/api:lint:      :                ^^^^^^^^^^^\n@binah/api:lint:  635 |   return `${prefix12}${(10 - (sum % 10)) % 10}`;\n@binah/api:lint:      `----\n@binah/api:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/api:lint: \n@binah/api:lint: Found 29 warnings and 0 errors.\n@binah/api:lint: Finished in 6.0s on 531 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    77ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4687,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-10-03-suspend-a-shop\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1408 modules, 5596 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}

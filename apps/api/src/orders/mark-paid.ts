@@ -17,12 +17,13 @@ import { commissionRateBps, orderAcceptHours } from './payment.config.js';
  * - `ok: true`: the order is paid (now, or already: a repeat answers the same payment, nothing new);
  * - `ok: false`: nothing changed. `EXPIRED` / `RELEASED`: a hold can no longer be sold (epic 08 owns
  *   the late payment, brief §6.3); `PAYMENT_EXPIRED` / `CANCELLED`: the order ended before;
- *   `NOT_FOUND`: no such order.
+ *   `SHOP_SUSPENDED`: the shop was suspended after the order was placed (story 10-03): it cannot
+ *   take the order, so it is not paid (epic 08 refunds the money received); `NOT_FOUND`: no such order.
  */
 export type MarkPaidResult =
   // The facts are null only for an order set paid by hand, never through `markPaid`.
   | { ok: true; orderId: string; ref: string; status: OrderStatus; paidAt: Date | null; acceptBy: Date | null; commissionRateBps: number | null }
-  | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' | 'PAYMENT_EXPIRED' | 'CANCELLED' };
+  | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'RELEASED' | 'PAYMENT_EXPIRED' | 'CANCELLED' | 'SHOP_SUSPENDED' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -80,11 +81,17 @@ export class OrderPayments {
   }
 
   private async payIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean }> {
-    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus }>>(Prisma.sql`
-      SELECT "id", "ref", "status"::text AS "status" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
+    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus; storeId: string }>>(Prisma.sql`
+      SELECT "id", "ref", "status"::text AS "status", "storeId" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
     if (!order) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false };
     if (SOLD_STATUSES.includes(order.status)) return { result: await this.paid(tx, order.id), moved: false };
     if (order.status !== 'PENDING_PAYMENT') return { result: { ok: false, reason: order.status as 'PAYMENT_EXPIRED' | 'CANCELLED' }, moved: false };
+    // A shop suspended since the order was placed cannot take it (story 10-03, review P2): not paid,
+    // nothing sold, its holds left to expire. The row is held (`FOR SHARE`): a suspension in flight
+    // waits for this payment, or this payment sees it.
+    const [shop] = await tx.$queryRaw<Array<{ status: string }>>(Prisma.sql`
+      SELECT "status"::text AS "status" FROM "Store" WHERE "id" = ${order.storeId}::uuid FOR SHARE`);
+    if (shop?.status === 'SUSPENDED') return { result: { ok: false, reason: 'SHOP_SUSPENDED' }, moved: false };
 
     // All the copies, then their stock summary, are locked up front, as a cart's `reserve` does (review P2).
     const sales = await this.holds.convertHolderToSaleIn(tx, order.id, now);
