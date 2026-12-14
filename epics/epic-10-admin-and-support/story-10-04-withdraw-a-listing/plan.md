@@ -108,3 +108,9 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): every `
 - [x] P3 e2e — cart/checkout (StockHolds.reserve) and sitemap exclusion of a REMOVED copy untested — fix: add both to the e2e
 - [x] P3 e2e `active hold survives removal` — only asserts the hold stays ACTIVE — fix: convertHolderToSaleIn completes on a REMOVED copy
 - [x] P3 my-listings.service.ts:318-329 — PATCH with `book` on a removed copy runs `references` before the REMOVED check (may answer REFERENCE_DECIDED) — fix: add a `book` change to the refusals list, or check REMOVED on the unlocked `seen` read
+
+### Round 3 — PASS (security/bypass) — 0 P1
+- [ ] P2 apps/web/lib/listing-drafts.ts:236-246, listing-studio.tsx:150-170, studio/[draftId]/page.tsx:31-38 — studio opened directly on a removed copy's draft stays editable; autosave shows « Échec » without reason, leave guard blocks, reload reopens the form (spec 13/12: show « Retiré par Binah Shelf » + reason) — fix: GET /drafts/:id (or the studio page via getMyListing) leads to RemovedState when draft.listingId is REMOVED; saveDraft maps 409 LISTING_REMOVED to a stop reason "removed" that refreshes to RemovedState; web tests for the studio page and the autosave
+- [ ] P3 plan.md ## Rollback + tasks.md ### Rollback Notes — say every REMOVED copy goes back to WITHDRAWN, down.sql now returns never-published copies to DRAFT — fix: align both texts with the down.sql CASE
+- [ ] P3 apps/api/test/listing-removal.e2e-spec.ts (« active hold survives removal », last part) — PUT /v1/cart/items/:id accepts 200|404|409 — fix: assert the single code cart.service.ts:148 copyUnavailable gives
+- [ ] P3 apps/api/src/catalog/in-stock-copies.ts:321-322 — comment says a removed copy's photo is served nowhere; copyFacts (l.446) and order snapshots keep it for paid orders — fix: nuance the comment
