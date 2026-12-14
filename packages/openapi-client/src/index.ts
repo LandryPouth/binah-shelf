@@ -41,6 +41,10 @@ export type SavedAddress = components['schemas']['SavedAddressDto'];
 export type PlaceOrder = components['schemas']['PlaceOrderDto'];
 /** `GET /v1/home`: the public home's shelf, arrivals, example copy and shops. */
 export type HomeData = components['schemas']['HomeDto'];
+/** The idle search page's shelves (story 16-03): « Les plus demandés » and one per rayon, each book with its badge. */
+export type DiscoverData = components['schemas']['DiscoverDto'];
+export type DiscoverBook = components['schemas']['DiscoverBookDto'];
+export type DiscoverBadge = components['schemas']['DiscoverBadge'];
 export type HomeBook = components['schemas']['HomeBookDto'];
 export type HomeStore = components['schemas']['HomeStoreDto'];
 /** The signed-in user (`/v1/auth/me`, sign-up, sign-in). */

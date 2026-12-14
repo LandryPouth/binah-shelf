@@ -53,13 +53,13 @@ Owner, 13/12: « quand on arrive dans livres, on doit avoir un algo qui en fonct
 
 ## Acceptance Criteria
 
-- [ ] Given books A (3 buyers in 30 days), B (1 buyer, 4 shops), C (no buyer, listed 3 days ago, 1 shop) and D (no buyer, 1 shop, listed 40 days ago), all in stock, when `GET /v1/discover` answers, then `popular` is A, B, C, D with badges `MUCH_ASKED`, `MANY_SHOPS`, `NEW`, null; a book sold out or in an unapproved shop is absent; an order not paid does not count.
-- [ ] Given those books in rayons ROMANS (A, B) and SCOLAIRE (C), then `rayons` lists ROMANS then SCOLAIRE with those books in the stated order, and no shelf for an empty rayon.
-- [ ] Given the answer, then it carries `Cache-Control: public, max-age=60` and no buyer id, name or order id appears anywhere in it (e2e reads the raw body).
-- [ ] Given recent searches « mongo beti » (5 results), « xyz » (0) and « poésie » (2), when the idle page renders in the browser, then shelves « Pour « mongo beti » » (5 books) and « Pour « poésie » » (2 books and a « Tout voir » tile) appear before « Les plus demandés », none for « xyz »; « Effacer » removes them (web test, fake API).
-- [ ] Given `/v1/discover` pending, then skeleton rows show; given it fails, then the chips stay and « Réessayer » refetches; given no book in stock, then the honest empty state with « Vendre un livre » (web tests).
-- [ ] Given a book card with each badge, then the badge text is the fr / en copy above and at most one badge shows (web test).
-- [ ] Browser check at 390 px and 1440 px on the dev database, `/fr` and `/en`: the idle page with and without recent searches, the badges, « Tout voir », horizontal scroll on the phone, no horizontal page overflow.
+- [x] Given books A (3 buyers in 30 days), B (1 buyer, 4 shops), C (no buyer, listed 3 days ago, 1 shop) and D (no buyer, 1 shop, listed 40 days ago), all in stock, when `GET /v1/discover` answers, then `popular` is A, B, C, D with badges `MUCH_ASKED`, `MANY_SHOPS`, `NEW`, null; a book sold out or in an unapproved shop is absent; an order not paid does not count.
+- [x] Given those books in rayons ROMANS (A, B) and SCOLAIRE (C), then `rayons` lists ROMANS then SCOLAIRE with those books in the stated order, and no shelf for an empty rayon.
+- [x] Given the answer, then it carries `Cache-Control: public, max-age=60` and no buyer id, name or order id appears anywhere in it (e2e reads the raw body).
+- [x] Given recent searches « mongo beti » (5 results), « xyz » (0) and « poésie » (2), when the idle page renders in the browser, then shelves « Pour « mongo beti » » (5 books) and « Pour « poésie » » (2 books and a « Tout voir » tile) appear before « Les plus demandés », none for « xyz »; « Effacer » removes them (web test, fake API).
+- [x] Given `/v1/discover` pending, then skeleton rows show; given it fails, then the chips stay and « Réessayer » refetches; given no book in stock, then the honest empty state with « Vendre un livre » (web tests).
+- [x] Given a book card with each badge, then the badge text is the fr / en copy above and at most one badge shows (web test).
+- [x] Browser check at 390 px and 1440 px on the dev database, `/fr` and `/en`: the idle page with and without recent searches, the badges, « Tout voir », horizontal scroll on the phone, no horizontal page overflow.
 
 ## Edge Cases
 

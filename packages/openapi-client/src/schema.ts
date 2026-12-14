@@ -96,6 +96,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DiscoverController_shelves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sitemap/books": {
         parameters: {
             query?: never;
@@ -2233,6 +2249,54 @@ export interface components {
             example: components["schemas"]["SearchItemDto"] | null;
             /** @description Up to 6 shops with copies in stock, in a turn that changes each Africa/Douala calendar day (not always the biggest) */
             stores: components["schemas"]["HomeStoreDto"][];
+        };
+        /**
+         * @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds
+         * @enum {string}
+         */
+        DiscoverBadge: "MUCH_ASKED" | "NEW" | "MANY_SHOPS";
+        DiscoverBookDto: {
+            /** @example ville-cruelle */
+            slug: string;
+            /** @example Ville cruelle */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /**
+             * @description The card's picture (story 15-01): the edition cover of the cheapest counted copy whose edition has one (then the oldest), else the main photo (story 15-02) of the cheapest counted copy, under the rules of `SearchItemDto.photoUrl`; null: neither, the web draws a cover
+             * @example /seed/listings/open-book-apples.webp
+             */
+            photoUrl: string | null;
+            /**
+             * @description Whether `photoUrl` is the edition's cover (story 15-01), not a photo of a copy: the web then says nothing of a copy's photo
+             * @example false
+             */
+            photoIsCover: boolean;
+            /**
+             * @description Distinct shops with a copy counted
+             * @example 3
+             */
+            shopsCount: number;
+            /**
+             * @description The lowest price of the copies counted, whole CFA francs (XAF)
+             * @example 2500
+             */
+            minPriceXaf: number;
+            /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
+            matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /** @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds */
+            badge: components["schemas"]["DiscoverBadge"] | null;
+        };
+        DiscoverRayonDto: {
+            rayon: components["schemas"]["Rayon"];
+            /** @description At most 6, by shops in stock, then the most recent arrival */
+            books: components["schemas"]["DiscoverBookDto"][];
+        };
+        DiscoverDto: {
+            /** @description « Les plus demandés »: at most 12 books in stock, by distinct buyers over 30 days, then shops in stock, then the newest first copy */
+            popular: components["schemas"]["DiscoverBookDto"][];
+            /** @description One shelf per rayon with books in stock, in the chips’ order */
+            rayons: components["schemas"]["DiscoverRayonDto"][];
         };
         SitemapEntryDto: {
             /** @example les-impatientes */
@@ -4750,6 +4814,35 @@ export interface operations {
                 };
             };
             /** @description `HOME_TOO_SLOW`: the database stopped the home at its time limit */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DiscoverController_shelves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cached for 60 s (Cache-Control, shared caches included). Not rate-limited. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverDto"];
+                };
+            };
+            /** @description `DISCOVER_TOO_SLOW`: the database stopped the shelves at their time limit */
             503: {
                 headers: {
                     [name: string]: unknown;
