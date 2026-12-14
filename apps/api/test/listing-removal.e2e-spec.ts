@@ -289,6 +289,28 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     expect((await restore(admin, published.id).expect(200)).body).toEqual({ id: published.id, status: 'PUBLISHED' });
     expect(await lines(published.id, 'LISTING_RESTORED')).toHaveLength(1);
 
+    // A DRAFT copy (never published) comes back a DRAFT (review round 4).
+    const draft = await copy(shop.id, 'DRAFT');
+    await remove(admin, draft.id).expect(200);
+    expect((await restore(admin, draft.id).expect(200)).body).toEqual({ id: draft.id, status: 'DRAFT' });
+    expect((await facts(draft.id)).status).toBe('DRAFT');
+
+    // The last removal decides (review round 4): WITHDRAWN, removed, restored, republished by its seller,
+    // removed again for another reason → restore gives PUBLISHED, and « Mes livres » shows the second reason.
+    const { who: chainSeller, shop: chainShop } = await seller('chain');
+    const chained = await copy(chainShop.id, 'WITHDRAWN');
+    await remove(admin, chained.id).expect(200);
+    await restore(admin, chained.id).expect(200);
+    expect((await facts(chained.id)).status).toBe('WITHDRAWN');
+    // Its seller puts it back online (« Remettre en ligne », whose photo rule is 04-07's): only the status matters here.
+    await prisma.listing.update({ where: { id: chained.id }, data: { status: 'PUBLISHED' } });
+    expect((await facts(chained.id)).status).toBe('PUBLISHED');
+    const SECOND_REASON = 'prix sans rapport avec le livre';
+    await remove(admin, chained.id, SECOND_REASON).expect(200);
+    const shelf = (await http().get(`/v1/seller/listings/${chained.id}`).set('Cookie', chainSeller.cookie).expect(200)).body as { removal: { reason: string } | null };
+    expect(shelf.removal?.reason).toBe(SECOND_REASON);
+    expect((await restore(admin, chained.id).expect(200)).body).toEqual({ id: chained.id, status: 'PUBLISHED' });
+
     // A suspended shop (10-03) keeps its restored copy hidden.
     const suspendedCopy = await copy(shop.id);
     await remove(admin, suspendedCopy.id).expect(200);
@@ -344,7 +366,7 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     for (const who_ of [reader, who]) {
       await list(who_).expect(403);
       await remove(who_, c.id).expect(403);
-      await restore(who_, c.id).expect(403);
+      await restore(who_, c.id, 'remis en vente par erreur').expect(403);
     }
     await list(null).expect(401);
     await remove(null, c.id).expect(401);
@@ -362,6 +384,9 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     const { shop } = await seller('paged');
     const copies: Copy[] = [];
     for (let i = 0; i < 21; i++) copies.push(await copy(shop.id));
+    // « En ligne » lists PUBLISHED copies only: a WITHDRAWN or DRAFT copy of the shop never appears (review round 4).
+    const withdrawn = await copy(shop.id, 'WITHDRAWN');
+    const draft = await copy(shop.id, 'DRAFT');
     const first = (await list(admin, { shop: shop.id }).expect(200)).body as { items: Array<{ id: string }>; nextCursor: string | null };
     expect(first.items).toHaveLength(20);
     expect(first.nextCursor).not.toBeNull();
@@ -371,6 +396,8 @@ describe('remove a copy (story 10-04): the owner removes and restores, the copy 
     // Every copy once, newest first.
     const seen = [...first.items, ...second.items].map((row) => row.id);
     expect(new Set(seen)).toEqual(new Set(copies.map((c) => c.id)));
+    expect(seen).not.toContain(withdrawn.id);
+    expect(seen).not.toContain(draft.id);
     const created = await prisma.listing.findMany({ where: { id: { in: seen } }, select: { id: true, createdAt: true } });
     const at = new Map(created.map((row) => [row.id, row.createdAt.getTime()]));
     expect(seen.map((id) => at.get(id)!)).toEqual([...seen.map((id) => at.get(id)!)].sort((a, b) => b - a));

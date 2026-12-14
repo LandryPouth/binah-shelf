@@ -169,9 +169,11 @@ describe("the studio's autosave (story 15-06)", () => {
     const other = vi.fn(async () => json("LISTING_RESERVED"));
     expect(await saveDraft("d1", { copy: { priceXaf: 2600 } }, 3, false, other as unknown as typeof fetch)).toEqual({ ok: false, failed: "LISTING_RESERVED" });
 
-    const { saver, sent } = saverWith([() => ({ ok: false, stop: "removed" })]);
+    const { saver, sent, states } = saverWith([() => ({ ok: false, stop: "removed" })]);
     saver.change({ title: "A" });
     await saver.flush();
+    // Review round 4: never left on « Enregistrement… » (it would hold the leave guard while the refresh fails).
+    expect(states.at(-1)).toBe("saved");
     saver.change({ title: "B" });
     await vi.advanceTimersByTimeAsync(800);
     await saver.retry();

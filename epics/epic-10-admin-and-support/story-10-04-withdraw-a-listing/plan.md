@@ -68,12 +68,12 @@ Validation focus:
 | # | Criterion | Proof |
 |---|---|---|
 | 1 | removed copy hidden | `apps/api/test/listing-removal.e2e-spec.ts::removed copy leaves search, book page and storefront` |
-| 2 | seller blocked, sees why | `apps/api/test/listing-removal.e2e-spec.ts::seller writes refused`; `apps/web/__tests__/my-books-removed.test.tsx::removed row shows reason` |
+| 2 | seller blocked, sees why | `apps/api/test/listing-removal.e2e-spec.ts::seller writes refused`; `apps/web/__tests__/my-books-removed.test.tsx::removed row shows reason`; `apps/web/__tests__/edit-page-removed.test.tsx::shows why the copy was removed, with the reason and « Nous contacter », never the studio` |
 | 3 | restore to previous | `apps/api/test/listing-removal.e2e-spec.ts::restore returns the previous status` |
 | 4 | hold kept | `apps/api/test/listing-removal.e2e-spec.ts::active hold survives removal` |
 | 5 | idempotent, roles | `apps/api/test/listing-removal.e2e-spec.ts::double remove one line, non-admin 403` |
 | 6 | both widths | `apps/web/__tests__/admin-catalogue.test.tsx::search and remove`; `apps/web/__tests__/admin-catalogue.test.tsx::restoring on a phone: the reason in a bottom drawer`; browser pass at 390 px and 1440 px done (tasks.md Result, review round 1; outside verify) |
-| 7 | studio draft refused | `apps/api/test/listing-removal.e2e-spec.ts::studio draft of a removed copy refused, draft kept`; `apps/api/src/listings/apply-draft-removed.spec.ts::refuses a change of the copy alone, writing nothing`; `apps/web/__tests__/my-books-removed.test.tsx::edit page shows why, never the studio` |
+| 7 | studio draft refused | `apps/api/test/listing-removal.e2e-spec.ts::studio draft of a removed copy refused, draft kept`; `apps/api/src/listings/apply-draft-removed.spec.ts::refuses a change of the copy alone, writing nothing`; `apps/web/__tests__/my-books-removed.test.tsx::edit page shows why, never the studio`; `apps/web/__tests__/edit-page-removed.test.tsx::a removed copy that cannot be read still never opens the studio`; `apps/web/__tests__/studio-page-removed.test.tsx::shows why the copy was removed, with the reason, never the form`; `apps/web/__tests__/listing-studio.test.tsx::story 10-04 review round 3 P2: the copy removed while the studio is open, the save refused 409 LISTING_REMOVED stops the saves and refreshes the page to « Retiré par Binah Shelf », never « Échec »` |
 
 ## Commands
 
@@ -116,10 +116,10 @@ Revert the merge, then the rollback file in one transaction (`psql -1`): every `
 - [x] P3 apps/api/src/catalog/in-stock-copies.ts:321-322 — comment says a removed copy's photo is served nowhere; copyFacts (l.446) and order snapshots keep it for paid orders — fix: nuance the comment
 
 ### Round 4 — PASS (tests/spec) — 0 P1 (2nd consecutive PASS: fix and close)
-- [ ] P2 apps/web/app/[locale]/(seller)/seller/books/[id]/page.tsx:29-40 — no page-level test of the removed state on the edit page (criteria 2, 7) — fix: page test like studio-page-removed.test.tsx for EditBookPage (heading, « Raison : … », « Nous contacter », 404 never opens the studio); cite it on traceability rows 2 and 7
-- [ ] P3 plan.md:74 — traceability row 7 misses studio-page-removed.test.tsx and the listing-studio round-3 test — fix: add both
-- [ ] P3 apps/api/test/listing-removal.e2e-spec.ts — DRAFT remove → restore → DRAFT not tested; no chain pinning "last LISTING_REMOVED line wins" — fix: add DRAFT case and chain (WITHDRAWN, removed, restored, republish, removed with reason B → restore gives PUBLISHED, Mes livres shows reason B)
-- [ ] P3 apps/web/components/seller/studio/listing-studio.tsx:295 — publish 409 LISTING_REMOVED shows a form error instead of refreshing to the removed page — fix: router.refresh() as for save; test
-- [ ] P3 apps/web/lib/draft-autosave.ts:209-212 — "removed" stop leaves the indicator on « Enregistrement… » (offline leave guard then blocks) — fix: set a neutral/saved state on stop; test
-- [ ] P3 listing-removal.e2e-spec.ts last test — "online" filter: DRAFT/WITHDRAWN exclusion not proven — fix: add a WITHDRAWN copy and assert it never appears
-- [ ] P3 listing-removal.e2e-spec.ts — 403 check on restore reuses the remove reason — fix: distinct restore reason in the 403 case
+- [x] P2 apps/web/app/[locale]/(seller)/seller/books/[id]/page.tsx:29-40 — no page-level test of the removed state on the edit page (criteria 2, 7) — fix: page test like studio-page-removed.test.tsx for EditBookPage (heading, « Raison : … », « Nous contacter », 404 never opens the studio); cite it on traceability rows 2 and 7
+- [x] P3 plan.md:74 — traceability row 7 misses studio-page-removed.test.tsx and the listing-studio round-3 test — fix: add both
+- [x] P3 apps/api/test/listing-removal.e2e-spec.ts — DRAFT remove → restore → DRAFT not tested; no chain pinning "last LISTING_REMOVED line wins" — fix: add DRAFT case and chain (WITHDRAWN, removed, restored, republish, removed with reason B → restore gives PUBLISHED, Mes livres shows reason B)
+- [x] P3 apps/web/components/seller/studio/listing-studio.tsx:295 — publish 409 LISTING_REMOVED shows a form error instead of refreshing to the removed page — fix: router.refresh() as for save; test
+- [x] P3 apps/web/lib/draft-autosave.ts:209-212 — "removed" stop leaves the indicator on « Enregistrement… » (offline leave guard then blocks) — fix: set a neutral/saved state on stop; test
+- [x] P3 listing-removal.e2e-spec.ts last test — "online" filter: DRAFT/WITHDRAWN exclusion not proven — fix: add a WITHDRAWN copy and assert it never appears
+- [x] P3 listing-removal.e2e-spec.ts — 403 check on restore reuses the remove reason — fix: distinct restore reason in the 403 case

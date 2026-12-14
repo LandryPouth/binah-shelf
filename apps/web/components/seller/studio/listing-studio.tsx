@@ -282,6 +282,8 @@ export function ListingStudio({
     if (outcome.ok) return leave(isChange ? t("toasts.changed", { title: outcome.listing.book.title }) : t("toasts.published", { title: outcome.listing.book.title }));
     if (outcome.signedOut) return router.refresh();
     if (outcome.code === "SHOP_NOT_APPROVED") return refused();
+    // The owner removed the copy while the studio was open (story 10-04): the page shows « Retiré par Binah Shelf ».
+    if (outcome.code === "LISTING_REMOVED") return router.refresh();
     if (outcome.missing) {
       setDraft((current) => ({ ...current, missing: outcome.missing ?? current.missing }));
       return;

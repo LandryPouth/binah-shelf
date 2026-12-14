@@ -208,6 +208,8 @@ export class DraftSaver<P, D> {
       }
       if ("stop" in outcome) {
         this.stopped = true;
+        // Nothing more will be sent: never left on « Enregistrement… », which would hold the leave guard (review 10-04 round 4).
+        this.setState({ kind: "saved", at: null });
         this.options.onStop?.(outcome.stop);
         return;
       }

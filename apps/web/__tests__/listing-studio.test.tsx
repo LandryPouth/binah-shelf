@@ -552,6 +552,17 @@ describe("the one studio (story 15-06)", () => {
     expect(saves()).toHaveLength(1);
   });
 
+  it("story 10-04 review round 4: « Publier » refused 409 LISTING_REMOVED (the copy removed meanwhile) refreshes the page to « Retiré par Binah Shelf », never a form error", async () => {
+    const user = userEvent.setup();
+    studio(readyDraft({ listingId: "l1", listingStatus: "PUBLISHED" }));
+    answer = (url) => (url.endsWith("/publish") ? Response.json({ error: { code: "LISTING_REMOVED", message: "x" } }, { status: 409 }) : null);
+    await user.click(step("Vérifier"));
+    await user.click(screen.getByRole("button", { name: "Publier les modifications" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it("on /en, the studio and its indicator speak English", () => {
     server = draftOf();
     api();
