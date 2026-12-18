@@ -386,6 +386,30 @@ describe('notifications and the shared Meta webhook (story 11-02)', () => {
     expect((await prisma.notification.findUniqueOrThrow({ where: { id: sent.id } })).status).toBe('SENT');
   });
 
+  // Story 13-01 review round 1, P1: the preview runs in development mode on a public address, so
+  // development alone never opens the dev routes: only BINAH_DEV_ROUTES=1 on a developer's machine.
+  it('dev outbox refused in development unless BINAH_DEV_ROUTES=1', async () => {
+    const reader = await readerWithNumber('devflag');
+    const sent = await answeredRequest(reader, 'devflag');
+    const saved = { mode: process.env.NODE_ENV, flag: process.env.BINAH_DEV_ROUTES };
+    try {
+      process.env.NODE_ENV = 'development';
+      for (const flag of [undefined, '', '0', 'true', 'yes']) {
+        if (flag === undefined) delete process.env.BINAH_DEV_ROUTES;
+        else process.env.BINAH_DEV_ROUTES = flag;
+        await http().get('/v1/dev/whatsapp').expect(404);
+        await http().post('/v1/dev/whatsapp/events').send({ kind: 'inbound', wamid: sent.providerMessageId, text: 'STOP' }).expect(404);
+      }
+      expect(await prisma.whatsAppOptOut.count({ where: { phoneE164: reader.phone } })).toBe(0);
+      process.env.BINAH_DEV_ROUTES = '1';
+      await http().get('/v1/dev/whatsapp').expect(200);
+    } finally {
+      process.env.NODE_ENV = saved.mode;
+      if (saved.flag === undefined) delete process.env.BINAH_DEV_ROUTES;
+      else process.env.BINAH_DEV_ROUTES = saved.flag;
+    }
+  });
+
   // Review 11-02 round 1, P2: in development with a real sender (the Cloud API), a played STOP would reach Meta.
   it('dev outbox refused when the message sender in use is not the simulated one', async () => {
     const reader = await readerWithNumber('cloud');

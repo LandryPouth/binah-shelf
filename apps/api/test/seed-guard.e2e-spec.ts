@@ -18,7 +18,36 @@ describe('development seed guard', () => {
     ).toMatch(/not local/);
     expect(seedRefusal('not a url', {})).toMatch(/not a URL/);
     expect(
-      seedRefusal('postgresql://u:p@db.example.com/binah', { SEED_ALLOW: '1' }),
+      seedRefusal('postgresql://u:p@db.example.com/binah', {
+        SEED_ALLOW: '1',
+        PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech',
+      }),
+    ).toBeNull();
+  });
+
+  // Review 13-01 round 1, P2: a machine that cannot tell production apart never seeds a remote base.
+  it('refuses a remote database while PRODUCTION_DB_HOST is unset, whatever NODE_ENV says', () => {
+    for (const env of [{ SEED_ALLOW: '1' }, { SEED_ALLOW: '1', NODE_ENV: 'development' }, { SEED_ALLOW: '1', PRODUCTION_DB_HOST: '  ' }])
+      expect(seedRefusal('postgresql://u:p@ep-prod-123.eu-central-1.aws.neon.tech/binah', env), JSON.stringify(env)).toMatch(/PRODUCTION_DB_HOST is unset/);
+    expect(seedRefusal('postgresql://u:p@localhost:5433/binah', { SEED_ALLOW: '1' })).toBeNull();
+  });
+
+  // Review 13-01 round 1, P2: Neon's default string uses the pooled host of the same endpoint.
+  it('never seeds production through its pooled host either', () => {
+    const cases = [
+      ['ep-prod-123.eu-central-1.aws.neon.tech', 'ep-prod-123-pooler.eu-central-1.aws.neon.tech'],
+      ['ep-prod-123-pooler.eu-central-1.aws.neon.tech', 'ep-prod-123.eu-central-1.aws.neon.tech'],
+    ];
+    for (const [named, used] of cases)
+      expect(
+        seedRefusal(`postgresql://u:p@${used}/binah?sslmode=require`, { PRODUCTION_DB_HOST: named, SEED_ALLOW: '1' }),
+        `${named} / ${used}`,
+      ).toMatch(/production database/);
+    expect(
+      seedRefusal('postgresql://u:p@ep-preview-456-pooler.eu-central-1.aws.neon.tech/binah', {
+        PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech',
+        SEED_ALLOW: '1',
+      }),
     ).toBeNull();
   });
 
@@ -40,6 +69,31 @@ describe('development seed guard', () => {
         SEED_ALLOW_PRODUCTION: '1',
       }),
     ).toBeNull();
+  });
+
+  it('never seeds the production database host, whatever flag is set (story 13-01)', () => {
+    const production = { PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech' };
+    for (const env of [
+      production,
+      { ...production, SEED_ALLOW: '1' },
+      { ...production, NODE_ENV: 'production', SEED_ALLOW: '1', SEED_ALLOW_PRODUCTION: '1' },
+    ]) {
+      expect(
+        seedRefusal('postgresql://u:p@EP-PROD-123.eu-central-1.aws.neon.tech/binah?sslmode=require', env),
+        JSON.stringify(env),
+      ).toMatch(/production database/);
+    }
+    expect(
+      seedRefusal('postgresql://u:p@ep-preview-456.eu-central-1.aws.neon.tech/binah', { ...production, SEED_ALLOW: '1' }),
+    ).toBeNull();
+  });
+
+  it('reads PRODUCTION_DB_HOST pasted as host:port, a whole URL or https, and refuses a malformed one (review round 2)', () => {
+    const host = 'ep-prod-123.eu-central-1.aws.neon.tech';
+    const pooled = `postgresql://u:p@${host.replace('ep-prod-123', 'ep-prod-123-pooler')}/binah`;
+    for (const written of [`${host}:5432`, `postgresql://u:p@${host}/binah`, `https://${host}`])
+      expect(seedRefusal(pooled, { PRODUCTION_DB_HOST: written, SEED_ALLOW: '1' }), written).toMatch(/never seeded/);
+    expect(seedRefusal('postgresql://u:p@localhost:5433/binah', { PRODUCTION_DB_HOST: 'ep prod' })).toMatch(/PRODUCTION_DB_HOST is not a hostname/);
   });
 
   it('refuses a host given as a parameter, which the driver would connect to instead', () => {
