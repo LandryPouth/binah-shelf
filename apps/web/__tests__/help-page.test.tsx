@@ -192,10 +192,14 @@ describe("help messages (story 10-01)", () => {
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
   });
 
-  it("the FAQ says « bientôt » for what a later epic brings: payment, a dispute; the 4-digit code is here (story 09-01)", () => {
-    for (const item of ["pay", "problem"] as const) expect(fr.help.faq.items[item].a).toMatch(/^Bientôt/);
-    expect(fr.help.faq.items.code.a).not.toMatch(/bientôt/i);
-    expect(en.help.faq.items.code.a).not.toMatch(/soon/i);
+  it("the FAQ says « bientôt » for what a later epic brings: payment; the 4-digit code (story 09-01) and the dispute (story 09-04) are here", () => {
+    expect(fr.help.faq.items.pay.a).toMatch(/^Bientôt/);
+    for (const item of ["code", "problem"] as const) {
+      expect(fr.help.faq.items[item].a).not.toMatch(/bientôt/i);
+      expect(en.help.faq.items[item].a).not.toMatch(/soon/i);
+    }
+    // Story 09-04: the answer sends the reader to the order's « Un souci avec cette commande ? ».
+    expect(fr.help.faq.items.problem.a).toContain("Un souci avec cette commande ?");
     const t = createTranslator({ locale: "fr", messages: fr, namespace: "help" });
     expect(t("sellers.items.commission.a")).toContain("jamais sur la livraison");
   });
