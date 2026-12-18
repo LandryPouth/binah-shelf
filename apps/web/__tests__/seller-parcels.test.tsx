@@ -113,6 +113,18 @@ describe("« Vos colis » (story 07-06, boards Vendeur-colis and Vendeur-colis-m
     expect(within(done).queryByRole("link", { name: "Saisir le code" })).toBeNull();
   });
 
+  it("story 09-04: a parcel with an open dispute shows the « Litige » chip, the others none", () => {
+    const orders: SellerOrders = {
+      ...ORDERS,
+      handedOver: [row({ ref: "BNH-2611-0470", status: "HANDED_OVER", titles: ["Le Monde s’effondre"], handedOverAt: "2026-11-26T14:04:00Z", disputeOpen: true })],
+      counts: { ...ORDERS.counts, handedOver: 1 },
+    };
+    renderWithIntl(<Parcels orders={orders} today="" now={NOW} />);
+    const done = within(screen.getByRole("list", { name: "Remis cette semaine" })).getByRole("listitem");
+    expect(done.querySelector('[data-slot="dispute-chip"]')).toHaveTextContent("Litige");
+    expect(document.querySelectorAll('[data-slot="dispute-chip"]')).toHaveLength(1);
+  });
+
   it("the lane names the API's answer time, never a fixed 2 h; the box's count is a shadcn Badge", () => {
     renderWithIntl(<Parcels orders={{ ...ORDERS, acceptHours: 6 }} today="" now={NOW} />);
     expect(screen.getByRole("heading", { level: 2, name: /À accepter/ })).toHaveTextContent("À accepter 1 · réponse sous 6 h");

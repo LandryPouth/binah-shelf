@@ -37,6 +37,8 @@ export const CLIENT_NAMESPACES = {
   cart: ["cart", "book", "orders", "states.rateLimited", "errors"],
   /** /orders and /orders/<ref> (story 07-05): the tabs, the rows and their next pages, « Annuler la commande », « Remettre dans le panier » (a cart write: « Trop d’essais », story 14-03); « Écrire à … sur WhatsApp » (story 11-08). */
   orders: ["orders", "orderContact", "orderTimeline", "book", "states.rateLimited"],
+  /** /orders/<ref>/dispute (story 09-04): the form, the thread, its actions and toasts; a refusal's sentence from `errors`. */
+  orderDispute: ["disputes", "errors"],
   /** /checkout (story 07-04): the modes, the address and pickup forms, the summary, « Payer » and its errors; « Trop d’essais » (story 14-03); a refusal's sentence from `errors` and a refused field’s rule from `validation` (story 12-02). */
   checkout: ["checkout", "book", "states.rateLimited", "errors", "validation"],
   /**
@@ -95,7 +97,7 @@ export const CLIENT_NAMESPACES = {
   sellerRequests: ["sellerRequests", "states.rateLimited", "errors", "requests.form.conditions"],
   /** /seller/orders/<ref> (story 07-07): the parcel, its checklist and « Colis prêt », and 07-06’s « Accepter » on a paid order;
    * the pickup half-day and the delivery delay worded in the page's language (`useHandoverWords`, story 16-04); the order's timeline (story 09-02). */
-  sellerParcel: ["sellerParcel", "sellerParcels", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],
+  sellerParcel: ["sellerParcel", "sellerParcels", "disputes", "errors", "book.conditions", "orderContact", "storefront.suspended", "orders.slot", "orders.weekdays", "orders.delays", "orderTimeline"],
   /** / signed in (story 11-07): « Vos goûts », its chips, « Plus tard », « Mettre à jour » and its errors. */
   connectedHome: ["connectedHome.tastes"],
   /** /dev/whatsapp (story 11-02, development only): the simulated outbox, its statuses and its buttons. */

@@ -76,6 +76,11 @@ export function ParcelRow({ row, now, readOnly = false }: { row: SellerOrderRow;
         <Badge className="absolute -top-2.5 -right-2 h-6 min-w-6 rounded-full bg-ink px-1.5 font-mono text-[12px] text-paper">{row.itemCount}</Badge>
       </span>
       <span className="min-w-0">
+        {row.disputeOpen ? (
+          <Badge data-slot="dispute-chip" className="mb-1.5 h-6 rounded-full bg-accent-soft px-2.5 text-[12px] font-semibold text-accent-strong">
+            {t("dispute")}
+          </Badge>
+        ) : null}
         <span className="block truncate font-serif text-[22px] leading-[1.1] text-ink">{row.titles.join(", ")}</span>
         <span className="mt-1 block text-[13px] text-muted">
           <span className="sr-only">{t("copies", { count: row.itemCount })} · </span>
