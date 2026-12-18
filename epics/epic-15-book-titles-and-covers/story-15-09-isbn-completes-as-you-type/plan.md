@@ -20,6 +20,16 @@
 - Catalogue only, never `IsbnFacts` (owner rule 12, 15-08).
 - 3 suggestions, from 4 digits, nothing when more than 50 match and none is the shop's own (owner 14/12).
 - The barcode scan is 15-10.
+- Branch born from `develop` at a0800f7a (15-07 had landed), not stacked.
+- The cover URL is added by the listings controller (`EditionCovers.foundUrls`): the catalogue module never reads the listings-owned `EditionCover` table (module boundary).
+- « Most copies » = the count of the edition's PUBLISHED listings, every shop; `ownShop` = any listing of the caller's shop, whatever its status (« sold included »). Nothing else about another shop is returned (DTO keys checked by the e2e).
+- « Too vague » (more than 50 matches, counted with `LIMIT 51`) keeps only the shop's own editions; the typo mode skips it (at most a few dozen exact ISBNs).
+- 10 digits starting with 978/979 are an ISBN-13 being typed, never an ISBN-10; 10 other characters are an ISBN-10 (valid: its ISBN-13 exactly; invalid: typo candidates).
+- A statement timeout gives 503 `SEARCH_TOO_SLOW`, as `SellerEditionsService`; the web shows nothing for it (criterion 11).
+- Assumption (owner absent): a pick over a sheet that already holds another book's title asks first with its own overlay (« Remplacer la fiche par ce livre ? »), then erases the facts; the same title (accents, apostrophes, case ignored) is not asked about. Recommendation taken over reusing 15-07's « Changer d'ISBN » text, which speaks of facts « trouvés pour cet ISBN ».
+- Assumption (owner absent): while the seller types an unfinished ISBN (fewer than 10 digits, or 978/979 and fewer than 13) the « Cet ISBN n'est pas valide » sentence and the red border wait for the last digit or the field's blur — found at the browser check, where the sentence showed under every 4-digit prefix beside the suggestions.
+- The list is the title combobox's pattern (listbox, `aria-activedescendant`, `onMouseDown` preventDefault, glass panel), in `BookFields` behind a new `onPickIsbn` prop: the old forms that do not pass it suggest nothing.
+- `ISBN_PREFIX_ACCOUNT_LIMIT` overrides the 120 a minute in dev and test only (as the other per-account limits); the e2e config sets 1000, and the 429 test removes the override to count the real 120 (the limit is read per request).
 
 ## Review findings
 
