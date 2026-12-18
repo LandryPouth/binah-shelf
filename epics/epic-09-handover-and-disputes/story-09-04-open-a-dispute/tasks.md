@@ -1,6 +1,6 @@
 # Tasks — Story 09-04
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -47,6 +47,8 @@ Browser grid, review round 2 (`binah-heavy` + `binah-serve`, private clone `bina
 - Shop (vendeur Bastos), 1440 fr: « Litige » chip on the parcels list; the banner « Il manque un livre », the ticked book, the thread; a reply sent (POST 200, toast). 1440 en, 390 en and fr: Refund / I do not agree / Mark as resolved / Reply, « Répondre »/« Reply » above the tab bar at 390; « Rembourser » opens a bottom drawer at 390.
 - Escalated (status set in the clone): the shop page at 390 fr/en and 1440 en shows « L’équipe Binah Shelf regarde avec vous deux. » and only « Je ne suis pas d’accord » and « Répondre »: no Rembourser nor Marquer comme résolu.
 - No console error. Nothing fixed from this check.
+
+Closure (review round 2): verify green on the branch's private test DB (`binah-heavy ai-flow verify --story …`, 19 min 29 s): typecheck, test (api unit + e2e, web), lint, lint:deps. Two earlier runs went red: through plain `heavy` on the shared `binah_test` (session-store null under a concurrent suite), then two real pins this story moved: the parcels row now carries `disputeOpen` (5ab73f3e) and the help FAQ's dispute answer no longer says « Bientôt » (aaee1ea6).
 
 ### Rollback Notes
 
