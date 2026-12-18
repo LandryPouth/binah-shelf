@@ -19,6 +19,12 @@ type BarcodeDetectorClass = {
 /** The longest wait between two frames read: at most 10 a second. */
 export const SCAN_FRAME_MS = 100;
 
+/**
+ * Frames in a row the detector may fail to read before the scan gives up and says the camera is
+ * unavailable (about 3 s): a frame not ready yet is skipped, a detector that never reads is not.
+ */
+export const SCAN_FAILED_FRAMES_MAX = 30;
+
 function detectorClass(): BarcodeDetectorClass | null {
   if (typeof window === "undefined") return null;
   return (window as unknown as { BarcodeDetector?: BarcodeDetectorClass }).BarcodeDetector ?? null;
@@ -59,7 +65,10 @@ export async function canScanBarcodes(): Promise<boolean> {
 export type BarcodeScanHandlers = {
   /** A book's ISBN was read: the camera is already stopped. */
   onIsbn: (isbn: string) => void;
-  /** Permission refused, no camera, or no detector: the camera is already stopped. */
+  /**
+   * Permission refused, no camera, no detector, a detector failing frame after frame, or the
+   * camera taken away (its track ended): the camera is already stopped.
+   */
   onUnavailable: () => void;
   /** The page was hidden: the camera is already stopped. */
   onHidden?: () => void;
@@ -75,6 +84,7 @@ export function startBarcodeScan(video: HTMLVideoElement, handlers: BarcodeScanH
   let stopped = false;
   let stream: MediaStream | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let failedFrames = 0;
 
   const stop = () => {
     stopped = true;
@@ -100,6 +110,7 @@ export function startBarcodeScan(video: HTMLVideoElement, handlers: BarcodeScanH
     try {
       const codes = await detector.detect(video);
       if (stopped) return;
+      failedFrames = 0;
       for (const code of codes) {
         const isbn = isbnOfBarcode(code);
         if (isbn) {
@@ -109,7 +120,10 @@ export function startBarcodeScan(video: HTMLVideoElement, handlers: BarcodeScanH
         }
       }
     } catch {
-      // A frame not ready yet (the video still starting): the next one is read.
+      // A frame not ready yet (the video still starting): the next one is read, up to a limit.
+      if (stopped) return;
+      failedFrames += 1;
+      if (failedFrames >= SCAN_FAILED_FRAMES_MAX) return unavailable();
     }
     if (!stopped) timer = setTimeout(() => void read(detector), SCAN_FRAME_MS);
   };
@@ -132,6 +146,8 @@ export function startBarcodeScan(video: HTMLVideoElement, handlers: BarcodeScanH
       return;
     }
     stream = granted;
+    // The camera taken away (another app, unplugged): the view would freeze, the seller is told.
+    for (const track of granted.getTracks()) track.addEventListener?.("ended", unavailable);
     video.srcObject = granted;
     try {
       await video.play();

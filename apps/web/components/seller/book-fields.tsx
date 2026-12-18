@@ -314,15 +314,12 @@ export function BookFields({
               ) : null}
               {onScanIsbn && !onAskIsbnChange ? (
                 <IsbnScanner
+                  fieldId={`${id}-isbn`}
                   onIsbn={(isbn) => {
                     setScanUnavailable(false);
                     onScanIsbn(isbn);
                   }}
-                  onUnavailable={() => {
-                    setScanUnavailable(true);
-                    // After the overlay gives the focus back to « Scanner »: the field, to type the ISBN.
-                    setTimeout(() => document.getElementById(`${id}-isbn`)?.focus(), 0);
-                  }}
+                  onUnavailable={() => setScanUnavailable(true)}
                 />
               ) : null}
               <Button

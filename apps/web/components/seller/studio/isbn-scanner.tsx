@@ -10,8 +10,13 @@ import { canScanBarcodes, startBarcodeScan } from "@/lib/barcode-scan";
 type IsbnScannerProps = {
   /** The ISBN read, as if typed: 15-07's lookup follows. */
   onIsbn: (isbn: string) => void;
-  /** Permission refused or no camera: the field says it and takes the focus back. */
+  /** Permission refused or no camera: the field says it. */
   onUnavailable: () => void;
+  /**
+   * The ISBN field's id: after a code found or « Caméra indisponible », the focus goes there
+   * (« Scanner » may disappear once the sheet locks, and the ISBN is typed there).
+   */
+  fieldId: string;
 };
 
 /**
@@ -20,7 +25,7 @@ type IsbnScannerProps = {
  * camera's live view and a frame to aim at. The camera runs only while the video is shown: it
  * stops on « Annuler », on any close, on a code found and when the page is hidden.
  */
-export function IsbnScanner({ onIsbn, onUnavailable }: IsbnScannerProps) {
+export function IsbnScanner({ onIsbn, onUnavailable, fieldId }: IsbnScannerProps) {
   const t = useTranslations("isbnFirst.scan");
   const [supported, setSupported] = useState(false);
   const [open, setOpen] = useState(false);
@@ -41,20 +46,32 @@ export function IsbnScanner({ onIsbn, onUnavailable }: IsbnScannerProps) {
   // Escape, the backdrop, a code found), every track stops at once, without waiting for the
   // overlay's exit animation.
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const focusField = useRef(false);
   useEffect(() => {
     if (!open || !video) return;
     return startBarcodeScan(video, {
       onIsbn: (isbn) => {
+        focusField.current = true;
         setOpen(false);
         handlers.current.onIsbn(isbn);
       },
       onUnavailable: () => {
+        focusField.current = true;
         setOpen(false);
         handlers.current.onUnavailable();
       },
       onHidden: () => setOpen(false),
     });
   }, [open, video]);
+
+  // Closed by a code found or « Caméra indisponible »: the field takes the focus. This effect runs
+  // in the same commit as the overlay's return of the focus to « Scanner », after it (a child's
+  // effects run first), so the field wins without a timer.
+  useEffect(() => {
+    if (open || !focusField.current) return;
+    focusField.current = false;
+    document.getElementById(fieldId)?.focus();
+  }, [open, fieldId]);
 
   if (!supported) return null;
   return (

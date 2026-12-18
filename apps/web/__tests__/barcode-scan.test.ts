@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canScanBarcodes, isbnOfBarcode, startBarcodeScan } from "@/lib/barcode-scan";
+import { canScanBarcodes, isbnOfBarcode, SCAN_FAILED_FRAMES_MAX, startBarcodeScan } from "@/lib/barcode-scan";
 
 type Code = { format: string; rawValue: string };
 
@@ -221,6 +221,67 @@ describe("startBarcodeScan — criteria 2, 3 and 4", () => {
     await flush();
     await vi.advanceTimersByTimeAsync(100);
     expect(onIsbn).toHaveBeenCalledExactlyOnceWith("9782070612758");
+  });
+});
+
+describe("startBarcodeScan — review 15-10 round 1: a scan that cannot go on ends", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("a detector failing frame after frame stops the camera and says it is unavailable, once", async () => {
+    const camera = fakeCamera();
+    installCamera(async () => camera.stream);
+    const { detect } = installDetector([]);
+    detect.mockRejectedValue(new DOMException("unsupported", "NotSupportedError"));
+    const onUnavailable = vi.fn();
+    startBarcodeScan(video(), { onIsbn: vi.fn(), onUnavailable });
+    await flush();
+    await vi.advanceTimersByTimeAsync((SCAN_FAILED_FRAMES_MAX - 2) * 100);
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(camera.stopped()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onUnavailable).toHaveBeenCalledOnce();
+    expect(camera.stopped()).toBe(true);
+    expect(detect).toHaveBeenCalledTimes(SCAN_FAILED_FRAMES_MAX);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(detect).toHaveBeenCalledTimes(SCAN_FAILED_FRAMES_MAX);
+  });
+
+  it("a frame read between failures starts the count again", async () => {
+    installCamera(async () => fakeCamera().stream);
+    const { detect } = installDetector([]);
+    let calls = 0;
+    detect.mockImplementation(async () => {
+      calls += 1;
+      if (calls % 10 === 0) return [];
+      throw new Error("not ready");
+    });
+    const onUnavailable = vi.fn();
+    startBarcodeScan(video(), { onIsbn: vi.fn(), onUnavailable });
+    await flush();
+    await vi.advanceTimersByTimeAsync(SCAN_FAILED_FRAMES_MAX * 300);
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it("the camera taken away (its track ended) stops the scan and says it is unavailable", async () => {
+    const listeners: (() => void)[] = [];
+    const track = { stop: vi.fn(), addEventListener: vi.fn((type: string, listener: () => void) => type === "ended" && listeners.push(listener)) };
+    const stream = { getTracks: () => [track] } as unknown as MediaStream;
+    installCamera(async () => stream);
+    const { detect } = installDetector([]);
+    const onUnavailable = vi.fn();
+    const element = video();
+    startBarcodeScan(element, { onIsbn: vi.fn(), onUnavailable });
+    await flush();
+    expect(listeners).toHaveLength(1);
+    for (const listener of listeners) listener();
+    expect(onUnavailable).toHaveBeenCalledOnce();
+    expect(track.stop).toHaveBeenCalled();
+    expect(element.srcObject).toBeNull();
+    const reads = detect.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(detect.mock.calls.length).toBe(reads);
   });
 });
 

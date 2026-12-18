@@ -1238,6 +1238,33 @@ describe("« Scanner le code-barres » (story 15-10)", () => {
     expect(screen.queryByText("Caméra indisponible : tapez l'ISBN.")).not.toBeInTheDocument();
   });
 
+  it("review 15-10 round 1: a code found gives the ISBN field the focus, even once « Scanner » is gone with the locked sheet", async () => {
+    const user = userEvent.setup();
+    phone([[{ format: "ean_13", rawValue: ISBN }]]);
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/by-isbn") ? Response.json({ status: "CATALOGUE", source: "CATALOGUE", edition: VILLE, facts: null }) : null);
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(isbn()).toHaveValue(ISBN));
+    await waitFor(() => expect(isbn()).toHaveFocus());
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(scanButton()).not.toBeInTheDocument();
+    expect(isbn()).toHaveFocus();
+  });
+
+  it("review 15-10 round 1: the studio unmounted with the scanner open stops the camera", async () => {
+    const user = userEvent.setup();
+    const device = phone();
+    const view = studio(draftOf());
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(device.detect).toHaveBeenCalled());
+    expect(device.stopped()).toBe(false);
+    view.unmount();
+    expect(device.stopped()).toBe(true);
+    const reads = device.detect.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(device.detect.mock.calls.length).toBe(reads);
+  });
+
   it("a sheet filled from an ISBN shows no « Scanner »: « Changer l'ISBN » comes first", async () => {
     const user = userEvent.setup();
     phone();
