@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-18T15:52:13.498Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-10-scan-the-barcode",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "self",
+  "provenance": {
+    "capturedAt": "2026-12-18T15:52:08.979Z",
+    "git": {
+      "commit": "705c4cae10606035f35c7f4e2e4bf736873ef4c3",
+      "shortCommit": "705c4ca",
+      "branch": "story-15-10-scan-the-barcode",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e2d255beee94bee8a4ba2f02bc21a4b334531cce"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

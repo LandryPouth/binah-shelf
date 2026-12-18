@@ -1,6 +1,6 @@
 # Tasks — Story 15-10
 
-## Status: in-progress
+## Status: done
 
 ## Implementation
 
@@ -39,6 +39,15 @@
 - **No detector (the real Chromium, no init script):** no « Scanner »; « Pas d'ISBN ? » / « No ISBN? » alone.
 - Requests during the scans: only the studio's own (`by-isbn`, `cover?isbn=`, the draft's `PATCH`); none carried an image. No console error. Servers stopped, tab closed; screenshots kept out of the repository.
 - Not covered in the browser: the page hidden (covered by `barcode-scan.test.ts`); a real Android phone (see Human to-do).
+
+### Review and closure (18/12)
+
+- Review round 1 (fresh reviewer, QUICK): PASS, 0 P1, 4 P3, all fixed in 705c4cae: focus to the ISBN field after a code found or « Caméra indisponible » from an effect (no timer); a detector failing 30 frames in a row or a camera track ending stops the scan with the unavailable message; a test for unmount with the scanner open. Targeted tests 94/94 (`barcode-scan.test.ts`, `listing-studio.test.tsx`), web `tsc --noEmit` clean, oxlint no new warning.
+- Closing verify (`binah-heavy ai-flow verify --story`): green, 4 commands (typecheck, test, lint, lint:deps), `.coding-flow/runs/2026-12-18T13-25-48-625Z-verify.json`.
+
+### Rollback Notes
+
+- Revert the story's commits: web only, no migration, no API, no dependency, no environment variable.
 
 ## Human to-do
 
