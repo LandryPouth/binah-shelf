@@ -17,3 +17,5 @@ export { boughtCopies, type BoughtCopy, type DeliveryPlace, lastDeliveryPlace, o
 export { OrderPickupWindowDto } from '../orders.dto.js';
 // Story 09-04: what `disputes` reads of an order (parties, status, window dates, lines); it decides who may see it.
 export { disputeOrder, disputeOrderById, type DisputeOrder, type DisputeOrderItem } from '../dispute-facts.js';
+// Story 09-05: the owner's desk — an order's steps and buyer's name, and the queue's refs and shop names.
+export { disputeOrderLabels, disputeOrderSteps, type DisputeOrderSteps } from '../dispute-facts.js';

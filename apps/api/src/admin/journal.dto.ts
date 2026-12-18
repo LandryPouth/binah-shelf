@@ -41,6 +41,8 @@ export class JournalSubjectDto {
   name: string | null;
   @ApiProperty({ description: "A shop whose application waits in the guichet's queue: its name opens the detail" })
   openable: boolean;
+  @ApiPropertyOptional({ format: 'uuid', description: 'An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »' })
+  disputeId?: string;
 }
 
 /** One changed field: « Statut : En attente → Validée ». A phone number is masked; internal ids are left out. */

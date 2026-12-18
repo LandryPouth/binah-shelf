@@ -220,7 +220,8 @@
     "ideas": "Idées",
     "unread": "{count, plural, one {# idée à lire} other {# idées à lire}}",
     "journal": "Journal",
-    "orders": "Commandes"
+    "orders": "Commandes",
+    "disputes": "Litiges"
   },
   "footer": {
     "label": "Pied de page",
@@ -1089,7 +1090,8 @@
       "today": "Aujourd’hui : <link>{count, plural, =0 {aucune boutique} one {# boutique} other {# boutiques}}</link> {count, plural, =0 {n’attend sa vérification} one {attend sa vérification} other {attendent leur vérification}}.",
       "callbacks": "{count, plural, one {# rappel demandé} other {# rappels demandés}} par des vendeurs que WhatsApp n’a pas joints.",
       "sheets": "{count, plural, one {# fiche signalée} other {# fiches signalées}} par des boutiques.",
-      "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs."
+      "reports": "{count, plural, one {# exemplaire signalé} other {# exemplaires signalés}} par des lecteurs.",
+      "disputes": "{count, plural, one {# litige à trancher} other {# litiges à trancher}}."
     },
     "filters": {
       "label": "Filtrer le guichet",
@@ -2954,7 +2956,10 @@
     "DISPUTE_PHOTO_REQUIRED": "Ajoutez au moins une photo : elle aide la boutique à comprendre.",
     "DISPUTE_REFUND_INVALID": "Choisissez toute la commande, ou des livres du litige.",
     "DISPUTE_TOO_EARLY": "Vous pourrez demander l’aide de Binah Shelf 24 h après l’ouverture du litige.",
-    "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé."
+    "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé.",
+    "DISPUTE_ALREADY_DECIDED": "Ce litige est déjà tranché.",
+    "DISPUTE_DECISION_INVALID": "Cette décision ne tient pas : choisissez des livres du litige, et une issue qui va avec.",
+    "DISPUTE_NOT_ESCALATED": "Ce litige n’a pas été transmis à Binah Shelf : la lectrice et la boutique le règlent encore."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3760,7 +3765,8 @@
       "SECOND_FACTOR_VERIFIED": "Code de vérification donné",
       "SECOND_FACTOR_FAILED": "Code de vérification faux",
       "SECOND_FACTOR_RECOVERY_USED": "Code de secours utilisé",
-      "SECOND_FACTOR_RESET": "Double vérification réinitialisée"
+      "SECOND_FACTOR_RESET": "Double vérification réinitialisée",
+      "DISPUTE_DECIDED": "Litige tranché par Binah Shelf"
     },
     "actors": {
       "you": "Vous",
@@ -3777,6 +3783,7 @@
     "byline": "Par {actor} · {date}",
     "reason": "Raison : {reason}",
     "openShop": "Ouvrir la demande de {name}",
+    "openDispute": "Ouvrir le litige de la commande {ref}",
     "showChanges": "Voir ce qui a changé : {action}",
     "overlay": {
       "title": "Ce qui a changé",
@@ -4152,8 +4159,12 @@
         "PROPOSED_RESOLVED": "Propose de clore : le souci est réglé",
         "RESOLVED": "A confirmé : le souci est réglé",
         "ESCALATED": "A demandé l’aide de Binah Shelf",
-        "ESCALATED_SYSTEM": "Transmis à l’équipe Binah Shelf"
-      }
+        "ESCALATED_SYSTEM": "Transmis à l’équipe Binah Shelf",
+        "DECIDED_REFUND_ALL": "A tranché : toute la commande est remboursée",
+        "DECIDED_REFUND_ITEMS": "A tranché : remboursement de {titles}",
+        "DECIDED_NO_REFUND": "A tranché : pas de remboursement"
+      },
+      "decidedRefundLater": "Le remboursement éventuel sera traité avec le paiement."
     },
     "status": {
       "OPEN_reader": "{shop} a reçu votre signalement et vous répond sous 48 h.",
@@ -4262,5 +4273,142 @@
       "confirm": "Envoyer",
       "done": "Réponse envoyée."
     }
+  },
+  "adminDisputes": {
+    "eyebrow": "Guichet · litiges",
+    "title": "Litiges à trancher",
+    "lead": "Les litiges que le lecteur et la boutique n’ont pas réglés entre eux, transmis par l’un d’eux ou par le système. Le plus ancien en premier.",
+    "more": "{shown} litiges affichés sur {total} : tranchez les premiers pour voir les suivants.",
+    "empty": {
+      "label": "Litiges",
+      "title": "Aucun litige à trancher",
+      "description": "Quand un lecteur et une boutique ne s’entendent pas, leur litige arrive ici."
+    },
+    "row": {
+      "open": "Ouvrir le litige de la commande {ref}",
+      "escalatedBy": {
+        "READER": "Transmis par le lecteur",
+        "SHOP": "Transmis par la boutique",
+        "SYSTEM": "Transmis par le système"
+      },
+      "age": "Ouvert le {day}",
+      "last": {
+        "READER": "Le lecteur",
+        "SHOP": "La boutique",
+        "SYSTEM": "Système",
+        "OWNER": "Binah Shelf"
+      },
+      "noText": {
+        "OPENED": "a signalé le souci",
+        "DISAGREE": "n’est pas d’accord",
+        "REFUND_AGREED": "propose un remboursement",
+        "PROPOSED_RESOLVED": "propose de clore",
+        "RESOLVED": "a confirmé",
+        "ESCALATED": "a transmis à Binah Shelf",
+        "DECIDED": "a tranché",
+        "MESSAGE": "a écrit"
+      },
+      "action": "Ouvrir"
+    },
+    "back": "Tous les litiges",
+    "missing": "Ce litige est introuvable.",
+    "detail": {
+      "order": "Commande {ref}",
+      "parties": "{reader} · {shop}",
+      "deletedReader": "Compte supprimé",
+      "steps": {
+        "title": "La commande",
+        "createdAt": "Passée",
+        "paidAt": "Payée",
+        "acceptedAt": "Acceptée",
+        "readyAt": "Prête",
+        "handedOverAt": "Remise",
+        "byAdmin": "confirmée par Binah Shelf",
+        "none": "—"
+      },
+      "stillReady": "La commande attend encore sa remise : vous pouvez la confirmer depuis « Commandes ».",
+      "openOrder": "Ouvrir dans Commandes",
+      "books": {
+        "title": "Annoncé, puis reçu",
+        "listing": "Photo de l’annonce",
+        "reader": "Photos du lecteur",
+        "concerned": "Concerné",
+        "noPhoto": "Pas de photo"
+      },
+      "said": "Ce que chacun dit",
+      "history": {
+        "title": "Sur 12 mois",
+        "reader": "Le lecteur",
+        "shop": "La boutique",
+        "opened": "{count, plural, =0 {aucun litige ouvert} one {# litige ouvert} other {# litiges ouverts}}",
+        "received": "{count, plural, =0 {aucun litige reçu} one {# litige reçu} other {# litiges reçus}}",
+        "refunded": "{count, plural, =0 {aucun remboursé} one {# remboursé} other {# remboursés}}",
+        "against": "{count, plural, =0 {aucun tranché contre lui} one {# tranché contre lui} other {# tranchés contre lui}}",
+        "againstShop": "{count, plural, =0 {aucun tranché contre elle} one {# tranché contre elle} other {# tranchés contre elle}}"
+      },
+      "reason": "Motif : {reason}",
+      "decided": {
+        "title": "Décision",
+        "on": "Tranché le {day} à {time}",
+        "against": {
+          "SHOP": "En faveur du lecteur",
+          "READER": "En faveur de la boutique",
+          "NONE": "Sans suite"
+        }
+      },
+      "notEscalated": "Le lecteur et la boutique règlent encore ce litige : il n’est pas encore à trancher.",
+      "status": {
+        "PENDING_PAYMENT": "En attente de paiement",
+        "PAYMENT_EXPIRED": "Paiement expiré",
+        "CANCELLED": "Annulée",
+        "PAID": "Payée",
+        "ACCEPTED": "Acceptée",
+        "READY_FOR_HANDOVER": "Prête",
+        "HANDED_OVER": "Remise"
+      }
+    },
+    "decision": {
+      "title": "Décision",
+      "outcome": "Issue",
+      "outcomes": {
+        "REFUND_ALL": "Rembourser toute la commande",
+        "REFUND_ITEMS": "Rembourser ces livres",
+        "NO_REFUND": "Ne pas rembourser"
+      },
+      "books": "Livres remboursés",
+      "booksNone": "Cochez au moins un livre.",
+      "side": "En faveur de",
+      "sides": {
+        "SHOP": "Du lecteur",
+        "READER": "De la boutique",
+        "NONE": "Sans suite"
+      },
+      "sideHelp": "Compté dans l’historique de la partie perdante ; « Sans suite » ne compte contre personne.",
+      "reason": "Raison",
+      "reasonHint": "De {min} à {max} caractères. Elle est montrée au lecteur et à la boutique, et gardée dans le journal.",
+      "reasonShort": "Écrivez au moins {min} caractères.",
+      "submit": "Enregistrer la décision",
+      "confirm": {
+        "title": "Trancher le litige {ref} ?",
+        "choice": "{outcome}{count, plural, =0 {} one { (# livre)} other { (# livres)}} · {side}.",
+        "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus. Aucun argent ne bouge ici.",
+        "cancel": "Revenir",
+        "action": "Trancher"
+      },
+      "done": "Litige {ref} tranché.",
+      "noMoney": "Le remboursement éventuel sera traité avec le paiement.",
+      "outcomeNone": "Choisissez une décision.",
+      "sideNone": "Choisissez en faveur de qui."
+    },
+    "errors": {
+      "refused": "Votre session de guichet a expiré.",
+      "alreadyDecided": "Ce litige vient d’être tranché.",
+      "notEscalated": "Ce litige n’est plus à trancher.",
+      "ownOrder": "Vous êtes une partie de cette commande : un autre administrateur tranche.",
+      "invalid": "Cette décision ne tient pas : vérifiez l’issue, les livres et la raison.",
+      "missing": "Ce litige est introuvable.",
+      "failed": "La décision n’a pas pu être enregistrée. Réessayez."
+    },
+    "list": "Litiges à trancher"
   }
 }

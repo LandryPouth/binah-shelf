@@ -144,6 +144,8 @@ export class DisputeDetailDto {
   @ApiProperty({ type: Date, nullable: true, description: '« Marquer comme résolu » by the shop: the reader confirms' }) shopProposedResolvedAt: Date | null;
   @ApiProperty({ type: Date, nullable: true }) resolvedAt: Date | null;
   @ApiProperty({ type: Date, nullable: true }) escalatedAt: Date | null;
+  @ApiProperty({ type: Date, nullable: true, description: 'The owner’s decision (story 09-05)' }) decidedAt: Date | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The owner’s reason, as written (story 09-05)' }) decisionReason: string | null;
   @ApiProperty({ description: 'From when a party may ask for Binah Shelf’s help' }) escalatesFrom: Date;
   @ApiProperty() canEscalate: boolean;
   @ApiProperty({ type: [DisputeEntryDto] }) entries: DisputeEntryDto[];
