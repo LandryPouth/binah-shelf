@@ -10,7 +10,7 @@
 ## Implementation
 
 - [ ] Failing tests first (balanced post, release once, freeze, no release without handover)
-- [ ] Ledger module, booking at payment, release job, 14-day alert, journal
+- [ ] Ledger module, booking at payment, release job, 7-day alert, journal
 - [ ] Order and parcel money line, fr + en; OpenAPI regenerated
 
 ## Validation
