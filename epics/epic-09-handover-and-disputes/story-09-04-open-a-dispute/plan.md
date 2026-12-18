@@ -54,12 +54,12 @@ Unit (window, transitions), e2e (parties, window, guard, escalate timing, idempo
 2. `apps/api/test/disputes.e2e-spec.ts::AC2: a reason needing a photo without one: 422 DISPUTE_PHOTO_REQUIRED…` (+ `apps/api/src/disputes/dispute-window.spec.ts::a reason that needs a photo, sent without: missing…`)
 3. `apps/api/test/disputes.e2e-spec.ts::AC3: handed over 25 h ago, or ready for 1 day (NOT_HANDED_OVER): 409 DISPUTE_WINDOW_CLOSED` (+ `dispute-window.spec.ts::NOT_HANDED_OVER: not after 1 day ready, yes after 4 days…`)
 4. `apps/api/test/disputes.e2e-spec.ts::AC4: « Rembourser » the dispute's book: RESOLVED, REFUND_ITEMS…, no money row`
-5. `apps/api/test/disputes.e2e-spec.ts::AC5: CODE_CONTESTED, the shop silent 48 h, or a reader's 4th dispute in 90 days: ESCALATED by « Système »`
+5. `apps/api/test/disputes.e2e-spec.ts::AC5: CODE_CONTESTED, the shop silent 48 h, or a reader's 4th dispute in 90 days: ESCALATED by « Système »` (+ `::review 09-04 round 2: the 4th dispute counts the 90 days before only…`, `::review 09-04 round 2: once escalated, the owner decides…`)
 6. `apps/api/test/disputes.e2e-spec.ts::AC6: the shop answers, proposes resolved, the reader confirms…`
 7. `apps/api/test/disputes.e2e-spec.ts::AC7: a text with a phone number, from either side: refused by the 14-02 guard`
 8. `apps/api/test/disputes.e2e-spec.ts::AC8: another reader, another shop, the owner: 404/403 and nothing changes; a second open dispute: 409…`
 9. `apps/api/test/disputes.e2e-spec.ts::AC9: escalating 23 h after the opening: 409 DISPUTE_TOO_EARLY; at 25 h: ESCALATED…`
-10. `apps/web/__tests__/disputes.test.tsx::the reader's form: the reasons of the closed list…` + browser check (Result)
+10. `apps/web/__tests__/disputes.test.tsx::the reader's form: the reasons of the closed list…` + browser check (Result), grid completed in review round 2 (reader and shop, 390/1440, fr/en)
 
 ## Commands
 
@@ -91,7 +91,7 @@ Revert; the module and its tables are new. Run `prisma/rollbacks/20261218100100_
 ### Round 2 — PASS (fresh reviewer, tests / spec) — 0 P1
 
 - [x] P2 apps/api/src/listings/photo-cleanup.service.ts:74-80 + photo-uploads.service.ts:199-206 — dispute photo cleanup and the `PHOTO_ATTACHED` refusal are untested — fix: e2e: photo of an open dispute, then resolved 364 days ago, kept; resolved 366 days ago, destroyed; DELETE of an attached upload → 409 `PHOTO_ATTACHED`.
-- [ ] P2 tasks.md § Result + plan.md traceability line 10 — AC10 browser grid incomplete (reader 1440 en, shop /en 390 and 1440 never seen; round 1 fixes not re-checked) — fix: complete the grid via `binah-heavy binah-serve`, incl. `sendRoom` at 390 px, and record it.
+- [x] P2 tasks.md § Result + plan.md traceability line 10 — AC10 browser grid incomplete (reader 1440 en, shop /en 390 and 1440 never seen; round 1 fixes not re-checked) — fix: complete the grid via `binah-heavy binah-serve`, incl. `sendRoom` at 390 px, and record it.
 - [x] P2 apps/web/components/disputes/dispute-photos.tsx:88 — spec « on a phone the picker opens the camera first », no `capture`, no Decision — fix: `capture="environment"`, or a Decision (gallery kept, like listing-photos) + a « Confirm » line in Human to-do.
 - [x] P3 disputes.service.ts:230-243,260-278 — API lets the parties close/refund an ESCALATED dispute (a CODE_CONTESTED leaves the owner's queue by a POST) while the reader screen hides it — fix: 409 once escalated (the owner decides in 09-05), with an e2e, or a Decision + e2e.
 - [x] P3 test AC5 — 90-day bound untested — fix: a dispute dated 91 days ago must not count.

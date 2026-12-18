@@ -42,6 +42,12 @@ Browser check (`binah-heavy` + `binah-serve`, private clone `binah_s0904_browse`
 - Fixed from the check (commit f81826d1): a settled dispute vanished behind a fresh form, it now stays shown with « Signaler un autre souci »; the empty « annoncé / reçu » photo columns showed for a missing book, now only when the reader sent photos; legend spacing of the reason list.
 - Note: at 390 the floating bottom bar covers the « Envoyer » button while scrolling; a cdt click by uid landed on the bar once (tool artefact, a finger scrolls first), the send worked at 1440.
 
+Browser grid, review round 2 (`binah-heavy` + `binah-serve`, private clone `binah_s0904_browse` of the dev DB, dropped on exit; demo accounts, none created; no photo uploaded; servers stopped and tab closed after):
+- Reader, 1440 fr: the form (5 reasons, text, footnote, « Comment ça se passe »). 390 fr: « Envoyer » scrolled to with the tab bar shown ends at 700 px, bar from 760 px: above it, tapped, POST 201, the thread opens with « Marquer comme résolu », the help date and « Répondre » (also above the bar). 390 en and 1440 en/fr: the thread, « Reply » above the bar at 390, no horizontal overflow.
+- Shop (vendeur Bastos), 1440 fr: « Litige » chip on the parcels list; the banner « Il manque un livre », the ticked book, the thread; a reply sent (POST 200, toast). 1440 en, 390 en and fr: Refund / I do not agree / Mark as resolved / Reply, « Répondre »/« Reply » above the tab bar at 390; « Rembourser » opens a bottom drawer at 390.
+- Escalated (status set in the clone): the shop page at 390 fr/en and 1440 en shows « L’équipe Binah Shelf regarde avec vous deux. » and only « Je ne suis pas d’accord » and « Répondre »: no Rembourser nor Marquer comme résolu.
+- No console error. Nothing fixed from this check.
+
 ### Rollback Notes
 
 Review round 1 fixes (18/12, targeted, no verify): `binah-heavy … test/disputes.e2e-spec.ts` 13/13 (4 new tests red first: settled order, hourly notice and proposal, simultaneous openings, suspended shop); API unit `src/disputes src/notifications src/common/errors` 59/59; web `disputes.test.tsx` + `seller-parcels.test.tsx` 17/17; typecheck api, web, openapi-client; oxlint on touched files; check-messages, native, tokens; `lint:deps` clean. OpenAPI and client regenerated (`DISPUTE_ALREADY_SETTLED`).
