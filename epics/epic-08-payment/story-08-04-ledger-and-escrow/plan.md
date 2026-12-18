@@ -31,7 +31,7 @@ Validation focus:
 
 ## Test Plan
 
-Unit: balanced posts, account sums, release eligibility. e2e: pay → hand over → 24 h → release; freeze; 14-day alert; concurrency. Web: money line.
+Unit: balanced posts, account sums, release eligibility. e2e: pay → hand over → 24 h → release; freeze; 7-day alert; concurrency. Web: money line.
 
 ## Acceptance Traceability
 

@@ -22,3 +22,6 @@ playwright-report/
 test-results/
 blob-report/
 packages/e2e-tests/.auth/
+
+# Written by @sentry/nextjs when a build runs with VERCEL set (its managed tunnel), never source (13-01).
+apps/web/app/sentry-tunnel/

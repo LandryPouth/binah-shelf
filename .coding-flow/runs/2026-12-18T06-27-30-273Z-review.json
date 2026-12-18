@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-18T06:27:30.273Z",
+  "story": "epics/epic-13-go-live/story-13-01-deployable",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-18T06:27:26.878Z",
+    "git": {
+      "commit": "645c028a4caf383bc11854d51bf8634c214354ff",
+      "shortCommit": "645c028",
+      "branch": "story-13-01-deployable",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0de9de56e718eb3a72b83dd76077228023625be9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

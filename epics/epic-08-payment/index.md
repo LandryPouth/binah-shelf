@@ -19,7 +19,7 @@ They make the rules A1–A3 (amended), A8–A12 and R4 of `docs/product/business
 
 1. **Legal opinion (CEMAC): after launch, not blocking** (« la plateforme doit d'abord fonctionner, même si on paie des amendes plus tard »). Human to-do `(before: later)`.
 2. **Operators: MTN and Orange.**
-3. **Escrow released 24 h after the handover code** (or 09-03's manual confirmation), never during an open dispute. Without handover: never released automatically; owner alert at 14 days, then refund.
+3. **Escrow released 24 h after the handover code** (or 09-03's manual confirmation), never during an open dispute. Without handover: never released automatically; owner alert at 7 days, then refund (owner, 15/12: 7 days instead of 14).
 4. **Trust option (« Confiance à la boutique »)**: a reader may turn it on for a shop after 3 orders handed over there without a dispute lost by the shop; not offered for a shop approved less than 2 months ago. Money released at the code (not 24 h later), paid in the next 10:00 batch (never immediately). The reader turns it off any time; suspended while a dispute with the shop is open; lost if a dispute is decided against the shop. Activation message: the payment leaves at once, a dispute stays possible, a refund then comes from the shop. Admin switch, 3 positions, from launch: Off / Partenaires (shops flagged « partenaire » by the admin) / Toutes (aimed at ~6 months after launch).
 5. **Dispute won after release: the shop's debt**, deducted from its next payouts (negative balance « à rembourser », visible); the reader is refunded when the debt is covered; if the shop no longer sells, the owner decides.
 6. **Payouts: one per shop per day at 10:00, minimum 500 F.**
@@ -63,7 +63,7 @@ Integer francs, append-only `LedgerEntry` (double entry, each with an origin: ru
 
 1. **PAID** (collection 400): `provider_cash` +total, `escrow_held[order]` +total.
 2. **Released** 24 h after `HANDED_OVER` (09-01) or 09-03's manual confirmation — **at the handover** when the trust option is on (08-08) — and never while a dispute is open: `escrow_held` −total; `shop_available` +shop share; `platform_revenue` +service fees (reader part + shop part). The commission is final only here (rule A6).
-3. **Not handed over**: never released; owner alert at 14 days after payment, then refund (08-07).
+3. **Not handed over**: never released; owner alert at 7 days after payment, then refund (08-07).
 4. **Refund** (whole or some books, 08-07): from `escrow_held` while held; after release, `shop_available` is debited (it may go negative) and the reader's refund waits until the debt is covered, or the owner decides.
 5. **Paid out** at 10:00 (08-06): `shop_available` → `shop_paid_out` on 400; a failure reverses the entry.
 - Balances are sums over entries, never an editable number. Invariant (08-09): `Σ escrow_held + Σ max(shop_available, 0) + Σ refunds_pending + platform_revenue (not withdrawn) + suspense − provider_fees ≈ SOLDE`, any drift alerts.
@@ -112,10 +112,10 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 1. [story-08-01-pay-with-mtn](story-08-01-pay-with-mtn/spec.md) — walking skeleton: « Payer avec MTN », the adapter (v2 + simulated), intents and operations, polling, `markPaid`, « Payée » on both sides *(STRICT)*
 2. [story-08-02-orange-and-duplicates](story-08-02-orange-and-duplicates/spec.md) — Orange's passive USSD flow (checkbox, countdown, « Composer », « Relancer ») and the 5-minute duplicate block with confirmation *(STRICT)*
 3. [story-08-03-service-fees-and-rates](story-08-03-service-fees-and-rates/spec.md) — the global rate (10 % + MMGate fees), « Frais de service » paid by the reader at launch, copied at order creation; the admin's rates and split (folds 10-06) *(STRICT)*
-4. [story-08-04-ledger-and-escrow](story-08-04-ledger-and-escrow/spec.md) — the ledger; money held at payment, released 24 h after the code, frozen by a dispute, never released without handover (alert at 14 days) *(STRICT)*
+4. [story-08-04-ledger-and-escrow](story-08-04-ledger-and-escrow/spec.md) — the ledger; money held at payment, released 24 h after the code, frozen by a dispute, never released without handover (alert at 7 days) *(STRICT)*
 5. [story-08-05-verified-payout-number](story-08-05-verified-payout-number/spec.md) — the shop's payout number: WhatsApp code, holder's name through MMGate, 72 h protection on change *(STRICT)*
 6. [story-08-06-daily-payouts](story-08-06-daily-payouts/spec.md) — one payout per shop per day at 10:00 (min 500 F), outbox with 311/305/307 handling, debts deducted *(STRICT)*
-7. [story-08-07-refunds-whole-or-partial](story-08-07-refunds-whole-or-partial/spec.md) — refunds of an order or some of its books, from a cancellation, a dispute (09-04/09-05), 14 days without handover, or a late payment; the shop's debt after release *(STRICT)*
+7. [story-08-07-refunds-whole-or-partial](story-08-07-refunds-whole-or-partial/spec.md) — refunds of an order or some of its books, from a cancellation, a dispute (09-04/09-05), 7 days without handover, or a late payment; the shop's debt after release *(STRICT)*
 8. [story-08-08-trust-a-shop](story-08-08-trust-a-shop/spec.md) — « Confiance à la boutique »: eligibility, activation message, release at the code, suspension and loss, admin switch Off / Partenaires / Toutes *(STRICT)*
 9. [story-08-09-reconciliation-and-money-view](story-08-09-reconciliation-and-money-view/spec.md) — nightly reconciliation against MMGate's balance, review queue for unknown and orphan operations, the owner's « Argent » tab and alerts *(STRICT)*
 10. [story-08-10-shop-statements](story-08-10-shop-statements/spec.md) — the shop's « Relevés »: held, available, paid out, « à rembourser », next payout, per order *(STANDARD)*

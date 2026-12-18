@@ -18,6 +18,15 @@ export interface DevOutboxMessage {
   status: string;
 }
 
+/**
+ * Whether the dev routes are open (story 13-01 review round 1, P1): development mode alone is not
+ * enough, since the preview runs it on a public address. A developer opens them with
+ * `BINAH_DEV_ROUTES=1` in apps/api/.env; tests open them on their own. Read at each request.
+ */
+export function devRoutesOpen(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV === 'test' || (env.NODE_ENV === 'development' && env.BINAH_DEV_ROUTES?.trim() === '1');
+}
+
 /** The dev outbox's template name of epic 03's verification codes. */
 const CODE_TEMPLATE = 'code';
 
@@ -30,8 +39,8 @@ const PLAY = z.discriminatedUnion('kind', [
 /**
  * The simulated WhatsApp outbox of development (story 11-02): what the dev senders would have sent,
  * with the status Meta's (played) webhook gave each, and a way to play a status or a reply through
- * the real signed webhook path. Development and tests only, and only while the message sender in
- * use is the simulated one (a played « STOP » is confirmed through it): anywhere else every route
+ * the real signed webhook path. Tests, and development with `BINAH_DEV_ROUTES=1` only (never the
+ * public preview), and only while the message sender in use is the simulated one (a played « STOP » is confirmed through it): anywhere else every route
  * is a 404. A verification code is shown masked: the dev terminal prints it, the page never does.
  * Out of the OpenAPI document, like the webhook.
  */
@@ -85,6 +94,6 @@ export class DevWhatsAppController {
   }
 
   private guard(): void {
-    if (!this.player.available() || !this.sender.simulated) throw new NotFoundException();
+    if (!devRoutesOpen() || !this.player.available() || !this.sender.simulated) throw new NotFoundException();
   }
 }
