@@ -5,5 +5,9 @@
  */
 export { DisputesModule } from '../disputes.module.js';
 export { type DisputeOutcomeOf, outcomeOf } from '../dispute-outcome.js';
+// Story 09-05: the owner's « Litiges » (list, read, decide), for `admin/disputes.controller.ts`.
+export { OwnerDisputes } from '../owner-disputes.service.js';
+export { OwnerDisputesModule } from '../owner-disputes.module.js';
+export { DecideDisputeDto, OwnerDisputeDto, OwnerDisputeListDto } from '../owner-disputes.dto.js';
 // The escalation sweep and its job's name, for the e2e of story 09-04 only (it runs the sweep at a chosen time).
 export { DISPUTE_ESCALATION_JOB, DisputeSweeps } from '../dispute-sweeps.service.js';

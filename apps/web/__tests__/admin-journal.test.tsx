@@ -79,7 +79,7 @@ describe("the guichet's « Journal » tab (story 10-02)", () => {
     const t = createTranslator({ locale: "fr", messages, namespace: "adminNav" });
     renderWithIntl(<AdminNavLinks label="Guichet, rubriques" items={adminNavItems(t, null)} />);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/translation", "/admin/journal"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/disputes", "/admin/translation", "/admin/journal"]);
     expect(screen.getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
   });
 

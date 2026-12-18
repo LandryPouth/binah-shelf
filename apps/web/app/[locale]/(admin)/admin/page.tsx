@@ -4,9 +4,12 @@ import { Desk } from "@/components/admin/desk";
 import { AllShops } from "@/components/admin/shops/all-shops";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
+import { Link } from "@/i18n/navigation";
+import { getOwnerDisputes } from "@/lib/admin-disputes";
 import { visitorApi } from "@/lib/api";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
+import { routes } from "@/lib/navigation";
 import { getReportedCopies } from "@/lib/reports";
 import { cityNames, getCallbackRequests, getFactsReports, getPendingShops } from "@/lib/shops";
 
@@ -32,6 +35,9 @@ export default async function AdminPage() {
   const reports = reported.kind === "ready" ? reported.list.items : [];
   // Every copy with open reports, past the 200 rows the list carries.
   const reportCount = reported.kind === "ready" ? reported.list.total : 0;
+  // Story 09-05: « N litiges à trancher », linked to « Litiges ».
+  const disputes = await getOwnerDisputes(client);
+  const disputeCount = disputes.kind === "ready" ? disputes.list.total : 0;
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();
@@ -56,6 +62,13 @@ export default async function AdminPage() {
         {callbacks.length ? <p className="mt-4 text-muted">{t("brief.callbacks", { count: callbacks.length })}</p> : null}
         {sheets.length ? <p className="mt-1 text-muted">{t("brief.sheets", { count: sheets.length })}</p> : null}
         {reportCount ? <p className="mt-1 text-muted">{t("brief.reports", { count: reportCount })}</p> : null}
+        {disputeCount ? (
+          <p className="mt-1 text-muted">
+            <Link href={routes.adminDisputes} className="text-accent-strong underline decoration-2 underline-offset-[6px] hover:text-accent-deep">
+              {t("brief.disputes", { count: disputeCount })}
+            </Link>
+          </p>
+        ) : null}
       </div>
       <ClientMessages segment="admin">
         <Desk shops={shops} callbacks={callbacks} sheets={sheets} reports={reports} reportCount={reportCount} now={now.toISOString()} cityNames={cities} />

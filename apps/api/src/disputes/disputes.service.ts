@@ -64,6 +64,8 @@ const DISPUTE_SELECT = {
   shopProposedResolvedAt: true,
   resolvedAt: true,
   escalatedAt: true,
+  decidedAt: true,
+  decisionReason: true,
   messages: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: ENTRY_SELECT },
 } as const satisfies Prisma.DisputeSelect;
 
@@ -118,6 +120,9 @@ export type DisputeView = {
     shopProposedResolvedAt: Date | null;
     resolvedAt: Date | null;
     escalatedAt: Date | null;
+    /** The owner's decision (story 09-05): when, and the reason as written; never whom it went against. */
+    decidedAt: Date | null;
+    decisionReason: string | null;
     /** When a party may ask for Binah Shelf's help (24 h after the opening). */
     escalatesFrom: Date;
     canEscalate: boolean;
@@ -475,6 +480,8 @@ export class DisputesService {
         shopProposedResolvedAt: dispute.shopProposedResolvedAt,
         resolvedAt: dispute.resolvedAt,
         escalatedAt: dispute.escalatedAt,
+        decidedAt: dispute.decidedAt,
+        decisionReason: dispute.decisionReason,
         escalatesFrom: new Date(dispute.openedAt.getTime() + DISPUTE_RULES.escalateAfterHours * HOUR),
         canEscalate: (dispute.status === 'OPEN' || dispute.status === 'SHOP_ANSWERED') && canEscalate(dispute, now),
         entries: dispute.messages.map((entry) => ({

@@ -180,6 +180,10 @@ export type JournalPage = components['schemas']['JournalPageDto'];
 export type JournalKind = components['schemas']['JournalKind'];
 /** An order as the owner reads it to confirm its handover by hand (story 09-03): never the code nor the reader's contact. */
 export type OwnerOrder = components['schemas']['OwnerOrderDto'];
+// Story 09-05: « Litiges » of the guichet.
+export type OwnerDisputeList = components['schemas']['OwnerDisputeListDto'];
+export type OwnerDisputeRow = components['schemas']['OwnerDisputeRowDto'];
+export type OwnerDispute = components['schemas']['OwnerDisputeDto'];
 export type MyRequest = components['schemas']['MyRequestDto'];
 export type RequestAnswer = components['schemas']['RequestAnswerDto'];
 /** A request the reader supports, with the copies shops put on sale for it (story 11-09 review). */

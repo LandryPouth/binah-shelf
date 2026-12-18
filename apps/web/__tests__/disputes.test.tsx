@@ -43,6 +43,8 @@ const OPEN: DisputeView = {
     shopProposedResolvedAt: null,
     resolvedAt: null,
     escalatedAt: null,
+    decidedAt: null,
+    decisionReason: null,
     escalatesFrom: "2026-12-19T08:00:00Z",
     canEscalate: false,
     entries: [
@@ -157,5 +159,39 @@ describe("disputes (story 09-04)", () => {
     expect(within(section).queryByRole("button", { name: "Marquer comme résolu" })).toBeNull();
     expect(within(section).getByRole("button", { name: "Je ne suis pas d’accord" })).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Répondre" })).toBeInTheDocument();
+  });
+
+  it("decided by Binah Shelf (story 09-05): both parties read the outcome, the reason and that any refund comes with the payment; never whom it went against; no action left", () => {
+    const decided: DisputeView = {
+      ...OPEN,
+      dispute: {
+        ...OPEN.dispute!,
+        status: "DECIDED",
+        outcome: "REFUND_ITEMS",
+        outcomeBy: "OWNER",
+        refundItemIds: [LINE_A],
+        escalatedBy: "READER",
+        escalatedAt: "2026-12-19T09:00:00Z",
+        resolvedAt: "2026-12-20T09:00:00Z",
+        decidedAt: "2026-12-20T09:00:00Z",
+        decisionReason: "Les photos montrent les pages collées.",
+        entries: [
+          ...OPEN.dispute!.entries,
+          { id: "e2", side: "OWNER", kind: "DECIDED", text: null, disagreeReason: null, itemIds: [LINE_A], photos: [], createdAt: "2026-12-20T09:00:00Z", mine: false, authorDeleted: false },
+        ],
+      },
+    };
+    for (const view of [<ReaderDispute key="reader" view={decided} />, <ShopDispute key="shop" view={decided} />]) {
+      const { unmount } = renderWithIntl(view);
+      const thread = screen.getByRole("list", { name: "Échanges" });
+      expect(thread.textContent).toContain("A tranché : remboursement de Ville cruelle");
+      expect(thread.textContent).toContain("Les photos montrent les pages collées.");
+      expect(thread.textContent).toContain("Le remboursement éventuel sera traité avec le paiement.");
+      expect(document.body.textContent).toContain("L’équipe Binah Shelf a tranché.");
+      expect(document.body.textContent).not.toMatch(/En faveur|Sans suite/);
+      expect(screen.queryByRole("button", { name: "Rembourser" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Répondre" })).toBeNull();
+      unmount();
+    }
   });
 });

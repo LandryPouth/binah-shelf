@@ -63,6 +63,8 @@ export const CLIENT_NAMESPACES = {
   adminJournal: ["journal"],
   /** /admin/orders (story 09-03): the ref search, the order's rows and statuses, « Confirmer la remise » with its reason and toasts. */
   adminOrders: ["adminOrders", "orders.statuses", "orders.modes"],
+  /** /admin/disputes (story 09-05): the rows, the dispute's steps, books, thread and counts, the decision form, its overlay and toasts. */
+  adminDisputes: ["adminDisputes", "adminDesk.wait", "disputes.reasons", "disputes.disagreeReasons", "disputes.thread"],
   /** /admin/catalogue (story 10-04): the search, the chips, the rows, the reason overlay and its toasts; the conditions' names. */
   adminCatalogue: ["adminCatalogue", "book.conditions"],
   /**

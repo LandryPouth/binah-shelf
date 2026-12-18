@@ -17,7 +17,7 @@ export type Decision = { outcome: DecisionOutcome; refundItemIds: string[]; deci
  * the shop or no one (a parcel lost, nobody at fault); « Pas de remboursement » is « en faveur de la
  * boutique » (against the reader) or « sans suite » (no one).
  */
-const SIDES: Record<DecisionOutcome, readonly DecidedAgainst[]> = {
+export const DECISION_SIDES: Record<DecisionOutcome, readonly DecidedAgainst[]> = {
   REFUND_ALL: ['SHOP', 'NONE'],
   REFUND_ITEMS: ['SHOP', 'NONE'],
   NO_REFUND: ['READER', 'NONE'],
@@ -30,7 +30,7 @@ const SIDES: Record<DecisionOutcome, readonly DecidedAgainst[]> = {
  * outside the dispute, a line twice, lines with « Pas de remboursement »). Nothing here moves money.
  */
 export function decisionOf(orderItemIds: readonly string[], disputeItemIds: readonly string[], input: DecisionInput): Decision | null {
-  if (!SIDES[input.outcome].includes(input.decidedAgainst)) return null;
+  if (!DECISION_SIDES[input.outcome].includes(input.decidedAgainst)) return null;
   const sent = input.itemIds ?? [];
   if (input.outcome === 'NO_REFUND') return sent.length === 0 ? { outcome: 'NO_REFUND', refundItemIds: [], decidedAgainst: input.decidedAgainst } : null;
   if (input.outcome === 'REFUND_ALL') {

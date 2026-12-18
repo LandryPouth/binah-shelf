@@ -73,3 +73,32 @@ export async function disputeOrderById(db: Pick<Prisma.TransactionClient, 'order
   const { store, ...order } = row;
   return { ...order, storeOwnerId: store.ownerId, storeName: store.name };
 }
+
+/** What the owner's desk adds to a dispute's order (story 09-05): the buyer's name and every step's date. */
+export type DisputeOrderSteps = {
+  buyerName: string;
+  createdAt: Date;
+  paidAt: Date | null;
+  acceptedAt: Date | null;
+  readyAt: Date | null;
+  handedOverAt: Date | null;
+  /** The handover was confirmed by hand by Binah Shelf (story 09-03). */
+  handedOverByAdmin: boolean;
+};
+
+/** The order's steps for the owner's dispute page (story 09-05), by the order's id; never the code nor a payment detail. */
+export async function disputeOrderSteps(db: Pick<Prisma.TransactionClient, 'order'>, id: string): Promise<DisputeOrderSteps | null> {
+  const row = await db.order.findUnique({
+    where: { id },
+    select: { createdAt: true, paidAt: true, acceptedAt: true, readyAt: true, handedOverAt: true, handedOverByAdmin: true, buyer: { select: { name: true } } },
+  });
+  if (!row) return null;
+  const { buyer, ...steps } = row;
+  return { ...steps, buyerName: buyer.name };
+}
+
+/** Each order's ref and shop name, by id (the owner's queue of disputes, story 09-05). */
+export async function disputeOrderLabels(db: Pick<Prisma.TransactionClient, 'order'>, ids: readonly string[]): Promise<Map<string, { ref: string; storeName: string }>> {
+  const rows = await db.order.findMany({ where: { id: { in: [...ids] } }, select: { id: true, ref: true, store: { select: { name: true } } } });
+  return new Map(rows.map((row) => [row.id, { ref: row.ref, storeName: row.store.name }]));
+}
