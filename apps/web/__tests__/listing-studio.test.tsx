@@ -1034,6 +1034,20 @@ describe("the ISBN completes as you type (story 15-09)", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("criterion 8: digits still being typed are not « pas valide »; the sentence comes back when the field is left", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    catalogue(() => Response.json({ suggestions: [CANT], typoOf: null }));
+    await user.type(isbn(), "9781");
+    await screen.findByRole("option", { name: /Can't Hurt Me/ });
+    await pause(900); // the draft is saved, and the shape check has run
+    expect(screen.queryByText("Cet ISBN n'est pas valide : vérifiez ses chiffres.")).not.toBeInTheDocument();
+    expect(isbn()).not.toHaveAttribute("aria-invalid", "true");
+    await user.click(title());
+    expect(await screen.findByText("Cet ISBN n'est pas valide : vérifiez ses chiffres.")).toBeInTheDocument();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
   it("criterion 8: a tap (touch or mouse) takes a suggestion", async () => {
     const user = userEvent.setup();
     studio(draftOf());

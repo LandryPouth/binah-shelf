@@ -17,7 +17,7 @@ import { fieldClass, TextField } from "@/components/auth/fields";
 import { ContactWarning, useContactText, useContactWarning } from "@/components/seller/contact-warning";
 import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
 import type { ContactReason } from "@/lib/plain-text-guard";
-import { typedPartOf, useIsbnSuggestions } from "@/lib/isbn-suggestions";
+import { isbnDigitsOf, typedPartOf, useIsbnSuggestions } from "@/lib/isbn-suggestions";
 import { searchEditions } from "@/lib/seller-listings";
 import type { FactsOrigin } from "@binah/openapi-client";
 
@@ -203,6 +203,10 @@ export function BookFields({
   const isbnItems = isbnAnswer?.suggestions ?? [];
   const isbnTypo = isbnAnswer?.typoOf ?? null;
   const isbnListOpen = isbnEditable && isbnTyping && isbnItems.length > 0;
+  // An ISBN still being typed is not yet « pas valide »: the sentence waits for the last digit or the field's blur.
+  const isbnDigits = isbnDigitsOf(values.isbn);
+  const isbnUnfinished = isbnEditable && isbnTyping && (isbnDigits.length < 10 || (isbnDigits.length < 13 && /^97[89]/.test(isbnDigits)));
+  const isbnError = isbnUnfinished && errors.isbn === "isbnInvalid" ? undefined : errors.isbn;
   const isbnListId = `${id}-isbn-suggestions`;
   const isbnOptionId = (index: number) => `${isbnListId}-${index}`;
   const isbnOption = (index: number) => ({ role: "option", "aria-selected": index === isbnActive }) as const;
@@ -284,11 +288,11 @@ export function BookFields({
           {...isbnCombobox}
           readOnly={Boolean(onAskIsbnChange)}
           maxLength={REFERENCE_RULES.isbnTypedMax}
-          invalid={Boolean(errors.isbn || isbnOther)}
+          invalid={Boolean(isbnError || isbnOther)}
           describedBy={isbnOther ? `${id}-isbn-other` : errorId("isbn")}
           autoComplete="off"
           className={onAskIsbnChange ? "bg-mist font-mono text-ink-2" : "font-mono"}
-          aria-describedby={errors.isbn || isbnOther ? (isbnOther ? `${id}-isbn-other` : errorId("isbn")) : `${id}-isbn-hint`}
+          aria-describedby={isbnError || isbnOther ? (isbnOther ? `${id}-isbn-other` : errorId("isbn")) : `${id}-isbn-hint`}
           labelAside={
             <span className="flex items-center gap-3">
               {onAskIsbnChange ? (
@@ -313,8 +317,8 @@ export function BookFields({
           <p id={`${id}-isbn-hint`} className="mt-1.5 text-[13px] text-muted">
             {tIsbn("hint")}
           </p>
-          {errorLine("isbn")}
-          {isbnListOpen && isbnTypo && !errors.isbn ? (
+          {isbnError ? errorLine("isbn") : null}
+          {isbnListOpen && isbnTypo && !isbnError ? (
             <p data-slot="isbn-typo" className="mt-1.5 text-[13px] text-danger">
               {t("errors.isbnInvalid")}
             </p>
@@ -334,7 +338,7 @@ export function BookFields({
             ) : null}
             {(isbnListOpen ? isbnItems : []).map((suggestion, index) => {
               const [before, typedPart, after] = isbnTypo ? (["", "", suggestion.isbn] as const) : typedPartOf(suggestion.isbn, values.isbn);
-              const line = [suggestion.publishedYear, suggestion.publisher].filter(Boolean).join(" · ");
+              const line = [suggestion.author, suggestion.publishedYear, suggestion.publisher].filter(Boolean).join(" · ");
               return (
                 <Button
                   variant="bare"
@@ -352,27 +356,29 @@ export function BookFields({
                     index === isbnActive && "bg-paper",
                   )}
                 >
-                  <BookCover
-                    title={suggestion.title}
-                    author={suggestion.author}
-                    photo={suggestion.coverUrl ? { src: suggestion.coverUrl, alt: "" } : undefined}
-                    className="w-[34px]"
-                  />
+                  {/* The cover's printed title is not read again: the option already says it. */}
+                  <span aria-hidden="true" className="block w-[34px]">
+                    <BookCover
+                      title={suggestion.title}
+                      author={suggestion.author}
+                      photo={suggestion.coverUrl ? { src: suggestion.coverUrl, alt: "" } : undefined}
+                      className="w-full"
+                    />
+                  </span>
                   <span className="min-w-0 leading-tight">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate font-serif text-[19px] text-ink">{suggestion.title}</span>
+                    <span className="block truncate font-serif text-[19px] text-ink">{suggestion.title}</span>
+                    <span className="block truncate text-[12.5px] text-muted">{line}</span>
+                    <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-mono text-[12.5px] text-ink-2">
+                        {before}
+                        {typedPart ? <b className="font-semibold text-ink">{typedPart}</b> : null}
+                        {after}
+                      </span>
                       {suggestion.ownShop ? (
-                        <Badge variant="outline" data-slot="isbn-own-shop" className="h-auto shrink-0 rounded-full px-2 py-0.5 text-[11.5px] text-ink">
+                        <Badge variant="outline" data-slot="isbn-own-shop" className="h-auto rounded-full px-2 py-0 text-[11.5px] text-ink">
                           {tIsbn("suggest.ownShop")}
                         </Badge>
                       ) : null}
-                    </span>
-                    <span className="block truncate text-[12.5px] text-muted">{suggestion.author}</span>
-                    {line ? <span className="block truncate text-[12.5px] text-muted">{line}</span> : null}
-                    <span className="block truncate font-mono text-[12.5px] text-ink-2">
-                      {before}
-                      {typedPart ? <b className="font-semibold text-ink">{typedPart}</b> : null}
-                      {after}
                     </span>
                   </span>
                 </Button>
