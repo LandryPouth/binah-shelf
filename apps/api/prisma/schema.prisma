@@ -322,6 +322,8 @@ model PhotoUpload {
   listingPhoto    ListingPhoto?
   /// The request it shows, once attached (story 11-04; one request at most).
   bookRequest     BookRequest?
+  /// The dispute message it shows, once attached (story 09-04; one message at most).
+  disputePhoto    DisputePhoto?
 
   @@index([storeId, createdAt])
   @@index([userId, createdAt])
@@ -506,11 +508,14 @@ model User {
   /// The admin's authenticator app (story 10-07), owned by `identity`.
   secondFactor            SecondFactor?
   recoveryCodes           RecoveryCode[]
-  isbnFactsReported       IsbnFactsReport[] @relation("IsbnFactsReporter")
-  isbnFactsClosed         IsbnFactsReport[] @relation("IsbnFactsCloser")
+  isbnFactsReported       IsbnFactsReport[]        @relation("IsbnFactsReporter")
+  isbnFactsClosed         IsbnFactsReport[]        @relation("IsbnFactsCloser")
   /// The copies this account reported (story 10-05); detached, never deleted, when it is deleted.
-  listingsReported        ListingReport[]   @relation("ListingReporter")
-  listingReportsClosed    ListingReport[]   @relation("ListingReportCloser")
+  listingsReported        ListingReport[]          @relation("ListingReporter")
+  listingReportsClosed    ListingReport[]          @relation("ListingReportCloser")
+  /// Story 09-04: the disputes this account opened, and what it wrote in their threads.
+  disputesOpened          Dispute[]                @relation("DisputeOpener")
+  disputeMessages         DisputeMessage[]         @relation("DisputeMessageAuthor")
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1021,6 +1026,7 @@ model Order {
   items                  OrderItem[]
   history                OrderStatusHistory[]
   handoverCodeAttempts   HandoverCodeAttempt[]
+  disputes               Dispute[]
 
   @@unique([buyerId, idempotencyKey])
   @@index([buyerId, createdAt])
@@ -1616,36 +1622,36 @@ model RecoveryCode {
 /// filled allowed: `book` and `copy` hold the create body's shapes with every field optional. Private to
 /// its shop; nothing of it reaches a reader until « Publier » applies it and deletes the row.
 model ListingDraft {
-  id              String   @id @default(uuid()) @db.Uuid
-  storeId         String   @db.Uuid
-  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  createdBy       String   @db.Uuid
-  creator         User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
-  listingId       String?  @db.Uuid
-  listing         Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  id                      String   @id @default(uuid()) @db.Uuid
+  storeId                 String   @db.Uuid
+  store                   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy               String   @db.Uuid
+  creator                 User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  listingId               String?  @db.Uuid
+  listing                 Listing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
   /// « Le livre » as typed: title, author, publisher, publishedYear, isbn, language, rayon, pages.
-  book            Json     @default("{}")
+  book                    Json     @default("{}")
   /// The suggestion tapped (a hint, as `fromEditionId` of a create); no foreign key: an edition deleted meanwhile drops the hint at publish.
-  fromEditionId   String?  @db.Uuid
+  fromEditionId           String?  @db.Uuid
   /// The copy as typed: condition, priceXaf, description, sellerRef, quantity.
-  copy            Json     @default("{}")
+  copy                    Json     @default("{}")
   /// Its photos in order: ready uploads of the shop, kept from the daily cleanup while the draft holds them.
-  photoUploadIds  String[] @default([]) @db.Uuid
-  mainUploadId    String?  @db.Uuid
+  photoUploadIds          String[] @default([]) @db.Uuid
+  mainUploadId            String?  @db.Uuid
   /// « Table des matières (si possible) » (story 11-05): one of `photoUploadIds`, always the last; a new copy's only.
-  tableOfContentsUploadId String? @db.Uuid
-  useEditionCover Boolean  @default(false)
+  tableOfContentsUploadId String?  @db.Uuid
+  useEditionCover         Boolean  @default(false)
   /// « Ce livre existe aussi en … sous le titre… » (15-03): `{ title, language }`, or null.
-  otherTitle      Json?
+  otherTitle              Json?
   /// What the ISBN lookup said (15-07): `{ status, source }`, or null (none kept).
-  isbnLookup      Json?
+  isbnLookup              Json?
   /// Story 11-09: the reader's request a shop's « Je l'ai » opened this draft for; publishing a new
   /// copy answers it (`requests`, through `CopyPublishedHooks`). A hint, no foreign key, as `fromEditionId`.
   requestId               String?  @db.Uuid
   /// +1 on each save; a save from another revision is 409 DRAFT_CHANGED.
-  revision        Int      @default(1)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  revision                Int      @default(1)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
   @@unique([listingId])
   @@index([storeId, updatedAt])
@@ -1800,20 +1806,164 @@ enum ListingReportOutcome {
 /// outcome together). The reporter is detached when their account is deleted (02-06 anonymises the row:
 /// no cascade fires, the module's deletion hook does it).
 model ListingReport {
-  id          String                @id @default(uuid()) @db.Uuid
-  listingId   String                @db.Uuid
-  listing     Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  reporterId  String?               @db.Uuid
-  reporter    User?                 @relation("ListingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
-  reason      ListingReportReason
+  id         String                @id @default(uuid()) @db.Uuid
+  listingId  String                @db.Uuid
+  listing    Listing               @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporterId String?               @db.Uuid
+  reporter   User?                 @relation("ListingReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reason     ListingReportReason
   /// What the reader added, shown to the owner as text only; required for `OTHER`.
-  note        String?
-  createdAt   DateTime              @default(now())
-  closedAt    DateTime?
-  closedById  String?               @db.Uuid
-  closedBy    User?                 @relation("ListingReportCloser", fields: [closedById], references: [id], onDelete: SetNull)
-  outcome     ListingReportOutcome?
+  note       String?
+  createdAt  DateTime              @default(now())
+  closedAt   DateTime?
+  closedById String?               @db.Uuid
+  closedBy   User?                 @relation("ListingReportCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  outcome    ListingReportOutcome?
 
   @@index([listingId])
   @@index([reporterId, createdAt])
+}
+
+/// Story 09-04 (rule R4): the reasons a reader opens a dispute for; a closed list, no `OTHER`.
+/// The proof and the window of each are in `packages/shared/src/dispute-reasons.ts`.
+enum DisputeReason {
+  NOT_HANDED_OVER
+  CODE_CONTESTED
+  WRONG_BOOK
+  CONDITION_NOT_AS_DESCRIBED
+  DAMAGED_OR_PAGES_MISSING
+  MISSING_BOOK
+}
+
+/// OPEN when the reader opens it; SHOP_ANSWERED at the shop's first answer; RESOLVED by the parties
+/// (a refund agreed, or « résolu »); ESCALATED to the owner; DECIDED by the owner (story 09-05).
+enum DisputeStatus {
+  OPEN
+  SHOP_ANSWERED
+  RESOLVED
+  ESCALATED
+  DECIDED
+}
+
+/// What the dispute ended with, as epic 08 (08-07) reads it through `disputes/public`; no money moves here.
+enum DisputeOutcome {
+  REFUND_ALL
+  REFUND_ITEMS
+  NO_REFUND
+}
+
+/// Who settled the outcome: the shop (« Rembourser », or « résolu » confirmed) or the owner (story 09-05).
+enum DisputeOutcomeBy {
+  SHOP
+  OWNER
+}
+
+/// Who asked Binah Shelf's help: a party, or the system (the shop's silence, 3 days unsettled,
+/// `CODE_CONTESTED`, a reader's 4th dispute in 90 days).
+enum DisputeEscalatedBy {
+  READER
+  SHOP
+  SYSTEM
+}
+
+/// The side of a thread entry. SYSTEM writes only the automatic escalation.
+enum DisputeSide {
+  READER
+  SHOP
+  OWNER
+  SYSTEM
+}
+
+/// One step of a dispute's thread: what was written (OPENED, MESSAGE, DISAGREE) or done.
+enum DisputeEntryKind {
+  OPENED
+  MESSAGE
+  DISAGREE
+  REFUND_AGREED
+  PROPOSED_RESOLVED
+  RESOLVED
+  ESCALATED
+}
+
+/// « Je ne suis pas d'accord »: the shop's reason, always with a text.
+enum DisputeDisagreeReason {
+  BOOK_AS_DESCRIBED
+  CHECKED_AT_HANDOVER
+  NOT_THIS_SHOP_BOOK
+  OTHER
+}
+
+/// A reader's dispute on one order (story 09-04). One open (OPEN, SHOP_ANSWERED, ESCALATED) per order
+/// at a time (partial unique `Dispute_one_open_per_order`). A commercial record: the order is
+/// RESTRICT, the opener is detached when their account is deleted. Written by `disputes` only.
+/// CHECKs: `Dispute_items_present` (at least one line), `Dispute_outcome_whole` (outcome and its
+/// author together, a refund of items names them), `Dispute_closed_dated` (RESOLVED/DECIDED have `resolvedAt`).
+model Dispute {
+  id                     String              @id @default(uuid()) @db.Uuid
+  orderId                String              @db.Uuid
+  order                  Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  openedById             String?             @db.Uuid
+  openedBy               User?               @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: SetNull)
+  reason                 DisputeReason
+  /// The order lines the dispute is about (every line for NOT_HANDED_OVER and CODE_CONTESTED).
+  itemIds                String[]            @db.Uuid
+  status                 DisputeStatus       @default(OPEN)
+  outcome                DisputeOutcome?
+  /// The lines the shop agreed to refund (REFUND_ITEMS; every line for REFUND_ALL).
+  refundItemIds          String[]            @default([]) @db.Uuid
+  outcomeBy              DisputeOutcomeBy?
+  escalatedBy            DisputeEscalatedBy?
+  openedAt               DateTime            @default(now())
+  /// The shop's first answer (a message, a disagreement, a refund): stops the 48 h silence escalation.
+  shopAnsweredAt         DateTime?
+  /// « Marquer comme résolu » by the shop: the reader's confirmation resolves it.
+  shopProposedResolvedAt DateTime?
+  resolvedAt             DateTime?
+  escalatedAt            DateTime?
+  messages               DisputeMessage[]
+
+  @@unique([orderId], map: "Dispute_one_open_per_order", where: raw("\"status\" IN ('OPEN', 'SHOP_ANSWERED', 'ESCALATED')"))
+  @@index([orderId])
+  @@index([openedById, openedAt])
+  @@index([status, openedAt])
+}
+
+/// One entry of a dispute's thread (story 09-04): a record, not a chat. `text` (10–1 000 code points,
+/// CHECK `DisputeMessage_text_range`) on OPENED, MESSAGE and DISAGREE only (CHECK
+/// `DisputeMessage_text_kind`); `disagreeReason` on DISAGREE only. The author is detached when their
+/// account is deleted (« Compte supprimé »). Written by `disputes` only.
+model DisputeMessage {
+  id             String                 @id @default(uuid()) @db.Uuid
+  disputeId      String                 @db.Uuid
+  dispute        Dispute                @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  authorId       String?                @db.Uuid
+  author         User?                  @relation("DisputeMessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  side           DisputeSide
+  kind           DisputeEntryKind
+  text           String?
+  disagreeReason DisputeDisagreeReason?
+  /// REFUND_AGREED: the lines the shop agreed to refund.
+  itemIds        String[]               @default([]) @db.Uuid
+  createdAt      DateTime               @default(now())
+  photos         DisputePhoto[]
+
+  @@index([disputeId, createdAt])
+}
+
+/// A photo of a dispute message (story 09-04): one of the party's own ready uploads (the listing photo
+/// pipeline), 0–3 a message (CHECK `DisputePhoto_position_range`). Shown only to the order's parties
+/// (and the owner, story 09-05). The upload's cleanup destroys it one year after the dispute closed,
+/// and its row goes with it (cascade). Written by `disputes` only.
+model DisputePhoto {
+  id        String         @id @default(uuid()) @db.Uuid
+  messageId String         @db.Uuid
+  message   DisputeMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadId  String         @unique @db.Uuid
+  upload    PhotoUpload    @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  position  Int
+  /// The delivery URL the API built (CHECK `DisputePhoto_url_allowed`, as ListingPhoto's).
+  url       String
+  createdAt DateTime       @default(now())
+
+  @@unique([messageId, position])
 }
