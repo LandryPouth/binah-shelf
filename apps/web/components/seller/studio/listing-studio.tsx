@@ -1,6 +1,6 @@
 "use client";
 
-import type { DraftMissingCode, ListingDraft, SellerEdition } from "@binah/openapi-client";
+import type { DraftMissingCode, IsbnSuggestion, ListingDraft, SellerEdition } from "@binah/openapi-client";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { Button } from "@binah/ui/components/button";
 import { focusRing } from "@binah/ui/lib/focus";
@@ -306,6 +306,26 @@ export function ListingStudio({
     // After the overlay gives the focus back: the ISBN field, now editable.
     setTimeout(() => document.getElementById(`${id}-book-isbn`)?.focus(), 0);
   };
+  // « L'ISBN se complète en tapant » (story 15-09): a suggestion tapped sets the ISBN, and 15-07's
+  // lookup fills and locks the sheet (the catalogue's answer). A sheet already holding another
+  // book's title asks first, as « Changer l'ISBN » does, then erases what it held.
+  const [pendingIsbnPick, setPendingIsbnPick] = useState<IsbnSuggestion | null>(null);
+  const applyIsbnPick = (suggestion: IsbnSuggestion, erase: boolean) => {
+    setFilled(false);
+    const book: Partial<BookValues> = { isbn: suggestion.isbn };
+    if (erase) for (const field of Object.values(FACT_FIELDS)) Object.assign(book, { [field]: field === "language" ? null : "" });
+    update({ book, fromEditionId: null, isbnLookup: null });
+  };
+  const pickIsbn = (suggestion: IsbnSuggestion) => {
+    const typedTitle = sameTitleKey(valuesRef.current.book.title);
+    if (typedTitle && typedTitle !== sameTitleKey(suggestion.title)) return setPendingIsbnPick(suggestion);
+    applyIsbnPick(suggestion, false);
+  };
+  const confirmIsbnPick = () => {
+    const suggestion = pendingIsbnPick;
+    setPendingIsbnPick(null);
+    if (suggestion) applyIsbnPick(suggestion, true);
+  };
   const changeCopy = (patch: Partial<CopyValues>) => update({ copy: patch });
   const photosChanged = useCallback(
     (state: PhotosState) => {
@@ -556,6 +576,7 @@ export function ListingStudio({
                 onIsbnChange={changeIsbn}
                 onAskIsbnChange={locks(kept) && isbn13 ? () => setAskingIsbnChange(true) : undefined}
                 onEraseIsbn={locks(kept) ? eraseIsbn : undefined}
+                onPickIsbn={pickIsbn}
                 report={isbn13 ? <FactsReport key={isbn13} isbn={isbn13} facts={factsShown(values.book)} /> : null}
                 afterTitle={
                   <OtherTitleField
@@ -729,6 +750,16 @@ export function ListingStudio({
         confirmLabel={tAll("isbnFirst.change.confirm")}
         destructive
         onConfirm={confirmIsbnChange}
+      />
+      <AlertOverlay
+        open={pendingIsbnPick !== null}
+        onOpenChange={(open) => !open && setPendingIsbnPick(null)}
+        title={tAll("isbnFirst.suggest.replace.title")}
+        description={tAll("isbnFirst.suggest.replace.description")}
+        cancelLabel={tAll("isbnFirst.suggest.replace.cancel")}
+        confirmLabel={tAll("isbnFirst.suggest.replace.confirm")}
+        destructive
+        onConfirm={confirmIsbnPick}
       />
       <AlertOverlay
         open={leaving !== null}

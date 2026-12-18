@@ -230,6 +230,8 @@ describe(`migration ${MIGRATION}`, () => {
         'BookEdition_bookId_idx',
         'BookEdition_id_bookId_key',
         'BookEdition_isbn_key',
+        // Story 15-09: the ISBN prefix index (text_pattern_ops).
+        'BookEdition_isbn_prefix_idx',
         'BookEdition_pkey',
         'BookEdition_proposedByStoreId_idx',
         'BookEdition_titleLinks_due_idx',

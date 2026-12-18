@@ -12,6 +12,7 @@
  * (the one module that talks to Cloudinary).
  * Story 15-07: a book's facts by ISBN (`IsbnFactsService`: the studio's lookup, the lock's
  * preparation before a write, the shops' reports, the owner's correction) and its source port.
+ * Story 15-09: the editions whose ISBN starts with what the seller typed (`IsbnSuggestionsService`).
  * Story 16-03: `RecentSales`, where `orders` registers the copies of its paid orders (counts only).
  * Everything else is internal.
  */
@@ -19,6 +20,8 @@ export { CatalogModule } from '../catalog.module.js';
 export { IsbnFactsModule } from '../isbn-facts/isbn-facts.module.js';
 export { editionOfWork, type EditionOfWork, referenceDecided, SellerEditionsService } from '../seller-editions.service.js';
 export { SellerEditionDto, SellerEditionsDto } from '../seller-editions.dto.js';
+export { type IsbnSuggestion, IsbnSuggestionsService } from '../isbn-suggestions.service.js';
+export { IsbnSuggestionDto, IsbnSuggestionsDto } from '../isbn-suggestions.dto.js';
 export { readSearchQuery } from '../search-query.js';
 export { type BookFields, lockLeftEdition, removeIfOrphan, resolveBook } from '../book-resolution.js';
 export { BookFieldsDto } from '../book-fields.dto.js';

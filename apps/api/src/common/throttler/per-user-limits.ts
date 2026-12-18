@@ -92,6 +92,12 @@ export const PER_USER_LIMITS = {
    * One account cannot drain the process's Open Library budget for every other seller.
    */
   perUserIsbnLookup: { ttl: 60_000, limit: () => limitFrom('ISBN_LOOKUP_ACCOUNT_LIMIT', 10) },
+  /**
+   * The ISBN completing as the seller types (`GET /v1/seller/editions/isbn-prefix`, story 15-09): 120 a
+   * minute. The studio asks 200 ms after the last keystroke, one per digit typed fast; a script walking
+   * the catalogue's ISBNs does not stay below. Past it the studio shows nothing.
+   */
+  perUserIsbnPrefix: { ttl: 60_000, limit: () => limitFrom('ISBN_PREFIX_ACCOUNT_LIMIT', 120) },
   /** « Signaler une erreur » (`POST /v1/seller/isbn-facts/:isbn/reports`, story 15-07): 10 a day, the guichet stays readable. */
   perUserFactsReport: { ttl: 86_400_000, limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10) },
 } as const;
@@ -120,6 +126,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'TASTES_ACCOUNT_LIMIT',
   'VIEW_ACCOUNT_LIMIT',
   'ISBN_LOOKUP_ACCOUNT_LIMIT',
+  'ISBN_PREFIX_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
 ] as const;
 

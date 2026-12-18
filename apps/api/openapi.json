@@ -7118,6 +7118,85 @@
         ]
       }
     },
+    "/v1/seller/editions/isbn-prefix": {
+      "get": {
+        "operationId": "SellerEditionsController_isbnPrefix",
+        "parameters": [
+          {
+            "name": "digits",
+            "required": true,
+            "in": "query",
+            "description": "The ISBN typed so far, 4 to 13 characters once spaces and hyphens are dropped; digits only, an X only as the 10th",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "« L'ISBN se complète en tapant » (story 15-09): at most 3 catalogue editions whose ISBN starts with the digits (an old ISBN-10 also as 978 + digits; a complete one exactly); nothing when more than 50 match and none is the shop's own. A complete ISBN with a wrong check digit: the ISBNs one typo away, `typoOf` set. The catalogue only: never the facts kept from Open Library, never Open Library",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsbnSuggestionsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ISBN_PREFIX_INVALID: fewer than 4 or more than 13 characters, or not an ISBN's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: more than 120 a minute for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SEARCH_TOO_SLOW",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/v1/seller/editions/by-isbn": {
       "get": {
         "operationId": "SellerEditionsController_byIsbn",
@@ -18103,6 +18182,81 @@
             "description": "« Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out"
           }
         }
+      },
+      "IsbnSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "editionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The edition"
+          },
+          "isbn": {
+            "type": "string",
+            "example": "9782708701236",
+            "description": "ISBN-13, 13 digits"
+          },
+          "title": {
+            "type": "string",
+            "example": "Ville cruelle",
+            "description": "The work's title as published (never translated)"
+          },
+          "author": {
+            "type": "string",
+            "example": "Eza Boto"
+          },
+          "publisher": {
+            "type": "string",
+            "nullable": true,
+            "example": "Présence Africaine"
+          },
+          "publishedYear": {
+            "type": "number",
+            "nullable": true,
+            "example": 1971
+          },
+          "coverUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The edition's cover kept at Cloudinary (FOUND), else null"
+          },
+          "ownShop": {
+            "type": "boolean",
+            "description": "« Déjà dans votre boutique »: the caller's shop has or had a copy of it (any status, sold included)"
+          }
+        },
+        "required": [
+          "editionId",
+          "isbn",
+          "title",
+          "author",
+          "publisher",
+          "publishedYear",
+          "coverUrl",
+          "ownShop"
+        ]
+      },
+      "IsbnSuggestionsDto": {
+        "type": "object",
+        "properties": {
+          "suggestions": {
+            "description": "At most 3: the exact ISBN, then the shop's own, then the most copies on Binah, then the newest",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IsbnSuggestionDto"
+            }
+          },
+          "typoOf": {
+            "type": "string",
+            "nullable": true,
+            "example": "9782708701231",
+            "description": "Set when the typed digits were a complete ISBN with a wrong check digit: the suggestions are the catalogue ISBNs one typo away (« Vouliez-vous dire… »)"
+          }
+        },
+        "required": [
+          "suggestions",
+          "typoOf"
+        ]
       },
       "IsbnLookupStatus": {
         "type": "string",

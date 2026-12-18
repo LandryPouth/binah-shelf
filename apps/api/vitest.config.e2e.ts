@@ -39,6 +39,7 @@ export default defineConfig({
       TASTES_ACCOUNT_LIMIT: '1000',
       VIEW_ACCOUNT_LIMIT: '1000',
       ISBN_LOOKUP_ACCOUNT_LIMIT: '1000',
+      ISBN_PREFIX_ACCOUNT_LIMIT: '1000',
       FACTS_REPORT_ACCOUNT_LIMIT: '1000',
       REPORT_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).

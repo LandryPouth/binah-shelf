@@ -1632,6 +1632,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller/editions/isbn-prefix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SellerEditionsController_isbnPrefix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller/editions/by-isbn": {
         parameters: {
             query?: never;
@@ -5235,6 +5251,42 @@ export interface components {
             mainUploadId?: string | null;
             /** @description « Utiliser cette couverture » (story 15-01): with no photo of its own the copy shows its edition's cover, and may be published with it alone while that cover is FOUND (`GET /v1/seller/editions/cover`). unchanged when left out */
             useEditionCover?: boolean;
+        };
+        IsbnSuggestionDto: {
+            /**
+             * Format: uuid
+             * @description The edition
+             */
+            editionId: string;
+            /**
+             * @description ISBN-13, 13 digits
+             * @example 9782708701236
+             */
+            isbn: string;
+            /**
+             * @description The work's title as published (never translated)
+             * @example Ville cruelle
+             */
+            title: string;
+            /** @example Eza Boto */
+            author: string;
+            /** @example Présence Africaine */
+            publisher: string | null;
+            /** @example 1971 */
+            publishedYear: number | null;
+            /** @description The edition's cover kept at Cloudinary (FOUND), else null */
+            coverUrl: string | null;
+            /** @description « Déjà dans votre boutique »: the caller's shop has or had a copy of it (any status, sold included) */
+            ownShop: boolean;
+        };
+        IsbnSuggestionsDto: {
+            /** @description At most 3: the exact ISBN, then the shop's own, then the most copies on Binah, then the newest */
+            suggestions: components["schemas"]["IsbnSuggestionDto"][];
+            /**
+             * @description Set when the typed digits were a complete ISBN with a wrong check digit: the suggestions are the catalogue ISBNs one typo away (« Vouliez-vous dire… »)
+             * @example 9782708701231
+             */
+            typoOf: string | null;
         };
         /**
          * @description CATALOGUE: an edition Binah knows; FOUND: read at Open Library or corrected by the owner; NONE: nobody knows it (manual entry); UNKNOWN: could not ask now (manual entry, « Réessayer »)
@@ -11688,6 +11740,74 @@ export interface operations {
             };
             /** @description ALREADY_PUBLISHED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SellerEditionsController_isbnPrefix: {
+        parameters: {
+            query: {
+                /** @description The ISBN typed so far, 4 to 13 characters once spaces and hyphens are dropped; digits only, an X only as the 10th */
+                digits: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description « L'ISBN se complète en tapant » (story 15-09): at most 3 catalogue editions whose ISBN starts with the digits (an old ISBN-10 also as 978 + digits; a complete one exactly); nothing when more than 50 match and none is the shop's own. A complete ISBN with a wrong check digit: the ISBNs one typo away, `typoOf` set. The catalogue only: never the facts kept from Open Library, never Open Library */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IsbnSuggestionsDto"];
+                };
+            };
+            /** @description ISBN_PREFIX_INVALID: fewer than 4 or more than 13 characters, or not an ISBN's */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description FORBIDDEN (not a seller); SHOP_NOT_APPROVED: the caller has no shop, or it is not approved */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED: more than 120 a minute for this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SEARCH_TOO_SLOW */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

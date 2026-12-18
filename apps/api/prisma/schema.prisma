@@ -229,6 +229,8 @@ model BookEdition {
   @@unique([id, bookId])
   @@index([bookId])
   @@index([proposedByStoreId])
+  /// « L'ISBN se complète en tapant » (story 15-09): `isbn LIKE '978207%'` reads this index, not the table.
+  @@index([isbn(ops: raw("text_pattern_ops"))], map: "BookEdition_isbn_prefix_idx")
 }
 
 /// Where an edition's title lookup stands (story 15-05).

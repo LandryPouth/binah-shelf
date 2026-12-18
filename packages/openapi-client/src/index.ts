@@ -5,6 +5,9 @@ export type { components, paths } from './schema.ts';
 export type BookPage = components['schemas']['BookPageDto'];
 export type EditionCover = components['schemas']['EditionCoverDto'];
 export type IsbnFactsLookup = components['schemas']['IsbnFactsLookupDto'];
+/** Story 15-09: the catalogue editions the ISBN field offers while the seller types. */
+export type IsbnSuggestion = components['schemas']['IsbnSuggestionDto'];
+export type IsbnSuggestions = components['schemas']['IsbnSuggestionsDto'];
 export type BookFacts = components['schemas']['BookFactsDto'];
 export type FactName = components['schemas']['FactName'];
 export type FactsOrigin = components['schemas']['FactsOrigin'];

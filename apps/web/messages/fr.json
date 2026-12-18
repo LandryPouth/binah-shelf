@@ -2845,6 +2845,7 @@
     "INVALID_SHOP_TEXT": "Le texte de la boutique ne peut pas contenir de caractère invisible ou de contrôle : retapez-le.",
     "ISBN_INVALID": "Cet ISBN n’est pas valide : vérifiez ses chiffres (ISBN-10 ou ISBN-13).",
     "ISBN_OTHER_BOOK": "Cet ISBN est celui d’un autre livre.",
+    "ISBN_PREFIX_INVALID": "Tapez au moins 4 chiffres de l’ISBN.",
     "LAST_COPY_TAKEN": "Ce livre vient d’être réservé.",
     "LISTING_NOT_DELETABLE": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
     "LISTING_NOT_FOUND": "Cet exemplaire est introuvable.",
@@ -3138,6 +3139,17 @@
     "none": "Nous ne connaissons pas cet ISBN : remplissez la fiche.",
     "unknown": "Recherche impossible pour l'instant.",
     "retry": "Réessayer",
+    "suggest": {
+      "label": "Livres du catalogue Binah pour cet ISBN",
+      "didYouMean": "Vouliez-vous dire…",
+      "ownShop": "Déjà dans votre boutique",
+      "replace": {
+        "title": "Remplacer la fiche par ce livre ?",
+        "description": "Le titre, l'auteur et les détails déjà saisis seront effacés, puis la fiche sera remplie d'après cet ISBN.",
+        "confirm": "Remplacer",
+        "cancel": "Annuler"
+      }
+    },
     "locked": "Rempli d'après l'ISBN",
     "source": {
       "catalogue": "D'après le catalogue Binah",
