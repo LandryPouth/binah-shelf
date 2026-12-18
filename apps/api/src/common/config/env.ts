@@ -79,6 +79,7 @@ const PER_ACCOUNT_LIMITS = [
   'ISBN_LOOKUP_ACCOUNT_LIMIT',
   'ISBN_PREFIX_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
+  'DISPUTE_ACCOUNT_LIMIT',
 ];
 
 const WHATSAPP_TEMPLATES = [
@@ -89,6 +90,8 @@ const WHATSAPP_TEMPLATES = [
   'WHATSAPP_TEMPLATE_ORDER_ACCEPTED',
   'WHATSAPP_TEMPLATE_ORDER_READY',
   'WHATSAPP_TEMPLATE_ORDER_HANDED_OVER',
+  'WHATSAPP_TEMPLATE_DISPUTE_OPENED',
+  'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
 ];
 
 export const API_ENV: readonly EnvVariable[] = [
@@ -171,7 +174,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'WHATSAPP_PHONE_NUMBER_ID', requiredInProduction: true, secret: false, description: 'The WhatsApp Business number id.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   operator({ name: 'WHATSAPP_TEMPLATE_NAME', requiredInProduction: true, secret: false, description: 'Approved authentication template of the phone codes.', checkedBy: 'common/phone-messages/phone-messages.module.ts' }),
   ...WHATSAPP_TEMPLATES.map((name) =>
-    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all seven or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
+    operator({ name, requiredInProduction: false, secret: false, description: 'Approved Meta template of a WhatsApp message: all nine or none.', developmentDefault: 'messages printed in the API terminal', checkedBy: 'common/phone-messages/meta-constants.ts' }),
   ),
   operator({ name: 'WHATSAPP_APP_SECRET', requiredInProduction: true, secret: true, description: 'Meta app secret: the signature key of the WhatsApp webhook.', checkedBy: 'meta-webhook/config.ts' }),
   operator({ name: 'WHATSAPP_VERIFY_TOKEN', requiredInProduction: true, secret: true, description: 'Verify token of the WhatsApp webhook, the same in the Meta app.', checkedBy: 'meta-webhook/config.ts' }),

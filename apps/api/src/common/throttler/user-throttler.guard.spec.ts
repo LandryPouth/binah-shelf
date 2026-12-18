@@ -122,6 +122,8 @@ describe('per-user limits (story 14-03, ported)', () => {
       // Story 15-09: the ISBN completing as the seller types, 120 a minute.
       expect(limitOf('perUserIsbnPrefix')).toEqual([60_000, 120]);
       expect(limitOf('perUserHandover')).toEqual([60_000, 20]);
+      // Story 09-04: a dispute's writes, 20 an hour per account.
+      expect(limitOf('perUserDispute')).toEqual([3_600_000, 20]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
       expect(limitOf('perUserCart')).toEqual([60_000, 30]);
     } finally {

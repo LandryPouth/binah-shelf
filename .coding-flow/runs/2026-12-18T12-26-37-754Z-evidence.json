@@ -1,0 +1,90 @@
+{
+  "generatedAt": "2026-12-18T12:26:35.990Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-04-open-a-dispute",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-18T12:26:35.991Z",
+    "git": {
+      "commit": "aaee1ea64345ae0c65b7f7e5e64adbe637bec7a0",
+      "shortCommit": "aaee1ea",
+      "branch": "story-09-04-open-a-dispute",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "d7287b7aa728ecccf04d7408d31702ce56dbaa3e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-04-open-a-dispute",
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "a0800f7a51c2c36bbe052a9bf7beb9d8ee8c5e39",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "upload",
+      "migration"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261218100000_disputes/migration.sql",
+      "apps/api/prisma/migrations/20261218100100_dispute_notifications/migration.sql",
+      "apps/api/prisma/rollbacks/20261218100000_disputes.down.sql",
+      "apps/api/prisma/rollbacks/20261218100100_dispute_notifications.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/disputes.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261218100000_disputes/migration.sql, apps/api/prisma/migrations/20261218100100_dispute_notifications/migration.sql, apps/api/prisma/rollbacks/20261218100000_disputes.down.sql, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Review round 1 fixes (18/12, targeted, no verify): `binah-heavy … test/disputes.e2e-spec.ts` 13/13 (4 new tests red first: settled order, hourly notice and proposal, simultaneous openings, suspended shop); API unit `src/disputes src/notifications src/common/errors` 59/59; web `disputes.test.tsx` + `seller-parcels.test.tsx` 17/17; typecheck api, web, openapi-client; oxlint on touched files; check-messages, native, tokens; `lint:deps` clean. OpenAPI and client regenerated (`DISPUTE_ALREADY_SETTLED`).",
+  "remainingRisks": []
+}

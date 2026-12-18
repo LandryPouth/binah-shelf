@@ -15,6 +15,8 @@ const META = {
   WHATSAPP_TEMPLATE_ORDER_ACCEPTED: 'binah_order_accepted',
   WHATSAPP_TEMPLATE_ORDER_READY: 'binah_order_ready',
   WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: 'binah_order_handed_over',
+  WHATSAPP_TEMPLATE_DISPUTE_OPENED: 'binah_dispute_opened',
+  WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: 'binah_dispute_answered',
 };
 
 const created = (env: NodeJS.ProcessEnv, warn: (m: string) => void = () => {}) => createWhatsAppMessageSender(env, warn);
@@ -37,12 +39,12 @@ describe('message sender by environment (story 11-01)', () => {
   it('none of the message templates in development and tests: the dev sender, even with the code sender set up', () => {
     expect(created({ NODE_ENV: 'development' })).toBeInstanceOf(DevWhatsAppMessageSender);
     expect(created({ NODE_ENV: 'test', WHATSAPP_TEMPLATE_REQUEST_ANSWERED: ' ' })).toBeInstanceOf(DevWhatsAppMessageSender);
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, WHATSAPP_TEMPLATE_ORDER_ACCEPTED: _accepted, WHATSAPP_TEMPLATE_ORDER_READY: _ready, WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: _handed, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, WHATSAPP_TEMPLATE_ORDER_ACCEPTED: _accepted, WHATSAPP_TEMPLATE_ORDER_READY: _ready, WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: _handed, WHATSAPP_TEMPLATE_DISPUTE_OPENED: _opened, WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: _answered, ...codeOnly } = META;
     expect(created({ NODE_ENV: 'development', ...codeOnly })).toBeInstanceOf(DevWhatsAppMessageSender);
   });
 
   it('production without them never picks the dev sender: every send is skipped, with one warning at start', () => {
-    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, WHATSAPP_TEMPLATE_ORDER_ACCEPTED: _accepted, WHATSAPP_TEMPLATE_ORDER_READY: _ready, WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: _handed, ...codeOnly } = META;
+    const { WHATSAPP_TEMPLATE_REQUEST_ANSWERED: _none, WHATSAPP_TEMPLATE_REQUEST_FOUND: _found, WHATSAPP_TEMPLATE_SHELF_PRICE_DROP: _drop, WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK: _back, WHATSAPP_TEMPLATE_ORDER_ACCEPTED: _accepted, WHATSAPP_TEMPLATE_ORDER_READY: _ready, WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: _handed, WHATSAPP_TEMPLATE_DISPUTE_OPENED: _opened, WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: _answered, ...codeOnly } = META;
     for (const env of [{ NODE_ENV: 'production' }, {}, { NODE_ENV: 'production', ...codeOnly }]) {
       const warnings: string[] = [];
       const sender = created(env, (m) => warnings.push(m));
@@ -96,7 +98,7 @@ describe('DevWhatsAppMessageSender', () => {
 });
 
 describe('WhatsAppCloudMessageSender', () => {
-  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found', shelf_price_drop: 'binah_shelf_price_drop', shelf_back_in_stock: 'binah_shelf_back_in_stock', order_accepted: 'binah_order_accepted', order_ready: 'binah_order_ready', order_handed_over: 'binah_order_handed_over' } };
+  const config = { accessToken: 'test-only-token', phoneNumberId: '42', templates: { request_answered: 'binah_request_answered', request_found: 'binah_request_found', shelf_price_drop: 'binah_shelf_price_drop', shelf_back_in_stock: 'binah_shelf_back_in_stock', order_accepted: 'binah_order_accepted', order_ready: 'binah_order_ready', order_handed_over: 'binah_order_handed_over', dispute_opened: 'binah_dispute_opened', dispute_answered: 'binah_dispute_answered' } };
 
   it('sends the kind’s template in the recipient’s language with its parameters, and keeps a well-formed wamid', async () => {
     let body: unknown;

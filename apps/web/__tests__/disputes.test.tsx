@@ -1,0 +1,161 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DisputeView } from "@/lib/disputes";
+import { renderWithIntl } from "./intl";
+
+const refresh = vi.fn();
+vi.mock("@/i18n/navigation", async () => {
+  const actual = await vi.importActual<typeof import("@/i18n/navigation")>("@/i18n/navigation");
+  return { ...actual, useRouter: () => ({ refresh, replace: vi.fn(), push: vi.fn() }) };
+});
+vi.mock("next/navigation", () => ({ usePathname: () => "/orders/BNH-1812-0001/dispute", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh, replace: vi.fn() }) }));
+const toast = { success: vi.fn(), error: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
+
+const { openDispute, refundDispute } = await import("@/lib/disputes");
+const { ReaderDispute } = await import("@/components/disputes/reader-dispute");
+const { ShopDispute } = await import("@/components/disputes/shop-dispute");
+
+const LINE_A = "00000000-0000-4000-8000-00000000000a";
+const LINE_B = "00000000-0000-4000-8000-00000000000b";
+const item = (id: string, title: string) => ({ id, title, author: "Mongo Beti", quantity: 1, unitPriceXaf: 4300, photoUrl: null, pickedAt: null, copyPhotos: [] as string[] });
+const VIEW: DisputeView = {
+  orderRef: "BNH-1812-0001",
+  storeName: "Page 237",
+  openable: ["CODE_CONTESTED", "WRONG_BOOK", "CONDITION_NOT_AS_DESCRIBED", "DAMAGED_OR_PAGES_MISSING", "MISSING_BOOK"],
+  items: [item(LINE_A, "Ville cruelle"), item(LINE_B, "Mission terminée")],
+  dispute: null,
+};
+const OPEN: DisputeView = {
+  ...VIEW,
+  openable: [],
+  dispute: {
+    id: "00000000-0000-4000-8000-0000000000d1",
+    reason: "DAMAGED_OR_PAGES_MISSING",
+    status: "OPEN",
+    itemIds: [LINE_A],
+    outcome: null,
+    refundItemIds: [],
+    outcomeBy: null,
+    escalatedBy: null,
+    openedAt: "2026-12-18T08:00:00Z",
+    shopAnsweredAt: null,
+    shopProposedResolvedAt: null,
+    resolvedAt: null,
+    escalatedAt: null,
+    escalatesFrom: "2026-12-19T08:00:00Z",
+    canEscalate: false,
+    entries: [
+      { id: "e1", side: "READER", kind: "OPENED", text: "Les dernières pages sont collées.", disagreeReason: null, itemIds: [], photos: ["https://res.cloudinary.com/binah/image/upload/v1/a.jpg"], createdAt: "2026-12-18T08:00:00Z", mine: false, authorDeleted: false },
+    ],
+  },
+};
+const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  toast.success.mockReset();
+  toast.error.mockReset();
+});
+
+describe("disputes (story 09-04)", () => {
+  it("the client posts to the party's route, and says a 14-02 refusal, a code or a signed-out visitor", async () => {
+    const send = vi.fn().mockResolvedValueOnce(answer(201, OPEN));
+    expect(await openDispute("BNH-1812-0001", { reason: "MISSING_BOOK", text: "Il manque un livre.", itemIds: [LINE_B] }, send)).toEqual({ ok: true, view: OPEN });
+    expect(send).toHaveBeenCalledWith("/api/v1/orders/BNH-1812-0001/dispute", expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "MISSING_BOOK", text: "Il manque un livre.", itemIds: [LINE_B] }) }));
+
+    const guard = vi.fn().mockResolvedValue(answer(400, { error: { code: "VALIDATION_FAILED", message: "…", details: [{ field: "text", rules: ["TEXT_CONTAINS_PHONE"] }] } }));
+    expect(await openDispute("BNH-1812-0001", { reason: "MISSING_BOOK", text: "Appelez le 677 12 34 56" }, guard)).toEqual({ ok: false, contact: "contact:phone" });
+
+    const closed = vi.fn().mockResolvedValue(answer(409, { error: { code: "DISPUTE_WINDOW_CLOSED", message: "…" } }));
+    expect(await refundDispute("BNH-1812-0001", [LINE_A], closed)).toEqual({ ok: false, code: "DISPUTE_WINDOW_CLOSED" });
+    expect(closed).toHaveBeenCalledWith("/api/v1/seller/orders/BNH-1812-0001/dispute/refund", expect.objectContaining({ body: JSON.stringify({ itemIds: [LINE_A] }) }));
+  });
+
+  it("the reader's form: the reasons of the closed list, the books, the photo asked only when the reason needs it", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(201, OPEN));
+    renderWithIntl(<ReaderDispute view={VIEW} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Un souci avec cette commande ?");
+    const reasons = screen.getByRole("radiogroup", { name: "Ce qui ne va pas" });
+    expect(within(reasons).getAllByRole("radio")).toHaveLength(5);
+    expect(screen.queryByText(/changement d’avis ne donne pas lieu/)).not.toBeNull();
+
+    fireEvent.click(within(reasons).getByRole("radio", { name: "Il est abîmé ou il manque des pages" }));
+    expect(screen.getByText("Vos photos")).toBeInTheDocument();
+    fireEvent.click(within(reasons).getByRole("radio", { name: "Il manque un livre" }));
+    expect(screen.queryByText("Vos photos")).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Mission terminée/ }));
+    fireEvent.change(screen.getByLabelText("Ce que vous avez constaté"), { target: { value: "Mission terminée n’était pas dans le colis." } });
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({ reason: "MISSING_BOOK", text: "Mission terminée n’était pas dans le colis.", itemIds: [LINE_B] });
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre signalement"));
+  });
+
+  it("a reason that needs a photo is not sent without one; a short text is said under the field", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    renderWithIntl(<ReaderDispute view={VIEW} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Ce n’est pas le bon livre ou la bonne édition" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Ville cruelle/ }));
+    fireEvent.change(screen.getByLabelText("Ce que vous avez constaté"), { target: { value: "court" } });
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByText("Ajoutez au moins une photo : elle aide la boutique à comprendre.")).toBeInTheDocument();
+    expect(screen.getByText("Écrivez entre 10 et 1000 caractères.")).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("a settled dispute stays shown with its thread; another one opens from it while the window lasts", async () => {
+    const settled: DisputeView = { ...OPEN, openable: ["MISSING_BOOK"], dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "NO_REFUND", outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
+    renderWithIntl(<ReaderDispute view={settled} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre signalement");
+    expect(screen.getByText("Réglé, sans remboursement.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Marquer comme résolu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Signaler un autre souci" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Un souci avec cette commande ?");
+  });
+
+  it("a refunded dispute offers no other souci: the API closes the order to new ones (review 09-04 P2)", () => {
+    const refunded: DisputeView = { ...OPEN, openable: [], dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "REFUND_ALL", outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
+    renderWithIntl(<ReaderDispute view={refunded} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre signalement");
+    expect(screen.queryByRole("button", { name: "Signaler un autre souci" })).toBeNull();
+  });
+
+  it("« Envoyer » stops above the phone's tab bar when scrolled to (review 09-04 P3)", () => {
+    renderWithIntl(<ReaderDispute view={{ ...OPEN, dispute: null, openable: ["MISSING_BOOK"] }} />);
+    expect(screen.getByRole("button", { name: "Envoyer" }).parentElement?.className).toContain("scroll-mb-");
+  });
+
+  it("the shop sees the banner, the reader's photo beside its copy's, and refunds the ticked book", async () => {
+    const resolved: DisputeView = { ...OPEN, dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "REFUND_ITEMS", refundItemIds: [LINE_A], outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(200, resolved));
+    renderWithIntl(<ShopDispute view={OPEN} />);
+    const section = screen.getByRole("region", { name: "Il est abîmé ou il manque des pages" });
+    expect(section).toHaveTextContent("Litige");
+    expect(within(section).getByText("Photos du lecteur")).toBeInTheDocument();
+    expect(within(section).getAllByRole("img", { name: /Photos du lecteur 1/ })).toHaveLength(1);
+    // The 24 h are not over: no « Demander l'aide de Binah Shelf » yet.
+    expect(within(section).queryByRole("button", { name: "Demander l’aide de Binah Shelf" })).toBeNull();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Rembourser" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Les livres cochés" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rembourser" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(fetch.mock.calls[0]![0]).toBe("/api/v1/seller/orders/BNH-1812-0001/dispute/refund");
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({ itemIds: [LINE_A] });
+    await waitFor(() => expect(screen.getByText("Réglé : la boutique rembourse les livres concernés.")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Rembourser" })).toBeNull();
+  });
+
+  it("once escalated, the shop no longer refunds nor marks resolved: Binah Shelf decides; it still answers (review 09-04 round 2)", () => {
+    const escalated: DisputeView = { ...OPEN, dispute: { ...OPEN.dispute!, status: "ESCALATED", escalatedBy: "SYSTEM", escalatedAt: "2026-12-18T08:00:01Z" } };
+    renderWithIntl(<ShopDispute view={escalated} />);
+    const section = screen.getByRole("region", { name: "Il est abîmé ou il manque des pages" });
+    expect(within(section).queryByRole("button", { name: "Rembourser" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Marquer comme résolu" })).toBeNull();
+    expect(within(section).getByRole("button", { name: "Je ne suis pas d’accord" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Répondre" })).toBeInTheDocument();
+  });
+});

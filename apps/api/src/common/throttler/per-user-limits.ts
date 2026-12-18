@@ -100,6 +100,12 @@ export const PER_USER_LIMITS = {
   perUserIsbnPrefix: { ttl: 60_000, limit: () => limitFrom('ISBN_PREFIX_ACCOUNT_LIMIT', 120) },
   /** « Signaler une erreur » (`POST /v1/seller/isbn-facts/:isbn/reports`, story 15-07): 10 a day, the guichet stays readable. */
   perUserFactsReport: { ttl: 86_400_000, limit: () => limitFrom('FACTS_REPORT_ACCOUNT_LIMIT', 10) },
+  /**
+   * A dispute's writes (`POST /v1/orders/{ref}/dispute…`, `POST /v1/seller/orders/{ref}/dispute…`,
+   * story 09-04): 20 an hour. A party opening, answering and settling a dispute writes a handful;
+   * the thread is a record, not a chat (WhatsApp stays the conversation).
+   */
+  perUserDispute: { ttl: 3_600_000, limit: () => limitFrom('DISPUTE_ACCOUNT_LIMIT', 20) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -128,6 +134,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'ISBN_LOOKUP_ACCOUNT_LIMIT',
   'ISBN_PREFIX_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
+  'DISPUTE_ACCOUNT_LIMIT',
 ] as const;
 
 /**

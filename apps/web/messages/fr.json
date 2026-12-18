@@ -2605,6 +2605,10 @@
         "failed": "Le nouveau code n’a pas pu être créé. Réessayez.",
         "none": "Vous avez déjà demandé 3 nouveaux codes. Si la remise bloque encore, écrivez à Binah Shelf depuis <help>l’aide</help> : nous pouvons la confirmer."
       }
+    },
+    "dispute": {
+      "open": "Un souci avec cette commande ?",
+      "see": "Voir le litige"
     }
   },
   "orderTimeline": {
@@ -2788,7 +2792,8 @@
     },
     "enterCode": "Saisir le code",
     "view": "Voir",
-    "handedOverAt": "Remis le {day} à {time}"
+    "handedOverAt": "Remis le {day} à {time}",
+    "dispute": "Litige"
   },
   "seo": {
     "bookTitle": "{title}, {author}",
@@ -2939,7 +2944,17 @@
     "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
     "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification.",
     "OWN_LISTING": "C’est un exemplaire de votre boutique : vous ne pouvez pas le signaler.",
-    "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour."
+    "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour.",
+    "DISPUTE_ALREADY_ESCALATED": "Binah Shelf examine déjà ce litige.",
+    "DISPUTE_ALREADY_OPEN": "Un litige est déjà ouvert sur cette commande.",
+    "DISPUTE_ALREADY_SETTLED": "Cette commande a déjà été remboursée ou tranchée par Binah Shelf : aucun nouveau litige n’est possible.",
+    "DISPUTE_CLOSED": "Ce litige est clos.",
+    "DISPUTE_ITEMS_INVALID": "Choisissez les livres concernés parmi ceux de la commande.",
+    "DISPUTE_NOT_FOUND": "Aucun litige n’est ouvert sur cette commande.",
+    "DISPUTE_PHOTO_REQUIRED": "Ajoutez au moins une photo : elle aide la boutique à comprendre.",
+    "DISPUTE_REFUND_INVALID": "Choisissez toute la commande, ou des livres du litige.",
+    "DISPUTE_TOO_EARLY": "Vous pourrez demander l’aide de Binah Shelf 24 h après l’ouverture du litige.",
+    "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3465,7 +3480,7 @@
         },
         "problem": {
           "q": "Le livre reçu ne correspond pas. Que faire ?",
-          "a": "Bientôt : vous pourrez signaler un problème depuis le suivi de votre commande. En attendant, écrivez-nous sur WhatsApp : l’équipe regarde avec vous et avec la boutique."
+          "a": "Dans les 24 h après la remise, signalez un souci depuis la page de votre commande (« Un souci avec cette commande ? ») : un livre abîmé, pas le bon, ou qui manque, avec une photo si besoin. La boutique répond sous 48 h ; si vous ne tombez pas d’accord, l’équipe Binah Shelf aide. Les livres se vérifient à la remise : un changement d’avis ne donne pas lieu à un remboursement."
         },
         "notFound": {
           "q": "Je ne trouve pas un livre. Que faire ?",
@@ -3726,6 +3741,10 @@
       "ORDER_HANDED_OVER": "Colis remis",
       "HANDOVER_CODE_RENEWED": "Nouveau code de remise demandé",
       "ORDER_HANDED_OVER_BY_ADMIN": "Remise confirmée par Binah Shelf",
+      "DISPUTE_OPENED": "Litige ouvert",
+      "DISPUTE_REFUND_AGREED": "Remboursement accepté par la boutique",
+      "DISPUTE_RESOLVED": "Litige résolu",
+      "DISPUTE_ESCALATED": "Litige transmis à Binah Shelf",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
@@ -4059,6 +4078,189 @@
         "ENGLISH": "En anglais",
         "USED": "Livres d’occasion"
       }
+    }
+  },
+  "disputes": {
+    "back": "Commande {ref}",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "failed": "L’envoi n’a pas abouti. Réessayez.",
+    "textHint": "Entre {min} et {max} caractères.",
+    "reasons": {
+      "NOT_HANDED_OVER": "Je n’ai pas reçu ma commande",
+      "CODE_CONTESTED": "Le code a été saisi, mais je n’ai pas eu mes livres",
+      "WRONG_BOOK": "Ce n’est pas le bon livre ou la bonne édition",
+      "CONDITION_NOT_AS_DESCRIBED": "L’état est pire que ce qui était décrit",
+      "DAMAGED_OR_PAGES_MISSING": "Il est abîmé ou il manque des pages",
+      "MISSING_BOOK": "Il manque un livre"
+    },
+    "disagreeReasons": {
+      "BOOK_AS_DESCRIBED": "Le livre est conforme à sa description",
+      "CHECKED_AT_HANDOVER": "Les livres ont été vérifiés à la remise",
+      "NOT_THIS_SHOP_BOOK": "Ce livre ne vient pas de notre boutique",
+      "OTHER": "Autre raison"
+    },
+    "contact": {
+      "phone": "Retirez le numéro de téléphone : vous avez déjà WhatsApp, le fil du litige reste sur Binah Shelf.",
+      "link": "Retirez le lien : le fil du litige reste sur Binah Shelf.",
+      "email": "Retirez l’adresse e-mail : le fil du litige reste sur Binah Shelf.",
+      "html": "Écrivez en texte simple, sans balises."
+    },
+    "form": {
+      "title": "Un souci avec cette commande ?",
+      "lede": "Dites-nous ce qui ne va pas. {shop} vous répond sous 48 h ; si vous ne tombez pas d’accord, l’équipe Binah Shelf aide.",
+      "reason": "Ce qui ne va pas",
+      "books": "Les livres concernés",
+      "tell": "Racontez",
+      "textLabel": "Ce que vous avez constaté",
+      "textPlaceholder": "Par exemple : la couverture est déchirée et il manque les pages 40 à 48.",
+      "photos": "Vos photos",
+      "photosHint": "· une photo aide la boutique à comprendre",
+      "send": "Envoyer",
+      "busy": "Envoi…",
+      "sent": "C’est envoyé : {shop} vous répond sous 48 h.",
+      "footnote": "Les livres se vérifient à la remise ; un changement d’avis ne donne pas lieu à un remboursement. <faq>Questions fréquentes</faq>",
+      "errors": {
+        "reason": "Choisissez ce qui ne va pas.",
+        "items": "Cochez au moins un livre.",
+        "text": "Écrivez entre {min} et {max} caractères.",
+        "photos": "Ajoutez au moins une photo : elle aide la boutique à comprendre."
+      },
+      "another": "Signaler un autre souci"
+    },
+    "closed": {
+      "label": "Litige",
+      "title": "Le délai est passé",
+      "description": "Un souci se signale dans les 24 h après la remise, ou si la commande n’est pas remise 3 jours après son acceptation.",
+      "action": "Revenir à la commande"
+    },
+    "thread": {
+      "heading": "Votre signalement",
+      "title": "Échanges",
+      "you": "Vous",
+      "deleted": "Compte supprimé",
+      "reader": "Le lecteur",
+      "binah": "Binah Shelf",
+      "photos": "Photos",
+      "photo": "Photo {n}",
+      "refundLater": "Le remboursement sera envoyé avec le paiement.",
+      "kinds": {
+        "OPENED": "A signalé : {reason}",
+        "DISAGREE": "N’est pas d’accord : {reason}",
+        "REFUND_ALL": "Rembourse toute la commande",
+        "REFUND_ITEMS": "Rembourse : {titles}",
+        "PROPOSED_RESOLVED": "Propose de clore : le souci est réglé",
+        "RESOLVED": "A confirmé : le souci est réglé",
+        "ESCALATED": "A demandé l’aide de Binah Shelf",
+        "ESCALATED_SYSTEM": "Transmis à l’équipe Binah Shelf"
+      }
+    },
+    "status": {
+      "OPEN_reader": "{shop} a reçu votre signalement et vous répond sous 48 h.",
+      "OPEN_shop": "Le lecteur signale un souci. Répondez-lui sous 48 h.",
+      "SHOP_ANSWERED_reader": "{shop} vous a répondu.",
+      "SHOP_ANSWERED_shop": "Vous avez répondu. Le lecteur peut confirmer, répondre ou demander l’aide de Binah Shelf.",
+      "proposed_reader": "{shop} propose de clore : confirmez si le souci est réglé.",
+      "proposed_shop": "Vous avez proposé de clore : le lecteur confirme.",
+      "RESOLVED_REFUND_ALL": "Réglé : la boutique rembourse toute la commande.",
+      "RESOLVED_REFUND_ITEMS": "Réglé : la boutique rembourse les livres concernés.",
+      "RESOLVED_NO_REFUND": "Réglé, sans remboursement.",
+      "ESCALATED": "L’équipe Binah Shelf regarde avec vous deux.",
+      "DECIDED": "L’équipe Binah Shelf a tranché."
+    },
+    "how": {
+      "title": "Comment ça se passe",
+      "you": {
+        "title": "Vous signalez",
+        "hint": "avec une photo si le souci se voit"
+      },
+      "shop": {
+        "title": "{shop} répond",
+        "hint": "sous 48 h, ici ou sur WhatsApp"
+      },
+      "binah": {
+        "title": "Binah Shelf aide",
+        "hint": "si vous ne tombez pas d’accord, dès 24 h"
+      },
+      "refund": {
+        "title": "Remboursement",
+        "hint": "envoyé avec le paiement si la boutique l’accepte"
+      }
+    },
+    "resolve": {
+      "action": "Marquer comme résolu",
+      "title": "Le souci est réglé ?",
+      "description": "Le litige sera clos, sans remboursement.",
+      "confirm": "Oui, c’est réglé",
+      "done": "Litige clos. Merci.",
+      "actionShop": "Marquer comme résolu",
+      "titleShop": "Proposer de clore ?",
+      "descriptionShop": "Le lecteur confirmera que le souci est réglé.",
+      "confirmShop": "Proposer",
+      "doneShop": "Proposé : le lecteur confirme."
+    },
+    "escalate": {
+      "action": "Demander l’aide de Binah Shelf",
+      "title": "Demander l’aide de Binah Shelf ?",
+      "description": "L’équipe regarde les échanges et les photos, puis tranche.",
+      "confirm": "Demander l’aide",
+      "done": "C’est transmis : l’équipe Binah Shelf regarde.",
+      "doneShop": "C’est transmis : l’équipe Binah Shelf regarde.",
+      "from": "Aide de Binah Shelf possible à partir du {day} à {time}."
+    },
+    "reply": {
+      "label": "Votre message",
+      "photos": "Photos",
+      "photosHint": "· facultatives",
+      "send": "Répondre",
+      "busy": "Envoi…",
+      "sent": "Message envoyé.",
+      "textInvalid": "Écrivez entre {min} et {max} caractères."
+    },
+    "photos": {
+      "preview": "Photo {n}",
+      "remove": "Retirer la photo {n}",
+      "add": "Ajouter une photo",
+      "count": "{count} sur {max}",
+      "errors": {
+        "type": "Format refusé",
+        "large": "Trop lourde",
+        "unavailable": "Indisponible",
+        "tooMany": "Trop de photos",
+        "failed": "Échec de l’envoi",
+        "notApproved": "Indisponible"
+      }
+    },
+    "banner": {
+      "label": "Litige",
+      "answerBy": "À répondre avant le {day} à {time}.",
+      "books": "Livres concernés",
+      "picked": "Coché à la préparation le {day} à {time}",
+      "notPicked": "Pas coché à la préparation",
+      "copyPhotos": "Vos photos de l’exemplaire",
+      "readerPhotos": "Photos du lecteur",
+      "noPhoto": "Pas de photo",
+      "noReaderPhoto": "Pas de photo envoyée"
+    },
+    "refund": {
+      "action": "Rembourser",
+      "title": "Rembourser",
+      "description": "Choisissez ce que vous remboursez. Le lecteur est prévenu.",
+      "all": "Toute la commande",
+      "items": "Les livres cochés",
+      "confirm": "Rembourser",
+      "done": "Remboursement enregistré.",
+      "later": "Le remboursement sera envoyé avec le paiement."
+    },
+    "disagree": {
+      "action": "Je ne suis pas d’accord",
+      "title": "Vous n’êtes pas d’accord",
+      "description": "Expliquez calmement : le lecteur et, si besoin, l’équipe Binah Shelf vous liront.",
+      "reasonLabel": "Pourquoi",
+      "reasonMissing": "Choisissez une raison.",
+      "textLabel": "Votre explication",
+      "confirm": "Envoyer",
+      "done": "Réponse envoyée."
     }
   }
 }

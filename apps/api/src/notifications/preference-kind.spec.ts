@@ -17,4 +17,9 @@ describe('PREFERENCE_KIND_OF', () => {
     expect(PREFERENCE_KIND_OF.ORDER_READY).toBe('ORDER_TRACKING');
     expect(PREFERENCE_KIND_OF.ORDER_HANDED_OVER).toBe('ORDER_TRACKING');
   });
+
+  it('a dispute opened or answered follows « Suivi de commande sur WhatsApp » too (story 09-04)', () => {
+    expect(PREFERENCE_KIND_OF.DISPUTE_OPENED).toBe('ORDER_TRACKING');
+    expect(PREFERENCE_KIND_OF.DISPUTE_ANSWERED).toBe('ORDER_TRACKING');
+  });
 });

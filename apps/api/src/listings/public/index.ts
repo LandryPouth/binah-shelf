@@ -43,3 +43,6 @@ export {
   type PublishedForRequest,
   type RequestForDraft,
 } from '../copy-published-hooks.js';
+// Story 09-04: a dispute message's photos (the party's own uploads), the copies' own photos beside them, how long they are kept.
+export { copyPhotoUrls, DisputePhotos, DisputePhotosModule, type DisputePhotoOwner } from '../dispute-photos.js';
+export { DISPUTE_PHOTO_KEPT_MS } from '../photo-cleanup.service.js';
