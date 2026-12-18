@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { request } from "@playwright/test";
+import { type APIRequestContext, request } from "@playwright/test";
 import { accountRoleSql, ownedShopSql, topUpStockSql, withE2eDb } from "./db-sql";
 import { assertE2eDatabase } from "./e2e-env";
+import { base32Decode, totpCode } from "./totp";
 import { accountEmail, accounts, authState, BOOK, type AccountName, urls } from "./test-data";
 
 /**
@@ -58,6 +59,7 @@ export default async function globalSetup(): Promise<void> {
     try {
       const response = await web.post("/api/v1/auth/login", { data: { email: email(name), password } });
       if (!response.ok()) throw new Error(`e2e: connexion de ${name} refusée (${response.status()}) : ${await response.text()}`);
+      if (accounts[name].role === "ADMIN") await enrolSecondFactor(web);
       const path = authState(name);
       mkdirSync(dirname(path), { recursive: true });
       await web.storageState({ path });
@@ -65,4 +67,18 @@ export default async function globalSetup(): Promise<void> {
       await web.dispose();
     }
   }
+}
+
+/**
+ * The guichet opens only to a session holding the admin's second factor (story 10-07): without it
+ * `/admin` shows the enrolment screen and journey 3 never sees its queue. The run's new admin
+ * enrols as a person would (setup, then the app's code), which also gives this session the factor
+ * for 12 hours, longer than the suite.
+ */
+async function enrolSecondFactor(web: APIRequestContext): Promise<void> {
+  const setup = await web.post("/api/v1/me/second-factor/setup");
+  if (!setup.ok()) throw new Error(`e2e: second facteur de l’admin refusé (${setup.status()}) : ${await setup.text()}`);
+  const { secret } = (await setup.json()) as { secret: string };
+  const confirm = await web.post("/api/v1/me/second-factor/confirm", { data: { code: totpCode(base32Decode(secret)) } });
+  if (!confirm.ok()) throw new Error(`e2e: code du second facteur de l’admin refusé (${confirm.status()}) : ${await confirm.text()}`);
 }
