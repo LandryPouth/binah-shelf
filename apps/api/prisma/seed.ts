@@ -385,7 +385,9 @@ const seedPhotoUrl = (name: SeedPhoto) => `/seed/listings/${name}.webp`;
  * SEED_ALLOW=1; production needs its own SEED_ALLOW_PRODUCTION=1 on top, checked first, so
  * the flag a developer sets for a remote dev database never opens production. The host is
  * the one the driver connects to: a `host=` (or `hostaddr=`) parameter, which libpq and
- * node-postgres let override the URL's host, is refused outright.
+ * node-postgres let override the URL's host, is refused outright. The host named by
+ * `PRODUCTION_DB_HOST` is never seeded, whatever flag is set (story 13-01): the preview is
+ * seeded with SEED_ALLOW=1 from a machine that also knows where production lives.
  */
 export function seedRefusal(
   connectionString: string,
@@ -403,8 +405,11 @@ export function seedRefusal(
     if (['host', 'hostaddr'].includes(name.toLowerCase()))
       return `DATABASE_URL sets the host through ?${name}=`;
   }
-  if (env.SEED_ALLOW === '1') return null;
   const host = url.hostname;
+  const productionHost = env.PRODUCTION_DB_HOST?.trim().toLowerCase();
+  if (productionHost && host.toLowerCase() === productionHost)
+    return `database host ${host} is the production database (PRODUCTION_DB_HOST): never seeded`;
+  if (env.SEED_ALLOW === '1') return null;
   return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)
     ? null
     : `database host ${host} is not local (SEED_ALLOW=1 to seed it anyway)`;

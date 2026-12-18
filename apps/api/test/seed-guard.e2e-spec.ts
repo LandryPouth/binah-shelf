@@ -42,6 +42,23 @@ describe('development seed guard', () => {
     ).toBeNull();
   });
 
+  it('never seeds the production database host, whatever flag is set (story 13-01)', () => {
+    const production = { PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech' };
+    for (const env of [
+      production,
+      { ...production, SEED_ALLOW: '1' },
+      { ...production, NODE_ENV: 'production', SEED_ALLOW: '1', SEED_ALLOW_PRODUCTION: '1' },
+    ]) {
+      expect(
+        seedRefusal('postgresql://u:p@EP-PROD-123.eu-central-1.aws.neon.tech/binah?sslmode=require', env),
+        JSON.stringify(env),
+      ).toMatch(/production database/);
+    }
+    expect(
+      seedRefusal('postgresql://u:p@ep-preview-456.eu-central-1.aws.neon.tech/binah', { ...production, SEED_ALLOW: '1' }),
+    ).toBeNull();
+  });
+
   it('refuses a host given as a parameter, which the driver would connect to instead', () => {
     for (const url of [
       'postgresql://u:p@localhost:5433/binah?host=dpg-abc.render.com',

@@ -128,7 +128,7 @@ export const API_ENV: readonly EnvVariable[] = [
     name: 'JWT_SECRET',
     requiredInProduction: true,
     secret: true,
-    description: 'HS256 secret of the access tokens, 32 bytes or more (openssl rand -base64 48). Rotating it signs everyone out.',
+    description: 'HS256 secret of the access tokens, 32 bytes or more (openssl rand -base64 48). Rotating it voids the access tokens in flight (refreshed at once) and social sign-ins under way.',
     developmentDefault: 'none: required everywhere',
     checkedBy: 'identity/identity.config.ts',
     malformed: (value) => (Buffer.byteLength(value) >= 32 ? null : 'must be at least 32 bytes long'),

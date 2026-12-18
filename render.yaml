@@ -1,0 +1,113 @@
+# Render Blueprint of the Binah Shelf API (story 13-01). The web is on Vercel, the databases on
+# Neon (docs/deployment.md). No value of a secret here: every secret is `sync: false`, typed once
+# in Render's dashboard when the Blueprint is created. Node comes from .nvmrc, pnpm from
+# package.json's packageManager (through corepack).
+services:
+  # Production: deployed by the owner only (no automatic deploy), from main.
+  - type: web
+    name: binah-api
+    runtime: node
+    region: frankfurt
+    plan: starter
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@binah/api
+    # Migrations only roll forward, before the new build takes traffic; never `migrate dev` or `reset`.
+    preDeployCommand: pnpm --filter @binah/api exec prisma migrate deploy
+    startCommand: pnpm --filter @binah/api start:prod
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: LOG_FORMAT
+        value: json
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: EDGE_PROXY_SECRET
+        sync: false
+      - key: SECOND_FACTOR_KEY
+        sync: false
+      - key: HANDOVER_CODE_SECRET
+        sync: false
+      - key: PHONE_CODE_PEPPER
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE_NAME
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_LISTING_PRESET
+        value: binah_shelf_listings
+      - key: CLOUDINARY_FOLDER
+        value: binah-shelf
+      - key: OPEN_LIBRARY_CONTACT
+        sync: false
+      - key: DEEPL_API_KEY
+        sync: false
+      - key: TRANSLATION_PROVIDER
+        value: deepl
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production
+
+  # Preview: develop, deployed on every commit, its own Neon database (a branch), demo data only.
+  # Development mode on purpose: codes, links and WhatsApp messages are printed in Render's logs
+  # instead of being sent, so the preview needs no Meta, Resend or production account
+  # (docs/deployment.md, « Préview »). The free plan has no pre-deploy step: migrations run at start.
+  - type: web
+    name: binah-api-preview
+    runtime: node
+    region: frankfurt
+    plan: free
+    branch: develop
+    autoDeployTrigger: commit
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=@binah/api
+    startCommand: pnpm --filter @binah/api exec prisma migrate deploy && pnpm --filter @binah/api start:prod
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: development
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: LOG_FORMAT
+        value: json
+      - key: DATABASE_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: EDGE_PROXY_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: OPEN_LIBRARY_CONTACT
+        sync: false
+      - key: TRANSLATION_PROVIDER
+        value: fake
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: preview
