@@ -1,7 +1,8 @@
 "use client";
 
-import type { Rayon, SellerEdition } from "@binah/openapi-client";
+import type { IsbnSuggestion, Rayon, SellerEdition } from "@binah/openapi-client";
 import { REFERENCE_RULES, SEARCH_FILTERS, SEARCH_RULES } from "@binah/shared";
+import { Badge } from "@binah/ui/components/badge";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { Label } from "@binah/ui/components/label";
@@ -16,6 +17,7 @@ import { fieldClass, TextField } from "@/components/auth/fields";
 import { ContactWarning, useContactText, useContactWarning } from "@/components/seller/contact-warning";
 import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type BookValues, bookOf, hasDetails } from "@/lib/book-fields";
 import type { ContactReason } from "@/lib/plain-text-guard";
+import { typedPartOf, useIsbnSuggestions } from "@/lib/isbn-suggestions";
 import { searchEditions } from "@/lib/seller-listings";
 import type { FactsOrigin } from "@binah/openapi-client";
 
@@ -71,6 +73,7 @@ export function BookFields({
   onIsbnChange,
   onAskIsbnChange,
   onEraseIsbn,
+  onPickIsbn,
   report,
 }: {
   id: string;
@@ -99,6 +102,12 @@ export function BookFields({
    */
   onAskIsbnChange?: () => void;
   onEraseIsbn?: () => void;
+  /**
+   * A suggestion of the ISBN field tapped (story 15-09): the studio sets the ISBN and lets 15-07's
+   * lookup fill and lock the sheet (asking first when a filled sheet would be erased). Without it,
+   * the ISBN field suggests nothing.
+   */
+  onPickIsbn?: (suggestion: IsbnSuggestion) => void;
   /** « Signaler une erreur » and its overlay, beside the source line. */
   report?: ReactNode;
 }) {
@@ -186,6 +195,47 @@ export function BookFields({
     }
   };
 
+  // « L'ISBN se complète en tapant » (story 15-09): the ISBN field owns its own list, as the title does.
+  const [isbnTyping, setIsbnTyping] = useState(false);
+  const [isbnActive, setIsbnActive] = useState(-1);
+  const isbnEditable = Boolean(onPickIsbn) && !onAskIsbnChange;
+  const isbnAnswer = useIsbnSuggestions(values.isbn, isbnEditable && isbnTyping);
+  const isbnItems = isbnAnswer?.suggestions ?? [];
+  const isbnTypo = isbnAnswer?.typoOf ?? null;
+  const isbnListOpen = isbnEditable && isbnTyping && isbnItems.length > 0;
+  const isbnListId = `${id}-isbn-suggestions`;
+  const isbnOptionId = (index: number) => `${isbnListId}-${index}`;
+  const isbnOption = (index: number) => ({ role: "option", "aria-selected": index === isbnActive }) as const;
+  const isbnCombobox = isbnEditable
+    ? ({
+        role: "combobox",
+        "aria-autocomplete": "list",
+        "aria-expanded": isbnListOpen,
+        "aria-controls": isbnListId,
+        "aria-activedescendant": isbnListOpen && isbnActive >= 0 ? isbnOptionId(isbnActive) : undefined,
+      } as const)
+    : {};
+  const pickIsbn = (suggestion: IsbnSuggestion) => {
+    setIsbnTyping(false);
+    setIsbnActive(-1);
+    onPickIsbn?.(suggestion);
+  };
+  const onIsbnKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!isbnListOpen) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setIsbnActive((current) => (current + step + isbnItems.length) % isbnItems.length);
+    } else if (event.key === "Enter" && isbnActive >= 0 && isbnItems[isbnActive]) {
+      event.preventDefault();
+      pickIsbn(isbnItems[isbnActive]);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setIsbnTyping(false);
+      setIsbnActive(-1);
+    }
+  };
+
   const errorId = (field: BookField) => `${id}-${field}-error`;
   const contactText = useContactText();
   // Story 14-02 (owner, 12/12/2026): a phone, link, email or HTML in the title, author or
@@ -218,13 +268,20 @@ export function BookFields({
   const waiting = lookup.status === "LOADING" && !values.title.trim() && !values.author.trim();
   return (
     <div className="mt-4">
-      <div data-slot="isbn-first" className="mb-4">
+      <div data-slot="isbn-first" className="relative mb-4">
         <TextField
           id={`${id}-isbn`}
           label={t("isbn")}
           inputMode="numeric"
           value={values.isbn}
-          onChange={(event) => (onIsbnChange ?? ((isbn: string) => onChange({ isbn })))(event.target.value)}
+          onChange={(event) => {
+            setIsbnTyping(true);
+            setIsbnActive(-1);
+            (onIsbnChange ?? ((isbn: string) => onChange({ isbn })))(event.target.value);
+          }}
+          onKeyDown={onIsbnKey}
+          onBlur={() => setIsbnTyping(false)}
+          {...isbnCombobox}
           readOnly={Boolean(onAskIsbnChange)}
           maxLength={REFERENCE_RULES.isbnTypedMax}
           invalid={Boolean(errors.isbn || isbnOther)}
@@ -257,6 +314,71 @@ export function BookFields({
             {tIsbn("hint")}
           </p>
           {errorLine("isbn")}
+          {isbnListOpen && isbnTypo && !errors.isbn ? (
+            <p data-slot="isbn-typo" className="mt-1.5 text-[13px] text-danger">
+              {t("errors.isbnInvalid")}
+            </p>
+          ) : null}
+          <div
+            id={isbnListId}
+            {...listbox}
+            aria-label={isbnTypo ? tIsbn("suggest.didYouMean") : tIsbn("suggest.label")}
+            hidden={!isbnListOpen}
+            data-slot="isbn-suggestions"
+            className="absolute inset-x-0 top-[calc(100%+6px)] z-30 flex flex-col gap-0.5 rounded-dialog p-1.5 glass-panel"
+          >
+            {isbnTypo ? (
+              <p role="presentation" data-slot="isbn-did-you-mean" className="px-2.5 pt-1 pb-0.5 text-[13px] font-semibold text-ink-2">
+                {tIsbn("suggest.didYouMean")}
+              </p>
+            ) : null}
+            {(isbnListOpen ? isbnItems : []).map((suggestion, index) => {
+              const [before, typedPart, after] = isbnTypo ? (["", "", suggestion.isbn] as const) : typedPartOf(suggestion.isbn, values.isbn);
+              const line = [suggestion.publishedYear, suggestion.publisher].filter(Boolean).join(" · ");
+              return (
+                <Button
+                  variant="bare"
+                  type="button"
+                  key={suggestion.editionId}
+                  id={isbnOptionId(index)}
+                  {...isbnOption(index)}
+                  tabIndex={-1}
+                  // The input keeps the focus: a tap picks before the field's blur closes the list.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pickIsbn(suggestion)}
+                  onMouseEnter={() => setIsbnActive(index)}
+                  className={cn(
+                    "grid min-h-11 w-full cursor-pointer grid-cols-[34px_minmax(0,1fr)] items-center gap-3.5 rounded-field px-2.5 py-1.5 text-left desktop:min-h-15.5",
+                    index === isbnActive && "bg-paper",
+                  )}
+                >
+                  <BookCover
+                    title={suggestion.title}
+                    author={suggestion.author}
+                    photo={suggestion.coverUrl ? { src: suggestion.coverUrl, alt: "" } : undefined}
+                    className="w-[34px]"
+                  />
+                  <span className="min-w-0 leading-tight">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-serif text-[19px] text-ink">{suggestion.title}</span>
+                      {suggestion.ownShop ? (
+                        <Badge variant="outline" data-slot="isbn-own-shop" className="h-auto shrink-0 rounded-full px-2 py-0.5 text-[11.5px] text-ink">
+                          {tIsbn("suggest.ownShop")}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <span className="block truncate text-[12.5px] text-muted">{suggestion.author}</span>
+                    {line ? <span className="block truncate text-[12.5px] text-muted">{line}</span> : null}
+                    <span className="block truncate font-mono text-[12.5px] text-ink-2">
+                      {before}
+                      {typedPart ? <b className="font-semibold text-ink">{typedPart}</b> : null}
+                      {after}
+                    </span>
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
         </TextField>
         <div aria-live="polite" className="mt-2">
           {lookup.status === "LOADING" ? (

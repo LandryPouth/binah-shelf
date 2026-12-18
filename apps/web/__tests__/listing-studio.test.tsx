@@ -968,3 +968,158 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     expect(await publishes()).not.toContain(false);
   });
 });
+
+describe("the ISBN completes as you type (story 15-09)", () => {
+  const CANT = { editionId: "55555555-5555-4555-8555-555555555555", isbn: "9781544512280", title: "Can't Hurt Me", author: "David Goggins", publisher: "Lioncrest Publishing", publishedYear: 2018, coverUrl: null, ownShop: false };
+  const MINE = { ...VILLE, editionId: VILLE.id, publishedYear: 1954, coverUrl: null, ownShop: true };
+  const FACTS = { title: "Can't Hurt Me", author: "David Goggins", publisher: "Lioncrest Publishing", publishedYear: 2018, pages: 366, language: "en" };
+  const isbn = () => screen.getByRole("combobox", { name: "ISBN" });
+  const pause = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  /** The prefixes asked, and the lookups (15-07) asked; `reply` answers a prefix. */
+  const catalogue = (reply: (digits: string) => Response | Promise<Response>) => {
+    const prefixes: string[] = [];
+    const lookups: string[] = [];
+    answer = (url) => {
+      if (url.startsWith("/api/v1/seller/editions/isbn-prefix")) {
+        const digits = new URL(url, "http://x").searchParams.get("digits")!;
+        prefixes.push(digits);
+        return reply(digits);
+      }
+      if (url.startsWith("/api/v1/seller/editions/by-isbn")) {
+        lookups.push(url);
+        return Response.json({ status: "FOUND", source: "OPEN_LIBRARY", edition: null, facts: FACTS });
+      }
+      return null;
+    };
+    return { prefixes, lookups };
+  };
+
+  it("criterion 8: from 4 digits, 200 ms after the last keystroke, the editions show: the typed part in bold, the shop's own marked", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const { prefixes } = catalogue(() => Response.json({ suggestions: [MINE, CANT], typoOf: null }));
+    await user.type(isbn(), "978");
+    await pause(300);
+    expect(prefixes).toEqual([]);
+    await user.type(isbn(), "2");
+    expect(prefixes).toEqual([]); // not before the pause
+    const list = await screen.findByRole("listbox", { name: "Livres du catalogue Binah pour cet ISBN" });
+    expect(prefixes).toEqual(["9782"]);
+    expect(isbn()).toHaveAttribute("aria-expanded", "true");
+    const [mine, cant] = within(list).getAllByRole("option");
+    expect(mine).toHaveTextContent("Ville cruelle");
+    expect(within(mine!).getByText("Déjà dans votre boutique")).toBeInTheDocument();
+    expect(within(mine!).getByText("9782").tagName).toBe("B");
+    expect(cant).not.toHaveTextContent("Déjà dans votre boutique");
+  });
+
+  it("criterion 8: keyboard: arrows choose, Enter takes, Escape closes; the pick runs 15-07's lookup, which fills and locks the sheet", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const { lookups } = catalogue(() => Response.json({ suggestions: [MINE, CANT], typoOf: null }));
+    await user.type(isbn(), "9781");
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.type(isbn(), "5");
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(isbn()).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[1]!.id);
+    await user.keyboard("{Enter}");
+    expect(isbn()).toHaveValue("9781544512280");
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(lookups).toEqual(["/api/v1/seller/editions/by-isbn?isbn=9781544512280"]);
+    expect(title()).toHaveValue("Can't Hurt Me");
+    expect(title()).toHaveAttribute("readonly");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("criterion 8: a tap (touch or mouse) takes a suggestion", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    catalogue(() => Response.json({ suggestions: [CANT], typoOf: null }));
+    await user.type(isbn(), "9781");
+    await user.click(await screen.findByRole("option", { name: /Can't Hurt Me/ }));
+    expect(isbn()).toHaveValue("9781544512280");
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+  });
+
+  it("criterion 8: an answer to older digits arriving after the newer one's is dropped", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    let releaseOld: (reply: Response) => void = () => undefined;
+    const { prefixes } = catalogue((digits) =>
+      digits === "9782" ? new Promise<Response>((resolve) => (releaseOld = resolve)) : Response.json({ suggestions: [CANT], typoOf: null }),
+    );
+    await user.type(isbn(), "9782");
+    await waitFor(() => expect(prefixes).toEqual(["9782"]));
+    await user.type(isbn(), "7");
+    expect(await screen.findByRole("option", { name: /Can't Hurt Me/ })).toBeInTheDocument();
+    releaseOld(Response.json({ suggestions: [MINE], typoOf: null }));
+    await pause(50);
+    expect(screen.queryByRole("option", { name: /Ville cruelle/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+  });
+
+  it("criterion 9: a sheet already holding another book's title asks first; « Annuler » keeps it, « Remplacer » erases it and the lookup fills it", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ book: { title: "Un autre livre", author: "Quelqu'un" } }));
+    const { lookups } = catalogue(() => Response.json({ suggestions: [CANT], typoOf: null }));
+    await user.type(isbn(), "9781");
+    await user.click(await screen.findByRole("option", { name: /Can't Hurt Me/ }));
+    const ask = await screen.findByRole("alertdialog", { name: "Remplacer la fiche par ce livre ?" });
+    await user.click(within(ask).getByRole("button", { name: "Annuler" }));
+    // The drawer's closing animation keeps the page aria-hidden in jsdom: the fields by their label.
+    expect(screen.getByLabelText("Titre")).toHaveValue("Un autre livre");
+    expect(screen.getByLabelText("ISBN")).toHaveValue("9781");
+    expect(lookups).toEqual([]);
+    await user.type(screen.getByLabelText("ISBN"), "5");
+    await user.click(await screen.findByRole("option", { name: /Can't Hurt Me/, hidden: true }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remplacer" }));
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Can't Hurt Me");
+    expect(screen.getByLabelText("Titre")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Auteur")).toHaveValue("David Goggins");
+    await waitFor(() => expect(server.book).toMatchObject({ isbn: "9781544512280", title: "Can't Hurt Me", author: "David Goggins" }), { timeout: 2000 });
+  });
+
+  it("criterion 9: the same book's title already typed is not asked about", async () => {
+    const user = userEvent.setup();
+    studio(draftOf({ book: { title: "can’t  hurt me" } }));
+    catalogue(() => Response.json({ suggestions: [CANT], typoOf: null }));
+    await user.type(isbn(), "9781");
+    await user.click(await screen.findByRole("option", { name: /Can't Hurt Me/ }));
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("criterion 10: a wrong check digit shows « Vouliez-vous dire… » with the near ISBNs and the invalid sentence", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const { prefixes } = catalogue(() => Response.json({ suggestions: [CANT], typoOf: "9781544512281" }));
+    await user.type(isbn(), "9781544512281");
+    const list = await screen.findByRole("listbox", { name: "Vouliez-vous dire…" });
+    expect(within(list).getByText("Vouliez-vous dire…")).toBeInTheDocument();
+    expect(screen.getByText("Cet ISBN n'est pas valide : vérifiez ses chiffres.")).toBeInTheDocument();
+    expect(prefixes).toEqual(["9781544512281"]);
+    await user.click(within(list).getByRole("option", { name: /Can't Hurt Me/ }));
+    expect(isbn()).toHaveValue("9781544512280");
+  });
+
+  it("criterion 11: a refusal, a 429 or a network failure shows nothing and never blocks: the complete ISBN still runs the lookup", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    const failures = [new Response(null, { status: 429 }), new Response(null, { status: 403 }), new Response(null, { status: 503 })];
+    const { prefixes, lookups } = catalogue(() => failures.shift() ?? Promise.reject(new TypeError("Failed to fetch")));
+    for (const digit of "978154451228") {
+      await user.type(isbn(), digit);
+      await pause(250);
+    }
+    expect(prefixes.length).toBeGreaterThanOrEqual(4);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Trop d’essais/)).not.toBeInTheDocument();
+    await user.type(isbn(), "0");
+    expect(await screen.findByText("D'après Open Library")).toBeInTheDocument();
+    expect(lookups).toHaveLength(1);
+  });
+});
