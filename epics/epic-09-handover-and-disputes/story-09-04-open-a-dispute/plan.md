@@ -14,6 +14,19 @@ Avoid: `orders` internals (only `orders/public`), money tables, the transitions.
 - The thread is a record, not a chat (owner, 12/12): no live updates, no typing indicator; WhatsApp stays the conversation.
 - Reasons, proofs, window, the shop's « Rembourser » and the guards changed on 14/12/2026 (epic 08 decision 12; `docs/plans/payment-mmgate.md` §10): the reasons table lives once in `packages/shared/src/dispute-reasons.ts`; `outcome` / `refundItemIds` are the interface 08-07 reads through `disputes/public` (`outcomeOf(orderId)`), so `disputes` never calls `payments`.
 - Assumption (owner absent 14/12): window 24 h after handover, aligned on the escrow release (was 48 h, 13/12 assumption). To confirm with the owner.
+- Implementation (18/12): `Dispute` / `DisputeMessage` / `DisputePhoto` (the photos as rows, not a `photoIds` array: one upload belongs to one message, `uploadId` unique, the URL copied as listing photos do). The thread is one table of entries (`kind`: OPENED, MESSAGE, DISAGREE, REFUND_AGREED, PROPOSED_RESOLVED, RESOLVED, ESCALATED) so the shop's and the owner's steps read as one record. One open dispute per order is a partial unique index (`Dispute_one_open_per_order`), backed by a 409 on P2002. Checks on the whole row in SQL (outcome with its author and lines, closed dated, escalation whole, text 10–1 000, a disagree reason only on DISAGREE, Cloudinary URLs only).
+- The notification kinds are a second migration (`20261218100100_dispute_notifications`, `ADD VALUE IF NOT EXISTS`, as 09-02 did): an enum value added in the same transaction as the tables is not usable in it; its rollback deletes the outbox rows first.
+- The API keeps a copy of the shared reasons (`disputes/dispute-rules.ts`, the `moderation/report-rules.ts` pattern: the API build never compiles `packages/shared`), checked equal to the shared table and the DB enums by `dispute-rules.spec.ts`.
+- Photos go through each party's existing upload route (`/v1/request-photos` for the reader, `/v1/seller/photo-uploads` for the shop): `listings/public`'s `DisputePhotos.take` locks the upload, checks it is the caller's own, READY, not attached anywhere, and sent after the cutoff (reader: the handover, or the acceptance for NOT_HANDED_OVER; shop: the acceptance). Kept 1 year after the dispute closes (`DISPUTE_PHOTO_KEPT_MS`, the photo cleanup's SQL), never discarded while attached.
+- The shop's « Marquer comme résolu » proposes (`shopProposedResolvedAt`, idempotent); the reader's settles: `RESOLVED`, `NO_REFUND`, journal `DISPUTE_RESOLVED`.
+- Assumption (owner absent): when the reader settles without a refund, `outcomeBy` is `SHOP` (the enum has SHOP | OWNER: the parties settled between them, not the owner).
+- Assumption (owner absent): the hourly escalation sweep (`DisputeSweeps`, cron lock `DISPUTE_ESCALATION_SWEEP`) is built here, not left to 09-05: AC5 needs it, and an unanswered dispute must not wait for 09-05. 09-05 adds the owner's view and decision on top.
+- Assumption (owner absent): `DISPUTE_OPENED` / `DISPUTE_ANSWERED` follow the recipient's « Suivi des commandes » preference (`ORDER_TRACKING`): no new preference toggle. `DISPUTE_ANSWERED` goes to the reader on each shop write (answer, refund, disagree, proposal); `DISPUTE_OPENED` to the shop owner. Only the ref and a link, never the text nor a photo.
+- Assumption (owner absent): a reader's 4th dispute counts the disputes they opened in the 90 days before (any outcome); escalated at once by `SYSTEM`, never refused.
+- Assumption (owner absent), the UX question of the spec: an open dispute does not reopen 11-08's « Écrire à la boutique » after the handover; the thread is the record, and the shop's buyer phone stays on its parcel page. To revisit with the owner (09-05).
+- Web: the reader's form is its own page (`/orders/{ref}/dispute`, board Litige is a page with its crumb), reached from « Un souci avec cette commande ? » on the order (or « Voir le litige »); the shop's « Litige » sits on the parcel page under the timeline, with « Rembourser » and « Je ne suis pas d'accord » in the one Overlay (a Drawer at ≤ 700 px). The board's « Ce que vous souhaitez » (return or discount) and « Autre » are not built: replaced by the 14/12 rules (closed list, the shop's refund).
+- `.dependency-cruiser.cjs`: `disputes` reaches `orders/public`, `listings/public`, `shops/public`, `notifications/public`, `audit`, `identity` hooks only; `orders` never imports `disputes`.
+- Browser check on a private clone of the dev data (`binah_s0904_browse`, dumped from `binah` read-only, migrated, dropped afterwards): the demo accounts exist there without creating any; the demo seed refuses test databases.
 
 ## Security Questions (for the STRICT review)
 
@@ -27,16 +40,26 @@ Unit (window, transitions), e2e (parties, window, guard, escalate timing, idempo
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+1. `apps/api/test/disputes.e2e-spec.ts::AC1: damaged, 1 of 3 books, handed over 2 h ago, a text and 1 photo` (+ `apps/web/__tests__/disputes.test.tsx::the shop sees the banner, the reader's photo beside its copy's…`)
+2. `apps/api/test/disputes.e2e-spec.ts::AC2: a reason needing a photo without one: 422 DISPUTE_PHOTO_REQUIRED…` (+ `apps/api/src/disputes/dispute-window.spec.ts::a reason that needs a photo, sent without: missing…`)
+3. `apps/api/test/disputes.e2e-spec.ts::AC3: handed over 25 h ago, or ready for 1 day (NOT_HANDED_OVER): 409 DISPUTE_WINDOW_CLOSED` (+ `dispute-window.spec.ts::NOT_HANDED_OVER: not after 1 day ready, yes after 4 days…`)
+4. `apps/api/test/disputes.e2e-spec.ts::AC4: « Rembourser » the dispute's book: RESOLVED, REFUND_ITEMS…, no money row`
+5. `apps/api/test/disputes.e2e-spec.ts::AC5: CODE_CONTESTED, the shop silent 48 h, or a reader's 4th dispute in 90 days: ESCALATED by « Système »`
+6. `apps/api/test/disputes.e2e-spec.ts::AC6: the shop answers, proposes resolved, the reader confirms…`
+7. `apps/api/test/disputes.e2e-spec.ts::AC7: a text with a phone number, from either side: refused by the 14-02 guard`
+8. `apps/api/test/disputes.e2e-spec.ts::AC8: another reader, another shop, the owner: 404/403 and nothing changes; a second open dispute: 409…`
+9. `apps/api/test/disputes.e2e-spec.ts::AC9: escalating 23 h after the opening: 409 DISPUTE_TOO_EARLY; at 25 h: ESCALATED…`
+10. `apps/web/__tests__/disputes.test.tsx::the reader's form: the reasons of the closed list…` + browser check (Result)
 
 ## Commands
 
 ```
-pnpm run typecheck
-pnpm run lint
-pnpm run test
+cd apps/api && binah-heavy pnpm exec vitest run -c vitest.config.e2e.ts test/disputes.e2e-spec.ts test/migrations/disputes.e2e-spec.ts
+cd apps/api && pnpm exec vitest run src/disputes
+cd apps/web && pnpm exec vitest run __tests__/disputes.test.tsx __tests__/seller-parcels.test.tsx
+heavy pnpm typecheck && pnpm lint && pnpm lint:deps
 ```
 
 ## Rollback
 
-Revert; the module and its tables are new (a `.down.sql` drops them).
+Revert; the module and its tables are new. Run `prisma/rollbacks/20261218100100_dispute_notifications.down.sql` before the reverted code starts, then `20261218100000_disputes.down.sql` (drops the tables and types; lossy: the disputes go). Both tested by `test/migrations/disputes.e2e-spec.ts`.
