@@ -33,3 +33,12 @@
 
 ## Review findings
 
+
+### Round 1 — PASS (security, rules, tests) — 0 P1, 0 P2
+
+- [ ] P3 apps/api/src/catalog/isbn-prefix.ts:36-44 — ISBN-10 whose group is 978/979 (Nigeria, Indonesia) is read only as an ISBN-13: the `978`+digits alternative is never searched and a complete one is never matched exactly, while the web's `isbn13Of` accepts it — fix: ≤ 9 digits always also try `978${digits}`; 10 Bookland characters → also try `isbn13Of` exactly; one test.
+- [ ] P3 apps/api/src/catalog/isbn-prefix.ts:36 — typo in the first 3 digits (« 987… ») gets no typo mode nor « Vouliez-vous dire » — fix: a 13-character non-Bookland input uses `typoCandidates` (already Bookland-filtered), or record the decision.
+- [ ] P3 apps/api/src/catalog/isbn-suggestions.service.ts:76 — « most copies » counts PUBLISHED listing rows incl. quantity 0 and suspended shops — fix: `sum(quantity)` of in-stock listings of active shops, or record that copies = listings in Decisions.
+- [ ] P3 apps/api/src/catalog/isbn-suggestions.service.ts:73 — > 50 matches with some own: only own come back, never filled up to 3 — fix: record the decision (spec: own always given).
+- [ ] P3 apps/api/test/isbn-suggestions.e2e-spec.ts (criterion 7 finally) — restores `ISBN_PREFIX_ACCOUNT_LIMIT` as the string "undefined" — fix: delete when it was unset.
+- [ ] P3 apps/web (typo heading) — `<p role="presentation">` inside the listbox — fix: `role="group"` with `aria-label`.
