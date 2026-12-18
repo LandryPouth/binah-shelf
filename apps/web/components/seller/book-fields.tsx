@@ -19,6 +19,7 @@ import { BOOK_LANGUAGES, type BookError, type BookErrors, type BookField, type B
 import type { ContactReason } from "@/lib/plain-text-guard";
 import { isbnDigitsOf, typedPartOf, useIsbnSuggestions } from "@/lib/isbn-suggestions";
 import { searchEditions } from "@/lib/seller-listings";
+import { IsbnScanner } from "@/components/seller/studio/isbn-scanner";
 import type { FactsOrigin } from "@binah/openapi-client";
 
 /** Letters typed before Binah is asked (one letter matches too much to help). */
@@ -74,6 +75,7 @@ export function BookFields({
   onAskIsbnChange,
   onEraseIsbn,
   onPickIsbn,
+  onScanIsbn,
   report,
 }: {
   id: string;
@@ -108,6 +110,12 @@ export function BookFields({
    * the ISBN field suggests nothing.
    */
   onPickIsbn?: (suggestion: IsbnSuggestion) => void;
+  /**
+   * An ISBN read by the camera (story 15-10), given as if typed. « Scanner » shows beside the field
+   * only where the browser can scan, and only while the ISBN is editable: a sheet filled from
+   * another ISBN goes through « Changer l'ISBN » first.
+   */
+  onScanIsbn?: (isbn: string) => void;
   /** « Signaler une erreur » and its overlay, beside the source line. */
   report?: ReactNode;
 }) {
@@ -207,6 +215,9 @@ export function BookFields({
   const isbnDigits = isbnDigitsOf(values.isbn);
   const isbnUnfinished = isbnEditable && isbnTyping && (isbnDigits.length < 10 || (isbnDigits.length < 13 && /^97[89]/.test(isbnDigits)));
   const isbnError = isbnUnfinished && errors.isbn === "isbnInvalid" ? undefined : errors.isbn;
+  // « Caméra indisponible : tapez l'ISBN. » (story 15-10): said under the field until the next keystroke.
+  const [scanUnavailable, setScanUnavailable] = useState(false);
+  const scanUnavailableId = `${id}-isbn-scan-unavailable`;
   const isbnListId = `${id}-isbn-suggestions`;
   const isbnOptionId = (index: number) => `${isbnListId}-${index}`;
   const isbnOption = (index: number) => ({ role: "option", "aria-selected": index === isbnActive }) as const;
@@ -281,6 +292,7 @@ export function BookFields({
           onChange={(event) => {
             setIsbnTyping(true);
             setIsbnActive(-1);
+            setScanUnavailable(false);
             (onIsbnChange ?? ((isbn: string) => onChange({ isbn })))(event.target.value);
           }}
           onKeyDown={onIsbnKey}
@@ -300,6 +312,19 @@ export function BookFields({
                   {tIsbn("changeIsbn")}
                 </Button>
               ) : null}
+              {onScanIsbn && !onAskIsbnChange ? (
+                <IsbnScanner
+                  onIsbn={(isbn) => {
+                    setScanUnavailable(false);
+                    onScanIsbn(isbn);
+                  }}
+                  onUnavailable={() => {
+                    setScanUnavailable(true);
+                    // After the overlay gives the focus back to « Scanner »: the field, to type the ISBN.
+                    setTimeout(() => document.getElementById(`${id}-isbn`)?.focus(), 0);
+                  }}
+                />
+              ) : null}
               <Button
                 variant="link"
                 type="button"
@@ -318,6 +343,9 @@ export function BookFields({
             {tIsbn("hint")}
           </p>
           {isbnError ? errorLine("isbn") : null}
+          <output id={scanUnavailableId} data-slot="isbn-scan-unavailable" className={scanUnavailable ? "mt-1.5 block text-[13px] text-danger" : "sr-only"}>
+            {scanUnavailable ? tIsbn("scan.unavailable") : null}
+          </output>
           {isbnListOpen && isbnTypo && !isbnError ? (
             <p data-slot="isbn-typo" className="mt-1.5 text-[13px] text-danger">
               {t("errors.isbnInvalid")}
