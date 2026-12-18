@@ -1,0 +1,214 @@
+{
+  "generatedAt": "2026-12-18T06:27:36.588Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type",
+  "provenance": {
+    "capturedAt": "2026-12-18T06:27:33.664Z",
+    "git": {
+      "commit": "c24baefccbdd4cccd6f045235400ace1d43c8111",
+      "shortCommit": "c24baef",
+      "branch": "story-15-09-isbn-completes-as-you-type",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "29142090e6798da2649cce28260dd112d8cff6ad"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-15-book-titles-and-covers/story-15-09-isbn-completes-as-you-type",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "ce1ee6ba2d2713902cf72f7da10fe083e25eed6a",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "origin/develop",
+    "mergeBase": "a0800f7a51c2c36bbe052a9bf7beb9d8ee8c5e39",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": null,
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "a0800f7a51c2c36bbe052a9bf7beb9d8ee8c5e39",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 395,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "nah-shelf-worktrees/story-15-09-isbn-completes-as-you-type\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-01-deployable/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/openapi-client:build: cache hit, replaying logs d49a6e2d3fe20f55\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/shared:build: cache hit, replaying logs 9de2acb1076ef15b\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/openapi-client:typecheck: cache hit, replaying logs ebb1072632903bf9\n@binah/shared:typecheck: cache hit, replaying logs 843dc28281d0712c\n@binah/api:typecheck: cache hit, replaying logs c417a9064b5eb16b\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-01-deployable/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/web:typecheck: cache hit, replaying logs 5dd6c777557f9661\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    55ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1296769,
+      "cache": "partial",
+      "cached": 7,
+      "total": 11,
+      "stdoutTail": "k_queues:105:5)\n@binah/api:test:     at async file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/node_modules/.pnpm/@nestjs+core@12.6.3_@nestjs+common@12.6.3_class-transformer@0.5.1_class-validator@0.15._340791c141f4e867eabc41b86a84fd3b/node_modules/@nestjs/core/router/router-execution-context.js:88:48\n@binah/api:test:  \u001b[32m✓\u001b[39m test/health.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m2 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 1590\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:    \u001b[32m✓\u001b[39m GET /v1/health \u001b[2m(2)\u001b[22m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 200 when the database answers\u001b[33m 416\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:      \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m 503 when db down: the database is unreachable (a closed port, the shared container is never stopped)\u001b[33m 1171\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test:  \u001b[32m✓\u001b[39m test/identity/session-store.e2e-spec.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 571\u001b[2mms\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance\n@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'BookEdition_bookId_idx', …(9) ] to deeply equal [ 'BookEdition_bookId_idx', …(8) ]\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[32m- Expected\u001b[39m\n@binah/api:test: \u001b[31m+ Received\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[33m@@ -1,9 +1,10 @@\u001b[39m\n@binah/api:test: \u001b[2m  [\u001b[22m\n@binah/api:test: \u001b[2m    \"BookEdition_bookId_idx\",\u001b[22m\n@binah/api:test: \u001b[2m    \"BookEdition_id_bookId_key\",\u001b[22m\n@binah/api:test: \u001b[2m    \"BookEdition_isbn_key\",\u001b[22m\n@binah/api:test: \u001b[31m+   \"BookEdition_isbn_prefix_idx\",\u001b[39m\n@binah/api:test: \u001b[2m    \"BookEdition_pkey\",\u001b[22m\n@binah/api:test: \u001b[2m    \"BookEdition_proposedByStoreId_idx\",\u001b[22m\n@binah/api:test: \u001b[2m    \"BookEdition_titleLinks_due_idx\",\u001b[22m\n@binah/api:test: \u001b[2m    \"Book_pkey\",\u001b[22m\n@binah/api:test: \u001b[2m    \"Book_searchText_idx\",\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[36m \u001b[2m❯\u001b[22m test/migrations/no-reference-moderation.e2e-spec.ts:\u001b[2m225:54\u001b[22m\u001b[39m\n@binah/api:test:     \u001b[90m223|\u001b[39m     )\u001b[33m;\u001b[39m\n@binah/api:test:     \u001b[90m224|\u001b[39m     const indexes = await db.query(`SELECT indexname FROM pg_indexes W…\n@binah/api:test:     \u001b[90m225|\u001b[39m     \u001b[34mexpect\u001b[39m(indexes\u001b[33m.\u001b[39mrows\u001b[33m.\u001b[39m\u001b[34mmap\u001b[39m((row) \u001b[33m=>\u001b[39m row\u001b[33m.\u001b[39mindexname))\u001b[33m.\u001b[39m\u001b[34mtoEqual\u001b[39m(\n@binah/api:test:     \u001b[90m   |\u001b[39m                                                      \u001b[31m^\u001b[39m\n@binah/api:test:     \u001b[90m226|\u001b[39m       [\n@binah/api:test:     \u001b[90m227|\u001b[39m         \u001b[32m'Book_pkey'\u001b[39m\u001b[33m,\u001b[39m\n@binah/api:test: \n@binah/api:test: \u001b[31m\u001b[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯\u001b[22m\u001b[39m\n@binah/api:test: \n@binah/api:test: \n@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m117 passed\u001b[39m\u001b[22m\u001b[90m (118)\u001b[39m\n@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m1052 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (1054)\u001b[39m\n@binah/api:test: \u001b[2m   Start at \u001b[22m 07:06:18\n@binah/api:test: \u001b[2m   Duration \u001b[22m 1265.98s\u001b[2m (tests 89%, import 11%, transform 1%)\u001b[22m\n@binah/api:test: \n@binah/api:test: \u001b[2m    Isolate \u001b[22m \u001b[33m118 workers spawned\u001b[39m\u001b[2m · ~137ms startup each (spawn + environment, per file)\u001b[22m\n@binah/api:test: \u001b[2m            \u001b[22m \u001b[2mat least ~16.01s faster with \u001b[22m\u001b[33misolate: false\u001b[39m\u001b[2m — reuses workers across files instead of one per file\u001b[22m\n@binah/api:test: \n@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.\n@binah/web:test: cache miss, executing 8fef1f0f6d061e1c\n\n Tasks:    9 successful, 11 total\nCached:    7 cached, 11 total\n  Time:    21m36.445s \nFailed:    @binah/api#test\n\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)\n ERROR  run failed: command  exited (1)\n",
+      "failureLines": [
+        "@binah/api:test: ServiceUnavailableException: Service Unavailable Exception",
+        "@binah/api:test: \u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m\u001b[1m\u001b[41m Failed Tests 1 \u001b[49m\u001b[22m\u001b[31m⎯⎯⎯⎯⎯⎯⎯\u001b[39m",
+        "@binah/api:test: \u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m test/migrations/no-reference-moderation.e2e-spec.ts\u001b[2m > \u001b[22mmigration 20261206110000_no_reference_moderation\u001b[2m > \u001b[22mdrops every moderation column, index, CHECK and the enum, and keeps the provenance",
+        "@binah/api:test: \u001b[31m\u001b[1mAssertionError\u001b[22m: expected [ 'BookEdition_bookId_idx', …(9) ] to deeply equal [ 'BookEdition_bookId_idx', …(8) ]\u001b[39m",
+        "@binah/api:test: \u001b[32m- Expected\u001b[39m",
+        "@binah/api:test: \u001b[2m Test Files \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m117 passed\u001b[39m\u001b[22m\u001b[90m (118)\u001b[39m",
+        "@binah/api:test: \u001b[2m      Tests \u001b[22m \u001b[1m\u001b[31m1 failed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[1m\u001b[32m1052 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (1054)\u001b[39m",
+        "@binah/api:test:  ELIFECYCLE  Test failed. See above for more details.",
+        "Failed:    @binah/api#test",
+        "ELIFECYCLE  Test failed. See above for more details.",
+        "@binah/api#test:  ERROR  command (/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type/apps/api) /home/landry_pouth/.local/share/pnpm/pnpm run test exited (1)",
+        "ERROR  run failed: command  exited (1)"
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 5006,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ait waitFor(() => expect(screen.queryByRole(\"dialog\")).not.toBeInTheDocument());\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/connected-home.test.tsx:286:34]\n@binah/web:lint:  285 |     const sendBeacon = vi.fn(() => true);\n@binah/web:lint:  286 |     vi.stubGlobal(\"navigator\", { ...navigator, sendBeacon });\n@binah/web:lint:      :                                  ^^^^^^^^^^^^\n@binah/web:lint:  287 |     const { container } = await act(async () => render(<BookViewed slug=\"americanah\" />));\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'init?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:142:30]\n@binah/web:lint:  141 |     expect(url).toBe(\"/api/v1/ideas\");\n@binah/web:lint:  142 |     expect(JSON.parse(String(init?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^\n@binah/web:lint:  143 |     expect(field).toHaveValue(\"\");\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-base-to-string): 'fetchMock.mock.calls[0]![1]?.body' may use Object's default stringification format ('[object Object]') when stringified.\n@binah/web:lint:      ,-[__tests__/help-page.test.tsx:185:30]\n@binah/web:lint:  184 |     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(\"Thank you, the team will read it.\"));\n@binah/web:lint:  185 |     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({ text: IDEA, page: \"/help\" });\n@binah/web:lint:      :                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  186 |   });\n@binah/web:lint:      `----\n@binah/web:lint:   help: Consider picking a property (e.g. `user.name`), using a formatter (or `JSON.stringify`), or implementing a custom `toString()`/`toLocaleString()` on the type.\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:     ,-[__tests__/global-error.test.tsx:45:59]\n@binah/web:lint:  44 |     const reload = vi.fn();\n@binah/web:lint:  45 |     vi.spyOn(window, \"location\", \"get\").mockReturnValue({ ...window.location, pathname: \"/\", reload } as Location);\n@binah/web:lint:     :                                                           ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  46 |     render(<GlobalError error={new Error(\"x\")} />, { container: document.documentElement });\n@binah/web:lint:     `----\n@binah/web:lint: \n@binah/web:lint:   ! typescript(no-misused-spread): Using the spread operator on class instances will lose their class prototype.\n@binah/web:lint:      ,-[__tests__/home.test.tsx:534:50]\n@binah/web:lint:  533 |       const original = window.matchMedia;\n@binah/web:lint:  534 |       window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes(\"reduce\") })) as typeof window.matchMedia;\n@binah/web:lint:      :                                                  ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  535 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 29 warnings and 0 errors.\n@binah/web:lint: Finished in 4.3s on 452 files with 172 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    43ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 3963,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-15-09-isbn-completes-as-you-type\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n✔ no dependency violations found (1712 modules, 7236 dependencies cruised)\n\n",
+      "stderrTail": ""
+    }
+  ]
+}
