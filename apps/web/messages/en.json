@@ -4103,7 +4103,8 @@
         "items": "Tick at least one book.",
         "text": "Write between {min} and {max} characters.",
         "photos": "Add at least one photo: it helps the shop understand."
-      }
+      },
+      "another": "Report another problem"
     },
     "closed": {
       "label": "Dispute",

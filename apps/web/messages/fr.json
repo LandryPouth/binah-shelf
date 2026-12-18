@@ -4103,7 +4103,8 @@
         "items": "Cochez au moins un livre.",
         "text": "Écrivez entre {min} et {max} caractères.",
         "photos": "Ajoutez au moins une photo : elle aide la boutique à comprendre."
-      }
+      },
+      "another": "Signaler un autre souci"
     },
     "closed": {
       "label": "Litige",

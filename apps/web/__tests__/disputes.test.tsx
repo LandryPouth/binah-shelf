@@ -105,6 +105,16 @@ describe("disputes (story 09-04)", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("a settled dispute stays shown with its thread; another one opens from it while the window lasts", async () => {
+    const settled: DisputeView = { ...OPEN, openable: ["MISSING_BOOK"], dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "NO_REFUND", outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
+    renderWithIntl(<ReaderDispute view={settled} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre signalement");
+    expect(screen.getByText("Réglé, sans remboursement.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Marquer comme résolu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Signaler un autre souci" }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Un souci avec cette commande ?");
+  });
+
   it("the shop sees the banner, the reader's photo beside its copy's, and refunds the ticked book", async () => {
     const resolved: DisputeView = { ...OPEN, dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "REFUND_ITEMS", refundItemIds: [LINE_A], outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(200, resolved));

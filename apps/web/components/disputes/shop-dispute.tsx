@@ -65,10 +65,13 @@ export function ShopDispute({ view: initial, readOnly = false }: { view: Dispute
           <li key={item.id} className="border-t border-line pt-4">
             <p className="font-serif text-[19px] leading-[1.15] text-ink">{item.title}</p>
             <p className="text-[13px] text-muted">{item.pickedAt ? t("banner.picked", { day: format.dayMonth(item.pickedAt), time: format.clockAt(item.pickedAt) }) : t("banner.notPicked")}</p>
-            <div className="mt-3 grid grid-cols-2 gap-3 desktop:gap-4.5">
-              <PhotoColumn label={t("banner.copyPhotos")} urls={item.copyPhotos} empty={t("banner.noPhoto")} />
-              <PhotoColumn label={t("banner.readerPhotos")} urls={readerPhotos} empty={t("banner.noReaderPhoto")} />
-            </div>
+            {/* « Annoncé vs reçu »: only when the reader sent photos (a missing book has none to compare). */}
+            {readerPhotos.length > 0 ? (
+              <div className="mt-3 grid max-w-[560px] grid-cols-2 gap-3 desktop:gap-4.5">
+                <PhotoColumn label={t("banner.copyPhotos")} urls={item.copyPhotos} empty={t("banner.noPhoto")} />
+                <PhotoColumn label={t("banner.readerPhotos")} urls={readerPhotos} empty={t("banner.noReaderPhoto")} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

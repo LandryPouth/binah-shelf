@@ -34,7 +34,10 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
   const t = useTranslations("disputes");
   const [view, setView] = useState(initial);
   const open = disputeIsOpen(view.dispute);
-  const showForm = !open && view.openable.length > 0;
+  // A settled dispute stays shown (its thread is the record); another may be opened from it while the window lasts.
+  const [asking, setAsking] = useState(false);
+  const canOpen = !open && view.openable.length > 0;
+  const showForm = canOpen && (view.dispute === null || asking);
   return (
     <article data-slot="dispute" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -53,9 +56,22 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <div className="min-w-0">
           {showForm ? (
-            <OpenForm view={view} onOpened={setView} />
+            <OpenForm
+              view={view}
+              onOpened={(next) => {
+                setAsking(false);
+                setView(next);
+              }}
+            />
           ) : view.dispute ? (
-            <ReaderThread view={view} onView={setView} />
+            <>
+              <ReaderThread view={view} onView={setView} />
+              {canOpen ? (
+                <Button type="button" variant="outline" className="mt-8 h-11.5 rounded-full px-5.5" onClick={() => setAsking(true)}>
+                  {t("form.another")}
+                </Button>
+              ) : null}
+            </>
           ) : (
             <EmptyState linkAs={Link} level={2} label={t("closed.label")} title={t("closed.title")} description={t("closed.description")} actions={[{ href: `${routes.orders}/${view.orderRef}`, label: t("closed.action"), variant: "ink" }]} />
           )}
@@ -67,7 +83,7 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
 }
 
 /** The form's questions, in the serif of board Litige (`data-[variant=legend]` beats the FieldLegend's own size). */
-const legendClass = "mb-0 font-serif font-normal leading-[1.05] text-ink data-[variant=legend]:text-[26px] desktop:data-[variant=legend]:text-[30px]";
+const legendClass = "mb-3 font-serif font-normal leading-[1.05] text-ink data-[variant=legend]:text-[26px] desktop:data-[variant=legend]:text-[30px]";
 
 function OpenForm({ view, onOpened }: { view: DisputeView; onOpened: (view: DisputeView) => void }) {
   const t = useTranslations("disputes");
