@@ -170,6 +170,28 @@ describe('the ISBN completes as you type (story 15-09)', () => {
     expect((await suggest(me, isbn).expect(200)).body.suggestions.map((s: { isbn: string }) => s.isbn)).toEqual([isbn]);
   });
 
+  it('criterion 2 (review): an ISBN-10 of group 978 (Nigeria) is found while typed and, complete, its edition comes first', async () => {
+    const me = await seller('nigeria');
+    // An ISBN-10 « 978 xxxxxx c »: its ISBN-13 is 978 + « 978xxxxxx » + check.
+    let nine = '';
+    let isbn10 = '';
+    for (;;) {
+      nine = freshPrefix('978', 9);
+      let sum = 0;
+      for (let i = 0; i < 9; i++) sum += (10 - i) * Number(nine[i]);
+      const check10 = (11 - (sum % 11)) % 11;
+      if (check10 === 10) continue;
+      isbn10 = `${nine}${check10}`;
+      break;
+    }
+    const isbn = isbnOf(`978${nine}`);
+    await edition(isbn);
+    expect((await suggest(me, nine).expect(200)).body.suggestions.map((s: { isbn: string }) => s.isbn)).toContain(isbn);
+    const complete = await suggest(me, isbn10).expect(200);
+    expect(complete.body.suggestions[0].isbn).toBe(isbn);
+    expect(complete.body.typoOf).toBeNull();
+  });
+
   it('criterion 3: the shop\'s own (sold included) first, then the most copies on Binah, then the newest, then the ISBN', async () => {
     const me = await seller('order');
     const others = [await seller('order-b'), await seller('order-c'), await seller('order-d')];
@@ -302,7 +324,9 @@ describe('the ISBN completes as you type (story 15-09)', () => {
       ip = nextIp();
       expect((await suggest(busy, prefix).expect(429)).body.error.code).toBe('RATE_LIMITED');
     } finally {
-      process.env.ISBN_PREFIX_ACCOUNT_LIMIT = saved;
+      // Never the string « undefined » when it was unset (review 15-09).
+      if (saved === undefined) delete process.env.ISBN_PREFIX_ACCOUNT_LIMIT;
+      else process.env.ISBN_PREFIX_ACCOUNT_LIMIT = saved;
     }
   });
 

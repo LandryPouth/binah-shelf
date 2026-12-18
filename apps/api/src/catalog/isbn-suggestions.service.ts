@@ -49,11 +49,17 @@ export class IsbnSuggestionsService {
 
     const match =
       search.kind === 'prefix'
-        ? Prisma.sql`(${Prisma.join(search.prefixes.map((prefix) => Prisma.sql`e."isbn" LIKE ${`${prefix}%`}`), ' OR ')})`
+        ? Prisma.sql`(${Prisma.join(
+            [
+              ...search.prefixes.map((prefix) => Prisma.sql`e."isbn" LIKE ${`${prefix}%`}`),
+              ...(search.exact ? [Prisma.sql`e."isbn" = ${search.exact}`] : []),
+            ],
+            ' OR ',
+          )})`
         : search.kind === 'exact'
           ? Prisma.sql`e."isbn" = ${search.isbn}`
           : Prisma.sql`e."isbn" = ANY(${search.candidates}::text[])`;
-    const exact = search.kind === 'exact' ? search.isbn : digits;
+    const exact = search.kind === 'exact' ? search.isbn : search.kind === 'prefix' && search.exact ? search.exact : digits;
     const own = Prisma.sql`e."id" IN (SELECT l."editionId" FROM "Listing" l WHERE l."storeId" = ${storeId}::uuid)`;
 
     try {

@@ -11,8 +11,11 @@ export const ISBN_PREFIX_MIN = 4;
 
 /** What the catalogue is asked for the typed digits. */
 export type IsbnPrefixSearch =
-  /** ISBNs starting with one of `prefixes` (an ISBN-13 being typed, or an old ISBN-10's `978` + digits). */
-  | { kind: 'prefix'; prefixes: string[]; exact: null }
+  /**
+   * ISBNs starting with one of `prefixes` (an ISBN-13 being typed, or an old ISBN-10's `978` + digits),
+   * and the edition of `exact` when the digits are also a complete ISBN-10 (group 978 or 979: Nigeria, Indonesia).
+   */
+  | { kind: 'prefix'; prefixes: string[]; exact: string | null }
   /** A complete valid ISBN (an ISBN-10 converted to its ISBN-13): that edition only. */
   | { kind: 'exact'; isbn: string }
   /** A complete ISBN with a wrong check digit: the valid ISBN-13s one typo away. */
@@ -33,15 +36,21 @@ const BOOKLAND = /^97[89]/;
 
 /** How `digits` (from `cleanIsbnPrefix`) is looked for. */
 export function isbnPrefixSearch(digits: string): IsbnPrefixSearch {
-  const typedIsbn13 = digits.length === 13 && BOOKLAND.test(digits);
-  // 10 characters not in Bookland: an ISBN-10 (978/979 + 7 digits is an ISBN-13 being typed).
-  const typedIsbn10 = digits.length === 10 && !BOOKLAND.test(digits);
-  if (typedIsbn13 || typedIsbn10) {
+  const bookland = BOOKLAND.test(digits);
+  const exactOrTypo = (): IsbnPrefixSearch => {
     const isbn = isbn13Of(digits);
     return isbn ? { kind: 'exact', isbn } : { kind: 'typo', typed: digits, candidates: typoCandidates(digits) };
+  };
+  // 13 digits: a complete ISBN-13. Not in Bookland, it has a typo in its first digits (« 987… »): its candidates are.
+  if (digits.length === 13) return exactOrTypo();
+  if (digits.length === 10) {
+    if (!bookland) return exactOrTypo();
+    // 978/979 + 7 digits: an ISBN-13 being typed, or a complete ISBN-10 of group 978 or 979 (review 15-09): both are asked.
+    return { kind: 'prefix', prefixes: [digits], exact: isbn13Of(digits) };
   }
-  // An old ISBN-10 being typed: its ISBN-13 starts with 978 and the same 9 digits (its check digit is never compared).
-  const prefixes = !BOOKLAND.test(digits) && digits.length <= 9 ? [digits, `978${digits}`] : [digits];
+  // Up to 9 digits may be an old ISBN-10 being typed, whatever its group: its ISBN-13 starts with 978 and the same digits
+  // (its check digit is never compared).
+  const prefixes = digits.length <= 9 ? [digits, `978${digits}`] : [digits];
   return { kind: 'prefix', prefixes, exact: null };
 }
 

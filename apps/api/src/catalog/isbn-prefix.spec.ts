@@ -26,9 +26,25 @@ describe('cleanIsbnPrefix (story 15-09: what the seller typed in the ISBN field)
 });
 
 describe('isbnPrefixSearch (story 15-09: what the catalogue is asked)', () => {
-  it('an ISBN-13 being typed: its prefix only', () => {
-    expect(isbnPrefixSearch('978207')).toEqual({ kind: 'prefix', prefixes: ['978207'], exact: null });
-    expect(isbnPrefixSearch('9791032')).toEqual({ kind: 'prefix', prefixes: ['9791032'], exact: null });
+  it('an ISBN-13 being typed: its prefix, and 978 + the digits while an ISBN-10 is still possible', () => {
+    expect(isbnPrefixSearch('978207')).toEqual({ kind: 'prefix', prefixes: ['978207', '978978207'], exact: null });
+    expect(isbnPrefixSearch('9791032')).toEqual({ kind: 'prefix', prefixes: ['9791032', '9789791032'], exact: null });
+    expect(isbnPrefixSearch('97820708')).toEqual({ kind: 'prefix', prefixes: ['97820708', '97897820708'], exact: null });
+    expect(isbnPrefixSearch('97820706127')).toEqual({ kind: 'prefix', prefixes: ['97820706127'], exact: null });
+  });
+
+  it('978/979 and up to 9 digits: also 978 + the digits (an old ISBN-10 of group 978 or 979, review 15-09)', () => {
+    expect(isbnPrefixSearch('9781')).toEqual({ kind: 'prefix', prefixes: ['9781', '9789781'], exact: null });
+  });
+
+  it('a complete valid ISBN-10 of group 978 (Nigeria): the prefix and its ISBN-13, exactly (review 15-09)', () => {
+    expect(isbnPrefixSearch('9781234563')).toEqual({ kind: 'prefix', prefixes: ['9781234563'], exact: '9789781234569' });
+  });
+
+  it('13 digits outside Bookland (« 987… »): a typo in the first digits, with its candidates (review 15-09)', () => {
+    const typo = isbnPrefixSearch('9872708701236');
+    expect(typo.kind).toBe('typo');
+    if (typo.kind === 'typo') expect(typo.candidates).toContain('9782708701236');
   });
 
   it('digits not starting with 978/979, up to 9 of them: also 978 + the digits (an old ISBN-10)', () => {
@@ -56,7 +72,7 @@ describe('isbnPrefixSearch (story 15-09: what the catalogue is asked)', () => {
     if (typo10.kind === 'typo') expect(typo10.candidates).toContain('9782708701236');
   });
 
-  it('10 digits starting with 978/979 are an ISBN-13 being typed, never an ISBN-10', () => {
+  it('10 digits starting with 978/979 that are no valid ISBN-10: an ISBN-13 being typed only', () => {
     expect(isbnPrefixSearch('9782708701')).toEqual({ kind: 'prefix', prefixes: ['9782708701'], exact: null });
   });
 

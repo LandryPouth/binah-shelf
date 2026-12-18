@@ -1114,6 +1114,8 @@ describe("the ISBN completes as you type (story 15-09)", () => {
     await user.type(isbn(), "9781544512281");
     const list = await screen.findByRole("listbox", { name: "Vouliez-vous dire…" });
     expect(within(list).getByText("Vouliez-vous dire…")).toBeInTheDocument();
+    // Its heading is not read a second time inside the listbox named by it (review 15-09).
+    expect(within(list).getByText("Vouliez-vous dire…")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("Cet ISBN n'est pas valide : vérifiez ses chiffres.")).toBeInTheDocument();
     expect(prefixes).toEqual(["9781544512281"]);
     await user.click(within(list).getByRole("option", { name: /Can't Hurt Me/ }));

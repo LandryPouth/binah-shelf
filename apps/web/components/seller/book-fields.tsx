@@ -332,7 +332,8 @@ export function BookFields({
             className="absolute inset-x-0 top-[calc(100%+6px)] z-30 flex flex-col gap-0.5 rounded-dialog p-1.5 glass-panel"
           >
             {isbnTypo ? (
-              <p role="presentation" data-slot="isbn-did-you-mean" className="px-2.5 pt-1 pb-0.5 text-[13px] font-semibold text-ink-2">
+              // The listbox is already named « Vouliez-vous dire… »: the visible heading is never read again (review 15-09).
+              <p aria-hidden="true" data-slot="isbn-did-you-mean" className="px-2.5 pt-1 pb-0.5 text-[13px] font-semibold text-ink-2">
                 {tIsbn("suggest.didYouMean")}
               </p>
             ) : null}
