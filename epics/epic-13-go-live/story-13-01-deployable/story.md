@@ -1,6 +1,6 @@
 # Story 13-01 — L'application se déploie
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (configuration and docs; one start-up check in code). Scout: yes — every `process.env` read in `apps/api` and `apps/web`, and every `.env.example`.
 
@@ -119,7 +119,9 @@ pnpm run test
 - Deploy files: `render.yaml`, `apps/web/vercel.json`, `turbo.json` (`@binah/web#build` env), `ci/production.example.env` (placeholders), CI job `production-build`, `docs/deployment.md`, `apps/api` script `db:seed`.
 - Seed: `PRODUCTION_DB_HOST` refused whatever flag.
 - Tests run (targeted): `vitest run src/common/config` (api, 17), `vitest run --config vitest.config.e2e.ts test/seed-guard.e2e-spec.ts` (8), web `vitest run __tests__/env-list.test.ts` (10), `node --test scripts/*.test.mjs` (121); typecheck of api and web; oxlint of the touched files; production build of both apps under `heavy` with the example variables.
-- Not run: the story's verify (at closure); criterion 7 (preview accounts).
+- Review: round 1 FAIL (2 P1, 4 P2, 2 P3) fixed in aaea6726; round 2 PASS by a fresh reviewer, its 2 P2 and 4 P3 fixed in 645c028a.
+- Verify (closure, 18/12): `heavy ai-flow verify --story` green — typecheck, test, lint, lint:deps (≈24 min), evidence `.coding-flow/runs/2026-12-18T06-27-12-797Z-verify.json`; review captured (pass), harness check passed.
+- Not run: criterion 7 (preview online over HTTPS), which waits for the owner's accounts (Human to-do); browser proof in 13-06.
 - Risk: the scanner is pattern-based (see Decisions); the preview runs in development mode.
 
 ### Rollback Notes
