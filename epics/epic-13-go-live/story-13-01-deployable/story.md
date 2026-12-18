@@ -52,6 +52,21 @@ pnpm run test
 - **`apps/web/app/sentry-tunnel/`** is written by `@sentry/nextjs` when a build runs with `VERCEL` set (its managed tunnel route): ignored in git.
 - TDD order: the list and check were written just before their tests in the first commit; the seed rule was test-first (red, then green).
 
+## Review findings
+
+### Round 1 — FAIL (deploy, security, guards) — 2 P1
+
+- [ ] P1 render.yaml:13,16,20-21 — Render builds with NODE_ENV=production, so `pnpm install` skips devDependencies (turbo, typescript, @nestjs/cli, prisma, tsx): build and `migrate deploy` fail — fix: `pnpm install --frozen-lockfile --prod=false` (both services); CI `production-build` (.github/workflows/ci.yml:62-72) sources `ci/production.example.env` BEFORE `pnpm install` so it reproduces Render.
+- [ ] P1 render.yaml:90-91 + apps/api/src/notifications/dev-whatsapp.controller.ts:39-118 — public preview in NODE_ENV=development exposes unauthenticated `GET /v1/dev/whatsapp` (all simulated outgoing messages) and `POST /v1/dev/whatsapp/events` (replay STOP/status for any user) — fix: dev routes behind an explicit flag off by default and never set in render.yaml (or admin-only), with a test; preview also gets `secureCookies` from the FRONTEND_URL scheme and its own `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`, `HANDOVER_CODE_SECRET` (`generateValue: true`); decision recorded in ## Decisions.
+- [ ] P2 apps/api/prisma/seed.ts:409-411 — seed guard compares the host exactly; Neon's pooled host `ep-xxx-pooler.…` bypasses `PRODUCTION_DB_HOST=ep-xxx.…` — fix: compare the Neon endpoint id with `-pooler` stripped; test in test/seed-guard.e2e-spec.ts.
+- [ ] P2 render.yaml:84 — preview runs `prisma migrate deploy` at start with a hand-pasted DATABASE_URL: pasting the prod URL migrates prod on every develop commit — fix: the preview start refuses when the DB host matches `PRODUCTION_DB_HOST` (same endpoint comparison), with a test.
+- [ ] P2 apps/api/src/common/config/env.ts:194 — `TRANSLATION_PROVIDER=deepl` with empty `DEEPL_API_KEY` passes the start-up check then throws in translation.config.ts:42 (criterion 1 « naming every missing variable ») — fix: conditional rules (DEEPL_API_KEY required when provider=deepl; all-or-none groups: WhatsApp templates, Google pair, Facebook pair), with tests.
+- [ ] P2 apps/api/prisma/seed.ts:396 — criterion 4 only partly met: unset NODE_ENV + SEED_ALLOW=1 on a remote host seeds when PRODUCTION_DB_HOST is missing, against the « unset = production » decision — fix: treat unset as production in `seedRefusal`/`devScriptRefusal` (or reword criterion and Decisions honestly); move the `PRODUCTION_DB_HOST` to-do to `before: next-story`.
+- [ ] P3 render.yaml (prod) — no slot for the 7 `WHATSAPP_TEMPLATE_*` vars; say in docs/deployment.md and Human to-do that notifications are SKIPPED · NOT_CONFIGURED until set.
+- [ ] P3 preview without FRONTEND_URL — check it too when `SENTRY_ENVIRONMENT=preview`.
+- [~] P3 env.spec.ts:86 — « Then it starts » proven by startup-check alone, not the real API start — accepted by the reviewer.
+- [~] proof-scan [high] broken imports `./env.js`, `startup-check.js` — false positives (NodeNext resolves .js→.ts); « unbound » criteria — scanner does not read the numbered traceability list.
+
 ## Acceptance Traceability
 
 1. `apps/api/src/common/config/env.spec.ts::exits with 1 under NODE_ENV=production, naming every missing variable` + `::goes on when every required variable is present` + `::names every required variable missing, in one refusal`
