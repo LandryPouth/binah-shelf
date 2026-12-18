@@ -54,7 +54,7 @@ export class SellerDisputesController {
   @ApiOkResponse({ type: DisputeViewDto, description: 'RESOLVED by the shop: REFUND_ALL (every line) or REFUND_ITEMS (lines of the dispute). No money moves here (epic 08)' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED; DISPUTE_REFUND_INVALID: neither the whole order nor lines of the dispute' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
-  @ApiConflictResponse({ type: ApiErrorDto, description: CLOSED })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; ${CLOSED}` })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_REQUESTS' })
   refund(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Body() body: RefundDisputeDto): Promise<DisputeViewDto> {
     return this.disputes.refund(user.id, ref.toUpperCase(), body.itemIds);
@@ -77,7 +77,7 @@ export class SellerDisputesController {
   @PerUserLimit('perUserDispute')
   @ApiOkResponse({ type: DisputeViewDto, description: '« Marquer comme résolu »: proposed; the reader confirms it' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
-  @ApiConflictResponse({ type: ApiErrorDto, description: CLOSED })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; ${CLOSED}` })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_REQUESTS' })
   resolve(@CurrentUser() user: SessionUser, @Param('ref') ref: string): Promise<DisputeViewDto> {
     return this.disputes.resolve('SHOP', user.id, ref.toUpperCase());

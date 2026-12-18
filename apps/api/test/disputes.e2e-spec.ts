@@ -4,7 +4,9 @@ import { Test } from '@nestjs/testing';
 import type request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { AssetStore, type AssetReport } from '../src/common/images/cloudinary-client.js';
 import { DisputeSweeps } from '../src/disputes/public/index.js';
+import { PhotoCleanup } from '../src/listings/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
@@ -15,6 +17,18 @@ const PREFIX = 'disputes-e2e-';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const TEXT = 'La couverture est déchirée et il manque des pages.';
+
+/** Cloudinary, played in memory: no request leaves for it; `destroyed` lists what the cleanup removed. */
+class FakeCloudinary extends AssetStore {
+  destroyed: string[] = [];
+  read(): Promise<AssetReport | null> {
+    return Promise.resolve(null);
+  }
+  destroy(publicId: string): Promise<void> {
+    this.destroyed.push(publicId);
+    return Promise.resolve();
+  }
+}
 
 const rulesOf = (res: request.Response, field: string) =>
   ((res.body.error?.details ?? []) as { field: string; rules: string[] }[]).filter((d) => d.field === field).flatMap((d) => d.rules);
@@ -32,9 +46,10 @@ describe('disputes (story 09-04)', () => {
   const { http } = world;
   const orderIds: string[] = [];
   const uploadIds: string[] = [];
+  const cloudinary = new FakeCloudinary();
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(AssetStore).useValue(cloudinary).compile();
     app = configureApp(moduleRef.createNestApplication());
     await app.init();
     prisma = app.get(PrismaService);
@@ -218,6 +233,10 @@ describe('disputes (story 09-04)', () => {
     expect((await app.get(DisputeSweeps).run(new Date(), { minHoldMs: 0 })).status).toBe('ran');
     expect(await disputeOf(silent.id)).toMatchObject({ status: 'ESCALATED', escalatedBy: 'SYSTEM' });
     expect(await disputeOf(answered.id)).toMatchObject({ status: 'SHOP_ANSWERED' });
+    // A second run (the next hour, or two instances): no second escalation, one journal line.
+    expect((await app.get(DisputeSweeps).run(new Date(), { minHoldMs: 0 })).status).toBe('ran');
+    expect(await journal(silent.id, 'DISPUTE_ESCALATED')).toBe(1);
+    expect(await journal(answered.id, 'DISPUTE_ESCALATED')).toBe(0);
 
     // The 4th in 90 days (contested, silent, answered, then this one): at once, never refused.
     const fourth = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
@@ -298,6 +317,15 @@ describe('disputes (story 09-04)', () => {
     expect((await shopSide(other.owner.cookie, o.ref).message({ text: TEXT }).expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
     // A reader (or the owner without the seller role) on the shop's routes: 403.
     await shopSide(aicha.cookie, o.ref).read().expect(403);
+    for (const call of [
+      shopSide(admin.cookie, o.ref).read(),
+      shopSide(admin.cookie, o.ref).message({ text: TEXT }),
+      shopSide(admin.cookie, o.ref).refund([o.items[0]!.id]),
+      shopSide(admin.cookie, o.ref).disagree({ reason: 'BOOK_AS_DESCRIBED', text: TEXT }),
+      shopSide(admin.cookie, o.ref).resolve(),
+      shopSide(admin.cookie, o.ref).escalate(),
+    ])
+      await call.expect(403);
     await shopSide(stranger.cookie, o.ref).refund([o.items[0]!.id]).expect(403);
     // The buyer on the shop's routes cannot refund herself either; the shop's owner on the reader's routes is not the buyer.
     expect((await reader(owner.cookie, o.ref).resolve().expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
@@ -391,6 +419,70 @@ describe('disputes (story 09-04)', () => {
     expect((await shopSide(owner.cookie, o.ref).disagree({ reason: 'OTHER', text: TEXT }).expect(409)).body.error.code).toBe('DISPUTE_CLOSED');
   });
 
+  it('review 09-04 round 2: the 4th dispute counts the 90 days before only (a dispute of 91 days ago does not count, one of 89 does)', async () => {
+    const { shop } = await sellerShop('ninety');
+    for (const [label, oldAgo, expected] of [
+      ['ninety-out', 91 * DAY, 'OPEN'],
+      ['ninety-in', 89 * DAY, 'ESCALATED'],
+    ] as const) {
+      const reading = await world.reader(label);
+      const old = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+      await reader(reading.cookie, old.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+      await age(old.id, oldAgo);
+      for (let i = 0; i < 2; i++) {
+        const recent = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+        await reader(reading.cookie, recent.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+      }
+      const next = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+      const res = await reader(reading.cookie, next.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+      expect(res.body.dispute.status).toBe(expected);
+    }
+  });
+
+  it('review 09-04 round 2: once escalated, the owner decides: neither party settles nor refunds (409 DISPUTE_ALREADY_ESCALATED), messages still go in', async () => {
+    const { owner, shop } = await sellerShop('escalated');
+    const reading = await world.reader('escalated-reader');
+    const o = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    await reader(reading.cookie, o.ref).open({ reason: 'CODE_CONTESTED', text: TEXT }).expect(201);
+    for (const call of [reader(reading.cookie, o.ref).resolve(), shopSide(owner.cookie, o.ref).refund([o.items[0]!.id]), shopSide(owner.cookie, o.ref).resolve()])
+      expect((await call.expect(409)).body.error.code).toBe('DISPUTE_ALREADY_ESCALATED');
+    await reader(reading.cookie, o.ref).message({ text: 'Je n’ai jamais donné ce code à personne.' }).expect(200);
+    await shopSide(owner.cookie, o.ref).message({ text: 'Nous avons remis le colis en main propre.' }).expect(200);
+    expect(await disputeOf(o.id)).toMatchObject({ status: 'ESCALATED', outcome: null, resolvedAt: null, shopProposedResolvedAt: null });
+    expect(await journal(o.id, 'DISPUTE_REFUND_AGREED')).toBe(0);
+    expect(await journal(o.id, 'DISPUTE_RESOLVED')).toBe(0);
+  });
+
+  it('review 09-04 round 2: a dispute photo cannot be removed (409 PHOTO_ATTACHED); kept while open and a year after closing, destroyed after', async () => {
+    const { shop } = await sellerShop('kept');
+    const reading = await world.reader('kept-reader');
+    const o = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    const photo = await upload({ userId: reading.id });
+    await reader(reading.cookie, o.ref).open({ reason: 'WRONG_BOOK', text: TEXT, photoIds: [photo] }).expect(201);
+    expect((await http().delete(`/v1/request-photos/${photo}`).set('Cookie', reading.cookie).expect(409)).body.error.code).toBe('PHOTO_ATTACHED');
+
+    // The upload is old enough for the daily cleanup; only the dispute keeps it.
+    await prisma.photoUpload.update({ where: { id: photo }, data: { createdAt: new Date(Date.now() - 400 * DAY) } });
+    const { publicId } = await prisma.photoUpload.findUniqueOrThrow({ where: { id: photo }, select: { publicId: true } });
+    const kept = () => prisma.photoUpload.count({ where: { id: photo } });
+    await app.get(PhotoCleanup).purge();
+    expect(await kept()).toBe(1);
+
+    const dispute = await disputeOf(o.id);
+    const closed = (ago: number) =>
+      prisma.dispute.update({ where: { id: dispute.id }, data: { status: 'RESOLVED', outcome: 'NO_REFUND', outcomeBy: 'SHOP', resolvedAt: new Date(Date.now() - ago) } });
+    await closed(364 * DAY);
+    await app.get(PhotoCleanup).purge();
+    expect(await kept()).toBe(1);
+    expect(cloudinary.destroyed).not.toContain(publicId);
+
+    await closed(366 * DAY);
+    await app.get(PhotoCleanup).purge();
+    expect(await kept()).toBe(0);
+    expect(cloudinary.destroyed).toContain(publicId);
+    expect(await prisma.disputePhoto.count({ where: { uploadId: photo } })).toBe(0);
+  });
+
   it('the « Litige » chip of the parcel list, and a deleted reader shown as « Compte supprimé »', async () => {
     const { owner, shop } = await sellerShop('chip');
     const reading = await world.reader('chip-reader');
@@ -399,6 +491,14 @@ describe('disputes (story 09-04)', () => {
     expect(await chip()).toBe(false);
     await reader(reading.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
     expect(await chip()).toBe(true);
+    // Each open status of OPEN_STATUSES shows the chip (seller-orders.service.ts copies them); a settled one does not.
+    const dispute = await disputeOf(o.id);
+    await prisma.dispute.update({ where: { id: dispute.id }, data: { status: 'SHOP_ANSWERED', shopAnsweredAt: new Date() } });
+    expect(await chip()).toBe(true);
+    await prisma.dispute.update({ where: { id: dispute.id }, data: { status: 'ESCALATED', escalatedBy: 'SYSTEM', escalatedAt: new Date() } });
+    expect(await chip()).toBe(true);
+    await prisma.dispute.update({ where: { id: dispute.id }, data: { status: 'RESOLVED', outcome: 'NO_REFUND', outcomeBy: 'SHOP', resolvedAt: new Date() } });
+    expect(await chip()).toBe(false);
     await prisma.disputeMessage.updateMany({ where: { dispute: { orderId: o.id } }, data: { authorId: null } });
     const seen = (await shopSide(owner.cookie, o.ref).read().expect(200)).body;
     expect(seen.dispute.entries[0]).toMatchObject({ side: 'READER', authorDeleted: true });

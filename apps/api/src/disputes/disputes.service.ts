@@ -28,6 +28,13 @@ const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND'
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 const disputeNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'DISPUTE_NOT_FOUND', 'Aucun litige n’est ouvert sur cette commande.');
 const disputeClosed = () => new ApiError(HttpStatus.CONFLICT, 'DISPUTE_CLOSED', 'Ce litige est clos.');
+/**
+ * Once escalated the owner decides (09-05): neither party settles, refunds or escalates again
+ * (review 09-04 round 2, Assumption (owner absent)); messages still go in.
+ */
+function withTheOwner(dispute: { status: string }): void {
+  if (dispute.status === 'ESCALATED') throw new ApiError(HttpStatus.CONFLICT, 'DISPUTE_ALREADY_ESCALATED', 'Binah Shelf examine déjà ce litige.');
+}
 
 const ENTRY_SELECT = {
   id: true,
@@ -229,6 +236,7 @@ export class DisputesService {
    */
   async resolve(party: Party, userId: string, ref: string, now = new Date()): Promise<DisputeView> {
     return this.write(party, userId, ref, now, async (tx, order, dispute) => {
+      withTheOwner(dispute);
       if (party === 'SHOP') {
         if (dispute.shopProposedResolvedAt) return [];
         await tx.dispute.update({ where: { id: dispute.id }, data: { shopProposedResolvedAt: now } });
@@ -246,7 +254,7 @@ export class DisputesService {
   /** « Demander l'aide de Binah Shelf »: from 24 h after the opening (409 `DISPUTE_TOO_EARLY` before). */
   async escalate(party: Party, userId: string, ref: string, now = new Date()): Promise<DisputeView> {
     return this.write(party, userId, ref, now, async (tx, order, dispute) => {
-      if (dispute.status === 'ESCALATED') throw new ApiError(HttpStatus.CONFLICT, 'DISPUTE_ALREADY_ESCALATED', 'Binah Shelf examine déjà ce litige.');
+      withTheOwner(dispute);
       if (!canEscalate(dispute, now))
         throw new ApiError(HttpStatus.CONFLICT, 'DISPUTE_TOO_EARLY', 'Vous pourrez demander l’aide de Binah Shelf 24 h après l’ouverture du litige.');
       await this.escalateIn(tx, dispute.id, order.id, party, userId, now);
@@ -259,6 +267,7 @@ export class DisputesService {
   /** « Rembourser »: the whole order, or books among the dispute's → RESOLVED by the shop. No money moves here. */
   async refund(userId: string, ref: string, itemIds: string[], now = new Date()): Promise<DisputeView> {
     return this.write('SHOP', userId, ref, now, async (tx, order, dispute) => {
+      withTheOwner(dispute);
       const refund = refundOf(order.items.map((item) => item.id), dispute.itemIds, itemIds);
       if (!refund) throw new ApiError(HttpStatus.BAD_REQUEST, 'DISPUTE_REFUND_INVALID', 'Choisissez toute la commande, ou des livres du litige.');
       await tx.dispute.update({

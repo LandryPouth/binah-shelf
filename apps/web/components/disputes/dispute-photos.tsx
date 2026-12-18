@@ -17,7 +17,7 @@ export type DisputePhotosState = { ids: string[]; busy: boolean };
 /**
  * « Vos photos » of a dispute (story 09-04): up to 3, each sent straight to Cloudinary through the
  * party's own upload route (`/v1/request-photos` for the reader, `/v1/seller/photo-uploads` for the
- * shop), as a copy's photo is: same types, sizes and cleanup. A phone's picker offers the camera.
+ * shop), as a copy's photo is: same types, sizes and cleanup. A phone's picker offers the camera and the gallery: no `capture`, as listing-photos.tsx (the spec's « camera first » is set aside, plan.md Decisions).
  * « Retirer » removes one (the API destroys it). The form remounts it (a new `key`) after a send.
  */
 export function DisputePhotos({

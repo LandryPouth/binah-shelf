@@ -66,7 +66,7 @@ export class DisputesController {
   @PerUserLimit('perUserDispute')
   @ApiOkResponse({ type: DisputeViewDto, description: 'RESOLVED with no refund (the reader settles, or confirms the shop’s « résolu »)' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
-  @ApiConflictResponse({ type: ApiErrorDto, description: CLOSED })
+  @ApiConflictResponse({ type: ApiErrorDto, description: `DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; ${CLOSED}` })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_REQUESTS' })
   resolve(@CurrentUser() user: SessionUser, @Param('ref') ref: string): Promise<DisputeViewDto> {
     return this.disputes.resolve('READER', user.id, ref.toUpperCase());

@@ -34,6 +34,10 @@ Avoid: `orders` internals (only `orders/public`), money tables, the transitions.
 - Review round 1: on a phone « Envoyer » (form and reply) carries a scroll margin above the tab bar and its pill (`sendRoom`), so scrolling or focusing it never leaves it under the floating bar.
 - Browser check on a private clone of the dev data (`binah_s0904_browse`, dumped from `binah` read-only, migrated, dropped afterwards): the demo accounts exist there without creating any; the demo seed refuses test databases.
 
+- Review round 2, Assumption (owner absent): once a dispute is ESCALATED the owner decides (09-05): the reader's « Marquer comme résolu », the shop's « Rembourser » and « Marquer comme résolu » answer 409 `DISPUTE_ALREADY_ESCALATED` (`withTheOwner`); messages and « Je ne suis pas d'accord » still go in, for the owner to read. The shop's page hides those two buttons once escalated, as the reader's already did. A `CODE_CONTESTED` (fraud signal) can no longer leave the owner's queue by one POST.
+- Review round 2: the photo picker keeps the gallery (no `capture`), as `listing-photos.tsx` does: a reader may have taken the photo before opening the dispute, and `capture` would hide the gallery on some phones. The spec's « on a phone the picker opens the camera first » is set aside; a « Confirm » line is in the Human to-do.
+- Review round 2: `orders/seller-orders.service.ts` copies `OPEN_STATUSES` as literals (the module cycle above); a comment points to it and the chip e2e pins each open status and a settled one.
+
 ## Security Questions (for the STRICT review)
 
 - Can a party read another order's dispute or photos (photo URLs signed and scoped)?
@@ -86,13 +90,13 @@ Revert; the module and its tables are new. Run `prisma/rollbacks/20261218100100_
 
 ### Round 2 — PASS (fresh reviewer, tests / spec) — 0 P1
 
-- [ ] P2 apps/api/src/listings/photo-cleanup.service.ts:74-80 + photo-uploads.service.ts:199-206 — dispute photo cleanup and the `PHOTO_ATTACHED` refusal are untested — fix: e2e: photo of an open dispute, then resolved 364 days ago, kept; resolved 366 days ago, destroyed; DELETE of an attached upload → 409 `PHOTO_ATTACHED`.
+- [x] P2 apps/api/src/listings/photo-cleanup.service.ts:74-80 + photo-uploads.service.ts:199-206 — dispute photo cleanup and the `PHOTO_ATTACHED` refusal are untested — fix: e2e: photo of an open dispute, then resolved 364 days ago, kept; resolved 366 days ago, destroyed; DELETE of an attached upload → 409 `PHOTO_ATTACHED`.
 - [ ] P2 tasks.md § Result + plan.md traceability line 10 — AC10 browser grid incomplete (reader 1440 en, shop /en 390 and 1440 never seen; round 1 fixes not re-checked) — fix: complete the grid via `binah-heavy binah-serve`, incl. `sendRoom` at 390 px, and record it.
-- [ ] P2 apps/web/components/disputes/dispute-photos.tsx:88 — spec « on a phone the picker opens the camera first », no `capture`, no Decision — fix: `capture="environment"`, or a Decision (gallery kept, like listing-photos) + a « Confirm » line in Human to-do.
-- [ ] P3 disputes.service.ts:230-243,260-278 — API lets the parties close/refund an ESCALATED dispute (a CODE_CONTESTED leaves the owner's queue by a POST) while the reader screen hides it — fix: 409 once escalated (the owner decides in 09-05), with an e2e, or a Decision + e2e.
-- [ ] P3 test AC5 — 90-day bound untested — fix: a dispute dated 91 days ago must not count.
-- [ ] P3 test AC5 sweep — no exact `DISPUTE_ESCALATED` journal count, no second run — fix: `journal(...) === 1` after two `run()`.
-- [ ] P3 test AC8 — admin never calls the `/v1/seller/.../dispute*` routes — fix: add it (403).
-- [ ] P3 seller-orders.service.ts:57 — open statuses copied as literals (second `OPEN_STATUSES`) — fix: a chip test per status or a comment pointing to `OPEN_STATUSES`.
-- [ ] P3 photo-cleanup.service.ts:10-11 — JSDoc of `PHOTO_CLEANUP_JOB` sits above `DISPUTE_PHOTO_KEPT_MS` — fix: each comment above its constant.
+- [x] P2 apps/web/components/disputes/dispute-photos.tsx:88 — spec « on a phone the picker opens the camera first », no `capture`, no Decision — fix: `capture="environment"`, or a Decision (gallery kept, like listing-photos) + a « Confirm » line in Human to-do.
+- [x] P3 disputes.service.ts:230-243,260-278 — API lets the parties close/refund an ESCALATED dispute (a CODE_CONTESTED leaves the owner's queue by a POST) while the reader screen hides it — fix: 409 once escalated (the owner decides in 09-05), with an e2e, or a Decision + e2e.
+- [x] P3 test AC5 — 90-day bound untested — fix: a dispute dated 91 days ago must not count.
+- [x] P3 test AC5 sweep — no exact `DISPUTE_ESCALATED` journal count, no second run — fix: `journal(...) === 1` after two `run()`.
+- [x] P3 test AC8 — admin never calls the `/v1/seller/.../dispute*` routes — fix: add it (403).
+- [x] P3 seller-orders.service.ts:57 — open statuses copied as literals (second `OPEN_STATUSES`) — fix: a chip test per status or a comment pointing to `OPEN_STATUSES`.
+- [x] P3 photo-cleanup.service.ts:10-11 — JSDoc of `PHOTO_CLEANUP_JOB` sits above `DISPUTE_PHOTO_KEPT_MS` — fix: each comment above its constant.
 - [~] P3 web test of `sendRoom` checks only a CSS class — covered by the browser proof of P2 #2.

@@ -36,6 +36,7 @@ export function ShopDispute({ view: initial, readOnly = false }: { view: Dispute
   if (!dispute) return null;
   const open = disputeIsOpen(dispute);
   const canAct = open && !readOnly;
+  const escalated = dispute.status === "ESCALATED";
   const concerned = view.items.filter((item) => dispute.itemIds.includes(item.id));
   const readerPhotos = dispute.entries.filter((entry) => entry.side === "READER").flatMap((entry) => entry.photos);
 
@@ -82,18 +83,21 @@ export function ShopDispute({ view: initial, readOnly = false }: { view: Dispute
       {canAct ? (
         <>
           <div className="mt-4 flex flex-wrap gap-2.5">
-            <Button type="button" variant="ink" className="h-11.5 rounded-full px-5.5" disabled={busy} onClick={() => setOverlay("refund")}>
-              {t("refund.action")}
-            </Button>
+            {/* Once escalated, Binah Shelf decides (09-05): no refund nor « résolu » from the shop, the API refuses them. */}
+            {escalated ? null : (
+              <Button type="button" variant="ink" className="h-11.5 rounded-full px-5.5" disabled={busy} onClick={() => setOverlay("refund")}>
+                {t("refund.action")}
+              </Button>
+            )}
             <Button type="button" variant="outline" className="h-11.5 rounded-full px-5.5" disabled={busy} onClick={() => setOverlay("disagree")}>
               {t("disagree.action")}
             </Button>
-            {dispute.shopProposedResolvedAt ? null : (
+            {escalated || dispute.shopProposedResolvedAt ? null : (
               <Button type="button" variant="outline" className="h-11.5 rounded-full px-5.5" disabled={busy} onClick={() => setOverlay("resolve")}>
                 {t("resolve.actionShop")}
               </Button>
             )}
-            {dispute.status !== "ESCALATED" && dispute.canEscalate ? (
+            {!escalated && dispute.canEscalate ? (
               <Button type="button" variant="outline" className="h-11.5 rounded-full px-5.5" disabled={busy} onClick={() => setOverlay("escalate")}>
                 {t("escalate.action")}
               </Button>

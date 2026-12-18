@@ -3968,7 +3968,7 @@
             }
           },
           "409": {
-            "description": "DISPUTE_CLOSED: the latest dispute is settled or decided",
+            "description": "DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided",
             "content": {
               "application/json": {
                 "schema": {
@@ -4298,7 +4298,7 @@
             }
           },
           "409": {
-            "description": "DISPUTE_CLOSED: the latest dispute is settled or decided",
+            "description": "DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided",
             "content": {
               "application/json": {
                 "schema": {
@@ -4478,7 +4478,7 @@
             }
           },
           "409": {
-            "description": "DISPUTE_CLOSED: the latest dispute is settled or decided",
+            "description": "DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided",
             "content": {
               "application/json": {
                 "schema": {

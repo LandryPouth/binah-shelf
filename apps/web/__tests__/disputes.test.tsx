@@ -148,4 +148,14 @@ describe("disputes (story 09-04)", () => {
     await waitFor(() => expect(screen.getByText("Réglé : la boutique rembourse les livres concernés.")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Rembourser" })).toBeNull();
   });
+
+  it("once escalated, the shop no longer refunds nor marks resolved: Binah Shelf decides; it still answers (review 09-04 round 2)", () => {
+    const escalated: DisputeView = { ...OPEN, dispute: { ...OPEN.dispute!, status: "ESCALATED", escalatedBy: "SYSTEM", escalatedAt: "2026-12-18T08:00:01Z" } };
+    renderWithIntl(<ShopDispute view={escalated} />);
+    const section = screen.getByRole("region", { name: "Il est abîmé ou il manque des pages" });
+    expect(within(section).queryByRole("button", { name: "Rembourser" })).toBeNull();
+    expect(within(section).queryByRole("button", { name: "Marquer comme résolu" })).toBeNull();
+    expect(within(section).getByRole("button", { name: "Je ne suis pas d’accord" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Répondre" })).toBeInTheDocument();
+  });
 });

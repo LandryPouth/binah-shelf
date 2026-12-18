@@ -9351,7 +9351,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DISPUTE_CLOSED: the latest dispute is settled or decided */
+            /** @description DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9630,7 +9630,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DISPUTE_CLOSED: the latest dispute is settled or decided */
+            /** @description DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9785,7 +9785,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DISPUTE_CLOSED: the latest dispute is settled or decided */
+            /** @description DISPUTE_ALREADY_ESCALATED: Binah Shelf decides; DISPUTE_CLOSED: the latest dispute is settled or decided */
             409: {
                 headers: {
                     [name: string]: unknown;

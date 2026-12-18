@@ -7,10 +7,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UPLOAD_TTL_MS } from './listing-photos.js';
 
-/** The job's name in the scheduler, so a test can see it is registered. */
 /** A dispute's photos are kept this long after the dispute closed (story 09-04), then destroyed. */
 export const DISPUTE_PHOTO_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
 
+/** The job's name in the scheduler, so a test can see it is registered. */
 export const PHOTO_CLEANUP_JOB = 'photo-upload-cleanup';
 /** Uploads handled per run; the next run takes the rest. */
 const BATCH = 500;

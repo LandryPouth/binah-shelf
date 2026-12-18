@@ -21,7 +21,7 @@
 
 - [ ] (before: deploy) Meta templates `dispute_opened`, `dispute_answered` in French and English (texts in `apps/api/src/common/phone-messages/meta-constants.ts`), approved, and their env vars set with the seven others (`.env.example`: « nine or none »). Once this lands, an environment that sets only the seven older templates makes the API refuse to start: set the nine, or none.
 - [ ] (before: deploy) Dispute photos: switch Cloudinary delivery to authenticated or signed URLs before production (a parcel photo may show an address label); today they are public URLs whose only protection is the UUID in the public id (plan.md, review round 1).
-- [ ] (before: deploy) Confirm the assumptions of plan.md: the 24 h window, `ORDER_TRACKING` as the dispute messages' preference, the hourly escalation sweep, no WhatsApp reopening during a dispute.
+- [ ] (before: deploy) Confirm the assumptions of plan.md: the 24 h window, `ORDER_TRACKING` as the dispute messages' preference, the hourly escalation sweep, no WhatsApp reopening during a dispute, a refund or a decision closing the order to new disputes, no settlement nor refund by the parties once escalated, and the photo picker offering the gallery as well as the camera (the spec said « camera first »).
 - [ ] (later) Cloudinary dev: no test asset left by this story (the e2e uses DB rows only; the browser check sent no photo upload).
 
 ## Result
