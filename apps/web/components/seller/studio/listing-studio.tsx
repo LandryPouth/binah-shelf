@@ -577,6 +577,7 @@ export function ListingStudio({
                 onAskIsbnChange={locks(kept) && isbn13 ? () => setAskingIsbnChange(true) : undefined}
                 onEraseIsbn={locks(kept) ? eraseIsbn : undefined}
                 onPickIsbn={pickIsbn}
+                onScanIsbn={changeIsbn}
                 report={isbn13 ? <FactsReport key={isbn13} isbn={isbn13} facts={factsShown(values.book)} /> : null}
                 afterTitle={
                   <OtherTitleField

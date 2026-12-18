@@ -3154,6 +3154,15 @@
     "none": "Nous ne connaissons pas cet ISBN : remplissez la fiche.",
     "unknown": "Recherche impossible pour l'instant.",
     "retry": "Réessayer",
+    "scan": {
+      "button": "Scanner",
+      "label": "Scanner le code-barres de l'ISBN",
+      "title": "Scanner le code-barres",
+      "description": "Placez le code-barres du dos du livre dans le cadre.",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "unavailable": "Caméra indisponible : tapez l'ISBN."
+    },
     "suggest": {
       "label": "Livres du catalogue Binah pour cet ISBN",
       "didYouMean": "Vouliez-vous dire…",

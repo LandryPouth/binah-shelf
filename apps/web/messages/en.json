@@ -3154,6 +3154,15 @@
     "none": "We don't know this ISBN: fill in the details.",
     "unknown": "Can't look it up right now.",
     "retry": "Try again",
+    "scan": {
+      "button": "Scan",
+      "label": "Scan the ISBN barcode",
+      "title": "Scan the barcode",
+      "description": "Hold the barcode on the back of the book inside the frame.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "unavailable": "Camera unavailable: type the ISBN."
+    },
     "suggest": {
       "label": "Books in Binah's catalogue for this ISBN",
       "didYouMean": "Did you mean…",
