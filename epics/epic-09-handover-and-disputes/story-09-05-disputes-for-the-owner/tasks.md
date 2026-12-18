@@ -1,6 +1,6 @@
 # Tasks — Story 09-05
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -17,7 +17,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close) — targeted only so far, verify left for the close
+- [x] Commands green: the one verify at close, `binah-heavy ai-flow verify --story` (private base), typecheck, test, lint, lint:deps all ok (`.coding-flow/runs/2026-12-18T17-21-41-918Z-verify.json`)
 - [x] Browser 390/1440 fr/en
 
 ## Human to-do
@@ -32,5 +32,10 @@
 - API e2e via `binah-heavy` (private base `binah_s0905_test`): `disputes-admin.e2e-spec.ts` (8), `disputes.e2e-spec.ts`, `identity/privileged-routes.e2e-spec.ts` — 32/32.
 - Web: `admin-disputes.test.tsx` (12), `disputes.test.tsx`, nav lists of admin-orders/ideas/journal — 63 green. Typecheck api/web/shared clean; lint, check-messages, native, tokens, api-check (OpenAPI fresh), depcruise OK.
 - Browser (`binah-heavy binah-serve` on a clone of dev data, cdt, isolated contexts): « Litiges » list and detail at 1440 and 390 px in /fr and /en, no console error; desk sentence « 1 litige à trancher. » linked; decision « Rembourser ces livres · en faveur du lecteur » recorded through the mobile drawer → Dispute DECIDED/REFUND_ITEMS/SHOP, journal `DISPUTE_DECIDED` with before/after, two notifications (SKIPPED without template); reader.en sees the decision and the reason under the Binah Shelf entry. Found and fixed: French guillemets in two English strings.
-- Not run: preflight and the one verify (left for the close, per the run's rule).
-- Remaining risks: CHECK `Dispute_decision_whole` added NOT VALID (old rows not checked); refund itself waits for epic 08.
+- Review: STRICT, two fresh reviewers in a row PASS (round 1 security / bypass: 0 P1, 2 P2, 4 P3; round 2 tests / spec: 0 P1, 4 P2, 9 P3), every finding fixed with its test (plan.md `## Review findings`). Round 2 added `GET /v1/admin/disputes/count` (the desk's sentence) and `disputeId` on a dispute's journal line (opens it in « Litiges », even once decided).
+- Close: the first verify failed on `lint:deps` (the e2e imported `disputes.service`, outside `disputes/public`): the e2e now deletes the reader through `AccountDeletionHooks`, as the account deletion does; the second verify is green.
+- Remaining risks: the refund itself waits for epic 08 (08-07 reads `outcome` / `refundItemIds`).
+
+### Rollback Notes
+
+- Revert the merge, then `apps/api/prisma/rollbacks/20261218200100_dispute_decided_kinds.down.sql` before the reverted code starts, then `20261218200000_dispute_decisions.down.sql` once it is up (each in one transaction; lossy, as their headers say). Decided disputes keep `DECIDED` and their outcome; applied again, the migration gives them a whole decision back and validates `Dispute_decision_whole`.

@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-18T16:58:49.934Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner",
+  "provenance": {
+    "capturedAt": "2026-12-18T16:58:45.355Z",
+    "git": {
+      "commit": "add16a080412b0e7ab87b5606be5d2aae3587b4e",
+      "shortCommit": "add16a0",
+      "branch": "story-09-05-disputes-for-the-owner",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": false,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "569a740181a61f06591786b8c1641fb63338da3a"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-09-handover-and-disputes/story-09-05-disputes-for-the-owner",
+  "commandSource": "config",
+  "commandsFound": 4,
+  "commandsFingerprint": "e93ebcf318dd4fa0b28eb72ba9a55c4950c1136a",
+  "coverageFloor": {
+    "high": "evidence",
+    "medium": "evidence",
+    "low": "not-required"
+  },
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "untrackedDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4",
+  "storyDigest": "4db3cb68ffcf9016a4d629f9941657506da3c214",
+  "environment": {
+    "node": "v22.15.1",
+    "platform": "linux",
+    "arch": "x64",
+    "lockfile": {
+      "name": "pnpm-lock.yaml",
+      "sha256": "34083082dd2e2309f6a4e66650ef06fde4cd4e16e2230c2a89c3f06af09afab2"
+    }
+  },
+  "unattended": true,
+  "commandsOk": false,
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "b024bfbccf85e48803a5a594bef360284feddf1d",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "coverage": {
+    "required": false,
+    "ok": true,
+    "reason": "not evaluated (commands did not pass)",
+    "changedFiles": [],
+    "testFiles": []
+  },
+  "acceptanceCriteria": {
+    "total": 7,
+    "unchecked": [
+      "Given a dispute escalated by the reader and another open for 4 days, When the owner opens « Litiges », Then he sees both (the second escalated by « Système » with its journal line), and not a dispute resolved by the parties.",
+      "Given a dispute on 1 book of 3, When the owner decides « Rembourser ces livres » for that book with a reason, Then it is `DECIDED` with `REFUND_ITEMS`, that line in `refundItemIds`, `decidedAgainst SHOP`, one `DISPUTE_DECIDED` line holds before/after and the reason, both parties see the decision, and no money row is written anywhere.",
+      "Given a dispute unanswered by the shop for 48 h, When the escalation job runs, Then it is listed, escalated by « Système » with its journal line.",
+      "Given a decided dispute, When the owner decides again, Then 409 `DISPUTE_ALREADY_DECIDED`.",
+      "Given a reader or a shop, When they call the admin dispute routes, Then 403.",
+      "Given two instances running the escalation job, When both start, Then one runs and each dispute is escalated once.",
+      "Given « Litiges » at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then it matches board Admin-litige(-mobile) with shadcn components only."
+    ],
+    "deferred": []
+  },
+  "contraryPolicy": {
+    "strict": false,
+    "failOnContrarySignals": false,
+    "riskTerms": [
+      "auth",
+      "authorization",
+      "permission",
+      "role",
+      "admin",
+      "payment",
+      "stripe",
+      "secret",
+      "token",
+      "password",
+      "upload",
+      "migration",
+      "database",
+      "sensitive",
+      "private data",
+      "external api",
+      "webhook"
+    ],
+    "riskPaths": [
+      "**/auth/**",
+      "**/*auth.*",
+      "**/*authoriz*",
+      "**/*permission*",
+      "**/*session*",
+      "**/*rbac*",
+      "**/*acl.*",
+      "**/policies/**",
+      "**/*policy.*",
+      "**/middleware.*",
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql",
+      "**/schema.prisma",
+      "**/*.schema.*",
+      "**/payments/**",
+      "**/*payment*",
+      "**/billing/**",
+      "**/*stripe*",
+      "**/*checkout*",
+      "**/*credential*",
+      "**/*secret*",
+      "**/webhooks/**",
+      "**/*webhook*"
+    ],
+    "policyGlobs": [
+      "**/.eslintrc*",
+      "**/eslint.config.*",
+      "**/.prettierrc*",
+      "**/tsconfig*.json",
+      "**/jest.config.*",
+      "**/vitest.config.*",
+      "**/.c8rc*",
+      "**/.nycrc*",
+      "**/.dependency-cruiser.*",
+      "**/.importlinter*",
+      "**/importlinter*",
+      "**/pyproject.toml",
+      "**/setup.cfg",
+      ".coding-flow/harness.json",
+      ".coding-flow/config.json"
+    ]
+  },
+  "contrary": {
+    "enforced": false,
+    "ok": true,
+    "failures": [],
+    "warnings": {
+      "deletedTests": [],
+      "openCriteria": [],
+      "assertionsRemoved": [],
+      "criteriaChanged": [],
+      "specInDiff": false,
+      "policyChanged": [],
+      "scanFindings": []
+    }
+  },
+  "scan": {
+    "base": "b024bfbccf85e48803a5a594bef360284feddf1d",
+    "findings": [],
+    "suppressed": [],
+    "skipped": []
+  },
+  "ok": false,
+  "results": [
+    {
+      "command": "pnpm run typecheck",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 402,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "ome/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner\n> turbo typecheck\n\n\n   • turbo 2.11.13\n   • Packages in scope: @binah/api, @binah/e2e-tests, @binah/openapi-client, @binah/openapi-typegen, @binah/shared, @binah/translation, @binah/typescript-config, @binah/ui, @binah/web\n   • Running typecheck in 9 packages\n   • Remote caching disabled, using shared worktree cache\n\n@binah/ui:build: cache hit, replaying logs df8191586b97147c\n@binah/ui:build: \n@binah/ui:build: > @binah/ui@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-01-deployable/packages/ui\n@binah/ui:build: > tsc --noEmit\n@binah/ui:build: \n@binah/openapi-client:build: cache hit, replaying logs 8dd773fbd3863df7\n@binah/openapi-client:build: \n@binah/openapi-client:build: > @binah/openapi-client@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/packages/openapi-client\n@binah/openapi-client:build: > tsc --noEmit\n@binah/openapi-client:build: \n@binah/translation:build: cache hit, replaying logs b7686f8aad050941\n@binah/translation:build: \n@binah/translation:build: > @binah/translation@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-01-deployable/packages/translation\n@binah/translation:build: > tsc -p tsconfig.build.json\n@binah/translation:build: \n@binah/shared:build: cache hit, replaying logs 85dd64bc856a799d\n@binah/shared:build: \n@binah/shared:build: > @binah/shared@0.0.0 build /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/packages/shared\n@binah/shared:build: > tsc --noEmit\n@binah/shared:build: \n@binah/api:typecheck: cache hit, replaying logs 8ef8a752ae5ba03d\n@binah/api:typecheck: \n@binah/api:typecheck: > @binah/api@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/apps/api\n@binah/api:typecheck: > tsc --noEmit\n@binah/api:typecheck: \n@binah/web:typecheck: cache hit, replaying logs f7495f5029cceeb7\n@binah/web:typecheck: \n@binah/web:typecheck: > @binah/web@0.0.1 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/apps/web\n@binah/web:typecheck: > tsc --noEmit\n@binah/web:typecheck: \n@binah/shared:typecheck: cache hit, replaying logs 1d2c689c9d07e90b\n@binah/shared:typecheck: \n@binah/shared:typecheck: > @binah/shared@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/packages/shared\n@binah/shared:typecheck: > tsc --noEmit\n@binah/shared:typecheck: \n@binah/openapi-client:typecheck: cache hit, replaying logs dad3ba33de2d7a70\n@binah/openapi-client:typecheck: \n@binah/openapi-client:typecheck: > @binah/openapi-client@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/packages/openapi-client\n@binah/openapi-client:typecheck: > tsc --noEmit\n@binah/openapi-client:typecheck: \n@binah/e2e-tests:typecheck: cache hit, replaying logs 72693f7e19027490\n@binah/e2e-tests:typecheck: \n@binah/e2e-tests:typecheck: > @binah/e2e-tests@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:typecheck: > tsc --noEmit\n@binah/e2e-tests:typecheck: \n@binah/ui:typecheck: cache hit, replaying logs 6f21819eb8fd617c\n@binah/ui:typecheck: \n@binah/ui:typecheck: > @binah/ui@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:typecheck: > tsc --noEmit\n@binah/ui:typecheck: \n@binah/translation:typecheck: cache hit, replaying logs 0a64c41ebbab0f61\n@binah/translation:typecheck: \n@binah/translation:typecheck: > @binah/translation@0.0.0 typecheck /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:typecheck: > tsc --noEmit\n@binah/translation:typecheck: \n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    43ms >>> FULL TURBO\n\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run test",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 1425912,
+      "cache": "partial",
+      "cached": 4,
+      "total": 11,
+      "stdoutTail": "nternals (story 11-07), naming the rule\n  ---\n  duration_ms: 785.10591\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when home imports orders internals (story 11-07), naming the rule\nok 110 - lint:deps fails when home imports orders internals (story 11-07), naming the rule\n  ---\n  duration_ms: 661.591926\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\nok 111 - lint:deps fails when a module imports home, even its public seam (story 11-07), naming the rule\n  ---\n  duration_ms: 534.269114\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a module imports home internals (story 11-07), naming the rule\nok 112 - lint:deps fails when a module imports home internals (story 11-07), naming the rule\n  ---\n  duration_ms: 506.708532\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog imports the Cloudinary client, naming the rule\nok 113 - lint:deps fails when catalog imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 510.192881\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\nok 114 - lint:deps fails when catalog/covers imports the Cloudinary client, naming the rule\n  ---\n  duration_ms: 577.918019\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when apps/web imports the E2E bench, naming the rule\nok 115 - lint:deps fails when apps/web imports the E2E bench, naming the rule\n  ---\n  duration_ms: 564.947429\n  type: 'test'\n  ...\n# Subtest: lint:deps fails when a shared package imports the E2E bench, naming the rule\nok 116 - lint:deps fails when a shared package imports the E2E bench, naming the rule\n  ---\n  duration_ms: 538.588223\n  type: 'test'\n  ...\n# Subtest: lint:deps lets only the E2E bench open a database among packages (story 14-07)\nok 117 - lint:deps lets only the E2E bench open a database among packages (story 14-07)\n  ---\n  duration_ms: 1099.322512\n  type: 'test'\n  ...\n# Subtest: lint:deps passes on the real tree\nnot ok 118 - lint:deps passes on the real tree\n  ---\n  duration_ms: 4546.535929\n  type: 'test'\n  location: '/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/scripts/lint-deps.test.mjs:120:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    \n      error disputes-public-only: apps/api/test/disputes-admin.e2e-spec.ts → apps/api/src/disputes/disputes.service.ts\n    \n    x 1 dependency violations (1 errors, 0 warnings). 1772 modules, 7555 dependencies cruised.\n    \n    \n    \n    1 !== 0\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: 0\n  actual: 1\n  operator: 'strictEqual'\n  stack: |-\n    TestContext.<anonymous> (file:///home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/scripts/lint-deps.test.mjs:125:10)\n    Test.runInAsyncScope (node:async_hooks:214:14)\n    Test.run (node:internal/test_runner/test:1047:25)\n    Test.processPendingSubtests (node:internal/test_runner/test:744:18)\n    Test.postRun (node:internal/test_runner/test:1173:19)\n    Test.run (node:internal/test_runner/test:1101:12)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: the API test task receives the database URLs from the environment\nok 119 - the API test task receives the database URLs from the environment\n  ---\n  duration_ms: 190.391225\n  type: 'test'\n  ...\n# Subtest: the OpenAPI export receives DATABASE_URL from the environment\nok 120 - the OpenAPI export receives DATABASE_URL from the environment\n  ---\n  duration_ms: 170.936052\n  type: 'test'\n  ...\n# Subtest: the API tests are never served from the turbo cache (database state is not in the hash)\nok 121 - the API tests are never served from the turbo cache (database state is not in the hash)\n  ---\n  duration_ms: 153.995355\n  type: 'test'\n  ...\n1..121\n# tests 121\n# suites 0\n# pass 120\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 22061.620484\n ELIFECYCLE  Test failed. See above for more details.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "@binah/web:test: This will cause a hydration error.",
+        "@binah/web:test:  \u001b[32m✓\u001b[39m __tests__/global-error.test.tsx \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[32m 178\u001b[2mms\u001b[22m\u001b[39m",
+        "not ok 118 - lint:deps passes on the real tree",
+        "failureType: 'testCodeFailure'",
+        "error: |-",
+        "error disputes-public-only: apps/api/test/disputes-admin.e2e-spec.ts → apps/api/src/disputes/disputes.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1772 modules, 7555 dependencies cruised.",
+        "code: 'ERR_ASSERTION'",
+        "name: 'AssertionError'",
+        "expected: 0",
+        "# fail 1",
+        "ELIFECYCLE  Test failed. See above for more details."
+      ]
+    },
+    {
+      "command": "pnpm run lint",
+      "exitCode": 0,
+      "ok": true,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 6050,
+      "cache": "full",
+      "cached": 11,
+      "total": 11,
+      "stdoutTail": "              ^^^^^^^^^^^^^^^^^^\n@binah/web:lint:  535 |       try {\n@binah/web:lint:      `----\n@binah/web:lint: \n@binah/web:lint: Found 29 warnings and 0 errors.\n@binah/web:lint: Finished in 3.2s on 468 files with 172 rules using 8 threads.\n@binah/e2e-tests:lint: cache hit, replaying logs 86264026903a9637\n@binah/shared:lint: \n@binah/shared:lint: > @binah/shared@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner/packages/shared\n@binah/shared:lint: > oxlint --type-aware src\n@binah/shared:lint: \n@binah/shared:lint: Found 0 warnings and 0 errors.\n@binah/shared:lint: Finished in 748ms on 35 files with 111 rules using 8 threads.\n@binah/e2e-tests:lint: \n@binah/e2e-tests:lint: > @binah/e2e-tests@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-14-07-browser-journeys/packages/e2e-tests\n@binah/e2e-tests:lint: > oxlint --type-aware fixtures tests\n@binah/e2e-tests:lint: \n@binah/e2e-tests:lint: Found 0 warnings and 0 errors.\n@binah/e2e-tests:lint: Finished in 297ms on 13 files with 111 rules using 8 threads.\n@binah/ui:lint: cache hit, replaying logs 8083ff1ea1bb3f2f\n@binah/ui:lint: \n@binah/ui:lint: > @binah/ui@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-16-04-browser-defects-1412/packages/ui\n@binah/ui:lint: > oxlint --type-aware src\n@binah/ui:lint: \n@binah/ui:lint: \n@binah/ui:lint:   ! unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.\n@binah/ui:lint:      ,-[src/components/overlay.test.tsx:139:46]\n@binah/ui:lint:  138 |     // Nothing else (side padding, margin, a breakpoint variant) may put space back between the bar and the edge.\n@binah/ui:lint:  139 |     expect(horizontal(dialog).filter((c) => !/^p-/.test(c))).toEqual([\"px-0\"]);\n@binah/ui:lint:      :                                              ^^^^^^^^^^\n@binah/ui:lint:  140 |     const viewport = body.querySelector<HTMLElement>(\"[data-slot=scroll-area-viewport]\")!;\n@binah/ui:lint:      `----\n@binah/ui:lint:   help: Replace `/^p-/.test(c)` with `c.startsWith('p-')`.\n@binah/ui:lint: \n@binah/ui:lint: Found 1 warning and 0 errors.\n@binah/ui:lint: Finished in 1.1s on 77 files with 111 rules using 8 threads.\n@binah/translation:lint: cache hit, replaying logs 2f9d3776ed922626\n@binah/translation:lint: \n@binah/translation:lint: > @binah/translation@0.0.0 lint /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-12-06-shop-texts-and-book-summaries-translated/packages/translation\n@binah/translation:lint: > oxlint --type-aware src\n@binah/translation:lint: \n@binah/translation:lint: \n@binah/translation:lint:   ! typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts.\n@binah/translation:lint:      ,-[src/server/server.test.ts:165:48]\n@binah/translation:lint:  164 |     const results = await new DeepLProvider({ authKey: \"test-only\", client: fake }).translate(['Appelez le <x id=\"0\"/> 😀'], { sourceLang: \"fr\", targetLang: \"en\" });\n@binah/translation:lint:  165 |     expect(results[0]!.billedCharacters).toBe([...'Appelez le <x id=\"0\"/> 😀'].length);\n@binah/translation:lint:      :                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n@binah/translation:lint:  166 |   });\n@binah/translation:lint:      `----\n@binah/translation:lint:   help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.\n@binah/translation:lint: \n@binah/translation:lint: Found 1 warning and 0 errors.\n@binah/translation:lint: Finished in 2.3s on 30 files with 111 rules using 8 threads.\n\n Tasks:    11 successful, 11 total\nCached:    11 cached, 11 total\n  Time:    45ms >>> FULL TURBO\n\napi:check: no breaking change, openapi.json and client types up to date\n",
+      "stderrTail": ""
+    },
+    {
+      "command": "pnpm run lint:deps",
+      "exitCode": 1,
+      "ok": false,
+      "timedOut": false,
+      "toolError": null,
+      "durationMs": 4749,
+      "cache": "unknown",
+      "stdoutTail": "\n> binah-shelf@ lint:deps /home/landry_pouth/dev/saas/binah-shelf-worktrees/story-09-05-disputes-for-the-owner\n> depcruise apps packages --config .dependency-cruiser.cjs\n\n\n  error disputes-public-only: apps/api/test/disputes-admin.e2e-spec.ts → apps/api/src/disputes/disputes.service.ts\n\nx 1 dependency violations (1 errors, 0 warnings). 1772 modules, 7555 dependencies cruised.\n\n ELIFECYCLE  Command failed with exit code 1.\n",
+      "stderrTail": "",
+      "failureLines": [
+        "error disputes-public-only: apps/api/test/disputes-admin.e2e-spec.ts → apps/api/src/disputes/disputes.service.ts",
+        "x 1 dependency violations (1 errors, 0 warnings). 1772 modules, 7555 dependencies cruised.",
+        "ELIFECYCLE  Command failed with exit code 1."
+      ]
+    }
+  ]
+}
