@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { CRON_LOCK } from '../src/common/cron-lock.js';
-import { DisputeSweeps } from '../src/disputes/public/index.js';
+import { DisputeSweeps, OwnerDisputes } from '../src/disputes/public/index.js';
 import { DisputesService } from '../src/disputes/disputes.service.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -88,6 +88,7 @@ describe('disputes for the owner (story 09-05)', () => {
   const journal = (orderId: string, action: string) => prisma.auditEntry.findMany({ where: { subjectType: 'Order', subjectId: orderId, action } });
   const owner = (cookie: string) => ({
     list: () => http().get('/v1/admin/disputes').set('Cookie', cookie),
+    count: () => http().get('/v1/admin/disputes/count').set('Cookie', cookie),
     read: (id: string) => http().get(`/v1/admin/disputes/${id}`).set('Cookie', cookie),
     decide: (id: string, body: object) => http().post(`/v1/admin/disputes/${id}/decision`).set('Cookie', cookie).send(body),
   });
@@ -110,6 +111,9 @@ describe('disputes for the owner (story 09-05)', () => {
     await open(aicha.cookie, byReader.ref);
     await age(byReader.id, 25 * HOUR);
     await http().post(`/v1/orders/${byReader.ref}/dispute/escalate`).set('Cookie', aicha.cookie).send().expect(200);
+    // Messages still go in once escalated: a long one, shown cut to 140 characters in the row.
+    const long = `${'Le colis est arrivé ouvert et le livre abîmé, '.repeat(5)}fin.`;
+    await http().post(`/v1/orders/${byReader.ref}/dispute/messages`).set('Cookie', aicha.cookie).send({ text: long }).expect(200);
 
     const stale = await order(shop.id, aicha, 1);
     await open(aicha.cookie, stale.ref);
@@ -132,6 +136,15 @@ describe('disputes for the owner (story 09-05)', () => {
     // The last thing said: the system's step, after the shop's message.
     expect(row.lastMessage).toMatchObject({ side: 'SYSTEM', kind: 'ESCALATED' });
     expect(list.items.find((item: { id: string }) => item.id === readerOne.id)).toMatchObject({ escalatedBy: 'READER' });
+    // Oldest escalation first: the reader's (escalated before the sweep ran) comes before the system's.
+    expect(ids.indexOf(readerOne.id)).toBeLessThan(ids.indexOf(staleOne.id));
+    const rows = list.items as Array<{ escalatedAt: string }>;
+    expect(rows.map((item) => item.escalatedAt)).toEqual(rows.map((item) => item.escalatedAt).sort());
+    const readerRow = list.items.find((item: { id: string }) => item.id === readerOne.id);
+    expect(readerRow.lastMessage).toMatchObject({ side: 'READER', kind: 'MESSAGE', text: Array.from(long).slice(0, 140).join('') });
+    expect(Array.from(long).length).toBeGreaterThan(140);
+    // The desk's sentence counts them without reading the rows.
+    expect((await owner(admin.cookie).count().expect(200)).body).toEqual({ total: list.total });
     expect(await journal(stale.id, 'DISPUTE_ESCALATED')).toHaveLength(1);
     expect((await journal(stale.id, 'DISPUTE_ESCALATED'))[0]!.after).toMatchObject({ escalatedBy: 'SYSTEM' });
   });
@@ -176,6 +189,15 @@ describe('disputes for the owner (story 09-05)', () => {
     }
     const told = await prisma.notification.findMany({ where: { refType: 'Dispute', refId: id, kind: 'DISPUTE_DECIDED' }, select: { userId: true } });
     expect(told.map((n) => n.userId).sort()).toEqual([aicha.id, shopOwner.id].sort());
+    // The message: the ref and each party's own page, in their language; never the reason.
+    const messages = app.get(OwnerDisputes);
+    for (const language of ['fr', 'en'] as const) {
+      const toReader = await messages.decidedMessage(id, language, aicha.id);
+      const toShop = await messages.decidedMessage(id, language, shopOwner.id);
+      expect(toReader).toEqual([o.ref, expect.stringMatching(new RegExp(`/${language}/orders/${o.ref}$`))]);
+      expect(toShop).toEqual([o.ref, expect.stringMatching(new RegExp(`/${language}/seller/orders/${o.ref}$`))]);
+      expect(JSON.stringify([toReader, toShop])).not.toContain(REASON);
+    }
     // Nothing about money: the order row is as it was (no ledger exists before epic 08).
     expect(await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).toEqual(before);
   });
@@ -239,6 +261,11 @@ describe('disputes for the owner (story 09-05)', () => {
     await open(aicha.cookie, between.ref);
     const open1 = await disputeOf(between.id);
     expect((await as.decide(open1.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(409)).body.error.code).toBe('DISPUTE_NOT_ESCALATED');
+    // A dispute the parties settled: not the owner's either.
+    await http().post(`/v1/orders/${between.ref}/dispute/resolve`).set('Cookie', aicha.cookie).send().expect(200);
+    expect((await disputeOf(between.id)).status).toBe('RESOLVED');
+    expect((await as.decide(open1.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(409)).body.error.code).toBe('DISPUTE_NOT_ESCALATED');
+    expect(await journal(between.id, 'DISPUTE_DECIDED')).toHaveLength(0);
 
     // Two decisions at once: one goes through.
     const twice = await order(shop.id, aicha, 1);
@@ -246,28 +273,65 @@ describe('disputes for the owner (story 09-05)', () => {
     const raced = await disputeOf(twice.id);
     const answers = await Promise.all([1, 2].map(() => as.decide(raced.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON })));
     expect(answers.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 409]);
+    expect(answers.find((res) => res.status === 409)!.body.error.code).toBe('DISPUTE_ALREADY_DECIDED');
     expect(await journal(twice.id, 'DISPUTE_DECIDED')).toHaveLength(1);
   });
 
-  it('review 09-05 round 1: a suspended shop is not told of the decision, nor a reader whose account is gone; the decision is still recorded', async () => {
-    const { owner: shopOwner, shop } = await sellerShop('quiet');
-    const aicha = await world.reader('quiet-aicha');
-    const admin = await adminAccount('quiet');
+  /** An escalated dispute (CODE_CONTESTED escalates at once) on a 1-book order of a fresh shop and reader. */
+  async function escalatedFor(label: string) {
+    const { owner: shopOwner, shop } = await sellerShop(label);
+    const aicha = await world.reader(`${label}-aicha`);
+    const admin = await adminAccount(label);
     const o = await order(shop.id, aicha, 1);
     await open(aicha.cookie, o.ref, { reason: 'CODE_CONTESTED', text: TEXT });
-    const { id } = await disputeOf(o.id);
-    expect((await disputeOf(o.id)).status).toBe('ESCALATED');
-    // The shop suspended by the owner (10-03), the reader's account deleted (its dispute detached, as forgetAccount does).
-    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
-    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
+    const { id, status } = await disputeOf(o.id);
+    expect(status).toBe('ESCALATED');
+    return { shopOwner, shop, aicha, admin, o, id };
+  }
+  const toldOf = async (id: string) =>
+    (await prisma.notification.findMany({ where: { refType: 'Dispute', refId: id, kind: 'DISPUTE_DECIDED' }, select: { userId: true } })).map((n) => n.userId).sort();
 
+  it('review 09-05 round 2: a reader whose account is gone is not told; the shop still is; the decision is recorded', async () => {
+    const { shopOwner, aicha, admin, o, id } = await escalatedFor('gone');
+    // The reader's account deleted (its dispute detached, as forgetAccount does).
+    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
     await owner(admin.cookie).decide(id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(200);
     expect(await disputeOf(o.id)).toMatchObject({ status: 'DECIDED', outcome: 'NO_REFUND', decidedAgainst: 'NONE', decidedById: admin.id });
     expect(await journal(o.id, 'DISPUTE_DECIDED')).toHaveLength(1);
-    const told = await prisma.notification.findMany({ where: { refType: 'Dispute', refId: id, kind: 'DISPUTE_DECIDED' }, select: { userId: true } });
-    expect(told.map((n) => n.userId)).not.toContain(shopOwner.id);
-    expect(told.map((n) => n.userId)).not.toContain(aicha.id);
-    expect(told).toHaveLength(0);
+    expect(await toldOf(id)).toEqual([shopOwner.id]);
+  });
+
+  it('review 09-05 round 2, requirement 3: the detail holds the listing photo beside the copy, a handover confirmed by Binah Shelf, « Compte supprimé » and the reader’s counts at 0 once the account is gone', async () => {
+    const { aicha, admin, o, id } = await escalatedFor('detail');
+    const photo = 'https://res.cloudinary.com/binah-test/image/upload/v1/listings/detail-e2e.jpg';
+    await prisma.orderItem.update({ where: { id: o.items[0]!.id }, data: { photoUrl: photo } });
+    await prisma.order.update({ where: { id: o.id }, data: { handedOverByAdmin: true } });
+    const before = (await owner(admin.cookie).read(id).expect(200)).body;
+    expect(before.items[0]).toMatchObject({ id: o.items[0]!.id, photoUrl: photo });
+    expect(before.order).toMatchObject({ status: 'HANDED_OVER', handedOverByAdmin: true });
+    expect(before.readerName).not.toBeNull();
+    expect(before.history.reader.opened).toBe(1);
+
+    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
+    const after = (await owner(admin.cookie).read(id).expect(200)).body;
+    expect(after.readerName).toBeNull();
+    expect(after.history.reader).toEqual({ opened: 0, refunded: 0, decidedAgainst: 0 });
+  });
+
+  it('review 09-05 round 2: a suspended shop is not told; the reader still is', async () => {
+    const { shop, aicha, admin, o, id } = await escalatedFor('suspended');
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    await owner(admin.cookie).decide(id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(200);
+    expect(await journal(o.id, 'DISPUTE_DECIDED')).toHaveLength(1);
+    expect(await toldOf(id)).toEqual([aicha.id]);
+  });
+
+  it('review 09-05 round 2: a shop without an owner: only the reader is told', async () => {
+    const { shop, aicha, admin, o, id } = await escalatedFor('ownerless');
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: null } });
+    await owner(admin.cookie).decide(id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(200);
+    expect(await journal(o.id, 'DISPUTE_DECIDED')).toHaveLength(1);
+    expect(await toldOf(id)).toEqual([aicha.id]);
   });
 
   it('an admin never decides a dispute on an order they bought or whose shop they own: 409 OWN_ORDER', async () => {
@@ -278,6 +342,19 @@ describe('disputes for the owner (story 09-05)', () => {
     const { id } = await disputeOf(o.id);
     expect((await owner(admin.cookie).decide(id, { outcome: 'REFUND_ALL', decidedAgainst: 'SHOP', reason: REASON }).expect(409)).body.error.code).toBe('OWN_ORDER');
     expect(await disputeOf(o.id)).toMatchObject({ status: 'ESCALATED', decidedAt: null });
+
+    // An admin who owns the order's shop: refused the same way.
+    const { owner: shopAdmin, shop: adminShop } = await sellerShop('own-shop');
+    await prisma.user.update({ where: { id: shopAdmin.id }, data: { role: 'ADMIN' } });
+    await proveSecondFactor(prisma, shopAdmin.id);
+    adminIds.push(shopAdmin.id);
+    const buyer = await world.reader('own-shop-buyer');
+    const theirs = await order(adminShop.id, buyer, 1);
+    await open(buyer.cookie, theirs.ref, { reason: 'CODE_CONTESTED', text: TEXT });
+    const contested = await disputeOf(theirs.id);
+    expect((await owner(shopAdmin.cookie).decide(contested.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(409)).body.error.code).toBe('OWN_ORDER');
+    expect(await disputeOf(theirs.id)).toMatchObject({ status: 'ESCALATED', decidedAt: null });
+    expect(await journal(theirs.id, 'DISPUTE_DECIDED')).toHaveLength(0);
   });
 
   it('AC5: a reader or a shop on the admin dispute routes is refused (the guichet answers 404 NOT_FOUND to anyone but a confirmed admin, story 10-07); nothing changes', async () => {

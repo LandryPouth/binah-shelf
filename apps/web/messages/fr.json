@@ -3774,6 +3774,7 @@
     "byline": "Par {actor} · {date}",
     "reason": "Raison : {reason}",
     "openShop": "Ouvrir la demande de {name}",
+    "openDispute": "Ouvrir le litige de la commande {ref}",
     "showChanges": "Voir ce qui a changé : {action}",
     "overlay": {
       "title": "Ce qui a changé",

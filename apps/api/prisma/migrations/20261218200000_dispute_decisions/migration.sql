@@ -26,7 +26,8 @@ SET "decidedAt" = COALESCE("resolvedAt", "escalatedAt", "openedAt"),
     "resolvedAt" = COALESCE("resolvedAt", "escalatedAt", "openedAt"),
     "decisionReason" = 'Décision enregistrée avant une remise en place de la base : voir le journal.',
     "decidedAgainst" = 'NONE',
-    "outcomeBy" = 'OWNER'
+    "outcomeBy" = 'OWNER',
+    "outcome" = COALESCE("outcome", 'NO_REFUND')
 WHERE "status" = 'DECIDED' AND "decidedAt" IS NULL;
 
 -- A decision is whole: DECIDED holds its date, reason and side, by the owner, dated as its closing;
@@ -36,6 +37,8 @@ ALTER TABLE "Dispute"
     ("status" = 'DECIDED') = ("decidedAt" IS NOT NULL)
     AND ("decidedAt" IS NULL) = ("decisionReason" IS NULL)
     AND ("decidedAt" IS NULL) = ("decidedAgainst" IS NULL)
-    AND ("status" <> 'DECIDED' OR ("outcomeBy" = 'OWNER' AND "resolvedAt" = "decidedAt"))
+    -- COALESCE: a NULL author, outcome or closing date must fail the check, not pass it as unknown.
+    AND ("status" <> 'DECIDED' OR COALESCE(
+      "outcomeBy" = 'OWNER' AND "outcome" IS NOT NULL AND "resolvedAt" = "decidedAt", false))
   ),
   ADD CONSTRAINT "Dispute_decision_reason_range" CHECK ("decisionReason" IS NULL OR char_length("decisionReason") BETWEEN 10 AND 500);

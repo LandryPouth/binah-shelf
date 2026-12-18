@@ -168,6 +168,15 @@ export function JournalList({ filter, initial }: { filter: JournalFilter; initia
                     >
                       {subject}
                     </Link>
+                  ) : subject && line.subject.type === "order" && line.subject.disputeId ? (
+                    // A dispute's line opens its dispute in « Litiges », even once decided (review 09-05 round 2).
+                    <Link
+                      href={`${routes.adminDisputes}/${encodeURIComponent(line.subject.disputeId)}`}
+                      aria-label={t("openDispute", { ref: line.subject.name ?? subject })}
+                      className={cn("rounded-sm font-medium text-ink underline underline-offset-4", focusRing)}
+                    >
+                      {subject}
+                    </Link>
                   ) : (
                     subject
                   )}

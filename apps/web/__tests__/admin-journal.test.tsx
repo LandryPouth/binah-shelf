@@ -187,6 +187,17 @@ describe("/admin/journal (story 10-02)", () => {
     expect(dialog).toHaveTextContent(/Remis le : vide → .*10:05/);
   });
 
+  it("a dispute's line opens its dispute in « Litiges », even once decided; another order line is plain text (review 09-05 round 2)", async () => {
+    const DISPUTE = "0b6a8f8e-5d2c-4d6e-9b1a-2f3c4d5e6f70";
+    await show([
+      line("d", { action: "DISPUTE_DECIDED", kind: "orders", subject: { type: "order", id: "o1", name: "BNH-1812-0001", openable: false, disputeId: DISPUTE }, changes: [] }),
+      line("h", { action: "ORDER_HANDED_OVER", kind: "orders", subject: { type: "order", id: "o2", name: "BNH-1412-0007", openable: false }, changes: [] }),
+    ]);
+    const [decided, handed] = screen.getAllByRole("listitem");
+    expect(within(decided!).getByRole("link", { name: "Ouvrir le litige de la commande BNH-1812-0001" })).toHaveAttribute("href", `/admin/disputes/${DISPUTE}`);
+    expect(within(handed!).queryByRole("link")).toBeNull();
+  });
+
   it("a line with no before / after says so", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Voir ce qui a changé : Rappel fait" }));

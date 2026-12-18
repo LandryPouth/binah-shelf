@@ -70,7 +70,15 @@ function subjectOf(line: AuditPageLine, names: JournalNames): JournalSubjectDto 
     case 'Order': {
       // The order's ref, written on the line itself (story 09-01, review round 2): the owner reads which order.
       const ref = fields(line.after).orderRef ?? fields(line.before).orderRef;
-      return { type: 'order', id, name: typeof ref === 'string' ? ref : null, openable: false };
+      // A dispute's line (09-04, 09-05) names its dispute: the guichet opens it from the journal, even once decided.
+      const disputeId = fields(line.after).disputeId ?? fields(line.before).disputeId;
+      return {
+        type: 'order',
+        id,
+        name: typeof ref === 'string' ? ref : null,
+        openable: false,
+        ...(typeof disputeId === 'string' && UUID.test(disputeId) ? { disputeId } : {}),
+      };
     }
     case 'TranslationSwitch':
       return { type: 'setting', id, name: null, openable: false };

@@ -2432,6 +2432,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/disputes/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/disputes/{id}": {
         parameters: {
             query?: never;
@@ -6254,6 +6270,11 @@ export interface components {
             name: string | null;
             /** @description A shop whose application waits in the guichet's queue: its name opens the detail */
             openable: boolean;
+            /**
+             * Format: uuid
+             * @description An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »
+             */
+            disputeId?: string;
         };
         JournalChangeDto: {
             /** @example status */
@@ -6390,6 +6411,10 @@ export interface components {
             /** @description Oldest escalation first, at most 200 */
             items: components["schemas"]["OwnerDisputeRowDto"][];
             /** @description Every escalated dispute, past the 200 rows */
+            total: number;
+        };
+        OwnerDisputeCountDto: {
+            /** @description Every escalated dispute */
             total: number;
         };
         OwnerOrderStepsDto: {
@@ -15294,6 +15319,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerDisputeListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escalated disputes, counted: the desk's « N litiges à trancher » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeCountDto"];
                 };
             };
             /** @description SECOND_FACTOR_REQUIRED */

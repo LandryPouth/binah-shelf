@@ -64,6 +64,11 @@ export class OwnerDisputeListDto {
   @ApiProperty({ description: 'Every escalated dispute, past the 200 rows' }) total: number;
 }
 
+/** `GET /v1/admin/disputes/count`: the guichet's « N litiges à trancher », without the rows. */
+export class OwnerDisputeCountDto {
+  @ApiProperty({ description: 'Every escalated dispute' }) total: number;
+}
+
 export class ReaderHistoryDto {
   @ApiProperty() opened: number;
   @ApiProperty() refunded: number;

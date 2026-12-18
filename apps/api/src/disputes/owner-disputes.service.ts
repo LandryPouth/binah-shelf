@@ -103,6 +103,11 @@ export class OwnerDisputes {
     };
   }
 
+  /** `GET /v1/admin/disputes/count`: the escalated disputes for the desk's sentence, counted, no row read. */
+  async count(): Promise<{ total: number }> {
+    return { total: await this.prisma.dispute.count({ where: { status: 'ESCALATED' } }) };
+  }
+
   /** `GET /v1/admin/disputes/{id}`: any dispute by its id (escalated, decided, or still between the parties). */
   async read(id: string, now = new Date()): Promise<OwnerDisputeDto> {
     if (!UUID.test(id)) throw notFound();

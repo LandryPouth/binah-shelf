@@ -200,6 +200,9 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
   const [asking, setAsking] = useState(false);
   const sides = outcome ? sidesOf(outcome) : [];
   const quantityOf = (ids: readonly string[]) => dispute.items.filter((item) => ids.includes(item.id)).reduce((sum, item) => sum + item.quantity, 0);
+  // Every line of the order ticked is the whole order: the API stores REFUND_ALL, so the confirmation says it (review 09-05 round 2).
+  const wholeOrder = outcome === "REFUND_ITEMS" && dispute.items.every((item) => books.includes(item.id));
+  const shownOutcome = wholeOrder ? "REFUND_ALL" : outcome;
   const refunded = outcome === "REFUND_ALL" ? quantityOf(dispute.items.map((item) => item.id)) : outcome === "REFUND_ITEMS" ? quantityOf(books) : 0;
 
   function choose(next: DisputeDecisionOutcome) {
@@ -337,8 +340,8 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
         onOpenChange={setAsking}
         title={t("confirm.title", { ref: dispute.orderRef })}
         description={
-          outcome && side
-            ? `${t("confirm.choice", { outcome: t(`outcomes.${outcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")}`
+          shownOutcome && side
+            ? `${t("confirm.choice", { outcome: t(`outcomes.${shownOutcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")}`
             : t("confirm.description")
         }
         cancelLabel={t("confirm.cancel")}

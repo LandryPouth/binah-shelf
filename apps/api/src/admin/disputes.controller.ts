@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/errors/api-error.js';
-import { DecideDisputeDto, OwnerDisputeDto, OwnerDisputeListDto, OwnerDisputes } from '../disputes/public/index.js';
+import { DecideDisputeDto, OwnerDisputeCountDto, OwnerDisputeDto, OwnerDisputeListDto, OwnerDisputes } from '../disputes/public/index.js';
 import { CurrentUser, Roles, type SessionUser } from '../identity/public/index.js';
 
 /**
@@ -18,6 +18,13 @@ export class AdminDisputesController {
   @ApiOkResponse({ type: OwnerDisputeListDto, description: 'The escalated disputes, oldest escalation first' })
   list(): Promise<OwnerDisputeListDto> {
     return this.disputes.list();
+  }
+
+  // Before `:id`, which would read « count » as an id.
+  @Get('count')
+  @ApiOkResponse({ type: OwnerDisputeCountDto, description: 'The escalated disputes, counted: the desk\'s « N litiges à trancher »' })
+  count(): Promise<OwnerDisputeCountDto> {
+    return this.disputes.count();
   }
 
   @Get(':id')

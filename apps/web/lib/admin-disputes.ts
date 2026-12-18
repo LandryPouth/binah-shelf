@@ -22,6 +22,14 @@ export async function getOwnerDisputes(client: ApiClient): Promise<OwnerDisputes
   return { kind: "ready", list: data };
 }
 
+/** `GET /v1/admin/disputes/count`, server side: the desk's « N litiges à trancher », without reading the rows (null when refused). */
+export async function getOwnerDisputeCount(client: ApiClient): Promise<number | null> {
+  const { data, response } = await client.GET("/v1/admin/disputes/count", { cache: "no-store" });
+  if (ADMIN_REFUSALS.has(response.status)) return null;
+  if (!data) throw new Error(`GET /v1/admin/disputes/count failed with status ${response.status}`);
+  return data.total;
+}
+
 /** `GET /v1/admin/disputes/{id}`, server side. Only `DISPUTE_NOT_FOUND` (or an id that is not one) is missing. */
 export async function getOwnerDispute(client: ApiClient, id: string): Promise<OwnerDisputeRead> {
   if (!UUID.test(id)) return { kind: "missing" };

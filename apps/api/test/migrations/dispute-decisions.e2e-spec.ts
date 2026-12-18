@@ -108,7 +108,11 @@ describe(`migrations ${MIGRATION} and ${KINDS}`, () => {
     const [{ id }] = (await dispute()).rows as [{ id: string }];
     for (const missing of ['decidedAt', 'decisionReason', 'decidedAgainst'])
       await expect(dispute({ [missing]: 'NULL', ...(missing === 'decidedAt' ? { resolvedAt: 'NULL' } : {}) })).rejects.toThrow(/Dispute_decision_whole|Dispute_closed_dated/);
+    // Only the new check rejects these: a DECIDED dispute closed but without its decision date…
+    await expect(dispute({ decidedAt: 'NULL' })).rejects.toThrow(/Dispute_decision_whole/);
     await expect(dispute({ outcomeBy: `'SHOP'` })).rejects.toThrow(/Dispute_decision_whole/);
+    // …or without an author and an outcome (both NULL pass 09-04's check; a NULL must not pass this one).
+    await expect(dispute({ outcomeBy: 'NULL', outcome: 'NULL', refundItemIds: `'{}'::uuid[]` })).rejects.toThrow(/Dispute_decision_whole/);
     await expect(dispute({ resolvedAt: `'2026-12-18 13:00'` })).rejects.toThrow(/Dispute_decision_whole/);
     // A decision's fields on a dispute that is not DECIDED.
     await expect(dispute({ status: `'RESOLVED'`, outcomeBy: `'SHOP'` })).rejects.toThrow(/Dispute_decision_whole/);

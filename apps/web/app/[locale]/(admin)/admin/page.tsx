@@ -5,7 +5,7 @@ import { AllShops } from "@/components/admin/shops/all-shops";
 import { eyebrowClass } from "@/components/home/section-head";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
-import { getOwnerDisputes } from "@/lib/admin-disputes";
+import { getOwnerDisputeCount } from "@/lib/admin-disputes";
 import { visitorApi } from "@/lib/api";
 import type { Format } from "@/lib/format";
 import { getFormat } from "@/lib/format-server";
@@ -36,8 +36,7 @@ export default async function AdminPage() {
   // Every copy with open reports, past the 200 rows the list carries.
   const reportCount = reported.kind === "ready" ? reported.list.total : 0;
   // Story 09-05: « N litiges à trancher », linked to « Litiges ».
-  const disputes = await getOwnerDisputes(client);
-  const disputeCount = disputes.kind === "ready" ? disputes.list.total : 0;
+  const disputeCount = (await getOwnerDisputeCount(client)) ?? 0;
   const { shops } = pending;
   const t = await getTranslations("adminDesk");
   const format = await getFormat();

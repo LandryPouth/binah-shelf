@@ -202,6 +202,61 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(calls).toEqual([]);
   });
 
+  it("review 09-05 round 2: « Rembourser ces livres » with every line of the order ticked is the whole order: the confirmation says « Rembourser toute la commande »", async () => {
+    setViewport(1440);
+    getReply = { status: 200, body: { ...ESCALATED, reason: "CODE_CONTESTED", itemIds: [LINE_A, LINE_B] } };
+    const user = userEvent.setup();
+    await page();
+    await user.click(screen.getByRole("radio", { name: "Rembourser ces livres" }));
+    await user.click(screen.getByRole("radio", { name: "Du lecteur" }));
+    await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    const alert = await screen.findByRole("alertdialog");
+    expect(alert.textContent).toContain("Rembourser toute la commande (2 livres) · En faveur du lecteur.");
+    expect(alert.textContent).not.toContain("Rembourser ces livres");
+    // One book unticked: back to « ces livres ».
+    await user.click(within(alert).getByRole("button", { name: "Revenir" }));
+    await user.click(screen.getByRole("checkbox", { name: "Mission terminée" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain("Rembourser ces livres (1 livre) · En faveur du lecteur.");
+    expect(calls).toEqual([]);
+  });
+
+  it("review 09-05 round 2, requirement 3: the listing's photo beside the reader's, a handover confirmed by Binah Shelf, « Compte supprimé »; an order still ready links to « Commandes »", async () => {
+    setViewport(1440);
+    const LISTING = "https://res.cloudinary.com/binah/image/upload/v1/listings/ville-cruelle.jpg";
+    const READER_PHOTO = "https://res.cloudinary.com/binah/image/upload/v1/disputes/colis.jpg";
+    getReply = {
+      status: 200,
+      body: {
+        ...ESCALATED,
+        readerName: null,
+        order: { ...ESCALATED.order, handedOverByAdmin: true },
+        items: [{ ...item(LINE_A, "Ville cruelle"), photoUrl: LISTING }, item(LINE_B, "Mission terminée")],
+        entries: [{ ...ESCALATED.entries[0]!, photos: [READER_PHOTO] }, ESCALATED.entries[1]!],
+        history: { reader: { opened: 0, refunded: 0, decidedAgainst: 0 }, shop: { received: 4, refunded: 1, decidedAgainst: 1 } },
+      },
+    };
+    await page();
+    const article = screen.getByRole("article", { name: "Commande BNH-1612-0042" });
+    expect(within(within(article).getByRole("list", { name: "Photo de l’annonce" })).getByRole("img", { name: "Ville cruelle" })).toHaveAttribute("src", LISTING);
+    expect(within(within(article).getByRole("list", { name: "Photos du lecteur" })).getByRole("img", { name: "Photos du lecteur 1" })).toHaveAttribute("src", READER_PHOTO);
+    expect(article.textContent).toContain("confirmée par Binah Shelf");
+    expect(article.textContent).toContain("Compte supprimé · Page 237");
+    expect(article.textContent).toContain("aucun litige ouvert · aucun remboursé · aucun tranché contre lui");
+    expect(within(article).queryByRole("link", { name: "Ouvrir dans Commandes" })).toBeNull();
+  });
+
+  it("review 09-05 round 2, requirement 3: an order still waiting for its handover offers « Ouvrir dans Commandes »", async () => {
+    setViewport(1440);
+    getReply = { status: 200, body: { ...ESCALATED, reason: "NOT_HANDED_OVER", order: { ...ESCALATED.order, status: "READY_FOR_HANDOVER", handedOverAt: null } } };
+    await page();
+    const article = screen.getByRole("article", { name: "Commande BNH-1612-0042" });
+    expect(article.textContent).toContain("La commande attend encore sa remise");
+    expect(within(article).getByRole("link", { name: "Ouvrir dans Commandes" })).toHaveAttribute("href", "/admin/orders/BNH-1612-0042");
+    expect(article.textContent).not.toContain("confirmée par Binah Shelf");
+  });
+
   it("decided meanwhile: an info toast, the page read again", async () => {
     setViewport(1440);
     postReply = () => Response.json({ error: { code: "DISPUTE_ALREADY_DECIDED" } }, { status: 409 });

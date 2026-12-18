@@ -10933,6 +10933,47 @@
         ]
       }
     },
+    "/v1/admin/disputes/count": {
+      "get": {
+        "operationId": "AdminDisputesController_count",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The escalated disputes, counted: the desk's « N litiges à trancher »",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerDisputeCountDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/disputes/{id}": {
       "get": {
         "operationId": "AdminDisputesController_read",
@@ -21627,6 +21668,11 @@
           "openable": {
             "type": "boolean",
             "description": "A shop whose application waits in the guichet's queue: its name opens the detail"
+          },
+          "disputeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »"
           }
         },
         "required": [
@@ -22095,6 +22141,18 @@
         },
         "required": [
           "items",
+          "total"
+        ]
+      },
+      "OwnerDisputeCountDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Every escalated dispute"
+          }
+        },
+        "required": [
           "total"
         ]
       },
