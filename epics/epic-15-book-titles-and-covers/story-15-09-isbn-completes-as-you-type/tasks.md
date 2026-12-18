@@ -1,6 +1,6 @@
 # Tasks — Story 15-09
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -55,3 +55,11 @@
   - The browser check left one studio draft of the demo seller in the dev base (typo ISBN, nothing published).
   - The suggestion list overlays the fields under the ISBN; a tap there takes a suggestion, as the title list does.
   - Environment: Docker Desktop was down after a reboot (Postgres 5433 unreachable); started by hand before the e2e.
+
+### Closure (18/12)
+
+- Review round 1: PASS (0 P0/P1/P2, 6 P3), all P3 fixed or decided in `plan.md` (c24baefc).
+- Verify 1 failed on a real gap: `test/migrations/no-reference-moderation.e2e-spec.ts` lists BookEdition's indexes exactly and lacked `BookEdition_isbn_prefix_idx`; added (878e4e0e).
+- Verify 2 to 4 failed on tests unrelated to this story (identity `session-store` contract, `search` « newest » page vs cursor, `title-aliases` P1-2, `stock-alerts` 403/404): they ran under `heavy` alone on the shared database `binah_test` at the same time as other suites. Each failing file passed alone.
+- Verify 5, run alone: green (typecheck, test, lint, lint:deps). Evidence `.coding-flow/runs/2026-12-18T12-02-18-091Z-verify.json`.
+- No `## Human to-do`: the prefix index migration is applied by the land like any other.

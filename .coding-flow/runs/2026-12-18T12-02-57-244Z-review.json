@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-18T12:02:57.244Z",
+  "story": "epics/epic-15-book-titles-and-covers/story-15-09-isbn-completes-as-you-type",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-18T12:02:55.141Z",
+    "git": {
+      "commit": "878e4e0e98f912a06ac1c0d021d60698783897a7",
+      "shortCommit": "878e4e0",
+      "branch": "story-15-09-isbn-completes-as-you-type",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "171fa2c8c3dbe8bc150f35cd45bd0747bac325c5"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
