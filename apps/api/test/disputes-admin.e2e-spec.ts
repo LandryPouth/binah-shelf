@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { CRON_LOCK } from '../src/common/cron-lock.js';
 import { DisputeSweeps, OwnerDisputes } from '../src/disputes/public/index.js';
-import { DisputesService } from '../src/disputes/disputes.service.js';
+import { AccountDeletionHooks } from '../src/identity/public/index.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
@@ -293,8 +293,8 @@ describe('disputes for the owner (story 09-05)', () => {
 
   it('review 09-05 round 2: a reader whose account is gone is not told; the shop still is; the decision is recorded', async () => {
     const { shopOwner, aicha, admin, o, id } = await escalatedFor('gone');
-    // The reader's account deleted (its dispute detached, as forgetAccount does).
-    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
+    // The reader's account deleted: the hooks the account deletion runs (disputes' forgetAccount detaches the dispute).
+    await prisma.$transaction((tx) => app.get(AccountDeletionHooks).run(tx, aicha.id));
     await owner(admin.cookie).decide(id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(200);
     expect(await disputeOf(o.id)).toMatchObject({ status: 'DECIDED', outcome: 'NO_REFUND', decidedAgainst: 'NONE', decidedById: admin.id });
     expect(await journal(o.id, 'DISPUTE_DECIDED')).toHaveLength(1);
@@ -312,7 +312,7 @@ describe('disputes for the owner (story 09-05)', () => {
     expect(before.readerName).not.toBeNull();
     expect(before.history.reader.opened).toBe(1);
 
-    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
+    await prisma.$transaction((tx) => app.get(AccountDeletionHooks).run(tx, aicha.id));
     const after = (await owner(admin.cookie).read(id).expect(200)).body;
     expect(after.readerName).toBeNull();
     expect(after.history.reader).toEqual({ opened: 0, refunded: 0, decidedAgainst: 0 });
