@@ -4316,7 +4316,7 @@
         "byAdmin": "confirmed by Binah Shelf",
         "none": "—"
       },
-      "stillReady": "The order still waits for its handover: you can confirm it from « Orders ».",
+      "stillReady": "The order still waits for its handover: you can confirm it from “Orders”.",
       "openOrder": "Open in Orders",
       "books": {
         "title": "Listed, then received",
@@ -4373,7 +4373,7 @@
         "READER": "The shop",
         "NONE": "No further action"
       },
-      "sideHelp": "Counted in the losing side’s history; « No further action » counts against no one.",
+      "sideHelp": "Counted in the losing side’s history; “No further action” counts against no one.",
       "reason": "Reason",
       "reasonHint": "{min} to {max} characters. The reader and the shop see it, and the journal keeps it.",
       "reasonShort": "Write at least {min} characters.",
