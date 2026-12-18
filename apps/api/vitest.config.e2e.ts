@@ -41,6 +41,7 @@ export default defineConfig({
       ISBN_LOOKUP_ACCOUNT_LIMIT: '1000',
       FACTS_REPORT_ACCOUNT_LIMIT: '1000',
       REPORT_ACCOUNT_LIMIT: '1000',
+      DISPUTE_ACCOUNT_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
@@ -70,6 +71,8 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_ORDER_ACCEPTED: '',
       WHATSAPP_TEMPLATE_ORDER_READY: '',
       WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: '',
+      WHATSAPP_TEMPLATE_DISPUTE_OPENED: '',
+      WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

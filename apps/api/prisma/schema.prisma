@@ -1387,6 +1387,10 @@ enum NotificationKind {
   ORDER_READY
   /// The reader's order was handed over (story 09-02).
   ORDER_HANDED_OVER
+  /// A reader opened a dispute on an order of the shop (story 09-04), to the shop's owner; only a link.
+  DISPUTE_OPENED
+  /// The shop answered the reader's dispute (story 09-04); only a link, never the text or a photo.
+  DISPUTE_ANSWERED
 }
 
 enum NotificationChannel {

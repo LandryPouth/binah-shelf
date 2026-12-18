@@ -3026,7 +3026,16 @@
     "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
     "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app.",
     "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
-    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date."
+    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date.",
+    "DISPUTE_ALREADY_ESCALATED": "Binah Shelf is already looking at this dispute.",
+    "DISPUTE_ALREADY_OPEN": "A dispute is already open on this order.",
+    "DISPUTE_CLOSED": "This dispute is closed.",
+    "DISPUTE_ITEMS_INVALID": "Choose the books concerned among the order’s.",
+    "DISPUTE_NOT_FOUND": "No dispute is open on this order.",
+    "DISPUTE_PHOTO_REQUIRED": "Add at least one photo: it helps the shop understand.",
+    "DISPUTE_REFUND_INVALID": "Choose the whole order, or books of the dispute.",
+    "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
+    "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3705,6 +3714,10 @@
       "ORDER_HANDED_OVER": "Parcel handed over",
       "HANDOVER_CODE_RENEWED": "New handover code asked",
       "ORDER_HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf",
+      "DISPUTE_OPENED": "Dispute opened",
+      "DISPUTE_REFUND_AGREED": "Refund agreed by the shop",
+      "DISPUTE_RESOLVED": "Dispute settled",
+      "DISPUTE_ESCALATED": "Dispute passed to Binah Shelf",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",

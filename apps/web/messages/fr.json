@@ -2938,7 +2938,16 @@
     "SECOND_FACTOR_NOT_ENROLLED": "Aucune application d’authentification n’est encore enregistrée.",
     "SECOND_FACTOR_REQUIRED": "Saisissez le code de votre application d’authentification.",
     "OWN_LISTING": "C’est un exemplaire de votre boutique : vous ne pouvez pas le signaler.",
-    "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour."
+    "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour.",
+    "DISPUTE_ALREADY_ESCALATED": "Binah Shelf examine déjà ce litige.",
+    "DISPUTE_ALREADY_OPEN": "Un litige est déjà ouvert sur cette commande.",
+    "DISPUTE_CLOSED": "Ce litige est clos.",
+    "DISPUTE_ITEMS_INVALID": "Choisissez les livres concernés parmi ceux de la commande.",
+    "DISPUTE_NOT_FOUND": "Aucun litige n’est ouvert sur cette commande.",
+    "DISPUTE_PHOTO_REQUIRED": "Ajoutez au moins une photo : elle aide la boutique à comprendre.",
+    "DISPUTE_REFUND_INVALID": "Choisissez toute la commande, ou des livres du litige.",
+    "DISPUTE_TOO_EARLY": "Vous pourrez demander l’aide de Binah Shelf 24 h après l’ouverture du litige.",
+    "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3705,6 +3714,10 @@
       "ORDER_HANDED_OVER": "Colis remis",
       "HANDOVER_CODE_RENEWED": "Nouveau code de remise demandé",
       "ORDER_HANDED_OVER_BY_ADMIN": "Remise confirmée par Binah Shelf",
+      "DISPUTE_OPENED": "Litige ouvert",
+      "DISPUTE_REFUND_AGREED": "Remboursement accepté par la boutique",
+      "DISPUTE_RESOLVED": "Litige résolu",
+      "DISPUTE_ESCALATED": "Litige transmis à Binah Shelf",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",

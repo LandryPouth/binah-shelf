@@ -16,6 +16,8 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   ORDER_ACCEPTED: 'order_accepted',
   ORDER_READY: 'order_ready',
   ORDER_HANDED_OVER: 'order_handed_over',
+  DISPUTE_OPENED: 'dispute_opened',
+  DISPUTE_ANSWERED: 'dispute_answered',
 };
 
 /**
@@ -32,6 +34,9 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   ORDER_ACCEPTED: 'ORDER_TRACKING',
   ORDER_READY: 'ORDER_TRACKING',
   ORDER_HANDED_OVER: 'ORDER_TRACKING',
+  // Story 09-04: a dispute is news about an order, for the shop as for the reader.
+  DISPUTE_OPENED: 'ORDER_TRACKING',
+  DISPUTE_ANSWERED: 'ORDER_TRACKING',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */

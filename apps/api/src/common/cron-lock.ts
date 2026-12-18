@@ -28,6 +28,8 @@ export const CRON_LOCK = {
   PRODUCT_VIEW_PURGE: 12,
   // Story 15-08's covers.
   COVER_FETCH: 13,
+  // Story 09-04's escalation of disputes left unanswered or unsettled.
+  DISPUTE_ESCALATION_SWEEP: 14,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];
