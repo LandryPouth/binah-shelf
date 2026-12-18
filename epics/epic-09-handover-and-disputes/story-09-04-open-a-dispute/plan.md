@@ -63,3 +63,17 @@ heavy pnpm typecheck && pnpm lint && pnpm lint:deps
 ## Rollback
 
 Revert; the module and its tables are new. Run `prisma/rollbacks/20261218100100_dispute_notifications.down.sql` before the reverted code starts, then `20261218100000_disputes.down.sql` (drops the tables and types; lossy: the disputes go). Both tested by `test/migrations/disputes.e2e-spec.ts`.
+
+## Review findings
+
+### Round 1 — PASS (security / bypass) — 0 P1
+
+- [ ] P2 apps/api/src/disputes/disputes.service.ts:429,174-176 + dispute-outcome.ts:14 — a new dispute opens on an order whose earlier dispute is settled: two `REFUND_ALL` for one order, reopen after 09-05 `DECIDED`, open→resolve→open loop spamming `DISPUTE_OPENED` — fix: refuse a new dispute once the order has a RESOLVED-with-refund or DECIDED dispute (or exclude lines already refunded), test it, adjust the web test « another one opens… »; record for 08-07 that refunds are capped at the order total.
+- [ ] P2 apps/api/src/disputes/disputes.service.ts:367,271 — one WhatsApp `DISPUTE_ANSWERED` per shop write, up to 20/h — fix: throttle with `notifications.lastAskedAt` (11-06 pattern, e.g. one per dispute per hour); pin the exact count in disputes.e2e-spec.ts:229-231 (not `> 0`).
+- [ ] P3 tasks.md:22 — Human to-do names a non-existent file — fix: `apps/api/src/common/phone-messages/meta-constants.ts`; say that with only the 7 old templates set the API refuses to start (nine or none).
+- [ ] P3 identity/public/active-account.ts:17 (used by `open()`) — 4th-dispute-in-90-days guard bypassed by parallel openings (`FOR SHARE`) — fix: lock the account `FOR UPDATE` in `open()` or an advisory lock per reader.
+- [ ] P3 disputes.service.ts:232 — `resolve('SHOP')` counts as an answer and stops the 48 h silence clock — fix: a proposal is not an answer, or record the decision.
+- [ ] P3 orders/seller-orders.service.ts:57 — `orders` reads the `Dispute` table directly — fix: a read through `disputes/public`, or record the exception.
+- [ ] P3 test — suspended shop path untested — fix: e2e: suspended shop reads the dispute, 403 on every write; 409 after settlement.
+- [ ] P3 dispute photos — public unsigned Cloudinary URLs (a parcel label may show an address) — fix: authenticated/signed delivery, or a `## Human to-do (before: deploy)` line + Decision if out of scope.
+- [ ] P3 web 390 px — the floating bottom bar can cover « Envoyer » while scrolling (implementer's browser check) — fix: bottom padding / safe area so the send button stays reachable.
