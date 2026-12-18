@@ -55,7 +55,7 @@ export function typoCandidates(typed: string): string[] {
     const isbn = isbn13Of(candidate);
     if (isbn) found.add(isbn);
   };
-  const chars = [...typed];
+  const chars = typed.split('');
   const isbn10 = typed.length === 10;
   chars.forEach((current, i) => {
     // An ISBN-10's last character may be X; never elsewhere.

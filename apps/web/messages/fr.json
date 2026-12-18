@@ -2845,6 +2845,7 @@
     "INVALID_SHOP_TEXT": "Le texte de la boutique ne peut pas contenir de caractère invisible ou de contrôle : retapez-le.",
     "ISBN_INVALID": "Cet ISBN n’est pas valide : vérifiez ses chiffres (ISBN-10 ou ISBN-13).",
     "ISBN_OTHER_BOOK": "Cet ISBN est celui d’un autre livre.",
+    "ISBN_PREFIX_INVALID": "Tapez au moins 4 chiffres de l’ISBN.",
     "LAST_COPY_TAKEN": "Ce livre vient d’être réservé.",
     "LISTING_NOT_DELETABLE": "Ce livre a déjà été en ligne : retirez-le de la vente plutôt que de le supprimer.",
     "LISTING_NOT_FOUND": "Cet exemplaire est introuvable.",

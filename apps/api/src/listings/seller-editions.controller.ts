@@ -10,7 +10,14 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { IsbnFactsLookupDto, IsbnFactsService, OPEN_LIBRARY_ACCOUNT_SHARES, SellerEditionsDto } from '../catalog/public/index.js';
+import {
+  IsbnFactsLookupDto,
+  IsbnFactsService,
+  IsbnSuggestionsDto,
+  IsbnSuggestionsService,
+  OPEN_LIBRARY_ACCOUNT_SHARES,
+  SellerEditionsDto,
+} from '../catalog/public/index.js';
 import { type CoverAnswer, EditionCovers, isbnInvalid } from './covers/edition-covers.service.js';
 import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { PerUserLimit } from '../common/throttler/user-throttler.guard.js';
@@ -39,7 +46,40 @@ export class SellerEditionsController {
     private readonly mine: MyListingsService,
     private readonly covers: EditionCovers,
     private readonly facts: IsbnFactsService,
+    private readonly isbnSuggestions: IsbnSuggestionsService,
   ) {}
+
+  @Get('isbn-prefix')
+  @PerUserLimit('perUserIsbnPrefix')
+  @ApiQuery({ name: 'digits', required: true, description: 'The ISBN typed so far, 4 to 13 characters once spaces and hyphens are dropped; digits only, an X only as the 10th' })
+  @ApiOkResponse({
+    type: IsbnSuggestionsDto,
+    description:
+      '« L\'ISBN se complète en tapant » (story 15-09): at most 3 catalogue editions whose ISBN starts with the digits (an old ISBN-10 also as 978 + digits; a complete one exactly); nothing when more than 50 match and none is the shop\'s own. A complete ISBN with a wrong check digit: the ISBNs one typo away, `typoOf` set. The catalogue only: never the facts kept from Open Library, never Open Library',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'ISBN_PREFIX_INVALID: fewer than 4 or more than 13 characters, or not an ISBN\'s' })
+  @ApiForbiddenResponse({ type: ApiErrorDto, description: NOT_APPROVED })
+  @ApiServiceUnavailableResponse({ type: ApiErrorDto, description: 'SEARCH_TOO_SLOW' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: more than 120 a minute for this account' })
+  async isbnPrefix(@CurrentUser() user: SessionUser, @Query('digits') digits: unknown): Promise<IsbnSuggestionsDto> {
+    const shop = await this.listings.shop(user);
+    const { suggestions, typoOf } = await this.isbnSuggestions.suggest(digits, shop.id);
+    const covers = await this.covers.foundUrls(suggestions.map((s) => s.isbn));
+    // Field by field: nothing the catalogue read beyond the DTO's keys ever leaves.
+    return {
+      suggestions: suggestions.map((s) => ({
+        editionId: s.editionId,
+        isbn: s.isbn,
+        title: s.title,
+        author: s.author,
+        publisher: s.publisher,
+        publishedYear: s.publishedYear,
+        coverUrl: covers.get(s.isbn) ?? null,
+        ownShop: s.ownShop,
+      })),
+      typoOf,
+    };
+  }
 
   @Get('by-isbn')
   @PerUserLimit('perUserIsbnLookup')

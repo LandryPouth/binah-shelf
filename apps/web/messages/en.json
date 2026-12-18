@@ -2933,6 +2933,7 @@
     "INVALID_SHOP_TEXT": "The shop’s text cannot hold an invisible or control character: type it again.",
     "ISBN_INVALID": "This ISBN is not valid: check its digits (ISBN-10 or ISBN-13).",
     "ISBN_OTHER_BOOK": "This ISBN belongs to another book.",
+    "ISBN_PREFIX_INVALID": "Type at least 4 digits of the ISBN.",
     "LAST_COPY_TAKEN": "This book was just reserved.",
     "LISTING_NOT_DELETABLE": "This book has been online already: take it off sale rather than delete it.",
     "LISTING_NOT_FOUND": "This copy cannot be found.",

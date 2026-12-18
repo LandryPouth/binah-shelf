@@ -91,6 +91,11 @@ export class EditionCovers implements OnModuleInit {
     return held?.status === 'FAILED' ? { status: 'UNKNOWN' } : { status: 'PENDING' };
   }
 
+  /** The kept covers of `isbns` (story 15-09's suggestions), by ISBN: one read, never a lookup. */
+  foundUrls(isbns: readonly string[]): Promise<Map<string, string>> {
+    return foundCoverUrls(this.prisma, isbns);
+  }
+
   /**
    * The held cover's image (`GET /v1/seller/editions/cover/preview`): its bytes and type, for the
    * studio only, with its MIME type (`image/jpeg`…). An ISBN with no held image (or one taken down): 404.
@@ -175,6 +180,13 @@ export async function removedCovers(db: Prisma.TransactionClient, urls: Readonly
   const kept = await db.editionCover.findMany({ where: { isbn: { in: isbns }, status: 'FOUND' }, select: { url: true } });
   const live = new Set(kept.map((row) => row.url));
   return new Set(covers.filter((url) => !live.has(url)));
+}
+
+/** The cover kept at Cloudinary (FOUND) of each of `isbns` that has one (story 15-09's suggestions): one read. */
+export async function foundCoverUrls(db: Pick<Prisma.TransactionClient, 'editionCover'>, isbns: readonly string[]): Promise<Map<string, string>> {
+  if (isbns.length === 0) return new Map();
+  const kept = await db.editionCover.findMany({ where: { isbn: { in: [...isbns] }, status: 'FOUND', url: { not: null } }, select: { isbn: true, url: true } });
+  return new Map(kept.map((row) => [row.isbn, row.url!]));
 }
 
 /** The 13 digits of `typed` when it is an ISBN-13 with a valid check digit (separators allowed); an ISBN-10 is not one. */

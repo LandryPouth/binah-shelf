@@ -74,7 +74,7 @@ describe('typoCandidates (story 15-09: one digit changed, or two neighbours swap
     expect(candidates).not.toContain(typed);
     for (const c of candidates) {
       expect(isbn13Of(c)).toBe(c);
-      const diffs = [...c].map((d, i) => (d === typed[i] ? -1 : i)).filter((i) => i >= 0);
+      const diffs = c.split('').map((d, i) => (d === typed[i] ? -1 : i)).filter((i) => i >= 0);
       const swap = diffs.length === 2 && diffs[1] === diffs[0]! + 1 && c[diffs[0]!] === typed[diffs[1]!] && c[diffs[1]!] === typed[diffs[0]!];
       expect(diffs.length === 1 || swap).toBe(true);
     }

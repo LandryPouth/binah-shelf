@@ -10,6 +10,7 @@ import { RecentSales } from './recent-sales.js';
 import { SearchController } from './search.controller.js';
 import { SearchService } from './search.service.js';
 import { SellerEditionsService } from './seller-editions.service.js';
+import { IsbnSuggestionsService } from './isbn-suggestions.service.js';
 import { SitemapBooksController } from './sitemap-books.controller.js';
 import { SitemapBooksService } from './sitemap-books.service.js';
 import { ShopStockModule } from './shop-stock.service.js';
@@ -37,6 +38,7 @@ import { IsbnFactsModule } from './isbn-facts/isbn-facts.module.js';
     HomeService,
     CatalogCopiesService,
     SellerEditionsService,
+    IsbnSuggestionsService,
     SitemapBooksService,
     // The titles found in the open sources (story 15-05): the job and its sources.
     { provide: TITLE_LINK_SOURCES, useFactory: () => createTitleLinkSources() },
@@ -46,6 +48,6 @@ import { IsbnFactsModule } from './isbn-facts/isbn-facts.module.js';
   ],
   // SellerEditionsService: the sellers' edition search (story 04-02), through catalog/public; IsbnFactsService (story 15-07).
   // RecentSales: `orders` registers the copies it sold, for « Les plus demandés » (story 16-03).
-  exports: [CatalogCopiesService, SellerEditionsService, RecentSales, IsbnFactsModule],
+  exports: [CatalogCopiesService, SellerEditionsService, IsbnSuggestionsService, RecentSales, IsbnFactsModule],
 })
 export class CatalogModule {}
