@@ -40,4 +40,12 @@ describe('devScriptRefusal (review 07-06 P3): a development script never writes 
   it('no DATABASE_URL: nothing to reach, not refused here', () => {
     expect(devScriptRefusal('stock:hold', {})).toBeNull();
   });
+
+  it('reads PRODUCTION_DB_HOST in any spelling, and refuses a malformed one even on a local database (review round 2)', () => {
+    const host = 'ep-prod-123.eu-central-1.aws.neon.tech';
+    const pooled = `postgresql://u:p@${host.replace('ep-prod-123', 'ep-prod-123-pooler')}/binah`;
+    for (const written of [`${host}:5432`, `postgresql://u:p@${host}/binah`, `https://${host}`])
+      expect(devScriptRefusal('stock:hold', { DATABASE_URL: pooled, [REMOTE_DB_OPT_IN]: '1', PRODUCTION_DB_HOST: written }), written).toMatch(/production database/);
+    expect(devScriptRefusal('stock:hold', { DATABASE_URL: 'postgresql://u:p@localhost:5433/binah', PRODUCTION_DB_HOST: 'ep prod' })).toMatch(/PRODUCTION_DB_HOST is not a hostname/);
+  });
 });

@@ -110,6 +110,17 @@ describe('the preview start-up check (SENTRY_ENVIRONMENT=preview)', () => {
     }
   });
 
+  it('refuses production pasted as host:port, a whole URL or https, and a malformed PRODUCTION_DB_HOST (review round 2)', () => {
+    const host = 'ep-prod-123.eu-central-1.aws.neon.tech';
+    for (const written of [`${host}:5432`, `postgresql://u:p@${host}/binah`, `https://${host}`])
+      expect(previewProblems({ ...preview, PRODUCTION_DB_HOST: written, DATABASE_URL: `postgresql://u:p@${host.replace('ep-prod-123', 'ep-prod-123-pooler')}/binah` }), written).toContain(
+        'DATABASE_URL is the production database (PRODUCTION_DB_HOST): the preview never runs on it',
+      );
+    expect(previewProblems({ ...preview, PRODUCTION_DB_HOST: 'ep prod' })).toEqual([
+      'PRODUCTION_DB_HOST is not a hostname (write it as ep-xxx.region.aws.neon.tech, or paste the whole connection string)',
+    ]);
+  });
+
   it('names a missing site address, production host or database, and a dev-routes flag', () => {
     const { FRONTEND_URL: _f, PRODUCTION_DB_HOST: _p, DATABASE_URL: _d, ...bare } = preview;
     expect(previewProblems({ ...bare, BINAH_DEV_ROUTES: '1' })).toEqual([

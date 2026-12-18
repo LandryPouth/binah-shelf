@@ -1,4 +1,4 @@
-import { sameDatabaseEndpoint } from './config/database-host.js';
+import { MALFORMED_PRODUCTION_DB_HOST, productionDatabaseHost, sameDatabaseEndpoint } from './config/database-host.js';
 
 /** Hosts a development script may write to without being told: this machine, or the dev compose service. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'postgres', 'db', 'binah-postgres', 'host.docker.internal']);
@@ -17,6 +17,8 @@ export const REMOTE_DB_OPT_IN = 'BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB';
  */
 export function devScriptRefusal(script: string, env: NodeJS.ProcessEnv): string | null {
   if (env.NODE_ENV === 'production') return `Refused: NODE_ENV is production. ${script} is a development script; nothing was changed.`;
+  const production = productionDatabaseHost(env.PRODUCTION_DB_HOST);
+  if (production === null) return `Refused: ${MALFORMED_PRODUCTION_DB_HOST}. ${script} is a development script; nothing was changed.`;
   const url = env.DATABASE_URL;
   if (!url) return null;
   let host: string;
@@ -27,7 +29,6 @@ export function devScriptRefusal(script: string, env: NodeJS.ProcessEnv): string
   }
   if (LOCAL_HOSTS.has(host)) return null;
   if (env[REMOTE_DB_OPT_IN] === '1') {
-    const production = env.PRODUCTION_DB_HOST?.trim();
     if (!production) return `Refused: DATABASE_URL points to ${host} and PRODUCTION_DB_HOST is unset, so production cannot be told apart. ${script} is a development script; nothing was changed.`;
     if (sameDatabaseEndpoint(host, production)) return `Refused: DATABASE_URL points to the production database (PRODUCTION_DB_HOST). ${script} is a development script; nothing was changed.`;
     return null;

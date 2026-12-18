@@ -68,6 +68,14 @@ export const WEB_ENV: readonly WebEnvVariable[] = [
     malformed: (value) => (value.length >= 32 ? null : "must be at least 32 characters long"),
   },
   {
+    name: "PRODUCTION_API_URL",
+    setBy: "operator",
+    secret: false,
+    atBuild: true,
+    description: "The production API's address, set on Vercel Preview: a preview build whose API_URL reaches it is refused.",
+    checkedBy: "lib/env.ts",
+  },
+  {
     name: "NEXT_PUBLIC_SITE_URL",
     setBy: "operator",
     requiredOn: "vercel-production",
@@ -107,7 +115,18 @@ export function vercelBuildProblems(env: Record<string, string | undefined>, lis
     const reason = variable.malformed?.(value);
     if (reason) problems.push(`${variable.name} ${reason}`);
   }
+  if (env.VERCEL_ENV === "preview" && sameOrigin(env.API_URL, env.PRODUCTION_API_URL))
+    problems.push("API_URL is the production API (PRODUCTION_API_URL): a preview never points at production");
   return problems;
+}
+
+/** Whether two addresses share an origin; false when either is unset or unreadable. */
+function sameOrigin(a: string | undefined, b: string | undefined): boolean {
+  try {
+    return Boolean(a?.trim() && b?.trim()) && new URL(a!.trim()).origin === new URL(b!.trim()).origin;
+  } catch {
+    return false;
+  }
 }
 
 /** Throws, naming every problem, when a Vercel build lacks a variable. Called by `next.config.ts`. */

@@ -88,6 +88,14 @@ describe('development seed guard', () => {
     ).toBeNull();
   });
 
+  it('reads PRODUCTION_DB_HOST pasted as host:port, a whole URL or https, and refuses a malformed one (review round 2)', () => {
+    const host = 'ep-prod-123.eu-central-1.aws.neon.tech';
+    const pooled = `postgresql://u:p@${host.replace('ep-prod-123', 'ep-prod-123-pooler')}/binah`;
+    for (const written of [`${host}:5432`, `postgresql://u:p@${host}/binah`, `https://${host}`])
+      expect(seedRefusal(pooled, { PRODUCTION_DB_HOST: written, SEED_ALLOW: '1' }), written).toMatch(/never seeded/);
+    expect(seedRefusal('postgresql://u:p@localhost:5433/binah', { PRODUCTION_DB_HOST: 'ep prod' })).toMatch(/PRODUCTION_DB_HOST is not a hostname/);
+  });
+
   it('refuses a host given as a parameter, which the driver would connect to instead', () => {
     for (const url of [
       'postgresql://u:p@localhost:5433/binah?host=dpg-abc.render.com',

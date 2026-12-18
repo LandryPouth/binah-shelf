@@ -8,7 +8,7 @@
  * one place where a deploy learns, at once, everything it lacks.
  */
 
-import { connectionHost, sameDatabaseEndpoint } from './database-host.js';
+import { connectionHost, MALFORMED_PRODUCTION_DB_HOST, productionDatabaseHost, sameDatabaseEndpoint } from './database-host.js';
 
 /** Who sets a variable: the operator (`.env`, Render's settings), the platform itself, or a test or tool. */
 export type SetBy = 'operator' | 'platform' | 'tooling';
@@ -105,7 +105,7 @@ export const API_ENV: readonly EnvVariable[] = [
     name: 'DATABASE_URL',
     requiredInProduction: true,
     secret: true,
-    description: 'PostgreSQL connection string.',
+    description: "PostgreSQL connection string. On Neon, the direct one (host without -pooler): the migrations run through it and need a session lock the pooler drops.",
     developmentDefault: 'none: copy apps/api/.env.example (local compose base, port 5433)',
     checkedBy: 'prisma/prisma.service.ts',
     malformed: isUrl(['postgresql:', 'postgres:']),
@@ -220,7 +220,7 @@ export const API_ENV: readonly EnvVariable[] = [
   { name: 'BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets a development script reach a non-local, non-production database.', checkedBy: 'common/dev-script-guard.ts' },
   { name: 'SEED_ALLOW', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets the seed write to a non-local database (the preview).', checkedBy: 'prisma/seed.ts' },
   { name: 'SEED_ALLOW_PRODUCTION', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets the seed run under NODE_ENV=production; never against PRODUCTION_DB_HOST.', checkedBy: 'prisma/seed.ts' },
-  { name: 'PRODUCTION_DB_HOST', setBy: 'tooling', requiredInProduction: false, secret: false, description: "The production database's host (direct or pooled spelling): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it.", checkedBy: 'common/config/database-host.ts' },
+  { name: 'PRODUCTION_DB_HOST', setBy: 'tooling', requiredInProduction: false, secret: false, description: "The production database's host (direct or pooled spelling; a host, host:port or a whole connection string, anything else is refused): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it.", checkedBy: 'common/config/database-host.ts' },
   { name: 'BINAH_DEV_ROUTES', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Set to 1 on a developer machine to open the dev pages\' API routes (/v1/dev/whatsapp). Off unless set; never set on Render.', developmentDefault: 'off (tests open them on their own)', checkedBy: 'notifications/dev-whatsapp.controller.ts' },
 ];
 
@@ -289,10 +289,11 @@ export function previewProblems(env: NodeJS.ProcessEnv): string[] {
     const reason = origins(frontend);
     if (reason) problems.push(`FRONTEND_URL ${reason}`);
   }
-  const production = valueOf(env, 'PRODUCTION_DB_HOST');
+  const production = productionDatabaseHost(valueOf(env, 'PRODUCTION_DB_HOST'));
   const database = valueOf(env, 'DATABASE_URL');
   const host = database ? connectionHost(database) : null;
-  if (!production) problems.push('PRODUCTION_DB_HOST is missing (the preview must know which database it may never migrate)');
+  if (production === undefined) problems.push('PRODUCTION_DB_HOST is missing (the preview must know which database it may never migrate)');
+  else if (production === null) problems.push(MALFORMED_PRODUCTION_DB_HOST);
   if (!database) problems.push('DATABASE_URL is missing');
   else if (!host) problems.push('DATABASE_URL does not name its host in the URL');
   else if (production && sameDatabaseEndpoint(host, production)) problems.push('DATABASE_URL is the production database (PRODUCTION_DB_HOST): the preview never runs on it');

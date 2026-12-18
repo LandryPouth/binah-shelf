@@ -62,7 +62,7 @@ describe('render.yaml (story 13-01)', () => {
   });
 
   it('migrates production with `prisma migrate deploy` before the deploy, never `migrate dev` or `reset`', () => {
-    expect(production?.block).toMatch(/^ {4}preDeployCommand: pnpm --filter @binah\/api exec prisma migrate deploy$/m);
+    expect(production?.block).toMatch(/^ {4}preDeployCommand: node apps\/api\/dist\/common\/config\/startup-check\.js && pnpm --filter @binah\/api exec prisma migrate deploy$/m);
     const commands = read('render.yaml').split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
     expect(commands).not.toMatch(/migrate (dev|reset)|db push|--accept-data-loss/);
   });

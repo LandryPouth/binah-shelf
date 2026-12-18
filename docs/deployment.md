@@ -52,7 +52,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 |---|---|---|---|---|---|---|
 | `NODE_ENV` | API + Web | oui | — | vous | development (apps/api/.env) | development, test or production. Unset counts as production everywhere in the API. |
 | `PORT` | API | — | — | plateforme | 8000 | The port the API listens on (Render sets it). |
-| `DATABASE_URL` | API | oui | oui | vous | none: copy apps/api/.env.example (local compose base, port 5433) | PostgreSQL connection string. |
+| `DATABASE_URL` | API | oui | oui | vous | none: copy apps/api/.env.example (local compose base, port 5433) | PostgreSQL connection string. On Neon, the direct one (host without -pooler): the migrations run through it and need a session lock the pooler drops. |
 | `FRONTEND_URL` | API | oui | — | vous | http://localhost:3000 | Every origin of the web site, comma-separated (CORS, CSRF); the first is the one emailed links point to. |
 | `TRUST_PROXY_HOPS` | API | — | — | vous | 0 (the socket address) | Proxies of the API platform appending X-Forwarded-For (Render: 1), for direct calls. |
 | `LOG_FORMAT` | API | — | — | vous | pretty in development, json elsewhere | pretty or json logs. |
@@ -129,7 +129,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB` | API | — | — | outil/test | — | Lets a development script reach a non-local, non-production database. |
 | `SEED_ALLOW` | API | — | — | outil/test | — | Lets the seed write to a non-local database (the preview). |
 | `SEED_ALLOW_PRODUCTION` | API | — | — | outil/test | — | Lets the seed run under NODE_ENV=production; never against PRODUCTION_DB_HOST. |
-| `PRODUCTION_DB_HOST` | API | — | — | outil/test | — | The production database's host (direct or pooled spelling): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it. |
+| `PRODUCTION_DB_HOST` | API | — | — | outil/test | — | The production database's host (direct or pooled spelling; a host, host:port or a whole connection string, anything else is refused): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it. |
 | `BINAH_DEV_ROUTES` | API | — | — | outil/test | off (tests open them on their own) | Set to 1 on a developer machine to open the dev pages' API routes (/v1/dev/whatsapp). Off unless set; never set on Render. |
 | `NEXT_RUNTIME` | Web | — | — | plateforme | — | nodejs or edge, set by Next per runtime. |
 | `VERCEL` | Web | — | — | plateforme | — | Set to 1 by Vercel: its headers name the visitor. (lu au build) |
@@ -138,6 +138,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` | Web | — | — | plateforme | — | The deployed commit in the browser (Vercel): Sentry's release. (lu au build) |
 | `CI` | Web | — | — | outil/test | — | Set by CI: Sentry's build output and the test workers. (lu au build) |
 | `API_URL` | Web | oui (Vercel) | — | vous | http://localhost:8000 | Where the API listens, read by the server and baked into the /api/v1 rewrite at build. A preview points at the preview API, never production. (lu au build) |
+| `PRODUCTION_API_URL` | Web | — | — | vous | — | The production API's address, set on Vercel Preview: a preview build whose API_URL reaches it is refused. (lu au build) |
 | `NEXT_PUBLIC_SITE_URL` | Web | oui (Vercel prod.) | — | vous | http://localhost:3000 | Public address of the site, without a final « / »: canonical, sitemap, hreflang. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Web | — | — | vous | — | Sentry project of the web (browser, server, edge); unset, nothing is sent. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Web | — | — | vous | NODE_ENV | Sentry's environment name. (lu au build) |
@@ -164,9 +165,13 @@ Dans cet ordre, une seule fois (le propriétaire) :
    `PRODUCTION_DB_HOST` sur toute machine qui lance le seed ou un script de développement contre
    une base distante, et dans la préview Render. Le seed et ces scripts refusent toute base
    distante tant qu'il n'est pas posé.
+   Pour chaque `DATABASE_URL` (production et branche `preview`), copier la chaîne **directe** de
+   Neon (*Connection pooling* décoché, hôte sans `-pooler`), jamais celle par défaut : les
+   migrations passent par cette URL et Prisma Migrate a besoin d'un verrou de session que le
+   pooler de Neon (PgBouncer en mode transaction) ne garde pas (erreur P1002).
 2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et demande chaque variable
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
-   de production ; préview : l'URL de la branche Neon `preview`, `PRODUCTION_DB_HOST`, et rien
+   de production ; préview : l'URL directe de la branche Neon `preview` (sans `-pooler`), `PRODUCTION_DB_HOST`, et rien
    de Meta ni de Resend (ses clés `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`,
    `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les sept
    `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
@@ -175,15 +180,16 @@ Dans cet ordre, une seule fois (le propriétaire) :
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
    `vercel.json`). Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
    `binah-api-preview` en **Preview** ; `EDGE_PROXY_SECRET` pareil ; `NEXT_PUBLIC_SITE_URL` en
-   Production seulement. Une préview ne pointe jamais vers l'API de production.
+   Production seulement ; `PRODUCTION_API_URL` = URL de `binah-api` en **Preview** seulement : le
+   build d'une préview dont `API_URL` y mène s'arrête. Une préview ne pointe jamais vers l'API de production.
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle (le domaine de
    production ; l'URL Vercel de la branche `develop` pour la préview).
 5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
    `WHATSAPP_VERIFY_TOKEN`.
 6. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
-   déploiement automatique). Le *pre-deploy* applique les migrations, puis l'API démarre ; si une
-   variable manque, les journaux du déploiement les nomment toutes. Ensuite Vercel → *Promote to
-   Production*.
+   déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
+   migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
+   toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
 7. **Vérifier** : `https://<API>/v1/health` répond `ok` (API et base) ; le site s'ouvre en HTTPS.
    Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
    machine avec le `DATABASE_URL` de production (jamais un seed).
@@ -207,7 +213,7 @@ Dans cet ordre, une seule fois (le propriétaire) :
 - Seed, depuis une machine qui connaît l'hôte de production :
 
   ```
-  DATABASE_URL=<URL de la branche preview> SEED_ALLOW=1 PRODUCTION_DB_HOST=<hôte de production> pnpm --filter @binah/api db:seed
+  DATABASE_URL=<URL directe de la branche preview> SEED_ALLOW=1 PRODUCTION_DB_HOST=<hôte de production> pnpm --filter @binah/api db:seed
   ```
 
   Le seed refuse l'hôte nommé par `PRODUCTION_DB_HOST` (écrit direct ou `-pooler`) quels que
@@ -221,8 +227,8 @@ Dans cet ordre, une seule fois (le propriétaire) :
    (`apps/api/prisma/rollbacks/<migration>.down.sql`).
 2. PR vers `develop` : la CI la joue sur sa base de test ; à la fusion, la préview l'applique à
    son démarrage.
-3. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* lance
-   `prisma migrate deploy` avant que la nouvelle version reçoive du trafic. Si elle échoue, le
+3. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* contrôle
+   les variables puis lance `prisma migrate deploy` avant que la nouvelle version reçoive du trafic. Si elle échoue, le
    déploiement s'arrête et l'ancienne version continue de servir.
 4. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
 

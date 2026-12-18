@@ -32,3 +32,27 @@ export function connectionHost(connectionString: string): string | null {
   for (const name of url.searchParams.keys()) if (['host', 'hostaddr'].includes(name.toLowerCase())) return null;
   return url.hostname || null;
 }
+
+/**
+ * `PRODUCTION_DB_HOST` read once for every guard (story 13-01, review round 2): `undefined` when
+ * unset, the bare hostname when it is written as a host, `host:port` or a whole URL (the operator
+ * may paste Neon's connection string), and `null` when it is none of these. A guard reads `null`
+ * as a refusal, never as « no production host », so a malformed value can never turn it off.
+ */
+export function productionDatabaseHost(value: string | undefined): string | null | undefined {
+  const raw = value?.trim();
+  if (!raw) return undefined;
+  let host = raw;
+  if (raw.includes('://')) {
+    try {
+      host = new URL(raw).hostname;
+    } catch {
+      return null;
+    }
+  } else host = raw.replace(/:\d+$/, '');
+  return /^[a-z0-9.-]+$/i.test(host) && /[a-z0-9]/i.test(host) ? host.toLowerCase() : null;
+}
+
+/** The refusal every guard gives for a `PRODUCTION_DB_HOST` it cannot read. */
+export const MALFORMED_PRODUCTION_DB_HOST =
+  'PRODUCTION_DB_HOST is not a hostname (write it as ep-xxx.region.aws.neon.tech, or paste the whole connection string)';

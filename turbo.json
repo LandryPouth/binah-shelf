@@ -42,6 +42,7 @@
         "API_URL",
         "EDGE_PROXY_SECRET",
         "NEXT_PUBLIC_*",
+        "PRODUCTION_API_URL",
         "VERCEL",
         "VERCEL_ENV",
         "VERCEL_GIT_COMMIT_SHA",

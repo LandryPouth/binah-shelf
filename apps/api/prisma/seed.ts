@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { connectionHost, sameDatabaseEndpoint } from '../src/common/config/database-host.js';
+import { connectionHost, MALFORMED_PRODUCTION_DB_HOST, productionDatabaseHost, sameDatabaseEndpoint } from '../src/common/config/database-host.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   BookCondition,
@@ -405,7 +405,8 @@ export function seedRefusal(
   }
   const host = connectionHost(connectionString);
   if (!host) return 'DATABASE_URL sets the host through ?host= or ?hostaddr=';
-  const productionHost = env.PRODUCTION_DB_HOST?.trim();
+  const productionHost = productionDatabaseHost(env.PRODUCTION_DB_HOST);
+  if (productionHost === null) return MALFORMED_PRODUCTION_DB_HOST;
   if (productionHost && sameDatabaseEndpoint(host, productionHost))
     return `database host ${host} is the production database (PRODUCTION_DB_HOST): never seeded`;
   if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) return null;

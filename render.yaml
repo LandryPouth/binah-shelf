@@ -16,7 +16,7 @@ services:
     autoDeployTrigger: "off"
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm turbo run build --filter=@binah/api
     # Migrations only roll forward, before the new build takes traffic; never `migrate dev` or `reset`.
-    preDeployCommand: pnpm --filter @binah/api exec prisma migrate deploy
+    preDeployCommand: node apps/api/dist/common/config/startup-check.js && pnpm --filter @binah/api exec prisma migrate deploy
     startCommand: pnpm --filter @binah/api start:prod
     healthCheckPath: /v1/health
     envVars:
