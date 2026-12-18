@@ -111,7 +111,7 @@ pnpm run test
 - [ ] (before: deploy) Add a payment card to Render (the `binah-api` Starter plan; `render blueprints validate` answers `need_payment_info` until then).
 - [ ] (before: next-story) For the preview: a Neon branch `preview`, then the Blueprint's preview variables (`DATABASE_URL` of the branch, `PRODUCTION_DB_HOST`, `FRONTEND_URL` = Vercel's develop URL, `EDGE_PROXY_SECRET`, `CLOUDINARY_CLOUD_NAME`, `OPEN_LIBRARY_CONTACT`) and Vercel's Preview variables (`API_URL` of `binah-api-preview`, `EDGE_PROXY_SECRET`); then give the run access to the preview only (criterion 7).
 - [ ] (before: next-story) Note the production database host (without `-pooler`) and set `PRODUCTION_DB_HOST` on every machine that seeds or runs a dev script against a remote base, and in the preview service on Render (its start refuses to run without it).
-- [ ] (later) When Meta has approved the seven message templates, add all seven `WHATSAPP_TEMPLATE_*` to `binah-api` on Render together (until then WhatsApp messages other than codes are « SKIPPED · NOT_CONFIGURED »).
+- [ ] (later) When Meta has approved the nine message templates (seven, plus the two dispute ones of 09-04), add all nine `WHATSAPP_TEMPLATE_*` to `binah-api` on Render together (until then WhatsApp messages other than codes are « SKIPPED · NOT_CONFIGURED »).
 
 ## Result
 
