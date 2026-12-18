@@ -1,6 +1,6 @@
 # Story 09-05 — Les litiges pour le propriétaire
 
-## Status: planned
+## Status: in-progress
 
 Mode: **STRICT** (an admin decision on another party's order, journaled). Scout: no. Starts once **09-04** and epic 10's **10-01** (admin tab list) and **10-02** (journal) have landed.
 

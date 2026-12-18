@@ -1,0 +1,68 @@
+# Plan — Story 09-05
+
+## Implementation Context
+
+Likely files:
+- API: `apps/api/src/disputes/{dispute-decision,dispute-history}.ts` (+ specs), `owner-disputes.service.ts`, `owner-disputes.dto.ts`, `disputes/public` (`OwnerDisputes`, its DTOs), `disputes.service.ts` (the parties' view gains the decision), `apps/api/src/admin/disputes.controller.ts` (`@Roles('ADMIN')`), `admin.module.ts`; a migration `…_dispute_decisions` (+ rollback) and its migration test; `orders/dispute-facts.ts` (buyer's name, paid date, handover by hand); `admin/journal-kinds.ts` + `packages/shared/src/audit.ts` (`DISPUTE_DECIDED` → `orders`); error codes; the `DISPUTE_DECIDED` notification (kind, preference, Meta template, env var); OpenAPI regenerated; `apps/api/test/disputes-admin.e2e-spec.ts`.
+- Web: `apps/web/app/[locale]/(admin)/admin/disputes/{page,[id]/page}.tsx`, `components/admin/disputes/*`, `lib/admin-disputes.ts`, `lib/admin-nav.ts` + `lib/navigation.ts` (tab « Litiges »), the desk's sentence, the parties' decision block (`components/disputes/*`), fr/en keys, `__tests__/admin-disputes.test.tsx`.
+
+Execution mode: `STRICT` (an admin decision on another party's order, journaled). Scout: no.
+
+Avoid: any money table, refunds, payouts (09-06, epic 08); `orders` internals beyond `orders/public`.
+
+## Decisions
+
+- What 09-04 already covers (on `develop` since PR #152), reused as is: the `disputes` module, the `ESCALATED` status, `escalatedBy` with « Système »; the hourly sweep `DisputeSweeps` under cron lock `DISPUTE_ESCALATION_SWEEP` (`escalationDue`: the shop silent 48 h, or still `OPEN`/`SHOP_ANSWERED` 3 days after the opening — the story's « open for 3 days » rule is there); `CODE_CONTESTED` and the 4th dispute in 90 days escalated at the opening; `DISPUTE_ESCALATED` journal lines; `outcome`/`refundItemIds`/`outcomeBy OWNER` columns; `DECIDED` in `DisputeStatus`; `withTheOwner` (parties cannot settle once escalated). The cron lock coverage already lists the sweep: no new job, so `cron-lock-coverage.spec.ts` needs no change; AC3 and AC6 are proven again from the owner's side in the new e2e.
+- What 09-05 adds: the owner's list, detail and decision (`OwnerDisputes` in `disputes`, exported through `disputes/public`; `admin/disputes.controller.ts` only maps routes), the decision columns, the `DECIDED` thread entry, the `DISPUTE_DECIDED` journal line and notification, the « Litiges » tab, the decision on the parties' pages, the desk sentence.
+- Migration `20261218200000_dispute_decisions`: enum `DisputeDecidedAgainst (SHOP, READER, NONE)`; `Dispute.decidedAt`, `decidedById` (FK `User`, `ON DELETE SET NULL`: the decision outlives the admin's account), `decisionReason`, `decidedAgainst`; CHECK `Dispute_decision_whole`: `DECIDED` ⇔ `decidedAt`, `decisionReason`, `decidedAgainst` all set, and then `outcomeBy = 'OWNER'`, `decidedAt = resolvedAt`; CHECK `Dispute_decision_reason_range` (10–500 code points). Index `(status, escalatedAt)` for the queue. A second migration `20261218200100_dispute_decided_kinds` adds `DECIDED` to `DisputeEntryKind` and `DISPUTE_DECIDED` to `NotificationKind` (`ADD VALUE IF NOT EXISTS`; an enum value added in a transaction is not usable in it — 09-02/09-04's pattern). Rollbacks for both, lossy and said so: the `DECIDED` thread entries and the `DISPUTE_DECIDED` outbox rows go (09-04's Prisma client does not know those enum values); the decided disputes keep `DECIDED` with their `outcome`, which 09-04's code reads as closed; the decision columns and their type go.
+- The reason stays on the `Dispute` row (`decisionReason`), not in the `DECIDED` entry's `text`: 09-04's CHECK `DisputeMessage_text_kind` keeps text for what parties write. The parties' DTO gains `decisionReason` and `decidedAt`; never `decidedAgainst` nor `decidedById`.
+- Rules in a pure function `dispute-decision.ts` (`decisionOf`), TDD: `REFUND_ALL` → every order line; `REFUND_ITEMS` → 09-04's `refundOf` (every line is `REFUND_ALL`; else lines among the dispute's, no duplicate); `NO_REFUND` → no line, `itemIds` must be empty; `decidedAgainst` coherent with the outcome (refund: `SHOP` | `NONE`; no refund: `READER` | `NONE`). Anything else → null → 400 `DISPUTE_DECISION_INVALID`.
+- Assumption (owner absent): a refund may be decided against no one (`NONE`: a parcel lost on the way, nobody at fault), and « Pas de remboursement » is against the reader (« en faveur de la boutique ») or no one (« sans suite »); a refund against the reader, or no refund against the shop, is refused as incoherent. 08-08's trust option and epic 18 read only `SHOP`/`READER`.
+- Assumption (owner absent): the owner decides only `ESCALATED` disputes (409 `DISPUTE_NOT_ESCALATED` otherwise): what the parties are still settling stays theirs, as the epic's assumption q5 says. A dispute stuck between them reaches him within 3 days by the sweep.
+- Assumption (owner absent): an admin never decides a dispute on an order they bought or whose shop they own (409 `OWN_ORDER`, 09-03's rule for the handover by hand).
+- Assumption (owner absent): the reason is 10–500 characters, tidied to one paragraph, no hidden character; it is shown to both parties as written (the owner writes for them); the 14-02 contact guard is not applied to the owner (as 09-03's handover reason).
+- Assumption (owner absent): one notification kind `DISPUTE_DECIDED` to both parties, preference « Suivi de commande » (`ORDER_TRACKING`, as 09-04), parameters `ref`, `link` (the reader's order page, or the shop's parcel page, by recipient): a tenth Meta template `dispute_decided`, so `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` joins the all-or-none group (ten or none) in `env.ts`, `.env.example`, `docs/deployment.md`, the e2e config and 13-01's Human to-do.
+- Assumption (owner absent): the counts are over the 12 months before now, by `openedAt`: reader = disputes they opened, refunded (`outcome` REFUND_*), decided against them (`decidedAgainst READER`); shop = disputes on its orders, refunded, decided against it (`SHOP`). The dispute on screen counts too (it is in the 12 months). Numbers only.
+- Assumption (owner absent): « Litiges » lists the escalated disputes only, oldest escalation first, at most 200 (the guichet's other queues' cap); no archive of decided ones (the journal line links to the order; the detail page by id stays readable after the decision).
+- Assumption (owner absent): no per-account limit on the decision route: `@Roles('ADMIN')` with the second factor, one decision per dispute by the row lock.
+- Web: the tab « Litiges » sits after « Commandes »; the desk sentence counts the queue through `GET /v1/admin/disputes` (`total`). The decision form confirms in an `AlertOverlay` (10-03's reason pattern) before `POST`.
+
+## Security Questions (for the STRICT review)
+
+- Can a reader or a shop reach any admin dispute route (list, detail, decision), or an admin without the second factor?
+- Can the owner decide twice, decide a dispute still between the parties, refund a book outside the dispute, or decide on their own order?
+- Does the parties' view leak `decidedAgainst`, the admin's identity, or the other party's counts?
+- Does any notification carry the reason?
+- Is anything written to a money table, or the order's status changed?
+
+## Test Plan
+
+- Unit: `dispute-decision.spec.ts` (outcomes, coherence, lines), `dispute-history.spec.ts` if any logic beyond SQL; `journal-kinds.spec.ts` (shared copy equal), `preference-kind.spec.ts`, `whatsapp-messages.spec.ts`, `env.spec.ts` (ten templates), env-list test.
+- e2e (`binah-heavy`, private DB): `test/disputes-admin.e2e-spec.ts` — one test per criterion, plus the refusals of requirement 6 and the parties' view of a decision; `test/migrations/dispute-decisions.e2e-spec.ts` (CHECKs, rollbacks, re-apply).
+- Web: `__tests__/admin-disputes.test.tsx` (list rows, the decision form's choices and its disabled states), the parties' decision block in `__tests__/disputes.test.tsx`.
+- Browser: « Litiges » and a dispute at 390/1440, fr/en, via `binah-heavy binah-serve` on a private clone.
+
+## Acceptance Traceability
+
+1.
+2.
+3.
+4.
+5.
+6.
+7.
+
+## Commands
+
+```
+pnpm --dir apps/api exec vitest run src/disputes src/admin src/common/config src/notifications src/common/phone-messages
+binah-heavy … vitest run -c vitest.config.e2e.ts test/disputes-admin.e2e-spec.ts test/migrations/dispute-decisions.e2e-spec.ts
+pnpm --dir apps/web exec vitest run __tests__/admin-disputes.test.tsx __tests__/disputes.test.tsx
+pnpm typecheck (api, web, openapi-client), lint
+```
+
+## Rollback
+
+Revert the merge, then run `prisma/rollbacks/20261218200100_dispute_decided_kinds.down.sql` before the reverted code starts and `20261218200000_dispute_decisions.down.sql` once it is up (runbooks in the files). Decided disputes keep their `DECIDED` status and outcome.
+
+## Review findings
