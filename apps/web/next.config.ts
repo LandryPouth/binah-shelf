@@ -2,8 +2,13 @@ import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 import { apiUrl } from "./lib/api-url.ts";
+import { assertVercelBuildEnvironment } from "./lib/env.ts";
 import { PERMANENT_REDIRECTS } from "./lib/navigation.ts";
 import { pageExtensions } from "./lib/page-extensions.ts";
+
+// A Vercel deployment missing a variable stops here, naming each one (story 13-01); off Vercel,
+// nothing is checked and the development defaults apply.
+assertVercelBuildEnvironment(process.env);
 
 const withNextIntl = createNextIntlPlugin();
 

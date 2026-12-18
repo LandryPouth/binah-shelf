@@ -1,4 +1,6 @@
-// First: error reporting starts before anything else is loaded (story 14-01).
+// First: a production start missing a variable stops, naming each one (story 13-01).
+import './common/config/startup-check.js';
+// Then error reporting starts before anything else is loaded (story 14-01).
 import './instrument.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';

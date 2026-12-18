@@ -2,7 +2,8 @@
  * The simulated WhatsApp outbox of development (story 11-02), from the browser through the site's
  * own origin: `GET /api/v1/dev/whatsapp` lists what the dev senders would have sent, `POST
  * /api/v1/dev/whatsapp/events` plays a status or a reply through the API's webhook rules. The API
- * answers 404 anywhere but development, and never sends a number in full.
+ * answers 404 anywhere but development with `BINAH_DEV_ROUTES=1` in apps/api/.env (story 13-01),
+ * and never sends a number in full.
  */
 export type DevMessageStatus = "SENT" | "DELIVERED" | "READ" | "FAILED" | "SKIPPED" | (string & {});
 

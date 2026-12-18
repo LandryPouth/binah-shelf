@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-18T06:27:43.765Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-01-deployable",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-18T06:27:43.766Z",
+    "git": {
+      "commit": "645c028a4caf383bc11854d51bf8634c214354ff",
+      "shortCommit": "645c028",
+      "branch": "story-13-01-deployable",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0de9de56e718eb3a72b83dd76077228023625be9"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-13-go-live/story-13-01-deployable",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "a0800f7a51c2c36bbe052a9bf7beb9d8ee8c5e39",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "secret",
+      "password",
+      "migration",
+      "database",
+      "webhook"
+    ],
+    "matchedPaths": [
+      "apps/api/test/notifications-webhook.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/test/notifications-webhook.e2e-spec.ts."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}

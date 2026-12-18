@@ -47,3 +47,29 @@ jobs:
       - run: pnpm run lint:deps
       - run: pnpm run test
       - run: pnpm run build
+
+  production-build:
+    name: Production build with the example variables
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # Story 13-01: both apps install and build as a production deploy would, with the
+      # placeholders of ci/production.example.env (never a real value) set BEFORE the install, as
+      # Render sets NODE_ENV=production for its build (review round 1: pnpm then skips
+      # devDependencies, so the install line is render.yaml's), and the API's start-up check passes.
+      - name: Install and build the API and the web in production mode, then run the API's start-up check
+        run: |
+          set -a
+          . ci/production.example.env
+          set +a
+          test "$NODE_ENV" = production
+          pnpm install --frozen-lockfile --prod=false
+          pnpm turbo run build --filter=@binah/api --filter=@binah/web
+          node apps/api/dist/common/config/startup-check.js
+          echo "The API's start-up check finds every production variable."
