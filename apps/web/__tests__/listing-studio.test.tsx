@@ -1139,3 +1139,157 @@ describe("the ISBN completes as you type (story 15-09)", () => {
     expect(lookups).toHaveLength(1);
   });
 });
+
+describe("« Scanner le code-barres » (story 15-10)", () => {
+  const ISBN = "9782708701236";
+  type Code = { format: string; rawValue: string };
+  const isbn = () => screen.getByLabelText("ISBN");
+  const scanButton = () => screen.queryByRole("button", { name: "Scanner le code-barres de l'ISBN" });
+
+  /** A phone that can scan: BarcodeDetector (ean_13) answering `frames` one by one, and a rear camera. */
+  function phone(frames: Code[][] = [], camera: () => Promise<MediaStream> | undefined = () => undefined) {
+    const tracks = [{ stop: vi.fn() }];
+    const stream = { getTracks: () => tracks } as unknown as MediaStream;
+    const detect = vi.fn(async () => frames.shift() ?? []);
+    const Detector = vi.fn(function (this: { detect: typeof detect }) {
+      this.detect = detect;
+    }) as unknown as { getSupportedFormats: () => Promise<string[]> };
+    Detector.getSupportedFormats = async () => ["ean_13"];
+    vi.stubGlobal("BarcodeDetector", Detector);
+    const getUserMedia = vi.fn(async () => (await camera()) ?? stream);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia, enumerateDevices: async () => [{ kind: "videoinput" }] },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    return { tracks, getUserMedia, detect, stopped: () => tracks.every((track) => track.stop.mock.calls.length > 0) };
+  }
+  const lookups = () => sent.filter((call) => call.url.startsWith("/api/v1/seller/editions/by-isbn")).map((call) => call.url);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  it("criterion 1: no « Scanner » without BarcodeDetector (ean_13) and a camera", async () => {
+    studio(draftOf());
+    await act(async () => undefined);
+    expect(scanButton()).not.toBeInTheDocument();
+    cleanup();
+    // A detector, but no camera at all.
+    phone();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn(), enumerateDevices: async () => [] } });
+    studio(draftOf());
+    await act(async () => undefined);
+    expect(scanButton()).not.toBeInTheDocument();
+  });
+
+  it("criteria 2 and 3: the rear camera opens; other codes are skipped; the book's EAN-13 fills the field, runs the lookup and stops the camera", async () => {
+    const user = userEvent.setup();
+    const device = phone([[{ format: "ean_13", rawValue: "9771234567003" }], [{ format: "ean_13", rawValue: ISBN }]]);
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/by-isbn") ? Response.json({ status: "CATALOGUE", source: "CATALOGUE", edition: VILLE, facts: null }) : null);
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    expect(await screen.findByText("Placez le code-barres du dos du livre dans le cadre.")).toBeInTheDocument();
+    expect(device.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    await waitFor(() => expect(isbn()).toHaveValue(ISBN));
+    expect(device.stopped()).toBe(true);
+    // Closed: the drawer's exit animation never ends in jsdom, its content is marked closed.
+    expect(screen.getByText("Placez le code-barres du dos du livre dans le cadre.").closest("[role=dialog]")).toHaveAttribute("data-state", "closed");
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(title()).toHaveValue("Ville cruelle");
+    expect(lookups()).toEqual([`/api/v1/seller/editions/by-isbn?isbn=${ISBN}`]);
+  });
+
+  it("criterion 3: « Annuler » stops the camera, the field stays as it was", async () => {
+    const user = userEvent.setup();
+    const device = phone();
+    studio(draftOf());
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(device.detect).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(device.stopped()).toBe(true);
+    expect(isbn()).toHaveValue("");
+    expect(lookups()).toEqual([]);
+  });
+
+  it("criterion 3: Escape (any close) stops the camera too", async () => {
+    const user = userEvent.setup();
+    const device = phone();
+    studio(draftOf());
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(device.detect).toHaveBeenCalled());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(device.stopped()).toBe(true));
+  });
+
+  it("criterion 4: a refused permission closes the sheet, says « Caméra indisponible : tapez l'ISBN. », and gives the field the focus", async () => {
+    const user = userEvent.setup();
+    phone([], () => Promise.reject(new DOMException("denied", "NotAllowedError")));
+    studio(draftOf());
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    expect(await screen.findByText("Caméra indisponible : tapez l'ISBN.")).toBeInTheDocument();
+    await waitFor(() => expect(isbn()).toHaveFocus());
+    // Closed: the drawer's exit animation never ends in jsdom, its content is marked closed.
+    expect(screen.getByText("Placez le code-barres du dos du livre dans le cadre.").closest("[role=dialog]")).toHaveAttribute("data-state", "closed");
+    // Nothing blocked: the ISBN is typed, and the sentence goes with the first keystroke.
+    await user.type(isbn(), "978");
+    expect(isbn()).toHaveValue("978");
+    expect(screen.queryByText("Caméra indisponible : tapez l'ISBN.")).not.toBeInTheDocument();
+  });
+
+  it("review 15-10 round 1: a code found gives the ISBN field the focus, even once « Scanner » is gone with the locked sheet", async () => {
+    const user = userEvent.setup();
+    phone([[{ format: "ean_13", rawValue: ISBN }]]);
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/by-isbn") ? Response.json({ status: "CATALOGUE", source: "CATALOGUE", edition: VILLE, facts: null }) : null);
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(isbn()).toHaveValue(ISBN));
+    await waitFor(() => expect(isbn()).toHaveFocus());
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(scanButton()).not.toBeInTheDocument();
+    expect(isbn()).toHaveFocus();
+  });
+
+  it("review 15-10 round 1: the studio unmounted with the scanner open stops the camera", async () => {
+    const user = userEvent.setup();
+    const device = phone();
+    const view = studio(draftOf());
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(device.detect).toHaveBeenCalled());
+    expect(device.stopped()).toBe(false);
+    view.unmount();
+    expect(device.stopped()).toBe(true);
+    const reads = device.detect.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(device.detect.mock.calls.length).toBe(reads);
+  });
+
+  it("a sheet filled from an ISBN shows no « Scanner »: « Changer l'ISBN » comes first", async () => {
+    const user = userEvent.setup();
+    phone();
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/by-isbn") ? Response.json({ status: "CATALOGUE", source: "CATALOGUE", edition: VILLE, facts: null }) : null);
+    await user.type(isbn(), ISBN);
+    expect(await screen.findByText("D'après le catalogue Binah")).toBeInTheDocument();
+    expect(scanButton()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Changer l'ISBN" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Changer" }));
+    expect(isbn()).not.toHaveAttribute("readonly");
+    // The alert's closing animation never ends in jsdom: the page is still marked hidden.
+    expect(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN", hidden: true })).toBeInTheDocument();
+  });
+
+  it("criterion 5: only the ISBN reaches the API, as if typed", async () => {
+    const user = userEvent.setup();
+    phone([[{ format: "ean_13", rawValue: ISBN }]]);
+    studio(draftOf());
+    answer = (url) => (url.startsWith("/api/v1/seller/editions/by-isbn") ? Response.json({ status: "NONE", source: null, edition: null, facts: null }) : null);
+    await user.click(await screen.findByRole("button", { name: "Scanner le code-barres de l'ISBN" }));
+    await waitFor(() => expect(lookups()).toHaveLength(1));
+    for (const call of sent) {
+      expect(JSON.stringify(call.body ?? {})).not.toMatch(/data:image|blob:/);
+      expect(call.url).not.toMatch(/scan|frame|image/i);
+    }
+  });
+});
