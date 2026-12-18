@@ -4380,12 +4380,15 @@
       "submit": "Enregistrer la décision",
       "confirm": {
         "title": "Trancher le litige {ref} ?",
+        "choice": "{outcome}{count, plural, =0 {} one { (# livre)} other { (# livres)}} · {side}.",
         "description": "La décision est définitive : le lecteur et la boutique la voient et en sont prévenus. Aucun argent ne bouge ici.",
         "cancel": "Revenir",
         "action": "Trancher"
       },
       "done": "Litige {ref} tranché.",
-      "noMoney": "Le remboursement éventuel sera traité avec le paiement."
+      "noMoney": "Le remboursement éventuel sera traité avec le paiement.",
+      "outcomeNone": "Choisissez une décision.",
+      "sideNone": "Choisissez en faveur de qui."
     },
     "errors": {
       "refused": "Votre session de guichet a expiré.",

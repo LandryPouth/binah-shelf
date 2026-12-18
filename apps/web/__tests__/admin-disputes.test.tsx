@@ -145,9 +145,12 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(screen.getByRole("checkbox", { name: "Ville cruelle" })).toBeChecked();
     // Only the dispute's books can be refunded one by one.
     expect(screen.queryByRole("checkbox", { name: "Mission terminée" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Du lecteur" }));
     await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
     await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
     const alert = await screen.findByRole("alertdialog", { name: "Trancher le litige BNH-1612-0042 ?" });
+    // The confirmation says what is decided: the outcome, how many books, whom it favours.
+    expect(alert.textContent).toContain("Rembourser ces livres (1 livre) · En faveur du lecteur.");
     await user.click(within(alert).getByRole("button", { name: "Trancher" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({ url: `/api/v1/admin/disputes/${ID}/decision`, method: "POST", body: { outcome: "REFUND_ITEMS", itemIds: [LINE_A], decidedAgainst: "SHOP", reason: REASON } });
@@ -155,12 +158,13 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
-  it("« Ne pas rembourser » moves the side to the shop's favour; a short reason is said and nothing is sent; on a phone the confirmation is a drawer", async () => {
+  it("« Ne pas rembourser » offers the shop's favour or no further action, none chosen; a short reason, then no side, is said and nothing is sent; on a phone the confirmation is a drawer", async () => {
     setViewport(390);
     const user = userEvent.setup();
     await page();
     await user.click(screen.getByRole("radio", { name: "Ne pas rembourser" }));
-    expect(screen.getByRole("radio", { name: "De la boutique" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "De la boutique" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Sans suite" })).not.toBeChecked();
     expect(screen.queryByRole("radio", { name: "Du lecteur" })).toBeNull();
     await user.type(screen.getByRole("textbox", { name: "Raison" }), "court");
     await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
@@ -168,7 +172,33 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await user.type(screen.getByRole("textbox", { name: "Raison" }), " mais suffisant maintenant");
     await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
-    expect(await screen.findByRole("alertdialog")).toHaveAttribute("data-overlay-mode", "alert-drawer");
+    expect(screen.getByRole("alert").textContent).toBe("Choisissez en faveur de qui.");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "De la boutique" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    const drawer = await screen.findByRole("alertdialog");
+    expect(drawer).toHaveAttribute("data-overlay-mode", "alert-drawer");
+    expect(drawer.textContent).toContain("Ne pas rembourser · En faveur de la boutique.");
+    expect(calls).toEqual([]);
+  });
+
+  it("review 09-05 round 1: no outcome nor side is chosen at first; sending without an outcome is refused; « Rembourser toute la commande » names every book in the confirmation", async () => {
+    setViewport(1440);
+    const user = userEvent.setup();
+    await page();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    // No side to pick before the outcome: which sides make sense depends on it.
+    expect(screen.queryByRole("radiogroup", { name: "En faveur de" })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    expect(screen.getByRole("alert").textContent).toBe("Choisissez une décision.");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Rembourser toute la commande" }));
+    expect(screen.getByRole("radio", { name: "Du lecteur" })).not.toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Sans suite" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Trancher le litige BNH-1612-0042 ?" });
+    expect(alert.textContent).toContain("Rembourser toute la commande (2 livres) · Sans suite.");
     expect(calls).toEqual([]);
   });
 
@@ -177,6 +207,8 @@ describe("« Litiges » of the guichet (story 09-05)", () => {
     postReply = () => Response.json({ error: { code: "DISPUTE_ALREADY_DECIDED" } }, { status: 409 });
     const user = userEvent.setup();
     await page();
+    await user.click(screen.getByRole("radio", { name: "Rembourser toute la commande" }));
+    await user.click(screen.getByRole("radio", { name: "Du lecteur" }));
     await user.type(screen.getByRole("textbox", { name: "Raison" }), REASON);
     await user.click(screen.getByRole("button", { name: "Enregistrer la décision" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Trancher" }));

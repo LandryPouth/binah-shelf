@@ -124,8 +124,8 @@ export class OwnerDisputes {
     if (!tell) throw new Error('OwnerDisputes: the decided hook is not registered (DisputesModule.onModuleInit)');
     const sent: Array<{ deliver(): Promise<unknown> }> = [];
     await this.prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<Array<{ id: string; orderId: string; status: DisputeStatus; itemIds: string[] }>>`
-        SELECT "id", "orderId", "status", "itemIds" FROM "Dispute" WHERE "id" = ${disputeId}::uuid FOR UPDATE`;
+      const [locked] = await tx.$queryRaw<Array<{ id: string; orderId: string; status: DisputeStatus; itemIds: string[]; openedById: string | null }>>`
+        SELECT "id", "orderId", "status", "itemIds", "openedById" FROM "Dispute" WHERE "id" = ${disputeId}::uuid FOR UPDATE`;
       if (!locked) throw notFound();
       if (locked.status === 'DECIDED') throw alreadyDecided();
       if (locked.status !== 'ESCALATED') throw notEscalated();
@@ -160,7 +160,11 @@ export class OwnerDisputes {
         before: { disputeId, status: 'ESCALATED', outcome: null },
         after: { disputeId, status: 'DECIDED', outcome: decision.outcome, refundItemIds: decision.refundItemIds, decidedAgainst: decision.decidedAgainst, orderRef: order.ref },
       });
-      for (const userId of [order.buyerId, order.storeOwnerId]) if (userId) sent.push(await tell(tx, userId, disputeId, now));
+      // Told: the reader unless their account is gone (the opener is detached by forgetAccount), the
+      // shop's owner unless the shop is suspended (10-03) or has none (spec, edge cases).
+      const reader = locked.openedById ? order.buyerId : null;
+      const shop = order.storeStatus === 'SUSPENDED' ? null : order.storeOwnerId;
+      for (const userId of [reader, shop]) if (userId) sent.push(await tell(tx, userId, disputeId, now));
     });
     for (const message of sent) await message.deliver();
     return this.read(disputeId, now);

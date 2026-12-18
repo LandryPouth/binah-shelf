@@ -9,7 +9,7 @@
 
 ## Implementation
 
-- [x] Failing tests first: decision rules, admin access (403), 409s
+- [x] Failing tests first: decision rules, admin access (404 to anyone but a confirmed admin, 403 without the second factor: the 10-07 desk gate), 409s
 - [x] Migrations + rollbacks + migration test
 - [x] `OwnerDisputes` (list, detail, decide), admin controller, notification `DISPUTE_DECIDED`, journal kind, env lists
 - [x] Parties' view shows the decision

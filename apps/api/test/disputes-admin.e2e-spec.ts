@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { CRON_LOCK } from '../src/common/cron-lock.js';
 import { DisputeSweeps } from '../src/disputes/public/index.js';
+import { DisputesService } from '../src/disputes/disputes.service.js';
 import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
@@ -246,6 +247,27 @@ describe('disputes for the owner (story 09-05)', () => {
     const answers = await Promise.all([1, 2].map(() => as.decide(raced.id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON })));
     expect(answers.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 409]);
     expect(await journal(twice.id, 'DISPUTE_DECIDED')).toHaveLength(1);
+  });
+
+  it('review 09-05 round 1: a suspended shop is not told of the decision, nor a reader whose account is gone; the decision is still recorded', async () => {
+    const { owner: shopOwner, shop } = await sellerShop('quiet');
+    const aicha = await world.reader('quiet-aicha');
+    const admin = await adminAccount('quiet');
+    const o = await order(shop.id, aicha, 1);
+    await open(aicha.cookie, o.ref, { reason: 'CODE_CONTESTED', text: TEXT });
+    const { id } = await disputeOf(o.id);
+    expect((await disputeOf(o.id)).status).toBe('ESCALATED');
+    // The shop suspended by the owner (10-03), the reader's account deleted (its dispute detached, as forgetAccount does).
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    await prisma.$transaction((tx) => app.get(DisputesService).forgetAccount(tx, aicha.id));
+
+    await owner(admin.cookie).decide(id, { outcome: 'NO_REFUND', decidedAgainst: 'NONE', reason: REASON }).expect(200);
+    expect(await disputeOf(o.id)).toMatchObject({ status: 'DECIDED', outcome: 'NO_REFUND', decidedAgainst: 'NONE', decidedById: admin.id });
+    expect(await journal(o.id, 'DISPUTE_DECIDED')).toHaveLength(1);
+    const told = await prisma.notification.findMany({ where: { refType: 'Dispute', refId: id, kind: 'DISPUTE_DECIDED' }, select: { userId: true } });
+    expect(told.map((n) => n.userId)).not.toContain(shopOwner.id);
+    expect(told.map((n) => n.userId)).not.toContain(aicha.id);
+    expect(told).toHaveLength(0);
   });
 
   it('an admin never decides a dispute on an order they bought or whose shop they own: 409 OWN_ORDER', async () => {

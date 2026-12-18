@@ -1,5 +1,5 @@
 import type { Prisma } from '../generated/prisma/client.js';
-import type { HandoverMode, OrderStatus } from '../generated/prisma/enums.js';
+import type { HandoverMode, OrderStatus, StoreStatus } from '../generated/prisma/enums.js';
 
 /** One line of an order, as a dispute names it (story 09-04): the snapshot, never the copy read back. */
 export type DisputeOrderItem = {
@@ -27,6 +27,8 @@ export type DisputeOrder = {
   /** Null for an ownerless seed shop: nobody may answer for it. */
   storeOwnerId: string | null;
   storeName: string;
+  /** SUSPENDED (story 10-03): nobody on the shop side is told of the owner's decision (story 09-05). */
+  storeStatus: StoreStatus;
   status: OrderStatus;
   mode: HandoverMode;
   acceptedAt: Date | null;
@@ -45,7 +47,7 @@ const SELECT = {
   acceptedAt: true,
   readyAt: true,
   handedOverAt: true,
-  store: { select: { ownerId: true, name: true } },
+  store: { select: { ownerId: true, name: true, status: true } },
   items: {
     orderBy: { id: 'asc' },
     select: { id: true, listingId: true, title: true, author: true, quantity: true, unitPriceXaf: true, photoUrl: true, pickedAt: true },
@@ -63,7 +65,7 @@ export async function disputeOrder(db: Prisma.TransactionClient, ref: string, lo
   const row = await db.order.findUnique({ where: { ref }, select: SELECT });
   if (!row) return null;
   const { store, ...order } = row;
-  return { ...order, storeOwnerId: store.ownerId, storeName: store.name };
+  return { ...order, storeOwnerId: store.ownerId, storeName: store.name, storeStatus: store.status };
 }
 
 /** The same facts by the order's id (a renderer of the outbox, the escalation sweep). */
@@ -71,7 +73,7 @@ export async function disputeOrderById(db: Pick<Prisma.TransactionClient, 'order
   const row = await db.order.findUnique({ where: { id }, select: SELECT });
   if (!row) return null;
   const { store, ...order } = row;
-  return { ...order, storeOwnerId: store.ownerId, storeName: store.name };
+  return { ...order, storeOwnerId: store.ownerId, storeName: store.name, storeStatus: store.status };
 }
 
 /** What the owner's desk adds to a dispute's order (story 09-05): the buyer's name and every step's date. */

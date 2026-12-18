@@ -5,6 +5,8 @@
 -- Lossy, and said so: the owner's reason, date, author and side go (the journal's DISPUTE_DECIDED lines
 -- keep the reason and the before/after). Decided disputes stay DECIDED with their outcome, which 09-04's
 -- code reads as closed (and as closing the order to new disputes).
+-- Applied again, the migration gives such a row back a whole decision (against no one, the reason
+-- pointing to the journal), so the CHECK holds every row and its later updates still work.
 
 ALTER TABLE "Dispute" DROP CONSTRAINT IF EXISTS "Dispute_decision_reason_range";
 ALTER TABLE "Dispute" DROP CONSTRAINT IF EXISTS "Dispute_decision_whole";

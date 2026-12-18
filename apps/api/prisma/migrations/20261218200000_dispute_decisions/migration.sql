@@ -17,16 +17,25 @@ CREATE INDEX "Dispute_status_escalatedAt_idx" ON "Dispute"("status", "escalatedA
 -- AddForeignKey
 ALTER TABLE "Dispute" ADD CONSTRAINT "Dispute_decidedById_fkey" FOREIGN KEY ("decidedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+-- No row is DECIDED before this story. A dispute decided before a rollback of it keeps its status
+-- without its (dropped) decision columns: applied again, the migration gives it back a whole decision
+-- (dated as its closing, against no one, the reason pointing to the journal, which kept the real one),
+-- so the CHECK below holds every row and a later update of such a row (an account deleted) still works.
+UPDATE "Dispute"
+SET "decidedAt" = COALESCE("resolvedAt", "escalatedAt", "openedAt"),
+    "resolvedAt" = COALESCE("resolvedAt", "escalatedAt", "openedAt"),
+    "decisionReason" = 'Décision enregistrée avant une remise en place de la base : voir le journal.',
+    "decidedAgainst" = 'NONE',
+    "outcomeBy" = 'OWNER'
+WHERE "status" = 'DECIDED' AND "decidedAt" IS NULL;
+
 -- A decision is whole: DECIDED holds its date, reason and side, by the owner, dated as its closing;
 -- any other status holds none of them. The admin may be detached later (account deleted).
--- NOT VALID: no row is DECIDED before this story, and a dispute decided before a rollback keeps its
--- status without its (dropped) decision columns, so the migration applies again; every row written
--- from here on is checked.
 ALTER TABLE "Dispute"
   ADD CONSTRAINT "Dispute_decision_whole" CHECK (
     ("status" = 'DECIDED') = ("decidedAt" IS NOT NULL)
     AND ("decidedAt" IS NULL) = ("decisionReason" IS NULL)
     AND ("decidedAt" IS NULL) = ("decidedAgainst" IS NULL)
     AND ("status" <> 'DECIDED' OR ("outcomeBy" = 'OWNER' AND "resolvedAt" = "decidedAt"))
-  ) NOT VALID,
+  ),
   ADD CONSTRAINT "Dispute_decision_reason_range" CHECK ("decisionReason" IS NULL OR char_length("decisionReason") BETWEEN 10 AND 500);

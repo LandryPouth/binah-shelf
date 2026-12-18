@@ -191,32 +191,38 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const concerned = dispute.items.filter((item) => dispute.itemIds.includes(item.id));
   const outcomes = DISPUTE_DECISION_RULES.outcomes.filter((outcome) => outcome !== "REFUND_ITEMS" || concerned.length > 0);
-  const [outcome, setOutcome] = useState<DisputeDecisionOutcome>("REFUND_ALL");
-  const [side, setSide] = useState<DisputeDecidedAgainstName>("SHOP");
+  // Nothing chosen at first (review 09-05 round 1): a verdict is never recorded by a radio left as it was.
+  const [outcome, setOutcome] = useState<DisputeDecisionOutcome | null>(null);
+  const [side, setSide] = useState<DisputeDecidedAgainstName | null>(null);
   const [books, setBooks] = useState<string[]>(() => concerned.map((item) => item.id));
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState<"short" | "books" | null>(null);
+  const [problem, setProblem] = useState<"outcome" | "side" | "short" | "books" | null>(null);
   const [asking, setAsking] = useState(false);
-  const sides = sidesOf(outcome);
+  const sides = outcome ? sidesOf(outcome) : [];
+  const quantityOf = (ids: readonly string[]) => dispute.items.filter((item) => ids.includes(item.id)).reduce((sum, item) => sum + item.quantity, 0);
+  const refunded = outcome === "REFUND_ALL" ? quantityOf(dispute.items.map((item) => item.id)) : outcome === "REFUND_ITEMS" ? quantityOf(books) : 0;
 
   function choose(next: DisputeDecisionOutcome) {
     setOutcome(next);
-    // The side follows the outcome: a refund favours the reader, no refund the shop, until changed.
-    if (!sidesOf(next).includes(side)) setSide(sidesOf(next)[0]!);
+    // A side that does not go with the new outcome is dropped, never replaced by another: the owner picks it.
+    if (side && !sidesOf(next).includes(side)) setSide(null);
     setProblem(null);
   }
 
   function ask() {
+    if (!outcome) return setProblem("outcome");
     if (outcome === "REFUND_ITEMS" && books.length === 0) return setProblem("books");
     if (!decisionReasonFits(reason)) {
       setProblem("short");
       field.current?.focus();
       return;
     }
+    if (!side) return setProblem("side");
     setAsking(true);
   }
 
   async function send() {
+    if (!outcome || !side) return;
     const answer = await trackLoading(decideDispute(dispute.id, { outcome, decidedAgainst: side, reason, ...(outcome === "REFUND_ITEMS" ? { itemIds: books } : {}) }));
     if (answer.ok) toast.success(t("done", { ref: dispute.orderRef }));
     // Refused by the desk's gate: the page read again shows the 404 or the code screen, nothing to say here.
@@ -232,7 +238,7 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
       <div className="mt-4 grid gap-7 desktop:grid-cols-2">
         <FieldSet className="gap-0">
           <FieldLegend variant="label" className="mb-0 text-[13px] font-normal text-muted">{t("outcome")}</FieldLegend>
-          <RadioGroup value={outcome} onValueChange={(value) => choose(value as DisputeDecisionOutcome)} aria-label={t("outcome")} className="mt-2 gap-0 border-t border-line">
+          <RadioGroup value={outcome ?? ""} onValueChange={(value) => choose(value as DisputeDecisionOutcome)} aria-label={t("outcome")} className="mt-2 gap-0 border-t border-line">
             {outcomes.map((value) => (
               <Label key={value} htmlFor={`${id}-${value}`} className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-3.5 font-normal">
                 <RadioGroupItem id={`${id}-${value}`} value={value} />
@@ -240,6 +246,11 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
               </Label>
             ))}
           </RadioGroup>
+          {problem === "outcome" ? (
+            <p role="alert" className="mt-1.5 text-[13px] text-danger">
+              {t("outcomeNone")}
+            </p>
+          ) : null}
           {outcome === "REFUND_ITEMS" ? (
             <FieldSet className="mt-4 gap-0">
               <FieldLegend variant="label" className="mb-0 text-[13px] font-normal text-muted">
@@ -271,18 +282,25 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
           ) : null}
         </FieldSet>
         <div>
-          <FieldSet className="gap-0">
-            <FieldLegend variant="label" className="mb-0 text-[13px] font-normal text-muted">{t("side")}</FieldLegend>
-            <RadioGroup value={side} onValueChange={(value) => setSide(value as DisputeDecidedAgainstName)} aria-label={t("side")} className="mt-2 gap-0 border-t border-line">
-              {sides.map((value) => (
-                <Label key={value} htmlFor={`${id}-side-${value}`} className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-3.5 font-normal">
-                  <RadioGroupItem id={`${id}-side-${value}`} value={value} />
-                  <span className="text-[15px] text-ink">{t(`sides.${value}`)}</span>
-                </Label>
-              ))}
-            </RadioGroup>
-            <p className="mt-1.5 text-[12.5px] text-muted">{t("sideHelp")}</p>
-          </FieldSet>
+          {outcome ? (
+            <FieldSet className="gap-0">
+              <FieldLegend variant="label" className="mb-0 text-[13px] font-normal text-muted">{t("side")}</FieldLegend>
+              <RadioGroup value={side ?? ""} onValueChange={(value) => setSide(value as DisputeDecidedAgainstName)} aria-label={t("side")} className="mt-2 gap-0 border-t border-line">
+                {sides.map((value) => (
+                  <Label key={value} htmlFor={`${id}-side-${value}`} className="grid cursor-pointer grid-cols-[20px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-3.5 font-normal">
+                    <RadioGroupItem id={`${id}-side-${value}`} value={value} />
+                    <span className="text-[15px] text-ink">{t(`sides.${value}`)}</span>
+                  </Label>
+                ))}
+              </RadioGroup>
+              <p className="mt-1.5 text-[12.5px] text-muted">{t("sideHelp")}</p>
+              {problem === "side" ? (
+                <p role="alert" className="mt-1.5 text-[13px] text-danger">
+                  {t("sideNone")}
+                </p>
+              ) : null}
+            </FieldSet>
+          ) : null}
           <Label htmlFor={`${id}-reason`} className="mt-5 block text-[13px] font-normal text-muted">
             {t("reason")}
           </Label>
@@ -318,7 +336,11 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
         open={asking}
         onOpenChange={setAsking}
         title={t("confirm.title", { ref: dispute.orderRef })}
-        description={t("confirm.description")}
+        description={
+          outcome && side
+            ? `${t("confirm.choice", { outcome: t(`outcomes.${outcome}`), count: refunded, side: tAdmin(`detail.decided.against.${side}`) })} ${t("confirm.description")}`
+            : t("confirm.description")
+        }
         cancelLabel={t("confirm.cancel")}
         confirmLabel={t("confirm.action")}
         onConfirm={() => {

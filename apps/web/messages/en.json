@@ -4380,12 +4380,15 @@
       "submit": "Record the decision",
       "confirm": {
         "title": "Decide dispute {ref}?",
+        "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
         "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
         "cancel": "Go back",
         "action": "Decide"
       },
       "done": "Dispute {ref} decided.",
-      "noMoney": "Any refund will be handled with the payment."
+      "noMoney": "Any refund will be handled with the payment.",
+      "outcomeNone": "Choose a decision.",
+      "sideNone": "Choose in whose favour."
     },
     "errors": {
       "refused": "Your desk session has expired.",

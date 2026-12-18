@@ -139,8 +139,14 @@ describe(`migrations ${MIGRATION} and ${KINDS}`, () => {
     await db.query(migrationSql(MIGRATION));
     await db.query(migrationSql(KINDS));
     expect(await columnExists()).toBe(true);
-    // The kept DECIDED row has no decision columns now (NOT VALID: the CHECK holds rows written from here on).
-    await expect(db.query(`UPDATE "Dispute" SET "decisionReason" = 'Une raison assez longue.' WHERE "id" = $1`, [id])).rejects.toThrow(/Dispute_decision_whole/);
-    await dispute({ decidedById: "NULL" });
+    // Review 09-05 round 1: the kept DECIDED row is given back a whole decision (dated as its closing,
+    // against no one, the reason pointing to the journal), and the CHECK is valid for every row.
+    expect((await db.query(`SELECT "decidedAt" = "resolvedAt" AS dated, "decidedAgainst"::text AS side, "outcomeBy"::text AS by, "decisionReason" FROM "Dispute" WHERE "id" = $1`, [id])).rows).toEqual([
+      { dated: true, side: 'NONE', by: 'OWNER', decisionReason: 'Décision enregistrée avant une remise en place de la base : voir le journal.' },
+    ]);
+    expect((await db.query(`SELECT convalidated FROM pg_constraint WHERE conname = 'Dispute_decision_whole'`)).rows).toEqual([{ convalidated: true }]);
+    // A later update of that row still works: the reader's account deleted (forgetAccount detaches the opener).
+    await db.query(`UPDATE "Dispute" SET "openedById" = NULL WHERE "id" = $1`, [id]);
+    await dispute({ decidedById: 'NULL' });
   });
 });
