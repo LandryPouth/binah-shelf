@@ -81,3 +81,19 @@ Revert the merge, then run `prisma/rollbacks/20261218200100_dispute_decided_kind
 - [x] P3 migrations 20261218200000_dispute_decisions(.down).sql — CHECK `Dispute_decision_whole` NOT VALID: after a rollback + re-apply, DECIDED rows lacking decidedAt make every UPDATE fail (e.g. `forgetAccount`'s updateMany) — fix: the down script moves DECIDED rows back to a state the CHECK accepts (or the up backfills then VALIDATE CONSTRAINT); migration test; runbook note.
 - [x] P3 tasks.md — still says « admin access (403) » while non-admins get 404 (10-07 gate, decided in plan.md) — fix: align the wording.
 - [x] P3 UI side labels « En faveur de : Du lecteur / De la boutique / Sans suite » differ from the spec's « faute de la boutique / sans faute » — fix: align spec and UI (copy decision recorded in Decisions as `Assumption (owner absent)`).
+
+### Round 2 — PASS (fresh reviewer, tests / spec) — 0 P1, 4 P2, 9 P3 — STRICT met (2 consecutive PASS); fix then close, no further full review
+
+- [ ] P2 prisma/migrations/20261218200000_dispute_decisions/migration.sql:35 — `Dispute_decision_whole` passes a DECIDED row with `outcomeBy`/`outcome` NULL (CHECK NULL = accepted) — fix: `COALESCE("outcomeBy" = 'OWNER', false) AND "outcome" IS NOT NULL AND …`; migration test rows with outcomeBy NULL and outcome NULL.
+- [ ] P2 test/disputes-admin.e2e-spec.ts:252 — one test both suspends the shop and deletes the reader (told = 0): the edge cases are not proven apart — fix: separate tests asserting exact recipients (reader deleted → [shopOwner]; shop suspended → [reader]; shop without owner → [reader]).
+- [ ] P2 apps/web/components/admin/journal/journal-list.tsx:163 — a decided dispute is unreachable from the guichet (spec/plan say via its journal line) — fix: link `DISPUTE_*` journal lines to `/admin/disputes/{after.disputeId}` (and/or the admin order page); web test.
+- [ ] P2 owner-disputes.service.ts:174 (`decidedMessage`) — untested — fix: test it for reader and shop owner in fr and en: `[ref, link]` with each party's own page, never the reason.
+- [ ] P3 requirement 3 detail view untested: listing photo beside the reader's photos, « par Binah Shelf » for a hand-confirmed handover, « prête » link, « Compte supprimé », counts 0 after deletion — fix: web/e2e fixtures and assertions.
+- [ ] P3 requirement 1: « oldest escalation first » order not asserted (AC1 uses arrayContaining); 140-char excerpt cut (owner-disputes.service.ts:99) untested — fix: assert order and cut.
+- [ ] P3 requirement 9: desk sentence « N litiges à trancher » linking to « Litiges » (admin/page.tsx:65) untested — fix: web test.
+- [ ] P3 requirement 6: `OWN_ORDER` for an admin owning the shop untested; `DISPUTE_NOT_ESCALATED` on a RESOLVED dispute untested — fix: e2e cases.
+- [ ] P3 disputes-admin.e2e-spec.ts:247 — the race test checks [200, 409] but not the code `DISPUTE_ALREADY_DECIDED` — fix: assert the code.
+- [ ] P3 test/migrations/dispute-decisions.e2e-spec.ts:110 — regex also matches 09-04's `Dispute_closed_dated` — fix: a case only the new check rejects (decidedAt NULL, resolvedAt set) asserting `Dispute_decision_whole`.
+- [ ] P3 story.md Rollback Notes « Revert; the new columns are nullable » contradicts the ordered runbooks in prisma/rollbacks/ — fix: align.
+- [ ] P3 owner-dispute.tsx:197 — « Rembourser ces livres » with every order line ticked confirms « ces livres (N) » while the API stores REFUND_ALL — fix: restate as « Rembourser toute la commande » when every line is ticked (or start unticked); web test.
+- [ ] P3 getOwnerDisputes fetches up to 200 rows for the desk count — fix: a count query.
