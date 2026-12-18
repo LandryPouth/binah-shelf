@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { API_ENV, productionProblems, startupRefusal } from './env.js';
+import { ALL_OR_NONE, API_ENV, previewProblems, productionProblems, startupRefusal } from './env.js';
 
 const API_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -59,10 +59,72 @@ describe('the production start-up check (story 13-01)', () => {
     for (const value of ['short-secret-value', 'hunter2', 'dG9vLXNob3J0', 'not a url']) expect(refusal).not.toContain(value);
   });
 
+  // Review round 1, P2: render.yaml sets TRANSLATION_PROVIDER=deepl; an empty key threw after the check.
+  it('requires DEEPL_API_KEY when TRANSLATION_PROVIDER is deepl', () => {
+    expect(productionProblems({ ...productionExample(), TRANSLATION_PROVIDER: 'deepl' })).toEqual(['DEEPL_API_KEY is missing (TRANSLATION_PROVIDER is deepl)']);
+    expect(productionProblems({ ...productionExample(), TRANSLATION_PROVIDER: 'deepl', DEEPL_API_KEY: 'k' })).toEqual([]);
+  });
+
+  it('names every missing member of a half-filled all-or-none set', () => {
+    for (const group of ALL_OR_NONE) {
+      const [first, ...others] = group;
+      const problems = productionProblems({ ...productionExample(), [first!]: 'set' });
+      expect(problems, first).toEqual(others.map((name) => `${name} is missing (set together with ${first}, or none of them)`));
+      expect(productionProblems({ ...productionExample(), ...Object.fromEntries(group.map((name) => [name, 'set'])) }), first).toEqual([]);
+    }
+    expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(7);
+  });
+
+  it('checks nothing conditional in development and tests', () => {
+    expect(productionProblems({ NODE_ENV: 'development', TRANSLATION_PROVIDER: 'deepl', GOOGLE_CLIENT_ID: 'x' })).toEqual([]);
+  });
+
   it('marks every secret of the list, and requires none of the tools-only variables', () => {
     for (const variable of API_ENV.filter((variable) => variable.setBy !== 'operator')) expect(variable.requiredInProduction, variable.name).toBe(false);
     const names = API_ENV.map((variable) => variable.name);
     expect(new Set(names).size, 'each variable is listed once').toBe(names.length);
+  });
+});
+
+// Review round 1: the preview runs in development mode, on a public address, migrating at start.
+describe('the preview start-up check (SENTRY_ENVIRONMENT=preview)', () => {
+  const preview = {
+    NODE_ENV: 'development',
+    SENTRY_ENVIRONMENT: 'preview',
+    FRONTEND_URL: 'https://binah-preview.vercel.app',
+    PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech',
+    DATABASE_URL: 'postgresql://u:p@ep-preview-456-pooler.eu-central-1.aws.neon.tech/binah?sslmode=require',
+  };
+
+  it('lets a preview on its own database start', () => {
+    expect(previewProblems(preview)).toEqual([]);
+    expect(startupRefusal(preview)).toBeNull();
+  });
+
+  it('refuses the production database, in its direct or pooled spelling', () => {
+    for (const host of ['ep-prod-123.eu-central-1.aws.neon.tech', 'ep-prod-123-pooler.eu-central-1.aws.neon.tech']) {
+      const refusal = startupRefusal({ ...preview, DATABASE_URL: `postgresql://u:hunter2@${host}/binah` }) ?? '';
+      expect(refusal, host).toMatch(/refuses to start as the preview/);
+      expect(refusal, host).toContain('DATABASE_URL is the production database');
+      expect(refusal).not.toContain('hunter2');
+    }
+  });
+
+  it('names a missing site address, production host or database, and a dev-routes flag', () => {
+    const { FRONTEND_URL: _f, PRODUCTION_DB_HOST: _p, DATABASE_URL: _d, ...bare } = preview;
+    expect(previewProblems({ ...bare, BINAH_DEV_ROUTES: '1' })).toEqual([
+      "FRONTEND_URL is missing (the preview site's address)",
+      'PRODUCTION_DB_HOST is missing (the preview must know which database it may never migrate)',
+      'DATABASE_URL is missing',
+      'BINAH_DEV_ROUTES is set: the dev routes never open on a public address',
+    ]);
+    expect(previewProblems({ ...preview, DATABASE_URL: 'postgresql://u:p@localhost/binah?host=ep-prod-123.eu-central-1.aws.neon.tech' })).toEqual([
+      'DATABASE_URL does not name its host in the URL',
+    ]);
+  });
+
+  it('does nothing outside the preview', () => {
+    expect(previewProblems({ ...preview, SENTRY_ENVIRONMENT: 'production', DATABASE_URL: 'postgresql://u:p@ep-prod-123.eu-central-1.aws.neon.tech/binah' })).toEqual([]);
   });
 });
 
@@ -87,6 +149,18 @@ describe('the API process (startup-check.ts)', () => {
     const result = run(productionExample());
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
+  });
+
+  it('exits with 1 as the preview on the production database (the preview runs it before migrating)', () => {
+    const result = run({
+      NODE_ENV: 'development',
+      SENTRY_ENVIRONMENT: 'preview',
+      FRONTEND_URL: 'https://binah-preview.vercel.app',
+      PRODUCTION_DB_HOST: 'ep-prod-123.eu-central-1.aws.neon.tech',
+      DATABASE_URL: 'postgresql://u:p@ep-prod-123-pooler.eu-central-1.aws.neon.tech/binah',
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('DATABASE_URL is the production database');
   });
 
   it('runs before any other module of main.ts', () => {

@@ -8,6 +8,8 @@
  * one place where a deploy learns, at once, everything it lacks.
  */
 
+import { connectionHost, sameDatabaseEndpoint } from './database-host.js';
+
 /** Who sets a variable: the operator (`.env`, Render's settings), the platform itself, or a test or tool. */
 export type SetBy = 'operator' | 'platform' | 'tooling';
 
@@ -218,11 +220,40 @@ export const API_ENV: readonly EnvVariable[] = [
   { name: 'BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets a development script reach a non-local, non-production database.', checkedBy: 'common/dev-script-guard.ts' },
   { name: 'SEED_ALLOW', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets the seed write to a non-local database (the preview).', checkedBy: 'prisma/seed.ts' },
   { name: 'SEED_ALLOW_PRODUCTION', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Lets the seed run under NODE_ENV=production; never against PRODUCTION_DB_HOST.', checkedBy: 'prisma/seed.ts' },
-  { name: 'PRODUCTION_DB_HOST', setBy: 'tooling', requiredInProduction: false, secret: false, description: "The production database's host: the seed refuses it whatever else is set.", checkedBy: 'prisma/seed.ts' },
+  { name: 'PRODUCTION_DB_HOST', setBy: 'tooling', requiredInProduction: false, secret: false, description: "The production database's host (direct or pooled spelling): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it.", checkedBy: 'common/config/database-host.ts' },
+  { name: 'BINAH_DEV_ROUTES', setBy: 'tooling', requiredInProduction: false, secret: false, description: 'Set to 1 on a developer machine to open the dev pages\' API routes (/v1/dev/whatsapp). Off unless set; never set on Render.', developmentDefault: 'off (tests open them on their own)', checkedBy: 'notifications/dev-whatsapp.controller.ts' },
 ];
 
 /** Development and tests; anything else, an unset NODE_ENV included, counts as production. */
 export const isDevelopmentLike = (env: NodeJS.ProcessEnv): boolean => env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+
+const valueOf = (env: NodeJS.ProcessEnv, name: string) => env[name]?.trim() ?? '';
+
+/**
+ * Variables required only by another one's value (review round 1, P2): the module that reads them
+ * would otherwise throw on the first one at start, after the check said all was well.
+ */
+const REQUIRED_WHEN: readonly { name: string; when: (env: NodeJS.ProcessEnv) => boolean; because: string }[] = [
+  { name: 'DEEPL_API_KEY', when: (env) => valueOf(env, 'TRANSLATION_PROVIDER') === 'deepl', because: 'TRANSLATION_PROVIDER is deepl' },
+];
+
+/** Sets that work all together or not at all: a half-filled one is named in full. */
+export const ALL_OR_NONE: readonly (readonly string[])[] = [
+  WHATSAPP_TEMPLATES,
+  ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET'],
+];
+
+function conditionalProblems(env: NodeJS.ProcessEnv): string[] {
+  const problems: string[] = [];
+  for (const rule of REQUIRED_WHEN) if (rule.when(env) && !valueOf(env, rule.name)) problems.push(`${rule.name} is missing (${rule.because})`);
+  for (const group of ALL_OR_NONE) {
+    const set = group.filter((name) => valueOf(env, name));
+    if (set.length && set.length < group.length)
+      for (const name of group.filter((name) => !set.includes(name))) problems.push(`${name} is missing (set together with ${set.join(', ')}, or none of them)`);
+  }
+  return problems;
+}
 
 /**
  * Each required variable missing or malformed for a production start, by name and reason, never
@@ -241,15 +272,41 @@ export function productionProblems(env: NodeJS.ProcessEnv, list: readonly EnvVar
     const reason = variable.malformed?.(value);
     if (reason) problems.push(`${variable.name} ${reason}`);
   }
+  return [...problems, ...conditionalProblems(env)];
+}
+
+/**
+ * The preview (`SENTRY_ENVIRONMENT=preview`, review round 1) runs in development mode on a public
+ * address, migrating its database at start: it must name its site, know where production lives
+ * and never point at it, and never open the dev routes. Checked whatever NODE_ENV says.
+ */
+export function previewProblems(env: NodeJS.ProcessEnv): string[] {
+  if (valueOf(env, 'SENTRY_ENVIRONMENT') !== 'preview') return [];
+  const problems: string[] = [];
+  const frontend = valueOf(env, 'FRONTEND_URL');
+  if (!frontend) problems.push('FRONTEND_URL is missing (the preview site\'s address)');
+  else {
+    const reason = origins(frontend);
+    if (reason) problems.push(`FRONTEND_URL ${reason}`);
+  }
+  const production = valueOf(env, 'PRODUCTION_DB_HOST');
+  const database = valueOf(env, 'DATABASE_URL');
+  const host = database ? connectionHost(database) : null;
+  if (!production) problems.push('PRODUCTION_DB_HOST is missing (the preview must know which database it may never migrate)');
+  if (!database) problems.push('DATABASE_URL is missing');
+  else if (!host) problems.push('DATABASE_URL does not name its host in the URL');
+  else if (production && sameDatabaseEndpoint(host, production)) problems.push('DATABASE_URL is the production database (PRODUCTION_DB_HOST): the preview never runs on it');
+  if (valueOf(env, 'BINAH_DEV_ROUTES')) problems.push('BINAH_DEV_ROUTES is set: the dev routes never open on a public address');
   return problems;
 }
 
 /** The refusal printed before the API exits, or null when it may start. */
 export function startupRefusal(env: NodeJS.ProcessEnv): string | null {
-  const problems = productionProblems(env);
+  const problems = [...productionProblems(env), ...previewProblems(env)];
   if (!problems.length) return null;
+  const where = valueOf(env, 'SENTRY_ENVIRONMENT') === 'preview' ? 'as the preview' : 'in production';
   return [
-    `The API refuses to start in production: ${problems.length} variable(s) to fix (docs/deployment.md lists them all).`,
+    `The API refuses to start ${where}: ${problems.length} variable(s) to fix (docs/deployment.md lists them all).`,
     ...problems.map((problem) => `  - ${problem}`),
   ].join('\n');
 }

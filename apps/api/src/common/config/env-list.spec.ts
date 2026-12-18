@@ -67,6 +67,26 @@ describe('render.yaml (story 13-01)', () => {
     expect(commands).not.toMatch(/migrate (dev|reset)|db push|--accept-data-loss/);
   });
 
+  // Review round 1, P2: the preview migrates at start; its check refuses the production database first.
+  it('runs the preview start-up check before its migrations, and tells it where production lives', () => {
+    expect(preview?.block).toMatch(/^ {4}startCommand: node apps\/api\/dist\/common\/config\/startup-check\.js && pnpm --filter @binah\/api exec prisma migrate deploy && /m);
+    const keys = preview?.envVars.map((entry) => entry.key) ?? [];
+    expect(keys).toContain('PRODUCTION_DB_HOST');
+    expect(preview?.envVars.find((entry) => entry.key === 'SENTRY_ENVIRONMENT')?.body).toMatch(/value: preview/);
+  });
+
+  // Review round 1, P1: Render passes NODE_ENV=production to the build, and pnpm then skips devDependencies.
+  it('installs the devDependencies the build and the migrations need, whatever NODE_ENV says', () => {
+    for (const service of services) expect(service.block, service.name).toMatch(/^ {4}buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && /m);
+  });
+
+  // Review round 1, P1: the preview's dev mode is on a public address.
+  it('never opens the dev routes, and gives the preview its own keys instead of the committed development ones', () => {
+    for (const service of services) expect(service.envVars.map((entry) => entry.key), service.name).not.toContain('BINAH_DEV_ROUTES');
+    for (const key of ['SECOND_FACTOR_KEY', 'PHONE_CODE_PEPPER', 'HANDOVER_CODE_SECRET'])
+      expect(preview?.envVars.find((entry) => entry.key === key)?.body, key).toMatch(/^\s+generateValue: true\s*$/);
+  });
+
   it('never deploys production on its own, and points the preview at develop', () => {
     expect(production?.block).toMatch(/^ {4}branch: main$/m);
     expect(production?.block).toMatch(/^ {4}autoDeployTrigger: "off"$/m);

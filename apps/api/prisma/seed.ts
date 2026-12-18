@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { connectionHost, sameDatabaseEndpoint } from '../src/common/config/database-host.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   BookCondition,
@@ -386,8 +387,10 @@ const seedPhotoUrl = (name: SeedPhoto) => `/seed/listings/${name}.webp`;
  * the flag a developer sets for a remote dev database never opens production. The host is
  * the one the driver connects to: a `host=` (or `hostaddr=`) parameter, which libpq and
  * node-postgres let override the URL's host, is refused outright. The host named by
- * `PRODUCTION_DB_HOST` is never seeded, whatever flag is set (story 13-01): the preview is
- * seeded with SEED_ALLOW=1 from a machine that also knows where production lives.
+ * `PRODUCTION_DB_HOST` is never seeded, whatever flag is set (story 13-01), in its direct or
+ * pooled spelling (review round 1); and a remote database is seeded only when
+ * `PRODUCTION_DB_HOST` is set, so a machine that cannot tell production apart never reaches out
+ * (an unset NODE_ENV no longer slips through on SEED_ALLOW=1 alone).
  */
 export function seedRefusal(
   connectionString: string,
@@ -395,24 +398,22 @@ export function seedRefusal(
 ): string | null {
   if (env.NODE_ENV === 'production' && env.SEED_ALLOW_PRODUCTION !== '1')
     return 'NODE_ENV is production (SEED_ALLOW_PRODUCTION=1 to seed it anyway)';
-  let url: URL;
   try {
-    url = new URL(connectionString);
+    new URL(connectionString);
   } catch {
     return 'DATABASE_URL is not a URL';
   }
-  for (const name of url.searchParams.keys()) {
-    if (['host', 'hostaddr'].includes(name.toLowerCase()))
-      return `DATABASE_URL sets the host through ?${name}=`;
-  }
-  const host = url.hostname;
-  const productionHost = env.PRODUCTION_DB_HOST?.trim().toLowerCase();
-  if (productionHost && host.toLowerCase() === productionHost)
+  const host = connectionHost(connectionString);
+  if (!host) return 'DATABASE_URL sets the host through ?host= or ?hostaddr=';
+  const productionHost = env.PRODUCTION_DB_HOST?.trim();
+  if (productionHost && sameDatabaseEndpoint(host, productionHost))
     return `database host ${host} is the production database (PRODUCTION_DB_HOST): never seeded`;
-  if (env.SEED_ALLOW === '1') return null;
-  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)
+  if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) return null;
+  if (env.SEED_ALLOW !== '1')
+    return `database host ${host} is not local (SEED_ALLOW=1 to seed it anyway)`;
+  return productionHost
     ? null
-    : `database host ${host} is not local (SEED_ALLOW=1 to seed it anyway)`;
+    : `database host ${host} is remote and PRODUCTION_DB_HOST is unset: set it so the seed can tell production apart`;
 }
 
 type SeedShop = { slug: string; name: string; district: string; city: City };

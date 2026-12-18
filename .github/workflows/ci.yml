@@ -59,14 +59,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Story 13-01: both apps build as a production deploy would, with the placeholders of
-      # ci/production.example.env (never a real value), and the API's start-up check passes.
-      - name: Build the API and the web in production mode, then run the API's start-up check
+      # Story 13-01: both apps install and build as a production deploy would, with the
+      # placeholders of ci/production.example.env (never a real value) set BEFORE the install, as
+      # Render sets NODE_ENV=production for its build (review round 1: pnpm then skips
+      # devDependencies, so the install line is render.yaml's), and the API's start-up check passes.
+      - name: Install and build the API and the web in production mode, then run the API's start-up check
         run: |
           set -a
           . ci/production.example.env
           set +a
+          test "$NODE_ENV" = production
+          pnpm install --frozen-lockfile --prod=false
           pnpm turbo run build --filter=@binah/api --filter=@binah/web
           node apps/api/dist/common/config/startup-check.js
           echo "The API's start-up check finds every production variable."

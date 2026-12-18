@@ -48,10 +48,13 @@ export function readIdentityConfig(
     throw new Error(
       'FRONTEND_URL is missing: the links sent by email (password reset, confirmation) point to it',
     );
+  const origin = new URL(webOrigin || 'http://localhost:3000');
   return {
     accessTokenSecret: secret,
-    secureCookies: !developmentLike,
-    webOrigin: new URL(webOrigin || 'http://localhost:3000').origin,
+    // An https site always gets Secure cookies, development mode included (story 13-01 review
+    // round 1: the preview runs in development mode behind https).
+    secureCookies: !developmentLike || origin.protocol === 'https:',
+    webOrigin: origin.origin,
     webOrigins: (origins.length ? origins : ['http://localhost:3000']).map((origin) => new URL(origin).origin),
   };
 }

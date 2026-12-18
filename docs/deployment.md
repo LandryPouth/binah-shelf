@@ -29,6 +29,12 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   tests (un `NODE_ENV` absent compte comme production), l'API refuse de démarrer tant qu'une
   variable obligatoire manque ou est mal formée, et les nomme toutes d'un coup (jamais leur
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
+  Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
+  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les sept modèles WhatsApp,
+  la paire Google, la paire Facebook).
+- **Préview** (`SENTRY_ENVIRONMENT=preview`, quel que soit `NODE_ENV`) : le même contrôle exige
+  `FRONTEND_URL` et `PRODUCTION_DB_HOST`, refuse un `DATABASE_URL` sur l'hôte de production
+  (direct ou `-pooler`) et refuse `BINAH_DEV_ROUTES`. Il passe avant les migrations de la préview.
 - **Site** : `apps/web/lib/env.ts`. Sur Vercel, le build s'arrête si `API_URL` ou
   `EDGE_PROXY_SECRET` manque (toute préview comprise), et `NEXT_PUBLIC_SITE_URL` en
   production. Les `NEXT_PUBLIC_*` sont écrites dans le code du navigateur au build : les changer
@@ -123,7 +129,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `BINAH_DEV_SCRIPT_ALLOW_REMOTE_DB` | API | — | — | outil/test | — | Lets a development script reach a non-local, non-production database. |
 | `SEED_ALLOW` | API | — | — | outil/test | — | Lets the seed write to a non-local database (the preview). |
 | `SEED_ALLOW_PRODUCTION` | API | — | — | outil/test | — | Lets the seed run under NODE_ENV=production; never against PRODUCTION_DB_HOST. |
-| `PRODUCTION_DB_HOST` | API | — | — | outil/test | — | The production database's host: the seed refuses it whatever else is set. |
+| `PRODUCTION_DB_HOST` | API | — | — | outil/test | — | The production database's host (direct or pooled spelling): the seed and the development scripts refuse it whatever else is set, need it to reach any remote database, and the preview refuses to start on it. |
+| `BINAH_DEV_ROUTES` | API | — | — | outil/test | off (tests open them on their own) | Set to 1 on a developer machine to open the dev pages' API routes (/v1/dev/whatsapp). Off unless set; never set on Render. |
 | `NEXT_RUNTIME` | Web | — | — | plateforme | — | nodejs or edge, set by Next per runtime. |
 | `VERCEL` | Web | — | — | plateforme | — | Set to 1 by Vercel: its headers name the visitor. (lu au build) |
 | `VERCEL_ENV` | Web | — | — | plateforme | — | production, preview or development, set by Vercel: only production is indexed. (lu au build) |
@@ -153,11 +160,18 @@ deux côtés.
 Dans cet ordre, une seule fois (le propriétaire) :
 
 1. **Neon** : créer le projet (région Frankfurt), la base `binah`, et une branche `preview`. Noter
-   l'hôte de production (`ep-….eu-central-1.aws.neon.tech`) : c'est `PRODUCTION_DB_HOST` sur toute
-   machine qui lance le seed.
+   l'hôte de production (`ep-….eu-central-1.aws.neon.tech`, sans `-pooler`) : c'est
+   `PRODUCTION_DB_HOST` sur toute machine qui lance le seed ou un script de développement contre
+   une base distante, et dans la préview Render. Le seed et ces scripts refusent toute base
+   distante tant qu'il n'est pas posé.
 2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et demande chaque variable
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
-   de production ; préview : l'URL de la branche Neon `preview`, et rien de Meta ni de Resend.
+   de production ; préview : l'URL de la branche Neon `preview`, `PRODUCTION_DB_HOST`, et rien
+   de Meta ni de Resend (ses clés `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`,
+   `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les sept
+   `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
+   WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les sept à la
+   main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
    `vercel.json`). Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
    `binah-api-preview` en **Preview** ; `EDGE_PROXY_SECRET` pareil ; `NEXT_PUBLIC_SITE_URL` en
@@ -180,18 +194,25 @@ Dans cet ordre, une seule fois (le propriétaire) :
   déploiement Vercel de la branche `develop`.
 - Elle tourne en **mode développement** (`NODE_ENV=development`) : les codes de téléphone, liens
   d'email et messages WhatsApp s'écrivent dans les journaux Render au lieu de partir, la clé de
-  double vérification de l'admin est la clé de test, les traductions sont factices. Elle n'a donc
-  besoin d'aucun compte Meta ni Resend, et ne garde que des données de démonstration.
-- Offre gratuite : pas de *pre-deploy*, les migrations passent au démarrage ; l'API s'endort
-  après 15 min sans requête (premier appel lent).
+  double vérification de l'admin, le poivre des codes et la clé des codes de remise sont générés
+  par Render (jamais les clés de développement du dépôt), les cookies sont `Secure` (site en
+  HTTPS), les traductions sont factices. Elle n'a donc besoin d'aucun compte Meta ni Resend, et
+  ne garde que des données de démonstration.
+- Les routes de développement (`/v1/dev/whatsapp`) y restent fermées : elles ne s'ouvrent qu'avec
+  `BINAH_DEV_ROUTES=1` sur une machine de développeur, jamais posé sur Render (le contrôle au
+  démarrage de la préview le refuse).
+- Offre gratuite : pas de *pre-deploy*, les migrations passent au démarrage, juste après le
+  contrôle de la préview (qui refuse l'hôte de production) ; l'API s'endort après 15 min sans
+  requête (premier appel lent).
 - Seed, depuis une machine qui connaît l'hôte de production :
 
   ```
   DATABASE_URL=<URL de la branche preview> SEED_ALLOW=1 PRODUCTION_DB_HOST=<hôte de production> pnpm --filter @binah/api db:seed
   ```
 
-  Le seed refuse l'hôte nommé par `PRODUCTION_DB_HOST` quels que soient les autres drapeaux, et
-  `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
+  Le seed refuse l'hôte nommé par `PRODUCTION_DB_HOST` (écrit direct ou `-pooler`) quels que
+  soient les autres drapeaux, toute base distante tant que `PRODUCTION_DB_HOST` n'est pas posé,
+  et `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
 
 ## Une migration
 

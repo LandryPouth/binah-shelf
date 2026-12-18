@@ -35,6 +35,12 @@ describe('readIdentityConfig', () => {
       true,
     );
   });
+
+  // Story 13-01 review round 1, P1: the preview runs in development mode behind https.
+  it('uses Secure cookies for an https site in development too; plain http stays local', () => {
+    expect(readIdentityConfig({ ...web, JWT_SECRET: signingKey, NODE_ENV: 'development' }).secureCookies).toBe(true);
+    expect(readIdentityConfig({ FRONTEND_URL: 'http://localhost:3000', JWT_SECRET: signingKey, NODE_ENV: 'development' }).secureCookies).toBe(false);
+  });
 });
 
 describe('readIdentityConfig: the web origin of the emailed links', () => {
