@@ -4551,6 +4551,8 @@ export interface components {
              * @description When the shop checked the reader’s code (story 09-01); null until HANDED_OVER
              */
             handedOverAt: string | null;
+            /** @description A reader’s dispute is open on it (story 09-04): the « Litige » chip */
+            disputeOpen: boolean;
         };
         SellerOrderCountsDto: {
             /**

@@ -53,6 +53,8 @@ const ROW_SELECT = {
   handedOverAt: true,
   buyer: { select: { name: true } },
   items: { select: { quantity: true, title: true }, orderBy: { title: 'asc' } },
+  // Story 09-04's « Litige » chip: a read of the open dispute, never a write (`disputes` owns the table).
+  disputes: { where: { status: { in: ['OPEN', 'SHOP_ANSWERED', 'ESCALATED'] } }, select: { id: true }, take: 1 },
 } satisfies Prisma.OrderSelect;
 type Row = Prisma.OrderGetPayload<{ select: typeof ROW_SELECT }>;
 
@@ -74,6 +76,7 @@ function rowDto(row: Row): SellerOrderRowDto {
     acceptBy: row.acceptBy,
     acceptedAt: row.acceptedAt,
     handedOverAt: row.handedOverAt,
+    disputeOpen: row.disputes.length > 0,
   };
 }
 

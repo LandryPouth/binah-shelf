@@ -5,3 +5,5 @@
  */
 export { DisputesModule } from '../disputes.module.js';
 export { type DisputeOutcomeOf, outcomeOf } from '../dispute-outcome.js';
+// The escalation sweep and its job's name, for the e2e of story 09-04 only (it runs the sweep at a chosen time).
+export { DISPUTE_ESCALATION_JOB, DisputeSweeps } from '../dispute-sweeps.service.js';

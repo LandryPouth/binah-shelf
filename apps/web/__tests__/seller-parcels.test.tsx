@@ -37,6 +37,7 @@ const row = (over: Partial<SellerOrderRow>): SellerOrderRow => ({
   acceptBy: later(100),
   acceptedAt: null,
   handedOverAt: null,
+  disputeOpen: false,
   ...over,
 });
 
