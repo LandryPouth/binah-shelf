@@ -20,7 +20,7 @@ import { useTrackLoading } from "@/lib/loading";
 import { routes } from "@/lib/navigation";
 import { REQUEST_COVERS } from "@/lib/photo-upload";
 import { DisputePhotos, type DisputePhotosState } from "./dispute-photos";
-import { DisputeReply, DisputeText, useDisputeRefusal } from "./dispute-reply";
+import { DisputeReply, DisputeText, sendRoom, useDisputeRefusal } from "./dispute-reply";
 import { DisputeStatusLine, DisputeThread } from "./dispute-thread";
 
 /**
@@ -213,7 +213,7 @@ function OpenForm({ view, onOpened }: { view: DisputeView; onOpened: (view: Disp
         ) : null}
       </FieldSet>
 
-      <div>
+      <div className={sendRoom}>
         <Button type="submit" variant="ink" className="h-12 w-full rounded-full px-8 text-[15px] desktop:w-auto" disabled={busy || photos.busy} aria-busy={busy || undefined}>
           {busy ? t("form.busy") : t("form.send")}
         </Button>

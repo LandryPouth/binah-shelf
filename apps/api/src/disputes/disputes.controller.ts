@@ -42,7 +42,7 @@ export class DisputesController {
   @ApiCreatedResponse({ type: DisputeViewDto, description: 'Opened (OPEN; ESCALATED at once for CODE_CONTESTED or a 4th dispute in 90 days)' })
   @ApiBadRequestResponse({ type: ApiErrorDto, description: 'VALIDATION_FAILED (a reason of the list, a text of 10 to 1 000 characters without contact details); DISPUTE_ITEMS_INVALID; PHOTO_NOT_AVAILABLE' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN; DISPUTE_ALREADY_SETTLED: the order was refunded or decided' })
   @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'DISPUTE_PHOTO_REQUIRED: WRONG_BOOK, CONDITION_NOT_AS_DESCRIBED and DAMAGED_OR_PAGES_MISSING need a photo' })
   @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'TOO_MANY_REQUESTS' })
   open(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Body() body: OpenDisputeDto): Promise<DisputeViewDto> {

@@ -109,6 +109,16 @@ describe('disputes (story 09-04)', () => {
     resolve: () => http().post(`/v1/seller/orders/${ref}/dispute/resolve`).set('Cookie', cookie).send(),
     escalate: () => http().post(`/v1/seller/orders/${ref}/dispute/escalate`).set('Cookie', cookie).send(),
   });
+  /**
+   * A verified number the reader said yes for, order tracking on (story 11-03): a message that may
+   * reach them is QUEUED then SENT, not SKIPPED, so the hourly throttle of DISPUTE_ANSWERED applies.
+   */
+  async function consented(userId: string, phoneE164: string) {
+    const at = new Date();
+    await prisma.phoneVerification.create({ data: { userId, phoneE164, codeHash: 'a'.repeat(64), createdAt: at, expiresAt: at, consumedAt: at, verifiedAt: at } });
+    await prisma.notificationConsent.create({ data: { userId, phoneE164, consentedAt: at } });
+    await prisma.notificationPreference.create({ data: { userId, kind: 'ORDER_TRACKING', enabled: true } });
+  }
   const journal = (orderId: string, action: string) => prisma.auditEntry.count({ where: { subjectType: 'Order', subjectId: orderId, action } });
   const disputeOf = (orderId: string) => prisma.dispute.findFirstOrThrow({ where: { orderId }, orderBy: { openedAt: 'desc' } });
   /** Moves the dispute's opening back by `ms` (the parties' clock is the server's). */
@@ -182,6 +192,11 @@ describe('disputes (story 09-04)', () => {
     expect(await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).toEqual(money);
     // Settled: a second « Rembourser » is refused.
     expect((await shopSide(owner.cookie, o.ref).refund([line.id]).expect(409)).body.error.code).toBe('DISPUTE_CLOSED');
+    // Review 09-04 P2: a refunded order takes no new dispute, within the window or not (one refund per order).
+    expect((await reader(aicha.cookie, o.ref).read().expect(200)).body.openable).toEqual([]);
+    const again = await reader(aicha.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT, itemIds: [o.items[1]!.id] }).expect(409);
+    expect(again.body.error.code).toBe('DISPUTE_ALREADY_SETTLED');
+    expect(await prisma.dispute.count({ where: { orderId: o.id } })).toBe(1);
   });
 
   it('AC5: CODE_CONTESTED, the shop silent 48 h, or a reader’s 4th dispute in 90 days: ESCALATED by « Système »', async () => {
@@ -213,6 +228,7 @@ describe('disputes (story 09-04)', () => {
   it('AC6: the shop answers, proposes resolved, the reader confirms: RESOLVED, one journal line, the thread shows the 3 steps', async () => {
     const { owner, shop } = await sellerShop('ac6');
     const aicha = await world.reader('ac6-aicha');
+    await consented(aicha.id, '+237677190406');
     const o = await order(shop.id, aicha, 1, { status: 'HANDED_OVER', ago: HOUR });
     await reader(aicha.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
     const after = (await shopSide(owner.cookie, o.ref).message({ text: 'Le livre manquant vous attend en boutique.' }).expect(200)).body;
@@ -228,8 +244,10 @@ describe('disputes (story 09-04)', () => {
     ]);
     expect(await journal(o.id, 'DISPUTE_RESOLVED')).toBe(1);
     const told = await prisma.notification.findMany({ where: { refType: 'Dispute', refId: done.dispute.id, kind: 'DISPUTE_ANSWERED' }, select: { userId: true } });
-    expect(told.length).toBeGreaterThan(0);
-    expect(told.every((row) => row.userId === aicha.id)).toBe(true);
+    // Review 09-04 P2: one message an hour per dispute — the answer, not the proposal right after it.
+    expect(told).toEqual([{ userId: aicha.id }]);
+    // A NO_REFUND settlement leaves the window to the reader: another souci may still open.
+    expect((await reader(aicha.cookie, o.ref).read().expect(200)).body.openable).toContain('MISSING_BOOK');
   });
 
   it('AC7: a text with a phone number, from either side: refused by the 14-02 guard with its code', async () => {
@@ -291,7 +309,7 @@ describe('disputes (story 09-04)', () => {
     // Two « Envoyer » at once on another order: one dispute.
     const twice = await order(shop.id, aicha, 1, { status: 'HANDED_OVER', ago: HOUR });
     const answers = await Promise.all([1, 2].map(() => reader(aicha.cookie, twice.ref).open({ reason: 'MISSING_BOOK', text: TEXT })));
-    expect(answers.map((res) => res.status).sort()).toEqual([201, 409]);
+    expect(answers.map((res) => res.status).sort((a, b) => a - b)).toEqual([201, 409]);
     expect(await prisma.dispute.count({ where: { orderId: twice.id } })).toBe(1);
   });
 
@@ -309,6 +327,68 @@ describe('disputes (story 09-04)', () => {
     expect(res.body.dispute).toMatchObject({ status: 'ESCALATED', escalatedBy: 'SHOP', canEscalate: false });
     expect(await journal(o.id, 'DISPUTE_ESCALATED')).toBe(1);
     expect((await reader(reading.cookie, o.ref).escalate().expect(409)).body.error.code).toBe('DISPUTE_ALREADY_ESCALATED');
+  });
+
+  it('review 09-04: a refund always tells the reader, even within the hour of an answer; the shop’s proposal alone does not stop the 48 h clock', async () => {
+    const { owner, shop } = await sellerShop('notice');
+    const reading = await world.reader('notice-reader');
+    await consented(reading.id, '+237677190407');
+    const o = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    await reader(reading.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+    await shopSide(owner.cookie, o.ref).message({ text: 'Nous regardons le colis tout de suite.' }).expect(200);
+    await shopSide(owner.cookie, o.ref).disagree({ reason: 'CHECKED_AT_HANDOVER', text: 'Le colis a été vérifié ensemble.' }).expect(200);
+    const done = (await shopSide(owner.cookie, o.ref).refund([o.items[0]!.id]).expect(200)).body;
+    const told = await prisma.notification.count({ where: { refType: 'Dispute', refId: done.dispute.id, kind: 'DISPUTE_ANSWERED' } });
+    expect(told).toBe(2);
+
+    const proposed = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    await reader(reading.cookie, proposed.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+    const after = (await shopSide(owner.cookie, proposed.ref).resolve().expect(200)).body;
+    expect(after.dispute).toMatchObject({ status: 'OPEN', shopAnsweredAt: null });
+    await age(proposed.id, 48 * HOUR + 1000);
+    expect((await app.get(DisputeSweeps).run(new Date(), { minHoldMs: 0 })).status).toBe('ran');
+    expect(await disputeOf(proposed.id)).toMatchObject({ status: 'ESCALATED', escalatedBy: 'SYSTEM' });
+  });
+
+  it('review 09-04: two openings at once at the 3rd and 4th dispute in 90 days: the 4th still goes to the owner', async () => {
+    const { shop } = await sellerShop('race');
+    const reading = await world.reader('race-reader');
+    for (let i = 0; i < 2; i++) {
+      const earlier = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+      await reader(reading.cookie, earlier.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+    }
+    const third = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    const fourth = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    const answers = await Promise.all([third, fourth].map((o) => reader(reading.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT })));
+    expect(answers.map((res) => res.status)).toEqual([201, 201]);
+    const statuses = answers.map((res) => res.body.dispute.status as string).sort();
+    expect(statuses).toEqual(['ESCALATED', 'OPEN']);
+  });
+
+  it('review 09-04: a suspended shop still reads its dispute and writes nothing (403); after the settlement, either side’s write is 409', async () => {
+    const { owner, shop } = await sellerShop('suspended');
+    const reading = await world.reader('suspended-reader');
+    const o = await order(shop.id, reading, 1, { status: 'HANDED_OVER', ago: HOUR });
+    await reader(reading.cookie, o.ref).open({ reason: 'MISSING_BOOK', text: TEXT }).expect(201);
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    expect((await shopSide(owner.cookie, o.ref).read().expect(200)).body.dispute.status).toBe('OPEN');
+    for (const call of [
+      shopSide(owner.cookie, o.ref).message({ text: TEXT }),
+      shopSide(owner.cookie, o.ref).refund([o.items[0]!.id]),
+      shopSide(owner.cookie, o.ref).disagree({ reason: 'OTHER', text: TEXT }),
+      shopSide(owner.cookie, o.ref).resolve(),
+      shopSide(owner.cookie, o.ref).escalate(),
+    ])
+      expect((await call.expect(403)).body.error.code).toBe('SHOP_NOT_APPROVED');
+    const dispute = await disputeOf(o.id);
+    expect(dispute).toMatchObject({ status: 'OPEN', shopAnsweredAt: null });
+    expect(await prisma.disputeMessage.count({ where: { disputeId: dispute.id } })).toBe(1);
+
+    await prisma.store.update({ where: { id: shop.id }, data: { status: 'APPROVED', suspendedAt: null } });
+    await reader(reading.cookie, o.ref).resolve().expect(200);
+    expect((await reader(reading.cookie, o.ref).message({ text: TEXT }).expect(409)).body.error.code).toBe('DISPUTE_CLOSED');
+    expect((await shopSide(owner.cookie, o.ref).message({ text: TEXT }).expect(409)).body.error.code).toBe('DISPUTE_CLOSED');
+    expect((await shopSide(owner.cookie, o.ref).disagree({ reason: 'OTHER', text: TEXT }).expect(409)).body.error.code).toBe('DISPUTE_CLOSED');
   });
 
   it('the « Litige » chip of the parcel list, and a deleted reader shown as « Compte supprimé »', async () => {

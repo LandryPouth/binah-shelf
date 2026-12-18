@@ -169,11 +169,15 @@ export class DisputesService {
     try {
       await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, userId))) throw accountGone();
+        // One opening at a time per reader (review 09-04 P3): two at once would both count the same
+        // past disputes, and a 4th in 90 days would slip past the owner. The account row is only FOR SHARE.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`dispute-open:${userId}`}))`;
         const order = await disputeOrder(tx, ref, true);
         if (!order || order.buyerId !== userId) throw orderNotFound();
         if (!openableReasons(order, now).includes(input.reason))
           throw new ApiError(HttpStatus.CONFLICT, 'DISPUTE_WINDOW_CLOSED', 'Le délai pour signaler un souci sur cette commande est passé.');
         if (await tx.dispute.count({ where: { orderId: order.id, status: { in: [...OPEN_STATUSES] } } })) throw alreadyOpen();
+        if (await tx.dispute.count({ where: { orderId: order.id, ...SETTLED_FOR_GOOD } })) throw alreadySettled();
         const photoIds = input.photoIds ?? [];
         if (photosMissing(input.reason, photoIds.length))
           throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'DISPUTE_PHOTO_REQUIRED', 'Ajoutez au moins une photo : elle aide la boutique à comprendre.');
@@ -229,7 +233,8 @@ export class DisputesService {
         if (dispute.shopProposedResolvedAt) return [];
         await tx.dispute.update({ where: { id: dispute.id }, data: { shopProposedResolvedAt: now } });
         await this.entry(tx, dispute.id, { authorId: userId, side: 'SHOP', kind: 'PROPOSED_RESOLVED', at: now });
-        return this.shopAnswered(tx, order, dispute, now);
+        // A proposal is not an answer (review 09-04 P3): one tap must not stop the 48 h silence clock.
+        return this.tellReader(tx, order, dispute.id, now);
       }
       await tx.dispute.update({ where: { id: dispute.id }, data: { status: 'RESOLVED', outcome: 'NO_REFUND', outcomeBy: 'SHOP', resolvedAt: now } });
       await this.entry(tx, dispute.id, { authorId: userId, side: 'READER', kind: 'RESOLVED', at: now });
@@ -268,7 +273,7 @@ export class DisputesService {
         subjectId: order.id,
         after: { disputeId: dispute.id, outcome: refund.outcome, refundItemIds: refund.refundItemIds },
       });
-      return [await this.tellReader(tx, order, dispute.id, now)];
+      return this.tellReader(tx, order, dispute.id, now, { always: true });
     });
   }
 
@@ -364,11 +369,20 @@ export class DisputesService {
       where: { id: dispute.id },
       data: { shopAnsweredAt: dispute.shopAnsweredAt ?? now, ...(dispute.status === 'OPEN' ? { status: 'SHOP_ANSWERED' } : {}) },
     });
-    return [await this.tellReader(tx, order, dispute.id, now)];
+    return this.tellReader(tx, order, dispute.id, now);
   }
 
-  private tellReader(tx: Prisma.TransactionClient, order: DisputeOrder, disputeId: string, now: Date): Promise<QueuedNotification> {
-    return this.notifications.notify(tx, { userId: order.buyerId, kind: 'DISPUTE_ANSWERED', ref: { type: DISPUTE_REF, id: disputeId }, at: now });
+  /**
+   * `DISPUTE_ANSWERED` to the reader, at most once per dispute every `readerNoticeHours` (review
+   * 09-04 P2: one WhatsApp per shop write was spam and a Meta cost); the refund, the outcome, always tells.
+   */
+  private async tellReader(tx: Prisma.TransactionClient, order: DisputeOrder, disputeId: string, now: Date, { always = false } = {}): Promise<QueuedNotification[]> {
+    const ref = { type: DISPUTE_REF, id: disputeId };
+    if (!always) {
+      const last = await this.notifications.lastAskedAt(tx, order.buyerId, 'DISPUTE_ANSWERED', ref);
+      if (last && now.getTime() - last.getTime() < DISPUTE_RULES.readerNoticeHours * HOUR) return [];
+    }
+    return [await this.notifications.notify(tx, { userId: order.buyerId, kind: 'DISPUTE_ANSWERED', ref, at: now })];
   }
 
   /** → ESCALATED (unless `update` is false: the row was created so), one thread step and one journal line. */
@@ -422,11 +436,12 @@ export class DisputesService {
   private async view(order: DisputeOrder, party: Party, now: Date): Promise<DisputeView> {
     const dispute: DisputeRow | null = await this.prisma.dispute.findFirst({ where: { orderId: order.id }, orderBy: [{ openedAt: 'desc' }, { id: 'desc' }], select: DISPUTE_SELECT });
     const open = dispute !== null && (OPEN_STATUSES as readonly string[]).includes(dispute.status);
+    const settled = party === 'READER' && !open && (await this.prisma.dispute.count({ where: { orderId: order.id, ...SETTLED_FOR_GOOD } })) > 0;
     const copies = party === 'SHOP' ? await copyPhotoUrls(this.prisma, order.items.flatMap((item) => (item.listingId ? [item.listingId] : []))) : new Map<string, string[]>();
     return {
       orderRef: order.ref,
       storeName: order.storeName,
-      openable: party === 'READER' && !open ? openableReasons(order, now) : [],
+      openable: party === 'READER' && !open && !settled ? openableReasons(order, now) : [],
       items: order.items.map((item) => ({
         id: item.id,
         title: item.title,
@@ -471,6 +486,17 @@ export class DisputesService {
 }
 
 const alreadyOpen = () => new ApiError(HttpStatus.CONFLICT, 'DISPUTE_ALREADY_OPEN', 'Un litige est déjà ouvert sur cette commande.');
+const alreadySettled = () =>
+  new ApiError(HttpStatus.CONFLICT, 'DISPUTE_ALREADY_SETTLED', 'Cette commande a déjà été remboursée ou tranchée par Binah Shelf : aucun nouveau litige n’est possible.');
+
+/**
+ * A dispute that closes the order to new ones (review 09-04 P2): a refund the shop agreed to, or the
+ * owner's decision (09-05). One refund per order, never two outcomes on the same books. A settlement
+ * without refund (NO_REFUND) leaves the window to the reader: another souci may still be said.
+ */
+const SETTLED_FOR_GOOD = {
+  OR: [{ status: 'DECIDED' }, { status: 'RESOLVED', outcome: { in: ['REFUND_ALL', 'REFUND_ITEMS'] } }],
+} as const satisfies Prisma.DisputeWhereInput;
 
 /** Two « Envoyer » at once: the partial unique index lets one through, the other is the 409 of the first check. */
 function uniqueOpen(error: unknown): boolean {

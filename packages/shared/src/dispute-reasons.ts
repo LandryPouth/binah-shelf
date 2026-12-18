@@ -58,6 +58,8 @@ export const DISPUTE_RULES = {
   /** A reader's disputes opened over `readerWindowDays` past which the next one goes to the owner at once. */
   readerDisputesBeforeEscalation: 3,
   readerWindowDays: 90,
+  /** At most one « la boutique vous a répondu » message per dispute this often (review 09-04 P2); a refund always tells. */
+  readerNoticeHours: 1,
 } as const;
 
 /** The text as the API keeps it: trimmed, runs of spaces made one (line breaks kept, at most one blank line). */

@@ -9213,7 +9213,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN */
+            /** @description DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN; DISPUTE_ALREADY_SETTLED: the order was refunded or decided */
             409: {
                 headers: {
                     [name: string]: unknown;

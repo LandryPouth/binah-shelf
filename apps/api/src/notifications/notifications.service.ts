@@ -122,11 +122,12 @@ export class NotificationsService {
    * When `userId` was last asked a `kind` message that may reach them (queued, sent, or failed at
    * the provider), on `tx`; null if never. A SKIPPED row (no consent, switch off, « STOP »…) does
    * not count: it told no one. For a domain's own rate limit (story 11-06), whatever became of
-   * the rows its subject was about.
+   * the rows its subject was about. With `ref`, only the rows about that subject (story 09-04: one
+   * dispute's messages, not every dispute's of the user).
    */
-  async lastAskedAt(tx: Prisma.TransactionClient, userId: string, kind: NotificationKind): Promise<Date | null> {
+  async lastAskedAt(tx: Prisma.TransactionClient, userId: string, kind: NotificationKind, ref?: NotificationRef): Promise<Date | null> {
     const last = await tx.notification.findFirst({
-      where: { userId, kind, status: { not: 'SKIPPED' } },
+      where: { userId, kind, status: { not: 'SKIPPED' }, ...(ref ? { refType: ref.type, refId: ref.id } : {}) },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     });

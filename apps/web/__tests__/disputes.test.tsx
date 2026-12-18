@@ -115,6 +115,18 @@ describe("disputes (story 09-04)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Un souci avec cette commande ?");
   });
 
+  it("a refunded dispute offers no other souci: the API closes the order to new ones (review 09-04 P2)", () => {
+    const refunded: DisputeView = { ...OPEN, openable: [], dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "REFUND_ALL", outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
+    renderWithIntl(<ReaderDispute view={refunded} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Votre signalement");
+    expect(screen.queryByRole("button", { name: "Signaler un autre souci" })).toBeNull();
+  });
+
+  it("« Envoyer » stops above the phone's tab bar when scrolled to (review 09-04 P3)", () => {
+    renderWithIntl(<ReaderDispute view={{ ...OPEN, dispute: null, openable: ["MISSING_BOOK"] }} />);
+    expect(screen.getByRole("button", { name: "Envoyer" }).parentElement?.className).toContain("scroll-mb-");
+  });
+
   it("the shop sees the banner, the reader's photo beside its copy's, and refunds the ticked book", async () => {
     const resolved: DisputeView = { ...OPEN, dispute: { ...OPEN.dispute!, status: "RESOLVED", outcome: "REFUND_ITEMS", refundItemIds: [LINE_A], outcomeBy: "SHOP", resolvedAt: "2026-12-18T09:00:00Z" } };
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(answer(200, resolved));

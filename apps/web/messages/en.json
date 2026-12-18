@@ -3034,6 +3034,7 @@
     "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date.",
     "DISPUTE_ALREADY_ESCALATED": "Binah Shelf is already looking at this dispute.",
     "DISPUTE_ALREADY_OPEN": "A dispute is already open on this order.",
+    "DISPUTE_ALREADY_SETTLED": "This order was already refunded or decided by Binah Shelf: no new dispute can be opened.",
     "DISPUTE_CLOSED": "This dispute is closed.",
     "DISPUTE_ITEMS_INVALID": "Choose the books concerned among the order’s.",
     "DISPUTE_NOT_FOUND": "No dispute is open on this order.",

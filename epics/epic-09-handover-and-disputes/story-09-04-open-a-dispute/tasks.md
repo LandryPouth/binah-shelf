@@ -19,7 +19,8 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Meta templates `dispute_opened`, `dispute_answered` in French and English (texts in `apps/api/src/notifications/whatsapp/meta-constants.ts`), approved, and their env vars set with the seven others (`.env.example`: « nine or none »).
+- [ ] (before: deploy) Meta templates `dispute_opened`, `dispute_answered` in French and English (texts in `apps/api/src/common/phone-messages/meta-constants.ts`), approved, and their env vars set with the seven others (`.env.example`: « nine or none »). Once this lands, an environment that sets only the seven older templates makes the API refuse to start: set the nine, or none.
+- [ ] (before: deploy) Dispute photos: switch Cloudinary delivery to authenticated or signed URLs before production (a parcel photo may show an address label); today they are public URLs whose only protection is the UUID in the public id (plan.md, review round 1).
 - [ ] (before: deploy) Confirm the assumptions of plan.md: the 24 h window, `ORDER_TRACKING` as the dispute messages' preference, the hourly escalation sweep, no WhatsApp reopening during a dispute.
 - [ ] (later) Cloudinary dev: no test asset left by this story (the e2e uses DB rows only; the browser check sent no photo upload).
 
@@ -42,3 +43,5 @@ Browser check (`binah-heavy` + `binah-serve`, private clone `binah_s0904_browse`
 - Note: at 390 the floating bottom bar covers the « Envoyer » button while scrolling; a cdt click by uid landed on the bar once (tool artefact, a finger scrolls first), the send worked at 1440.
 
 ### Rollback Notes
+
+Review round 1 fixes (18/12, targeted, no verify): `binah-heavy … test/disputes.e2e-spec.ts` 13/13 (4 new tests red first: settled order, hourly notice and proposal, simultaneous openings, suspended shop); API unit `src/disputes src/notifications src/common/errors` 59/59; web `disputes.test.tsx` + `seller-parcels.test.tsx` 17/17; typecheck api, web, openapi-client; oxlint on touched files; check-messages, native, tokens; `lint:deps` clean. OpenAPI and client regenerated (`DISPUTE_ALREADY_SETTLED`).

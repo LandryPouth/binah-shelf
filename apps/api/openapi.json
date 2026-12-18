@@ -3798,7 +3798,7 @@
             }
           },
           "409": {
-            "description": "DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN",
+            "description": "DISPUTE_WINDOW_CLOSED: outside the reason’s window; DISPUTE_ALREADY_OPEN; DISPUTE_ALREADY_SETTLED: the order was refunded or decided",
             "content": {
               "application/json": {
                 "schema": {

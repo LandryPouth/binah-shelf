@@ -2946,6 +2946,7 @@
     "REPORT_NOT_FOUND": "Aucun signalement ouvert sur cet exemplaire : la liste est à jour.",
     "DISPUTE_ALREADY_ESCALATED": "Binah Shelf examine déjà ce litige.",
     "DISPUTE_ALREADY_OPEN": "Un litige est déjà ouvert sur cette commande.",
+    "DISPUTE_ALREADY_SETTLED": "Cette commande a déjà été remboursée ou tranchée par Binah Shelf : aucun nouveau litige n’est possible.",
     "DISPUTE_CLOSED": "Ce litige est clos.",
     "DISPUTE_ITEMS_INVALID": "Choisissez les livres concernés parmi ceux de la commande.",
     "DISPUTE_NOT_FOUND": "Aucun litige n’est ouvert sur cette commande.",
