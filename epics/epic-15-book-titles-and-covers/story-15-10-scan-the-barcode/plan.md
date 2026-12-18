@@ -22,9 +22,6 @@
 
 ## Review findings
 
-
-## Review findings
-
 ### Round 1 — PASS (fresh reviewer, QUICK) — 0 P1, 4 P3
 
 - [ ] P3 apps/web/components/seller/book-fields.tsx:320 — focus return after « Caméra indisponible » depends on a setTimeout racing React's commit and `useReturnFocus` (focus may land on « Scanner ») — fix: focus the ISBN field from an effect keyed on `scanUnavailable` once `open` is false, or give `Overlay` a return-focus target.
