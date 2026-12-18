@@ -29,6 +29,7 @@ import { RequestsModule } from './requests/public/index.js';
 import { HomeModule } from './home/public/index.js';
 import { SupportModule } from './support/public/index.js';
 import { ModerationModule } from './moderation/public/index.js';
+import { DisputesModule } from './disputes/public/index.js';
 import { CartModule } from './cart/public/index.js';
 import { OrdersModule } from './orders/public/index.js';
 import { ShopsModule } from './shops/shops.module.js';
@@ -53,6 +54,7 @@ import { ShopsModule } from './shops/shops.module.js';
     HomeModule,
     SupportModule,
     ModerationModule,
+    DisputesModule,
     CartModule,
     OrdersModule,
     PhoneVerificationModule,

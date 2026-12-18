@@ -30,6 +30,11 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   // A new handover code asked by the reader, and a handover the owner confirmed by hand (story 09-03).
   HANDOVER_CODE_RENEWED: 'orders',
   ORDER_HANDED_OVER_BY_ADMIN: 'orders',
+  // A reader's dispute on an order: opened, refund agreed by the shop, settled, escalated (story 09-04).
+  DISPUTE_OPENED: 'orders',
+  DISPUTE_REFUND_AGREED: 'orders',
+  DISPUTE_RESOLVED: 'orders',
+  DISPUTE_ESCALATED: 'orders',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

@@ -104,6 +104,8 @@ describe('/v1/seller/orders (story 07-06): « Vos colis », the shop’s paid or
         acceptBy: expect.any(String),
         acceptedAt: null,
         handedOverAt: null,
+        // No reader's dispute on it (story 09-04): no « Litige » chip.
+        disputeOpen: false,
       },
     ]);
     expect(res.body.toPrepare.map((row: { ref: string }) => row.ref)).toEqual([accepted.ref]);

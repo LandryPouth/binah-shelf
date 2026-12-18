@@ -7,6 +7,9 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UPLOAD_TTL_MS } from './listing-photos.js';
 
+/** A dispute's photos are kept this long after the dispute closed (story 09-04), then destroyed. */
+export const DISPUTE_PHOTO_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
+
 /** The job's name in the scheduler, so a test can see it is registered. */
 export const PHOTO_CLEANUP_JOB = 'photo-upload-cleanup';
 /** Uploads handled per run; the next run takes the rest. */
@@ -65,11 +68,16 @@ export class PhotoCleanup {
     deadline = Number.POSITIVE_INFINITY,
   ): Promise<{ destroyed: number; kept: number; deferred: number; stuck: number }> {
     // Due: older than a day, on no listing, held by no draft (story 15-06), on no request (a closed or hidden
-    // request lets its cover go, story 11-04).
+    // request lets its cover go, story 11-04), and on no dispute message unless that dispute closed more
+    // than a year ago (story 09-04: its row goes with the upload, by cascade).
     const due = Prisma.sql`u."createdAt" < ${new Date(now.getTime() - UPLOAD_TTL_MS)}
       AND NOT EXISTS (SELECT 1 FROM "ListingPhoto" p WHERE p."uploadId" = u."id")
       AND NOT EXISTS (SELECT 1 FROM "ListingDraft" d WHERE d."photoUploadIds" @> ARRAY[u."id"])
-      AND NOT EXISTS (SELECT 1 FROM "BookRequest" r WHERE r."photoUploadId" = u."id")`;
+      AND NOT EXISTS (SELECT 1 FROM "BookRequest" r WHERE r."photoUploadId" = u."id")
+      AND NOT EXISTS (
+        SELECT 1 FROM "DisputePhoto" x JOIN "DisputeMessage" m ON m."id" = x."messageId" JOIN "Dispute" d ON d."id" = m."disputeId"
+        WHERE x."uploadId" = u."id" AND (d."resolvedAt" IS NULL OR d."resolvedAt" >= ${new Date(now.getTime() - DISPUTE_PHOTO_KEPT_MS)})
+      )`;
     const stale = await this.prisma.$queryRaw<Array<{ id: string; publicId: string }>>(Prisma.sql`
       SELECT u."id", u."publicId" FROM "PhotoUpload" u
       WHERE ${due}

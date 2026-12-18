@@ -43,4 +43,15 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
    * before 09-04 lands).
    */
   order_handed_over: 'WHATSAPP_TEMPLATE_ORDER_HANDED_OVER',
+  /**
+   * Story 09-04, to the shop's owner, parameters in this order: ref, link. Never the reader's text,
+   * name or photos. Text for Meta (Utility, fr; en alike): « Un lecteur signale un souci sur la
+   * commande {{1}}. Répondez-lui sous 48 h : {{2}} »
+   */
+  dispute_opened: 'WHATSAPP_TEMPLATE_DISPUTE_OPENED',
+  /**
+   * Story 09-04, to the reader, parameters in this order: shop, ref, link. Never the shop's text.
+   * Text for Meta: « {{1}} a répondu à votre signalement sur la commande {{2}} : {{3}} »
+   */
+  dispute_answered: 'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
 } as const;

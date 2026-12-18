@@ -16,6 +16,8 @@ const TEMPLATE_OF: Readonly<Record<NotificationKind, WhatsAppMessageTemplate>> =
   ORDER_ACCEPTED: 'order_accepted',
   ORDER_READY: 'order_ready',
   ORDER_HANDED_OVER: 'order_handed_over',
+  DISPUTE_OPENED: 'dispute_opened',
+  DISPUTE_ANSWERED: 'dispute_answered',
 };
 
 /**
@@ -32,6 +34,9 @@ export const PREFERENCE_KIND_OF: Readonly<Record<NotificationKind, NotificationP
   ORDER_ACCEPTED: 'ORDER_TRACKING',
   ORDER_READY: 'ORDER_TRACKING',
   ORDER_HANDED_OVER: 'ORDER_TRACKING',
+  // Story 09-04: a dispute is news about an order, for the shop as for the reader.
+  DISPUTE_OPENED: 'ORDER_TRACKING',
+  DISPUTE_ANSWERED: 'ORDER_TRACKING',
 };
 
 /** A row sent by the sweep: older than this and still QUEUED (its sender after the commit never ran). */
@@ -117,11 +122,12 @@ export class NotificationsService {
    * When `userId` was last asked a `kind` message that may reach them (queued, sent, or failed at
    * the provider), on `tx`; null if never. A SKIPPED row (no consent, switch off, « STOP »…) does
    * not count: it told no one. For a domain's own rate limit (story 11-06), whatever became of
-   * the rows its subject was about.
+   * the rows its subject was about. With `ref`, only the rows about that subject (story 09-04: one
+   * dispute's messages, not every dispute's of the user).
    */
-  async lastAskedAt(tx: Prisma.TransactionClient, userId: string, kind: NotificationKind): Promise<Date | null> {
+  async lastAskedAt(tx: Prisma.TransactionClient, userId: string, kind: NotificationKind, ref?: NotificationRef): Promise<Date | null> {
     const last = await tx.notification.findFirst({
-      where: { userId, kind, status: { not: 'SKIPPED' } },
+      where: { userId, kind, status: { not: 'SKIPPED' }, ...(ref ? { refType: ref.type, refId: ref.id } : {}) },
       orderBy: { createdAt: 'desc' },
       select: { createdAt: true },
     });

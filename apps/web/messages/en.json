@@ -795,7 +795,8 @@
     },
     "enterCode": "Enter the code",
     "view": "View",
-    "handedOverAt": "Handed over on {day} at {time}"
+    "handedOverAt": "Handed over on {day} at {time}",
+    "dispute": "Dispute"
   },
   "sellerNav": {
     "label": "Seller space",
@@ -974,6 +975,10 @@
         "failed": "The new code could not be created. Try again.",
         "none": "You have already asked for 3 new codes. If the handover is still stuck, write to Binah Shelf from <help>the help page</help>: we can confirm it."
       }
+    },
+    "dispute": {
+      "open": "A problem with this order?",
+      "see": "See the dispute"
     }
   },
   "orderTimeline": {
@@ -3027,7 +3032,17 @@
     "SECOND_FACTOR_NOT_ENROLLED": "No authenticator app is set up yet.",
     "SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app.",
     "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
-    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date."
+    "REPORT_NOT_FOUND": "No open report on this copy: the list is up to date.",
+    "DISPUTE_ALREADY_ESCALATED": "Binah Shelf is already looking at this dispute.",
+    "DISPUTE_ALREADY_OPEN": "A dispute is already open on this order.",
+    "DISPUTE_ALREADY_SETTLED": "This order was already refunded or decided by Binah Shelf: no new dispute can be opened.",
+    "DISPUTE_CLOSED": "This dispute is closed.",
+    "DISPUTE_ITEMS_INVALID": "Choose the books concerned among the order’s.",
+    "DISPUTE_NOT_FOUND": "No dispute is open on this order.",
+    "DISPUTE_PHOTO_REQUIRED": "Add at least one photo: it helps the shop understand.",
+    "DISPUTE_REFUND_INVALID": "Choose the whole order, or books of the dispute.",
+    "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
+    "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3456,7 +3471,7 @@
         },
         "problem": {
           "q": "The book I received is not as described. What do I do?",
-          "a": "Soon: you will be able to report a problem from your order’s tracking. Until then, write to us on WhatsApp: the team looks into it with you and the shop."
+          "a": "Within 24 h of the handover, report a problem from your order's page (“A problem with this order?”): a damaged book, the wrong one, or a missing one, with a photo if needed. The shop answers within 48 h; if you do not agree, the Binah Shelf team helps. Books are checked at handover: a change of mind does not lead to a refund."
         },
         "notFound": {
           "q": "I can’t find a book. What can I do?",
@@ -3717,6 +3732,10 @@
       "ORDER_HANDED_OVER": "Parcel handed over",
       "HANDOVER_CODE_RENEWED": "New handover code asked",
       "ORDER_HANDED_OVER_BY_ADMIN": "Handover confirmed by Binah Shelf",
+      "DISPUTE_OPENED": "Dispute opened",
+      "DISPUTE_REFUND_AGREED": "Refund agreed by the shop",
+      "DISPUTE_RESOLVED": "Dispute settled",
+      "DISPUTE_ESCALATED": "Dispute passed to Binah Shelf",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -4050,6 +4069,189 @@
         "ENGLISH": "In English",
         "USED": "Second-hand books"
       }
+    }
+  },
+  "disputes": {
+    "back": "Order {ref}",
+    "close": "Close",
+    "cancel": "Cancel",
+    "failed": "It could not be sent. Try again.",
+    "textHint": "Between {min} and {max} characters.",
+    "reasons": {
+      "NOT_HANDED_OVER": "I did not receive my order",
+      "CODE_CONTESTED": "The code was entered, but I did not get my books",
+      "WRONG_BOOK": "It is not the right book or edition",
+      "CONDITION_NOT_AS_DESCRIBED": "The condition is worse than described",
+      "DAMAGED_OR_PAGES_MISSING": "It is damaged or pages are missing",
+      "MISSING_BOOK": "A book is missing"
+    },
+    "disagreeReasons": {
+      "BOOK_AS_DESCRIBED": "The book matches its description",
+      "CHECKED_AT_HANDOVER": "The books were checked at handover",
+      "NOT_THIS_SHOP_BOOK": "This book is not from our shop",
+      "OTHER": "Another reason"
+    },
+    "contact": {
+      "phone": "Remove the phone number: you already have WhatsApp, the dispute's thread stays on Binah Shelf.",
+      "link": "Remove the link: the dispute's thread stays on Binah Shelf.",
+      "email": "Remove the email address: the dispute's thread stays on Binah Shelf.",
+      "html": "Write plain text, without tags."
+    },
+    "form": {
+      "title": "A problem with this order?",
+      "lede": "Tell us what is wrong. {shop} answers within 48 h; if you do not agree, the Binah Shelf team helps.",
+      "reason": "What is wrong",
+      "books": "The books concerned",
+      "tell": "Tell us",
+      "textLabel": "What you found",
+      "textPlaceholder": "For example: the cover is torn and pages 40 to 48 are missing.",
+      "photos": "Your photos",
+      "photosHint": "· a photo helps the shop understand",
+      "send": "Send",
+      "busy": "Sending…",
+      "sent": "Sent: {shop} answers within 48 h.",
+      "footnote": "Books are checked at handover; a change of mind does not lead to a refund. <faq>Frequently asked questions</faq>",
+      "errors": {
+        "reason": "Choose what is wrong.",
+        "items": "Tick at least one book.",
+        "text": "Write between {min} and {max} characters.",
+        "photos": "Add at least one photo: it helps the shop understand."
+      },
+      "another": "Report another problem"
+    },
+    "closed": {
+      "label": "Dispute",
+      "title": "The time to report has passed",
+      "description": "A problem is reported within 24 h of the handover, or when the order is not handed over 3 days after it was accepted.",
+      "action": "Back to the order"
+    },
+    "thread": {
+      "heading": "Your report",
+      "title": "Messages",
+      "you": "You",
+      "deleted": "Deleted account",
+      "reader": "The reader",
+      "binah": "Binah Shelf",
+      "photos": "Photos",
+      "photo": "Photo {n}",
+      "refundLater": "The refund will be sent with the payment.",
+      "kinds": {
+        "OPENED": "Reported: {reason}",
+        "DISAGREE": "Does not agree: {reason}",
+        "REFUND_ALL": "Refunds the whole order",
+        "REFUND_ITEMS": "Refunds: {titles}",
+        "PROPOSED_RESOLVED": "Offers to close: the problem is settled",
+        "RESOLVED": "Confirmed: the problem is settled",
+        "ESCALATED": "Asked for Binah Shelf's help",
+        "ESCALATED_SYSTEM": "Passed to the Binah Shelf team"
+      }
+    },
+    "status": {
+      "OPEN_reader": "{shop} received your report and answers within 48 h.",
+      "OPEN_shop": "The reader reports a problem. Answer within 48 h.",
+      "SHOP_ANSWERED_reader": "{shop} answered you.",
+      "SHOP_ANSWERED_shop": "You answered. The reader can confirm, reply or ask for Binah Shelf's help.",
+      "proposed_reader": "{shop} offers to close: confirm if the problem is settled.",
+      "proposed_shop": "You offered to close: the reader confirms.",
+      "RESOLVED_REFUND_ALL": "Settled: the shop refunds the whole order.",
+      "RESOLVED_REFUND_ITEMS": "Settled: the shop refunds the books concerned.",
+      "RESOLVED_NO_REFUND": "Settled, without a refund.",
+      "ESCALATED": "The Binah Shelf team is looking into it with you both.",
+      "DECIDED": "The Binah Shelf team has decided."
+    },
+    "how": {
+      "title": "How it works",
+      "you": {
+        "title": "You report",
+        "hint": "with a photo if the problem shows"
+      },
+      "shop": {
+        "title": "{shop} answers",
+        "hint": "within 48 h, here or on WhatsApp"
+      },
+      "binah": {
+        "title": "Binah Shelf helps",
+        "hint": "if you do not agree, from 24 h"
+      },
+      "refund": {
+        "title": "Refund",
+        "hint": "sent with the payment if the shop agrees"
+      }
+    },
+    "resolve": {
+      "action": "Mark as resolved",
+      "title": "Is the problem settled?",
+      "description": "The dispute will be closed, without a refund.",
+      "confirm": "Yes, it is settled",
+      "done": "Dispute closed. Thank you.",
+      "actionShop": "Mark as resolved",
+      "titleShop": "Offer to close?",
+      "descriptionShop": "The reader will confirm the problem is settled.",
+      "confirmShop": "Offer",
+      "doneShop": "Offered: the reader confirms."
+    },
+    "escalate": {
+      "action": "Ask Binah Shelf for help",
+      "title": "Ask Binah Shelf for help?",
+      "description": "The team reads the messages and photos, then decides.",
+      "confirm": "Ask for help",
+      "done": "Sent: the Binah Shelf team is looking.",
+      "doneShop": "Sent: the Binah Shelf team is looking.",
+      "from": "Binah Shelf's help is available from {day} at {time}."
+    },
+    "reply": {
+      "label": "Your message",
+      "photos": "Photos",
+      "photosHint": "· optional",
+      "send": "Reply",
+      "busy": "Sending…",
+      "sent": "Message sent.",
+      "textInvalid": "Write between {min} and {max} characters."
+    },
+    "photos": {
+      "preview": "Photo {n}",
+      "remove": "Remove photo {n}",
+      "add": "Add a photo",
+      "count": "{count} of {max}",
+      "errors": {
+        "type": "Format refused",
+        "large": "Too large",
+        "unavailable": "Unavailable",
+        "tooMany": "Too many photos",
+        "failed": "Upload failed",
+        "notApproved": "Unavailable"
+      }
+    },
+    "banner": {
+      "label": "Dispute",
+      "answerBy": "Answer before {day} at {time}.",
+      "books": "Books concerned",
+      "picked": "Ticked when packing on {day} at {time}",
+      "notPicked": "Not ticked when packing",
+      "copyPhotos": "Your photos of the copy",
+      "readerPhotos": "The reader's photos",
+      "noPhoto": "No photo",
+      "noReaderPhoto": "No photo sent"
+    },
+    "refund": {
+      "action": "Refund",
+      "title": "Refund",
+      "description": "Choose what you refund. The reader is told.",
+      "all": "The whole order",
+      "items": "The ticked books",
+      "confirm": "Refund",
+      "done": "Refund recorded.",
+      "later": "The refund will be sent with the payment."
+    },
+    "disagree": {
+      "action": "I do not agree",
+      "title": "You do not agree",
+      "description": "Explain calmly: the reader and, if needed, the Binah Shelf team will read you.",
+      "reasonLabel": "Why",
+      "reasonMissing": "Choose a reason.",
+      "textLabel": "Your explanation",
+      "confirm": "Send",
+      "done": "Answer sent."
     }
   }
 }

@@ -151,6 +151,30 @@ module.exports = {
       to: { path: '^apps/api/src/moderation/', pathNot: '^apps/api/src/moderation/public/' },
     },
     {
+      name: 'disputes-boundaries',
+      comment: 'Epic 09 (story 09-04) : disputes n\'utilise que orders/public (parties, statut, dates, lignes d\'une commande), shops/public (la boutique de l\'appelant), listings/public (photos des parties), identity/public, notifications/public, audit/public, prisma (ses tables Dispute, DisputeMessage, DisputePhoto) et common ; du client Prisma généré, seulement client et enums. Jamais payments : epic 08 lit l\'issue par disputes/public.',
+      severity: 'error',
+      from: { path: '^apps/api/src/disputes/' },
+      to: {
+        path: '^apps/api/src/',
+        pathNot: '^apps/api/src/(disputes/|orders/public/|shops/public/|listings/public/|identity/public/|notifications/public/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+      },
+    },
+    {
+      name: 'disputes-public-only',
+      comment: 'Epic 09 : les autres modules n\'utilisent que disputes/public (admin pour 09-05, payments pour 08-07).',
+      severity: 'error',
+      from: { path: '^apps/api/(src|test)/', pathNot: '^apps/api/src/disputes/' },
+      to: { path: '^apps/api/src/disputes/', pathNot: '^apps/api/src/disputes/public/' },
+    },
+    {
+      name: 'orders-no-disputes',
+      comment: 'Epic 09 (story 09-04) : orders ne dépend pas de disputes (disputes lit orders/public) ; la pastille « Litige » de la liste des colis lit la table en lecture seule.',
+      severity: 'error',
+      from: { path: '^apps/api/src/orders/' },
+      to: { path: '^apps/api/src/disputes/' },
+    },
+    {
       name: 'catalog-no-shelf-no-identity',
       comment: 'Epics 06, 04 et 05 : le catalogue ne dépend ni de shelf, ni de identity, ni de listings, ni de inventory (il lit les colonnes de Listing, rien de plus).',
       severity: 'error',
@@ -279,11 +303,11 @@ module.exports = {
     },
     {
       name: 'images-via-listings-only',
-      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux. Story 15-06 : l\'e2e des brouillons remplace le client réseau de même (photos détruites avec le brouillon).',
+      comment: 'Epic 04 (story 04-03) : seul listings parle à Cloudinary (common/images détient le secret) ; son e2e remplace le client réseau par un faux. Story 15-01 : les couvertures (listings/covers) y vivent ; leur e2e remplace aussi le client réseau par un faux. Story 15-06 : l\'e2e des brouillons remplace le client réseau de même (photos détruites avec le brouillon). Story 09-04 : l\'e2e des litiges aussi (photos de litige gardées puis détruites par le nettoyage).',
       severity: 'error',
       from: {
         path: '^apps/api/(src|test)/',
-        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers|drafts)\\.e2e-spec\\.ts$)',
+        pathNot: '^apps/api/(src/(listings|common/images)/|test/(listing-photos|edition-covers|drafts|disputes)\\.e2e-spec\\.ts$)',
       },
       to: { path: '^apps/api/src/common/images/' },
     },

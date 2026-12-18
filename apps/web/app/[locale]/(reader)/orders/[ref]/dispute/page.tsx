@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { SessionRefresh } from "@/components/auth/session-refresh";
+import { ReaderDispute } from "@/components/disputes/reader-dispute";
+import { ClientMessages } from "@/components/shell/client-messages";
+import { visitorApi } from "@/lib/api";
+import { readDispute } from "@/lib/disputes";
+import { routes } from "@/lib/navigation";
+import { orderRefOf } from "@/lib/orders";
+import { requireSession } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("disputes");
+  return { title: t("form.title") };
+}
+
+/**
+ * `/orders/BNH-…/dispute` (story 09-04, boards Litige and Litige-mobile): « Un souci avec cette
+ * commande ? », read from `/v1/orders/{ref}/dispute` with the buyer's cookies. Another reader's
+ * order, or an unknown ref, is the 404 page.
+ */
+export default async function OrderDisputePage({ params }: { params: Promise<{ ref: string }> }) {
+  const ref = orderRefOf((await params).ref);
+  if (!ref) notFound();
+  const here = `${routes.orders}/${ref}/dispute`;
+  const access = await requireSession(routes.orders);
+  if (!access.user) return <SessionRefresh next={access.next} />;
+  const read = await readDispute(await visitorApi(), ref, "reader");
+  if (read.kind === "signedOut") return <SessionRefresh next={here} />;
+  if (read.kind === "none") notFound();
+  return (
+    <ClientMessages segment="orderDispute">
+      <ReaderDispute view={read.view} />
+    </ClientMessages>
+  );
+}

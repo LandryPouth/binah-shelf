@@ -1,5 +1,6 @@
 import type { Order } from "@binah/openapi-client";
 import { BookCover } from "@binah/ui/components/book-cover";
+import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { ChevronLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,8 +24,9 @@ import { doualaTime } from "@/lib/orders";
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
  * Payment is epic 08. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
+ * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  */
-export function OrderView({ order, readerName }: { order: Order; readerName: string }) {
+export function OrderView({ order, readerName, disputeEntry = null }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -50,6 +52,11 @@ export function OrderView({ order, readerName }: { order: Order; readerName: str
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
           <OrderActions order={order} />
+          {disputeEntry ? (
+            <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">
+              <Link href={`${routes.orders}/${order.ref}/dispute`}>{t(`dispute.${disputeEntry}`)}</Link>
+            </Button>
+          ) : null}
         </div>
       </header>
 

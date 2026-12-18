@@ -98,7 +98,7 @@ export class PhotoUploadsService {
       throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées en une heure : réessayez plus tard.');
     if ((await tx.photoUpload.count({ where: since(DAY_MS) })) >= limits.perDay)
       throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'TOO_MANY_UPLOADS', 'Trop de photos envoyées aujourd’hui : réessayez demain.');
-    if ((await tx.photoUpload.count({ where: { ...owner, listingPhoto: null, bookRequest: null } })) >= limits.unattached)
+    if ((await tx.photoUpload.count({ where: { ...owner, listingPhoto: null, bookRequest: null, disputePhoto: null } })) >= limits.unattached)
       throw new ApiError(
         HttpStatus.TOO_MANY_REQUESTS,
         'TOO_MANY_UPLOADS',
@@ -199,7 +199,11 @@ export class PhotoUploadsService {
       const [row] = await tx.$queryRaw<Array<{ publicId: string }>>(Prisma.sql`
         SELECT "publicId" FROM "PhotoUpload" WHERE "id" = ${id}::uuid AND ${ownedBy} FOR UPDATE`);
       if (!row) throw uploadNotFound();
-      if ((await tx.listingPhoto.count({ where: { uploadId: id } })) > 0 || (await tx.bookRequest.count({ where: { photoUploadId: id } })) > 0)
+      if (
+        (await tx.listingPhoto.count({ where: { uploadId: id } })) > 0 ||
+        (await tx.bookRequest.count({ where: { photoUploadId: id } })) > 0 ||
+        (await tx.disputePhoto.count({ where: { uploadId: id } })) > 0
+      )
         throw new ApiError(HttpStatus.CONFLICT, 'PHOTO_ATTACHED', 'Cette photo est déjà sur un livre.');
       await tx.photoUpload.updateMany({ where: { id, status: { not: 'DISCARDED' } }, data: { status: 'DISCARDED', discardedAt: new Date() } });
       return row.publicId;

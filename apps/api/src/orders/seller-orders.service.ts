@@ -53,6 +53,10 @@ const ROW_SELECT = {
   handedOverAt: true,
   buyer: { select: { name: true } },
   items: { select: { quantity: true, title: true }, orderBy: { title: 'asc' } },
+  // Story 09-04's « Litige » chip: a read of the open dispute, never a write (`disputes` owns the table).
+  // The open statuses of `disputes/disputes.service.ts` OPEN_STATUSES, copied: `orders` never imports `disputes`
+  // (module cycle). A status added there must be added here; the chip test pins each one.
+  disputes: { where: { status: { in: ['OPEN', 'SHOP_ANSWERED', 'ESCALATED'] } }, select: { id: true }, take: 1 },
 } satisfies Prisma.OrderSelect;
 type Row = Prisma.OrderGetPayload<{ select: typeof ROW_SELECT }>;
 
@@ -74,6 +78,7 @@ function rowDto(row: Row): SellerOrderRowDto {
     acceptBy: row.acceptBy,
     acceptedAt: row.acceptedAt,
     handedOverAt: row.handedOverAt,
+    disputeOpen: row.disputes.length > 0,
   };
 }
 

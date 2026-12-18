@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-18T12:26:34.785Z",
+  "story": "epics/epic-09-handover-and-disputes/story-09-04-open-a-dispute",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-18T12:26:32.702Z",
+    "git": {
+      "commit": "aaee1ea64345ae0c65b7f7e5e64adbe637bec7a0",
+      "shortCommit": "aaee1ea",
+      "branch": "story-09-04-open-a-dispute",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "d7287b7aa728ecccf04d7408d31702ce56dbaa3e"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -28,8 +28,9 @@ import { HandoverEntry } from "./handover-entry";
  * a ready parcel is handed over with the reader's code (`HandoverEntry`), then reads « Remise ». Story 09-02:
  * the progress bar is the order's timeline, the same as the reader's (`OrderTimeline`). `readOnly` (a
  * suspended shop, story 10-03): the parcel without « Accepter », ticks, « Colis prêt » nor the code.
+ * `children`: the order's « Litige » (story 09-04), shown under the timeline.
  */
-export function ParcelView({ parcel: initial, readOnly = false }: { parcel: SellerParcel; readOnly?: boolean }) {
+export function ParcelView({ parcel: initial, readOnly = false, children }: { parcel: SellerParcel; readOnly?: boolean; children?: React.ReactNode }) {
   const t = useTranslations("sellerParcel");
   const refresh = useRefreshWithLoading();
   const trackLoading = useTrackLoading();
@@ -93,6 +94,9 @@ export function ParcelView({ parcel: initial, readOnly = false }: { parcel: Sell
       </header>
 
       <OrderTimeline timeline={parcel.timeline} mode={parcel.mode} handedOverByAdmin={parcel.handedOverByAdmin} layout="bar" className="mt-7" />
+
+      {/* Story 09-04: the order's « Litige », right under where it stands. */}
+      {children}
 
       <div className="mt-8 grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
         <section aria-labelledby="parcel-books" className="min-w-0">

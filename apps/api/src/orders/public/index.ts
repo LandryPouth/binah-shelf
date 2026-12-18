@@ -15,3 +15,5 @@ export { OwnerHandoverDto, OwnerOrderDto } from '../owner-handover.dto.js';
 // The connected home (story 11-07): the reader's order on its way, the copies they bought, their last delivery place.
 export { boughtCopies, type BoughtCopy, type DeliveryPlace, lastDeliveryPlace, orderOnItsWay, type OrderOnItsWay } from '../home-read.js';
 export { OrderPickupWindowDto } from '../orders.dto.js';
+// Story 09-04: what `disputes` reads of an order (parties, status, window dates, lines); it decides who may see it.
+export { disputeOrder, disputeOrderById, type DisputeOrder, type DisputeOrderItem } from '../dispute-facts.js';
