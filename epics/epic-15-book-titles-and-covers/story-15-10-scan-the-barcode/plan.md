@@ -22,3 +22,12 @@
 
 ## Review findings
 
+
+## Review findings
+
+### Round 1 — PASS (fresh reviewer, QUICK) — 0 P1, 4 P3
+
+- [ ] P3 apps/web/components/seller/book-fields.tsx:320 — focus return after « Caméra indisponible » depends on a setTimeout racing React's commit and `useReturnFocus` (focus may land on « Scanner ») — fix: focus the ISBN field from an effect keyed on `scanUnavailable` once `open` is false, or give `Overlay` a return-focus target.
+- [ ] P3 apps/web/components/seller/studio/isbn-scanner.tsx (onIsbn) + book-fields.tsx:315 — after a successful scan answered CATALOGUE, « Scanner » unmounts and focus falls to body — fix: on `onIsbn`, focus the ISBN field the same way.
+- [ ] P3 apps/web/lib/barcode-scan.ts (read loop catch) — `detect` throwing on every frame, or the track ending (`ended`), loops forever on a frozen view with no message — fix: after N consecutive errors or on `track.onended`, call `unavailable()`; test it.
+- [ ] P3 apps/web/__tests__/listing-studio.test.tsx — no test unmounts the scanner/studio while the overlay is open — fix: add a test that the camera is stopped on unmount.
