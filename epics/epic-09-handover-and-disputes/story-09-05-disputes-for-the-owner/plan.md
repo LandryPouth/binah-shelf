@@ -25,6 +25,10 @@ Avoid: any money table, refunds, payouts (09-06, epic 08); `orders` internals be
 - Assumption (owner absent): the counts are over the 12 months before now, by `openedAt`: reader = disputes they opened, refunded (`outcome` REFUND_*), decided against them (`decidedAgainst READER`); shop = disputes on its orders, refunded, decided against it (`SHOP`). The dispute on screen counts too (it is in the 12 months). Numbers only.
 - Assumption (owner absent): « Litiges » lists the escalated disputes only, oldest escalation first, at most 200 (the guichet's other queues' cap); no archive of decided ones (the journal line links to the order; the detail page by id stays readable after the decision).
 - Assumption (owner absent): no per-account limit on the decision route: `@Roles('ADMIN')` with the second factor, one decision per dispute by the row lock.
+- AC5 says « 403 » for a reader or a shop; since 10-07 the guichet answers **404 `NOT_FOUND`** to anyone but a confirmed admin (signed out included) and 403 `SECOND_FACTOR_REQUIRED` to an admin without the factor. The admin routes inherit that stricter rule; the e2e asserts 404 `NOT_FOUND` for reader, shop and signed out, and 403 for the admin without the factor. Not a weaker test: the route hides itself rather than saying it exists.
+- `OwnerDisputesModule` is controller-free (09-03's `OwnerHandoverModule` pattern): `roles-coverage.spec.ts` counts every module imported by `AdminModule` as the admin space, so importing `DisputesModule` (the parties' routes) or `NotificationsModule` there fails rule C3. `DisputesModule` imports `OwnerDisputesModule` and registers the `DISPUTE_DECIDED` notification hook (`onDecided`) and its renderer at init.
+- The decision's numbers (outcomes, coherent sides, 10–500) live in `packages/shared` (`DISPUTE_DECISION_RULES`) for the web; `dispute-decision.spec.ts` checks the API's table equals it.
+- The owner's page shows the order's status with its own words (`adminDisputes.detail.status`): `orders.statuses` splits « prête » by mode, and the owner DTO carries no mode.
 - Web: the tab « Litiges » sits after « Commandes »; the desk sentence counts the queue through `GET /v1/admin/disputes` (`total`). The decision form confirms in an `AlertOverlay` (10-03's reason pattern) before `POST`.
 
 ## Security Questions (for the STRICT review)
@@ -44,13 +48,13 @@ Avoid: any money table, refunds, payouts (09-06, epic 08); `orders` internals be
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
+1. apps/api/test/disputes-admin.e2e-spec.ts::AC1: « Litiges » lists a dispute escalated by the reader and one open for 4 days (escalated by « Système », journaled), not one the parties resolved
+2. apps/api/test/disputes-admin.e2e-spec.ts::AC2: « Rembourser ces livres » on 1 book of 3: DECIDED, REFUND_ITEMS, decidedAgainst SHOP, one DISPUTE_DECIDED line with before/after and the reason, both parties see it and are told, no money moves
+3. apps/api/test/disputes-admin.e2e-spec.ts::AC3: a dispute the shop left unanswered 48 h: the job escalates it by « Système », journaled, and it is listed
+4. apps/api/test/disputes-admin.e2e-spec.ts::AC4: a decided dispute decided again: 409 DISPUTE_ALREADY_DECIDED, nothing written; and the other refusals of a decision
+5. apps/api/test/disputes-admin.e2e-spec.ts::AC5: a reader or a shop on the admin dispute routes is refused (the guichet answers 404 NOT_FOUND to anyone but a confirmed admin, story 10-07); nothing changes
+6. apps/api/test/disputes-admin.e2e-spec.ts::AC6: two instances start the escalation job at once: one runs, each dispute is escalated once
+7. apps/web/__tests__/admin-disputes.test.tsx::lists the escalated disputes: who sent it, the ref and shop, the reason, the last thing said, « Ouvrir » (plus the browser check at 390/1440 px, fr/en, recorded in tasks.md)
 
 ## Commands
 
