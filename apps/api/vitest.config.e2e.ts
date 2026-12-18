@@ -74,6 +74,7 @@ export default defineConfig({
       WHATSAPP_TEMPLATE_ORDER_HANDED_OVER: '',
       WHATSAPP_TEMPLATE_DISPUTE_OPENED: '',
       WHATSAPP_TEMPLATE_DISPUTE_ANSWERED: '',
+      WHATSAPP_TEMPLATE_DISPUTE_DECIDED: '',
       // The webhook is off unless a test turns it on with its own test-only secret (story 03-06).
       WHATSAPP_APP_SECRET: '',
       WHATSAPP_VERIFY_TOKEN: '',

@@ -15299,7 +15299,8 @@
           "REFUND_AGREED",
           "PROPOSED_RESOLVED",
           "RESOLVED",
-          "ESCALATED"
+          "ESCALATED",
+          "DECIDED"
         ]
       },
       "DisputeDisagreeReason": {

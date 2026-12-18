@@ -518,6 +518,7 @@ model User {
   /// Story 09-04: the disputes this account opened, and what it wrote in their threads.
   disputesOpened          Dispute[]                @relation("DisputeOpener")
   disputeMessages         DisputeMessage[]         @relation("DisputeMessageAuthor")
+  disputesDecided         Dispute[]                @relation("DisputeDecider")
 }
 
 /// The languages of the site (story 12-01): `/fr/…` and `/en/…`.
@@ -1393,6 +1394,8 @@ enum NotificationKind {
   DISPUTE_OPENED
   /// The shop answered the reader's dispute (story 09-04); only a link, never the text or a photo.
   DISPUTE_ANSWERED
+  /// The owner decided an escalated dispute (story 09-05), to the reader and the shop's owner; only a link, never the reason.
+  DISPUTE_DECIDED
 }
 
 enum NotificationChannel {
@@ -1889,6 +1892,16 @@ enum DisputeEntryKind {
   PROPOSED_RESOLVED
   RESOLVED
   ESCALATED
+  /// The owner's decision (story 09-05): side OWNER, `itemIds` the lines refunded.
+  DECIDED
+}
+
+/// Whom the owner's decision went against (story 09-05): a refund is against the shop or no one,
+/// « Pas de remboursement » against the reader or no one.
+enum DisputeDecidedAgainst {
+  SHOP
+  READER
+  NONE
 }
 
 /// « Je ne suis pas d'accord »: the shop's reason, always with a text.
@@ -1905,33 +1918,43 @@ enum DisputeDisagreeReason {
 /// CHECKs: `Dispute_items_present` (at least one line), `Dispute_outcome_whole` (outcome and its
 /// author together, a refund of items names them), `Dispute_closed_dated` (RESOLVED/DECIDED have `resolvedAt`).
 model Dispute {
-  id                     String              @id @default(uuid()) @db.Uuid
-  orderId                String              @db.Uuid
-  order                  Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  openedById             String?             @db.Uuid
-  openedBy               User?               @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: SetNull)
+  id                     String                 @id @default(uuid()) @db.Uuid
+  orderId                String                 @db.Uuid
+  order                  Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  openedById             String?                @db.Uuid
+  openedBy               User?                  @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: SetNull)
   reason                 DisputeReason
   /// The order lines the dispute is about (every line for NOT_HANDED_OVER and CODE_CONTESTED).
-  itemIds                String[]            @db.Uuid
-  status                 DisputeStatus       @default(OPEN)
+  itemIds                String[]               @db.Uuid
+  status                 DisputeStatus          @default(OPEN)
   outcome                DisputeOutcome?
   /// The lines the shop agreed to refund (REFUND_ITEMS; every line for REFUND_ALL).
-  refundItemIds          String[]            @default([]) @db.Uuid
+  refundItemIds          String[]               @default([]) @db.Uuid
   outcomeBy              DisputeOutcomeBy?
   escalatedBy            DisputeEscalatedBy?
-  openedAt               DateTime            @default(now())
+  openedAt               DateTime               @default(now())
   /// The shop's first answer (a message, a disagreement, a refund): stops the 48 h silence escalation.
   shopAnsweredAt         DateTime?
   /// « Marquer comme résolu » by the shop: the reader's confirmation resolves it.
   shopProposedResolvedAt DateTime?
   resolvedAt             DateTime?
   escalatedAt            DateTime?
+  /// The owner's decision (story 09-05): set together when `status` is DECIDED (CHECK `Dispute_decision_whole`).
+  decidedAt              DateTime?
+  /// The admin who decided; null once their account is deleted (the decision stays).
+  decidedById            String?                @db.Uuid
+  decidedBy              User?                  @relation("DisputeDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  /// Shown to both parties as written; 10–500 code points (CHECK `Dispute_decision_reason_range`).
+  decisionReason         String?
+  /// Read by 08-08's trust option and epic 18; never shown to the parties.
+  decidedAgainst         DisputeDecidedAgainst?
   messages               DisputeMessage[]
 
   @@unique([orderId], map: "Dispute_one_open_per_order", where: raw("\"status\" IN ('OPEN', 'SHOP_ANSWERED', 'ESCALATED')"))
   @@index([orderId])
   @@index([openedById, openedAt])
   @@index([status, openedAt])
+  @@index([status, escalatedAt])
 }
 
 /// One entry of a dispute's thread (story 09-04): a record, not a chat. `text` (10–1 000 code points,

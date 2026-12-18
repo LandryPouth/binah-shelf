@@ -3971,7 +3971,7 @@ export interface components {
         /** @enum {string} */
         DisputeSide: "READER" | "SHOP" | "OWNER" | "SYSTEM";
         /** @enum {string} */
-        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED";
+        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED" | "DECIDED";
         /** @enum {string} */
         DisputeDisagreeReason: "BOOK_AS_DESCRIBED" | "CHECKED_AT_HANDOVER" | "NOT_THIS_SHOP_BOOK" | "OTHER";
         DisputeEntryDto: {
