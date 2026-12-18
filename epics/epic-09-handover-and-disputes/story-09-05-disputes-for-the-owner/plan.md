@@ -70,3 +70,12 @@ pnpm typecheck (api, web, openapi-client), lint
 Revert the merge, then run `prisma/rollbacks/20261218200100_dispute_decided_kinds.down.sql` before the reverted code starts and `20261218200000_dispute_decisions.down.sql` once it is up (runbooks in the files). Decided disputes keep their `DECIDED` status and outcome.
 
 ## Review findings
+
+### Round 1 — PASS (fresh reviewer, security / bypass) — 0 P1, 2 P2, 4 P3
+
+- [ ] P2 apps/web/components/admin/disputes/owner-dispute.tsx:194 — the form starts on REFUND_ALL + « Du lecteur » and the confirm step never restates the choice: a forgotten radio records a final REFUND_ALL of every book against the shop — fix: no default outcome nor side, submit refused until both are chosen; `adminDisputes.decision.confirm.description` restates outcome, book count and side (fr/en); web tests for both.
+- [ ] P2 apps/api/src/disputes/owner-disputes.service.ts:162 — a SUSPENDED shop's owner is still told DISPUTE_DECIDED, against the spec edge case (« suspended or without owner: no one on the shop side is told ») — fix: select `store.status` in `disputeOrderById` (orders/dispute-facts.ts) and skip the shop side when SUSPENDED; e2e test.
+- [ ] P3 owner-disputes.service.ts (decide) — a deleted reader is still queued DISPUTE_DECIDED (spec: only the shop is told) — fix: skip the buyer when `dispute.openedById` is null; test.
+- [ ] P3 migrations 20261218200000_dispute_decisions(.down).sql — CHECK `Dispute_decision_whole` NOT VALID: after a rollback + re-apply, DECIDED rows lacking decidedAt make every UPDATE fail (e.g. `forgetAccount`'s updateMany) — fix: the down script moves DECIDED rows back to a state the CHECK accepts (or the up backfills then VALIDATE CONSTRAINT); migration test; runbook note.
+- [ ] P3 tasks.md — still says « admin access (403) » while non-admins get 404 (10-07 gate, decided in plan.md) — fix: align the wording.
+- [ ] P3 UI side labels « En faveur de : Du lecteur / De la boutique / Sans suite » differ from the spec's « faute de la boutique / sans faute » — fix: align spec and UI (copy decision recorded in Decisions as `Assumption (owner absent)`).
