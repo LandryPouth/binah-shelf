@@ -166,6 +166,16 @@ deux côtés.
 
 ## Premier déploiement
 
+### Avant de commencer
+
+- **Publier `develop` vers `main`** par une PR. Render (`binah-api`) et Vercel mettent `main` en
+  production, et au 30/12/2026 `main` ne contient encore que le commit initial : ni `render.yaml`,
+  ni l'application.
+- **Identité de l'éditeur** : remplir `name`, `address`, `publicationDirector` et `contact` dans
+  `apps/web/lib/publisher.ts`, par une PR, avant cette publication. Tant qu'un champ manque, le
+  build de **production** de Vercel s'arrête en le nommant.
+- **Paiement** : voir « Paiement (epic 08) » avant de viser la production.
+
 Dans cet ordre, une seule fois (le propriétaire) :
 
 1. **Neon** : créer le projet (région Frankfurt), la base `binah`, et une branche `preview`. Noter
@@ -177,7 +187,10 @@ Dans cet ordre, une seule fois (le propriétaire) :
    Neon (*Connection pooling* décoché, hôte sans `-pooler`), jamais celle par défaut : les
    migrations passent par cette URL et Prisma Migrate a besoin d'un verrou de session que le
    pooler de Neon (PgBouncer en mode transaction) ne garde pas (erreur P1002).
-2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et demande chaque variable
+2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et crée les deux services
+   d'un coup : même pour la seule préview, il demande les valeurs de production, et une carte de
+   paiement pour l'offre Starter de `binah-api`. Il peut lancer un premier déploiement dès la
+   création (à vérifier) ; un échec faute de variables n'abîme rien. Il demande chaque variable
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
    de production ; préview : l'URL directe de la branche Neon `preview` (sans `-pooler`), `PRODUCTION_DB_HOST`, et rien
    de Meta ni de Resend (ses clés `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`,
@@ -186,7 +199,14 @@ Dans cet ordre, une seule fois (le propriétaire) :
    WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
    main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
-   `vercel.json`). Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
+   `vercel.json`). Deux réglages tout de suite, avant de relier quoi que ce soit à `main` :
+   - *Settings* → *Environments* → *Production* → *Branch Tracking* : la branche est `main` ;
+   - au même endroit, couper **Auto-assign Custom Production Domains**. Sinon chaque fusion dans
+     `main` met le site en production toute seule, peut-être avant l'API et ses migrations. Coupé,
+     Vercel construit le déploiement et attend *Promote*. Ce réglage retient le **domaine
+     personnalisé** seulement : l'adresse `<projet>.vercel.app` suit le dernier build de `main`.
+
+   Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
    `binah-api-preview` en **Preview** ; `EDGE_PROXY_SECRET` pareil ; `NEXT_PUBLIC_SITE_URL` en
    Production seulement ; `PRODUCTION_API_URL` = URL de `binah-api` en **Preview** seulement : le
    build d'une préview dont `API_URL` y mène s'arrête. Une préview ne pointe jamais vers l'API de production.
@@ -203,12 +223,16 @@ Dans cet ordre, une seule fois (le propriétaire) :
    Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
    jusqu'à l'étape 6.
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
-   domaine de production ; l'URL Vercel de la branche `develop` pour la préview).
+   domaine de production ; l'URL Vercel de la branche `develop` pour la préview). Le site a besoin
+   de l'adresse de l'API (`API_URL`) et l'API de celle du site : créer d'abord le service Render
+   (son adresse existe même si son premier démarrage échoue), puis le projet Vercel, puis poser
+   `FRONTEND_URL` et redéployer l'API. Jusque-là l'API refuse de démarrer, c'est normal.
 5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
    `WHATSAPP_VERIFY_TOKEN`.
 6. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
-   remplir d'abord avec le seed (voir « Préview »), puis se connecter avec les comptes de
-   démonstration.
+   remplir d'abord avec le seed (voir « Préview »), qui ne crée aucun compte : ouvrir les
+   siens sur le site (codes et liens dans les journaux Render), puis les passer vendeur ou admin
+   (`seller:grant`, `admin:grant`, avec le `DATABASE_URL` de la préview).
    1. Vercel → le projet → *Settings* → *General* → *Vercel Toolbar* → *Pre-Production
       Deployments* : **Off**, *Save*, puis redéployer la préview. La barre d'outils de Vercel est
       refusée par la CSP : allumée, elle remplit la console de fausses alertes.
@@ -224,7 +248,9 @@ Dans cet ordre, une seule fois (le propriétaire) :
 7. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
-   toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
+   toutes et aucune migration n'est appliquée. Ensuite seulement, quand l'API répond, Vercel →
+   *Deployments* → le build de `main` → `⋯` → *Promote* (un build fait avant que les variables
+   soient posées se refait d'abord : *Redeploy*).
 8. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
    le site s'ouvre en HTTPS.
    Puis les protections, dans un terminal (remplacer `<site>` et `<API>`) :
@@ -245,8 +271,10 @@ Dans cet ordre, une seule fois (le propriétaire) :
    - 3e : `strict-transport-security` et `x-content-type-options: nosniff`. Jamais `x-powered-by`.
    - 4e : une ligne `Contact:` avec votre adresse.
 
-   Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
-   machine avec le `DATABASE_URL` de production (jamais un seed).
+   Puis un compte admin : créer son compte sur le site et confirmer l'email, puis
+   `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une machine avec le
+   `DATABASE_URL` de production (jamais un seed), et ouvrir `/admin` aussitôt pour enrôler le
+   second facteur (le premier enrôlement fait confiance à qui l'ouvre le premier).
 
 ## Préview
 
@@ -258,12 +286,26 @@ Dans cet ordre, une seule fois (le propriétaire) :
   par Render (jamais les clés de développement du dépôt), les cookies sont `Secure` (site en
   HTTPS), les traductions sont factices. Elle n'a donc besoin d'aucun compte Meta ni Resend, et
   ne garde que des données de démonstration.
+- **Jamais `seed:demo` ni ses comptes** sur un site public, préview ou production : le secret du
+  second facteur et les codes de secours de son admin se calculent depuis ce dépôt public. Le
+  script accepte pourtant une base distante avec `SEED_ALLOW=1`.
+- **Jamais de copie des données de production** dans la préview, qui tourne en mode
+  développement : une branche Neon copie sa base mère, ne pas recréer `preview` depuis la
+  production une fois qu'elle a des données.
+- Ne poser ni `RESEND_API_KEY` ni variable WhatsApp sur la préview : rien ne les refuse, et des
+  messages partiraient vraiment.
+- Elle n'a que `CLOUDINARY_CLOUD_NAME` : l'envoi de photos y répond « indisponible ».
+- Vercel protège les adresses de préview par sa connexion (*Deployment Protection*, réglage par
+  défaut d'un nouveau projet) : un testeur extérieur, les parcours automatiques et les moniteurs
+  n'y accèdent pas sans un contournement (*Protection Bypass for Automation*) ou sans couper la
+  protection. Décision du propriétaire (story 13-07).
 - Les routes de développement (`/v1/dev/whatsapp`) y restent fermées : elles ne s'ouvrent qu'avec
   `BINAH_DEV_ROUTES=1` sur une machine de développeur, jamais posé sur Render (le contrôle au
   démarrage de la préview le refuse).
 - Offre gratuite : pas de *pre-deploy*, les migrations passent au démarrage, juste après le
   contrôle de la préview (qui refuse l'hôte de production) ; l'API s'endort après 15 min sans
-  requête (premier appel lent).
+  requête (premier appel lent), et ses tâches planifiées (expiration des commandes, rappels) ne
+  tournent alors pas.
 - Seed, depuis une machine qui connaît l'hôte de production :
 
   ```
@@ -310,6 +352,38 @@ Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/op
    déploiement s'arrête et l'ancienne version continue de servir.
 4. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
 
+### Si une migration échoue
+
+Prisma la note comme échouée et refuse ensuite toute migration (erreur `P3009`) : les
+déploiements suivants s'arrêtent, et la préview, qui migre au démarrage, ne démarre plus. Lire
+l'erreur dans les journaux et regarder ce qui a été appliqué dans la base, corriger, puis le dire
+à Prisma (en production : sur l'accord du propriétaire) :
+
+```
+pnpm --filter @binah/api exec prisma migrate resolve --rolled-back <migration>   # rien n'en reste dans la base : elle sera rejouée
+pnpm --filter @binah/api exec prisma migrate resolve --applied <migration>       # elle a été finie à la main
+```
+
+`DATABASE_URL` doit être exporté dans le terminal (lu sans écho), sinon Prisma prend celui du
+`.env`. Puis redéployer.
+
+## Publier une nouvelle version
+
+1. PR `develop` → `main`, fusionnée par le propriétaire.
+2. **L'API d'abord** : *Manual Deploy* de `binah-api`, attendre qu'elle réponde.
+3. **Puis le site** : *Promote* du build Vercel de `main`.
+
+L'ancien site parle un moment à la nouvelle API : elle doit l'accepter. Seule exception, un
+changement des conditions : le web d'abord (voir ci-dessous).
+
+## Paiement (epic 08)
+
+Dès que l'epic 08 est fusionnée, un démarrage de l'API en production exige `MMGATE_API_TOKEN` et
+refuse `PAYMENT_PROVIDER=simulated`. Aucun interrupteur « paiement fermé » n'existe : lancer sans
+MMGate demande d'abord de le coder. En préview (mode développement), le fournisseur par défaut est
+le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
+que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
+
 ## Changer les conditions (nouvelle version)
 
 Les quatre pages légales et la case portent un numéro de version (story 13-03). Un changement de
@@ -334,7 +408,11 @@ Revenir en arrière après une nouvelle version : les comptes qui l'ont accepté
 ## Revenir en arrière
 
 - **Code** : Render → `binah-api` → *Rollback* vers le déploiement précédent ; Vercel →
-  *Instant Rollback*. Aucun build n'est refait.
+  *Instant Rollback*. Aucun build n'est refait. Si les deux reculent, **le site d'abord, puis
+  l'API** (l'ordre inverse d'une publication) : le nouveau site peut appeler des routes que
+  l'ancienne API n'a pas. Après un *Instant Rollback*, Vercel ne met plus rien en production tout
+  seul : le prochain *Promote* le rétablit, et rebrancherait la mise en production automatique
+  (la recouper, voir « Premier déploiement »).
 - **CSP** (une page ne marche plus et la console dit « Content Security Policy ») : Vercel →
   *Settings* → *Environment Variables* → `CSP_ENFORCE` = `false` (**Production**), puis
   *Deployments* → le déploiement en ligne → `⋯` → *Redeploy*. La nouvelle valeur ne prend effet
