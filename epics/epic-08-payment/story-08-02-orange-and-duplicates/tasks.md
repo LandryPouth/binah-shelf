@@ -20,7 +20,7 @@
 ## Validation
 
 - [ ] Commands green via `heavy` (one verify at close)
-- [ ] Browser 390/1440, fr/en, through `binah-heavy binah-serve` and `cdt`: the sheet, …0 to « C'est payé », …4 past the 3 minutes, …5, an order that ended
+- [x] Browser 390/1440, fr/en, through `binah-heavy binah-serve` and `cdt`: the sheet, …0 to « C'est payé », …4 past the 3 minutes, …5, an order that ended (evidence under criterion 11 of spec.md)
 
 ## Human to-do
 
@@ -44,6 +44,19 @@ Targeted runs, on `binah_s0802_test` for the e2e:
 - Seen failing first: 10 unit tests (`dial-code`, `normalise`), 23 of 23 e2e (`payments-orange` and its migration spec), 17 of 19 (`payment-orange.test.tsx`).
 - API and web typecheck, lint (only warnings that were already there), `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check` (no breaking change): green.
 
+Review round 1 (1 P2, 17 P3): all fixed, none refused. Targeted runs after it:
+- API unit, `src/payments`: 191 passed. API e2e on `binah_s0802_test` (`payments-orange`, `payments`, `migrations/payments-orange`, `mark-paid`): 75 passed.
+- Web: 60 test files, 902 passed.
+- Seen failing first: 13 unit rows (P2-1, P3-2 to P3-4), 16 web tests (P3-1, P3-5, P3-7 among them).
+- API and web typecheck, lint of the touched files, `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check`: green.
+
+Browser check, beyond criterion 11:
+- Same code and the right time after a reload and in a second tab; no code in the HTML nor the RSC payload of the order and payment pages; « Composer » only with an Android user agent, `tel:%23150*47*000000%23`.
+- …3: refused, « Réessayer », the box unticked, a new code. …4: the code gone at 0:00, no retry, right words after 5 minutes, the open page switched by itself once the reservation ended.
+- Offline on the code screen: code and countdown stay. 3 min 30 s of reservation left: « La réservation de vos livres se termine trop tôt pour payer. »
+- The API log holds neither a code nor a paying number; the two `PROVIDER_DIAL_CODE_UNUSABLE` alerts are the …5 payments.
+- Not seen in a real browser: the 30 s reads after 5 minutes (the switch came before the slow ones began; `payment-orange.test.tsx` covers them), « Copier le code » itself (tests only), a real phone.
+
 ### Rollback Notes
 
 Revert the story's commits, then `apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql` (two nullable columns; operations stay and are followed by their IDOPER, proved by `test/migrations/payments-orange.e2e-spec.ts`). No configuration and no new environment variable.
@@ -64,9 +77,10 @@ The titles of 08-01 that a scan of this diff finds removed or changed, each with
 | `apps/api/test/payments.e2e-spec.ts` | « a number known to be Orange’s: 422 before anything is written or sent; one we do not know still goes » | renamed: Orange is paid now; the 422 is the missing consent |
 | `apps/api/test/payments.e2e-spec.ts` | « refused before anything is sent: Orange, a bad number, an amount or a status from the client, an ended order » | renamed: « Orange » reads « Orange without consent » |
 | `apps/api/src/payments/provider/normalise.spec.ts` | « collection: Orange passive mode is still inserted » | same title; the expected answer gained the code, the amount and the seconds |
-| `apps/web/__tests__/help-page.test.tsx` | « the FAQ says « bientôt » for what a later story brings: Orange Money; … » | renamed: the FAQ explains Orange |
-| `apps/web/__tests__/payment.test.tsx` | « opens « Payer avec »: MTN chosen, Orange « bientôt », … » | renamed: « bientôt » is gone |
+| `apps/web/__tests__/help-page.test.tsx` | « the FAQ says « bientôt » for what a later story brings: Orange Money; paying with MTN (story 08-01), the 4-digit code (09-01) and the dispute (09-04) are here » | renamed: the FAQ explains Orange |
+| `apps/web/__tests__/payment.test.tsx` | « opens « Payer avec »: MTN chosen, Orange « bientôt », the order's number; sends no amount, then the payment's page » | renamed: « bientôt » is gone |
 | `apps/web/__tests__/payment.test.tsx` | « %s, an Orange number: said under the field, nothing sent; an unknown one still goes » | void in part: an Orange number is paid (`payment-orange.test.tsx`); the unknown number stays, as « an unknown number goes as the radio says » |
 | `apps/web/__tests__/payment.test.tsx` | « an Orange number on the order is not proposed for MTN, and says so in English on /en » | void in part: it is prefilled and selects Orange; the English sheet is `payment-orange.test.tsx` « criterion 10: the sheet… (/en) » |
-| `apps/web/__tests__/payment.test.tsx` | « %s and no payment to read: … look at the phone, never that nothing was asked » | renamed: the words are « reload before trying », the claim not to say nothing was asked is kept |
+| `apps/web/__tests__/payment.test.tsx` | « %s and no payment to read: it says the answer is missing and to look at the phone, never that nothing was asked » | renamed: the words are « reload before trying », the claim not to say nothing was asked is kept |
 
+`payment.test.tsx` has 4 assertion lines fewer than at the base: they belonged to the Orange refusals named above, whose behaviour is gone and is now asserted in `payment-orange.test.tsx`.

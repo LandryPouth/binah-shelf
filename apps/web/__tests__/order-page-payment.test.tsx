@@ -2,6 +2,7 @@ import type { Order, Payment } from "@binah/openapi-client";
 import { screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
@@ -202,6 +203,9 @@ describe("the payment's page once the order moved on (story 08-01, review 2)", (
     const said = await show("PENDING_PAYMENT", { status: 200, body: orange() });
     expect(said).toContain("Un code à composer vous attend peut-être : touchez « Suivre le paiement ».");
     expect(said).not.toContain("ne payez pas de nouveau");
+    // The code may already be typed: the notice covers that reader too, in both languages.
+    expect(said).toContain("Vous avez déjà entré votre code secret ? Ne payez pas de nouveau.");
+    expect(english.orders.payment.notice.underWayOrange).toContain("Already entered your secret code? Do not pay again.");
     expect(follow()).not.toBeNull();
   });
 });
