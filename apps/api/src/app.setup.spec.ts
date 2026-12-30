@@ -89,6 +89,12 @@ describe('CORS (story 13-02)', () => {
     'https://evil.example',
     'https://binahshelf.cm.evil.example',
     'http://binahshelf.cm',
+    'https://BINAHSHELF.CM',
+    'HTTPS://binahshelf.cm',
+    'https://binahshelf.cm:443',
+    'https://binahshelf.cm:8443',
+    'https://binahshelf.cm.',
+    'https://binahshelf.cm/',
     'null',
   ])('a preflight from %s is refused: no Access-Control-Allow-Origin, never the origin reflected', async (origin) => {
     const res = await preflight(origin);
