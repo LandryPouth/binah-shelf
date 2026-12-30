@@ -514,6 +514,29 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it.each(["fr", "en"] as const)("Held (/%s): its words, no code on it, and « Fermer » gives the focus back to « Payer »", async (locale) => {
+    api(payment(), () => conflict("PAYMENT_DUPLICATE_WAIT", false, open, 61));
+    const { onError } = renderPage(<PayOrder order={order} />, locale);
+    const pay = button(locale === "fr" ? /^Payer 14/ : /^Pay 14/);
+    pay.focus();
+    await tap(pay);
+    await tap(within(screen.getByRole("dialog")).getByRole("button", { name: locale === "fr" ? /^Payer 14/ : /^Pay 14/ }));
+    await closed();
+    const held = screen.getByRole("alertdialog");
+    expect(held).toHaveAccessibleName(locale === "fr" ? "Un paiement identique est en cours." : "An identical payment is under way.");
+    expect(held).toHaveAccessibleDescription(new RegExp(locale === "fr" ? "dans 2 minutes au plus" : "within 2 minutes"));
+    expect(text(held)).toContain("+237 6 71 73 14 30");
+    expect(text(held)).toContain(OTHER);
+    expect(held.textContent).not.toMatch(forbidden);
+    if (locale === "en") expect(text(held)).not.toMatch(/votre|paiement|numéro|demande/i);
+    await tap(within(held).getByRole("button", { name: locale === "fr" ? "Fermer" : "Close" }));
+    await closed();
+    expect(openAlerts()).toEqual([]);
+    expect(pay).toHaveFocus();
+    expect(posts()).toHaveLength(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("the buttons stay the same elements from Wait to Ready to Closed, and keep the focus", async () => {
     const read = api(payment({ duplicate: duplicate({ secondsLeft: 2 }) }));
     await show(payment());
