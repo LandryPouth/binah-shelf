@@ -266,11 +266,16 @@ export async function saveDraft(id: string, body: Record<string, unknown>, revis
   return { ok: false, failed: error.code ?? `HTTP_${res.status}` };
 }
 
-/** The draft as the server holds it now (`GET /v1/seller/drafts/:id`); null when it could not be read. */
-export async function readDraft(id: string, send: typeof fetch = fetch): Promise<ListingDraft | null> {
+/**
+ * The draft as the server holds it now (`GET /v1/seller/drafts/:id`); null when it could not be read
+ * this time (offline, 429, 5xx: worth asking again), "refused" when asking again cannot help (401,
+ * 403, 404…).
+ */
+export async function readDraft(id: string, send: typeof fetch = fetch): Promise<ListingDraft | "refused" | null> {
   try {
     const res = await fetchWithSession(`/api/v1/seller/drafts/${encodeURIComponent(id)}`, { credentials: "same-origin" }, send);
-    return res.ok ? ((await res.json()) as ListingDraft) : null;
+    if (res.ok) return (await res.json()) as ListingDraft;
+    return res.status === 429 || res.status >= 500 ? null : "refused";
   } catch {
     return null;
   }

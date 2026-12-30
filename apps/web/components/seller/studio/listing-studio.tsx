@@ -7,7 +7,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of, PHOTO_RULES } from "@binah/shared";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { errorText, validationText } from "@/lib/api-errors";
@@ -357,14 +357,31 @@ export function ListingStudio({
   // Kept while on its way (PENDING), the cover already takes one of the 6 places (never the 1).
   const coverTakesPlace = coverMayCount(cover) && values.useEditionCover;
 
+  // A hidden box still ticked takes one of the 6 places (the server counts a kept cover whatever its
+  // state): with the limit reached, « Publier » would stay closed with nothing to untick, and
+  // `publish()` never runs. Unticked then, and only then: below the limit a passing failure (UNKNOWN)
+  // keeps the box, the cover may still come.
+  const hiddenCoverOverLimit =
+    values.useEditionCover &&
+    coverBoxHidden(cover, { change: draft.listingId !== null }) &&
+    values.photos.ids.length + (values.tableOfContents ? 1 : 0) >= PHOTO_RULES.max;
+
   // A cover that arrives by itself is no save, so `missing` still says « une photo »: read again from
   // the server, the only judge of what may be published, once per ISBN found. Only between saves (a
   // save sent since then answers its own `missing`), and only `missing` is taken, for the revision
   // on screen: nothing typed is touched, and no revision is made for the autosave to conflict with.
+  // Another revision (saved on another device) with nothing unsent: the server's draft is taken, as
+  // on a save's conflict.
   const coverFoundFor = cover?.status === "FOUND" ? isbn13 : null;
   const missingReadFor = useRef<string | null>(null);
   const settled = saveState.kind === "saved";
   const lacksPicture = draft.missing.includes("PICTURES");
+  useEffect(() => {
+    // A write to the server's draft, not a value to derive.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (hiddenCoverOverLimit && settled && lacksPicture) update({ useEditionCover: false });
+  }, [hiddenCoverOverLimit, settled, lacksPicture, update]);
+  const shownRevision = draft.revision;
   useEffect(() => {
     if (!coverFoundFor || !settled || !lacksPicture || missingReadFor.current === coverFoundFor) return;
     let current = true;
@@ -372,20 +389,26 @@ export function ListingStudio({
     const until = Date.now() + COVER_POLL_MS.for;
     const read = async () => {
       const fresh = await readDraft(initial.id);
-      if (!current) return;
+      if (!current || fresh === "refused") return;
       if (!fresh) {
         if (Date.now() < until) timer = setTimeout(() => void read(), COVER_POLL_MS.open);
         return;
       }
       missingReadFor.current = coverFoundFor;
-      setDraft((shown) => (shown.revision === fresh.revision ? { ...shown, missing: fresh.missing } : shown));
+      if (fresh.revision === shownRevision) setDraft((shown) => (shown.revision === fresh.revision ? { ...shown, missing: fresh.missing } : shown));
+      else if (fresh.revision > shownRevision && !saver.dirty) {
+        saver.adopt(fresh.revision);
+        showCurrent(fresh, {});
+        toast.info(t("conflict"));
+      }
     };
     void read();
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [coverFoundFor, settled, lacksPicture, initial.id]);
+    // `showCurrent` and `t` are new on each render and read only when the answer comes.
+  }, [coverFoundFor, settled, lacksPicture, initial.id, shownRevision, saver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The errors said under the fields: the draft's own (as saved), a shape the API would refuse, a publish refusal.
   const saved = draftErrors(draft);
@@ -502,12 +525,29 @@ export function ListingStudio({
     setFormError(t("errors.failed"));
   }
 
+  // A line of « Ce qu'il manque » holding the focus may leave by itself (the cover arrives): the
+  // focus goes to the list's block, never lost. The ref's cleanup runs while the line is still there.
+  const missingBlock = useRef<HTMLDivElement>(null);
+  const focusedLineLeft = useRef(false);
+  const lineRef = useCallback(
+    (line: HTMLButtonElement | null) => () => {
+      if (line && document.activeElement === line) focusedLineLeft.current = true;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!focusedLineLeft.current) return;
+    focusedLineLeft.current = false;
+    missingBlock.current?.focus();
+  });
+
   const stepTitle = (key: StudioStep) => t(`steps.${key}`);
   const missingLine = (code: DraftMissingCode) => {
     const target = targetOf(code, { ...saved, ...refusal, book: bookErrors, fields: copyErrors });
     return (
       <li key={code}>
         <Button
+          ref={lineRef}
           type="button"
           variant="bare"
           onClick={() => goTo(target.step, target.field)}
@@ -670,17 +710,18 @@ export function ListingStudio({
           </div>
           <div hidden={step !== "publish"}>
             <Section number="04" title={stepTitle("publish")}>
-              <div data-slot="missing" className="mt-4">
+              <div ref={missingBlock} data-slot="missing" tabIndex={-1} className={cn("mt-4 rounded-sm", focusRing)}>
+                {/* Stays in place while its sentence changes, so a screen reader hears it. */}
+                <div aria-live="polite">
+                  <p className="text-[14.5px] text-ink-2">
+                    {missing.length ? t("missing.title") : photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}
+                  </p>
+                </div>
                 {missing.length ? (
-                  <>
-                    <p className="text-[14.5px] text-ink-2">{t("missing.title")}</p>
-                    <ul aria-label={t("missing.title")} className="mt-1">
-                      {missing.map(missingLine)}
-                    </ul>
-                  </>
-                ) : (
-                  <p className="text-[14.5px] text-ink-2">{photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
-                )}
+                  <ul aria-label={t("missing.title")} className="mt-1">
+                    {missing.map(missingLine)}
+                  </ul>
+                ) : null}
               </div>
               {requestMismatch ? (
                 <p data-slot="request-mismatch" className="mt-4 rounded-field bg-mist px-3 py-2.5 text-[14px] text-ink-2">

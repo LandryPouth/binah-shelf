@@ -944,6 +944,37 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     expect(await publishes()).toContain(false);
   });
 
+  const SIX = Array.from({ length: 6 }, (_, i) => ({ id: `33333333-3333-4333-8333-33333333333${i}`, url: `https://res.cloudinary.com/x/image/upload/v1/${i}.jpg` }));
+  const full = (over: Partial<ListingDraft> = {}) =>
+    readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" }, photos: SIX, missing: ["PICTURES"], ...over });
+
+  it.each(["NONE", "UNKNOWN"])("six photos and a hidden box (%s), new copy: the box is unticked without « Publier », which opens", async (status) => {
+    cover({ status, url: null, previewUrl: null });
+    studio(full());
+    const user = userEvent.setup();
+    await user.click(step("Vérifier"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeEnabled(), { timeout: 3_000 });
+    expect(saves().map((c) => c.body?.useEditionCover)).toContain(false);
+  });
+
+  it("five photos and the table of contents, NONE: the limit is reached too", async () => {
+    cover({ status: "NONE", url: null, previewUrl: null });
+    studio(full({ photos: SIX.slice(1), tableOfContents: SIX[0]! }));
+    await waitFor(() => expect(saves().map((c) => c.body?.useEditionCover)).toContain(false), { timeout: 3_000 });
+  });
+
+  it.each([
+    ["five photos, not known now: the cover may still come", "UNKNOWN", { photos: SIX.slice(1), missing: [] as ListingDraft["missing"] }],
+    ["a change of a published copy keeps its cover on UNKNOWN", "UNKNOWN", { listingId: "l1", listingStatus: "PUBLISHED" as const }],
+    ["six photos, the cover still looked for (PENDING)", "PENDING", {}],
+  ])("%s: the box stays ticked", async (_name, status, over) => {
+    cover({ status, url: null, previewUrl: null });
+    studio(full(over));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_100)));
+    expect(saves().map((c) => c.body?.useEditionCover)).not.toContain(false);
+  });
+
   it("not known now (UNKNOWN) for a new copy: unticked too", async () => {
     cover({ status: "UNKNOWN", url: null, previewUrl: null });
     studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
@@ -1087,6 +1118,86 @@ describe("a cover that arrives alone (fix of story 15-08): the missing list is r
     expect(reads()).toHaveLength(1);
     expect(publishButton()).toBeEnabled();
     expect(screen.getByLabelText(/^Prix/)).toHaveValue("3000");
+  });
+
+  /** Answers the draft's read (GET) with `reply`. */
+  const onRead = (reply: () => Response) => {
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") ? reply() : null);
+  };
+
+  it("saved on another device meanwhile (another revision), nothing unsent: the server's draft is taken, said, and the next save leaves from it", async () => {
+    onRead(() => {
+      server = { ...server, revision: 5, book: { ...server.book, title: "Un autre titre" } };
+      return Response.json({ ...server, missing: [] });
+    });
+    await open(waiting());
+    await arrives();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Un autre titre");
+    expect(toastInfo).toHaveBeenCalledWith("Ce brouillon a été modifié ailleurs : la dernière version est affichée.");
+    expect(publishButton()).toBeEnabled();
+    expect(saves()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "3000" } });
+    await pass(1_000);
+    expect(saves().map((c) => c.body?.revision)).toEqual([5]);
+  });
+
+  it("a read older than the revision on screen: dropped", async () => {
+    onRead(() => Response.json({ ...server, revision: 1, book: { ...server.book, title: "Ancien" }, missing: [] }));
+    await open(waiting({ revision: 3 }));
+    await arrives();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Ville cruelle");
+    expect(toastInfo).not.toHaveBeenCalled();
+    expect(publishButton()).toBeDisabled();
+  });
+
+  it.each([401, 403, 404])("the read refused (%i): not asked again", async (status) => {
+    onRead(() => new Response(null, { status }));
+    await open(waiting());
+    await arrives();
+    await pass(60_000);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("the read answered 429: asked again", async () => {
+    let failures = 1;
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") && failures-- > 0 ? new Response(null, { status: 429 }) : null);
+    await open(waiting());
+    await arrives();
+    await pass(COVER_POLL_MS.open);
+    expect(publishButton()).toBeEnabled();
+    expect(reads()).toHaveLength(2);
+  });
+
+  it("the read keeps failing: given up after 3 minutes", async () => {
+    onRead(() => new Response(null, { status: 503 }));
+    await open(waiting());
+    await arrives();
+    await pass(COVER_POLL_MS.for + COVER_POLL_MS.open);
+    const asked = reads().length;
+    expect(asked).toBeGreaterThan(10);
+    await pass(60_000);
+    expect(reads()).toHaveLength(asked);
+  });
+
+  it("the focused line disappears: the change is said politely and the focus moves to the list's block", async () => {
+    await open(waiting());
+    const block = document.querySelector<HTMLElement>('[data-slot="missing"]')!;
+    const live = block.querySelector('[aria-live="polite"]')!;
+    expect(live).toHaveTextContent("Ce qu'il manque pour publier");
+    within(block).getByRole("button").focus();
+    await arrives();
+    expect(block.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent("Tout est prêt : vous pouvez publier.");
+    expect(document.activeElement).toBe(block);
+  });
+
+  it("a line disappears without the focus: the focus stays where it is", async () => {
+    await open(waiting());
+    const other = screen.getByRole("button", { name: "Supprimer le brouillon" });
+    other.focus();
+    await arrives();
+    expect(listed()).toBe(0);
+    expect(document.activeElement).toBe(other);
   });
 
   it("the read fails (network, 5xx): asked again a little later", async () => {
