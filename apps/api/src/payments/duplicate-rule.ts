@@ -89,6 +89,9 @@ export const secondsUntil = (deadline: Date, now: Date): number => Math.max(0, M
 export const payableAfter = (holdExpiresAt: Date, waitUntil: Date | null, operator: PaymentOperatorName, now: Date): boolean =>
   holdExpiresAt.getTime() - Math.max(now.getTime(), waitUntil?.getTime() ?? 0) >= MIN_HOLD_LEFT_MS[operator];
 
+/** Whole seconds during which a number of `operator` can still be asked: the reservation less its minimum. */
+export const askableSeconds = (holdExpiresAt: Date, operator: PaymentOperatorName, now: Date): number => secondsUntil(new Date(holdExpiresAt.getTime() - MIN_HOLD_LEFT_MS[operator]), now);
+
 export type DuplicateScreen = { step: DuplicateStep; secondsLeft: number | null; canPayOther: boolean; other: ShownRequest | null };
 
 /** What the payment page is told of this order's 600. CLOSED: the reservation ends too soon to use this number again. */

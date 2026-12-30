@@ -84,18 +84,33 @@ export function DuplicateScreen({ order, payment, readAt, onRead, onAsked }: { o
   const holdLeft = duplicate?.holdSecondsLeft;
   const held = useSecondsUntil(!live || readAt === null || step === "WAIT" ? null : typeof holdLeft === "number" ? readAt + holdLeft * 1000 : Date.parse(order.holdExpiresAt));
   useReadEvery(held === 0, PAYMENT_SLOW_POLL_MS, onRead);
+  // « Payer quand même » ends with the operator's minimum, before the reservation does: read then.
+  const askLeft = duplicate?.askSecondsLeft;
+  const askable = useSecondsUntil(step !== "READY" || readAt === null || typeof askLeft !== "number" ? null : readAt + askLeft * 1000);
+  useReadEvery(askable === 0, PAYMENT_POLL_MS, onRead);
+  // Under Orange's minimum, another number can only be an MTN one. A server's render holds 0 or nothing.
+  const orangeLeft = duplicate?.orangeSecondsLeft;
+  const orange = useSecondsUntil(readAt === null || typeof orangeLeft !== "number" ? null : readAt + orangeLeft * 1000);
+  const network = orangeLeft === 0 || orange === 0 ? "mtn" : "any";
 
   const values = { amount: format.price(payment.amountXaf), number: unbroken(payment.msisdn), time: doualaTime(order.holdExpiresAt, format.locale), ref: other?.orderRef ?? "", b: bold };
   const otherOpen = other?.state === "OPEN";
+  // Another order's request is the same one: this order's total, whatever this order last asked.
+  const same = { ...values, amount: format.price(order.totalXaf) };
   // Another order's request the words below do not name yet: said, so none of them reads as being about it.
-  const aside = !other || (step === "WAIT" && otherOpen) ? null : otherOpen ? t.rich("duplicate.alsoOpen", values) : t.rich("duplicate.alsoReceived", values);
+  const aside = !other || (step === "WAIT" && otherOpen) ? null : otherOpen ? t.rich("duplicate.alsoOpen", same) : t.rich("duplicate.alsoReceived", same);
   const [title, first, second] =
     step === "WAIT"
-      ? [t("duplicate.title"), otherOpen ? t.rich("duplicate.waitOther", values) : t.rich("duplicate.wait", values), t("duplicate.orOther")]
+      ? [t("duplicate.title"), otherOpen ? t.rich("duplicate.waitOther", same) : t.rich("duplicate.wait", values), t("duplicate.orOther", { network })]
       : step === "READY"
         ? [t("duplicate.readyTitle"), t.rich("duplicate.ready", values), null]
         : step === "CLOSED"
-          ? [t("duplicate.closedTitle"), t.rich("duplicate.closed", values), duplicate?.canPayOther ? t("duplicate.closedOther", { time: values.time }) : t("duplicate.closedOver", { time: values.time })]
+          ? [
+              // Another order's request still open may be refused, and the number work again: nothing is said for good.
+              otherOpen ? t("duplicate.closedPendingTitle") : t("duplicate.closedTitle"),
+              otherOpen ? t.rich("duplicate.closedPending", values) : t.rich("duplicate.closed", values),
+              duplicate?.canPayOther ? t("duplicate.closedOther", { time: values.time, network }) : t("duplicate.closedOver", { time: values.time }),
+            ]
           : step === "ENDED"
             ? [t("duplicate.endedTitle"), t("duplicate.ended"), null]
             : [t("duplicate.title"), t("duplicate.unsaid"), null];

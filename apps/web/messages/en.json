@@ -1109,9 +1109,9 @@
       },
       "duplicate": {
         "title": "A request was just sent to this number.",
-        "wait": "A request for <b>{amount}</b> was already sent to <b>{number}</b> a short while ago. This time, nothing was charged. You can try again with this number within 5 minutes.",
+        "wait": "A request for <b>{amount}</b> was already sent to <b>{number}</b> a short while ago. This time, nothing was charged. You can try again with this number in 5 minutes at most.",
         "waitOther": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. For this order, nothing was charged.",
-        "orOther": "Or pay now with another number.",
+        "orOther": "Or pay now with another number{network, select, mtn { (MTN only)} other {}}.",
         "left": "before you can try again with this number",
         "readyTitle": "You can try again.",
         "ready": "The last request for <b>{amount}</b> to <b>{number}</b> for this order did not go through: nothing was charged for this order. You can send a new one.",
@@ -1120,7 +1120,9 @@
         "unsaid": "Nothing was charged for this order. You can pay with another number.",
         "closedTitle": "This number can no longer pay for this order.",
         "closed": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible before then.",
-        "closedOther": "Pay with another number, or order these books again after {time}.",
+        "closedPendingTitle": "This number cannot pay for this order right now.",
+        "closedPending": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible right now.",
+        "closedOther": "Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}.",
         "closedOver": "You can order these books again after {time}.",
         "endedTitle": "This order is over.",
         "ended": "Nothing was charged for this request. You can order these books again.",
@@ -1133,8 +1135,8 @@
         "confirmOpen": "We are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through. Confirm only if you agree to pay for this order as well.",
         "confirmReceived": "We have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. Confirm only if you want to pay for this order as well.",
         "heldTitle": "An identical payment is under way.",
-        "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number within {minutes, plural, one {# minute} other {# minutes}}.",
-        "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number, or order these books again after {time}."
+        "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number in {minutes, plural, one {# minute} other {# minutes}} at most.",
+        "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
     }
   },
@@ -3915,7 +3917,7 @@
       "PAYMENT_SUCCEEDED": "Payment confirmed by the operator",
       "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
-      "PAYMENT_DUPLICATE_CONFIRMED": "Payment confirmed by the reader despite an identical request",
+      "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",

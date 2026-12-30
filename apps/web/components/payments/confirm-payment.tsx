@@ -4,6 +4,7 @@ import { AlertOverlay } from "@binah/ui/components/alert-overlay";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { OrangeConsent } from "@/components/payments/orange-consent";
+import { useSecondsUntil } from "@/components/payments/use-seconds-until";
 import { useFormat } from "@/lib/format";
 import { doualaTime } from "@/lib/orders";
 import { type OtherRequest, type PayBy, unbroken } from "@/lib/payments";
@@ -89,13 +90,15 @@ export function ConfirmPayment({ ask, onClose, onConfirm }: { ask: ConfirmAsk | 
 /**
  * « Un paiement identique est en cours » (story 08-11): another order's request of less than 10 minutes,
  * nothing was sent. Unless `payableAfterWait`, this order's reservation ends too soon to wait for it.
+ * `orangeUntil`: the phone's time after which another number can only be an MTN one.
  */
-export type HeldAsk = { kind: "held"; msisdn: string; amountXaf: number; other: OtherRequest; secondsLeft: number; payableAfterWait: boolean; holdExpiresAt: string };
+export type HeldAsk = { kind: "held"; msisdn: string; amountXaf: number; other: OtherRequest; secondsLeft: number; payableAfterWait: boolean; holdExpiresAt: string; orangeUntil: number | null };
 
 export function HeldPayment({ ask, onClose, onFollow, onOtherNumber }: { ask: HeldAsk | null; onClose: () => void; onFollow: (orderRef: string) => void; onOtherNumber: () => void }) {
   const t = useTranslations("orders.payment");
   const format = useFormat();
   const shown = useLast(ask);
+  const orange = useSecondsUntil(shown?.orangeUntil ?? null);
   if (!shown) return null;
   const values = { amount: format.price(shown.amountXaf), number: unbroken(shown.msisdn), ref: shown.other.orderRef, b: bold };
   return (
@@ -108,7 +111,7 @@ export function HeldPayment({ ask, onClose, onFollow, onOtherNumber }: { ask: He
       description={
         shown.payableAfterWait
           ? t.rich("duplicate.held", { ...values, minutes: Math.max(1, Math.ceil(shown.secondsLeft / 60)) })
-          : t.rich("duplicate.heldLate", { ...values, time: doualaTime(shown.holdExpiresAt, format.locale) })
+          : t.rich("duplicate.heldLate", { ...values, time: doualaTime(shown.holdExpiresAt, format.locale), network: orange === 0 ? "mtn" : "any" })
       }
       cancelLabel={t("close")}
       alternative={{ label: t("duplicate.other"), onSelect: onOtherNumber }}

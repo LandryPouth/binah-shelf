@@ -98,6 +98,12 @@ export class PaymentDuplicateDto {
   @ApiProperty({ nullable: true, type: Number, description: 'Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date.' })
   holdSecondsLeft!: number | null;
 
+  @ApiProperty({ nullable: true, type: Number, description: 'Whole seconds during which this payment’s number can still be asked (the reservation less its operator’s minimum): when the page reads again.' })
+  askSecondsLeft!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Whole seconds during which an Orange number can still be asked; 0: « another number » can only be an MTN one.' })
+  orangeSecondsLeft!: number | null;
+
   @ApiProperty({ type: () => OtherRequestDto, nullable: true, description: 'Another order of the reader’s with the same request, else null.' })
   other!: OtherRequestDto | null;
 }

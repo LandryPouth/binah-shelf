@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { databaseNow } from './database-clock.js';
 import { dialOf } from './dial-code.js';
 import {
+  askableSeconds,
   confirmsRequest,
   duplicateRule,
   type DuplicateRule,
@@ -48,11 +49,12 @@ type Asked = {
  * Stops a request identical to an earlier one (story 08-11): during the wait whatever is sent, after
  * it until the reader confirms what they were shown. `here`: this order has its own 600.
  * `payableAfterWait`: the reservation outlives the wait enough to pay then, else no wait is promised.
+ * `orangeSecondsLeft`: how long « another number » may still be an Orange one.
  */
 function requireConfirmed(rule: DuplicateRule, body: PayOrderDto, holdExpiresAt: Date, operator: PaymentOperatorName, now: Date): void {
   const other = rule.other ? { orderRef: rule.other.orderRef, state: rule.other.state } : null;
   if (rule.waitUntil && rule.waitUntil > now)
-    throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_WAIT', 'Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.', { here: rule.here, secondsLeft: secondsUntil(rule.waitUntil, now), other, payableAfterWait: payableAfter(holdExpiresAt, rule.waitUntil, operator, now) });
+    throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_WAIT', 'Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.', { here: rule.here, secondsLeft: secondsUntil(rule.waitUntil, now), other, payableAfterWait: payableAfter(holdExpiresAt, rule.waitUntil, operator, now), orangeSecondsLeft: askableSeconds(holdExpiresAt, 'ORANGE', now) });
   if (!confirmsRequest(rule, body.confirmDuplicate, body.confirmOther ?? undefined))
     throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_CONFIRM', 'Confirmez d’abord que vous voulez envoyer une nouvelle demande.', { here: rule.here, secondsLeft: null, other });
 }
@@ -115,9 +117,9 @@ export class PaymentsService {
           throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_TOO_LATE', 'La réservation de vos livres se termine trop tôt pour payer. Commandez de nouveau ensuite.');
         // The money could only be owed back: nothing is asked.
         if (!(await shopCanTakeOrder(tx, order.id))) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_SHOP_UNAVAILABLE', 'Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.');
-        // Read before the update below: the last try, a 600 of its own only for the number it was for.
+        // Read before the update below: the last try, a 600 of its own only for the number and the amount it was for.
         const latest = await tx.providerOperation.findFirst({ where: { intentId }, orderBy: { createdAt: 'desc' }, select: { id: true, state: true, raw: true, settledAt: true } });
-        const own = intent.msisdn === msisdn ? ownRefusal(latest, current.holdExpiresAt) : null;
+        const own = intent.msisdn === msisdn && intent.amountXaf === current.totalXaf ? ownRefusal(latest, current.holdExpiresAt) : null;
         const rule = await this.duplicateFor(tx, current, msisdn, own, now);
         if (rule) requireConfirmed(rule, body, current.holdExpiresAt, operator, now);
         giveBack = this.numbers.take(order.buyerId, msisdn);
@@ -156,8 +158,15 @@ export class PaymentsService {
     const dial = intent.operator === 'ORANGE' && state === 'WAITING_PHONE' && telling ? dialOf(telling, await databaseNow(this.prisma)) : null;
     let duplicate = null;
     if (failure === 'DUPLICATE' && !ended && refusedAt) {
-      const rule = await this.duplicateFor(this.prisma, order, intent.msisdn, ownRefusal(telling, order.holdExpiresAt), refusedAt);
-      duplicate = rule && { ...duplicateScreen(rule, order.holdExpiresAt, intent.operator, refusedAt), holdSecondsLeft: secondsUntil(order.holdExpiresAt, refusedAt) };
+      // As « Payer » reads it: a refusal for another amount is not this order's same request.
+      const own = intent.amountXaf === order.totalXaf ? ownRefusal(telling, order.holdExpiresAt) : null;
+      const rule = await this.duplicateFor(this.prisma, order, intent.msisdn, own, refusedAt);
+      duplicate = rule && {
+        ...duplicateScreen(rule, order.holdExpiresAt, intent.operator, refusedAt),
+        holdSecondsLeft: secondsUntil(order.holdExpiresAt, refusedAt),
+        askSecondsLeft: askableSeconds(order.holdExpiresAt, intent.operator, refusedAt),
+        orangeSecondsLeft: askableSeconds(order.holdExpiresAt, 'ORANGE', refusedAt),
+      };
     }
     return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf, orderEnded: ended, dial, duplicate };
   }
@@ -192,14 +201,14 @@ export class PaymentsService {
     return order;
   }
 
-  /** The order's collection intent, created once (the partial unique index) and locked: two taps queue here. Its number is the last one asked. */
-  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, msisdn: string, operator: PaymentOperatorName): Promise<{ id: string; msisdn: string }> {
+  /** The order's collection intent, created once (the partial unique index) and locked: two taps queue here. Its number and amount are the last ones asked. */
+  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, msisdn: string, operator: PaymentOperatorName): Promise<{ id: string; msisdn: string; amountXaf: number }> {
     await tx.$executeRaw`
       INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "status", "createdAt", "updatedAt")
       VALUES (${randomUUID()}::uuid, ${order.id}::uuid, 'COLLECTION', ${order.totalXaf}, ${operator}::"PaymentOperator", ${msisdn}, 'OPEN', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')
       ON CONFLICT ("orderId", "purpose") WHERE "purpose" = 'COLLECTION' DO NOTHING`;
-    const [intent] = await tx.$queryRaw<{ id: string; msisdn: string }[]>`
-      SELECT "id", "msisdn" FROM "PaymentIntent" WHERE "orderId" = ${order.id}::uuid AND "purpose" = 'COLLECTION' FOR UPDATE`;
+    const [intent] = await tx.$queryRaw<{ id: string; msisdn: string; amountXaf: number }[]>`
+      SELECT "id", "msisdn", "amountXaf" FROM "PaymentIntent" WHERE "orderId" = ${order.id}::uuid AND "purpose" = 'COLLECTION' FOR UPDATE`;
     if (!intent) throw new Error(`Order ${order.ref}: its collection intent vanished under its lock`);
     return intent;
   }

@@ -20,7 +20,12 @@ export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3
 export function withoutCode(payment: Payment): Payment {
   const { dial, duplicate } = payment;
   if (!dial && !duplicate) return payment;
-  return { ...payment, dial: dial && { ...dial, code: null, secondsLeft: null }, duplicate: duplicate && { ...duplicate, secondsLeft: null, holdSecondsLeft: null } };
+  return {
+    ...payment,
+    dial: dial && { ...dial, code: null, secondsLeft: null },
+    // « Orange has no time left » (0) stays true however long the page is kept: the one count it may hold.
+    duplicate: duplicate && { ...duplicate, secondsLeft: null, holdSecondsLeft: null, askSecondsLeft: null, orangeSecondsLeft: duplicate.orangeSecondsLeft === 0 ? 0 : null },
+  };
 }
 
 /** A paying number as the screens write it, never cut across two lines: a half number is misread. */
@@ -68,8 +73,9 @@ export type OtherRequest = NonNullable<NonNullable<Payment["duplicate"]>["other"
 /**
  * Why a request identical to an earlier one was not sent (story 08-11). `here`: this order's own refusal,
  * the payment page says it. `payableAfterWait`: the reservation still leaves time to pay once the wait is over.
+ * `orangeSecondsLeft`: how long another number may still be an Orange one.
  */
-export type DuplicateRefusal = { here: boolean; secondsLeft: number | null; other: OtherRequest | null; payableAfterWait: boolean };
+export type DuplicateRefusal = { here: boolean; secondsLeft: number | null; other: OtherRequest | null; payableAfterWait: boolean; orangeSecondsLeft: number | null };
 
 export type PaymentAnswer =
   | { ok: true; payment: Payment }
@@ -81,11 +87,11 @@ const DUPLICATE_CODES = ["PAYMENT_DUPLICATE_WAIT", "PAYMENT_DUPLICATE_CONFIRM"];
 
 /** The `details` of a duplicate 409. With no other order to name, or unreadable: `here`, the page then says what is known. */
 function duplicateRefusal(details: unknown): DuplicateRefusal {
-  const read = (details ?? {}) as { here?: unknown; secondsLeft?: unknown; payableAfterWait?: unknown; other?: { orderRef?: unknown; state?: unknown } | null };
+  const read = (details ?? {}) as { here?: unknown; secondsLeft?: unknown; payableAfterWait?: unknown; orangeSecondsLeft?: unknown; other?: { orderRef?: unknown; state?: unknown } | null };
   const { orderRef, state } = read.other ?? {};
   const other = typeof orderRef === "string" && (state === "OPEN" || state === "RECEIVED") ? { orderRef, state: state as OtherRequest["state"] } : null;
   // Unsaid, no wait is promised.
-  return { here: read.here !== false || other === null, secondsLeft: typeof read.secondsLeft === "number" ? read.secondsLeft : null, other, payableAfterWait: read.payableAfterWait === true };
+  return { here: read.here !== false || other === null, secondsLeft: typeof read.secondsLeft === "number" ? read.secondsLeft : null, other, payableAfterWait: read.payableAfterWait === true, orangeSecondsLeft: typeof read.orangeSecondsLeft === "number" ? read.orangeSecondsLeft : null };
 }
 
 /** Whether a 429 is about the paying number (`details.limit`), not the reader's own tries: another number still works. */

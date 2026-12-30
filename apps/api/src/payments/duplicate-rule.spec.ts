@@ -1,4 +1,5 @@
 import {
+  askableSeconds,
   confirmsRequest,
   DUPLICATE_WAIT_MS,
   duplicateRule,
@@ -173,5 +174,18 @@ describe('payableAfter (story 08-11): can the reservation still be paid once the
     [2 * MINUTE - SECOND, -MINUTE, 'MTN', false],
   ] as const)('%i ms of reservation, %i ms of wait, %s: %s', (left, wait, operator, payable) => {
     expect(payableAfter(at(left), at(wait), operator, NOW)).toBe(payable);
+  });
+});
+
+describe('askableSeconds (story 08-11): how long a number can still be asked, on the operator’s minimum', () => {
+  it.each([
+    // left of the reservation, operator, seconds
+    [6 * MINUTE, 'MTN', 240],
+    [6 * MINUTE, 'ORANGE', 120],
+    [4 * MINUTE + 1, 'ORANGE', 1],
+    [4 * MINUTE, 'ORANGE', 0],
+    [MINUTE, 'MTN', 0],
+  ] as const)('%i ms of reservation, %s: %i', (left, operator, seconds) => {
+    expect(askableSeconds(at(left), operator, NOW)).toBe(seconds);
   });
 });

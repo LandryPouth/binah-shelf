@@ -144,7 +144,8 @@ export function PayOrder({
       if (!onAsked) return router.push(paymentHref(order.ref));
       setBusy(false);
       setOpen(false);
-      return onAsked(asked, askedAt);
+      // A code's time counts from before the request; a wait's from the answer that gave its seconds.
+      return onAsked(asked, asked.duplicate ? now() : askedAt);
     }
     if (!answer.ok && answer.error === "refused" && answer.duplicate) return held(by, answer.code, answer.duplicate);
     setBusy(false);
@@ -160,7 +161,7 @@ export function PayOrder({
   }
 
   /** A 409 of a request identical to an earlier one (story 08-11): this order's page says it, or an overlay names the other order. */
-  async function held(by: PayBy, code: string, { here, secondsLeft, other, payableAfterWait }: DuplicateRefusal) {
+  async function held(by: PayBy, code: string, { here, secondsLeft, other, payableAfterWait, orangeSecondsLeft }: DuplicateRefusal) {
     // Asked again with what is found now; the yes and the other order are added when confirmed.
     const { confirmDuplicate, confirmOther, ...first } = by;
     if (here || !other) {
@@ -176,7 +177,7 @@ export function PayOrder({
     setBusy(false);
     setOpen(false);
     if (code === "PAYMENT_DUPLICATE_WAIT")
-      return setAsking({ kind: "held", msisdn: by.msisdn, amountXaf: order.totalXaf, other, secondsLeft: secondsLeft ?? 0, payableAfterWait, holdExpiresAt: order.holdExpiresAt });
+      return setAsking({ kind: "held", msisdn: by.msisdn, amountXaf: order.totalXaf, other, secondsLeft: secondsLeft ?? 0, payableAfterWait, holdExpiresAt: order.holdExpiresAt, orangeUntil: orangeSecondsLeft === null ? null : now() + orangeSecondsLeft * 1000 });
     setAsking({ kind: "confirm", by: first, amountXaf: order.totalXaf, other, here: false });
   }
 
@@ -191,7 +192,8 @@ export function PayOrder({
   // Ignored while an answer is awaited, never disabled: the overlay gives this button the focus back.
   const payAnyway = () => {
     if (busy || !anyway || !payment) return;
-    setAsk({ kind: "confirm", by: { operator: payment.operator, msisdn: payment.msisdn }, amountXaf: payment.amountXaf, other: anyway.other, here: true });
+    // What would be asked now: the order's total.
+    setAsk({ kind: "confirm", by: { operator: payment.operator, msisdn: payment.msisdn }, amountXaf: order.totalXaf, other: anyway.other, here: true });
   };
 
   const otherNumber = () => {

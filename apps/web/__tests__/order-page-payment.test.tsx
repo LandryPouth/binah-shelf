@@ -1,6 +1,6 @@
 import type { Order, Payment } from "@binah/openapi-client";
 import { screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
 import messages from "../messages/fr.json";
@@ -207,5 +207,14 @@ describe("the payment's page once the order moved on (story 08-01, review 2)", (
     expect(said).toContain("Vous avez déjà entré votre code secret ? Ne payez pas de nouveau.");
     expect(english.orders.payment.notice.underWayOrange).toContain("Already entered your secret code? Do not pay again.");
     expect(follow()).not.toBeNull();
+  });
+});
+
+describe("what the order’s page holds of a payment (story 08-11)", () => {
+  it("no second of a wait: what a server renders is kept with the page", async () => {
+    current = order("PENDING_PAYMENT");
+    paid = { status: 200, body: { ...payment("FAILED", false), failure: "DUPLICATE", duplicate: { step: "WAIT", secondsLeft: 221, holdSecondsLeft: 800, askSecondsLeft: 680, orangeSecondsLeft: 560, canPayOther: true, other: null } } };
+    const page = (await OrderPage({ params: Promise.resolve({ ref: REF }) })) as ReactElement<{ children: ReactElement<{ payment: Payment }> }>;
+    expect(page.props.children.props.payment.duplicate).toEqual({ step: "WAIT", secondsLeft: null, holdSecondsLeft: null, askSecondsLeft: null, orangeSecondsLeft: null, canPayOther: true, other: null });
   });
 });

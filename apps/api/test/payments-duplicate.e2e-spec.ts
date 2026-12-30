@@ -4,6 +4,7 @@ import { inspect } from 'node:util';
 import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { AuditService } from '../src/audit/public/index.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { MmgateProvider, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller, ProviderUnreachable } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -100,6 +101,21 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
     await prisma.order.update({ where: { id: orderId }, data: { createdAt: past.createdAt, holdExpiresAt: past.expiresAt } });
   }
 
+  /** `run` on an instance whose clock is `ms` off. */
+  async function offClock<T>(ms: number, run: () => PromiseLike<T>): Promise<T> {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.now() + ms) });
+    try {
+      return await run();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+  /** Within the 10 s that end at `top`: a count the test's own run time has shortened. */
+  const about = (value: unknown, top: number) => {
+    expect(value).toBeLessThanOrEqual(top);
+    expect(value).toBeGreaterThan(top - 10);
+  };
+
   /** `collect`'s answers one after the other, each MMGate's body read by the real adapter over a fake network; then the simulator's. */
   type Body = Record<string, unknown> | 'unreachable';
   function answering(...bodies: Body[]) {
@@ -136,6 +152,86 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect((await current(refused).expect(200)).body).toMatchObject({ failure: 'REFUSED', duplicate: null });
     });
 
+    it('criterion 1: the 5 minutes are counted from and on the database’s clock, whatever the app’s says', async () => {
+      const fast = await pending('clock-fast');
+      const asked = await offClock(10 * MINUTE, () => pay(fast, DUPLICATE).expect(202));
+      const readFast = await offClock(10 * MINUTE, () => current(fast).expect(200));
+      for (const { body } of [asked, readFast, await current(fast).expect(200)]) {
+        expect(body.duplicate.step).toBe('WAIT');
+        about(body.duplicate.secondsLeft, 300);
+      }
+      // The 600 written by an instance 10 minutes behind: its wait is not over.
+      const slow = await pending('clock-slow');
+      // Its clock set off only once signed in: the answer is written by it.
+      const simulated = provider.collect.bind(provider);
+      vi.spyOn(provider, 'collect').mockImplementationOnce(async (request) => {
+        const answer = await simulated(request);
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.now() - 10 * MINUTE) });
+        return answer;
+      });
+      await pay(slow, DUPLICATE).expect(202);
+      vi.useRealTimers();
+      expect((await pay(slow, DUPLICATE, { confirmDuplicate: true }).expect(409)).body.error.code).toBe('PAYMENT_DUPLICATE_WAIT');
+    });
+
+    it('the journal line is written with the operation it let go: when it cannot be, nothing is written nor sent', async () => {
+      const order = await pending('journal-down');
+      await pay(order, DUPLICATE).expect(202);
+      await age(order.id, 5 * MINUTE);
+      const before = await operations(order.id);
+      const sent = vi.spyOn(provider, 'collect');
+      const journal = vi.spyOn(app.get(AuditService), 'record').mockRejectedValueOnce(new Error('the journal is down'));
+      await pay(order, DUPLICATE, { confirmDuplicate: true }).expect(500);
+      expect(journal).toHaveBeenCalledTimes(1);
+      expect(sent).not.toHaveBeenCalled();
+      expect(await operations(order.id)).toEqual(before);
+      expect(await confirmedLines(order.id)).toEqual([]);
+    });
+
+    it('a 600 with fields we did not expect keeps its place for the number: a phone may have been asked', async () => {
+      const before = process.env.PAYMENT_NUMBER_LIMIT;
+      process.env.PAYMENT_NUMBER_LIMIT = '';
+      try {
+        const [first, second] = await two('odd-limit');
+        const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' }, accepted('refused'), accepted('refused'), accepted('pays'));
+        // A number no other test asks: one account may ask it 3 times an hour.
+        const number = '671731490';
+        await pay(first, number).expect(202);
+        for (let tried = 0; tried < 2; tried++) {
+          await pay(second, number).expect(202);
+          await settle();
+        }
+        expect((await pay(second, number).expect(429)).body.error.details).toEqual({ limit: 'payingNumber' });
+        expect(sent).toHaveBeenCalledTimes(3);
+      } finally {
+        process.env.PAYMENT_NUMBER_LIMIT = before;
+      }
+    });
+
+    it('the page is told how long this payment’s number, and an Orange one, can still be asked', async () => {
+      const order = await pending('askable');
+      await pay(order, DUPLICATE).expect(202);
+      // MTN needs 2 minutes of reservation, Orange 4.
+      await endHold(order.id, 6 * MINUTE);
+      const six = (await current(order).expect(200)).body.duplicate;
+      about(six.askSecondsLeft, 240);
+      about(six.orangeSecondsLeft, 120);
+      await endHold(order.id, 3 * MINUTE);
+      const three = (await current(order).expect(200)).body.duplicate;
+      about(three.askSecondsLeft, 60);
+      expect(three.orangeSecondsLeft).toBe(0);
+    });
+
+    it('a 600 for another total is not the same request: no wait, no header (story 08-03 will change totals)', async () => {
+      const order = await pending('new-total');
+      await pay(order, DUPLICATE).expect(202);
+      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+      expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: null });
+      const sent = vi.spyOn(provider, 'collect');
+      await pay(order, DUPLICATE).expect(202);
+      expect(sent.mock.calls.map(([request]) => [request.amountXaf, request.confirmDuplicate])).toEqual([[14_500, undefined]]);
+    });
+
     it('criterion 2: during the 5 minutes, 409 with the seconds left, confirmed or not, whatever the app’s clock says: nothing written nor sent', async () => {
       const order = await pending('wait');
       await pay(order, DUPLICATE).expect(202);
@@ -161,7 +257,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const order = await pending('confirm');
       await pay(order, DUPLICATE).expect(202);
       await age(order.id, 5 * MINUTE);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number), askSecondsLeft: expect.any(Number), orangeSecondsLeft: expect.any(Number) });
       const sent = vi.spyOn(provider, 'collect');
       for (const more of [{}, { confirmDuplicate: false }]) {
         const refused = await pay(order, DUPLICATE, more).expect(409);
@@ -244,7 +340,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
     it('criterion 9: a 600 with fields we did not expect: no countdown, no confirmation until the reservation ends', async () => {
       const order = await pending('odd');
       const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' });
-      expect((await pay(order, PAYS).expect(202)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
+      expect((await pay(order, PAYS).expect(202)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number), askSecondsLeft: expect.any(Number), orangeSecondsLeft: expect.any(Number) });
       await age(order.id, 6 * MINUTE);
       expect((await current(order).expect(200)).body.duplicate.step).toBe('CLOSED');
       expect((await pay(order, PAYS, { confirmDuplicate: true }).expect(409)).body.error.code).toBe('PAYMENT_DUPLICATE_WAIT');
@@ -256,13 +352,13 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const order = await pending('short');
       await pay(order, DUPLICATE).expect(202);
       await endHold(order.id, 6 * MINUTE);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number), askSecondsLeft: expect.any(Number), orangeSecondsLeft: expect.any(Number) });
       await endHold(order.id, 90 * SECOND);
       // What the page counts down to read again: the reservation's seconds, on the server's clock.
       const { holdSecondsLeft } = (await current(order).expect(200)).body.duplicate;
       expect(holdSecondsLeft).toBeLessThanOrEqual(90);
       expect(holdSecondsLeft).toBeGreaterThan(80);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: false, other: null, holdSecondsLeft: expect.any(Number) });
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: false, other: null, holdSecondsLeft: expect.any(Number), askSecondsLeft: expect.any(Number), orangeSecondsLeft: expect.any(Number) });
     });
 
     it('a dying reservation is never told to wait; a suspended shop is said before the wait', async () => {
@@ -374,6 +470,15 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect((await pay(next, '690000000', om).expect(409)).body.error.details.payableAfterWait).toBe(false);
     });
 
+    it('the 409 of a wait says how long an Orange number can still be asked', async () => {
+      const [first, second] = await two('after-wait-orange');
+      await pay(first, PAYS).expect(202);
+      await endHold(second.id, 13 * MINUTE);
+      about((await pay(second, PAYS).expect(409)).body.error.details.orangeSecondsLeft, 540);
+      await endHold(second.id, 3 * MINUTE);
+      expect((await pay(second, PAYS).expect(409)).body.error.details.orangeSecondsLeft).toBe(0);
+    });
+
     it('the amount asked of the provider is the one read under the lock, not the one read before it', async () => {
       const order = await pending('amount');
       // The total changes between the read that finds the order and « Payer »'s transaction (story 08-03 will change totals).
@@ -429,7 +534,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect(own.body.error).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { here: true, other: null } });
       expect(own.body.error.details.secondsLeft).toBeLessThanOrEqual(300);
       await age(second.id, 5 * MINUTE);
-      expect((await current(second).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
+      expect((await current(second).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number), askSecondsLeft: expect.any(Number), orangeSecondsLeft: expect.any(Number) });
       expect(sent).toHaveBeenCalledTimes(2);
     });
 

@@ -34,7 +34,7 @@ const order = {
 } as unknown as Order;
 type Duplicate = NonNullable<Payment["duplicate"]>;
 type Other = NonNullable<Duplicate["other"]>;
-const duplicate = (over: Partial<Duplicate> = {}): Duplicate => ({ step: "WAIT", secondsLeft: 300, holdSecondsLeft: null, canPayOther: true, other: null, ...over });
+const duplicate = (over: Partial<Duplicate> = {}): Duplicate => ({ step: "WAIT", secondsLeft: 300, holdSecondsLeft: null, askSecondsLeft: null, orangeSecondsLeft: null, canPayOther: true, other: null, ...over });
 const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "FAILED", failure: "DUPLICATE", operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, dial: null, duplicate: duplicate(), ...over });
 const ready = (over: Partial<Duplicate> = {}, more: Partial<Payment> = {}) => payment({ duplicate: duplicate({ step: "READY", secondsLeft: null, ...over }), ...more });
 const waiting = () => payment({ state: "WAITING_PHONE", failure: null, duplicate: null });
@@ -537,7 +537,7 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
   const amountAt = "14,000 FCFA";
   const N = "+237 6 71 73 14 30";
   const EN: Array<[string, Payment, string[]]> = [
-    ["Wait", payment(), ["A request was just sent to this number.", `A request for ${amountAt} was already sent to ${N} a short while ago. This time, nothing was charged. You can try again with this number within 5 minutes.`, "Or pay now with another number.", "before you can try again with this number", "Pay with another number", "See the order"]],
+    ["Wait", payment(), ["A request was just sent to this number.", `A request for ${amountAt} was already sent to ${N} a short while ago. This time, nothing was charged. You can try again with this number in 5 minutes at most.`, "Or pay now with another number.", "before you can try again with this number", "Pay with another number", "See the order"]],
     ["Wait, another order", payment({ duplicate: duplicate({ other: open }) }), [`${amountAt} is already being requested from ${N} for your order ${OTHER}. Follow that payment first. For this order, nothing was charged.`, "Follow the other payment"]],
     ["Ready", ready(), ["You can try again.", `The last request for ${amountAt} to ${N} for this order did not go through: nothing was charged for this order. You can send a new one.`, "Pay anyway"]],
     ["Ready, still checked", ready({ other: open }), [`Separately, we are still checking a payment of ${amountAt} requested from ${N} for your order ${OTHER}: it may still go through.`]],
@@ -575,7 +575,7 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
     await tap(within(screen.getByRole("dialog")).getByRole("button", { name: /^Pay 14/ }));
     await closed();
     const held = screen.getByRole("alertdialog");
-    expect(text(held)).toContain(`14,000 FCFA is already being requested from +237 6 71 73 14 30 for your order ${OTHER}. Follow that payment first. If it does not go through, you can pay here with this number within 2 minutes.`);
+    expect(text(held)).toContain(`14,000 FCFA is already being requested from +237 6 71 73 14 30 for your order ${OTHER}. Follow that payment first. If it does not go through, you can pay here with this number in 2 minutes at most.`);
     expect(within(held).getByRole("button", { name: "Follow the other payment" })).toBeInTheDocument();
     expect(within(held).getByRole("button", { name: "Pay with another number" })).toBeInTheDocument();
   });
@@ -590,7 +590,7 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
     await closed();
     const held = screen.getByRole("alertdialog");
     expect(held).toHaveAccessibleName(locale === "fr" ? "Un paiement identique est en cours." : "An identical payment is under way.");
-    expect(held).toHaveAccessibleDescription(new RegExp(locale === "fr" ? "dans 2 minutes au plus" : "within 2 minutes"));
+    expect(held).toHaveAccessibleDescription(new RegExp(locale === "fr" ? "dans 2 minutes au plus" : "in 2 minutes at most"));
     expect(text(held)).toContain("+237 6 71 73 14 30");
     expect(text(held)).toContain(OTHER);
     expect(held.textContent).not.toMatch(forbidden);
@@ -696,7 +696,7 @@ describe("Held: no wait is promised that the reservation cannot hold (story 08-1
     await closed();
     const held = text(screen.getByRole("alertdialog"));
     expect(held.replace(/(\d) h (\d)/g, "$1 h $2")).toContain(words);
-    expect(held).not.toMatch(/dans \d+ minutes? au plus|within \d+ minutes?/);
+    expect(held).not.toMatch(/dans \d+ minutes? au plus|in \d+ minutes? at most/);
     expect(onError).not.toHaveBeenCalled();
   });
 });
@@ -807,5 +807,186 @@ describe("an order that has not ended is never said over (story 08-11)", () => {
     await pageshow();
     expect(title()).toBe("Vous pouvez recommencer.");
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+/** Review round 2 of story 08-11. */
+const overlayNow = () => within(screen.getByRole("alertdialog"));
+const closedScreen = (over: Partial<Duplicate> = {}) => payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, ...over }) });
+/** The next read waits until this is called with its answer. */
+function slowRead() {
+  let answer: (response: Response) => void = () => {};
+  fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+  return (value: Payment) => act(async () => answer(json(value)));
+}
+
+describe("CLOSED while another order’s request is under way: it may be refused, so nothing is said to be over for this number (story 08-11)", () => {
+  it.each([
+    ["fr", "Ce numéro ne peut pas payer cette commande pour le moment.", /une nouvelle demande au \+237 6 71 73 14 30 n’est pas possible pour le moment\./, /ne peut plus|d’ici là/],
+    ["en", "This number cannot pay for this order right now.", /a new request to \+237 6 71 73 14 30 is not possible right now\./, /can no longer|before then/],
+  ] as const)("/%s", async (locale, heading, words, never) => {
+    api(closedScreen({ other: open }));
+    const { container, onError } = await show(closedScreen({ other: open }), locale);
+    expect(title()).toBe(heading);
+    expect(text(container)).toMatch(words);
+    expect(text(container)).not.toMatch(never);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("another order’s money received holds nothing: this number stays said closed", async () => {
+    api(closedScreen({ other: received }));
+    await show(closedScreen({ other: received }));
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+  });
+});
+
+describe("under 4 minutes of reservation, « another number » is an MTN one (story 08-11)", () => {
+  it.each([
+    ["fr", "Ou payez tout de suite avec un autre numéro.", "Ou payez tout de suite avec un autre numéro (MTN seulement)."],
+    ["en", "Or pay now with another number.", "Or pay now with another number (MTN only)."],
+  ] as const)("Wait (/%s): said once Orange has no time left", async (locale, before, after) => {
+    const value = payment({ duplicate: duplicate({ orangeSecondsLeft: 2 }) });
+    api(value);
+    const { container, onError } = await show(value, locale);
+    expect(text(container)).toContain(before);
+    await wait(2_000);
+    expect(text(container)).toContain(after);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["fr", /Payez avec un autre numéro \(MTN seulement\), ou commandez de nouveau ces livres après 11\sh\s15\./],
+    ["en", /Pay with another number \(MTN only\), or order these books again after 11:15\./],
+  ] as const)("Closed (/%s), the server’s render too", async (locale, words) => {
+    const value = closedScreen({ orangeSecondsLeft: 0 });
+    api(down);
+    const { container, onError } = await show(value, locale);
+    expect(text(container)).toMatch(words);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("the server’s render keeps only that it is over for Orange, which stays true", () => {
+    expect(withoutCode(ready({ orangeSecondsLeft: 0, askSecondsLeft: 30 })).duplicate).toMatchObject({ orangeSecondsLeft: 0, askSecondsLeft: null });
+    expect(withoutCode(ready({ orangeSecondsLeft: 30 })).duplicate?.orangeSecondsLeft).toBeNull();
+  });
+
+  it.each([
+    ["fr", /^Payer 14/, "Payez avec un autre numéro, ou commandez", "Payez avec un autre numéro (MTN seulement), ou commandez"],
+    ["en", /^Pay 14/, "Pay with another number, or order", "Pay with another number (MTN only), or order"],
+  ] as const)("Held, too late to wait (/%s)", async (locale, pay, before, after) => {
+    api(payment(), () => json({ error: { code: "PAYMENT_DUPLICATE_WAIT", message: "x", details: { here: false, secondsLeft: 600, other: open, payableAfterWait: false, orangeSecondsLeft: 30 } } }, 409));
+    const { onError } = renderPage(<PayOrder order={order} />, locale);
+    await tap(button(pay));
+    await tap(within(screen.getByRole("dialog")).getByRole("button", { name: pay }));
+    await closed();
+    expect(text(screen.getByRole("alertdialog"))).toContain(before);
+    await wait(30_000);
+    expect(text(screen.getByRole("alertdialog"))).toContain(after);
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("after a 409, a failed read is tried again (story 08-11)", () => {
+  it("until the page can name what the API found; nothing out of date is offered meanwhile", async () => {
+    const read = api(ready(), () => conflict("PAYMENT_DUPLICATE_CONFIRM", true, received));
+    const { container } = await show(ready());
+    await tap(button("Payer quand même"));
+    read.now(down);
+    await tap(overlayNow().getByRole("button", { name: /^Payer 14/ }));
+    await closed();
+    await wait(6_000);
+    noButton("Payer quand même");
+    read.now(ready({ other: received }));
+    await wait(3_000);
+    expect(text(container)).toContain(`nous venons de recevoir 14 000 F du +237 6 71 73 14 30 pour votre commande ${OTHER}.`);
+    expect(button("Payer quand même")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    const done = reads();
+    await wait(30_000);
+    expect(reads()).toBe(done);
+  });
+});
+
+describe("a new wait is counted from the answer (story 08-11)", () => {
+  it("not from before the request was sent", async () => {
+    let answer: (response: Response) => void = () => {};
+    api(ready(), () => new Promise<Response>((resolve) => (answer = resolve)));
+    await show(ready());
+    await tap(button("Payer quand même"));
+    await tap(overlayNow().getByRole("button", { name: /^Payer 14/ }));
+    await wait(20_000);
+    await act(async () => answer(json(payment({ duplicate: duplicate({ secondsLeft: 300 }) }), 202)));
+    await wait(0);
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+  });
+});
+
+describe("an order whose total changed since the request (story 08-11)", () => {
+  it("what is asked now, and of another order, is the order’s total; the past request keeps its amount", async () => {
+    const value = ready({ other: open });
+    api(value);
+    const { container } = renderPage(<PaymentView order={{ ...order, totalXaf: 14_500 }} payment={withoutCode(value)} />);
+    await wait(0);
+    expect(text(container)).toContain("La dernière demande de 14 000 F");
+    expect(text(container)).toContain("nous vérifions encore un paiement de 14 500 F");
+    await tap(button("Payer quand même"));
+    expect(text(screen.getByRole("alertdialog"))).toContain("Nous vérifions encore un paiement de 14 500 F");
+    expect(overlayNow().getByRole("button", { name: /^Payer 14.500/ })).toBeInTheDocument();
+  });
+});
+
+describe("a READY page left open reads when this number can no longer be asked (story 08-11)", () => {
+  it("at the operator’s minimum, counted from the API’s seconds", async () => {
+    vi.setSystemTime(new Date("2026-12-15T09:00:00.000Z"));
+    const value = ready({ holdSecondsLeft: 15 * 60, askSecondsLeft: 13 * 60 });
+    const read = api(value);
+    await show(value);
+    const at = reads();
+    await wait(12 * 60_000);
+    expect(reads()).toBe(at);
+    read.now(closedScreen());
+    await wait(60_000);
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+    noButton("Payer quand même");
+  });
+});
+
+describe("an older answer never replaces a newer one (story 08-11)", () => {
+  it("a read overtaken by another read", async () => {
+    const read = api(ready());
+    await show(ready());
+    const late = slowRead();
+    await pageshow();
+    read.now(payment({ orderEnded: true, duplicate: null }));
+    await pageshow();
+    await late(ready());
+    expect(title()).toBe("Cette commande est terminée.");
+  });
+
+  it("a read overtaken by « Payer quand même »", async () => {
+    api(ready());
+    await show(ready());
+    const late = slowRead();
+    await pageshow();
+    await tap(button("Payer quand même"));
+    await tap(overlayNow().getByRole("button", { name: /^Payer 14/ }));
+    await late(ready());
+    expect(title()).toBe("Confirmez sur votre téléphone.");
+  });
+
+  it("the count never goes above what the API gave, the phone’s clock set back meanwhile", async () => {
+    const value = payment({ duplicate: duplicate({ secondsLeft: 100 }) });
+    api(value);
+    await show(value);
+    vi.setSystemTime(new Date("2026-12-15T09:00:00.000Z"));
+    await wait(1_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("01:40");
+  });
+});
+
+describe("the journal’s line of a confirmation (story 08-11)", () => {
+  it("speaks of a new request, never of money received", () => {
+    expect(messages.journal.actions.PAYMENT_DUPLICATE_CONFIRMED).toBe("Nouvelle demande confirmée par le lecteur");
+    expect(english.journal.actions.PAYMENT_DUPLICATE_CONFIRMED).toBe("New request confirmed by the reader");
   });
 });

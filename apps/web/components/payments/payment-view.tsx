@@ -37,7 +37,7 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
   const router = useRouter();
   // For the polling effect, which a new `router` object must not restart (it would reset the wait).
   const routerRef = useRef(router);
-  // `at`: when the browser asked for this answer; null for the server's render.
+  // `at`: when the browser asked for this answer; null for the server's render, or once it is known out of date.
   const [{ payment, at }, setRead] = useState<{ payment: Payment; at: number | null }>({ payment: first, at: null });
   // Each « Réessayer » is a new wait.
   const [wait, setWait] = useState(0);
@@ -120,7 +120,8 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
 
   /**
    * Reads the payment for the screens of a duplicate; false once there is no more reading to do.
-   * `said`: a tap led to this read, so its failure is told.
+   * `said`: a tap led to this read, so its failure is told; what is shown is then out of date, and the
+   * screen of a duplicate reads on until one succeeds (story 08-11).
    */
   async function readNow(said = false) {
     const mine = ++turn.current;
@@ -133,7 +134,10 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
       return true;
     }
     if (answer.error !== "signedOut" && answer.error !== "refused") {
-      if (said) toast.error(t("checking.unreadable"));
+      if (said) {
+        toast.error(t("checking.unreadable"));
+        setRead((read) => ({ ...read, at: null }));
+      }
       return true;
     }
     router.refresh();
