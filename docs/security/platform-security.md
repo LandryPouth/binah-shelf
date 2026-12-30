@@ -12,8 +12,12 @@ strict-origin-when-cross-origin`, pas de `X-Powered-By`.
 toutes les pages : le navigateur garde l'en-tête de la première page ouverte, et un vendeur entré par
 l'accueil arrive au studio sans recharger. Le navigateur demande toujours son accord à la personne.
 
-Une réponse sans page (un fichier, une adresse avec un point comme `/foo.bar`) porte une CSP minimale :
-`frame-ancestors 'none'; object-src 'none'; base-uri 'self'`.
+Une réponse sans page (les fichiers de Next et de `public/`, `robots.txt`, `security.txt`, `/api/`,
+`/webhooks/`) porte une CSP minimale : `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`.
+Toute autre adresse est une page avec sa propre CSP, même avec un point. Un nouveau fichier servi par
+son nom s'ajoute à la liste de `proxy.ts` et de `security-headers.ts` (un test le réclame pour
+`public/`). En mode report-only, les pages n'ont que la CSP qui signale : `X-Frame-Options: DENY`
+interdit toujours de les encadrer.
 
 **CSP des pages** (`apps/web/proxy.ts`), avec un nonce neuf à chaque requête :
 
@@ -31,13 +35,19 @@ Trois modes :
 - **production** : appliquée avec `CSP_ENFORCE=true`. La mise en ligne refuse une variable absente ou
   mal écrite (`True`, `1`). Remettre `false` et redéployer revient au mode précédent sans changer le code.
 
+Sur la préview, éteindre la barre d'outils de Vercel avant de lire la console (*Settings* → *General*
+→ *Vercel Toolbar* → *Pre-Production Deployments* : **Off**) : la CSP la refuse, et ses violations ne
+disent rien du site.
+
 Un nouveau service appelé par le navigateur s'ajoute dans `contentSecurityPolicy()`, avec son test.
 `pnpm --filter @binah/e2e-tests test:e2e:csp` ouvre les pages du site compilé, CSP appliquée, en
 390 et 1440 px, en français et en anglais ; il tourne aussi chaque nuit dans la CI.
 
 ## CORS et CSRF
 
-L'API n'accepte que les origines de `FRONTEND_URL`, comparées exactement. Une requête qui modifie
+L'API n'accepte que les origines de `FRONTEND_URL`, lues comme un navigateur les écrit (casse, port
+par défaut, chemin ignorés) puis comparées exactement ; en production et en préview, en `https`
+seulement. Une requête qui modifie
 quelque chose depuis une autre origine est refusée. Le webhook WhatsApp n'a pas d'origine : il est
 prouvé par sa signature.
 

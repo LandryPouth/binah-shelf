@@ -22,7 +22,8 @@
 - [ ] (before: deploy) FIDO2 keys or 2FA on GitHub, Vercel, Render, the database provider, Cloudinary, Sentry, Meta, Resend, DeepL, UptimeRobot.
 
 - [ ] (before: deploy) Check that every subdomain of the domain answers over HTTPS, before the first production answer: HSTS covers them all for a year (`includeSubDomains`).
-- [ ] (before: deploy) Set `CSP_ENFORCE=true` in Vercel Production (the build refuses to go on without it); leave it unset in Preview, whose console then shows any violation without blocking.
+- [ ] (before: deploy) Turn the Vercel Toolbar off for pre-production, open the preview pages with the console (docs/deployment.md, step 6), then set `CSP_ENFORCE=true` in Vercel Production (the build refuses to go on without it); leave it unset in Preview.
+- [ ] (before: deploy) On the deployed site, before announcing it, run the four checks of docs/deployment.md « Vérifier », the nonce one twice (two different codes).
 - [ ] (before: deploy) Have the lawyer confirm the breach notification of `docs/security/incident.md`: which authority, which deadline (law 2024/017, article 22).
 
 ## Result
