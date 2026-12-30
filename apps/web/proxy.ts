@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
 import { edgeHeaders, PATH_HEADER } from "@/lib/edge";
 import { accountLocaleOfToken, LOCALE_COOKIE, localeOfPath, pickLocale, withLocale } from "@/lib/locale";
+import { contentSecurityPolicy, CSP_HEADER, cspHeaderName, newNonce, NONCE_HEADER } from "@/lib/security-headers";
 
 const intl = createMiddleware(routing);
 
@@ -39,6 +40,35 @@ export function proxy(request: NextRequest) {
   }
   const headers = new Headers(request.headers);
   headers.set(PATH_HEADER, pathname + search);
+  // A forged CSP or nonce from the browser never reaches the page.
+  headers.delete(NONCE_HEADER);
+  headers.delete("content-security-policy");
+  headers.delete("content-security-policy-report-only");
+  const csp = pagePolicy(request);
+  if (csp) {
+    headers.set(NONCE_HEADER, csp.nonce);
+    headers.set(csp.header, csp.value);
+  }
+  return withPolicy(pageResponse(request, headers), csp);
+}
+
+type PagePolicy = { header: string; value: string; nonce: string };
+
+/** This page's policy and nonce, or null in development (no CSP there). */
+function pagePolicy(request: NextRequest): PagePolicy | null {
+  const header = cspHeaderName();
+  if (!header) return null;
+  const nonce = newNonce();
+  const value = contentSecurityPolicy(nonce, { https: request.nextUrl.protocol === "https:", enforced: header === CSP_HEADER });
+  return { header, nonce, value };
+}
+
+function withPolicy(response: NextResponse, csp: PagePolicy | null): NextResponse {
+  if (csp) response.headers.set(csp.header, csp.value);
+  return response;
+}
+
+function pageResponse(request: NextRequest, headers: Headers): NextResponse {
   const response = intl(new NextRequest(request.url, { headers, method: request.method }));
   // next-intl answers a path it cannot decode with a bare `next()`, which would forward the
   // browser's own headers, a forged `x-binah-path` included: forward the proxy's instead.
@@ -54,10 +84,14 @@ export function proxy(request: NextRequest) {
 
 /**
  * The API rewrite, and every page: not Next's own files (`_next/`, `_vercel/`), not the folders
- * `/api/` and `/webhooks/` of this server, not a file of `public/` (a path with a dot outside
- * `/fr/` and `/en/`). A page whose address holds a dot (`/fr/seller/books/a.b`) still goes through,
- * so its `x-binah-path` is always the proxy's, never one the browser sent (review 12-01).
+ * `/api/` and `/webhooks/` of this server, not a file served by name (`PROXY_SKIPPED_FILES`,
+ * `lib/security-headers.ts`). A dot in an address skips nothing: `/fr/seller/books/a.b` and
+ * `/%66r/books/a.b` go through, so every page has its policy and nonce, and its `x-binah-path` is
+ * always the proxy's, never one the browser sent (review 12-01).
  */
 export const config = {
-  matcher: ["/api/v1/:path*", "/((?!api/|_next/|_vercel/|webhooks/)(?!(?!fr/|en/)[^?]*\\.).*)"],
+  matcher: [
+    "/api/v1/:path*",
+    "/((?!(?:api|_next|_vercel|webhooks)/|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md))$).*)",
+  ],
 };
