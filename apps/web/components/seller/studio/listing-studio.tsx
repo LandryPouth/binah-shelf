@@ -7,7 +7,7 @@ import { focusRing } from "@binah/ui/lib/focus";
 import { cn } from "@binah/ui/lib/utils";
 import { isbn13Of, PHOTO_RULES } from "@binah/shared";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/navigation";
 import { errorText, validationText } from "@/lib/api-errors";
@@ -21,6 +21,7 @@ import {
   isEmptyPatch,
   mergePatch,
   publishDraft,
+  readDraft,
   saveBodyOf,
   saveDraft,
   shapeErrors,
@@ -40,7 +41,7 @@ import { FactsReport } from "../facts-report";
 import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
 import { coverImageOf } from "@/lib/edition-covers";
-import { coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
+import { COVER_POLL_MS, coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
 import { TableOfContentsPhoto, type TableOfContentsState } from "../table-of-contents-photo";
 import { ListingPreview } from "../listing-preview";
@@ -119,14 +120,17 @@ export function ListingStudio({
   const [step, setStep] = useState<StudioStep>("book");
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null });
   const [photosBusy, setPhotosBusy] = useState(false);
-  const photosBusyRef = useRef(false);
+  // On its way or failed (with its « Réessayer »): only on screen, a remount would drop it.
+  const photosHeldRef = useRef(false);
   const [photosFailed, setPhotosFailed] = useState(false);
   // Story 11-05: « Table des matières (si possible) », on its way or failed (both stop « Publier »).
   const [tocBusy, setTocBusy] = useState(false);
   const [tocFailed, setTocFailed] = useState(false);
+  const tocHeldRef = useRef(false);
   const [mainUrl, setMainUrl] = useState<string | null>(null);
-  // A conflict re-reads the photos from the other device's draft.
+  // A conflict re-reads the photos, and the table of contents, from the other device's draft.
   const [photosRound, setPhotosRound] = useState(0);
+  const [tocRound, setTocRound] = useState(0);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -150,9 +154,10 @@ export function ListingStudio({
     valuesRef.current = next;
     setDraft(current);
     setValues(next);
-    // The photos start again from the current draft's only when the seller has no photo change
-    // of their own waiting and nothing is uploading: a remount would drop both.
-    if (!unsent.photos && !photosBusyRef.current) setPhotosRound((n) => n + 1);
+    // Each starts again from the current draft's only when the seller has no change of their own
+    // waiting and nothing is uploading or failed: a remount would drop both.
+    if (!unsent.photos && !photosHeldRef.current) setPhotosRound((n) => n + 1);
+    if (unsent.tableOfContents === undefined && !tocHeldRef.current) setTocRound((n) => n + 1);
   }
 
   const [saver] = useState(
@@ -330,7 +335,7 @@ export function ListingStudio({
   const photosChanged = useCallback(
     (state: PhotosState) => {
       setPhotosBusy(state.busy);
-      photosBusyRef.current = state.busy;
+      photosHeldRef.current = state.busy || state.failed;
       setPhotosFailed(state.failed);
       setMainUrl(state.main);
       const saved = valuesRef.current.photos;
@@ -342,6 +347,7 @@ export function ListingStudio({
     (state: TableOfContentsState) => {
       setTocBusy(state.busy);
       setTocFailed(state.failed);
+      tocHeldRef.current = state.busy || state.failed;
       // On its way or failed: nothing to save yet; ready or removed: saved when it differs.
       if (state.busy || state.failed) return;
       if (valuesRef.current.tableOfContents !== state.uploadId) update({ tableOfContents: state.uploadId });
@@ -355,6 +361,73 @@ export function ListingStudio({
   const coverKept = coverImage !== null && values.useEditionCover;
   // Kept while on its way (PENDING), the cover already takes one of the 6 places (never the 1).
   const coverTakesPlace = coverMayCount(cover) && values.useEditionCover;
+
+  // A hidden box still ticked takes one of the 6 places (the server counts a kept cover whatever its
+  // state): with the limit reached, « Publier » would stay closed with nothing to untick, and
+  // `publish()` never runs. Unticked then, and only then: below the limit a passing failure (UNKNOWN)
+  // keeps the box, the cover may still come.
+  const hiddenCoverOverLimit =
+    values.useEditionCover &&
+    coverBoxHidden(cover, { change: draft.listingId !== null }) &&
+    values.photos.ids.length + (values.tableOfContents ? 1 : 0) >= PHOTO_RULES.max;
+
+  // A cover that arrives by itself is no save, so `missing` still says « une photo »: read again from
+  // the server, the only judge of what may be published, once per ISBN found. Only between saves (a
+  // save sent since then answers its own `missing`), and only `missing` is taken, for the revision
+  // on screen: nothing typed is touched, and no revision is made for the autosave to conflict with.
+  // Another revision (saved on another device) with nothing unsent: the server's draft is taken, as
+  // on a save's conflict.
+  const coverFoundFor = cover?.status === "FOUND" ? isbn13 : null;
+  const missingReadFor = useRef<string | null>(null);
+  const settled = saveState.kind === "saved";
+  const lacksPicture = draft.missing.includes("PICTURES");
+  useEffect(() => {
+    // A write to the server's draft, not a value to derive.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (hiddenCoverOverLimit && settled && lacksPicture) update({ useEditionCover: false });
+  }, [hiddenCoverOverLimit, settled, lacksPicture, update]);
+  const shownRevision = draft.revision;
+  useEffect(() => {
+    if (!coverFoundFor || !settled || !lacksPicture || missingReadFor.current === coverFoundFor) return;
+    let current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let until = 0;
+    let reading = false;
+    const read = async () => {
+      reading = true;
+      const fresh = await readDraft(initial.id);
+      reading = false;
+      if (!current) return;
+      if (fresh === "refused") return window.removeEventListener("online", again);
+      if (!fresh) {
+        if (Date.now() < until) timer = setTimeout(() => void read(), COVER_POLL_MS.open);
+        return;
+      }
+      missingReadFor.current = coverFoundFor;
+      if (fresh.revision === shownRevision) setDraft((shown) => (shown.revision === fresh.revision ? { ...shown, missing: fresh.missing } : shown));
+      else if (fresh.revision > shownRevision && !saver.dirty) {
+        saver.adopt(fresh.revision);
+        showCurrent(fresh, {});
+        toast.info(t("conflict"));
+      }
+    };
+    // At once, and again when the connection returns, even once given up.
+    function again() {
+      if (missingReadFor.current === coverFoundFor) return;
+      until = Date.now() + COVER_POLL_MS.for;
+      if (reading) return;
+      clearTimeout(timer);
+      void read();
+    }
+    window.addEventListener("online", again);
+    again();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      window.removeEventListener("online", again);
+    };
+    // `showCurrent` and `t` are new on each render and read only when the answer comes.
+  }, [coverFoundFor, settled, lacksPicture, initial.id, shownRevision, saver]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The errors said under the fields: the draft's own (as saved), a shape the API would refuse, a publish refusal.
   const saved = draftErrors(draft);
@@ -471,12 +544,29 @@ export function ListingStudio({
     setFormError(t("errors.failed"));
   }
 
+  // A line of « Ce qu'il manque » holding the focus may leave by itself (the cover arrives): the
+  // focus goes to the list's block, never lost. The ref's cleanup runs while the line is still there.
+  const missingBlock = useRef<HTMLDivElement>(null);
+  const focusedLineLeft = useRef(false);
+  const lineRef = useCallback(
+    (line: HTMLButtonElement | null) => () => {
+      if (line && document.activeElement === line) focusedLineLeft.current = true;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!focusedLineLeft.current) return;
+    focusedLineLeft.current = false;
+    missingBlock.current?.focus();
+  });
+
   const stepTitle = (key: StudioStep) => t(`steps.${key}`);
   const missingLine = (code: DraftMissingCode) => {
     const target = targetOf(code, { ...saved, ...refusal, book: bookErrors, fields: copyErrors });
     return (
       <li key={code}>
         <Button
+          ref={lineRef}
           type="button"
           variant="bare"
           onClick={() => goTo(target.step, target.field)}
@@ -628,7 +718,7 @@ export function ListingStudio({
               {/* Story 11-05 (owner decision 5): a new copy's; a change keeps or drops the copy's own, never adds one. */}
               {photosAvailable && (!isChange || values.tableOfContents) ? (
                 <TableOfContentsPhoto
-                  key={`toc-${photosRound}`}
+                  key={`toc-${tocRound}`}
                   id={`${id}-toc`}
                   initial={draft.tableOfContents}
                   room={PHOTO_RULES.max - values.photos.ids.length - (coverKept ? 1 : 0)}
@@ -639,17 +729,18 @@ export function ListingStudio({
           </div>
           <div hidden={step !== "publish"}>
             <Section number="04" title={stepTitle("publish")}>
-              <div data-slot="missing" className="mt-4">
+              <div ref={missingBlock} data-slot="missing" tabIndex={-1} className={cn("mt-4 rounded-sm", focusRing)}>
+                {/* Stays in place while its sentence changes, so a screen reader hears it. */}
+                <div aria-live="polite">
+                  <p className="text-[14.5px] text-ink-2">
+                    {missing.length ? t("missing.title") : photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}
+                  </p>
+                </div>
                 {missing.length ? (
-                  <>
-                    <p className="text-[14.5px] text-ink-2">{t("missing.title")}</p>
-                    <ul aria-label={t("missing.title")} className="mt-1">
-                      {missing.map(missingLine)}
-                    </ul>
-                  </>
-                ) : (
-                  <p className="text-[14.5px] text-ink-2">{photosFailed || tocFailed ? tForm("errors.photosFailed") : photosBusy || tocBusy ? tForm("errors.photosBusy") : t("missing.none")}</p>
-                )}
+                  <ul aria-label={t("missing.title")} className="mt-1">
+                    {missing.map(missingLine)}
+                  </ul>
+                ) : null}
               </div>
               {requestMismatch ? (
                 <p data-slot="request-mismatch" className="mt-4 rounded-field bg-mist px-3 py-2.5 text-[14px] text-ink-2">
