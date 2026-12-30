@@ -150,7 +150,8 @@
         "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
         "LISTING_NOT_FOUND": "This copy is no longer on sale.",
         "invalid": "Choose a reason; for “Something else”, add a word (300 characters at most).",
-        "failed": "Sending did not go through. Try again in a moment."
+        "failed": "Sending did not go through. Try again in a moment.",
+        "terms": "Accept the terms of use to continue: open “My account”."
       }
     }
   },
@@ -296,7 +297,8 @@
       "emailTaken": "An account already exists with this email.",
       "rateLimited": "Too many tries. Try again in a minute.",
       "failed": "Signing in did not go through. Check your network and try again.",
-      "termsRequired": "Tick the box to create your account."
+      "termsRequired": "Tick the box to create your account.",
+      "termsChanged": "The terms have changed. Reload the page to read the new version."
     },
     "pending": "One moment…",
     "session": {
@@ -1063,7 +1065,8 @@
       "signedOut": "Your session has expired: please sign in again.",
       "full": "Your shelf is full: 500 books at most. Remove one to keep this one.",
       "gone": "This copy is no longer offered by its bookshop.",
-      "failed": "Your shelf could not be updated. Please try again."
+      "failed": "Your shelf could not be updated. Please try again.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     }
   },
   "catalogEditions": {
@@ -1675,7 +1678,7 @@
     "total": "Total to pay",
     "totalShort": "Total",
     "pay": "Pay {total}",
-    "terms": "By paying, you accept {shop}’s terms and Binah Shelf’s handover and dispute policy. No fee added by Binah Shelf.",
+    "terms": "By placing the order, you accept Binah Shelf’s <terms>terms of use and sale</terms>.",
     "hold": "{count, plural, one {Your book is held} other {Your # books are held}} for 15 minutes from the moment you pay. After that, {count, plural, one {it becomes available} other {they become available}} to other readers again.",
     "holdMobile": "Your books are held for 15 min during payment. The money is paid to the bookshop only after the parcel is handed over.",
     "paused": "Orders paused until {date}",
@@ -3054,7 +3057,8 @@
     "DISPUTE_DECISION_INVALID": "This decision does not hold: pick books of the dispute, and an outcome that goes with them.",
     "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it.",
     "TERMS_NOT_ACCEPTED": "Accept the terms of use to continue: open “My account”.",
-    "TERMS_REQUIRED": "Tick the box to accept the terms of use."
+    "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
+    "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3235,7 +3239,7 @@
       "city": "City",
       "submit": "Post my request",
       "sending": "Posting…",
-      "privacy": "Your name is not shown. Booksellers only see the title, the city and the condition.",
+      "privacy": "Your name is not shown. Other readers and booksellers see the rest of the request: the book, the detail, the city, the condition and the photo.",
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
@@ -3552,7 +3556,8 @@
     "errors": {
       "IDEA_LIMIT": "You have already sent 5 ideas today. Come back tomorrow.",
       "invalid": "Your idea must hold between 10 and 1,000 characters.",
-      "failed": "It could not be sent. Try again in a moment."
+      "failed": "It could not be sent. Try again in a moment.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     }
   },
   "adminIdeas": {
@@ -4447,7 +4452,7 @@
           "text": {
             "a": "You need an account to order, keep books or open a shop. Browsing the site stays free.",
             "b": "You give accurate details and keep your password to yourself. An account is personal.",
-            "c": "You can delete your account from “My account”."
+            "c": "You can delete your account from “My account”, or from the acceptance screen if you do not accept these terms."
           }
         },
         "listings": {
@@ -4492,7 +4497,7 @@
           "text": {
             "a": "After handover, you have 24 hours to report a problem from the order’s page.",
             "b": "If you received nothing, you can report it 3 days after the shop accepted or prepared the order.",
-            "c": "The shop answers first. Without an answer within 48 hours, or without agreement, the Binah Shelf team decides.",
+            "c": "As a rule, the shop answers first. The Binah Shelf team decides if it does not answer within 48 hours or if nothing is settled after 3 days, and either side may ask for its help 24 hours after the report. It takes the case at once, without waiting for the shop, when a typed code is contested or from a reader’s fourth report within 90 days.",
             "d": "Changing your mind, having read the book already or finding it cheaper are not reasons.",
             "e": "Accepted reasons:"
           },
@@ -4531,7 +4536,8 @@
         "changes": {
           "title": "When these terms change",
           "text": {
-            "a": "They get a new version number. Your account then asks you to accept them again. Public pages stay open to read."
+            "a": "They get a new version number. Your account then asks you to accept them again. Public pages stay open to read.",
+            "b": "Until you have accepted them, your account only lets you accept them, sign out or delete it. Your orders under way stay blocked for you: no handover code to see or enter, no problem to report."
           }
         },
         "law": {
@@ -4551,14 +4557,14 @@
           "text": {
             "a": "In Cameroon, law no. 2024/017 of 23 December 2024 governs personal data.",
             "b": "The publisher of the site, named in the legal notice, is responsible for this data.",
-            "c": "The law asks for your consent before your data is processed, except in a few cases it lists. You give it by ticking the box when you create your account. You may refuse and read the site without an account.",
+            "c": "The law asks for your consent before your data is processed, except in a few cases it lists. You give it by ticking the box when you create your account. With Google or Facebook, your name, email and account identifier are recorded as soon as you sign in, before the box: until it is ticked, the account can do nothing else and you can delete it from that screen. You can also read the site without an account.",
             "d": "Under 18, the consent of a parent or legal representative is also needed."
           }
         },
         "account": {
           "title": "Your account",
           "items": {
-            "a": "Data: name, email, password (never kept readable), language, date you accepted the terms. With Google or Facebook: name, email and account identifier.",
+            "a": "Data: name, email, password (never kept readable), language, date you accepted the terms and, for each open session, the device name and its dates. With Google or Facebook: name, email and account identifier.",
             "b": "Why: to create your account and sign you in.",
             "c": "Basis: your consent.",
             "d": "Kept: until the account is deleted. A session closes after 30 days unused, at the latest after 180 days, and is erased 30 days after it ends."
@@ -4582,13 +4588,23 @@
             "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet."
           }
         },
+        "shops": {
+          "title": "If you open a shop",
+          "items": {
+            "a": "Data: shop name, city, district, address, verified WhatsApp number, description, opening hours, kind of business and specialities, delivery areas and fees, books, photos and stock, who made each stock change, the team’s decisions and their reasons.",
+            "b": "Why: to check the shop, publish its offers, prepare its orders and keep track of decisions.",
+            "c": "Basis: your consent.",
+            "d": "Public: the name, city, district, address, description, opening hours, kind of business, specialities, date of arrival, books, their photos and prices. The number is not shown: it lets the reader of an order write to you on WhatsApp between your acceptance and the handover.",
+            "e": "Kept: when the account is deleted, a shop already open stays on the site (write to us to have it taken off) and an application not accepted loses its number and address. Stock changes and decisions are kept; how long is not set yet."
+          }
+        },
         "disputes": {
           "title": "Disputes and reports",
           "items": {
             "a": "Data: reason, messages, photos, reports about books.",
             "b": "Why: to settle a disagreement and remove what does not belong.",
             "c": "Basis: your consent.",
-            "d": "Kept: a dispute’s photos are destroyed one year after it ends. Messages stay, no longer linked to your name once the account is deleted."
+            "d": "Kept: a dispute’s photos are destroyed one year after it ends. Messages stay with the order, which keeps the name of the person receiving, even after the account is deleted."
           }
         },
         "requests": {
@@ -4597,7 +4613,7 @@
             "a": "Data: the book asked for, city, details, photo and ideas you send.",
             "b": "Why: to help you find a book and improve the site.",
             "c": "Basis: your consent.",
-            "d": "Kept: a request is shown for 60 days and is erased with the account. An idea stays, no longer linked to your name once the account is deleted.",
+            "d": "Kept: an open request is shown for 60 days, a found one for another 60 days. Once closed it is no longer shown, its photo is destroyed and it is kept until the account is deleted. An idea stays, no longer linked to your name once the account is deleted.",
             "e": "What you write in a request is seen by others: do not put contact details in it."
           }
         },
@@ -4632,14 +4648,14 @@
         "backups": {
           "title": "Backups",
           "text": {
-            "a": "The database is backed up. Backups are encrypted and kept for 30 days.",
-            "b": "Erased data may therefore stay in backups for up to about 31 days."
+            "a": "The database is backed up every night. Backups are encrypted and kept for 30 days.",
+            "b": "Erased data may therefore stay in backups for up to about 31 days. If a backup is restored, the erasures made since are made again."
           }
         },
         "recipients": {
           "title": "Who receives your data",
           "items": {
-            "a": "The shop of an order: the name of the person receiving and, once the order is accepted, their number and address.",
+            "a": "The shop of an order: the name of the person receiving and, between its acceptance of the order and the handover, their number and address. If you report a problem, it also receives the reason, your messages and your photos.",
             "b": "The Binah Shelf team: to check shops, settle disputes and answer you.",
             "c": "Our providers, listed below, to run the service."
           }
@@ -4659,7 +4675,8 @@
             "g": "Meta carries the WhatsApp messages and sign-in with Facebook (region to be confirmed).",
             "h": "Google provides sign-in with Google (region to be confirmed).",
             "i": "DeepL translates the shops’ texts and book summaries (region to be confirmed).",
-            "j": "Sentry receives the error reports (European Union)."
+            "j": "Sentry receives the error reports (European Union).",
+            "k": "GitHub (Microsoft) runs the nightly backup and, every month, the test that restores it (region to be confirmed)."
           }
         },
         "transfers": {
@@ -4676,9 +4693,9 @@
             "b": "You may also object to a use, have your data transferred, refuse that it be given to a third party and withdraw your consent.",
             "c": "You may say what should become of your data after your death.",
             "d": "You may take a complaint to the personal data protection authority provided for by the law.",
-            "e": "In “My account”, you change your name and message choices, and you can delete your account.",
-            "f": "Deletion erases your name, email, ways to sign in, sessions, addresses, cart, kept books, requests and notifications.",
-            "g": "It keeps past orders, dispute messages and a shop already open.",
+            "e": "In “My account”, you change your name and message choices, and you can delete your account. Deletion is also offered on the screen where the terms are accepted.",
+            "f": "Deletion erases your account’s name and email, ways to sign in, sessions, saved addresses, cart, kept books, requests and notifications.",
+            "g": "It keeps past orders, with the name, number and address of the person receiving, dispute messages and a shop already open. The shop of an order still sees that name; it sees the number and address only between its acceptance and the handover.",
             "h": "For anything else, write to us at the contact below."
           }
         }
@@ -4735,7 +4752,7 @@
         "storage": {
           "title": "In your browser",
           "text": {
-            "a": "The browser also keeps your recent searches, your language choice and the fact that you closed a reminder.",
+            "a": "The browser also keeps your recent searches, your language choice, the fact that you closed a reminder and, while you are signed in, your account identifier, to apply your language. It is erased when you sign out or delete your account.",
             "b": "Your recent searches stay on your device."
           }
         },
@@ -4758,6 +4775,10 @@
     "signOut": "Sign out",
     "readOnly": "Keep reading without accepting",
     "failed": "Your acceptance was not saved. Try again.",
-    "signOutFailed": "Sign-out failed. Try again."
+    "signOutFailed": "Sign-out failed. Try again.",
+    "blocked": "Until you accept, your orders under way stay blocked for you: no handover code to see or enter, no problem to report.",
+    "changed": "The terms have changed. Reload the page to read the new version.",
+    "reload": "Reload the page",
+    "deleteFailed": "Account deletion could not be opened. Try again."
   }
 }

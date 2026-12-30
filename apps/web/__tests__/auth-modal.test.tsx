@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from "@binah/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,7 +131,7 @@ describe("AuthModal", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/auth/register");
     expect(init?.credentials).toBe("same-origin");
-    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8", acceptTerms: true, locale: "fr" });
+    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8", acceptTerms: true, termsVersion: TERMS_VERSION, locale: "fr" });
   });
 
   it("signing up on /en with a French browser records the account in English (the page's language, not the browser's)", async () => {
@@ -232,6 +233,14 @@ describe("AuthModal", () => {
     const m = await modal();
     fillSignup(m);
     await waitFor(() => expect(termsBox(m)).toHaveAccessibleDescription("Cochez la case pour créer votre compte."));
+  });
+
+  it("409 TERMS_VERSION_CHANGED (the terms changed since this page was loaded): the form says to reload (story 13-03)", async () => {
+    answer(409, { error: { code: "TERMS_VERSION_CHANGED" } });
+    openAt("modal=signup");
+    const m = await modal();
+    fillSignup(m);
+    expect(await m.findByText("Les conditions ont changé. Rechargez la page pour lire la nouvelle version.")).toBeInTheDocument();
   });
 
   it("the box links the two texts in a new tab, and the sign-in form has no box (story 13-03)", async () => {

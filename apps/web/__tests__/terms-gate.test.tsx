@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from "@binah/shared";
 import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -102,7 +103,7 @@ describe("the acceptance step", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/me/terms");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(init?.body as string)).toEqual({ acceptTerms: true });
+    expect(JSON.parse(init?.body as string)).toEqual({ acceptTerms: true, termsVersion: TERMS_VERSION });
     view.rerender(gate(false));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText("Le contenu de la page")).toBeInTheDocument();
@@ -141,7 +142,7 @@ describe("the acceptance step", () => {
     expect(screen.queryByText("Le contenu de la page")).toBeNull();
   });
 
-  it.each(["/account", "/cart", "/checkout", "/orders/BNH-1", "/shelf", "/requests", "/seller/books", "/admin", "/sell/onboarding"])(
+  it.each(["/account", "/cart", "/checkout", "/orders/BNH-1", "/shelf", "/seller/books", "/admin", "/sell/onboarding"])(
     "%s is private: its page is not shown",
     async (path) => {
       pathname = path;
@@ -151,7 +152,7 @@ describe("the acceptance step", () => {
     },
   );
 
-  it.each(["/", "/search", "/stores/feuillets", "/sell", "/help", "/sellers"])("%s is public: its page is shown", async (path) => {
+  it.each(["/", "/search", "/requests", "/stores/feuillets", "/sell", "/help", "/sellers"])("%s is public: its page is shown", async (path) => {
     pathname = path;
     render(gate(true));
     await step();

@@ -1,6 +1,6 @@
 import { IDEA_RULES, ideaTextFits, tidyIdeaText } from "@binah/shared";
 import type { ApiClient, IdeaList } from "@binah/openapi-client";
-import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-client";
+import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate, refusedForTerms } from "./session-client";
 
 /**
  * « Une idée ? » of the help page and the desk's « Idées » (story 10-01). The text rule is the
@@ -9,7 +9,7 @@ import { ADMIN_REFUSALS, fetchWithSession, refusedByAdminGate } from "./session-
 export { IDEA_RULES, ideaTextFits, tidyIdeaText };
 
 /** Why a sending failed: signed out (the sign-in modal opens), the 5 a day (`IDEA_LIMIT`), a refused text, anything else. */
-export type IdeaSendError = "signedOut" | "IDEA_LIMIT" | "invalid" | "failed";
+export type IdeaSendError = "signedOut" | "IDEA_LIMIT" | "invalid" | "terms" | "failed";
 export type IdeaSendOutcome = { ok: true } | { ok: false; error: IdeaSendError };
 
 /** Sends an idea from `page` (the path on screen, without the language), browser side. */
@@ -25,6 +25,7 @@ export async function sendIdea(text: string, page: string, send: typeof fetch = 
     // Only the per-account cap is « 5 idées par jour »; the per-address 429 is a plain « try again ».
     if (res.status === 429) return { ok: false, error: (await limitOf(res)) === "perUserIdea" ? "IDEA_LIMIT" : "failed" };
     if (res.status === 400) return { ok: false, error: "invalid" };
+    if (await refusedForTerms(res)) return { ok: false, error: "terms" };
     return { ok: false, error: "failed" };
   } catch {
     return { ok: false, error: "failed" };
