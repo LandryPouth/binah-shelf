@@ -57,3 +57,30 @@ pnpm run test
 ## Rollback
 
 Revert; the guard is removed with the code, the columns are nullable.
+
+## Review findings
+
+### Round 1 — FAIL (access and data, Opus; real situations and truth of the texts, Sonnet) — 0 P0, 0 P1, 8 P2, 14 P3
+
+- [ ] P2-1 account.service.ts `acceptTerms`, auth.service.ts `register`, terms-gate.tsx, auth-client.ts — the client sends only `acceptTerms: true`: with the API deployed before the web, or a tab opened before the change, version 2 is recorded for someone who read version 1 — fix: send the displayed version on both routes; different from the server's: 409 `TERMS_VERSION_CHANGED`, nothing stored, the web says the terms changed and to reload; the server still writes only its own constant; e2e with an old and an unknown version on both routes; deploy order of a version change in docs/deployment.md.
+- [ ] P2-2 lib/cart.ts:45, lib/shelf.ts:60, lib/orders.ts:121, lib/reports.ts, seller-orders.ts:23, seller-stock.ts:55,100, my-books.ts:84, seller-listings.ts:214, seller-delivery.ts:108, seller-parcel.ts:24,85 — the web never handles 403 `TERMS_NOT_ACCEPTED`: « vérifiez votre connexion », « votre boutique n'est plus validée », « ce colis n'est plus disponible », all false, with no way forward — fix: once, in `fetchWithSession`: that code reopens the acceptance step (clears `reading`, even when `needsTerms` is stale), typed text and page stay, no misleading error; tests: cart after « Continuer à lire », stale checkout, stale seller page.
+- [ ] P2-3 me.controller.ts `DELETE /v1/me`, legal.privacy scope.text.c, rights.text.e, terms.account.text.c — someone who signs in with Google or Facebook and refuses, or refuses a new version, cannot erase the name and email already stored; three sentences say the contrary — fix: allow `DELETE /v1/me` before acceptance (it already asks for proof of identity; law 2024/017 gives the right to erasure), « Supprimer mon compte » in the step; say that a social sign-in stores name, email and provider id before the box; decision recorded as « Assumption (owner absent) », criterion 3 of the spec amended.
+- [ ] P2-4 legal.privacy rights.text.f, disputes.items.d, account.service.ts:270-300, orders/delivery-addresses.ts:77 — « deletion erases your name and addresses », « messages no longer linked to your name » are false: past orders keep the recipient's name, phone and address, and the shop reads them — fix: say so in both languages and in the register (no change to what deletion does here).
+- [ ] P2-5 legal.privacy.sections — nothing about shops and sellers (name, shop phone, address, application, photos, who moved the stock) while the register says the published policy does — fix: a shop section, fr and en.
+- [ ] P2-6 legal.privacy.backups, processors.items.d — the backup promise: story 13-04 is now on develop — fix: after merging develop, compare every figure (days kept, encryption, place) with 13-04's code and docs; keep the to-do « backups running before these pages go live ».
+- [ ] P2-7 `checkout.terms` (fr.json:2712 and en) — « no fee added by Binah Shelf » and « {shop}'s terms » which do not exist, against the new terms — fix: one true sentence with a link to `/legal/terms`, fr and en.
+- [ ] P2-8 tasks.md, lawyer to-do — covers data protection only — fix: add no refund for a change of mind, right of withdrawal and legal warranty, liability between shop and Binah Shelf, jurisdiction and complaints, and « if the text changes, raise TERMS_VERSION and TERMS_DATE ».
+- [ ] P3-1 terms.ts:11 — a rollback from 2 to 1 asks again and overwrites the newer proof — fix: ordered comparison, never overwrite a newer version.
+- [ ] P3-2 only the last acceptance is kept — the spec asks for two columns: record the limit in Decisions, no new table.
+- [ ] P3-3 nothing ties the text to the version — fix: a test pins a hash of the fr and en legal messages per version, its failure message says what to do.
+- [ ] P3-4 terms-gate.tsx `PRIVATE_PAGES` — `/requests` is public and must stay readable; terms-gate.test.tsx locks the mistake in.
+- [ ] P3-5 `/shelf`, account/page.tsx:35 — private server reads run behind the step and throw on the 403 — fix: skip them when not accepted.
+- [ ] P3-6 terms-gate.tsx `accept()` — `pending` never reset after a success that the refreshed page does not see — fix.
+- [ ] P3-7 terms.ts comment names terms.spec.ts instead of terms-coverage.spec.ts.
+- [ ] P3-8 terms.e2e-spec.ts:162 — a real head of state's name as a fixture — invented name.
+- [ ] P3-9 privacy, cookies — missing: device name and dates of sessions, account id in `binah:locale-synced`, dispute messages and photos going to the shop, how long closed and found requests are kept.
+- [ ] P3-10 terms.disputes.text.c — « the shop answers first » is false for `CODE_CONTESTED` and a reader with 3 recent disputes or more.
+- [ ] P3-11 app/[locale]/layout.tsx:74 — no test would see `TermsGate` removed from the layout.
+- [ ] P3-12 how to raise the version is only in a code comment — docs/deployment.md.
+- [ ] P3-13 a seller or a buyer who refuses a new version cannot see a handover code or open a dispute in time — say in Decisions what they can do; the step says it blocks orders under way.
+- [ ] P3-14 e2e files where only `acceptTerms: true` was added were not run — run them (named files).
