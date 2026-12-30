@@ -18,7 +18,8 @@ services:
     # Migrations only roll forward, before the new build takes traffic; never `migrate dev` or `reset`.
     preDeployCommand: node apps/api/dist/common/config/startup-check.js && pnpm --filter @binah/api exec prisma migrate deploy
     startCommand: pnpm --filter @binah/api start:prod
-    healthCheckPath: /v1/health
+    # The paid database does not sleep for long: the host's check asks it too (story 13-05).
+    healthCheckPath: /v1/health?deep=1
     envVars:
       - key: NODE_ENV
         value: production
@@ -91,6 +92,7 @@ services:
     autoDeployTrigger: commit
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm turbo run build --filter=@binah/api
     startCommand: node apps/api/dist/common/config/startup-check.js && pnpm --filter @binah/api exec prisma migrate deploy && pnpm --filter @binah/api start:prod
+    # Shallow on purpose: it never wakes the free database (the uptime monitor asks ?deep=1).
     healthCheckPath: /v1/health
     envVars:
       - key: NODE_ENV
