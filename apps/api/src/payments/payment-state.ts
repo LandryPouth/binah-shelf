@@ -6,8 +6,20 @@ export const OPEN_OPERATION_STATES = ['SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN
 /** The states the polling job reads (they have an IDOPER). */
 export const POLLED_OPERATION_STATES = ['ACCEPTED', 'PENDING'] as const satisfies readonly ProviderOperationState[];
 
+/** Order statuses that ended without a payment. */
+const ENDED: readonly OrderStatus[] = ['PAYMENT_EXPIRED', 'CANCELLED'];
 /** Order statuses before or without a payment: any other one is paid (and maybe further). */
-const UNPAID: readonly OrderStatus[] = ['PENDING_PAYMENT', 'PAYMENT_EXPIRED', 'CANCELLED'];
+const UNPAID: readonly OrderStatus[] = ['PENDING_PAYMENT', ...ENDED];
+
+/** Whether the order can no longer be paid: ended, or its hold is over and the sweep has not passed yet. */
+export function orderEnded(order: { status: OrderStatus; holdExpiresAt: Date }, now: Date): boolean {
+  return ENDED.includes(order.status) || (order.status === 'PENDING_PAYMENT' && order.holdExpiresAt <= now);
+}
+
+/** The operation that says where a payment stands: the one not refused (at most one), else the last try. `operations`: newest first. */
+export function tellingOperation<T extends { state: ProviderOperationState }>(operations: readonly T[]): T | null {
+  return operations.find((operation) => operation.state !== 'CANCELLED') ?? operations[0] ?? null;
+}
 
 /** What the operation row keeps of its last answer (`raw.kind`): `normalise`'s kind, or `unreachable`. */
 export function answerKindOf(raw: unknown): string | null {
@@ -17,12 +29,14 @@ export function answerKindOf(raw: unknown): string | null {
 /**
  * The reader's view of their payment (story 08-01): `PAID` once the order is paid; `WAITING_PHONE`
  * while the operator waits for their code; `CHECKING` when nobody knows yet (a timeout, a check past
- * 24 h, or money received for an order that could no longer be paid: it is refunded by 08-07);
- * `FAILED` once refused or never sent, with why.
+ * 24 h) or when the order `ended` meanwhile (they must no longer confirm); `REFUND_DUE` when the money
+ * came for an order that could no longer be paid (08-07 refunds it); `FAILED` once refused or never
+ * sent, with why.
  */
 export function readerState(
   orderStatus: OrderStatus,
   operation: { state: ProviderOperationState; orderOutcome: PaymentOrderOutcome | null; raw: unknown } | null,
+  ended: boolean = ENDED.includes(orderStatus),
 ): { state: ReaderPaymentState; failure: PaymentFailure | null } {
   // Paid through this operation: paid, whatever the order became since (a shop's refusal is a refund, 08-07).
   if (operation?.state === 'SUCCEEDED' && operation.orderOutcome === 'PAID') return { state: 'PAID', failure: null };
@@ -32,12 +46,12 @@ export function readerState(
     case 'SENDING':
     case 'ACCEPTED':
     case 'PENDING':
-      return { state: 'WAITING_PHONE', failure: null };
+      return { state: ended ? 'CHECKING' : 'WAITING_PHONE', failure: null };
     case 'UNKNOWN':
     case 'REQUIRES_REVIEW':
       return { state: 'CHECKING', failure: null };
     case 'SUCCEEDED':
-      return { state: operation.orderOutcome === 'PAID' ? 'PAID' : 'CHECKING', failure: null };
+      return { state: 'REFUND_DUE', failure: null };
     case 'CANCELLED':
       return { state: 'FAILED', failure: failureOf(answerKindOf(operation.raw)) };
   }

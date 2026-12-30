@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerException, type ThrottlerRequest } from '@nestjs/throttler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppThrottlerGuard } from './app-throttler.guard.js';
-import { ignoredLimitOverrides, limitFrom, PER_USER_LIMIT_NAMES, PER_USER_LIMIT_VARIABLES } from './per-user-limits.js';
+import { ignoredLimitOverrides, limitFrom, PAYING_NUMBER_LIMIT, PER_USER_LIMIT_NAMES, PER_USER_LIMIT_VARIABLES } from './per-user-limits.js';
 import { perUserTracker, throttlerOptions } from './throttler-options.js';
 import { PER_USER_THROTTLERS_KEY, UserThrottlerGuard } from './user-throttler.guard.js';
 
@@ -124,6 +124,9 @@ describe('per-user limits (story 14-03, ported)', () => {
       expect(limitOf('perUserHandover')).toEqual([60_000, 20]);
       // Story 09-04: a dispute's writes, 20 an hour per account.
       expect(limitOf('perUserDispute')).toEqual([3_600_000, 20]);
+      // Story 08-01: payments, 10 an hour per account and 5 an hour to one number.
+      expect(limitOf('perUserPayment')).toEqual([3_600_000, 10]);
+      expect([PAYING_NUMBER_LIMIT.ttl, PAYING_NUMBER_LIMIT.limit()]).toEqual([3_600_000, 5]);
       process.env.CART_ACCOUNT_LIMIT = 'abc';
       expect(limitOf('perUserCart')).toEqual([60_000, 30]);
     } finally {

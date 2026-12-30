@@ -4,15 +4,26 @@ import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ProviderOperationState } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { stepAfterCollect, storedAnswer } from './operation-step.js';
+import { type OperationStep, stepAfterCollect, storedAnswer } from './operation-step.js';
 import { nextPollAt, SENDING_STALE_AFTER_MS } from './poll-schedule.js';
 import type { ProviderAnswer } from './provider/normalise.js';
+
+/** Waits before writing `collect`'s answer again: a lost IDOPER is money nobody can follow. Under 5 s in all, the reader is waiting. */
+export const WRITE_RETRY_MS = [200, 1_000, 3_000] as const;
 
 /** An answer that is ours to fix, or that we cannot read: its kind only, never a number, a URL or a token. */
 export class ProviderAnswerProblem extends Error {
   constructor(kind: string) {
     super(`payment provider answered: ${kind}`);
     this.name = 'ProviderAnswerProblem';
+  }
+}
+
+/** What the owner must know of an operation and no answer says: its code only (`errorCode`). */
+export class PaymentOperationProblem extends Error {
+  constructor(code: string) {
+    super(`payment operation: ${code}`);
+    this.name = 'PaymentOperationProblem';
   }
 }
 
@@ -49,10 +60,34 @@ export class OperationBook {
   /**
    * `collect`'s answer for an operation still `SENDING` (or already given up as `UNKNOWN`: an answer
    * that came at last is worth more than none). Accepted: followed by the job; nothing created:
-   * final; no answer: `UNKNOWN`, never sent again (G9).
+   * final; no answer: `UNKNOWN`, never sent again (G9). The answer is only in our hands: a write that
+   * fails is tried again (it changes nothing twice), and the last failure leaves the operation's id
+   * and its IDOPER in the logs and in Sentry, for the owner to follow by hand (08-09). It does not
+   * throw: the phone may be ringing, and the row still says so.
    */
   async afterCollect(operationId: string, answer: ProviderAnswer | 'unreachable', now: Date): Promise<void> {
     const step = stepAfterCollect(answer);
+    if (step.report) this.report(operationId, answer);
+    for (let tried = 0; ; tried++) {
+      try {
+        return await this.writeCollected(operationId, answer, step, now);
+      } catch (error) {
+        const wait = WRITE_RETRY_MS[tried];
+        if (wait === undefined) return this.answerLost(operationId, step, error);
+        this.logger.warn(`Payment operation ${operationId}: its answer could not be written, trying again (${error instanceof Error ? error.name : typeof error})`);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+  }
+
+  /** `IDOPER-…`: bare digits would leave the logs and Sentry scrubbed as a phone number. */
+  private answerLost(operationId: string, step: OperationStep, error: unknown): void {
+    const providerRef = step.idoper ? `IDOPER-${step.idoper}` : undefined;
+    this.logger.error(`Payment operation ${operationId}: the provider's answer (${step.to}, ${providerRef ?? 'no IDOPER'}) could not be written (${error instanceof Error ? error.name : typeof error})`);
+    this.reporter.capture(new PaymentOperationProblem('PAYMENT_ANSWER_LOST'), { source: 'payment', errorCode: 'PAYMENT_ANSWER_LOST', operationId, ...(providerRef ? { providerRef } : {}) });
+  }
+
+  private async writeCollected(operationId: string, answer: ProviderAnswer | 'unreachable', step: OperationStep, now: Date): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const operation = await this.lock(tx, operationId);
       if (!operation || (operation.state !== 'SENDING' && operation.state !== 'UNKNOWN')) return;
@@ -65,16 +100,22 @@ export class OperationBook {
         await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'UNKNOWN', raw, nextPollAt: null } });
       }
     });
-    if (step.report) this.report(operationId, answer);
   }
 
-  /** A crash between the `SENDING` row and the provider's answer: nobody knows, so `UNKNOWN`. How many. */
-  async giveUpStaleSending(now: Date): Promise<number> {
-    const { count } = await this.prisma.providerOperation.updateMany({
+  /** A crash between the `SENDING` row and the provider's answer: nobody knows, so `UNKNOWN`, and the owner is told of each. */
+  async giveUpStaleSending(now: Date): Promise<void> {
+    const stale = await this.prisma.providerOperation.updateManyAndReturn({
       where: { state: 'SENDING', createdAt: { lte: new Date(now.getTime() - SENDING_STALE_AFTER_MS) } },
       data: { state: 'UNKNOWN', nextPollAt: null, raw: storedAnswer('unreachable') },
+      select: { id: true },
     });
-    return count;
+    for (const { id } of stale) this.alert(id, 'PAYMENT_SENDING_STALE');
+  }
+
+  /** An operation only the owner can settle: said once, when it becomes so. */
+  alert(operationId: string, errorCode: 'PAYMENT_SENDING_STALE' | 'PAYMENT_REQUIRES_REVIEW'): void {
+    this.logger.warn(`Payment operation ${operationId}: ${errorCode}`);
+    this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, operationId });
   }
 
   /** Final, nothing taken: the reader may try again. */
@@ -116,6 +157,6 @@ export class OperationBook {
     const etat = answer !== 'unreachable' && answer.kind === 'unknown' ? ` (route ${answer.raw.route}, ETAT ${answer.raw.etat ?? 'none'}, ${answer.raw.codeInterpretation ?? 'no interpretation'})` : '';
     this.logger.error(`Payment operation ${operationId}: the provider answered ${kind}${etat}`);
     // Sentry keeps an error's type and code only (`reportableError`): the kind travels as the code.
-    this.reporter.capture(new ProviderAnswerProblem(kind), { source: 'payment', errorCode: `PROVIDER_${kind.toUpperCase()}` });
+    this.reporter.capture(new ProviderAnswerProblem(kind), { source: 'payment', errorCode: `PROVIDER_${kind.toUpperCase()}`, operationId });
   }
 }

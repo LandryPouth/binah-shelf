@@ -5173,7 +5173,7 @@
             }
           },
           "409": {
-            "description": "ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired)",
+            "description": "ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired); ORDER_PAYMENT_UNDER_WAY: a payment is asked, unknown or received",
             "content": {
               "application/json": {
                 "schema": {
@@ -6274,7 +6274,7 @@
             }
           },
           "409": {
-            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended",
+            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left. Nothing sent",
             "content": {
               "application/json": {
                 "schema": {
@@ -6294,7 +6294,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account",
+            "description": "RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number, whatever the account",
             "content": {
               "application/json": {
                 "schema": {
@@ -18020,8 +18020,10 @@
               "WAITING_PHONE",
               "PAID",
               "FAILED",
-              "CHECKING"
-            ]
+              "CHECKING",
+              "REFUND_DUE"
+            ],
+            "description": "REFUND_DUE: the money came, but the order could no longer be paid: it is owed back to the reader."
           },
           "failure": {
             "type": "string",
@@ -18049,6 +18051,10 @@
           "amountXaf": {
             "type": "number",
             "description": "Whole CFA francs asked."
+          },
+          "orderEnded": {
+            "type": "boolean",
+            "description": "The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed."
           }
         },
         "required": [
@@ -18057,7 +18063,8 @@
           "failure",
           "operator",
           "msisdn",
-          "amountXaf"
+          "amountXaf",
+          "orderEnded"
         ]
       },
       "VerifiedPhoneDto": {

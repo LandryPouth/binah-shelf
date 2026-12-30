@@ -2568,6 +2568,8 @@
     "refused": {
       "ORDER_NOT_FOUND": "Cette commande est introuvable.",
       "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
+      "ORDER_PAYMENT_UNDER_WAY": "Un paiement est en cours pour cette commande : elle ne peut pas être annulée pour le moment.",
+      "PAYMENT_TOO_LATE": "La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.",
       "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
@@ -3004,6 +3006,8 @@
     "HANDOVER_CODE_WRONG": "Ce n’est pas le bon code.",
     "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
     "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
+    "ORDER_PAYMENT_UNDER_WAY": "Un paiement est en cours pour cette commande : elle ne peut pas être annulée pour le moment.",
+    "PAYMENT_TOO_LATE": "La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.",
     "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",

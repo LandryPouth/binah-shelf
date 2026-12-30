@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PaymentOrderOutcome } from '../generated/prisma/enums.js';
 import { OrderPayments } from '../orders/public/index.js';
@@ -15,8 +15,6 @@ import type { ProviderAnswer } from './provider/normalise.js';
  */
 @Injectable()
 export class PaymentSettlement {
-  private readonly logger = new Logger(PaymentSettlement.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrderPayments,
@@ -26,15 +24,17 @@ export class PaymentSettlement {
   /**
    * A status read's answer. Paid: the operation, the intent, the order (`markPaidIn`) and the
    * journal line are one unit of work; an order that can no longer be paid keeps why
-   * (`orderOutcome`) and gets a `PAYMENT_UNMATCHED` line, for 08-04 / 08-07 to book and refund.
+   * (`orderOutcome`) and gets a `PAYMENT_UNMATCHED` line, for 08-04 / 08-07 to book and refund. So
+   * does an order something else had already paid (`ALREADY_PAID`): this money bought nothing.
    * Not final: read again later (`poll-schedule.ts`), past 24 h the owner's review (08-09).
    */
   async afterStatus(operationId: string, answer: ProviderAnswer | 'unreachable', now: Date): Promise<void> {
     const step = stepAfterStatus(answer);
-    const { tell, repeated } = await this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now));
+    const { tell, repeated, review } = await this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now));
     tell();
     // Said once per answer, not at every read of the same operation.
     if (step.report && !repeated) this.book.report(operationId, answer);
+    if (review) this.book.alert(operationId, 'PAYMENT_REQUIRES_REVIEW');
   }
 
   private async settle(
@@ -43,8 +43,8 @@ export class PaymentSettlement {
     answer: ProviderAnswer | 'unreachable',
     step: OperationStep,
     now: Date,
-  ): Promise<{ tell: () => void; repeated: boolean }> {
-    const nothing = { tell: () => undefined, repeated: true };
+  ): Promise<{ tell: () => void; repeated: boolean; review: boolean }> {
+    const nothing = { tell: () => undefined, repeated: true, review: false };
     const operation = await this.book.lock(tx, operationId);
     if (!operation || !(POLLED_OPERATION_STATES as readonly string[]).includes(operation.state)) return nothing;
     const raw = storedAnswer(answer);
@@ -52,24 +52,23 @@ export class PaymentSettlement {
     const read = { raw, attempts: { increment: 1 } };
 
     if (step.to === 'SUCCEEDED') {
-      const { result, tell } = await this.orders.markPaidIn(tx, operation.orderId, now);
-      const orderOutcome: PaymentOrderOutcome = result.ok ? 'PAID' : result.reason;
+      const { result, moved, tell } = await this.orders.markPaidIn(tx, operation.orderId, now);
+      const orderOutcome: PaymentOrderOutcome = !result.ok ? result.reason : moved ? 'PAID' : 'ALREADY_PAID';
       await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: 'SUCCEEDED', orderOutcome, settledAt: now, nextPollAt: null } });
       await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { status: 'SUCCEEDED' } });
-      await this.book.journal(tx, operation, result.ok ? 'PAYMENT_SUCCEEDED' : 'PAYMENT_UNMATCHED', result.ok ? {} : { orderOutcome });
-      return { tell, repeated };
+      await this.book.journal(tx, operation, orderOutcome === 'PAID' ? 'PAYMENT_SUCCEEDED' : 'PAYMENT_UNMATCHED', orderOutcome === 'PAID' ? {} : { orderOutcome });
+      return { tell, repeated, review: false };
     }
     if (step.to === 'CANCELLED') {
       await tx.providerOperation.update({ where: { id: operationId }, data: { attempts: { increment: 1 } } });
       await this.book.fail(tx, operation, raw, now);
-      return { tell: () => undefined, repeated };
+      return { tell: () => undefined, repeated, review: false };
     }
     const next = nextPollAt(operation.createdAt, now);
     await tx.providerOperation.update({
       where: { id: operationId },
       data: { ...read, state: next === null ? 'REQUIRES_REVIEW' : step.to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next },
     });
-    if (next === null) this.logger.warn(`Payment operation ${operationId}: no final answer after 24 h, left for review`);
-    return { tell: () => undefined, repeated };
+    return { tell: () => undefined, repeated, review: next === null };
   }
 }

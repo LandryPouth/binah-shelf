@@ -4,6 +4,7 @@ import { CRON_LOCK, type CronRun, withCronLock } from '../common/cron-lock.js';
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OperationBook } from './operation-book.js';
+import { maskClosedNumbers } from './payer-number.js';
 import { PaymentSettlement } from './payment-settlement.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from './provider/payment-provider.js';
 
@@ -40,7 +41,8 @@ export class PaymentPoller {
     private readonly reporter: ErrorReporter,
   ) {}
 
-  @Cron('*/5 * * * * *', { name: PAYMENT_POLL_JOB })
+  // Not scheduled in tests: every e2e app would read the shared database's operations every 5 s.
+  @Cron('*/5 * * * * *', { name: PAYMENT_POLL_JOB, disabled: process.env.NODE_ENV === 'test' })
   async run(): Promise<CronRun<number> | { status: 'failed' }> {
     try {
       return await withCronLock(this.prisma, CRON_LOCK.PAYMENT_POLL, () => this.poll(), { timeoutMs: LOCK_TIMEOUT_MS, minHoldMs: MIN_HOLD_MS });
@@ -55,8 +57,7 @@ export class PaymentPoller {
   async poll(clock: () => Date = () => new Date()): Promise<number> {
     const due = clock();
     const startedAt = Date.now();
-    const unknown = await this.book.giveUpStaleSending(due);
-    if (unknown > 0) this.logger.warn(`Payment operations never answered, now unknown: ${unknown}`);
+    await this.book.giveUpStaleSending(due);
     let read = 0;
     const work = async () => {
       while (Date.now() - startedAt < RUN_BUDGET_MS) {
@@ -67,6 +68,8 @@ export class PaymentPoller {
       }
     };
     await Promise.all(Array.from({ length: WORKERS }, work));
+    // After the reads: what they closed for a deleted account is masked at once.
+    await maskClosedNumbers(this.prisma, clock());
     return read;
   }
 

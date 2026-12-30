@@ -28,7 +28,19 @@ export async function paymentOrder(db: Pick<Prisma.TransactionClient, 'order'>, 
   return db.order.findUnique({ where: { ref }, select: SELECT });
 }
 
-/** The same facts by the order's id (the polling job). */
-export async function paymentOrderById(db: Pick<Prisma.TransactionClient, 'order'>, id: string): Promise<PaymentOrder | null> {
-  return db.order.findUnique({ where: { id }, select: SELECT });
+/**
+ * The same, its row locked first (`FOR UPDATE`) until `tx` ends: a cancel, an expiry or a payment of
+ * the order waits for the caller, or the caller reads what it left.
+ */
+export async function lockPaymentOrder(tx: Prisma.TransactionClient, ref: string): Promise<PaymentOrder | null> {
+  await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "ref" = ${ref} FOR UPDATE`;
+  return paymentOrder(tx, ref);
+}
+
+/**
+ * The orders whose payment can no longer be refunded, as far as an order says: handed over before
+ * `before`, and never disputed (a dispute's refund is 08-07's to close).
+ */
+export function settledOrderWhere(before: Date): Prisma.OrderWhereInput {
+  return { status: 'HANDED_OVER', handedOverAt: { lte: before }, disputes: { none: {} } };
 }

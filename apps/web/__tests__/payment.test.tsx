@@ -31,7 +31,7 @@ const order = {
   store: { slug: "page-237", name: "Page 237", district: "Bastos", address: null },
   holdExpiresAt: "2026-12-15T10:15:00.000Z",
 } as unknown as Order;
-const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, ...over });
+const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, ...over });
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

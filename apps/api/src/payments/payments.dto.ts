@@ -6,7 +6,7 @@ export const PAYMENT_OPERATORS = ['MTN', 'ORANGE'] as const;
 export type PaymentOperatorName = (typeof PAYMENT_OPERATORS)[number];
 
 /** What the reader's page reads (story 08-01): it polls every 3 s, 3 min at most, then says « Vérification en cours ». */
-export const READER_PAYMENT_STATES = ['WAITING_PHONE', 'PAID', 'FAILED', 'CHECKING'] as const;
+export const READER_PAYMENT_STATES = ['WAITING_PHONE', 'PAID', 'FAILED', 'CHECKING', 'REFUND_DUE'] as const;
 export type ReaderPaymentState = (typeof READER_PAYMENT_STATES)[number];
 
 /** Why a payment failed, for the page's sentence; null otherwise. */
@@ -41,7 +41,7 @@ export class PaymentDto {
   @ApiProperty({ format: 'uuid', description: 'The order’s payment: the same one answers a replay.' })
   paymentId!: string;
 
-  @ApiProperty({ enum: READER_PAYMENT_STATES })
+  @ApiProperty({ enum: READER_PAYMENT_STATES, description: 'REFUND_DUE: the money came, but the order could no longer be paid: it is owed back to the reader.' })
   state!: ReaderPaymentState;
 
   @ApiProperty({ enum: PAYMENT_FAILURES, nullable: true, type: String, description: 'Why it failed (state FAILED), else null.' })
@@ -55,4 +55,7 @@ export class PaymentDto {
 
   @ApiProperty({ description: 'Whole CFA francs asked.' })
   amountXaf!: number;
+
+  @ApiProperty({ description: 'The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed.' })
+  orderEnded!: boolean;
 }

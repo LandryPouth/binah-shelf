@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { shopSlugs } from '../shops/public/index.js';
 import { decodeOrderCursor, encodeOrderCursor } from './order-cursor.js';
 import { HANDOVER_RENEWALS_MAX } from './handover-lock.js';
+import { OrderCancelGuards } from './order-cancel-guards.js';
 import { OrderExpiry } from './order-expiry.service.js';
 import { ORDER_TABS, type OrderTab } from './order-tabs.js';
 import { transition } from './order-transitions.js';
@@ -22,6 +23,8 @@ const COVERS_MAX = 3;
 
 const orderNotFound = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const notCancellable = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_CANCELLABLE', 'Cette commande ne peut plus être annulée.');
+const paymentUnderWay = () =>
+  new ApiError(HttpStatus.CONFLICT, 'ORDER_PAYMENT_UNDER_WAY', 'Un paiement est en cours pour cette commande : elle ne peut pas être annulée pour le moment.');
 const notRestorable = () =>
   new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_RESTORABLE', 'Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.');
 const notWaitingForHandover = () => new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_READY', 'Cette commande n’attend pas sa remise : pas de nouveau code.');
@@ -56,6 +59,7 @@ export class ReaderOrdersService {
     private readonly holds: StockHolds,
     private readonly cart: CartService,
     private readonly audit: AuditService,
+    private readonly cancelGuards: OrderCancelGuards,
   ) {}
 
   /**
@@ -113,15 +117,19 @@ export class ReaderOrdersService {
    * The reader cancels their unpaid order: `CANCELLED` with its history row and its holds released,
    * in one transaction (the order's row first, then its copies). Idempotent: an order already
    * cancelled answers as it is. Past its 15 minutes it expires instead, and any status but
-   * `PENDING_PAYMENT` or `CANCELLED` is `ORDER_NOT_CANCELLABLE`.
+   * `PENDING_PAYMENT` or `CANCELLED` is `ORDER_NOT_CANCELLABLE`. While its payment is under way,
+   * unknown or received (story 08-01), `ORDER_PAYMENT_UNDER_WAY`: the row is locked first, so a
+   * « Payer » at the same time either is seen here or finds the order cancelled and sends nothing.
    */
   async cancel(buyerId: string, ref: string, now: Date = new Date()): Promise<OrderDto> {
     const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "ref" = ${ref} AND "buyerId" = ${buyerId}::uuid FOR UPDATE`;
       const order = await tx.order.findFirst({ where: { ref, buyerId }, select: { id: true, status: true, holdExpiresAt: true } });
       if (!order) return 'notFound' as const;
       if (await this.expiry.expireIn(tx, order, now)) return 'refused' as const;
       if (order.status === 'CANCELLED') return 'done' as const;
       if (order.status !== 'PENDING_PAYMENT') return 'refused' as const;
+      if (await this.cancelGuards.blocked(tx, order.id)) return 'paying' as const;
       if (await transition(tx, order, 'CANCELLED', buyerId, now)) {
         await this.holds.endHolderIn(tx, order.id, now);
         return 'done' as const;
@@ -132,6 +140,7 @@ export class ReaderOrdersService {
     });
     if (outcome === 'notFound') throw orderNotFound();
     if (outcome === 'refused') throw notCancellable();
+    if (outcome === 'paying') throw paymentUnderWay();
     return this.orders.read(buyerId, ref, now);
   }
 

@@ -4955,8 +4955,11 @@ export interface components {
              * @description The order’s payment: the same one answers a replay.
              */
             paymentId: string;
-            /** @enum {string} */
-            state: "WAITING_PHONE" | "PAID" | "FAILED" | "CHECKING";
+            /**
+             * @description REFUND_DUE: the money came, but the order could no longer be paid: it is owed back to the reader.
+             * @enum {string}
+             */
+            state: "WAITING_PHONE" | "PAID" | "FAILED" | "CHECKING" | "REFUND_DUE";
             /**
              * @description Why it failed (state FAILED), else null.
              * @enum {string|null}
@@ -4971,6 +4974,8 @@ export interface components {
             msisdn: string;
             /** @description Whole CFA francs asked. */
             amountXaf: number;
+            /** @description The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed. */
+            orderEnded: boolean;
         };
         VerifiedPhoneDto: {
             /**
@@ -10483,7 +10488,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired) */
+            /** @description ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired); ORDER_PAYMENT_UNDER_WAY: a payment is asked, unknown or received */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11399,7 +11404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11417,7 +11422,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account */
+            /** @description RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number, whatever the account */
             429: {
                 headers: {
                     [name: string]: unknown;

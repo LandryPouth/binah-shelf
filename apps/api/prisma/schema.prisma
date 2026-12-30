@@ -1993,7 +1993,6 @@ enum PaymentIntentStatus {
   OPEN
   SUCCEEDED
   FAILED
-  EXPIRED
 }
 
 enum ProviderOperationKind {
@@ -2017,8 +2016,10 @@ enum ProviderOperationState {
 
 /// What `markPaid` answered when a collection succeeded (story 08-01): PAID, or why the order was
 /// not paid (the money is then booked and refunded by 08-04 / 08-07, journal line PAYMENT_UNMATCHED).
+/// ALREADY_PAID: the order was paid before this collection, which paid nothing.
 enum PaymentOrderOutcome {
   PAID
+  ALREADY_PAID
   EXPIRED
   RELEASED
   PAYMENT_EXPIRED
@@ -2029,7 +2030,8 @@ enum PaymentOrderOutcome {
 
 /// One payment of an order (story 08-01, gap G2): the reader's collection is unique per order
 /// (partial unique index PaymentIntent_collection_once); each try is a ProviderOperation. Written only
-/// by `payments` (payments-writes.spec.ts). Money record: kept when the account is deleted.
+/// by `payments` (payments-writes.spec.ts). Money record: kept when the account is deleted, its number
+/// masked once nothing is open or owed (`payer-number.ts`).
 model PaymentIntent {
   id         String              @id @default(uuid()) @db.Uuid
   orderId    String              @db.Uuid
@@ -2038,15 +2040,19 @@ model PaymentIntent {
   /// Whole CFA francs, the order's total when it was asked. CHECK PaymentIntent_amount_positive.
   amountXaf  Int
   operator   PaymentOperator
-  /// 9 digits, no prefix (`671731432`). CHECK PaymentIntent_msisdn_shape. Personal data: never logged.
+  /// 9 digits, no prefix (`671731432`), or masked (`*******32`) once its payer deleted their account
+  /// and nothing is open or owed. CHECK PaymentIntent_msisdn_shape. Personal data: never logged.
   msisdn     String
   status     PaymentIntentStatus @default(OPEN)
+  /// When the payer deleted their account: the number is masked as soon as it is no longer needed.
+  payerDeletedAt DateTime?
   createdAt  DateTime            @default(now())
   updatedAt  DateTime            @updatedAt
   operations ProviderOperation[]
 
   @@unique([orderId, purpose], map: "PaymentIntent_collection_once", where: raw("\"purpose\" = 'COLLECTION'"))
   @@index([orderId])
+  @@index([payerDeletedAt], map: "PaymentIntent_payer_deleted_idx", where: raw("\"payerDeletedAt\" IS NOT NULL"))
 }
 
 /// One call to the provider (story 08-01, gaps G1, G2, G9): written SENDING before the HTTP call,

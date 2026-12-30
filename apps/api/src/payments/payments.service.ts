@@ -1,20 +1,28 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import { createHash, randomUUID } from 'node:crypto';
 import { ApiError } from '../common/errors/api-error.js';
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
+import { PAYING_NUMBER_LIMIT } from '../common/throttler/per-user-limits.js';
 import { Prisma } from '../generated/prisma/client.js';
-import type { PaymentOrderOutcome, ProviderOperationState } from '../generated/prisma/enums.js';
-import { paymentOrder, type PaymentOrder } from '../orders/public/index.js';
+import { lockPaymentOrder, paymentOrder, type PaymentOrder } from '../orders/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OperationBook } from './operation-book.js';
-import { readerState } from './payment-state.js';
-import type { PayOrderDto, PaymentDto, PaymentOperatorName } from './payments.dto.js';
+import { orderEnded, readerState, tellingOperation } from './payment-state.js';
+import type { PayOrderDto, PaymentDto } from './payments.dto.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from './provider/payment-provider.js';
 
 const NOT_FOUND = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 
-type IntentRow = { id: string; amountXaf: number; operator: PaymentOperatorName; msisdn: string };
-type OperationRow = { id: string; state: ProviderOperationState; orderOutcome: PaymentOrderOutcome | null; raw: Prisma.JsonValue };
+/** The least time left on the reservation to ask for a payment: to find the phone, type the code and be read by the job. */
+export const MIN_HOLD_LEFT_MS = 2 * 60_000;
+
+/** The database's clock, now (not the transaction's start: this one may have queued behind another). */
+async function databaseNow(tx: Prisma.TransactionClient): Promise<Date> {
+  const [row] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS "now"`;
+  if (!row) throw new Error('The database did not say the time');
+  return row.now;
+}
 
 /**
  * A reader's payment of their order (story 08-01). `pay` writes the operation `SENDING` before any
@@ -31,29 +39,46 @@ export class PaymentsService {
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     private readonly book: OperationBook,
     private readonly reporter: ErrorReporter,
+    @Inject(ThrottlerStorage) private readonly counters: ThrottlerStorage,
   ) {}
 
   /** `POST /v1/orders/{ref}/payments`: the order's buyer only (anyone else: 404, nothing written or sent). */
-  async pay(userId: string, ref: string, body: PayOrderDto, now: Date = new Date()): Promise<PaymentDto> {
+  async pay(userId: string, ref: string, body: PayOrderDto): Promise<PaymentDto> {
     const order = await this.ownOrder(userId, ref);
     if (body.operator !== 'MTN') throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_OPERATOR_UNAVAILABLE', 'Orange Money arrive bientôt : payez avec MTN MoMo.');
 
-    const sending = await this.prisma.$transaction(async (tx) => {
-      const intent = await this.lockIntent(tx, order, body, now);
-      const latest = await this.latestOperation(tx, intent.id);
-      // Read again under the intent's lock: the order as it is now, not as it was before queueing here.
-      const current = (await paymentOrder(tx, order.ref)) ?? order;
-      // Open, unknown, under review or paid: the same payment, never a second collection.
-      if (latest && latest.state !== 'CANCELLED') return null;
-      if (current.status !== 'PENDING_PAYMENT' || current.holdExpiresAt <= now) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_PAYABLE', 'Cette commande ne peut plus être payée.');
-      // A retry after a failure: the same intent, the number and operator chosen now.
-      await tx.paymentIntent.update({ where: { id: intent.id }, data: { status: 'OPEN', operator: body.operator, msisdn: body.msisdn, amountXaf: order.totalXaf } });
-      const operation = await tx.providerOperation.create({ data: { intentId: intent.id, kind: 'COLLECT', state: 'SENDING', createdAt: now }, select: { id: true } });
-      return { operationId: operation.id, intentId: intent.id };
-    });
-
-    if (sending) await this.collect(sending.operationId, order, body.msisdn);
+    const operationId = await this.begin(order, body);
+    if (operationId) await this.collect(operationId, order, body.msisdn);
     return this.current(userId, ref);
+  }
+
+  /**
+   * The new operation, `SENDING`, to call the provider with; null when the order's payment is already
+   * open, unknown, under review or paid: that payment answers, nothing is sent. Decided under the
+   * intent's lock then the order's (`PaymentSettlement`'s order), on the database's clock: an
+   * instance whose clock is off neither misses the open operation nor stretches the reservation.
+   */
+  private async begin(order: PaymentOrder, body: PayOrderDto): Promise<string | null> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const intentId = await this.lockIntent(tx, order, body);
+        const current = (await lockPaymentOrder(tx, order.ref)) ?? order;
+        if (await tx.providerOperation.findFirst({ where: { intentId, state: { not: 'CANCELLED' } }, select: { id: true } })) return null;
+        const now = await databaseNow(tx);
+        if (current.status !== 'PENDING_PAYMENT' || current.holdExpiresAt <= now) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_PAYABLE', 'Cette commande ne peut plus être payée.');
+        if (current.holdExpiresAt.getTime() - now.getTime() < MIN_HOLD_LEFT_MS)
+          throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_TOO_LATE', 'La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.');
+        await this.countNumber(body.msisdn);
+        // A retry after a failure: the same intent, the number and operator chosen now.
+        await tx.paymentIntent.update({ where: { id: intentId }, data: { status: 'OPEN', operator: body.operator, msisdn: body.msisdn, amountXaf: order.totalXaf } });
+        const operation = await tx.providerOperation.create({ data: { intentId, kind: 'COLLECT', state: 'SENDING', createdAt: now }, select: { id: true } });
+        return operation.id;
+      });
+    } catch (error) {
+      // `ProviderOperation_one_open`, the last guard: another call holds the payment, and it answers.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
+      throw error;
+    }
   }
 
   /** `GET /v1/orders/{ref}/payments/current`: the buyer's payment as their page reads it. */
@@ -61,11 +86,19 @@ export class PaymentsService {
     const order = await this.ownOrder(userId, ref);
     const intent = await this.prisma.paymentIntent.findFirst({
       where: { orderId: order.id, purpose: 'COLLECTION' },
-      select: { id: true, amountXaf: true, operator: true, msisdn: true, operations: { orderBy: { createdAt: 'desc' }, take: 1, select: { state: true, orderOutcome: true, raw: true } } },
+      select: { id: true, amountXaf: true, operator: true, msisdn: true, operations: { orderBy: { createdAt: 'desc' }, select: { state: true, orderOutcome: true, raw: true } } },
     });
     if (!intent) throw new ApiError(HttpStatus.NOT_FOUND, 'PAYMENT_NOT_FOUND', 'Aucun paiement pour cette commande.');
-    const { state, failure } = readerState(order.status, intent.operations[0] ?? null);
-    return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf };
+    const ended = orderEnded(order, new Date());
+    const { state, failure } = readerState(order.status, tellingOperation(intent.operations), ended);
+    return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf, orderEnded: ended };
+  }
+
+  /** One more request to this number, whatever the account (`PAYING_NUMBER_LIMIT`); 429 past the limit. Its key is a hash: never the number. */
+  private async countNumber(msisdn: string): Promise<void> {
+    const key = createHash('sha256').update(`paying-number-${msisdn}`).digest('hex');
+    const { isBlocked } = await this.counters.increment(key, PAYING_NUMBER_LIMIT.ttl, PAYING_NUMBER_LIMIT.limit(), 0, 'payingNumber');
+    if (isBlocked) throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Ce numéro a reçu trop de demandes de paiement : réessayez dans une heure.', { limit: 'payingNumber' });
   }
 
   /** The order `ref` when `userId` bought it; 404 otherwise, the same answer as an unknown order. */
@@ -77,20 +110,15 @@ export class PaymentsService {
   }
 
   /** The order's collection intent, created once (the partial unique index) and locked: two taps queue here. */
-  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, body: PayOrderDto, now: Date): Promise<IntentRow> {
+  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, body: PayOrderDto): Promise<string> {
     await tx.$executeRaw`
       INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "status", "createdAt", "updatedAt")
-      VALUES (${randomUUID()}::uuid, ${order.id}::uuid, 'COLLECTION', ${order.totalXaf}, ${body.operator}::"PaymentOperator", ${body.msisdn}, 'OPEN', ${now}, ${now})
+      VALUES (${randomUUID()}::uuid, ${order.id}::uuid, 'COLLECTION', ${order.totalXaf}, ${body.operator}::"PaymentOperator", ${body.msisdn}, 'OPEN', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')
       ON CONFLICT ("orderId", "purpose") WHERE "purpose" = 'COLLECTION' DO NOTHING`;
-    const [intent] = await tx.$queryRaw<IntentRow[]>`
-      SELECT "id", "amountXaf", "operator"::text AS "operator", "msisdn" FROM "PaymentIntent"
-      WHERE "orderId" = ${order.id}::uuid AND "purpose" = 'COLLECTION' FOR UPDATE`;
+    const [intent] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "PaymentIntent" WHERE "orderId" = ${order.id}::uuid AND "purpose" = 'COLLECTION' FOR UPDATE`;
     if (!intent) throw new Error(`Order ${order.ref}: its collection intent vanished under its lock`);
-    return intent;
-  }
-
-  private async latestOperation(tx: Prisma.TransactionClient, intentId: string): Promise<OperationRow | null> {
-    return tx.providerOperation.findFirst({ where: { intentId }, orderBy: { createdAt: 'desc' }, select: { id: true, state: true, orderOutcome: true, raw: true } });
+    return intent.id;
   }
 
   /**
@@ -103,7 +131,7 @@ export class PaymentsService {
       answer = await this.provider.collect({ msisdn, amountXaf: order.totalXaf, partnerRef: operationId });
     } catch (error) {
       if (!(error instanceof ProviderUnreachable)) {
-        this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR' });
+        this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR', operationId });
         this.logger.error(`Payment operation ${operationId}: collect failed (${error instanceof Error ? error.name : typeof error})`);
       }
       answer = 'unreachable' as const;

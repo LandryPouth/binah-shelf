@@ -16,6 +16,13 @@ export type ErrorContext = {
   /** Our API error code (`INTERNAL`, `SERVICE_UNAVAILABLE`…), a constant. */
   errorCode?: string;
   status?: number;
+  /** `payment`: our operation's id, to find the row the report is about. */
+  operationId?: string;
+  /**
+   * `payment`: the provider's operation id when our database could not keep it (story 08-01): the
+   * only trace left of it. As `IDOPER-…`: bare digits would be scrubbed as a phone number.
+   */
+  providerRef?: string;
   /** A scheduled job's lock key (`CRON_LOCK`), for `source: 'cron'`. */
   job?: number;
 };
@@ -79,6 +86,8 @@ export class SentryErrorReporter extends ErrorReporter {
           ...(context.requestId ? { requestId: context.requestId } : {}),
           ...(context.errorCode ? { errorCode: context.errorCode } : {}),
           ...(context.status ? { status: String(context.status) } : {}),
+          ...(context.operationId ? { operationId: context.operationId } : {}),
+          ...(context.providerRef ? { providerRef: context.providerRef } : {}),
           ...(context.job !== undefined ? { job: String(context.job) } : {}),
         },
       });

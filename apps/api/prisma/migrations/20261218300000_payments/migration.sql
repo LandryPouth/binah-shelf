@@ -10,7 +10,7 @@ CREATE TYPE "PaymentPurpose" AS ENUM ('COLLECTION', 'PAYOUT', 'REFUND');
 CREATE TYPE "PaymentOperator" AS ENUM ('MTN', 'ORANGE');
 
 -- CreateEnum
-CREATE TYPE "PaymentIntentStatus" AS ENUM ('OPEN', 'SUCCEEDED', 'FAILED', 'EXPIRED');
+CREATE TYPE "PaymentIntentStatus" AS ENUM ('OPEN', 'SUCCEEDED', 'FAILED');
 
 -- CreateEnum
 CREATE TYPE "ProviderOperationKind" AS ENUM ('COLLECT', 'DISBURSE');
@@ -19,7 +19,7 @@ CREATE TYPE "ProviderOperationKind" AS ENUM ('COLLECT', 'DISBURSE');
 CREATE TYPE "ProviderOperationState" AS ENUM ('SENDING', 'ACCEPTED', 'PENDING', 'SUCCEEDED', 'CANCELLED', 'UNKNOWN', 'REQUIRES_REVIEW');
 
 -- CreateEnum
-CREATE TYPE "PaymentOrderOutcome" AS ENUM ('PAID', 'EXPIRED', 'RELEASED', 'PAYMENT_EXPIRED', 'CANCELLED', 'SHOP_SUSPENDED', 'NOT_FOUND');
+CREATE TYPE "PaymentOrderOutcome" AS ENUM ('PAID', 'ALREADY_PAID', 'EXPIRED', 'RELEASED', 'PAYMENT_EXPIRED', 'CANCELLED', 'SHOP_SUSPENDED', 'NOT_FOUND');
 
 -- CreateTable
 CREATE TABLE "PaymentIntent" (
@@ -30,6 +30,7 @@ CREATE TABLE "PaymentIntent" (
     "operator" "PaymentOperator" NOT NULL,
     "msisdn" TEXT NOT NULL,
     "status" "PaymentIntentStatus" NOT NULL DEFAULT 'OPEN',
+    "payerDeletedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -60,6 +61,9 @@ CREATE INDEX "PaymentIntent_orderId_idx" ON "PaymentIntent"("orderId");
 CREATE UNIQUE INDEX "PaymentIntent_collection_once" ON "PaymentIntent"("orderId", "purpose") WHERE ("purpose" = 'COLLECTION');
 
 -- CreateIndex
+CREATE INDEX "PaymentIntent_payer_deleted_idx" ON "PaymentIntent"("payerDeletedAt") WHERE ("payerDeletedAt" IS NOT NULL);
+
+-- CreateIndex
 CREATE UNIQUE INDEX "ProviderOperation_idoper_key" ON "ProviderOperation"("idoper");
 
 -- CreateIndex
@@ -80,7 +84,9 @@ ALTER TABLE "ProviderOperation" ADD CONSTRAINT "ProviderOperation_intentId_fkey"
 
 -- Checks the schema cannot say (story 08-01).
 ALTER TABLE "PaymentIntent" ADD CONSTRAINT "PaymentIntent_amount_positive" CHECK ("amountXaf" > 0);
-ALTER TABLE "PaymentIntent" ADD CONSTRAINT "PaymentIntent_msisdn_shape" CHECK ("msisdn" ~ '^[0-9]{9}$');
+ALTER TABLE "PaymentIntent" ADD CONSTRAINT "PaymentIntent_msisdn_shape" CHECK ("msisdn" ~ '^([0-9]{9}|[*]{7}[0-9]{2})$');
+-- A number is masked only for a payer who deleted their account.
+ALTER TABLE "PaymentIntent" ADD CONSTRAINT "PaymentIntent_masked_when_deleted" CHECK ("msisdn" !~ '^[*]' OR "payerDeletedAt" IS NOT NULL);
 ALTER TABLE "ProviderOperation" ADD CONSTRAINT "ProviderOperation_attempts_non_negative" CHECK ("attempts" >= 0);
 -- An operation MMGate inserted (accepted, pending, paid) always has its IDOPER.
 ALTER TABLE "ProviderOperation" ADD CONSTRAINT "ProviderOperation_idoper_when_inserted" CHECK ("state" NOT IN ('ACCEPTED', 'PENDING', 'SUCCEEDED') OR "idoper" IS NOT NULL);

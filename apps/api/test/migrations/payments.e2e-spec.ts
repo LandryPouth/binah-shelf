@@ -82,8 +82,10 @@ describe(`migration ${MIGRATION}`, () => {
 
     await expect(intent('COLLECTION', 0)).rejects.toThrow(/PaymentIntent_amount_positive/);
     await expect(intent('COLLECTION', 14_000, '+237671731430')).rejects.toThrow(/PaymentIntent_msisdn_shape/);
+    await expect(intent('COLLECTION', 14_000, '*******30')).rejects.toThrow(/PaymentIntent_masked_when_deleted/);
     const [{ id }] = (await intent()).rows as [{ id: string }];
     await expect(intent()).rejects.toThrow(/PaymentIntent_collection_once/);
+    await db.query(`UPDATE "PaymentIntent" SET "payerDeletedAt" = now(), "msisdn" = '*******30' WHERE "id" = '${id}'`);
     // Refunds are several per order (08-07).
     await intent('REFUND', 1_000);
     await intent('REFUND', 2_000);

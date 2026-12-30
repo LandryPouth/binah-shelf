@@ -114,6 +114,13 @@ export const PER_USER_LIMITS = {
   perUserPayment: { ttl: 3_600_000, limit: () => limitFrom('PAYMENT_ACCOUNT_LIMIT', 10) },
 } as const;
 
+/**
+ * Payment requests to one number, whatever the account (story 08-01): 5 an hour, retries included.
+ * The number is typed by the reader and may be anybody's: several accounts must not ring a
+ * stranger's phone in a loop. Counted by `PaymentsService` when it is about to ask, never on a replay.
+ */
+export const PAYING_NUMBER_LIMIT = { ttl: 3_600_000, limit: () => limitFrom('PAYMENT_NUMBER_LIMIT', 5) } as const;
+
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
 
 export const PER_USER_LIMIT_NAMES = Object.keys(PER_USER_LIMITS) as PerUserLimitName[];
@@ -142,6 +149,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'FACTS_REPORT_ACCOUNT_LIMIT',
   'DISPUTE_ACCOUNT_LIMIT',
   'PAYMENT_ACCOUNT_LIMIT',
+  'PAYMENT_NUMBER_LIMIT',
 ] as const;
 
 /**

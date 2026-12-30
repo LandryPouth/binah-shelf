@@ -86,9 +86,10 @@ export class OrderPayments {
    * answers; a hold that cannot be sold rolls back only this call's own writes (a savepoint), so the
    * caller still records what it learnt. The shop's new-order email waits for the commit: call
    * `tell()` once `tx` committed (it does nothing when this call did not move the order).
+   * `moved`: whether this call paid the order; `ok` without it is an order something else had paid.
    */
-  async markPaidIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; tell: () => void }> {
-    if (typeof orderId !== 'string' || !UUID.test(orderId)) return { result: { ok: false, reason: 'NOT_FOUND' }, tell: () => undefined };
+  async markPaidIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean; tell: () => void }> {
+    if (typeof orderId !== 'string' || !UUID.test(orderId)) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false, tell: () => undefined };
     await tx.$executeRaw`SAVEPOINT mark_paid`;
     let paid: { result: MarkPaidResult; moved: boolean };
     try {
@@ -96,11 +97,11 @@ export class OrderPayments {
     } catch (error) {
       if (!(error instanceof HoldNotSold)) throw error;
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT mark_paid`;
-      return { result: { ok: false, reason: error.reason }, tell: () => undefined };
+      return { result: { ok: false, reason: error.reason }, moved: false, tell: () => undefined };
     }
     await tx.$executeRaw`RELEASE SAVEPOINT mark_paid`;
     const { result, moved } = paid;
-    return { result, tell: () => (moved && result.ok ? this.tellShop(result.orderId, result.ref) : undefined) };
+    return { result, moved, tell: () => (moved && result.ok ? this.tellShop(result.orderId, result.ref) : undefined) };
   }
 
   private async payIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean }> {

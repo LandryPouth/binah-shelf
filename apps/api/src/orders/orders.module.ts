@@ -11,6 +11,7 @@ import { CheckoutService } from './checkout.service.js';
 import { forgetAddresses } from './delivery-addresses.js';
 import { OrdersController } from './orders.controller.js';
 import { OrderPayments } from './mark-paid.js';
+import { OrderCancelGuards } from './order-cancel-guards.js';
 import { OrderExpiry, OrderExpirySweep } from './order-expiry.service.js';
 import { OrdersService } from './orders.service.js';
 import { OrderTracking } from './order-tracking.js';
@@ -37,9 +38,9 @@ import { ReaderOrdersService } from './reader-orders.service.js';
 @Module({
   imports: [AuditModule, CartModule, CatalogModule, InventoryModule, AccountDeletionHooksModule, NotificationsModule, OwnerHandoverModule],
   controllers: [CheckoutController, OrdersController, SellerOrdersController],
-  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments, OrderTracking],
-  // Epic 08's payment webhook calls `OrderPayments.markPaid` (story 07-06).
-  exports: [OrderPayments],
+  providers: [OrdersService, CheckoutService, ReaderOrdersService, OrderExpiry, OrderExpirySweep, SellerOrdersService, SellerParcelService, OrderPayments, OrderTracking, OrderCancelGuards],
+  // Epic 08's polling job pays through `OrderPayments` (story 08-01) and holds the reader's cancel meanwhile.
+  exports: [OrderPayments, OrderCancelGuards],
 })
 export class OrdersModule implements OnModuleInit {
   constructor(
