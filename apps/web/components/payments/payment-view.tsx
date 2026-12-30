@@ -118,8 +118,11 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
     }
   }
 
-  /** Reads the payment for the screens of a duplicate; false once there is no more reading to do. */
-  async function readNow() {
+  /**
+   * Reads the payment for the screens of a duplicate; false once there is no more reading to do.
+   * `said`: a tap led to this read, so its failure is told.
+   */
+  async function readNow(said = false) {
     const mine = ++turn.current;
     const asked = Date.now();
     const answer = await fetchPayment(order.ref);
@@ -129,7 +132,10 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
       if (answer.payment.state === "WAITING_PHONE") setOverdue(false);
       return true;
     }
-    if (answer.error !== "signedOut" && answer.error !== "refused") return true;
+    if (answer.error !== "signedOut" && answer.error !== "refused") {
+      if (said) toast.error(t("checking.unreadable"));
+      return true;
+    }
     router.refresh();
     return false;
   }
@@ -289,7 +295,7 @@ function RefundDue({ order, payment }: { order: Pick<Order, "ref">; payment: Pay
   );
 }
 
-function Failed({ order, payment, onAsked, onRead }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void; onRead: () => Promise<boolean> }) {
+function Failed({ order, payment, onAsked, onRead }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover" | "holdExpiresAt">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void; onRead: (said?: boolean) => Promise<boolean> }) {
   const t = useTranslations("orders.payment");
   return (
     <div>

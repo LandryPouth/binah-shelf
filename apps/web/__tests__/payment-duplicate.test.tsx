@@ -34,7 +34,7 @@ const order = {
 } as unknown as Order;
 type Duplicate = NonNullable<Payment["duplicate"]>;
 type Other = NonNullable<Duplicate["other"]>;
-const duplicate = (over: Partial<Duplicate> = {}): Duplicate => ({ step: "WAIT", secondsLeft: 300, canPayOther: true, other: null, ...over });
+const duplicate = (over: Partial<Duplicate> = {}): Duplicate => ({ step: "WAIT", secondsLeft: 300, holdSecondsLeft: null, canPayOther: true, other: null, ...over });
 const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "FAILED", failure: "DUPLICATE", operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, dial: null, duplicate: duplicate(), ...over });
 const ready = (over: Partial<Duplicate> = {}, more: Partial<Payment> = {}) => payment({ duplicate: duplicate({ step: "READY", secondsLeft: null, ...over }), ...more });
 const waiting = () => payment({ state: "WAITING_PHONE", failure: null, duplicate: null });
@@ -43,8 +43,8 @@ const received: Other = { orderRef: OTHER, state: "RECEIVED" };
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const conflict = (code: "PAYMENT_DUPLICATE_WAIT" | "PAYMENT_DUPLICATE_CONFIRM", here: boolean, other: Other | null = null, secondsLeft: number | null = code === "PAYMENT_DUPLICATE_WAIT" ? 300 : null) =>
-  json({ error: { code, message: "x", details: { here, secondsLeft, other } } }, 409);
+const conflict = (code: "PAYMENT_DUPLICATE_WAIT" | "PAYMENT_DUPLICATE_CONFIRM", here: boolean, other: Other | null = null, secondsLeft: number | null = code === "PAYMENT_DUPLICATE_WAIT" ? 300 : null, payableAfterWait: boolean | undefined = code === "PAYMENT_DUPLICATE_WAIT" ? true : undefined) =>
+  json({ error: { code, message: "x", details: { here, secondsLeft, other, payableAfterWait } } }, 409);
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -154,6 +154,11 @@ describe("after a 600 (story 08-11): the wait", () => {
     read.now(ready());
     await wait(3_000);
     expect(title()).toBe("Vous pouvez recommencer.");
+    // Announced once: the new title, in a polite region; the seconds, in none.
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+    expect(heading.closest("[aria-atomic=true], [role=alert], [role=status]")).toBeNull();
+    expect(document.querySelector("[aria-live=assertive]")).toBeNull();
     expect(button("Payer quand même")).toBeInTheDocument();
     expect(screen.queryByRole("timer")).toBeNull();
     const done = reads();
@@ -244,7 +249,7 @@ describe("« Payer quand même » (story 08-11)", () => {
     const read = api(ready(), () => json(waiting(), 202));
     const { container, onError } = await show(ready());
     expect(title()).toBe("Vous pouvez recommencer.");
-    expect(text(container)).toContain("La dernière demande de 14 000 F au +237 6 71 73 14 30 n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle.");
+    expect(text(container)).toContain("La dernière demande de 14 000 F au +237 6 71 73 14 30 pour cette commande n’est pas passée : rien n’a été débité pour cette commande. Vous pouvez en envoyer une nouvelle.");
     button("Payer quand même").focus();
     await tap(button("Payer quand même"));
     expect(overlay().getByText("Envoyer une nouvelle demande ?")).toBeInTheDocument();
@@ -326,6 +331,21 @@ describe("« Payer quand même » (story 08-11)", () => {
     await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
     expect(posts()).toEqual([{ operator: "ORANGE", msisdn: "690000006", consent: true, confirmDuplicate: true }]);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("criterion 13: another opening is another consent: the box is unticked again", async () => {
+    const orange = ready({}, { operator: "ORANGE", msisdn: "690000006" });
+    api(orange);
+    await show(orange);
+    await tap(button("Payer quand même"));
+    await tap(overlay().getByRole("checkbox"));
+    expect(overlay().getByRole("checkbox")).toBeChecked();
+    await tap(overlay().getByRole("button", { name: "Annuler" }));
+    await closed();
+    await tap(button("Payer quand même"));
+    expect(overlay().getByRole("checkbox")).not.toBeChecked();
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()).toEqual([]);
   });
 
   it("criterion 11: an old tab: 409 with `here` shows what the API says now, no toast", async () => {
@@ -514,6 +534,52 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
     expect(onError).not.toHaveBeenCalled();
   });
 
+  const amountAt = "14,000 FCFA";
+  const N = "+237 6 71 73 14 30";
+  const EN: Array<[string, Payment, string[]]> = [
+    ["Wait", payment(), ["A request was just sent to this number.", `A request for ${amountAt} was already sent to ${N} a short while ago. This time, nothing was charged. You can try again with this number within 5 minutes.`, "Or pay now with another number.", "before you can try again with this number", "Pay with another number", "See the order"]],
+    ["Wait, another order", payment({ duplicate: duplicate({ other: open }) }), [`${amountAt} is already being requested from ${N} for your order ${OTHER}. Follow that payment first. For this order, nothing was charged.`, "Follow the other payment"]],
+    ["Ready", ready(), ["You can try again.", `The last request for ${amountAt} to ${N} for this order did not go through: nothing was charged for this order. You can send a new one.`, "Pay anyway"]],
+    ["Ready, still checked", ready({ other: open }), [`Separately, we are still checking a payment of ${amountAt} requested from ${N} for your order ${OTHER}: it may still go through.`]],
+    ["Ready, received", ready({ other: received }), [`Separately, we have just received ${amountAt} from ${N} for your order ${OTHER}.`]],
+    ["Closed", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null }) }), ["This number can no longer pay for this order.", `Your books are reserved until 11:15, and a new request to ${N} is not possible before then.`, "Pay with another number, or order these books again after 11:15."]],
+    ["Closed, no other number", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, canPayOther: false }) }), ["You can order these books again after 11:15."]],
+    ["Ended", payment({ orderEnded: true, duplicate: null }), ["This order is over.", "Nothing was charged for this request. You can order these books again."]],
+    ["Not said", payment({ duplicate: null }), ["Nothing was charged for this order. You can pay with another number."]],
+  ];
+
+  it.each(EN)("%s: the English words", async (_name, value, words) => {
+    api(value);
+    const { container } = await show(value, "en");
+    for (const sentence of words) expect(text(container)).toContain(sentence);
+  });
+
+  it.each([
+    [null, `A request for 14,000 FCFA was sent to ${N} a short while ago. If it was already approved on that phone for these books, do not confirm: they would be paid twice.`],
+    [open, `We are still checking a payment of 14,000 FCFA requested from ${N} for your order ${OTHER}: it may still go through. Confirm only if you agree to pay for this order as well.`],
+    [received, `We have just received 14,000 FCFA from ${N} for your order ${OTHER}. Confirm only if you want to pay for this order as well.`],
+  ] as const)("the overlay’s English words (%o)", async (other, words) => {
+    api(ready({ other }));
+    await show(ready({ other }), "en");
+    await tap(button("Pay anyway"));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveAccessibleName("Send a new request?");
+    expect(text(dialog)).toContain(words);
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("Held: the English words", async () => {
+    api(payment(), () => conflict("PAYMENT_DUPLICATE_WAIT", false, open, 61));
+    renderPage(<PayOrder order={order} />, "en");
+    await tap(button(/^Pay 14/));
+    await tap(within(screen.getByRole("dialog")).getByRole("button", { name: /^Pay 14/ }));
+    await closed();
+    const held = screen.getByRole("alertdialog");
+    expect(text(held)).toContain(`14,000 FCFA is already being requested from +237 6 71 73 14 30 for your order ${OTHER}. Follow that payment first. If it does not go through, you can pay here with this number within 2 minutes.`);
+    expect(within(held).getByRole("button", { name: "Follow the other payment" })).toBeInTheDocument();
+    expect(within(held).getByRole("button", { name: "Pay with another number" })).toBeInTheDocument();
+  });
+
   it.each(["fr", "en"] as const)("Held (/%s): its words, no code on it, and « Fermer » gives the focus back to « Payer »", async (locale) => {
     api(payment(), () => conflict("PAYMENT_DUPLICATE_WAIT", false, open, 61));
     const { onError } = renderPage(<PayOrder order={order} />, locale);
@@ -576,5 +642,170 @@ describe("criteria 14: every screen in both languages, no code on it, and the fo
     await act(async () => void window.dispatchEvent(new Event("pageshow")));
     await wait(100);
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+});
+
+/** Review round 1 of story 08-11. */
+const down = () => new Response("", { status: 500 });
+const pageshow = () => act(async () => void window.dispatchEvent(new Event("pageshow")));
+
+describe("the page’s first read fails (story 08-11)", () => {
+  it("WAIT: read again every 3 s until one succeeds, then the countdown, and no more", async () => {
+    const read = api(down);
+    await show(payment({ duplicate: duplicate({ secondsLeft: 221 }) }));
+    expect(screen.queryByRole("timer")).toBeNull();
+    await wait(3_000);
+    expect(reads()).toBe(2);
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 200 }) }));
+    await wait(3_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("03:20");
+    const at = reads();
+    await wait(30_000);
+    expect(reads()).toBe(at);
+  });
+
+  it("READY: no « Payer quand même » from the server’s render, offered once a read succeeds", async () => {
+    const read = api(down);
+    await show(ready());
+    expect(title()).toBe("Vous pouvez recommencer.");
+    noButton("Payer quand même");
+    read.now(ready());
+    await wait(3_000);
+    expect(button("Payer quand même")).toBeInTheDocument();
+  });
+
+  it("an order that ended meanwhile is said over by a later read", async () => {
+    const read = api(down);
+    await show(payment());
+    read.now(payment({ orderEnded: true, duplicate: null }));
+    await wait(3_000);
+    expect(title()).toBe("Cette commande est terminée.");
+  });
+});
+
+describe("Held: no wait is promised that the reservation cannot hold (story 08-11)", () => {
+  it.each([
+    ["fr", false, /^Payer 14/, `14 000 F sont déjà demandés au +237 6 71 73 14 30 pour votre commande ${OTHER}. Suivez d’abord cet autre paiement. Ici, vos livres sont réservés jusqu’à 11 h 15 : il ne reste pas assez de temps pour attendre puis redemander à ce numéro. Payez avec un autre numéro, ou commandez de nouveau ces livres après 11 h 15.`],
+    ["fr", undefined, /^Payer 14/, "il ne reste pas assez de temps pour attendre puis redemander à ce numéro"],
+    ["en", false, /^Pay 14/, `14,000 FCFA is already being requested from +237 6 71 73 14 30 for your order ${OTHER}. Follow that payment first. Here, your books are reserved until 11:15: there is not enough time left to wait and then ask this number again. Pay with another number, or order these books again after 11:15.`],
+  ] as const)("/%s, payableAfterWait %s", async (locale, payable, pay, words) => {
+    api(payment(), () => json({ error: { code: "PAYMENT_DUPLICATE_WAIT", message: "x", details: { here: false, secondsLeft: 600, other: open, payableAfterWait: payable } } }, 409));
+    const { onError } = renderPage(<PayOrder order={order} />, locale);
+    await tap(button(pay));
+    await tap(within(screen.getByRole("dialog")).getByRole("button", { name: pay }));
+    await closed();
+    const held = text(screen.getByRole("alertdialog"));
+    expect(held.replace(/(\d) h (\d)/g, "$1 h $2")).toContain(words);
+    expect(held).not.toMatch(/dans \d+ minutes? au plus|within \d+ minutes?/);
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ready, Wait and Closed say which order the money words are about (story 08-11)", () => {
+  const opened = `Par ailleurs, nous vérifions encore un paiement de 14 000 F demandé au +237 6 71 73 14 30 pour votre commande ${OTHER} : il peut encore aboutir.`;
+  const came = `Par ailleurs, nous venons de recevoir 14 000 F du +237 6 71 73 14 30 pour votre commande ${OTHER}.`;
+
+  it.each([
+    ["Ready, still checked", ready({ other: open }), opened],
+    ["Ready, received", ready({ other: received }), came],
+    ["Wait, received", payment({ duplicate: duplicate({ other: received }) }), came],
+    ["Closed, still checked", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, other: open }) }), opened],
+    ["Closed, received", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, other: received }) }), came],
+  ])("%s", async (_name, value, words) => {
+    api(value);
+    const { container } = await show(value);
+    expect(text(container)).toContain(words);
+  });
+
+  it("with no other order, or one already named by the wait, nothing is added", async () => {
+    api(ready());
+    const first = await show(ready());
+    expect(text(first.container)).not.toContain("Par ailleurs");
+    first.unmount();
+    api(payment({ duplicate: duplicate({ other: open }) }));
+    const second = await show(payment({ duplicate: duplicate({ other: open }) }));
+    expect(text(second.container)).not.toContain("Par ailleurs");
+  });
+});
+
+describe("a 409 is never answered by silence (story 08-11)", () => {
+  const overlay = () => within(screen.getByRole("alertdialog"));
+
+  it("the read that follows it fails: said", async () => {
+    const read = api(ready(), () => conflict("PAYMENT_DUPLICATE_WAIT", true));
+    await show(ready());
+    await tap(button("Payer quand même"));
+    read.now(down);
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    await closed();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Nous n’arrivons pas à vérifier le paiement pour le moment. Réessayez dans un instant.");
+  });
+
+  it("a read the page makes by itself that fails says nothing", async () => {
+    api(down);
+    await show(ready());
+    await wait(9_000);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another order’s money just came", null, received, "Nous venons de recevoir 14 000 F"],
+    ["what was named has changed", open, received, "Nous venons de recevoir 14 000 F"],
+    ["what was named no longer counts", open, null, "a été envoyée au +237 6 71 73 14 30 il y a peu"],
+  ] as const)("« Payer quand même » answered CONFIRM, %s: asked again with the new words", async (_name, shown, found, words) => {
+    let calls = 0;
+    const read = api(ready({ other: shown }), () => (++calls === 1 ? conflict("PAYMENT_DUPLICATE_CONFIRM", true, found) : json(waiting(), 202)));
+    const { onError } = await show(ready({ other: shown }));
+    await tap(button("Payer quand même"));
+    read.now(ready({ other: found }));
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    await closed();
+    expect(text(screen.getByRole("alertdialog"))).toContain(words);
+    expect(posts()).toHaveLength(1);
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()[1]).toEqual({ operator: "MTN", msisdn: "671731430", confirmDuplicate: true, ...(found ? { confirmOther: found } : {}) });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("the end of the reservation, counted from the API’s seconds (story 08-11)", () => {
+  it.each(["READY", "CLOSED"] as const)("%s: a phone an hour behind still reads at the end of the reservation", async (step) => {
+    vi.setSystemTime(new Date("2026-12-15T09:00:00.000Z"));
+    const value = payment({ duplicate: duplicate({ step, secondsLeft: null, holdSecondsLeft: 15 * 60 }) });
+    const read = api(value);
+    await show(value);
+    const at = reads();
+    await wait(14 * 60_000);
+    expect(reads()).toBe(at);
+    read.now(payment({ orderEnded: true, duplicate: null }));
+    await wait(60_000);
+    expect(title()).toBe("Cette commande est terminée.");
+  });
+
+  it("the server’s render holds no count of it", () => {
+    expect(withoutCode(ready({ holdSecondsLeft: 600 })).duplicate?.holdSecondsLeft).toBeNull();
+  });
+});
+
+describe("an order that has not ended is never said over (story 08-11)", () => {
+  it.each([
+    ["no duplicate", payment({ duplicate: null })],
+    ["a step this page does not know", payment({ duplicate: duplicate({ step: "LATER" as Duplicate["step"] }) })],
+  ])("%s: nothing promised, another number offered, read again", async (_name, value) => {
+    const read = api(value);
+    const { container, onError } = await show(value);
+    expect(title()).toBe("Une demande vient d’être envoyée à ce numéro.");
+    expect(text(container)).toContain("Pour cette commande, rien n’a été débité. Vous pouvez payer avec un autre numéro.");
+    expect(text(container)).not.toContain("5 minutes");
+    expect(screen.queryByRole("timer")).toBeNull();
+    noButton("Payer quand même");
+    expect(button("Payer avec un autre numéro")).toBeInTheDocument();
+    expect(reads()).toBeGreaterThan(0);
+    read.now(ready());
+    await pageshow();
+    expect(title()).toBe("Vous pouvez recommencer.");
+    expect(onError).not.toHaveBeenCalled();
   });
 });

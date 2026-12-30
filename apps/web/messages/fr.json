@@ -2744,7 +2744,10 @@
         "orOther": "Ou payez tout de suite avec un autre numéro.",
         "left": "avant de pouvoir recommencer avec ce numéro",
         "readyTitle": "Vous pouvez recommencer.",
-        "ready": "La dernière demande de <b>{amount}</b> au <b>{number}</b> n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle.",
+        "ready": "La dernière demande de <b>{amount}</b> au <b>{number}</b> pour cette commande n’est pas passée : rien n’a été débité pour cette commande. Vous pouvez en envoyer une nouvelle.",
+        "alsoOpen": "Par ailleurs, nous vérifions encore un paiement de <b>{amount}</b> demandé au <b>{number}</b> pour votre commande <b>{ref}</b> : il peut encore aboutir.",
+        "alsoReceived": "Par ailleurs, nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>.",
+        "unsaid": "Pour cette commande, rien n’a été débité. Vous pouvez payer avec un autre numéro.",
         "closedTitle": "Ce numéro ne peut plus payer cette commande.",
         "closed": "Vos livres sont réservés jusqu’à {time}, et une nouvelle demande au <b>{number}</b> n’est pas possible d’ici là.",
         "closedOther": "Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}.",
@@ -2760,7 +2763,8 @@
         "confirmOpen": "Nous vérifions encore un paiement de <b>{amount}</b> demandé au <b>{number}</b> pour votre commande <b>{ref}</b> : il peut encore aboutir. Ne confirmez que si vous acceptez de payer aussi cette commande-ci.",
         "confirmReceived": "Nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>. Ne confirmez que si vous voulez payer aussi cette commande-ci.",
         "heldTitle": "Un paiement identique est en cours.",
-        "held": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus."
+        "held": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus.",
+        "heldLate": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Ici, vos livres sont réservés jusqu’à {time} : il ne reste pas assez de temps pour attendre puis redemander à ce numéro. Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}."
       }
     }
   },

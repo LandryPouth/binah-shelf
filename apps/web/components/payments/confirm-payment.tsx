@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { OrangeConsent } from "@/components/payments/orange-consent";
 import { useFormat } from "@/lib/format";
+import { doualaTime } from "@/lib/orders";
 import { type OtherRequest, type PayBy, unbroken } from "@/lib/payments";
 
 /**
@@ -85,14 +86,18 @@ export function ConfirmPayment({ ask, onClose, onConfirm }: { ask: ConfirmAsk | 
   );
 }
 
-/** « Un paiement identique est en cours » (story 08-11): another order's request of less than 10 minutes, nothing was sent. */
-export type HeldAsk = { kind: "held"; msisdn: string; amountXaf: number; other: OtherRequest; secondsLeft: number };
+/**
+ * « Un paiement identique est en cours » (story 08-11): another order's request of less than 10 minutes,
+ * nothing was sent. Unless `payableAfterWait`, this order's reservation ends too soon to wait for it.
+ */
+export type HeldAsk = { kind: "held"; msisdn: string; amountXaf: number; other: OtherRequest; secondsLeft: number; payableAfterWait: boolean; holdExpiresAt: string };
 
 export function HeldPayment({ ask, onClose, onFollow, onOtherNumber }: { ask: HeldAsk | null; onClose: () => void; onFollow: (orderRef: string) => void; onOtherNumber: () => void }) {
   const t = useTranslations("orders.payment");
   const format = useFormat();
   const shown = useLast(ask);
   if (!shown) return null;
+  const values = { amount: format.price(shown.amountXaf), number: unbroken(shown.msisdn), ref: shown.other.orderRef, b: bold };
   return (
     <AlertOverlay
       open={ask !== null}
@@ -100,7 +105,11 @@ export function HeldPayment({ ask, onClose, onFollow, onOtherNumber }: { ask: He
         if (!open) onClose();
       }}
       title={t("duplicate.heldTitle")}
-      description={t.rich("duplicate.held", { amount: format.price(shown.amountXaf), number: unbroken(shown.msisdn), ref: shown.other.orderRef, minutes: Math.max(1, Math.ceil(shown.secondsLeft / 60)), b: bold })}
+      description={
+        shown.payableAfterWait
+          ? t.rich("duplicate.held", { ...values, minutes: Math.max(1, Math.ceil(shown.secondsLeft / 60)) })
+          : t.rich("duplicate.heldLate", { ...values, time: doualaTime(shown.holdExpiresAt, format.locale) })
+      }
       cancelLabel={t("close")}
       alternative={{ label: t("duplicate.other"), onSelect: onOtherNumber }}
       confirmLabel={t("duplicate.follow")}

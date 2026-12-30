@@ -36,7 +36,8 @@ const named = (other: OtherRequest | null) => `${other?.orderRef ?? ""} ${other?
  * answer was asked for: the code's time counts from there, never from a late answer.
  * Story 08-11: a request identical to an earlier one is not sent. For this order's own refusal the
  * payment page says it (`onRead` reads it again there); for another order's, an overlay does, once
- * the sheet is closed. `another`: « Payer avec un autre numéro », the sheet's number empty. `anyway`:
+ * the sheet is closed. A 409 is never answered by silence: a failed read after it is said, and a
+ * « Payer quand même » whose named order changed asks again with the new words. `another`: « Payer avec un autre numéro », the sheet's number empty. `anyway`:
  * « Payer quand même », with the other order to name if there is one; null when it is not offered.
  */
 export function PayOrder({
@@ -48,11 +49,12 @@ export function PayOrder({
   another = false,
   anyway = null,
 }: {
-  order: Pick<Order, "ref" | "totalXaf" | "handover">;
+  order: Pick<Order, "ref" | "totalXaf" | "handover" | "holdExpiresAt">;
   payment?: Payment | null;
   label?: string;
   onAsked?: (payment: Payment, askedAt: number) => void;
-  onRead?: () => Promise<unknown>;
+  /** Reads the page's payment again; `said`: a read that fails is told to the reader. */
+  onRead?: (said?: boolean) => Promise<unknown>;
   another?: boolean;
   anyway?: { other: OtherRequest | null } | null;
 }) {
@@ -158,18 +160,23 @@ export function PayOrder({
   }
 
   /** A 409 of a request identical to an earlier one (story 08-11): this order's page says it, or an overlay names the other order. */
-  async function held(by: PayBy, code: string, { here, secondsLeft, other }: DuplicateRefusal) {
+  async function held(by: PayBy, code: string, { here, secondsLeft, other, payableAfterWait }: DuplicateRefusal) {
+    // Asked again with what is found now; the yes and the other order are added when confirmed.
+    const { confirmDuplicate, confirmOther, ...first } = by;
     if (here || !other) {
       if (!onAsked) return router.push(paymentHref(order.ref));
-      await onRead?.();
+      await onRead?.(true);
       setBusy(false);
-      return setOpen(false);
+      setOpen(false);
+      // « Payer quand même » answered because what it named changed: the same question, with the new words.
+      if (code === "PAYMENT_DUPLICATE_CONFIRM" && confirmDuplicate && named(other) !== named(confirmOther ?? null))
+        setAsking({ kind: "confirm", by: { operator: first.operator, msisdn: first.msisdn }, amountXaf: order.totalXaf, other, here: true });
+      return;
     }
     setBusy(false);
     setOpen(false);
-    if (code === "PAYMENT_DUPLICATE_WAIT") return setAsking({ kind: "held", msisdn: by.msisdn, amountXaf: order.totalXaf, other, secondsLeft: secondsLeft ?? 0 });
-    // Asked again with what is found now; the yes and the other order are added when confirmed.
-    const { confirmDuplicate: _yes, confirmOther: _shown, ...first } = by;
+    if (code === "PAYMENT_DUPLICATE_WAIT")
+      return setAsking({ kind: "held", msisdn: by.msisdn, amountXaf: order.totalXaf, other, secondsLeft: secondsLeft ?? 0, payableAfterWait, holdExpiresAt: order.holdExpiresAt });
     setAsking({ kind: "confirm", by: first, amountXaf: order.totalXaf, other, here: false });
   }
 

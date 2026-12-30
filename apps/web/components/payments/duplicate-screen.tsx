@@ -36,31 +36,33 @@ function useReadEvery(active: boolean, every: number, read: () => Promise<boolea
   }, [active, every, now]);
 }
 
+const STEPS = ["WAIT", "READY", "CLOSED"];
+
 /**
  * A payment refused as a probable duplicate (story 08-11; no board draws it): wait, try again,
  * this number can no longer pay, or the order is over. What is offered is the API's `duplicate`, read
- * on arrival, when the page is shown again and at 0:00; the count enables nothing by itself, and the
- * server's render (`readAt` null) offers no « Payer quand même ». One tree for the four, so the
- * buttons they share stay the same elements and keep the focus.
+ * on arrival (until one read succeeds), when the page is shown again and at 0:00; the count enables
+ * nothing by itself, and the server's render (`readAt` null) offers no « Payer quand même ». The order
+ * is over only when the API says so: with nothing it can read of the wait, the page promises none.
+ * One tree for all, so the buttons they share stay the same elements and keep the focus.
  */
-export function DuplicateScreen({ order, payment, readAt, onRead, onAsked }: { order: Pick<Order, "ref" | "totalXaf" | "handover" | "holdExpiresAt">; payment: Payment; readAt: number | null; onRead: () => Promise<boolean>; onAsked: (payment: Payment, askedAt: number) => void }) {
+export function DuplicateScreen({ order, payment, readAt, onRead, onAsked }: { order: Pick<Order, "ref" | "totalXaf" | "handover" | "holdExpiresAt">; payment: Payment; readAt: number | null; onRead: (said?: boolean) => Promise<boolean>; onAsked: (payment: Payment, askedAt: number) => void }) {
   const t = useTranslations("orders.payment");
   const format = useFormat();
-  const duplicate = payment.duplicate;
-  const step = duplicate?.step ?? "ENDED";
+  const duplicate = payment.orderEnded ? null : payment.duplicate;
+  const step = payment.orderEnded ? "ENDED" : duplicate && STEPS.includes(duplicate.step) ? duplicate.step : "UNSAID";
   const other = duplicate?.other ?? null;
   const given = duplicate?.step === "WAIT" && readAt !== null ? duplicate.secondsLeft : null;
   const left = useSecondsUntil(given === null ? null : (readAt as number) + given * 1000);
   const seconds = given === null || left === null ? null : Math.min(left, given);
 
-  const live = duplicate !== null;
+  const live = !payment.orderEnded;
   const read = useRef(onRead);
   useEffect(() => {
     read.current = onRead;
   });
   useEffect(() => {
     if (!live) return;
-    void read.current();
     const back = () => {
       if (document.visibilityState === "visible") void read.current();
     };
@@ -71,17 +73,22 @@ export function DuplicateScreen({ order, payment, readAt, onRead, onAsked }: { o
       window.removeEventListener("pageshow", back);
     };
   }, [live]);
+  // The server's render holds nothing to count: read until one succeeds.
+  useReadEvery(live && readAt === null, PAYMENT_POLL_MS, onRead);
   // At 0:00 without READY: ask until the API says.
   useReadEvery(seconds === 0, PAYMENT_POLL_MS, onRead);
   // The other order's payment may end meanwhile.
   useReadEvery(other?.state === "OPEN", PAYMENT_SLOW_POLL_MS, onRead, false);
-  // Left open past the end of the reservation: read on until the API says the order is over. The
-  // phone's clock only says when to ask.
-  const held = useSecondsUntil(live && step !== "WAIT" ? Date.parse(order.holdExpiresAt) : null);
+  // Left open past the end of the reservation: read on until the API says the order is over. Counted
+  // from the API's seconds, so a phone set to another time asks in time; its date only without them.
+  const holdLeft = duplicate?.holdSecondsLeft;
+  const held = useSecondsUntil(!live || readAt === null || step === "WAIT" ? null : typeof holdLeft === "number" ? readAt + holdLeft * 1000 : Date.parse(order.holdExpiresAt));
   useReadEvery(held === 0, PAYMENT_SLOW_POLL_MS, onRead);
 
   const values = { amount: format.price(payment.amountXaf), number: unbroken(payment.msisdn), time: doualaTime(order.holdExpiresAt, format.locale), ref: other?.orderRef ?? "", b: bold };
   const otherOpen = other?.state === "OPEN";
+  // Another order's request the words below do not name yet: said, so none of them reads as being about it.
+  const aside = !other || (step === "WAIT" && otherOpen) ? null : otherOpen ? t.rich("duplicate.alsoOpen", values) : t.rich("duplicate.alsoReceived", values);
   const [title, first, second] =
     step === "WAIT"
       ? [t("duplicate.title"), otherOpen ? t.rich("duplicate.waitOther", values) : t.rich("duplicate.wait", values), t("duplicate.orOther")]
@@ -89,13 +96,16 @@ export function DuplicateScreen({ order, payment, readAt, onRead, onAsked }: { o
         ? [t("duplicate.readyTitle"), t.rich("duplicate.ready", values), null]
         : step === "CLOSED"
           ? [t("duplicate.closedTitle"), t.rich("duplicate.closed", values), duplicate?.canPayOther ? t("duplicate.closedOther", { time: values.time }) : t("duplicate.closedOver", { time: values.time })]
-          : [t("duplicate.endedTitle"), t("duplicate.ended"), null];
-  const another = step === "WAIT" || step === "READY" || (step === "CLOSED" && duplicate?.canPayOther === true);
+          : step === "ENDED"
+            ? [t("duplicate.endedTitle"), t("duplicate.ended"), null]
+            : [t("duplicate.title"), t("duplicate.unsaid"), null];
+  const another = step === "CLOSED" ? duplicate?.canPayOther === true : step !== "ENDED";
 
   return (
     <div data-slot="duplicate" data-step={step}>
       <h1 className={titleClass}>{title}</h1>
       <p className={textClass}>{first}</p>
+      {aside ? <p className={textClass}>{aside}</p> : null}
       {second ? <p className={textClass}>{second}</p> : null}
       {seconds === null ? null : <Clock slot="duplicate-countdown" seconds={seconds} hint={t("duplicate.left")} />}
       <div className="mt-6.5 flex flex-wrap gap-3">
