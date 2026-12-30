@@ -27,7 +27,7 @@ const order = (status: Order["status"]) =>
     ref: REF,
     status,
     mode: "CUSTOMER_PICKUP",
-    timeline: { steps: [], end: null, moments: [] },
+    timeline: { steps: [], end: status === "PAYMENT_EXPIRED" ? { status, at: null } : null, moments: [] },
     store: { slug: "page-237", name: "Page 237", district: "Bastos", address: "Rue 1.839" },
     items: [],
     booksXaf: 14_000,
@@ -78,6 +78,30 @@ describe("the order's page and its payment (story 08-01)", () => {
     expect(document.body.textContent).not.toContain("Paiement non reçu");
   });
 
+  // Review 3: neither the pill nor the timeline says « not paid » above money received, checked or not read.
+  it.each([
+    ["received", { status: 200, body: payment("REFUND_DUE", true) }, "Paiement reçu"],
+    ["being checked", { status: 200, body: payment("CHECKING", true) }, "Vérification en cours"],
+    ["not read", { status: 500 }, "Réservation terminée · livres remis en rayon"],
+    ["refused", { status: 200, body: payment("FAILED", true) }, "Réservation terminée · livres remis en rayon"],
+  ] as const)("PAYMENT_EXPIRED, payment %s: the status follows the payment", async (_case, answer, label) => {
+    await show("PAYMENT_EXPIRED", answer);
+    expect(document.querySelector("[data-slot=order-status]")).toHaveTextContent(label);
+    expect(document.querySelector("[data-slot=order-timeline]")).toHaveTextContent("Réservation terminée : livres remis en rayon");
+    expect(document.body.textContent).not.toMatch(/Non payée/);
+  });
+
+  it("the reservation over before the sweep, payment being checked: neither held nor awaiting payment", async () => {
+    await show("PENDING_PAYMENT", { status: 200, body: payment("CHECKING", true) });
+    expect(document.querySelector("[data-slot=order-status]")).toHaveTextContent("Vérification en cours");
+    expect(document.querySelector("[data-slot=order-hold]")).toBeNull();
+  });
+
+  it("a cancelled order still reads cancelled, its money said below", async () => {
+    await show("CANCELLED", { status: 200, body: payment("CHECKING", true) });
+    expect(document.querySelector("[data-slot=order-status]")).toHaveTextContent(messages.orders.statuses.CANCELLED);
+  });
+
   it.each(["PAYMENT_EXPIRED", "CANCELLED"] as const)("%s, payment still unknown: do not confirm nor pay again, no books back in the cart", async (status) => {
     expect(await show(status, { status: 200, body: payment("CHECKING", true) })).toContain("ne payez pas de nouveau");
     expect(follow()).not.toBeNull();
@@ -96,8 +120,9 @@ describe("the order's page and its payment (story 08-01)", () => {
   it("awaiting payment with one under way: followed, no cancel and no second « Payer »", async () => {
     const said = await show("PENDING_PAYMENT", { status: 200, body: payment("WAITING_PHONE", false) });
     expect(said).toContain("Un paiement est en cours");
+    expect(said).toContain("S’il est refusé, vous pourrez réessayer avant la fin de la réservation.");
     // The cancel stays refused while nobody knows: none is promised.
-    expect(said).toContain("la commande se termine d’elle-même à la fin de la réservation");
+    expect(said).toContain("S’il n’est pas confirmé d’ici là, la commande se termine d’elle-même.");
     expect(said).not.toMatch(/annuler/);
     expect(follow()).not.toBeNull();
     expect(button(CANCEL)).toBeNull();

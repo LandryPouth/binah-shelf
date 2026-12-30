@@ -42,6 +42,12 @@ describe('OperationBook.afterCollect (story 08-01, review 1): the answer to a re
     expect(logged.join()).toContain('ETAT 500');
   });
 
+  it('a duplicate that names an operation is reported by a code of its own (review 3)', async () => {
+    const { book: b, capture } = book(0);
+    await b.afterCollect(ID, { kind: 'duplicate', unexpected: { route: 'collect', etat: 600, codeInterpretation: null } }, new Date());
+    expect(capture.mock.calls).toEqual([[expect.anything(), { source: 'payment', errorCode: 'PROVIDER_DUPLICATE_UNEXPECTED', operationId: ID }]]);
+  });
+
   it('past the last try: the operation and its IDOPER are logged and reported, readable once scrubbed, and it does not throw', async () => {
     const { book: b, transaction, capture, logged } = book(WRITE_RETRY_MS.length + 1);
     const written = b.afterCollect(ID, { kind: 'accepted', idoper: IDOPER }, new Date());

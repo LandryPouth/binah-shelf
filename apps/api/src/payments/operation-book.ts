@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditService, SYSTEM_ACTOR_ID } from '../audit/public/index.js';
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
-import type { Prisma } from '../generated/prisma/client.js';
-import type { ProviderOperationState } from '../generated/prisma/enums.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { PaymentOrderOutcome, ProviderOperationState } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { type OperationStep, stepAfterCollect, storedAnswer } from './operation-step.js';
 import { nextPollAt, SENDING_STALE_AFTER_MS } from './poll-schedule.js';
@@ -27,6 +27,9 @@ export class PaymentOperationProblem extends Error {
   }
 }
 
+/** `IDOPER-…`: bare digits would leave the logs and Sentry scrubbed as a phone number. */
+const refOf = (idoper: string | undefined) => (idoper ? `IDOPER-${idoper}` : undefined);
+
 /** An operation read under its locks, with what its payment is for. */
 export type LockedOperation = {
   id: string;
@@ -34,8 +37,12 @@ export type LockedOperation = {
   state: ProviderOperationState;
   raw: Prisma.JsonValue;
   createdAt: Date;
+  settledAt: Date | null;
+  orderOutcome: PaymentOrderOutcome | null;
   orderId: string;
   orderRef: string;
+  /** When the order's books stop being held; null once it no longer awaits its payment. */
+  heldUntil: Date | null;
   amountXaf: number;
   operator: string;
 };
@@ -62,16 +69,23 @@ export class OperationBook {
    * that came at last is worth more than none). Accepted: followed by the job; nothing created:
    * final; no answer: `UNKNOWN`, never sent again (G9). The answer is only in our hands: a write that
    * fails is tried again (it changes nothing twice), and the last failure leaves the operation's id
-   * and its IDOPER in the logs and in Sentry, for the owner to follow by hand (08-09). It does not
-   * throw: the phone may be ringing, and the row still says so.
+   * and its IDOPER in the logs and in Sentry, for the owner to follow by hand (08-09). An IDOPER
+   * another operation already follows is not written again: this one is `UNKNOWN`, with its own alert.
+   * It does not throw: the phone may be ringing, and the row still says so.
    */
   async afterCollect(operationId: string, answer: ProviderAnswer | 'unreachable', now: Date): Promise<void> {
-    const step = stepAfterCollect(answer);
+    let step = stepAfterCollect(answer);
     if (step.report) this.report(operationId, answer);
     for (let tried = 0; ; tried++) {
       try {
         return await this.writeCollected(operationId, answer, step, now);
       } catch (error) {
+        // The only unique value this write sets is the IDOPER.
+        if (step.to === 'ACCEPTED' && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          step = { ...step, to: 'UNKNOWN' };
+          this.alert(operationId, 'PAYMENT_IDOPER_TAKEN', step.idoper);
+          continue;
+        }
         const wait = WRITE_RETRY_MS[tried];
         if (wait === undefined) return this.answerLost(operationId, step, error);
         this.logger.warn(`Payment operation ${operationId}: its answer could not be written, trying again (${error instanceof Error ? error.name : typeof error})`);
@@ -80,9 +94,8 @@ export class OperationBook {
     }
   }
 
-  /** `IDOPER-…`: bare digits would leave the logs and Sentry scrubbed as a phone number. */
   private answerLost(operationId: string, step: OperationStep, error: unknown): void {
-    const providerRef = step.idoper ? `IDOPER-${step.idoper}` : undefined;
+    const providerRef = refOf(step.idoper);
     this.logger.error(`Payment operation ${operationId}: the provider's answer (${step.to}, ${providerRef ?? 'no IDOPER'}) could not be written (${error instanceof Error ? error.name : typeof error})`);
     this.reporter.capture(new PaymentOperationProblem('PAYMENT_ANSWER_LOST'), { source: 'payment', errorCode: 'PAYMENT_ANSWER_LOST', operationId, ...(providerRef ? { providerRef } : {}) });
   }
@@ -93,7 +106,7 @@ export class OperationBook {
       if (!operation || (operation.state !== 'SENDING' && operation.state !== 'UNKNOWN')) return;
       const raw = storedAnswer(answer);
       if (step.to === 'ACCEPTED') {
-        await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'ACCEPTED', idoper: step.idoper, raw, nextPollAt: nextPollAt(operation.createdAt, now) } });
+        await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'ACCEPTED', idoper: step.idoper, raw, nextPollAt: nextPollAt(operation.createdAt, now, operation.heldUntil) } });
       } else if (step.to === 'CANCELLED') {
         await this.fail(tx, operation, raw, now);
       } else {
@@ -113,9 +126,10 @@ export class OperationBook {
   }
 
   /** An operation only the owner can settle: said once, when it becomes so. */
-  alert(operationId: string, errorCode: 'PAYMENT_SENDING_STALE' | 'PAYMENT_REQUIRES_REVIEW'): void {
-    this.logger.warn(`Payment operation ${operationId}: ${errorCode}`);
-    this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, operationId });
+  alert(operationId: string, errorCode: 'PAYMENT_SENDING_STALE' | 'PAYMENT_REQUIRES_REVIEW' | 'PAYMENT_IDOPER_TAKEN', idoper?: string): void {
+    const providerRef = refOf(idoper);
+    this.logger.warn(`Payment operation ${operationId}: ${errorCode}${providerRef ? ` (${providerRef})` : ''}`);
+    this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, operationId, ...(providerRef ? { providerRef } : {}) });
   }
 
   /** Final, nothing taken: the reader may try again. */
@@ -145,16 +159,16 @@ export class OperationBook {
     // Read once locked: what another transaction committed meanwhile is seen.
     const row = await tx.providerOperation.findUniqueOrThrow({
       where: { id: operationId },
-      select: { id: true, intentId: true, state: true, raw: true, createdAt: true, intent: { select: { orderId: true, amountXaf: true, operator: true, order: { select: { ref: true } } } } },
+      select: { id: true, intentId: true, state: true, raw: true, createdAt: true, settledAt: true, orderOutcome: true, intent: { select: { orderId: true, amountXaf: true, operator: true, order: { select: { ref: true, status: true, holdExpiresAt: true } } } } },
     });
     const { intent, ...operation } = row;
-    return { ...operation, orderId: intent.orderId, orderRef: intent.order.ref, amountXaf: intent.amountXaf, operator: intent.operator };
+    return { ...operation, orderId: intent.orderId, orderRef: intent.order.ref, heldUntil: intent.order.status === 'PENDING_PAYMENT' ? intent.order.holdExpiresAt : null, amountXaf: intent.amountXaf, operator: intent.operator };
   }
 
   /** An answer that is ours to fix or unreadable: logged and sent to Sentry, by its kind. */
   report(operationId: string, answer: ProviderAnswer | 'unreachable'): void {
-    const odd = answer === 'unreachable' ? undefined : answer.kind === 'unknown' ? answer.raw : answer.kind === 'accepted' ? answer.unexpected : undefined;
-    const kind = answer !== 'unreachable' && answer.kind === 'accepted' ? 'accepted_unexpected' : storedAnswer(answer).kind;
+    const odd = answer === 'unreachable' ? undefined : answer.kind === 'unknown' ? answer.raw : answer.kind === 'accepted' || answer.kind === 'duplicate' ? answer.unexpected : undefined;
+    const kind = odd && answer !== 'unreachable' && answer.kind !== 'unknown' ? `${answer.kind}_unexpected` : storedAnswer(answer).kind;
     const etat = odd ? ` (route ${odd.route}, ETAT ${odd.etat ?? 'none'}, ${odd.codeInterpretation ?? 'no interpretation'})` : '';
     this.logger.error(`Payment operation ${operationId}: the provider answered ${kind}${etat}`);
     // Sentry keeps an error's type and code only (`reportableError`): the kind travels as the code.

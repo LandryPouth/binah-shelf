@@ -4939,7 +4939,7 @@ export interface components {
         };
         PayOrderDto: {
             /**
-             * @description MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE).
+             * @description MTN only until story 08-02 (Orange, or a number known to be Orange’s, answers 422 PAYMENT_OPERATOR_UNAVAILABLE).
              * @enum {string}
              */
             operator: "MTN" | "ORANGE";

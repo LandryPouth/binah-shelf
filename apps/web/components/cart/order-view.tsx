@@ -26,7 +26,7 @@ import { holdsMoney } from "@/lib/payments";
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
  * Story 08-01: « Payer 14 000 F » while it awaits payment; a payment under way, unknown or received is
  * said and followed, the order ended or not; one that cannot be read (`paymentUnread`) is said so, with no « Payer ».
- * Money received that did not pay it is said received: neither « En attente de paiement » nor a hold.
+ * Its status then follows the payment, not the order: received, or being checked once the reservation is over.
  * Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
@@ -37,7 +37,15 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
   const holding = holdsMoney(payment);
-  const awaiting = pending && payment?.state !== "REFUND_DUE";
+  const paymentStatus =
+    !holding || order.status === "CANCELLED"
+      ? undefined
+      : payment.state === "REFUND_DUE"
+        ? t("payment.refundDue.status")
+        : payment.orderEnded || !pending
+          ? t("payment.checking.status")
+          : undefined;
+  const awaiting = pending && !paymentStatus;
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -47,7 +55,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
         </Link>
         <p className={cn(eyebrowClass, "mt-4")}>{t("eyebrow")}</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">{t("title", { ref: order.ref })}</h1>
-        <OrderStatus order={order} label={pending && !awaiting ? t("payment.refundDue.status") : undefined} className="mt-3" />
+        <OrderStatus order={order} label={paymentStatus} className="mt-3" />
         <HandedOverLine order={order} day={order.handedOverAt ? format.dayMonth(order.handedOverAt) : ""} time={order.handedOverAt ? doualaTime(order.handedOverAt, format.locale) : ""} />
         <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
         <HandoverCode order={order} />

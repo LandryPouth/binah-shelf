@@ -85,10 +85,37 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
     expect(payingNumber("6 71 73 14 30")).toBe("671731430");
   });
 
+  it.each(["6 90 12 34 56", "655 12 34 56"])("%s, an Orange number: said under the field, nothing sent; an unknown one still goes", async (typed) => {
+    fetchMock.mockResolvedValue(json(payment(), 202));
+    renderPage(<PayOrder order={order} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Payer/ }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("Numéro qui paie");
+    fireEvent.change(field, { target: { value: typed } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("C’est un numéro Orange. Orange Money arrive bientôt : payez avec un numéro MTN.");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "620 12 34 56" } });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("an Orange number on the order is not proposed for MTN, and says so in English on /en", async () => {
+    renderPage(<PayOrder order={{ ...order, handover: { recipientPhone: "+237699124021" } } as unknown as Order} />, "en");
+    fireEvent.click(screen.getByRole("button", { name: /^Pay/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Paying number")).toHaveValue("");
+    fireEvent.change(within(dialog).getByLabelText("Paying number"), { target: { value: "699 12 40 21" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Pay/ }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("This is an Orange number. Orange Money is coming soon: pay with an MTN number.");
+  });
+
   it.each([
+    ["an Orange number the API knew first", json({ error: { code: "PAYMENT_OPERATOR_UNAVAILABLE", message: "x" } }, 422), "Orange Money arrive bientôt : payez avec un numéro MTN.", true],
     ["no longer payable", json({ error: { code: "ORDER_NOT_PAYABLE", message: "x" } }, 409), "Cette commande ne peut plus être payée.", true],
     ["too many tries", json({ error: { code: "RATE_LIMITED", message: "x" } }, 429), messages.states.rateLimited, false],
-    ["too many requests to this number", json({ error: { code: "RATE_LIMITED", message: "x", details: { limit: "payingNumber" } } }, 429), "Trop de demandes de paiement pour ce numéro. Réessayez dans une heure, ou payez avec un autre numéro.", false],
+    ["too many requests to this number", json({ error: { code: "RATE_LIMITED", message: "x", details: { limit: "payingNumber" } } }, 429), "Trop de demandes de paiement pour ce numéro. Payez avec un autre numéro, ou repassez commande plus tard.", false],
     ["the shop suspended meanwhile", json({ error: { code: "ORDER_SHOP_UNAVAILABLE", message: "x" } }, 409), "Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.", true],
     ["cancelled or paid meanwhile", json({ error: { code: "ORDER_PAYMENT_UNDER_WAY", message: "x" } }, 409), messages.orders.refused.ORDER_PAYMENT_UNDER_WAY, true],
     ["too little of the hold left", json({ error: { code: "PAYMENT_TOO_LATE", message: "x" } }, 409), messages.orders.refused.PAYMENT_TOO_LATE, true],

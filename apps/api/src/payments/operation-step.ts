@@ -28,8 +28,9 @@ export function stepAfterCollect(answer: ProviderAnswer | 'unreachable'): Operat
   switch (answer.kind) {
     case 'accepted':
       return { to: 'ACCEPTED', idoper: answer.idoper, report: answer.unexpected !== undefined };
-    case 'cancelled':
     case 'duplicate':
+      return { to: 'CANCELLED', report: answer.unexpected !== undefined };
+    case 'cancelled':
     case 'bad_number':
       return { to: 'CANCELLED', report: false };
     // Nothing was created: final for this operation, and ours (or MMGate's) to fix.
@@ -88,7 +89,8 @@ export function storedAnswer(answer: ProviderAnswer | 'unreachable'): StoredAnsw
     case 'solde':
       return { kind: 'solde' };
     case 'accepted':
-      return answer.unexpected ? { kind: 'accepted', etat: answer.unexpected.etat, codeInterpretation: answer.unexpected.codeInterpretation } : { kind: 'accepted' };
+    case 'duplicate':
+      return answer.unexpected ? { kind: answer.kind, etat: answer.unexpected.etat, codeInterpretation: answer.unexpected.codeInterpretation } : { kind: answer.kind };
     default:
       return { kind: answer.kind };
   }

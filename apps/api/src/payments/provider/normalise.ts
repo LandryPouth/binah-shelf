@@ -27,8 +27,11 @@ export type ProviderAnswer =
   | { kind: 'cancelled' }
   /** A send failure (201 / 301) with no IDOPER: nothing was inserted, the phone was never asked. */
   | { kind: 'not_sent' }
-  /** 600: same number, amount and operator within ~10 min; nothing created (G3, 08-02). */
-  | { kind: 'duplicate' }
+  /**
+   * 600: same number, amount and operator within ~10 min; nothing created (G3, 08-02). `unexpected`: it
+   * named an IDOPER all the same, maybe another payer's: never followed, and reported.
+   */
+  | { kind: 'duplicate'; unexpected?: UnknownAnswer }
   /** 311: the modem lacks liquidity; nothing debited; `max` is one operation's capacity (G6, 08-06). */
   | { kind: 'modem_liquidity'; max: number | null }
   /** 305: the API user's ceiling. */
@@ -67,7 +70,7 @@ function codeOf(value: unknown): number | null {
 
 function idoperOf(body: Record<string, unknown>): string | null {
   const raw = body.IDOPER;
-  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) ? String(raw) : null;
   if (typeof raw === 'string' && raw.trim() !== '') return raw.trim();
   return null;
 }
@@ -81,14 +84,22 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
   const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
   const etat = codeOf(body.ETAT);
 
-  // An operation exists as soon as a collection names one, whatever its code: dropping it could charge twice.
+  const inserted = route === 'collect' && (etat === 200 || etat === 201);
+  const sending = route === 'collect' || route === 'disburse';
+  const twice = interpretation === 'DOUBLON_OPERATION_PROBABLE';
+  // Before any IDOPER is read: a duplicate creates nothing (study §4.1), the one beside it is not ours.
+  if ((sending && etat === 600) || (twice && !(inserted && body.IDOPER)))
+    return body.IDOPER ? { kind: 'duplicate', unexpected: { route, etat, codeInterpretation: interpretation } } : { kind: 'duplicate' };
+  // Above 2^53 JSON already rounded it: it names an operation, we cannot say which.
+  if (typeof body.IDOPER === 'number' && !Number.isSafeInteger(body.IDOPER)) return unknown(route, etat ?? codeOf(body.ETATO), interpretation);
+
+  // An operation exists as soon as a collection names one, whatever its other code: dropping it could charge twice.
   if (route === 'collect') {
     const idoper = idoperOf(body);
-    if (idoper) return etat === 200 || etat === 201 ? { kind: 'accepted', idoper } : { kind: 'accepted', idoper, unexpected: { route, etat, codeInterpretation: interpretation } };
+    if (idoper) return inserted && !twice ? { kind: 'accepted', idoper } : { kind: 'accepted', idoper, unexpected: { route, etat, codeInterpretation: interpretation } };
   }
 
   // The interpretations name their case whatever the number says.
-  if (interpretation === 'DOUBLON_OPERATION_PROBABLE') return { kind: 'duplicate' };
   if (interpretation === 'V2_TOKEN_REQUIRED' || interpretation === 'V2_TOKEN_INVALID') return { kind: 'auth' };
   if (interpretation === 'V2_BODY_INVALID' || interpretation === 'V2_IDOPER_REQUIRED') return { kind: 'invalid' };
   if (interpretation === 'V2_ROUTE_UNKNOWN') return unknown(route, etat, interpretation);
@@ -151,7 +162,6 @@ function sendFailed(body: Record<string, unknown>): ProviderAnswer {
 
 /** The codes collections and payouts share. */
 function common(route: ProviderRoute, etat: number | null, interpretation: string | null): ProviderAnswer {
-  if (etat === 600) return { kind: 'duplicate' };
   if (etat === 500 || etat === 501) return { kind: 'auth' };
   if (etat === 900 || (etat === 400 && route !== 'balance')) return { kind: 'invalid' };
   return unknown(route, etat, interpretation);

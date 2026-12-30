@@ -23,7 +23,7 @@ export class PayingNumberLimit {
       { key: `${number}:${userId}`, limit: PAYING_NUMBER_ACCOUNT_LIMIT },
     ];
     if (places.some(({ key, limit }) => (this.hits.get(key)?.length ?? 0) >= limit))
-      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Ce numéro a reçu trop de demandes de paiement : réessayez dans une heure, ou payez avec un autre numéro.', { limit: 'payingNumber' });
+      throw new ApiError(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Ce numéro a reçu trop de demandes de paiement : payez avec un autre numéro, ou repassez commande plus tard.', { limit: 'payingNumber' });
     const until = now + PAYING_NUMBER_LIMIT.ttl;
     for (const { key } of places) this.hits.set(key, [...(this.hits.get(key) ?? []), until]);
     return () => {

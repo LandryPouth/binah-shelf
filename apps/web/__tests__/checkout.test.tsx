@@ -640,9 +640,9 @@ describe("/checkout (story 07-04, boards Checkout and Checkout-mobile)", () => {
     expect(screen.queryByRole("button", { name: /^Payer/ })).not.toBeInTheDocument();
   });
 
-  it("the order page after « Payer »: « Commande créée · paiement à venir », the mode, its fee and the address", () => {
+  it("the order page after « Payer »: « Commande créée », the mode, its fee and the address", () => {
     renderSegment("cart", <OrderView order={order} readerName="Aïcha N." />);
-    expect(screen.getByText("Commande créée · paiement à venir")).toBeInTheDocument();
+    expect(screen.getByText("Commande créée")).toBeInTheDocument();
     const summary = screen.getByRole("complementary");
     // Owner's decision of 12/12/2026: a buyer reads « Livraison », never who delivers.
     expect(summary).toHaveTextContent("Livraison");

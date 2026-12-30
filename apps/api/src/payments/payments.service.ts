@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../common/errors/api-error.js';
+import { operatorOf } from '../common/phone/cameroon-phone.js';
 import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
@@ -49,7 +50,8 @@ export class PaymentsService {
   /** `POST /v1/orders/{ref}/payments`: the order's buyer only (anyone else: 404, nothing written or sent). */
   async pay(userId: string, ref: string, body: PayOrderDto): Promise<PaymentDto> {
     const order = await this.ownOrder(userId, ref);
-    if (body.operator !== 'MTN') throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_OPERATOR_UNAVAILABLE', 'Orange Money arrive bientôt : payez avec MTN MoMo.');
+    // A number known to be Orange's cannot be asked by MTN: the order would wait for nothing until its hold ends.
+    if (body.operator !== 'MTN' || operatorOf(body.msisdn) === 'ORANGE') throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_OPERATOR_UNAVAILABLE', 'Orange Money arrive bientôt : payez avec un numéro MTN.');
 
     const operationId = await this.begin(order, body);
     if (operationId) await this.collect(operationId, order, body.msisdn);

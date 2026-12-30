@@ -32,11 +32,13 @@ export class PaymentSettlement {
    * (`orderOutcome`) and gets a `PAYMENT_UNMATCHED` line, for 08-04 / 08-07 to book and refund. So
    * does an order something else had already paid (`ALREADY_PAID`): this money bought nothing.
    * Not final: read again later (`poll-schedule.ts`), past 24 h the owner's review (08-09). A
-   * transaction that fails changed nothing: it is tried again, then its error is the caller's.
+   * transaction that fails changed nothing: it is tried again, then its error is the caller's. When
+   * only its answer was lost, the next try finds this very settlement (`settledAt`) and tells the shop.
    */
   async afterStatus(operationId: string, answer: ProviderAnswer | 'unreachable', now: Date): Promise<void> {
     const step = stepAfterStatus(answer);
-    const { tell, repeated, review } = await this.written(operationId, () => this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now)));
+    const shop = { tell: (): void => undefined };
+    const { tell, repeated, review } = await this.written(operationId, () => this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now, shop)));
     tell();
     // Said once per answer, not at every read of the same operation.
     if (step.report && !repeated) this.book.report(operationId, answer);
@@ -61,9 +63,12 @@ export class PaymentSettlement {
     answer: ProviderAnswer | 'unreachable',
     step: OperationStep,
     now: Date,
+    /** The shop's email as the last try left it. */
+    shop: { tell: () => void },
   ): Promise<{ tell: () => void; repeated: boolean; review: boolean }> {
     const nothing = { tell: () => undefined, repeated: true, review: false };
     const operation = await this.book.lock(tx, operationId);
+    if (operation?.state === 'SUCCEEDED' && operation.orderOutcome === 'PAID' && operation.settledAt?.getTime() === now.getTime()) return { ...nothing, tell: shop.tell };
     if (!operation || !(POLLED_OPERATION_STATES as readonly string[]).includes(operation.state)) return nothing;
     const raw = storedAnswer(answer);
     const repeated = answerKindOf(operation.raw) === raw.kind;
@@ -71,6 +76,7 @@ export class PaymentSettlement {
 
     if (step.to === 'SUCCEEDED') {
       const { result, moved, tell } = await this.orders.markPaidIn(tx, operation.orderId, now);
+      shop.tell = tell;
       const orderOutcome: PaymentOrderOutcome = !result.ok ? result.reason : moved ? 'PAID' : 'ALREADY_PAID';
       await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: 'SUCCEEDED', orderOutcome, settledAt: now, nextPollAt: null } });
       await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { status: 'SUCCEEDED' } });
@@ -82,7 +88,7 @@ export class PaymentSettlement {
       await this.book.fail(tx, operation, raw, now);
       return { tell: () => undefined, repeated, review: false };
     }
-    const next = nextPollAt(operation.createdAt, now);
+    const next = nextPollAt(operation.createdAt, now, operation.heldUntil);
     await tx.providerOperation.update({
       where: { id: operationId },
       data: { ...read, state: next === null ? 'REQUIRES_REVIEW' : step.to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next },

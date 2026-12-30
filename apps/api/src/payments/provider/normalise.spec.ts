@@ -21,7 +21,17 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   // Review 2: an IDOPER is an operation, whatever the code beside it: followed, and reported
   ['collection: 500 with an IDOPER', 'collect', { ETAT: 500, IDOPER: 'OP126' }, { kind: 'accepted', idoper: 'OP126', unexpected: { route: 'collect', etat: 500, codeInterpretation: null } }],
   ['collection: 203 with an IDOPER', 'collect', { ETAT: 203, IDOPER: 'OP127' }, { kind: 'accepted', idoper: 'OP127', unexpected: { route: 'collect', etat: 203, codeInterpretation: null } }],
-  ['collection: 600 with an IDOPER', 'collect', { ETAT: 600, IDOPER: 'OP128', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'accepted', idoper: 'OP128', unexpected: { route: 'collect', etat: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  ['collection: 600 with an IDOPER', 'collect', { ETAT: 600, IDOPER: 'OP128', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate', unexpected: { route: 'collect', etat: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  // Review 3: a 600 creates nothing (study §4.1): the IDOPER beside it may be another payer's operation
+  ['collection: 600 with an IDOPER and no interpretation', 'collect', { ETAT: '600', IDOPER: 98767 }, { kind: 'duplicate', unexpected: { route: 'collect', etat: 600, codeInterpretation: null } }],
+  ['collection: a duplicate named by its interpretation only, with an IDOPER', 'collect', { IDOPER: 'OP130', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate', unexpected: { route: 'collect', etat: null, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  ['collection: inserted and called a duplicate at once: followed, and reported', 'collect', { ETAT: 200, IDOPER: 'OP131', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'accepted', idoper: 'OP131', unexpected: { route: 'collect', etat: 200, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  // Review 3: a number JSON already rounded names another operation, or none
+  ...([200, 203, 500] as const).map((etat): (typeof cases)[number] => [`collection: ${etat} with an IDOPER above 2^53`, 'collect', JSON.parse(`{"ETAT":${etat},"IDOPER":9007199254740993}`), { kind: 'unknown', raw: { route: 'collect', etat, codeInterpretation: null } }]),
+  ['collection: the same digits as a string are kept', 'collect', { ETAT: 200, IDOPER: '9007199254740993' }, { kind: 'accepted', idoper: '9007199254740993' }],
+  ['collection: the largest exact number is kept', 'collect', { ETAT: 200, IDOPER: 9007199254740991 }, { kind: 'accepted', idoper: '9007199254740991' }],
+  ['payout: 301 with an IDOPER above 2^53 is not « nothing sent »', 'disburse', JSON.parse('{"ETAT":301,"IDOPER":9007199254740993}'), { kind: 'unknown', raw: { route: 'disburse', etat: 301, codeInterpretation: null } }],
+  ['status: refused, for an IDOPER above 2^53', 'status', JSON.parse('{"ETATO":403,"IDOPER":9007199254740993}'), { kind: 'unknown', raw: { route: 'status', etat: 403, codeInterpretation: null } }],
   ['collection: a code nobody knows with an IDOPER', 'collect', { ETAT: 777, IDOPER: 98766 }, { kind: 'accepted', idoper: '98766', unexpected: { route: 'collect', etat: 777, codeInterpretation: null } }],
   ['collection: no code with an IDOPER', 'collect', { IDOPER: 'OP129' }, { kind: 'accepted', idoper: 'OP129', unexpected: { route: 'collect', etat: null, codeInterpretation: null } }],
   ['collection: zero amount 900 (documented)', 'collect', { ETAT: 900 }, { kind: 'invalid' }],

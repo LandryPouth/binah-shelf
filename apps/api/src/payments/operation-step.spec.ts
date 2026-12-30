@@ -11,6 +11,12 @@ describe('stepAfterCollect (story 08-01): what « Payer »’s call does to its 
     expect(storedAnswer(answer)).toEqual({ kind: 'accepted', etat: 500, codeInterpretation: null });
   });
 
+  it('a duplicate that names an operation creates and follows nothing, and is reported (review 3)', () => {
+    const answer = { kind: 'duplicate', unexpected: { route: 'collect', etat: 600, codeInterpretation: null } } as const;
+    expect(stepAfterCollect(answer)).toEqual({ to: 'CANCELLED', report: true });
+    expect(storedAnswer(answer)).toEqual({ kind: 'duplicate', etat: 600, codeInterpretation: null });
+  });
+
   it('never resends a timeout: UNKNOWN (G9)', () => {
     expect(stepAfterCollect('unreachable')).toEqual({ to: 'UNKNOWN', report: true });
   });

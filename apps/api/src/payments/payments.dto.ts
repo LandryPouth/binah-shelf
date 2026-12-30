@@ -26,7 +26,7 @@ export function msisdnOf(value: unknown): unknown {
 export class PaymentQueryDto {}
 
 export class PayOrderDto {
-  @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE).' })
+  @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'MTN only until story 08-02 (Orange, or a number known to be Orange’s, answers 422 PAYMENT_OPERATOR_UNAVAILABLE).' })
   @IsIn(PAYMENT_OPERATORS)
   operator!: PaymentOperatorName;
 

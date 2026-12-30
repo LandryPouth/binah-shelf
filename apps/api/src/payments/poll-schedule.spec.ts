@@ -22,6 +22,17 @@ describe('nextPollAt (G1): 5 s for 2 min, 30 s to 15 min, 5 min to 24 h, then th
     expect(nextPollAfterFailure(created, at(86_400_000))).toBeNull();
   });
 
+  it('while the books are held, never later than 10 s before the hold ends, then every 5 s until it does (review 3)', () => {
+    const hold = at(600_000);
+    expect(nextPollAt(created, at(300_000), hold)).toEqual(at(330_000));
+    expect(nextPollAt(created, at(570_000), hold)).toEqual(at(590_000));
+    expect(nextPollAt(created, at(590_000), hold)).toEqual(at(595_000));
+    expect(nextPollAt(created, at(599_000), hold)).toEqual(at(604_000));
+    // Over: as usual.
+    expect(nextPollAt(created, at(600_000), hold)).toEqual(at(630_000));
+    expect(nextPollAt(created, at(86_400_000), at(86_500_000))).toBeNull();
+  });
+
   it('gives up at 24 h', () => {
     expect(nextPollAt(created, at(86_400_000))).toBeNull();
     expect(nextPollAt(created, at(90_000_000))).toBeNull();

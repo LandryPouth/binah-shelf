@@ -1,7 +1,7 @@
 "use client";
 
 import type { Order, Payment } from "@binah/openapi-client";
-import { formatCameroonPhone } from "@binah/shared";
+import { formatCameroonPhone, operatorOf } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
@@ -22,7 +22,8 @@ import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder } from "@/l
  * comes with 08-02) and the paying number, prefilled from the order's. The amount shown is the
  * order's total as the API gives it, and is never sent. Once asked, `onAsked` (the payment's page),
  * or that page opens. A payment already under way is followed, never asked again. A lost answer is
- * looked up before anything is said: the phone may be ringing.
+ * looked up before anything is said: the phone may be ringing. A number known to be Orange's is not
+ * proposed, and is refused under the field.
  */
 export function PayOrder({ order, payment = null, label, onAsked }: { order: Pick<Order, "ref" | "totalXaf" | "handover">; payment?: Payment | null; label?: string; onAsked?: (payment: Payment) => void }) {
   const t = useTranslations("orders.payment");
@@ -33,8 +34,11 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
   const trackLoading = useTrackLoading();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [number, setNumber] = useState(() => formatCameroonPhone(payment ? `+237${payment.msisdn}` : (order.handover?.recipientPhone ?? "")));
-  const [invalid, setInvalid] = useState(false);
+  const [number, setNumber] = useState(() => {
+    const known = payment ? `+237${payment.msisdn}` : (order.handover?.recipientPhone ?? "");
+    return operatorOf(known.slice(4)) === "ORANGE" ? "" : formatCameroonPhone(known);
+  });
+  const [problem, setProblem] = useState<"invalid" | "orange" | null>(null);
   const [busy, setBusy] = useState(false);
   const pay = t("pay", { total: format.price(order.totalXaf) });
 
@@ -49,8 +53,9 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
     event.preventDefault();
     if (busy) return;
     const msisdn = payingNumber(number);
-    setInvalid(!msisdn);
-    if (!msisdn) return;
+    const wrong = !msisdn ? "invalid" : operatorOf(msisdn) === "ORANGE" ? "orange" : null;
+    setProblem(wrong);
+    if (!msisdn || wrong) return;
     setBusy(true);
     const answer = await trackLoading(payOrder(order.ref, msisdn));
     const lost = !answer.ok && answer.error === "failed";
@@ -121,16 +126,16 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
               autoComplete="tel"
               maxLength={32}
               value={number}
-              invalid={invalid}
+              invalid={problem !== null}
               describedBy={`${id}-error`}
               onChange={(event) => {
                 setNumber(event.target.value);
-                setInvalid(false);
+                setProblem(null);
               }}
             >
-              {invalid ? (
+              {problem ? (
                 <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-destructive">
-                  {t("numberInvalid")}
+                  {problem === "orange" ? t("numberOrange") : t("numberInvalid")}
                 </p>
               ) : null}
             </TextField>

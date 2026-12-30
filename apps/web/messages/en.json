@@ -839,8 +839,7 @@
     "total": "Total",
     "pickupAt": "Pickup at the shop · {address}",
     "pickupAtShop": "Pickup at the shop · {shop}",
-    "created": "Order placed · payment to come",
-    "createdText": "Your books are reserved until {time}. Payment is coming soon to Binah Shelf.",
+    "created": "Order placed",
     "fee": "Delivery",
     "handover": "Handover",
     "modes": {
@@ -881,7 +880,7 @@
     "delay": "Delay",
     "statuses": {
       "PENDING_PAYMENT": "Awaiting payment",
-      "PAYMENT_EXPIRED": "Not paid in time · books back on the shelf",
+      "PAYMENT_EXPIRED": "Reservation over · books back on the shelf",
       "CANCELLED": "Cancelled",
       "PAID": "Paid · waiting for the shop",
       "ACCEPTED": "Being prepared",
@@ -937,6 +936,7 @@
     },
     "refused": {
       "ORDER_NOT_FOUND": "This order cannot be found.",
+      "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
       "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
@@ -1001,11 +1001,12 @@
       "soon": "coming soon",
       "number": "Paying number",
       "numberInvalid": "Cameroon mobile number expected (6XX XX XX XX).",
+      "numberOrange": "This is an Orange number. Orange Money is coming soon: pay with an MTN number.",
       "failed": "The payment could not be requested. Try again.",
       "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
-      "numberLimited": "Too many payment requests for this number. Try again in an hour, or pay with another number.",
+      "numberLimited": "Too many payment requests for this number. Pay with another number, or order again later.",
       "notice": {
-        "underWay": "A payment is under way for this order: do not pay again. If it does not go through, the order ends by itself when the reservation is over.",
+        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends. If it is not confirmed by then, the order ends by itself.",
         "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
       },
       "backToOrder": "See the order",
@@ -1090,7 +1091,7 @@
     },
     "ends": {
       "CANCELLED": "Order cancelled",
-      "PAYMENT_EXPIRED": "Not paid in time: books back on the shelf"
+      "PAYMENT_EXPIRED": "Reservation over: books back on the shelf"
     }
   },
   "orderContact": {
@@ -2369,9 +2370,9 @@
       "payment": {
         "title": "Mobile Money numbers",
         "tap": "Mobile Money",
-        "hint": "Coming soon, with payment",
+        "hint": "Coming soon",
         "description": "Orange Money and MTN Mobile Money, always confirmed on your phone. Binah Shelf never stores your PIN.",
-        "arrives": "They arrive with payment."
+        "arrives": "For now, give your number when you pay."
       }
     },
     "errors": {
@@ -3060,7 +3061,7 @@
     "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PAYMENT_NOT_FOUND": "No payment for this order.",
-    "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with MTN MoMo.",
+    "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
     "PHONE_NOT_VERIFIED": "First verify this number with the code received on WhatsApp.",
@@ -3536,7 +3537,7 @@
       },
       "pay": {
         "title": "Paying",
-        "hint": "Mobile payment, soon"
+        "hint": "MTN MoMo, on your phone"
       },
       "receive": {
         "title": "Receiving",
@@ -4272,7 +4273,7 @@
       "binah": "Binah Shelf",
       "photos": "Photos",
       "photo": "Photo {n}",
-      "refundLater": "The refund will be sent with the payment.",
+      "refundLater": "This refund is owed to you.",
       "kinds": {
         "OPENED": "Reported: {reason}",
         "DISAGREE": "Does not agree: {reason}",
@@ -4313,7 +4314,7 @@
       },
       "refund": {
         "title": "Refund",
-        "hint": "sent with the payment if the shop agrees"
+        "hint": "if the shop agrees"
       }
     },
     "resolve": {
@@ -4379,7 +4380,7 @@
       "items": "The ticked books",
       "confirm": "Refund",
       "done": "Refund recorded.",
-      "later": "The refund will be sent with the payment."
+      "later": "The reader will see that this refund is owed to them."
     },
     "disagree": {
       "action": "I do not agree",

@@ -559,6 +559,85 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     await app.get(OrderPayments).settled();
   });
 
+  // Review round 3.
+
+  it('a number known to be Orange’s: 422 before anything is written or sent; one we do not know still goes', async () => {
+    const order = await pending('orange-number');
+    const sent = vi.spyOn(provider, 'collect');
+    for (const number of ['690123450', '655123450', '+237 6 59 12 34 50']) expect((await pay(order.cookie, order.ref, number).expect(422)).body.error.code).toBe('PAYMENT_OPERATOR_UNAVAILABLE');
+    expect(sent).not.toHaveBeenCalled();
+    expect(await prisma.paymentIntent.count({ where: { orderId: order.id } })).toBe(0);
+    await pay(order.cookie, order.ref, '620123450').expect(202);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('an IDOPER another payment already follows: not tried again nor followed twice, unknown, reported by its own code', async () => {
+    const first = await pending('idoper-first');
+    await pay(first.cookie, first.ref, PAYS).expect(202);
+    const taken = (await operations(first.id))[0]!.idoper!;
+    const second = await pending('idoper-second');
+    vi.spyOn(provider, 'collect').mockResolvedValue({ kind: 'accepted', idoper: taken });
+    const warned: string[] = [];
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation((line: unknown) => void warned.push(String(line)));
+    expect((await pay(second.cookie, second.ref, PAYS).expect(202)).body.state).toBe('CHECKING');
+    expect(warned.filter((line) => line.includes('trying again'))).toEqual([]);
+    const [operation] = await operations(second.id);
+    expect(operation).toMatchObject({ state: 'UNKNOWN', idoper: null, nextPollAt: null });
+    expect(paymentReports()).toEqual([{ source: 'payment', errorCode: 'PAYMENT_IDOPER_TAKEN', operationId: operation!.id, providerRef: `IDOPER-${taken}` }]);
+    // Its money pays the first order only.
+    await pollIn(6_000);
+    await pollIn(12_000);
+    expect(await statusOf(first.id)).toBe('PAID');
+    expect(await statusOf(second.id)).toBe('PENDING_PAYMENT');
+    await app.get(OrderPayments).settled();
+  });
+
+  it('the last reads come before the reservation ends, whatever the usual pace; an order no longer awaiting payment keeps the pace', async () => {
+    const order = await pending('last-read');
+    await pay(order.cookie, order.ref, PAYS).expect(202);
+    vi.spyOn(provider, 'status').mockResolvedValue({ kind: 'pending' });
+    const id = (await operations(order.id))[0]!.id;
+    const nextIn = async () => {
+      // Three minutes old: read every 30 s, with 25 s of reservation left.
+      await prisma.providerOperation.update({ where: { id }, data: { createdAt: new Date(Date.now() - 3 * MINUTE), nextPollAt: new Date() } });
+      await endHold(order.id, 25_000);
+      const { holdExpiresAt } = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { holdExpiresAt: true } });
+      await pollIn(0);
+      return (await operations(order.id))[0]!.nextPollAt!.getTime() - holdExpiresAt.getTime();
+    };
+    expect(await nextIn()).toBe(-10_000);
+    await prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+    expect(await nextIn()).toBeGreaterThan(0);
+  });
+
+  it('a commit whose answer was lost: the retry finds it paid and the shop’s email still leaves, once', async () => {
+    const order = await pending('commit-lost');
+    const told = vi.spyOn(app.get(OrderPayments) as unknown as { tellShop(id: string, ref: string): void }, 'tellShop');
+    await pay(order.cookie, order.ref, PAYS).expect(202);
+    await pollIn(6_000);
+    const operationId = (await operations(order.id))[0]!.id;
+    const real = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
+    let lost = 0;
+    const transactions = vi.spyOn(prisma, '$transaction').mockImplementation((async (...args: unknown[]) => {
+      const done = await real(...args);
+      const row = await prisma.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true } });
+      if (row.state === 'SUCCEEDED' && lost === 0) {
+        lost++;
+        throw new Error('the connection dropped after the commit');
+      }
+      return done;
+    }) as never);
+    await pollIn(12_000);
+    transactions.mockRestore();
+    expect(lost).toBe(1);
+    expect(await statusOf(order.id)).toBe('PAID');
+    expect(told.mock.calls.filter(([id]) => id === order.id)).toEqual([[order.id, order.ref]]);
+    expect((await journal(order.id)).map((l) => l.action)).toEqual(['PAYMENT_SUCCEEDED']);
+    await pollIn(HOUR);
+    expect(told.mock.calls.filter(([id]) => id === order.id)).toHaveLength(1);
+    await app.get(OrderPayments).settled();
+  });
+
   it('the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)', async () => {
     const token = 'fake-partner-tok-7q';
     const quoting = `failed https://mmgate.example/v2/collections X-Partner-Token: ${token}`;
