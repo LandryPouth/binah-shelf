@@ -10,11 +10,11 @@
     "dev": "turbo dev",
     "build": "turbo build",
     "typecheck": "turbo typecheck",
-    "lint": "turbo lint && node scripts/check-project-name.mjs && node scripts/check-tokens.mjs && node scripts/check-messages.mjs && node scripts/check-native-elements.mjs && node scripts/api-check.mjs",
+    "lint": "turbo lint && node scripts/check-project-name.mjs && node scripts/check-tokens.mjs && node scripts/check-messages.mjs && node scripts/check-native-elements.mjs && node scripts/api-check.mjs && node scripts/check-pinned-actions.mjs",
     "test": "turbo test --concurrency=1 && node --test \"scripts/*.test.mjs\"",
     "test:e2e:web": "pnpm --filter @binah/e2e-tests test:e2e",
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
-    "api:check": "node scripts/api-check.mjs",
+    "api:check": "node scripts/api-check.mjs && node scripts/check-pinned-actions.mjs",
     "lint:tokens": "node scripts/check-tokens.mjs && node scripts/check-messages.mjs",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
@@ -41,9 +41,16 @@
   "devDependencies": {
     "@babel/parser": "7.29.15",
     "dependency-cruiser": "^17.4.3",
-    "turbo": "^2.11.13"
+    "turbo": "^2.11.13",
+    "yaml": "2.9.1"
   },
   "pnpm": {
+    "overrides": {
+      "cross-spawn@<7.1.1": "^7.1.1",
+      "effect@<3.22.1": "^3.22.1",
+      "minimatch@>=11.0.0 <11.0.25": "^11.0.25",
+      "mysql2@<3.25.0": "^3.25.0"
+    },
     "onlyBuiltDependencies": [
       "@nestjs/core",
       "@parcel/watcher",

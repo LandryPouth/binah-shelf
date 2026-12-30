@@ -13,3 +13,14 @@ export function testDatabaseUrl(): string {
   if (!name.endsWith('_test')) url.pathname = `/${name}_test`;
   return url.toString();
 }
+
+/**
+ * The database of one parallel group of the suite: group 1 keeps the URL of `testDatabaseUrl()`,
+ * group n gets `<name>_g<n>_test`, so two runs given different databases never meet.
+ */
+export function groupDatabaseUrl(given: string, group: number): string {
+  if (group === 1) return given;
+  const url = new URL(given);
+  url.pathname = url.pathname.replace(/_test$/, `_g${group}_test`);
+  return url.toString();
+}

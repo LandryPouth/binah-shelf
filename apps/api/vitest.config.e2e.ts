@@ -9,6 +9,7 @@ export default defineConfig({
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
     globalSetup: ['./test/global-setup.ts'],
+    setupFiles: ['./test/worker-database.ts'],
     env: {
       // Test-only signing secret (never a real one); the API refuses to start without JWT_SECRET.
       JWT_SECRET: 'test-only-secret-of-at-least-thirty-two-bytes!!',
@@ -97,7 +98,11 @@ export default defineConfig({
       OPEN_LIBRARY_CONTACT: '',
       CLOUDINARY_FOLDER: 'binah-test',
     },
-    fileParallelism: false,
+    // Two groups of files at the same time, each on its own database and one file at a time inside
+    // a group (test/worker-database.ts). Two: each verify leaves cores for a second one.
+    // The `test` script runs search.e2e-spec.ts after them, alone: its p95 (CI) needs a quiet
+    // machine, and went over its 100 ms beside a second group.
+    maxWorkers: 2,
     // Real database and scrypt hashing: 5 s is too short when two stories run their
     // suites at once (02-02 beside 06-01 on 29/11, load ~24). Assertions are unchanged.
     testTimeout: 20_000,

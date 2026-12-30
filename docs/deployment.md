@@ -37,8 +37,8 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   `FRONTEND_URL` et `PRODUCTION_DB_HOST`, refuse un `DATABASE_URL` sur l'hôte de production
   (direct ou `-pooler`) et refuse `BINAH_DEV_ROUTES`. Il passe avant les migrations de la préview.
 - **Site** : `apps/web/lib/env.ts`. Sur Vercel, le build s'arrête si `API_URL` ou
-  `EDGE_PROXY_SECRET` manque (toute préview comprise), et `NEXT_PUBLIC_SITE_URL` en
-  production. Les `NEXT_PUBLIC_*` sont écrites dans le code du navigateur au build : les changer
+  `EDGE_PROXY_SECRET` manque (toute préview comprise), et en production `NEXT_PUBLIC_SITE_URL`,
+  `CSP_ENFORCE` ou `SECURITY_CONTACT`. Les `NEXT_PUBLIC_*` sont écrites dans le code du navigateur au build : les changer
   demande un nouveau build.
 - Un test échoue quand le code lit une variable absente des listes, quand un `.env.example`
   ou ce tableau les contredit.
@@ -161,6 +161,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `SUPPORT_WHATSAPP` | Web | — | — | vous | « Contact bientôt disponible » | Support WhatsApp number on /help, international format. |
 | `SUPPORT_PHONE` | Web | — | — | vous | — | Support phone number on /help. |
 | `SUPPORT_HOURS` | Web | — | — | vous | — | Support hours on /help, as 8-20. |
+| `CSP_ENFORCE` | Web | oui (Vercel prod.) | — | vous | non défini : report-only | true enforces the pages' Content-Security-Policy, false sends it report-only (a rollback); a production build refuses anything else. Production: true once the preview shows no violation. |
+| `SECURITY_CONTACT` | Web | oui (Vercel prod.) | — | vous | formulaire de signalement du dépôt | Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>), never a placeholder address. |
 
 Production : chaque variable « oui » de l'API va dans le service `binah-api` de Render, chaque
 variable du site dans Vercel, environnement **Production** seulement. Les secrets se génèrent au
@@ -195,16 +197,60 @@ Dans cet ordre, une seule fois (le propriétaire) :
    Production seulement ; `PRODUCTION_API_URL` = URL de `binah-api` en **Preview** seulement : le
    build d'une préview dont `API_URL` y mène s'arrête. Une préview ne pointe jamais vers l'API de production.
    Pour Sentry (DSN, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, source maps) : voir « Surveillance ».
-4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle (le domaine de
-   production ; l'URL Vercel de la branche `develop` pour la préview).
+   Deux variables de plus, en **Production** seulement (sans elles, le build de production
+   s'arrête) ; ne les poser ni l'une ni l'autre en Preview :
+   - `SECURITY_CONTACT` : là où une personne signale une faille de sécurité. Le site la publie à
+     `https://<site>/.well-known/security.txt`, tout le monde peut la lire. Écrire
+     `mailto:security@<votre domaine>`, une boîte que quelqu'un lit. Une adresse d'exemple est
+     refusée.
+   - `CSP_ENFORCE` : avec `true`, le navigateur bloque tout ce que les pages n'ont pas prévu ; avec
+     `false`, il le signale seulement. La valeur se choisit à l'étape 6.
+
+   Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
+   jusqu'à l'étape 6.
+4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
+   domaine de production ; l'URL Vercel de la branche `develop` pour la préview).
 5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
    `WHATSAPP_VERIFY_TOKEN`.
-6. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
+6. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
+   remplir d'abord avec le seed (voir « Préview »), puis se connecter avec les comptes de
+   démonstration.
+   1. Vercel → le projet → *Settings* → *General* → *Vercel Toolbar* → *Pre-Production
+      Deployments* : **Off**, *Save*, puis redéployer la préview. La barre d'outils de Vercel est
+      refusée par la CSP : allumée, elle remplit la console de fausses alertes.
+   2. Ouvrir le site de préview dans Chrome, touche F12, onglet *Console*.
+   3. En français puis en anglais, ouvrir l'accueil, une recherche, la fiche d'un livre, le panier,
+      la commande, la connexion, l'espace vendeur et l'admin. Regarder la console sur chaque page.
+   4. Aucune ligne avec « Content Security Policy » : Vercel → *Settings* → *Environment
+      Variables* → `CSP_ENFORCE` = `true`, **Production** seulement. S'il y en a une : mettre
+      `false`, et envoyer la ligne à la personne qui maintient le code.
+
+   Avant l'étape 7 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
+   retiennent l'en-tête HSTS du site pendant un an (`includeSubDomains`).
+7. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
    toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
-7. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
+8. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
    le site s'ouvre en HTTPS.
+   Puis les protections, dans un terminal (remplacer `<site>` et `<API>`) :
+
+   ```
+   curl -sI https://<site>/fr | grep -i '^content-security-policy:.*nonce-' || echo 'CSP NON APPLIQUÉE'
+   curl -sI https://<site>/fr | grep -iE '^(strict-transport|x-frame|permissions-policy|x-powered)'
+   curl -sI https://<API>/v1/health | grep -iE 'strict-transport|nosniff|x-powered'
+   curl -s https://<site>/.well-known/security.txt
+   ```
+
+   Ce qu'il faut lire :
+   - 1re commande : une ligne `content-security-policy:` avec `'nonce-…'`. La lancer deux fois : le
+     code après `nonce-` doit changer. « CSP NON APPLIQUÉE » alors que `CSP_ENFORCE=true` :
+     redéployer le site.
+   - 2e : `strict-transport-security`, `x-frame-options: DENY` et `permissions-policy`. Jamais
+     `x-powered-by`.
+   - 3e : `strict-transport-security` et `x-content-type-options: nosniff`. Jamais `x-powered-by`.
+   - 4e : une ligne `Contact:` avec votre adresse.
+
    Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
    machine avec le `DATABASE_URL` de production (jamais un seed).
 
@@ -274,6 +320,11 @@ Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/op
 
 - **Code** : Render → `binah-api` → *Rollback* vers le déploiement précédent ; Vercel →
   *Instant Rollback*. Aucun build n'est refait.
+- **CSP** (une page ne marche plus et la console dit « Content Security Policy ») : Vercel →
+  *Settings* → *Environment Variables* → `CSP_ENFORCE` = `false` (**Production**), puis
+  *Deployments* → le déploiement en ligne → `⋯` → *Redeploy*. La nouvelle valeur ne prend effet
+  qu'avec ce nouveau déploiement (*Instant Rollback* garde l'ancienne). La CSP signale alors sans
+  bloquer.
 - **Migration** : on n'annule pas en supprimant des tables. Soit une nouvelle migration corrige
   (en avant, par une PR), soit, si la précédente version du code ne tourne pas sur le nouveau
   schéma, on applique son `.down.sql` à la main (`psql "$DATABASE_URL" -f …down.sql`) puis on

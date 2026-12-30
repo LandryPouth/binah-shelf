@@ -1295,21 +1295,18 @@ async function seedReaders(
       title: 'The Lean Startup',
       author: 'Eric Ries',
       details: 'En anglais de préférence, même usé.',
-      budgetXaf: 8000,
     },
     {
       key: 'reader-2',
       title: 'Le management de l’entreprise africaine',
       author: null,
       details: 'Pour un cours de gestion à l’université.',
-      budgetXaf: 6000,
     },
     {
       key: 'reader-3',
       title: 'Comptabilité générale OHADA',
       author: null,
       details: null,
-      budgetXaf: 10000,
     },
   ];
   for (const [i, request] of requests.entries()) {
@@ -1328,7 +1325,6 @@ async function seedReaders(
         title: request.title,
         author: request.author,
         details: request.details,
-        budgetXaf: request.budgetXaf,
         city: 'YAOUNDE',
         createdAt,
         expiresAt: new Date(createdAt.getTime() + 60 * DAY),
