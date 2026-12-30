@@ -3,6 +3,7 @@
  * is the operator's `SECURITY_CONTACT` (required for the production build); elsewhere the
  * repository's private vulnerability report form stands in.
  */
+import { securityContactProblem } from "@/lib/security-contact";
 import { siteUrl, type SeoEnv } from "@/lib/seo";
 
 type Env = SeoEnv & { SECURITY_CONTACT?: string };
@@ -11,16 +12,6 @@ type Env = SeoEnv & { SECURITY_CONTACT?: string };
 export const FALLBACK_SECURITY_CONTACT = "https://github.com/LandryPouth/binah-shelf/security/advisories/new";
 /** RFC 9116 asks for an expiry under a year: each answer is good for 180 days from now. */
 export const SECURITY_TXT_LIFETIME_DAYS = 180;
-
-/** Why a contact is refused (RFC 9116: a `mailto:`, `tel:` or `https:` URI), or null. */
-export function securityContactProblem(value: string): string | null {
-  if (/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) || /^tel:\+\d{6,15}$/.test(value)) return null;
-  try {
-    return new URL(value).protocol === "https:" ? null : "must be a mailto:, tel: or https: URI";
-  } catch {
-    return "must be a mailto:, tel: or https: URI";
-  }
-}
 
 /** The file's text for `env` at `now`: Contact, Expires, Preferred-Languages, Canonical. */
 export function securityTxt(env: Env = process.env, now: Date = new Date()): string {

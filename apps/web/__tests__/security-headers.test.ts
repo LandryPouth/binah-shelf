@@ -17,7 +17,8 @@ import {
   sentryIngestOrigin,
   staticSecurityHeaders,
 } from "@/lib/security-headers";
-import { FALLBACK_SECURITY_CONTACT, securityContactProblem, securityTxt } from "@/lib/security-txt";
+import { securityContactProblem } from "@/lib/security-contact";
+import { FALLBACK_SECURITY_CONTACT, securityTxt } from "@/lib/security-txt";
 
 /** The policy as directive → sources. */
 function directives(policy: string): Map<string, string[]> {
@@ -164,6 +165,25 @@ describe("the fixed headers of every answer (story 13-02)", () => {
     for (const rule of seller) expect(rule.headers).toEqual([{ key: "Permissions-Policy", value: SELLER_PERMISSIONS_POLICY }]);
     expect(SELLER_PERMISSIONS_POLICY).toMatch(/^camera=\(self\), /);
     expect(SELLER_PERMISSIONS_POLICY).toMatch(/microphone=\(\)/);
+  });
+
+  it("next.config loads with no `@/` import on its way (Next does not resolve the alias there: the build stops)", () => {
+    const WEB = path.resolve(__dirname, "..");
+    const seen = new Set<string>();
+    const aliased: string[] = [];
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const [statement, from = ""] of readFileSync(file, "utf8").matchAll(/^(?:import|export)\b[^;]*?from\s+"([^"]+)"/gm)) {
+        // Erased when the config is compiled.
+        if (/^(import|export) type\b/.test(statement)) continue;
+        if (from.startsWith("@/")) aliased.push(`${path.relative(WEB, file)} → ${from}`);
+        if (from.startsWith(".")) visit(path.resolve(path.dirname(file), from.endsWith(".ts") ? from : `${from}.ts`));
+      }
+    };
+    visit(path.join(WEB, "next.config.ts"));
+    expect(aliased).toEqual([]);
+    expect(seen.size).toBeGreaterThan(4);
   });
 
   it("next.config sends them, hides X-Powered-By and serves security.txt at its well-known address", async () => {

@@ -57,6 +57,9 @@ jobs:
       - run: pnpm --filter @binah/e2e-tests exec playwright install --with-deps chromium
       # Migrates and seeds binah_e2e, then Playwright starts the API and the web itself.
       - run: pnpm --filter @binah/e2e-tests test:e2e
+      # Story 13-02: the production build under its enforced Content-Security-Policy.
+      - run: pnpm --filter @binah/e2e-tests test:e2e:csp
+        if: ${{ !cancelled() }}
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

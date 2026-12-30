@@ -13,6 +13,12 @@ import { ports, urls } from "./fixtures/test-data";
 const databaseUrl = assertE2eDatabase();
 const webOrigins = `${urls.web},http://localhost:${ports.web}`;
 const ci = Boolean(process.env.CI);
+/**
+ * `E2E_WEB=production` (story 13-02, `test:e2e:csp`): the site as Vercel serves it (`next build`,
+ * `next start`) with its Content-Security-Policy enforced, for `csp.spec.ts` only. The journeys
+ * keep the dev server, which sends no policy.
+ */
+const productionWeb = process.env.E2E_WEB === "production";
 
 /** Phone 390×844 and desktop 1440×900, Chromium only. */
 const phone = { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
@@ -37,7 +43,13 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [
+  testIgnore: productionWeb ? [] : /csp\.spec\.ts/,
+  projects: productionWeb ? [
+    { name: "csp-fr-390", use: { ...phone, locale: "fr-FR" }, metadata: { locale: "fr" }, testMatch: /csp\.spec\.ts/ },
+    { name: "csp-fr-1440", use: { ...desktop, locale: "fr-FR" }, metadata: { locale: "fr" }, testMatch: /csp\.spec\.ts/ },
+    { name: "csp-en-390", use: { ...phone, locale: "en-GB" }, metadata: { locale: "en" }, testMatch: /csp\.spec\.ts/ },
+    { name: "csp-en-1440", use: { ...desktop, locale: "en-GB" }, metadata: { locale: "en" }, testMatch: /csp\.spec\.ts/ },
+  ] : [
     { name: "fr-390", use: { ...phone, locale: "fr-FR" }, metadata: { locale: "fr" } },
     { name: "fr-1440", use: { ...desktop, locale: "fr-FR" }, metadata: { locale: "fr" } },
     // English: journey 1 only (the reader's order), at phone width.
@@ -71,17 +83,20 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm exec next dev --webpack -p ${ports.web} --hostname 127.0.0.1`,
+      command: productionWeb
+        ? `pnpm exec next build && pnpm exec next start -p ${ports.web} --hostname 127.0.0.1`
+        : `pnpm exec next dev --webpack -p ${ports.web} --hostname 127.0.0.1`,
       cwd: `${API_DIR}/../web`,
       url: urls.web,
       reuseExistingServer: false,
-      timeout: 240_000,
+      timeout: productionWeb ? 600_000 : 240_000,
       env: {
         NODE_OPTIONS: "--dns-result-order=ipv4first",
         API_URL: urls.api,
         SENTRY_DSN: "",
         NEXT_PUBLIC_SENTRY_DSN: "",
         NEXT_TELEMETRY_DISABLED: "1",
+        ...(productionWeb ? { NODE_ENV: "production", CSP_ENFORCE: "true", NEXT_PUBLIC_SITE_URL: urls.web } : {}),
       },
     },
   ],

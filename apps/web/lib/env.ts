@@ -6,7 +6,7 @@
  *
  * `NEXT_PUBLIC_*` values are written into the browser bundle at build: a change needs a rebuild.
  */
-import { securityContactProblem } from "./security-txt";
+import { securityContactProblem } from "./security-contact.ts";
 
 /** Who sets a variable: the operator (`.env.local`, Vercel's settings), the platform itself, or a tool. */
 export type SetBy = "operator" | "platform" | "tooling";
