@@ -89,6 +89,22 @@ describe("useEditionCover while the cover is fetched (story 15-08)", () => {
     expect(states).toHaveLength(asked);
   });
 
+  it.each([
+    ["found meanwhile", { status: "FOUND", url: null, previewUrl: PREVIEW }, { status: "FOUND", url: null, previewUrl: PREVIEW }],
+    ["still being fetched", { status: "PENDING", url: null, previewUrl: null }, { status: "LATER" }],
+    ["not answering", "error", { status: "LATER" }],
+  ])("a timer firing late (locked phone), the cover %s: the server is asked once more first", async (_name, reply, expected) => {
+    stateAnswers = [reply];
+    const { result } = renderHook(() => useEditionCover(ISBN, true));
+    await wait(0);
+    vi.setSystemTime(Date.now() + COVER_POLL_MS.for * 2);
+    await wait(COVER_POLL_MS.open);
+    expect(states).toHaveLength(1);
+    expect(result.current).toEqual(expected);
+    await wait(COVER_POLL_MS.closed);
+    expect(states).toHaveLength(1);
+  });
+
   it("a poll that fails (a proxy error) keeps PENDING and asks again at the next turn", async () => {
     stateAnswers = ["error", { status: "FOUND", url: null, previewUrl: PREVIEW }];
     const { result } = renderHook(() => useEditionCover(ISBN, true));

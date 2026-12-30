@@ -14,11 +14,12 @@ export const COVER_POLL_MS = { open: 4_000, closed: 15_000, for: 3 * 60_000 } as
 /**
  * The edition's cover for the ISBN typed (story 15-01): asked once the ISBN is a valid one (as its
  * 13 digits: `isbn13`), at most once per ISBN; null while there is none to ask. UNKNOWN (the
- * source failed, or busy) comes with `retry`, which asks again (review P3) and shows the wait when
- * the fetch was queued. PENDING (story 15-08:
+ * source failed, or busy) comes with `retry`, which asks again (review P3): it shows the wait only
+ * if the state then says PENDING; when that second call fails it stays UNKNOWN, even though the
+ * fetch may be queued. PENDING (story 15-08:
  * fetched in the background) is asked again every 4 s while the photos step is open (`open`),
- * every 15 s otherwise, never queuing anything; still PENDING after 3 minutes, LATER and no more
- * asking.
+ * every 15 s otherwise, never queuing anything; after 3 minutes it is asked one last time (a timer
+ * fired late, the phone locked, asks too), and still PENDING: LATER and no more asking.
  */
 export function useEditionCover(isbn13: string | null, open = false): (CoverLookup & { retry?: () => void }) | null {
   // The last answer, by its ISBN: a newer ISBN reads LOADING until its own answer comes.
@@ -46,14 +47,14 @@ export function useEditionCover(isbn13: string | null, open = false): (CoverLook
     const left = since + COVER_POLL_MS.for - Date.now();
     const timer = setTimeout(
       () => {
-        if (left <= 0) {
-          setAnswer({ isbn: isbn13, lookup: { status: "LATER" }, since });
-          return;
-        }
+        // The 3 minutes over when the timer fires: this turn is the last.
+        const last = Date.now() >= since + COVER_POLL_MS.for;
         void coverState(isbn13).then((lookup) => {
+          if (!current) return;
           // Still PENDING, or not asked this turn (a network blip): a new object all the same, so
           // this effect runs again for the next turn.
-          if (current) setAnswer({ isbn: isbn13, lookup: lookup ?? { status: "PENDING", url: null, previewUrl: null }, since });
+          const next: CoverLookup = lookup ?? { status: "PENDING", url: null, previewUrl: null };
+          setAnswer({ isbn: isbn13, lookup: last && next.status === "PENDING" ? { status: "LATER" } : next, since });
         });
       },
       Math.max(0, Math.min(left, open ? COVER_POLL_MS.open : COVER_POLL_MS.closed)),

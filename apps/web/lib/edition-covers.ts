@@ -35,7 +35,8 @@ export async function lookUpCover(isbn: string, send: typeof fetch = fetch): Pro
 /**
  * « Réessayer »: the lookup again, which queues the fetch. After a failed fetch it still answers
  * UNKNOWN that once (the server says the failure, story 15-08 Decisions): the state then tells
- * whether the fetch is on its way (PENDING) or nothing was queued (UNKNOWN).
+ * whether the fetch is on its way (PENDING) or nothing was queued (UNKNOWN). When the state cannot
+ * be asked, the answer stays UNKNOWN whatever was queued.
  */
 export async function retryCover(isbn: string, send: typeof fetch = fetch): Promise<EditionCover> {
   const answer = await lookUpCover(isbn, send);
