@@ -250,3 +250,11 @@ Revert, then `<timestamp>_orange_dial_code.down.sql` (two nullable columns). Pay
 - [x] P3-16 untested: `ASKING` past 5 minutes, the copy fallback, the `pageshow` re-read, an order ended before `collect` answers, retyping a number clears the field's error (`setProblem(false)`, pay-order.tsx:152), the sheet in `/en`.
 - [x] P3-17 tasks.md:47 `## Test Exemption` — name the eight tests of the proof scan, each with its reason (reviewer: six kept or renamed, `payment.test` :88 and :104 void in part).
 - [x] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief. Two defects found and fixed (015491d9): the sheet at 200 % zoom, the paying number cut over two lines.
+
+### Round 2 — PASS (Opus, only the round 1 fixes, `d34ededd..9254e07a`)
+
+- [ ] P3 `apps/web/components/payments/pay-order.tsx` (consent alert's `ref`) — it scrolls to the alert at every render: typing the number again pushes the field out of view — fix: scroll once per try; the alert goes when the number changes; a test on `scrollIntoView`.
+- [ ] P3 `apps/web/components/cart/order-view.tsx:76` (`notice.underWayOrange`, fr and en) — a reader who already typed her secret code reads that a code may be waiting — fix: add « Vous avez déjà entré votre code secret ? Ne payez pas de nouveau. » and its English.
+- [ ] P3 `apps/web/components/payments/payment-view.tsx` `read()` — signed out or a 404 leaves a read every 30 s without end — fix: stop, and refresh as `readAgain` does; a test.
+- [ ] P3 `spec.md` Requirements, « The answer says what the screen shows » — two sentences older than the decisions (`MODE_ORANGE` alone counts only as `CLIENT_INITIE`; unreadable seconds give no code) — fix: update them.
+- [ ] P3 tasks.md / plan.md — the proof scan finds no traceability row for criterion 11, and three removed or renamed 08-01 titles (`help-page.test.tsx:205`, `payment.test.tsx:59`, `:152`) it does not see named — fix: a row for criterion 11 saying it was a browser check, and the exact old titles under `## Test Exemption`.
