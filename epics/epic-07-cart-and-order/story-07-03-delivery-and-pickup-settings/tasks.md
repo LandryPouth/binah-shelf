@@ -22,7 +22,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Ne pas déployer develop en production entre la fusion de 07-03 et celle de 07-04 : la commande (`POST /v1/orders`) ne lit pas encore la pause des commandes, 07-04 critère 7 l'ajoute.
+- [x] (before: deploy) Ne pas déployer develop en production entre la fusion de 07-03 et celle de 07-04 : la commande (`POST /v1/orders`) ne lit pas encore la pause des commandes, 07-04 critère 7 l'ajoute. — obsolete (30/12/2026) : 07-04 est faite : `POST /v1/orders` refuse une boutique en pause (`SHOP_PAUSED`, `orders.service.ts`).
 
 ## Result
 

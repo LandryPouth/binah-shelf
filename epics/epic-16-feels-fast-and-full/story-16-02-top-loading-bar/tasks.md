@@ -22,7 +22,7 @@
 
 ## Human to-do
 
-- [ ] (before: merging 15-06 or 16-02, whichever lands second) The studio that replaces `components/seller/listing-form.tsx` must send « Publier » / « Enregistrer » through `useTrackLoading` and navigate with the app router (lint refuses the raw one). The run does this at merge if it holds the second branch.
+- [x] (before: merging 15-06 or 16-02, whichever lands second) The studio that replaces `components/seller/listing-form.tsx` must send « Publier » / « Enregistrer » through `useTrackLoading` and navigate with the app router (lint refuses the raw one). The run does this at merge if it holds the second branch. — obsolete (30/12/2026) : les deux sont fusionnées ; `studio/listing-studio.tsx` utilise `useTrackLoading`, `listing-form.tsx` n'existe plus.
 
 ## Result
 
