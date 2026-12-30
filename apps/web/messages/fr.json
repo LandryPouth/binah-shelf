@@ -4550,7 +4550,9 @@
           "title": "De quoi parle cette page",
           "text": {
             "a": "Au Cameroun, la loi n° 2024/017 du 23 décembre 2024 encadre les données personnelles.",
-            "b": "L’éditeur du site, nommé dans les mentions légales, est responsable de ces données."
+            "b": "L’éditeur du site, nommé dans les mentions légales, est responsable de ces données.",
+            "c": "La loi demande votre accord avant de traiter vos données, sauf dans quelques cas qu’elle liste. Vous le donnez en cochant la case à la création de votre compte. Vous pouvez refuser et lire le site sans compte.",
+            "d": "Avant 18 ans, il faut aussi l’accord d’un parent ou d’un représentant légal."
           }
         },
         "account": {
@@ -4558,7 +4560,7 @@
           "items": {
             "a": "Données : nom, email, mot de passe (jamais gardé en clair), langue, date d’acceptation des conditions. Avec Google ou Facebook : nom, email et identifiant du compte.",
             "b": "Pourquoi : créer votre compte et vous connecter.",
-            "c": "Base : le contrat passé avec Binah Shelf.",
+            "c": "Base : votre accord.",
             "d": "Durée : jusqu’à la suppression du compte. Une session se ferme après 30 jours sans usage, au plus tard après 180 jours, puis elle est effacée 30 jours après sa fin."
           }
         },
@@ -4567,7 +4569,7 @@
           "items": {
             "a": "Données : numéro et code de vérification, gardé sous une forme illisible.",
             "b": "Pourquoi : vérifier que le numéro est à vous et vous joindre pour une commande.",
-            "c": "Base : le contrat.",
+            "c": "Base : votre accord.",
             "d": "Durée : un code non utilisé est effacé après 24 heures, une vérification après 30 jours. Des messages reçus sur WhatsApp, nous gardons la date et l’état pendant 3 jours, jamais le texte."
           }
         },
@@ -4576,7 +4578,7 @@
           "items": {
             "a": "Données : panier, livres gardés, nom et numéro de la personne qui reçoit, adresse, historique des commandes.",
             "b": "Pourquoi : préparer et remettre vos commandes.",
-            "c": "Base : le contrat.",
+            "c": "Base : votre accord.",
             "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée."
           }
         },
@@ -4585,7 +4587,7 @@
           "items": {
             "a": "Données : motif, messages, photos, signalements de livres.",
             "b": "Pourquoi : régler un désaccord et retirer ce qui n’a pas sa place.",
-            "c": "Base : le contrat et notre intérêt à protéger la place de marché.",
+            "c": "Base : votre accord.",
             "d": "Durée : les photos d’un litige sont détruites un an après sa fin. Les messages restent, sans lien avec votre nom après la suppression du compte."
           }
         },
@@ -4594,7 +4596,7 @@
           "items": {
             "a": "Données : livre demandé, ville, précisions, photo et idées envoyées.",
             "b": "Pourquoi : vous aider à trouver un livre et améliorer le site.",
-            "c": "Base : votre demande.",
+            "c": "Base : votre accord.",
             "d": "Durée : une demande s’affiche 60 jours et elle est effacée avec le compte. Une idée reste, sans lien avec votre nom après la suppression du compte.",
             "e": "Ce que vous écrivez dans une demande est vu par d’autres : n’y mettez pas de coordonnées."
           }
@@ -4604,7 +4606,7 @@
           "items": {
             "a": "Données : livres consultés quand vous êtes connecté et goûts que vous indiquez.",
             "b": "Pourquoi : vous proposer des livres.",
-            "c": "Base : notre intérêt à vous montrer des livres utiles, et votre choix pour les goûts.",
+            "c": "Base : votre accord.",
             "d": "Durée : les consultations sont effacées après 90 jours. Les goûts sont effacés avec le compte."
           }
         },
@@ -4613,7 +4615,7 @@
           "items": {
             "a": "Données : email, numéro WhatsApp, vos choix et la trace des envois.",
             "b": "Pourquoi : vous prévenir pour une commande ou un livre attendu.",
-            "c": "Base : le contrat pour les commandes, votre accord pour WhatsApp.",
+            "c": "Base : votre accord, demandé à part pour WhatsApp.",
             "d": "Durée : jusqu’à la suppression du compte. Si vous répondez « STOP », votre numéro est gardé pour ne plus vous écrire."
           }
         },
@@ -4622,7 +4624,7 @@
           "items": {
             "a": "Données : adresse IP, journaux des requêtes, rapports d’erreur, journal des gestes de l’équipe.",
             "b": "Pourquoi : limiter les abus, réparer les pannes et garder la trace des décisions.",
-            "c": "Base : notre intérêt à protéger le service.",
+            "c": "Ces données servent à protéger le service. Leur base légale est en cours de vérification avec un juriste.",
             "d": "L’adresse IP sert à limiter les abus. Nos hébergeurs peuvent la garder dans leurs journaux techniques, selon leurs propres durées.",
             "e": "Les emails, numéros, cookies, jetons et adresses IP sont retirés d’un rapport d’erreur avant son envoi."
           }
@@ -4670,11 +4672,14 @@
         "rights": {
           "title": "Vos droits",
           "text": {
-            "a": "Vous pouvez demander à voir vos données, les faire corriger ou effacer, ou vous opposer à un usage.",
-            "b": "Dans « Mon compte », vous changez votre nom et vos choix de messages, et vous pouvez supprimer votre compte.",
-            "c": "La suppression efface votre nom, votre email, vos moyens de connexion, vos sessions, vos adresses, votre panier, vos livres gardés, vos demandes et vos notifications.",
-            "d": "Elle conserve les commandes passées, les messages de litige et une boutique déjà ouverte.",
-            "e": "Pour toute autre demande, écrivez-nous au contact ci-dessous."
+            "a": "Vous pouvez demander à voir vos données et à en recevoir une copie, les faire corriger ou effacer, ou en limiter l’usage.",
+            "b": "Vous pouvez aussi vous opposer à un usage, faire transférer vos données, refuser qu’elles soient données à un tiers et retirer votre accord.",
+            "c": "Vous pouvez dire ce que vos données devront devenir après votre décès.",
+            "d": "Vous pouvez saisir l’Autorité de protection des données à caractère personnel prévue par la loi.",
+            "e": "Dans « Mon compte », vous changez votre nom et vos choix de messages, et vous pouvez supprimer votre compte.",
+            "f": "La suppression efface votre nom, votre email, vos moyens de connexion, vos sessions, vos adresses, votre panier, vos livres gardés, vos demandes et vos notifications.",
+            "g": "Elle conserve les commandes passées, les messages de litige et une boutique déjà ouverte.",
+            "h": "Pour toute autre demande, écrivez-nous au contact ci-dessous."
           }
         }
       }

@@ -62,7 +62,7 @@ describe('the processing register (story 13-03)', () => {
     const known = models().map((m) => m.name);
     expect(rows().length).toBeGreaterThanOrEqual(12);
     for (const cells of rows()) {
-      expect(cells).toHaveLength(8);
+      expect(cells).toHaveLength(9);
       expect(cells.filter((cell) => !cell)).toEqual([]);
       const named = [...cells[1]!.matchAll(/`(\w+)`/g)].map(([, name]) => name!);
       expect(named.filter((name) => !known.includes(name))).toEqual([]);

@@ -4550,7 +4550,9 @@
           "title": "What this page is about",
           "text": {
             "a": "In Cameroon, law no. 2024/017 of 23 December 2024 governs personal data.",
-            "b": "The publisher of the site, named in the legal notice, is responsible for this data."
+            "b": "The publisher of the site, named in the legal notice, is responsible for this data.",
+            "c": "The law asks for your consent before your data is processed, except in a few cases it lists. You give it by ticking the box when you create your account. You may refuse and read the site without an account.",
+            "d": "Under 18, the consent of a parent or legal representative is also needed."
           }
         },
         "account": {
@@ -4558,7 +4560,7 @@
           "items": {
             "a": "Data: name, email, password (never kept readable), language, date you accepted the terms. With Google or Facebook: name, email and account identifier.",
             "b": "Why: to create your account and sign you in.",
-            "c": "Basis: the contract with Binah Shelf.",
+            "c": "Basis: your consent.",
             "d": "Kept: until the account is deleted. A session closes after 30 days unused, at the latest after 180 days, and is erased 30 days after it ends."
           }
         },
@@ -4567,7 +4569,7 @@
           "items": {
             "a": "Data: the number and a verification code, kept in an unreadable form.",
             "b": "Why: to check the number is yours and reach you about an order.",
-            "c": "Basis: the contract.",
+            "c": "Basis: your consent.",
             "d": "Kept: an unused code is erased after 24 hours, a verification after 30 days. Of messages received on WhatsApp, we keep the date and status for 3 days, never the text."
           }
         },
@@ -4576,7 +4578,7 @@
           "items": {
             "a": "Data: cart, kept books, name and number of the person receiving, address, order history.",
             "b": "Why: to prepare and hand over your orders.",
-            "c": "Basis: the contract.",
+            "c": "Basis: your consent.",
             "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet."
           }
         },
@@ -4585,7 +4587,7 @@
           "items": {
             "a": "Data: reason, messages, photos, reports about books.",
             "b": "Why: to settle a disagreement and remove what does not belong.",
-            "c": "Basis: the contract and our interest in protecting the marketplace.",
+            "c": "Basis: your consent.",
             "d": "Kept: a dispute’s photos are destroyed one year after it ends. Messages stay, no longer linked to your name once the account is deleted."
           }
         },
@@ -4594,7 +4596,7 @@
           "items": {
             "a": "Data: the book asked for, city, details, photo and ideas you send.",
             "b": "Why: to help you find a book and improve the site.",
-            "c": "Basis: your request.",
+            "c": "Basis: your consent.",
             "d": "Kept: a request is shown for 60 days and is erased with the account. An idea stays, no longer linked to your name once the account is deleted.",
             "e": "What you write in a request is seen by others: do not put contact details in it."
           }
@@ -4604,7 +4606,7 @@
           "items": {
             "a": "Data: books you view while signed in and tastes you choose.",
             "b": "Why: to suggest books.",
-            "c": "Basis: our interest in showing you useful books, and your choice for tastes.",
+            "c": "Basis: your consent.",
             "d": "Kept: views are erased after 90 days. Tastes are erased with the account."
           }
         },
@@ -4613,7 +4615,7 @@
           "items": {
             "a": "Data: email, WhatsApp number, your choices and a record of what was sent.",
             "b": "Why: to tell you about an order or a book you are waiting for.",
-            "c": "Basis: the contract for orders, your consent for WhatsApp.",
+            "c": "Basis: your consent, asked separately for WhatsApp.",
             "d": "Kept: until the account is deleted. If you reply “STOP”, your number is kept so we do not write to you again."
           }
         },
@@ -4622,7 +4624,7 @@
           "items": {
             "a": "Data: IP address, request logs, error reports, a journal of the team’s actions.",
             "b": "Why: to limit abuse, fix failures and keep track of decisions.",
-            "c": "Basis: our interest in protecting the service.",
+            "c": "This data is used to protect the service. Its legal basis is being checked with a lawyer.",
             "d": "The IP address is used to limit abuse. Our hosts may keep it in their technical logs, for their own periods.",
             "e": "Emails, numbers, cookies, tokens and IP addresses are removed from an error report before it is sent."
           }
@@ -4670,11 +4672,14 @@
         "rights": {
           "title": "Your rights",
           "text": {
-            "a": "You may ask to see your data, have it corrected or erased, or object to a use.",
-            "b": "In “My account”, you change your name and message choices, and you can delete your account.",
-            "c": "Deletion erases your name, email, ways to sign in, sessions, addresses, cart, kept books, requests and notifications.",
-            "d": "It keeps past orders, dispute messages and a shop already open.",
-            "e": "For anything else, write to us at the contact below."
+            "a": "You may ask to see your data and get a copy, have it corrected or erased, or limit its use.",
+            "b": "You may also object to a use, have your data transferred, refuse that it be given to a third party and withdraw your consent.",
+            "c": "You may say what should become of your data after your death.",
+            "d": "You may take a complaint to the personal data protection authority provided for by the law.",
+            "e": "In “My account”, you change your name and message choices, and you can delete your account.",
+            "f": "Deletion erases your name, email, ways to sign in, sessions, addresses, cart, kept books, requests and notifications.",
+            "g": "It keeps past orders, dispute messages and a shop already open.",
+            "h": "For anything else, write to us at the contact below."
           }
         }
       }
