@@ -39,6 +39,7 @@
   - 390 px `/en`: order page, « Pay with » drawer, waiting page, refusal (…3), « Try again », then « It's paid »; the ended order with money owed back;
   - 1440 px `/fr`: dialog, waiting page, « C'est payé »; timeout (…9) → order page with « Suivre le paiement », no cancel (the cancel route answers 409); once the hold ended, « Ne validez plus la demande »; once the job read the money (the operation given a simulated reference by hand), « Paiement reçu, à vous rembourser »;
   - no horizontal overflow, no console error.
+- Review round 2 fixed (1 P2, 16 P3). Targeted runs: API unit (`payments`, `orders`, `common`) 898 passed; e2e `payments`, `mark-paid`, `shop-suspension` 59 passed; six web files 92 passed; typecheck of api and web, lint, `lint:deps`, `api:check` green. No browser pass on the changed sentences.
 - Found, not caused here: `seed:demo` stops at its book requests (`prisma.bookRequest.create()` is refused, `prisma/seed-demo.ts:1325`); the readers' requests are not seeded on a new database. Not fixed.
 
 ### Rollback Notes

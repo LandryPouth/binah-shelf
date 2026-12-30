@@ -56,6 +56,14 @@ Taken while fixing review round 1 — Assumption (owner absent):
 - `PAYMENT_EXPIRED` reads « Non payée à temps · livres remis en rayon »: « Paiement non reçu » was false when the money came late.
 - API contract: `PaymentDto.state` gains `REFUND_DUE` and `orderEnded` is new. The web app is updated in the same change.
 
+Taken while fixing review round 2 — Assumption (owner absent):
+
+- « Payer » is refused for a shop suspended since the order (409 `ORDER_SHOP_UNAVAILABLE`); the reader may cancel. Locks: account, intent, order, shop.
+- A collection answer that carries an IDOPER is followed whatever its code. `ETAT 500` or `501` without one is `UNKNOWN`, no longer a failure to retry, until MMGate answers questions 12 and 13.
+- The limit per paying number is also 3 an hour from one account. Only what reaches the provider counts.
+- A settlement that cannot be written is tried 3 times, then read again 5 s later while the operation is under 15 minutes old.
+- `REFUND_DUE` also covers money for an order something else had paid. Its reader sees it on `/pay` only: the page of a paid order does not read the payment.
+
 ## Security Questions (for the STRICT review)
 
 - Can a client mark an order paid, or reach `markPaid`, by any route?
@@ -77,7 +85,7 @@ Taken while fixing review round 1 — Assumption (owner absent):
 4. `apps/api/test/payments.e2e-spec.ts::…9: a timed-out collection is unknown, never resent nor read as paid or failed`; `apps/web/__tests__/payment.test.tsx::a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing`
 5. `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`; `apps/web/__tests__/order-page-payment.test.tsx::PAYMENT_EXPIRED, money received: said received and owed back, no books back in the cart`
 6. `apps/api/src/payments/provider/normalise.spec.ts` (the `it.each` table, one row per body of the study; the names are the rows'); `apps/api/src/payments/payments-writes.spec.ts::only normalise reads a raw ETAT`
-7. `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`
+7. `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`; `apps/api/test/payments.e2e-spec.ts::the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)`
 8. `apps/api/test/payments.e2e-spec.ts::another reader, the shop’s side or the owner: 404, signed out: 401, nothing written nor sent`
 9. `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved **outside verify**, by the browser check (tasks.md Result): 390 px and 1440 px, each in `/fr` and `/en`
 
@@ -117,20 +125,20 @@ Revert; the migration only adds tables and enums (`.down.sql` drops them). `orde
 
 ### Round 2 — FAIL (money and security: 1 P2, 9 P3) / PASS (spec, tests, screens: 9 P3)
 
-- [ ] P2 apps/api/src/payments/payments.service.ts:61-76, orders/payment-facts.ts:33-46 — « Payer » collects for a shop already suspended; the money can only be owed back — fix: under the order's lock, `orders/public` says whether the shop can still take the order (`Store` lock after the order's, `FOR SHARE`, as `payIn`); otherwise 409 and `collect` never called; e2e that suspends before « Payer »; the page says why.
-- [ ] P3 payments.service.ts:63 — « Payer » racing an account deletion leaves a number never masked — fix: `lockActiveAccount(tx, userId)` first in `begin`; test.
-- [ ] P3 provider/normalise.ts:82-147, operation-step.ts:84 — a collect answer with an IDOPER and an unexpected code is dropped (500, 203, 600 even become `CANCELLED`: a retry could charge twice) — fix: any collect answer with an IDOPER is followed as accepted, and reported when its code is unexpected; rows in the table test.
-- [ ] P3 normalise.ts, messages `failure.reasons.UNAVAILABLE` — 500/501 on a collect without IDOPER claims nothing was charged — fix: `UNKNOWN` until MMGate answers; question added to the MMGate list.
-- [ ] P3 payments.service.ts:71,98-102 — a stranger's attempts use up the paying number's allowance — fix: count only attempts that reach the provider, and cap each account per number below the global cap; test.
-- [ ] P3 pay-order.tsx:66, lib/payments.ts — the number limit shows the generic message — fix: say it is this number, for an hour, and that another one works; fr and en.
-- [ ] P3 payments.service.ts:22 — `databaseNow` is wrong when the session is not in UTC — fix: `clock_timestamp() AT TIME ZONE 'UTC'`; test with a session in another zone.
-- [ ] P3 payment-poller.service.ts:79,99-101 — a settlement that fails once waits about 105 s and can miss the hold; the alert has no operation id — fix: retry the transaction, next read a few seconds later, `operationId` in the alert; test.
-- [ ] P3 payment-state.ts:43,184 — money on an order something else had paid reads `PAID`, against the Decision (`REFUND_DUE`) — fix: test it first; unit test and the e2e's reader state.
-- [ ] P3 order-view.tsx:50-68 — « En attente de paiement » and the hold line stand next to « à vous rembourser » — fix: hidden or replaced when `REFUND_DUE`.
-- [ ] P3 order-view.tsx:66, messages `notice.underWay`, `checking.text` — promise a cancel that stays refused, and an answer nobody asks for — fix: say the order ends by itself when the reservation is over; no « as soon as ».
-- [ ] P3 order-view.tsx:61,70 — an unread payment says « reload before paying » above a « Payer » button — fix: button hidden; pending case in the test.
-- [ ] P3 payment-view.tsx:71 — the paid page is stale after the handover — fix: to the order page once past `ACCEPTED`.
-- [ ] P3 payment-view.tsx — after 3 minutes nothing says the hold ended, and a failed « Check now » says nothing — fix: a slow read or a sentence with the hold's end; feedback on failure.
-- [ ] P3 common/config/env.ts:84,209, docs/deployment.md:125 — `PAYMENT_NUMBER_LIMIT` described as per account — fix: per paying number.
-- [ ] P3 criterion 7 — no test fails if a log or a report carried the token — fix: one test on what is logged and captured when the provider fails.
-- [ ] P3 payments.e2e-spec.ts:247-255, order-page-payment.test.tsx:115 — a count that depends on other tests, a status that does not exist — fix: filter by operation id; `PAID`.
+- [x] P2 apps/api/src/payments/payments.service.ts:61-76, orders/payment-facts.ts:33-46 — « Payer » collects for a shop already suspended; the money can only be owed back — fix: under the order's lock, `orders/public` says whether the shop can still take the order (`Store` lock after the order's, `FOR SHARE`, as `payIn`); otherwise 409 and `collect` never called; e2e that suspends before « Payer »; the page says why. Done: 409 `ORDER_SHOP_UNAVAILABLE`; `shopCanTakeOrder` is the one rule, shared with `payIn`.
+- [x] P3 payments.service.ts:63 — « Payer » racing an account deletion leaves a number never masked — fix: `lockActiveAccount(tx, userId)` first in `begin`; test. Done: `lockActiveAccount` first, 401 once the account is gone.
+- [x] P3 provider/normalise.ts:82-147, operation-step.ts:84 — a collect answer with an IDOPER and an unexpected code is dropped (500, 203, 600 even become `CANCELLED`: a retry could charge twice) — fix: any collect answer with an IDOPER is followed as accepted, and reported when its code is unexpected; rows in the table test. Done: any collection answer with an IDOPER is `accepted`; `PROVIDER_ACCEPTED_UNEXPECTED` when its code is not 200 or 201.
+- [x] P3 normalise.ts, messages `failure.reasons.UNAVAILABLE` — 500/501 on a collect without IDOPER claims nothing was charged — fix: `UNKNOWN` until MMGate answers; question added to the MMGate list. Done: MMGate questions 12 and 13.
+- [x] P3 payments.service.ts:71,98-102 — a stranger's attempts use up the paying number's allowance — fix: count only attempts that reach the provider, and cap each account per number below the global cap; test. Done: `PayingNumberLimit`: 3 an hour per account, 5 in all; a place is given back when nothing is sent.
+- [x] P3 pay-order.tsx:66, lib/payments.ts — the number limit shows the generic message — fix: say it is this number, for an hour, and that another one works; fr and en. Done: `payment.numberLimited`.
+- [x] P3 payments.service.ts:22 — `databaseNow` is wrong when the session is not in UTC — fix: `clock_timestamp() AT TIME ZONE 'UTC'`; test with a session in another zone. Done: `databaseNow`, tested from a Tokyo session.
+- [x] P3 payment-poller.service.ts:79,99-101 — a settlement that fails once waits about 105 s and can miss the hold; the alert has no operation id — fix: retry the transaction, next read a few seconds later, `operationId` in the alert; test. Done: written again after 0.2 and 1 s, then read again 5 s later (the first 15 minutes); `operationId` in the alert.
+- [x] P3 payment-state.ts:43,184 — money on an order something else had paid reads `PAID`, against the Decision (`REFUND_DUE`) — fix: test it first; unit test and the e2e's reader state. Done: `ALREADY_PAID` reads `REFUND_DUE`.
+- [x] P3 order-view.tsx:50-68 — « En attente de paiement » and the hold line stand next to « à vous rembourser » — fix: hidden or replaced when `REFUND_DUE`. Done: « Paiement reçu » in place of the status, no hold line.
+- [x] P3 order-view.tsx:66, messages `notice.underWay`, `checking.text` — promise a cancel that stays refused, and an answer nobody asks for — fix: say the order ends by itself when the reservation is over; no « as soon as ». Done: both sentences say the order ends by itself.
+- [x] P3 order-view.tsx:61,70 — an unread payment says « reload before paying » above a « Payer » button — fix: button hidden; pending case in the test. Done: no « Payer » until the payment is read.
+- [x] P3 payment-view.tsx:71 — the paid page is stale after the handover — fix: to the order page once past `ACCEPTED`. Done: `/pay` goes back to the order once ready, handed over or cancelled.
+- [x] P3 payment-view.tsx — after 3 minutes nothing says the hold ended, and a failed « Check now » says nothing — fix: a slow read or a sentence with the hold's end; feedback on failure. Done: « s’il n’est pas confirmé avant 11 h 15 » (the hold's end), and a toast when the check fails.
+- [x] P3 common/config/env.ts:84,209, docs/deployment.md:125 — `PAYMENT_NUMBER_LIMIT` described as per account — fix: per paying number. Done: env list and deployment.md.
+- [x] P3 criterion 7 — no test fails if a log or a report carried the token — fix: one test on what is logged and captured when the provider fails. Done: e2e: six provider failures quoting the token; nothing logged, reported, stored nor answered holds it.
+- [x] P3 payments.e2e-spec.ts:247-255, order-page-payment.test.tsx:115 — a count that depends on other tests, a status that does not exist — fix: filter by operation id; `PAID`. Done: filtered by operation id; `PAID`.
