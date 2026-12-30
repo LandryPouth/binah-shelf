@@ -1,6 +1,6 @@
 # Story 13-04 — Sauvegardes chiffrées et restauration prouvée
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (a scheduled workflow, a script, a runbook; no app code). Scout: no. Starts once **13-01** has landed.
 
