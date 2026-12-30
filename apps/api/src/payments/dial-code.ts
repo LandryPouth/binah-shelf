@@ -11,8 +11,11 @@ export const DIAL_SECONDS = 180;
 /** A code is never open in the last minute of the reservation: the job must still read the payment. */
 export const DIAL_END_BEFORE_HOLD_MS = 60_000;
 
-/** Digits, `*` and `#` only, from a `*` or a `#` to a `#`. */
-const CODE = /^[*#][0-9*#]{1,62}#$/;
+/**
+ * Digits, `*` and `#` only, from a `*` or a `#` to a `#`. Never `**`, `##` or `*#` first: those are
+ * the phone's own services (call forwarding), which « Composer » would run.
+ */
+const CODE = /^(?!\*\*|##|\*#)[*#][0-9*#]{1,62}#$/;
 
 const given = (value: unknown) => value !== undefined && value !== null && value !== '';
 

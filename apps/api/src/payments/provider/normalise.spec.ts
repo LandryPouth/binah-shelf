@@ -156,13 +156,23 @@ describe('an Orange answer in passive mode (story 08-02)', () => {
     expect(normalise('collect', { IDOPER: 'OP7', ETAT: 200, MODE_ORANGE: null, USSD_CLIENT: '', TEL_URI: false })).toEqual({ kind: 'accepted', idoper: 'OP7' });
   });
 
+  it('a mode that is not the documented one is not an Orange answer when no code field comes with it', () => {
+    for (const MODE_ORANGE of ['NON', 0, true, 'client_initie']) expect(normalise('collect', { IDOPER: 'OP7', ETAT: 200, MODE_ORANGE })).toEqual({ kind: 'accepted', idoper: 'OP7' });
+    expect(read({ MODE_ORANGE: 'NON' })).toMatchObject({ orange: { code } });
+  });
+
   it.each([
     ['missing', undefined, 180],
-    ['zero', 0, 180],
-    ['unreadable', 'soon', 180],
+    ['empty', '', 180],
     ['longer than 3 minutes', 900, 180],
-  ])('the seconds %s: %s gives 180', (_name, value, expected) => {
-    expect(read({ CLIENT_VALIDATION_SEC: value })).toMatchObject({ orange: { validationSec: expected } });
+    ['a decimal, floored', 90.5, 90],
+    ['a decimal in a string, floored', '90.9', 90],
+  ])('the seconds %s: %s gives %s', (_name, value, expected) => {
+    expect(read({ CLIENT_VALIDATION_SEC: value })).toMatchObject({ orange: { code, validationSec: expected } });
+  });
+
+  it.each(['soon', '90 s', 0, -5, 0.5, {}])('the seconds %j cannot be read: no code, never more time than the provider gave', (value) => {
+    expect(read({ CLIENT_VALIDATION_SEC: value })).toMatchObject({ orange: { code: null } });
   });
 
   it('a code or an amount we cannot read is null', () => {
@@ -174,6 +184,10 @@ describe('an Orange answer in passive mode (story 08-02)', () => {
 
   it('an IDOPER under another code than 200 gives no code: it may be another operation’s', () => {
     expect(read({ ETAT: 500 })).toMatchObject({ kind: 'accepted', idoper: 'OP7', unexpected: { etat: 500 }, orange: { code: null } });
+  });
+
+  it('« send failed » (201) with an IDOPER is followed, with no code to dial', () => {
+    for (const ETAT of [201, '201']) expect(read({ ETAT })).toEqual({ kind: 'accepted', idoper: 'OP7', orange: { code: null, amountXaf: 14_000, validationSec: 180 } });
   });
 
   it('a duplicate or a failure carries no code', () => {

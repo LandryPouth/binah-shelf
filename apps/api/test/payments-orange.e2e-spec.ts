@@ -83,8 +83,9 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
     await prisma.order.update({ where: { id: orderId }, data: { createdAt: past.createdAt, holdExpiresAt: past.expiresAt } });
   }
   /** `collect` answered by the real adapter over a fake network: MMGate's body as the study describes it (§4.1). */
-  const answering = (body: Record<string, unknown>) =>
-    vi.spyOn(provider, 'collect').mockImplementation((request) => {
+  const answering = (body: Record<string, unknown>, meanwhile: () => Promise<unknown> = async () => {}) =>
+    vi.spyOn(provider, 'collect').mockImplementation(async (request) => {
+      await meanwhile();
       const answer = { ETAT: 200, IDOPER: `SIM-dialed-${request.partnerRef}`, MONT: request.amountXaf, ...body };
       return new MmgateProvider('fake-partner-token', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answer) })).collect(request);
     });
@@ -134,6 +135,18 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
     expect(answer.body.operator).toBe(expected);
     expect(await operatorOfIntent(order.id)).toBe(expected);
     if (expected === 'MTN') expect(answer.body.dial).toBeNull();
+  });
+
+  it('the order ended before the provider answered: followed, no code kept, nothing alerted', async () => {
+    const order = await pending('ended-before-answer');
+    answering(orangeBody(), async () => {
+      await endHold(order.id);
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'PAYMENT_EXPIRED' } });
+    });
+    const asked = await pay(order.cookie, order.ref, '690000900').expect(202);
+    expect(asked.body).toMatchObject({ state: 'CHECKING', orderEnded: true, dial: null });
+    expect((await operations(order.id))[0]).toMatchObject({ state: 'ACCEPTED', dialCode: null, dialUntil: null });
+    expect(unusable()).toHaveLength(0);
   });
 
   it('criterion 3: an unknown number sent as MTN, answered with an Orange code: the Orange screen', async () => {

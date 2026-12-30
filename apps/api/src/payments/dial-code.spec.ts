@@ -30,6 +30,9 @@ describe('the code a reader dials with Orange (story 08-02): shown only when it 
     ['a link that cannot be decoded', undefined, 'tel:%E0%A4%A'],
     ['encoded twice', undefined, 'tel:%2523150%2523'],
     ['a line break inside the link', undefined, 'tel:%23150%0A%23'],
+    ['a phone service registration (`**`)', '**21*690000000#', undefined],
+    ['a phone service erasure (`##`)', '##002#', undefined],
+    ['a phone service question (`*#`)', undefined, 'tel:*%2321%23'],
   ];
   it.each(none)('%s: no code', (_name, ussd, tel) => {
     expect(dialCodeOf(ussd, tel)).toBeNull();

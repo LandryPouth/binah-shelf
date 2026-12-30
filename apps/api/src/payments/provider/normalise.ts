@@ -107,7 +107,8 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
     const idoper = idoperOf(body);
     if (idoper) {
       const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
-      const orange = orangeOf(body, unexpected === undefined);
+      // 200 only: a « send failed » (201) asks nobody to dial.
+      const orange = orangeOf(body, etat === 200 && !twice);
       return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}) };
     }
   }
@@ -159,18 +160,23 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
   }
 }
 
+/** An Orange field counts when it holds something: `null`, `''` and `false` are absent. */
+const holds = (value: unknown) => value !== undefined && value !== null && value !== '' && value !== false;
+
 /**
- * The Orange fields of a collection, when any of the first three is there. `expected`: the IDOPER
- * came with 200; under another code it may be another operation's, so its code is not shown.
+ * The Orange fields of a collection, when it holds a code field or the documented mode (« NON » or `0`
+ * must not turn an MTN payment into an Orange one). `expected`: the IDOPER came with 200; under
+ * another code it may be another operation's or a send that failed, so its code is not shown.
+ * The seconds: 180 when missing and never more, a decimal floored; ones we cannot read, or under one
+ * second, give no code, so the reader never gets more time than the provider gave.
  */
 function orangeOf(body: Record<string, unknown>, expected: boolean): OrangeAnswer | null {
-  const there = [body.MODE_ORANGE, body.USSD_CLIENT, body.TEL_URI].some((value) => value !== undefined && value !== null && value !== '' && value !== false);
-  if (!there) return null;
-  const seconds = codeOf(body.CLIENT_VALIDATION_SEC);
+  if (!holds(body.USSD_CLIENT) && !holds(body.TEL_URI) && body.MODE_ORANGE !== 'CLIENT_INITIE') return null;
+  const seconds = holds(body.CLIENT_VALIDATION_SEC) ? Math.floor(amountOf(body.CLIENT_VALIDATION_SEC) ?? 0) : DIAL_SECONDS;
   return {
-    code: expected ? dialCodeOf(body.USSD_CLIENT, body.TEL_URI) : null,
+    code: expected && seconds > 0 ? dialCodeOf(body.USSD_CLIENT, body.TEL_URI) : null,
     amountXaf: amountOf(body.MONTANT_A_COMPOSER),
-    validationSec: seconds && seconds > 0 ? Math.min(seconds, DIAL_SECONDS) : DIAL_SECONDS,
+    validationSec: seconds > 0 ? Math.min(seconds, DIAL_SECONDS) : DIAL_SECONDS,
   };
 }
 
