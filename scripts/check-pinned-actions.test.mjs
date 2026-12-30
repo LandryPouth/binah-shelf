@@ -48,6 +48,14 @@ test('flags every way YAML writes a step: flow mapping, quoted key, space before
   );
 });
 
+test('flags a step whose `uses` key is an alias of an earlier one', () => {
+  const workflow = ['jobs:', '  a:', '    steps:', `      - &k uses: actions/checkout@${SHA}`, '      - *k : actions/cache@v6'].join('\n');
+  assert.deepEqual(
+    unpinnedActions('w.yml', workflow).map((line) => line.split(' — ')[0]),
+    ['w.yml:5 actions/cache@v6'],
+  );
+});
+
 test('a workflow that is not valid YAML is refused, never read as clean', () => {
   assert.throws(() => unpinnedActions('w.yml', 'jobs: [\n  - uses: a/b@v1'), /w\.yml/);
 });

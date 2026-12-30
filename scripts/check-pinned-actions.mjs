@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isScalar, LineCounter, parseDocument, visit } from 'yaml';
+import { isAlias, isScalar, LineCounter, parseDocument, visit } from 'yaml';
 
 const FULL_SHA = /@[0-9a-f]{40}$/;
 const DOCKER_DIGEST = /^docker:\/\/[^@\s]+@sha256:[0-9a-f]{64}$/;
@@ -21,7 +21,8 @@ function usesOf(file, text) {
   const found = [];
   visit(document, {
     Pair(_, pair) {
-      if (!isScalar(pair.key) || pair.key.value !== 'uses') return;
+      const key = isAlias(pair.key) ? pair.key.resolve(document) : pair.key;
+      if (!isScalar(key) || key.value !== 'uses') return;
       const value = pair.value?.toJS(document);
       if (typeof value === 'string') found.push({ action: value.trim(), line: lines.linePos(pair.value.range[0]).line });
     },
