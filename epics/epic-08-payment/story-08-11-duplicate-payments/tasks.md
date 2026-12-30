@@ -25,6 +25,12 @@ Tests first in each step: write them, see them fail for the right reason, then t
 ## Validation
 
 - [ ] Commands green via `heavy` (one verify at close)
+- [ ] Browser, look first at these five (review round 1):
+  1. `/pay` reached offline or throttled: the screen gets its countdown (or « Payer quand même ») once the network is back, without a reload.
+  2. Sheet → Held → « Payer avec un autre numéro » → sheet, at 390 and 1440 px: then the page is still clickable and the focus is right.
+  3. « Payer quand même » with the Orange box at 390 px in French: the box, its notice and both buttons are reachable.
+  4. The Held overlay with its three buttons (also with the longer `heldLate` words): no overflow at 390 and 1440 px.
+  5. The change at 0:00 is announced once, the seconds never.
 - [ ] Browser 390/1440, `/fr` and `/en`, through `binah-heavy binah-serve` and `cdt`: …6 through the real 5 minutes (Wait, Ready, Overlay, paid); Orange …6 with the box; two orders of the same total, order 1 with …9: Held, then Confirm; Closed with and without another number; Ended. Keyboard only once, at each size
 
 ## Human to-do
@@ -44,6 +50,8 @@ Targeted runs, on `binah_s0811_test` for the e2e:
 - The race test fails (`[202, 202]`) with the `lockPayments` line removed, and passes with it.
 - API and web typecheck, lint of the touched files, `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check` (additions only): green.
 
+Review round 1 fixes: API unit `src/payments` 232 passed (with 6 for `payableAfter`); e2e `payments-duplicate` 25, `payments` 43, `payments-orange` 23; web, `payment-duplicate`, `payment`, `payment-orange`, `order-page-payment`, `orders`: 189 passed (`payment-duplicate` 82). Seen failing first: 25 web tests, 6 unit, 6 e2e; the amount e2e failed with the old amount put back, and each test-gap assertion with its line broken. Typecheck and lint of web and API (one warning in `providers.spec.ts`, untouched by the fixes), `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check`: green. No verify, build or browser.
+
 ### Rollback Notes
 
 Revert the story's commits; no migration, no configuration. A `600` reads again « attendez quelques minutes » and two orders are again guarded by MMGate's check only. `PAYMENT_DUPLICATE_CONFIRMED` journal lines stay, shown by their code.
@@ -57,5 +65,13 @@ Tests of 08-01 and 08-02 to change with the behaviour they describe, none weaken
 | `apps/api/test/payments.e2e-spec.ts` | « one account asks a number 3 times an hour; its owner still may » | …6 becomes a …3 number, refused by the job (`pollIn` twice) between two tries: a `600` now waits, and gives its place back. The 3 tries, the 429, the owner's request and the 4 calls stay |
 | `apps/api/test/payments.e2e-spec.ts` | « …0: asked, then confirmed by the job alone: … » | the exact answer gains `duplicate: null` |
 | `apps/web/__tests__/{payment,payment-orange,order-page-payment}.test.tsx` | their `payment()` fixture | gains `duplicate: null`, required by the type; no assertion changes |
+
+Review round 1, the story's own tests (the contract gained two fields; one text was wrong):
+
+| File | Test | Change and reason |
+|---|---|---|
+| `apps/api/test/payments-duplicate.e2e-spec.ts` | the 5 exact answers of `duplicate` (criteria 3, 6 and 9) | gain `holdSecondsLeft: expect.any(Number)`, the new field |
+| `apps/web/__tests__/payment-duplicate.test.tsx` | its `duplicate()` and `conflict()` fixtures | gain `holdSecondsLeft: null` and `payableAfterWait: true` on a wait; no assertion changes |
+| `apps/web/__tests__/payment-duplicate.test.tsx` | « asks first; confirmed: sent with the yes, … » | the Ready sentence now says « pour cette commande » (P2): the old one could be read as false about another order's money |
 
 Must stay as they are: « …6: a probable duplicate creates nothing: failed at once, with why »; « a retry whose answer is lost does not take the refusal before it for its own »; « one number is asked at most 5 times an hour, … » (five accounts); `providers.spec.ts` « …6: probable duplicate; …9: times out ».

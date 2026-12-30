@@ -62,6 +62,15 @@ Found while coding (30/12/2026), each « Assumption (owner absent) »:
 - `DUPLICATE_STEPS` and `OTHER_REQUEST_STATES` are declared in `payments.dto.ts`, not `duplicate-rule.ts`: the other way round is an import cycle (`lint:deps`).
 - The confirm overlay and the held overlay stay mounted, closed, after their first use: that is how the focus returns to the button that opened them.
 
+Review round 1 (30/12/2026), each « Assumption (owner absent) »:
+
+- **The API says whether a wait can be kept**: the `…_WAIT` 409 gains `payableAfterWait` (database clock, the operator's minimum, the same function as the screen's `CLOSED`). Missing or unreadable: the web promises no wait.
+- **`duplicate` gains `holdSecondsLeft`**, the reservation's seconds on the server's clock: the only server value the page can count its end from. Both fields are additions.
+- **Another order's request is named on Ready, Closed and Wait**, in a sentence of its own, unless `waitOther` already names it: no money sentence can then be read as being about it.
+- **An order not ended with no readable `duplicate`** (none, or a step the page does not know) shows the `title`, `unsaid` and another number: nothing is promised, and it is never said over.
+- **The single read on arrival became a retry**: every 3 s while the page holds only the server's render. A screen that appears from an answer just read does not read it again.
+- **« Payer quand même » answered `…_CONFIRM` because what it named changed** asks again with the new words (Orange: the box anew). A 409 `here: true` of another kind still shows the page with no toast.
+
 ## No trap
 
 A reader who really wants two orders, or has only one number:
@@ -118,9 +127,14 @@ The other order's rows are read, not locked. The job can end that payment at the
 | that one answers `600` / times out | new `WAIT` / `UNKNOWN` | Wait, 5:00 / « Vérification en cours » | as Wait / check again |
 | the same number sent without the confirmation (old tab) | 409 `…_CONFIRM`, `here: true` | payment page, Ready | as Ready |
 | first « Payer », other request under 10 minutes | 409 `…_WAIT`, `here: false`, nothing written | overlay Held | follow the other payment, another number, close |
+| the same, the reservation ending before the wait would let it pay | the same, `payableAfterWait: false` | overlay Held, `heldLate`: no wait promised | the same |
 | `600`, and other request under 10 minutes | `WAIT` or `CLOSED`, `other.state = OPEN` | Wait or Closed, order 1 named | follow the other payment, another number, see the order |
 | first « Payer », other request older, or received | 409 `…_CONFIRM`, `here: false`, nothing written | overlay Confirm, order 1 named | confirm, or cancel |
 | the other request changed before she confirmed | 409 again | overlay Held or Confirm with the new words | as shown |
+| the same, from « Payer quand même » (`here: true`) | 409 `…_CONFIRM` | the page read again, then overlay Confirm with the new words | confirm, or cancel |
+| the read that follows a 409 fails | unchanged | toast `checking.unreadable` | tap again |
+| the page's first read fails | unchanged | the server's render, read again every 3 s | as shown, without « Payer quand même » |
+| `failure = DUPLICATE`, order not ended, no readable `duplicate` | — | `title`, `unsaid` | another number, see the order |
 | the other request is refused | no longer counted | Ready at the next read, or an ordinary « Payer » | pay |
 | the reservation ends, or she cancels | order ended, `duplicate = null`, `failure = DUPLICATE` | Ended | see the order |
 | the answer is lost | whatever was written | what `current` says, and the `unsure` toast if it is still a refusal | as shown |
@@ -131,13 +145,14 @@ All on the payment page keep the pill `failure.status`. `<b>` is the number, the
 
 | Screen | When | Must show |
 |---|---|---|
-| Wait | `WAIT` | `title`; `wait`, or `waitOther` when the other request is `OPEN`; `orOther`; the clock with `left`; « Suivre l’autre paiement » in that same case; « Payer avec un autre numéro »; « Voir la commande » |
+| Wait | `WAIT` | `title`; `wait`, or `waitOther` when the other request is `OPEN`; `alsoReceived` when it is `RECEIVED`; `orOther`; the clock with `left`; « Suivre l’autre paiement » in that same case; « Payer avec un autre numéro »; « Voir la commande » |
 | Wait, not read yet | the server's render, or `WAIT` with no seconds | the same without the clock |
-| Ready | `READY`, read by the browser | `readyTitle`, `ready`; « Payer quand même »; « Payer avec un autre numéro »; « Voir la commande ». In a server's render, without « Payer quand même » |
-| Closed | `CLOSED` | `closedTitle`, `closed`, then `closedOther` or, when `canPayOther` is false, `closedOver`; « Suivre l’autre paiement » as above; « Payer avec un autre numéro » only when `canPayOther`; « Voir la commande » |
-| Ended | `failure = DUPLICATE`, `duplicate = null` | `endedTitle`, `ended`; « Voir la commande » |
+| Ready | `READY`, read by the browser | `readyTitle`, `ready`; `alsoOpen` or `alsoReceived` when there is an other request; « Payer quand même »; « Payer avec un autre numéro »; « Voir la commande ». In a server's render, without « Payer quand même » |
+| Closed | `CLOSED` | `closedTitle`, `closed`, `alsoOpen` or `alsoReceived` when there is an other request, then `closedOther` or, when `canPayOther` is false, `closedOver`; « Suivre l’autre paiement » as above; « Payer avec un autre numéro » only when `canPayOther`; « Voir la commande » |
+| Ended | `failure = DUPLICATE`, `orderEnded` | `endedTitle`, `ended`; « Voir la commande » |
+| Not said | order not ended, no readable `duplicate` | `title`, `unsaid`; « Payer avec un autre numéro »; « Voir la commande » |
 | Overlay Confirm | « Payer quand même », or a 409 `…_CONFIRM` with `here: false` | `confirmTitle`; `confirmHere`, `confirmOpen` or `confirmReceived` (an other request wins); for Orange on the payment page, the box; « Annuler », « Payer {total} » |
-| Overlay Held | 409 `…_WAIT` with `here: false` | `heldTitle`, `held` with the minutes rounded up; « Fermer » (`orders.payment.close`), « Payer avec un autre numéro » (`alternative` of `AlertOverlay`: back to the sheet, number empty and focused), « Suivre l’autre paiement » (its confirm button, to that order’s payment page) |
+| Overlay Held | 409 `…_WAIT` with `here: false` | `heldTitle`, `held` with the minutes rounded up, or `heldLate` with `{time}` unless `payableAfterWait`; « Fermer » (`orders.payment.close`), « Payer avec un autre numéro » (`alternative` of `AlertOverlay`: back to the sheet, number empty and focused), « Suivre l’autre paiement » (its confirm button, to that order’s payment page) |
 
 « Payer avec un autre numéro » opens the 08-02 sheet with an empty number. The sheet closes before an overlay opens. From the sheet the Orange box is already ticked: `consent` is sent again as it was.
 
@@ -150,7 +165,8 @@ Until the answer comes, « Payer quand même » ignores taps and is `aria-disabl
 ### Reading
 
 - `withoutCode` also empties `duplicate.secondsLeft`; the order page uses it too, as it already empties `dial`.
-- On Wait, Ready and Closed the page reads on mount, on `visibilitychange` (visible) and `pageshow`, and when the count reaches 0; every 30 s (`PAYMENT_SLOW_POLL_MS`) while the other request is `OPEN`.
+- The end of the reservation is counted from `duplicate.holdSecondsLeft` and the time of the read, not from the phone's date (`holdExpiresAt` only when the field is missing).
+- While the order is not ended the page reads until one read succeeds (every 3 s), on `visibilitychange` (visible) and `pageshow`, and when the count reaches 0; every 30 s (`PAYMENT_SLOW_POLL_MS`) while the other request is `OPEN`.
 - The count is `readAt + secondsLeft`, by `useSecondsUntil` (moved out of `dial-code.tsx`), never above `secondsLeft`. It enables nothing: only `READY` read from the API does. At 0 without `READY`: 00:00, read again every 3 s.
 
 ### After an answer
@@ -187,7 +203,10 @@ Final. New, under `orders.payment.duplicate`. `{time}` is the reservation's end.
 | `orOther` | Ou payez tout de suite avec un autre numéro. | Or pay now with another number. |
 | `left` | avant de pouvoir recommencer avec ce numéro | before you can try again with this number |
 | `readyTitle` | Vous pouvez recommencer. | You can try again. |
-| `ready` | La dernière demande de <b>{amount}</b> au <b>{number}</b> n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle. | The last request for <b>{amount}</b> to <b>{number}</b> did not go through: nothing was charged. You can send a new one. |
+| `ready` | La dernière demande de <b>{amount}</b> au <b>{number}</b> pour cette commande n’est pas passée : rien n’a été débité pour cette commande. Vous pouvez en envoyer une nouvelle. | The last request for <b>{amount}</b> to <b>{number}</b> for this order did not go through: nothing was charged for this order. You can send a new one. |
+| `alsoOpen` | Par ailleurs, nous vérifions encore un paiement de <b>{amount}</b> demandé au <b>{number}</b> pour votre commande <b>{ref}</b> : il peut encore aboutir. | Separately, we are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through. |
+| `alsoReceived` | Par ailleurs, nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>. | Separately, we have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. |
+| `unsaid` | Pour cette commande, rien n’a été débité. Vous pouvez payer avec un autre numéro. | Nothing was charged for this order. You can pay with another number. |
 | `closedTitle` | Ce numéro ne peut plus payer cette commande. | This number can no longer pay for this order. |
 | `closed` | Vos livres sont réservés jusqu’à {time}, et une nouvelle demande au <b>{number}</b> n’est pas possible d’ici là. | Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible before then. |
 | `closedOther` | Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}. | Pay with another number, or order these books again after {time}. |
@@ -204,6 +223,7 @@ Final. New, under `orders.payment.duplicate`. `{time}` is the reservation's end.
 | `confirmReceived` | Nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>. Ne confirmez que si vous voulez payer aussi cette commande-ci. | We have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. Confirm only if you want to pay for this order as well. |
 | `heldTitle` | Un paiement identique est en cours. | An identical payment is under way. |
 | `held` | <b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus. | <b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number within {minutes, plural, one {# minute} other {# minutes}}. |
+| `heldLate` | <b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Ici, vos livres sont réservés jusqu’à {time} : il ne reste pas assez de temps pour attendre puis redemander à ce numéro. Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}. | <b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number, or order these books again after {time}. |
 
 | Key (`orders.refused` and `errors`) | fr | en |
 |---|---|---|
@@ -292,13 +312,22 @@ Revert; no migration, no configuration. A `600` reads again « attendez quelques
 
 ### Round 1 — FAIL (money and security: Opus, PASS, 2 P3; situations: Sonnet, FAIL, 1 P1, 2 P2)
 
-- [ ] P1 `apps/web/components/payments/duplicate-screen.tsx:56-81` — the page reads once on arrival and never retries a failed read: WAIT stays without a countdown for good, READY never offers « Payer quand même » (criteria 1, 3, 10; proved by running) — fix: retry on the payment poll while no read has succeeded and the page is live (`useReadEvery(live && readAt === null, PAYMENT_POLL_MS, onRead)` in place of the single mount read), with a test whose first read fails, in WAIT and in READY.
-- [ ] P2 `confirm-payment.tsx:103`, `pay-order.tsx:170` — Held promises « vous pourrez payer ici dans 10 minutes au plus » when this order's reservation ends before that — fix: the API says it in the 409's `details` (its own clock, never the phone's); the overlay then says another sentence: pay with another number, or order again after that time.
-- [ ] P2 `fr.json:2747`, `en.json:1117`, `duplicate-screen.tsx:85` — « La dernière demande … n'est pas passée : rien n'a été débité » reads as false when money was just received, or is being asked, from the same number for another order — fix: « pour cette commande » / « for this order », and name the other order when `other` is set.
-- [ ] P3 `pay-order.tsx:162-166` — a 409 followed by a failed read closes the overlay with no word — fix: say `checking.unreadable`.
-- [ ] P3 `pay-order.tsx` — « Payer quand même » answered 409 CONFIRM with a new `other.state` closes the overlay and nothing on the page says what changed, though the plan's « States » says new words appear — fix: show them.
-- [ ] P3 `duplicate-screen.tsx` — with a phone clock behind, a READY page left open never reads at the end of the reservation — fix: a delay from the server's values, not the phone's date.
-- [ ] P3 `duplicate-screen.tsx:50` — `duplicate: null` with `orderEnded: false`, or an unknown step, says « Cette commande est terminée » — fix: ENDED only on `payment.orderEnded`.
-- [ ] P3 `apps/api/src/payments/payments.service.ts` `begin`/`collect` — the amount compared and journalled is read under the lock, the amount sent is read before it; equal today, not once 08-03 changes totals — fix: `begin` returns the amount, used for the intent, the operation and `collect`.
-- [ ] P3 `payment-duplicate.test.tsx` — tests stay green when: `aria-live` becomes `assertive`; « Payer quand même » is offered on the server render; the Orange box stays ticked from a previous opening; the English words change (criteria 1, 13, 14) — fix: assertions that fail for each.
+- [x] P1 `apps/web/components/payments/duplicate-screen.tsx:56-81` — the page reads once on arrival and never retries a failed read: WAIT stays without a countdown for good, READY never offers « Payer quand même » (criteria 1, 3, 10; proved by running) — fix: retry on the payment poll while no read has succeeded and the page is live (`useReadEvery(live && readAt === null, PAYMENT_POLL_MS, onRead)` in place of the single mount read), with a test whose first read fails, in WAIT and in READY.
+  Fixed: the mount read is replaced by that retry; tests for WAIT, READY and an order ended meanwhile.
+- [x] P2 `confirm-payment.tsx:103`, `pay-order.tsx:170` — Held promises « vous pourrez payer ici dans 10 minutes au plus » when this order's reservation ends before that — fix: the API says it in the 409's `details` (its own clock, never the phone's); the overlay then says another sentence: pay with another number, or order again after that time.
+  Fixed: `payableAfterWait` in the 409 (database clock), `heldLate` when it is not `true`; e2e on the MTN and Orange minimums.
+- [x] P2 `fr.json:2747`, `en.json:1117`, `duplicate-screen.tsx:85` — « La dernière demande … n'est pas passée : rien n'a été débité » reads as false when money was just received, or is being asked, from the same number for another order — fix: « pour cette commande » / « for this order », and name the other order when `other` is set.
+  Fixed: `ready` speaks of this order; `alsoOpen` / `alsoReceived` name the other one on Ready, Closed and Wait.
+- [x] P3 `pay-order.tsx:162-166` — a 409 followed by a failed read closes the overlay with no word — fix: say `checking.unreadable`.
+  Fixed: the read asked after a 409 says its failure (`readNow(true)`); the page's own reads stay silent.
+- [x] P3 `pay-order.tsx` — « Payer quand même » answered 409 CONFIRM with a new `other.state` closes the overlay and nothing on the page says what changed, though the plan's « States » says new words appear — fix: show them.
+  Fixed: after the read, the Confirm overlay asks again with the order now named (or none).
+- [x] P3 `duplicate-screen.tsx` — with a phone clock behind, a READY page left open never reads at the end of the reservation — fix: a delay from the server's values, not the phone's date.
+  Fixed: counted from the new `duplicate.holdSecondsLeft` and the time of the read.
+- [x] P3 `duplicate-screen.tsx:50` — `duplicate: null` with `orderEnded: false`, or an unknown step, says « Cette commande est terminée » — fix: ENDED only on `payment.orderEnded`.
+  Fixed: else the « Not said » screen, which promises nothing and reads on.
+- [x] P3 `apps/api/src/payments/payments.service.ts` `begin`/`collect` — the amount compared and journalled is read under the lock, the amount sent is read before it; equal today, not once 08-03 changes totals — fix: `begin` returns the amount, used for the intent, the operation and `collect`.
+  Fixed: `begin` hands `amountXaf` to `collect`; e2e changes the total between the two reads (seen red with the old amount).
+- [x] P3 `payment-duplicate.test.tsx` — tests stay green when: `aria-live` becomes `assertive`; « Payer quand même » is offered on the server render; the Orange box stays ticked from a previous opening; the English words change (criteria 1, 13, 14) — fix: assertions that fail for each.
+  Fixed: one assertion each (polite region, server's render, box unticked on reopening, exact English words), each seen failing with the code broken.
 - [~] P3 `settledAt` of money received uses the job's clock — kept: deliberate (P2-3 above); it can shorten a warning about another order, never charge one order twice.
