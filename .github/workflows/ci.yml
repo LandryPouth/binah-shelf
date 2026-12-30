@@ -46,6 +46,17 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run lint:deps
       - run: pnpm run test
+      # Prisma's generics let a column the schema no longer has pass the typecheck: only a run on a
+      # fresh database catches it in the demo seed. The second run takes its « already there » paths.
+      - name: Seed the demo data on a fresh database, twice
+        env:
+          DATABASE_URL: postgresql://postgres:password@localhost:5432/binah_demo
+          DEMO_SEED_PASSWORD: ci-demo-password
+          NODE_ENV: development
+        run: |
+          pnpm --filter @binah/api exec prisma migrate deploy
+          pnpm db:seed:demo
+          pnpm db:seed:demo
       - run: pnpm run build
 
   production-build:
