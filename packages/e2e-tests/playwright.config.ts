@@ -34,7 +34,9 @@ export default defineConfig({
   // Next compiles each route on its first visit in dev: the first journey pays for it.
   timeout: 120_000,
   expect: { timeout: 30_000 },
-  reporter: ci ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
+  // The CSP run keeps its own folders: Playwright empties them at the start, a failed journey's trace included.
+  outputDir: productionWeb ? "test-results-csp" : "test-results",
+  reporter: [[ci ? "github" : "list"], ["html", { open: "never", outputFolder: productionWeb ? "playwright-report-csp" : "playwright-report" }]],
   globalSetup: "./fixtures/global-setup.ts",
   use: {
     baseURL: urls.web,
@@ -80,6 +82,10 @@ export default defineConfig({
         CART_ACCOUNT_LIMIT: "1000",
         ORDER_ACCOUNT_LIMIT_MINUTE: "1000",
         ORDER_ACCOUNT_LIMIT_HOUR: "1000",
+        // The form offers photos only when Cloudinary is configured: made-up values, so nothing can reach a real account.
+        ...(productionWeb
+          ? { CLOUDINARY_CLOUD_NAME: "e2e", CLOUDINARY_API_KEY: "e2e", CLOUDINARY_API_SECRET: "e2e", CLOUDINARY_LISTING_PRESET: "e2e", CLOUDINARY_FOLDER: "e2e" }
+          : {}),
       },
     },
     {
