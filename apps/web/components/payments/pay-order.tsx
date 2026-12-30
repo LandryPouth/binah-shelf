@@ -3,7 +3,6 @@
 import type { Order, Payment } from "@binah/openapi-client";
 import { formatCameroonPhone, operatorOf } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
-import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
@@ -12,10 +11,11 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
+import { OrangeConsent } from "@/components/payments/orange-consent";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
-import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder, unbroken } from "@/lib/payments";
+import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder } from "@/lib/payments";
 
 type Operator = Payment["operator"];
 
@@ -188,20 +188,7 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
               <p className="mt-1.5 text-[13px] text-muted">{msisdn && !known ? t("operatorChoose") : t("operatorFollows")}</p>
             </TextField>
           </div>
-          {selected === "ORANGE" ? (
-            <div data-slot="orange-consent" className="mt-5">
-              <p className="text-[14px] text-ink-2">{t("orangeNotice")}</p>
-              <Label htmlFor={`${id}-consent`} className="mt-3 flex cursor-pointer items-start gap-3 py-2 font-normal">
-                <Checkbox id={`${id}-consent`} checked={consent} onCheckedChange={(checked) => setConsent(checked === true)} className="mt-0.5 size-5" />
-                <span className="text-[14px] leading-[1.45] text-ink">{msisdn ? t("consentNumber", { number: unbroken(msisdn) }) : t("consent")}</span>
-              </Label>
-              {missed && !consent ? (
-                <p role="alert" ref={alert} className="mt-1 text-[13px] text-destructive">
-                  {tOrders("refused.PAYMENT_CONSENT_REQUIRED")}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          {selected === "ORANGE" ? <OrangeConsent id={`${id}-consent`} msisdn={msisdn} checked={consent} onCheckedChange={setConsent} missing={missed > 0 && !consent} alertRef={alert} className="mt-5" /> : null}
         </form>
       </Overlay>
     </>
