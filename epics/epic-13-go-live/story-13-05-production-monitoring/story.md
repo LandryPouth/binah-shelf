@@ -18,10 +18,10 @@ Avoid: changing 14-01's scrubbing (no personal data to Sentry).
 ## Acceptance Criteria
 
 - [ ] Given the preview with its DSN, When an error is thrown on purpose (dev route of 14-01, preview only), Then it reaches Sentry tagged `preview` with the commit SHA and a readable stack (source maps).
-- [ ] Given no DSN, When the API and the web run, Then nothing is sent (14-01's test still green).
-- [ ] Given the database down, When `/health?deep=1` is called, Then 503 within 1.5 s; `/health` still 200.
-- [ ] Given 200 health calls a minute, When made, Then none is refused by 14-03's limits and none is logged at info.
-- [ ] Given `docs/ops/alerts.md` and `runbook.md`, When read, Then each alert has its rule and its first checks.
+- [x] Given no DSN, When the API and the web run, Then nothing is sent (14-01's test still green).
+- [x] Given the database down, When `/health?deep=1` is called, Then 503 within 1.5 s; `/health` still 200.
+- [x] Given 200 health calls a minute, When made, Then none is refused by 14-03's limits and none is logged at info.
+- [x] Given `docs/ops/alerts.md` and `runbook.md`, When read, Then each alert has its rule and its first checks.
 - [ ] Given the preview, When the run creates preview UptimeRobot monitors, Then they report up (proof in `## Result`).
 
 ## Commands
@@ -32,12 +32,67 @@ pnpm run lint
 pnpm run test
 ```
 
+## Decisions
+
+- `/v1/health` no longer touches the database; `?deep=1` does (the story's variant). The earlier "database down → 503" test moved to `?deep=1`.
+- The deep check has one connection of its own (`health/database-probe.ts`), not Prisma's pool: calls made while a query runs share its answer, so health calls can never hold more than one connection. It replaces Terminus' `PrismaHealthIndicator`, whose timeout leaves the query running on the app's pool.
+- Render: `?deep=1` for production, the shallow path for the preview (the story's economical check, preview only per the epic). Assumption (owner absent): Render keeps the query string of `healthCheckPath`; its documentation says nothing either way (checked with `ctx7`, 30/12). If it drops it, the check is only shallow.
+- Assumption (owner absent): the API uploads no source map. `start:prod` runs with `--enable-source-maps`, so stacks already name the TypeScript files: no token on Render, no new dependency. The web uploads its maps at build (14-01) and deletes them afterwards.
+- Assumption (owner absent): the "dev route of 14-01" the first criterion names does not exist, and the preview refuses the dev routes. Added `GET /v1/health/sentry-probe` and `GET /api/sentry-probe`, which throw on the preview only (404 elsewhere). The API one is rate limited; the web one is not (the web has no limiter).
+- A successful health call writes no access line; a failed one still does, and a deep 503 is logged and reported like any 5xx.
+- Assumption (owner absent): alert thresholds 20 errors in 10 min and 5 WhatsApp failures in 1 h.
+
+## Human to-do
+
+- [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; set the two DSNs in Render and Vercel, and `SENTRY_AUTH_TOKEN` (project:releases scope), `SENTRY_ORG`, `SENTRY_PROJECT` in Vercel only (`docs/deployment.md`, « Surveillance »).
+- [ ] (before: deploy) On the preview, open both `sentry-probe` addresses and check in Sentry the environment `preview`, the commit SHA and a readable stack (criterion 1).
+- [ ] (before: deploy) Once the preview is up, have the run create the preview UptimeRobot monitors, or create them, from `docs/ops/alerts.md` (criterion 6); check Vercel's preview protection lets them in.
+- [ ] (before: deploy) Go for the run to create the production UptimeRobot monitors and Sentry alert rules from the docs (or create them yourself).
+
+## Result`).
+
+## Commands
+
+```
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+```
+
+## Decisions
+
+- `/v1/health` no longer touches the database; `?deep=1` does (the story's variant). The earlier "database down → 503" test moved to `?deep=1`.
+- The deep check has one connection of its own (`health/database-probe.ts`), not Prisma's pool: calls made while a query runs share its answer, so health calls can never hold more than one connection. It replaces Terminus' `PrismaHealthIndicator`, whose timeout leaves the query running on the app's pool.
+- Render: `?deep=1` for production, the shallow path for the preview (the story's economical check, preview only per the epic). Assumption (owner absent): Render keeps the query string of `healthCheckPath`; its documentation says nothing either way (checked with `ctx7`, 30/12). If it drops it, the check is only shallow.
+- Assumption (owner absent): the API uploads no source map. `start:prod` runs with `--enable-source-maps`, so stacks already name the TypeScript files: no token on Render, no new dependency. The web uploads its maps at build (14-01) and deletes them afterwards.
+- Assumption (owner absent): the "dev route of 14-01" the first criterion names does not exist, and the preview refuses the dev routes. Added `GET /v1/health/sentry-probe` and `GET /api/sentry-probe`, which throw on the preview only (404 elsewhere). The API one is rate limited; the web one is not (the web has no limiter).
+- A successful health call writes no access line; a failed one still does, and a deep 503 is logged and reported like any 5xx.
+- Assumption (owner absent): alert thresholds 20 errors in 10 min and 5 WhatsApp failures in 1 h.
+
 ## Human to-do
 
 - [ ] (before: deploy) Create the Sentry organisation in the EU region with projects `binah-api` and `binah-web`; give the DSNs and a `SENTRY_AUTH_TOKEN` (project:releases scope) for Render and Vercel.
 - [ ] (before: deploy) Go for the run to create the production UptimeRobot monitors and Sentry alert rules from the docs (or create them yourself).
 
 ## Result
+
+- `/v1/health` (shallow) and `/v1/health?deep=1` (database, 1 s), `/api/health` on the web; production Render check on `?deep=1`; no access line for a successful health call.
+- Preview-only Sentry probes; API stacks mapped to TypeScript; web source maps deleted after upload.
+- `docs/ops/alerts.md`, `docs/ops/runbook.md`, `docs/deployment.md` « Surveillance ». No new environment variable, no migration, no CI change.
+- Nothing was created at Sentry or UptimeRobot and nothing was sent to them.
+- Checks (30/12): targeted unit tests of both apps; `binah-heavy … vitest --config ./vitest.config.e2e.ts test/health.e2e-spec.ts test/conventions.e2e-spec.ts test/error-reporting.e2e-spec.ts` 17/17; `pnpm run lint` (0 errors, `api:check` up to date); typecheck by the pre-commit hook; API and web builds. A built web server answered `/api/health` 200 `no-store`, the probe 404, `/fr` 200 containing « Binah Shelf » (API not running). A built API module threw with a frame on `src/prisma/prisma.service.ts`.
+- Not proven: criteria 1 and 6 (no accounts, no preview); source map upload and deletion on Vercel (no token); Render's handling of `?deep=1`; a deep check against a Neon database waking from sleep, which may exceed 1 s and answer 503 once.
+
+## Acceptance Traceability
+
+| # | Criterion | Proof |
+|---|---|---|
+| 1 | Preview error reaches Sentry with SHA and readable stack | Not proven: waits for the Sentry account and the preview. Parts only: `apps/api/test/health.e2e-spec.ts::the Sentry probe is a 404 outside the preview, a plain 500 on it`, `apps/web/__tests__/health-route.test.ts::the Sentry probe is a 404 unless the environment is the preview` |
+| 2 | No DSN, nothing sent | `apps/api/src/instrument.spec.ts::starts nothing without SENTRY_DSN, even in production`, `apps/api/test/error-reporting.e2e-spec.ts::without SENTRY_DSN: the usual 500 envelope and no call to Sentry`, `apps/web/__tests__/sentry-scrub.test.ts::none without NEXT_PUBLIC_SENTRY_DSN: Sentry is never started` |
+| 3 | Database down: deep 503 within 1.5 s, shallow 200 | `apps/api/test/health.e2e-spec.ts::database down: deep answers 503 within 1.5 s and says nothing of why, shallow stays 200`; hanging database: `apps/api/src/health/database-probe.spec.ts::answers down within 1.5 s when %s, on one connection however many calls` |
+| 4 | 200 health calls: none refused, none logged at info | `apps/api/test/health.e2e-spec.ts::200 calls in a minute, shallow and deep: none refused, none logged; a failure is logged` |
+| 5 | Each alert has its rule and first checks | Outside verify, by reading `docs/ops/alerts.md` and `runbook.md`; every section `alerts.md` points to exists (shell loop over its « … » references, 7/7 ok) |
+| 6 | Preview monitors report up | Not proven: no preview yet, none created |
 
 ### Rollback Notes
 
