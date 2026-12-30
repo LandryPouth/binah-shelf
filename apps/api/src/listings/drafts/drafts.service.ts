@@ -18,7 +18,7 @@ import { listingNotFound, MyListingsService } from '../my-listings.service.js';
 import { CreateListingDto, type MyListingDto, UpdateListingDto } from '../seller-listings.dto.js';
 import { lostARace, retriedOnRace, SellerListingsService } from '../seller-listings.service.js';
 import type { CoverCount } from '../listing-photos.js';
-import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode } from './draft-rules.js';
+import { createBodyOf, type DraftBook, type DraftContent, draftFieldErrors, missingFor, type MissingCode, picturesBefore } from './draft-rules.js';
 import type { DraftDto, DraftSummaryDto, SaveDraftDto } from './drafts.dto.js';
 
 type Tx = Prisma.TransactionClient;
@@ -487,8 +487,10 @@ export class DraftsService {
 
   /** `missingFor` of the draft `row`, against the pictures its copy counts now (a change). */
   private async missingOf(tx: Tx, row: DraftRow, content: DraftContent, errors: ReturnType<typeof errorsOf>): Promise<MissingCode[]> {
-    const before = row.listing ? await copyPictures(tx, row.listing) : 0;
-    return missingFor(content, errors, await this.cover(tx, content), before);
+    const cover = await this.cover(tx, content);
+    const { listing } = row;
+    const before = listing ? await picturesBefore(content, cover, () => copyPictures(tx, listing)) : 0;
+    return missingFor(content, errors, cover, before);
   }
 
   private async toDto(tx: Tx, row: DraftRow): Promise<DraftDto> {

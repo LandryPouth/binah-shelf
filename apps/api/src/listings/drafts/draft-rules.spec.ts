@@ -1,5 +1,5 @@
 import type { CoverCount } from '../listing-photos.js';
-import { draftFieldErrors, EMPTY_DRAFT, missingFor, type DraftContent } from './draft-rules.js';
+import { draftFieldErrors, EMPTY_DRAFT, missingFor, picturesBefore, type DraftContent } from './draft-rules.js';
 
 const PHOTO = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const complete = (patch: Partial<DraftContent> = {}): DraftContent => ({
@@ -69,5 +69,23 @@ describe('missingFor (story 15-06: what a draft still lacks, one list for every 
 
   it('the description stays optional whatever the condition (owner, 04-07)', () => {
     expect(missing(complete({ copy: { condition: 'ACCEPTABLE', priceXaf: 2500 } }))).toEqual([]);
+  });
+});
+
+describe('picturesBefore (the copy of a change draft is read only when it can matter)', () => {
+  const photos = (count: number) => complete({ photoUploadIds: Array.from({ length: count }, (_, n) => PHOTO(n + 1)) });
+
+  it('6 pictures or fewer: nothing looked up', async () => {
+    const lookUp = vi.fn(async () => 7);
+    expect(await picturesBefore(photos(6), 'NONE', lookUp)).toBe(0);
+    expect(await picturesBefore({ ...photos(5), useEditionCover: true }, 'KEPT', lookUp)).toBe(0);
+    expect(lookUp).not.toHaveBeenCalled();
+  });
+
+  it('past 6, the cover and the table of contents counted: the copy is read', async () => {
+    const lookUp = vi.fn(async () => 7);
+    expect(await picturesBefore({ ...photos(6), useEditionCover: true }, 'KEPT', lookUp)).toBe(7);
+    expect(await picturesBefore({ ...photos(6), tableOfContentsUploadId: PHOTO(9) }, 'NONE', lookUp)).toBe(7);
+    expect(lookUp).toHaveBeenCalledTimes(2);
   });
 });

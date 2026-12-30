@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { invalidFields, type InvalidField } from '../../common/errors/validation.js';
 import type { BookCondition, Rayon } from '../../generated/prisma/enums.js';
+import { PHOTOS_MAX } from '../listing-rules.js';
 import { CreateListingDto } from '../seller-listings.dto.js';
 import { type CoverCount, overPicturesCap, pictureCount } from '../listing-photos.js';
 
@@ -125,6 +126,20 @@ export function draftFieldErrors(draft: DraftContent): InvalidField[] {
   return errors;
 }
 
+/** The pictures the draft counts toward the 6: its photos, its table of contents (11-05), its kept cover. */
+function draftPictures(draft: DraftContent, cover: CoverCount): number {
+  const pictures = pictureCount(draft.photoUploadIds.length, draft.useEditionCover ? cover : 'NONE');
+  return pictures + (draft.tableOfContentsUploadId ? 1 : 0);
+}
+
+/**
+ * `missingFor`'s `before`, looked up only past `PHOTOS_MAX`: at or under it nothing is refused,
+ * whatever the copy counted.
+ */
+export async function picturesBefore(draft: DraftContent, cover: CoverCount, lookUp: () => Promise<number>): Promise<number> {
+  return draftPictures(draft, cover) > PHOTOS_MAX ? lookUp() : 0;
+}
+
 /**
  * The codes the draft still lacks, `errors` its `draftFieldErrors`; `cover`: where its kept edition
  * cover stands (15-08, `CoverCount`): toward the 6 whatever its state, toward the 1 only FOUND, as
@@ -134,8 +149,6 @@ export function draftFieldErrors(draft: DraftContent): InvalidField[] {
 export function missingFor(draft: DraftContent, errors: readonly InvalidField[], cover: CoverCount, before = 0): MissingCode[] {
   const counted = draft.useEditionCover ? cover : 'NONE';
   const photos = draft.photoUploadIds.length;
-  // The table of contents (11-05) counts among the 6 pictures, never as the one a public copy needs.
-  const tableOfContents = draft.tableOfContentsUploadId ? 1 : 0;
   const contact = errors.some((error) => error.rules.some((rule) => CONTACT_RULE.test(rule)));
   const invalid = errors.some((error) => error.rules.some((rule) => !CONTACT_RULE.test(rule)));
   const lacks: Record<MissingCode, boolean> = {
@@ -143,7 +156,7 @@ export function missingFor(draft: DraftContent, errors: readonly InvalidField[],
     AUTHOR: !text(draft.book.author),
     CONDITION: !draft.copy.condition,
     PRICE: (draft.copy.priceXaf === null || draft.copy.priceXaf === undefined) && !text(draft.copy.priceText),
-    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || overPicturesCap(pictureCount(photos, counted) + tableOfContents, before),
+    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || overPicturesCap(draftPictures(draft, cover), before),
     CONTACT_IN_TEXT: contact,
     INVALID_FIELDS: invalid,
   };
