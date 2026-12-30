@@ -2076,6 +2076,12 @@ model ProviderOperation {
   settledAt    DateTime?
   /// A collection that succeeded: what `markPaid` answered.
   orderOutcome PaymentOrderOutcome?
+  /// Orange's USSD code, while the reader may dial it (story 08-02). Personal data (it may hold a
+  /// number): never logged, erased once the operation is final or goes to review. No CHECK: a refused
+  /// write would lose the IDOPER.
+  dialCode     String?
+  /// When the code is no longer shown, on the database's clock.
+  dialUntil    DateTime?
 
   @@unique([intentId], map: "ProviderOperation_one_open", where: raw("\"state\" IN ('SENDING', 'ACCEPTED', 'PENDING', 'UNKNOWN')"))
   @@index([intentId, createdAt])

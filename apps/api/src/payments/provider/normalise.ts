@@ -1,3 +1,5 @@
+import { DIAL_SECONDS, dialCodeOf } from '../dial-code.js';
+
 /**
  * The one reading of MMGate's answers (gap G8, `docs/plans/payment-mmgate.md` §4): HTTP is always
  * 200, the result is in the JSON, and its codes overlap from one route to the next (`ETAT 400` is
@@ -6,6 +8,12 @@
  * together, `ETAT` through `Number()` (the doc warns it may come as a string). Nothing else in the
  * API reads a raw ETAT: `payments-writes.spec.ts` fails on any other file that does.
  */
+
+/**
+ * What an Orange collection in passive mode adds (story 08-02): the code to dial (null unless it is
+ * safe to show, `dial-code.ts`), the amount MMGate says to type, and the seconds to do it in.
+ */
+export type OrangeAnswer = { code: string | null; amountXaf: number | null; validationSec: number };
 
 /** The four v2 routes Binah calls (study §4.3). */
 export type ProviderRoute = 'collect' | 'disburse' | 'status' | 'balance';
@@ -17,8 +25,9 @@ export type ProviderAnswer =
   /**
    * Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. `unexpected`: a
    * collection answered an IDOPER under another code; it is followed all the same, and reported.
+   * `orange`: the answer is an Orange one (story 08-02), whatever the collection was sent as.
    */
-  | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer }
+  | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer; orange?: OrangeAnswer }
   /** Status 401 / 402: paying, or awaiting the payer's validation. */
   | { kind: 'pending' }
   /** Status 400: done. */
@@ -96,7 +105,11 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
   // An operation exists as soon as a collection names one, whatever its other code: dropping it could charge twice.
   if (route === 'collect') {
     const idoper = idoperOf(body);
-    if (idoper) return inserted && !twice ? { kind: 'accepted', idoper } : { kind: 'accepted', idoper, unexpected: { route, etat, codeInterpretation: interpretation } };
+    if (idoper) {
+      const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
+      const orange = orangeOf(body, unexpected === undefined);
+      return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}) };
+    }
   }
 
   // The interpretations name their case whatever the number says.
@@ -144,6 +157,21 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
       return amount === null ? unknown(route, etat, interpretation) : { kind: 'solde', amount };
     }
   }
+}
+
+/**
+ * The Orange fields of a collection, when any of the first three is there. `expected`: the IDOPER
+ * came with 200; under another code it may be another operation's, so its code is not shown.
+ */
+function orangeOf(body: Record<string, unknown>, expected: boolean): OrangeAnswer | null {
+  const there = [body.MODE_ORANGE, body.USSD_CLIENT, body.TEL_URI].some((value) => value !== undefined && value !== null && value !== '' && value !== false);
+  if (!there) return null;
+  const seconds = codeOf(body.CLIENT_VALIDATION_SEC);
+  return {
+    code: expected ? dialCodeOf(body.USSD_CLIENT, body.TEL_URI) : null,
+    amountXaf: amountOf(body.MONTANT_A_COMPOSER),
+    validationSec: seconds && seconds > 0 ? Math.min(seconds, DIAL_SECONDS) : DIAL_SECONDS,
+  };
 }
 
 function accepted(body: Record<string, unknown>, route: ProviderRoute, etat: number, interpretation: string | null): ProviderAnswer {

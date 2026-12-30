@@ -37,7 +37,7 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['collection: zero amount 900 (documented)', 'collect', { ETAT: 900 }, { kind: 'invalid' }],
   ['collection: probable duplicate 600', 'collect', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true }, { kind: 'duplicate' }],
   ['collection: duplicate named only by its interpretation', 'collect', { ETAT: '600', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
-  ['collection: Orange passive mode is still inserted', 'collect', { IDOPER: 'OP9', ETAT: 200, MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: '#150*50#', TEL_URI: 'tel:%23150*50%23', MONTANT_A_COMPOSER: 14000, CLIENT_VALIDATION_SEC: 180 }, { kind: 'accepted', idoper: 'OP9' }],
+  ['collection: Orange passive mode is still inserted', 'collect', { IDOPER: 'OP9', ETAT: 200, MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: '#150*50#', TEL_URI: 'tel:%23150*50%23', MONTANT_A_COMPOSER: 14000, CLIENT_VALIDATION_SEC: 180 }, { kind: 'accepted', idoper: 'OP9', orange: { code: '#150*50#', amountXaf: 14_000, validationSec: 180 } }],
   // §4.2: zero amount probed: ETAT 400 V2_BODY_INVALID, not the documented 900
   ['collection: body invalid (probed)', 'collect', { ETAT: 400, codeInterpretation: 'V2_BODY_INVALID', message: 'Champs requis : msisdn (ou expo) et amount' }, { kind: 'invalid' }],
 
@@ -125,5 +125,59 @@ describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
   it('never reads an interpretation that is not a code constant', () => {
     const read = normalise('collect', { ETAT: 777, codeInterpretation: 'Aïcha 671731432' });
     expect(read).toEqual({ kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: null } });
+  });
+});
+
+describe('an Orange answer in passive mode (story 08-02)', () => {
+  const orange = {
+    IDOPER: 'OP7',
+    ETAT: 200,
+    MONT: 14_000,
+    MODE_ORANGE: 'CLIENT_INITIE',
+    USSD_CLIENT: '#150*47*123456#',
+    TEL_URI: 'tel:%23150*47*123456%23',
+    MONTANT_A_COMPOSER: 14_000,
+    CLIENT_VALIDATION_SEC: 180,
+  };
+  const read = (over: Record<string, unknown> = {}) => normalise('collect', { ...orange, ...over });
+  const code = '#150*47*123456#';
+
+  it('gives the code, the amount to type and the seconds, beside the IDOPER', () => {
+    expect(read()).toEqual({ kind: 'accepted', idoper: 'OP7', orange: { code, amountXaf: 14_000, validationSec: 180 } });
+    expect(read({ MONTANT_A_COMPOSER: '14000', CLIENT_VALIDATION_SEC: '120' })).toMatchObject({ orange: { amountXaf: 14_000, validationSec: 120 } });
+  });
+
+  it.each(['MODE_ORANGE', 'USSD_CLIENT', 'TEL_URI'])('%s alone makes it an Orange answer', (field) => {
+    expect(normalise('collect', { IDOPER: 'OP7', ETAT: 200, [field]: orange[field as keyof typeof orange] })).toHaveProperty('orange');
+  });
+
+  it('an answer without them, or with them empty, is not one', () => {
+    expect(normalise('collect', { IDOPER: 'OP7', ETAT: 200, MONTANT_A_COMPOSER: 14_000, CLIENT_VALIDATION_SEC: 180 })).toEqual({ kind: 'accepted', idoper: 'OP7' });
+    expect(normalise('collect', { IDOPER: 'OP7', ETAT: 200, MODE_ORANGE: null, USSD_CLIENT: '', TEL_URI: false })).toEqual({ kind: 'accepted', idoper: 'OP7' });
+  });
+
+  it.each([
+    ['missing', undefined, 180],
+    ['zero', 0, 180],
+    ['unreadable', 'soon', 180],
+    ['longer than 3 minutes', 900, 180],
+  ])('the seconds %s: %s gives 180', (_name, value, expected) => {
+    expect(read({ CLIENT_VALIDATION_SEC: value })).toMatchObject({ orange: { validationSec: expected } });
+  });
+
+  it('a code or an amount we cannot read is null', () => {
+    expect(read({ USSD_CLIENT: '#150*x#' })).toMatchObject({ orange: { code: null } });
+    expect(read({ TEL_URI: 'tel:%23999%23' })).toMatchObject({ orange: { code: null } });
+    expect(read({ MONTANT_A_COMPOSER: undefined })).toMatchObject({ orange: { amountXaf: null } });
+    expect(read({ MONTANT_A_COMPOSER: '0x36b0' })).toMatchObject({ orange: { amountXaf: null } });
+  });
+
+  it('an IDOPER under another code than 200 gives no code: it may be another operation’s', () => {
+    expect(read({ ETAT: 500 })).toMatchObject({ kind: 'accepted', idoper: 'OP7', unexpected: { etat: 500 }, orange: { code: null } });
+  });
+
+  it('a duplicate or a failure carries no code', () => {
+    expect(read({ ETAT: 600 })).not.toHaveProperty('orange');
+    expect(normalise('collect', { ...orange, IDOPER: undefined, ETAT: 202 })).toEqual({ kind: 'bad_number' });
   });
 });

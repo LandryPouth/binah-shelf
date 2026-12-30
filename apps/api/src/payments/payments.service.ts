@@ -7,17 +7,21 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockActiveAccount } from '../identity/public/index.js';
 import { lockPaymentOrder, paymentOrder, type PaymentOrder, shopCanTakeOrder } from '../orders/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { dialOf } from './dial-code.js';
 import { OperationBook } from './operation-book.js';
 import { PayingNumberLimit } from './paying-number-limit.js';
 import { orderEnded, readerState, tellingOperation } from './payment-state.js';
-import type { PayOrderDto, PaymentDto } from './payments.dto.js';
+import type { PaymentDto, PaymentOperatorName, PayOrderDto } from './payments.dto.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from './provider/payment-provider.js';
 
 const NOT_FOUND = () => new ApiError(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Cette commande est introuvable.');
 const accountGone = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
 
-/** The least time left on the reservation to ask for a payment: to find the phone, type the code and be read by the job. */
-export const MIN_HOLD_LEFT_MS = 2 * 60_000;
+/**
+ * The least time left on the reservation to ask for a payment: to find the phone, type the code and
+ * be read by the job. With Orange the reader has 3 minutes to dial, then 1 to be read.
+ */
+export const MIN_HOLD_LEFT_MS: Record<PaymentOperatorName, number> = { MTN: 2 * 60_000, ORANGE: 4 * 60_000 };
 
 /**
  * The database's clock, now (not the transaction's start: this one may have queued behind another).
@@ -50,10 +54,12 @@ export class PaymentsService {
   /** `POST /v1/orders/{ref}/payments`: the order's buyer only (anyone else: 404, nothing written or sent). */
   async pay(userId: string, ref: string, body: PayOrderDto): Promise<PaymentDto> {
     const order = await this.ownOrder(userId, ref);
-    // A number known to be Orange's cannot be asked by MTN: the order would wait for nothing until its hold ends.
-    if (body.operator !== 'MTN' || operatorOf(body.msisdn) === 'ORANGE') throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_OPERATOR_UNAVAILABLE', 'Orange Money arrive bientôt : payez avec un numéro MTN.');
+    // The number says the operator (story 08-02); the request's is read only for one neither is known to own.
+    const operator = operatorOf(body.msisdn) ?? body.operator;
+    // Before anything is written or sent: an Orange reader has been told of the 3 minutes.
+    if (operator === 'ORANGE' && body.consent !== true) throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_CONSENT_REQUIRED', 'Cochez la case pour payer avec Orange Money.');
 
-    const operationId = await this.begin(order, body);
+    const operationId = await this.begin(order, body.msisdn, operator);
     if (operationId) await this.collect(operationId, order, body.msisdn);
     return this.current(userId, ref);
   }
@@ -65,23 +71,23 @@ export class PaymentsService {
    * order and its shop, as `PaymentSettlement` does. On the database's clock: an instance whose clock
    * is off neither misses the open operation nor stretches the reservation.
    */
-  private async begin(order: PaymentOrder, body: PayOrderDto): Promise<string | null> {
+  private async begin(order: PaymentOrder, msisdn: string, operator: PaymentOperatorName): Promise<string | null> {
     let giveBack = () => {};
     try {
       return await this.prisma.$transaction(async (tx) => {
         if (!(await lockActiveAccount(tx, order.buyerId))) throw accountGone();
-        const intentId = await this.lockIntent(tx, order, body);
+        const intentId = await this.lockIntent(tx, order, msisdn, operator);
         const current = (await lockPaymentOrder(tx, order.ref)) ?? order;
         if (await tx.providerOperation.findFirst({ where: { intentId, state: { not: 'CANCELLED' } }, select: { id: true } })) return null;
         const now = await databaseNow(tx);
         if (current.status !== 'PENDING_PAYMENT' || current.holdExpiresAt <= now) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_NOT_PAYABLE', 'Cette commande ne peut plus être payée.');
-        if (current.holdExpiresAt.getTime() - now.getTime() < MIN_HOLD_LEFT_MS)
-          throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_TOO_LATE', 'La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.');
+        if (current.holdExpiresAt.getTime() - now.getTime() < MIN_HOLD_LEFT_MS[operator])
+          throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_TOO_LATE', 'La réservation de vos livres se termine trop tôt pour payer. Commandez de nouveau ensuite.');
         // The money could only be owed back: nothing is asked.
         if (!(await shopCanTakeOrder(tx, order.id))) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_SHOP_UNAVAILABLE', 'Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.');
-        giveBack = this.numbers.take(order.buyerId, body.msisdn);
+        giveBack = this.numbers.take(order.buyerId, msisdn);
         // A retry after a failure: the same intent, the number and operator chosen now.
-        await tx.paymentIntent.update({ where: { id: intentId }, data: { status: 'OPEN', operator: body.operator, msisdn: body.msisdn, amountXaf: order.totalXaf } });
+        await tx.paymentIntent.update({ where: { id: intentId }, data: { status: 'OPEN', operator, msisdn, amountXaf: order.totalXaf } });
         const operation = await tx.providerOperation.create({ data: { intentId, kind: 'COLLECT', state: 'SENDING', createdAt: now }, select: { id: true } });
         return operation.id;
       });
@@ -99,12 +105,15 @@ export class PaymentsService {
     const order = await this.ownOrder(userId, ref);
     const intent = await this.prisma.paymentIntent.findFirst({
       where: { orderId: order.id, purpose: 'COLLECTION' },
-      select: { id: true, amountXaf: true, operator: true, msisdn: true, operations: { orderBy: { createdAt: 'desc' }, select: { state: true, orderOutcome: true, raw: true } } },
+      select: { id: true, amountXaf: true, operator: true, msisdn: true, operations: { orderBy: { createdAt: 'desc' }, select: { state: true, orderOutcome: true, raw: true, dialCode: true, dialUntil: true } } },
     });
     if (!intent) throw new ApiError(HttpStatus.NOT_FOUND, 'PAYMENT_NOT_FOUND', 'Aucun paiement pour cette commande.');
     const ended = orderEnded(order, new Date());
-    const { state, failure } = readerState(order.status, tellingOperation(intent.operations), ended);
-    return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf, orderEnded: ended };
+    const telling = tellingOperation(intent.operations);
+    const { state, failure } = readerState(order.status, telling, ended);
+    // On the database's clock, as the operation's creation was written.
+    const dial = intent.operator === 'ORANGE' && state === 'WAITING_PHONE' && telling ? dialOf(telling, await databaseNow(this.prisma)) : null;
+    return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf, orderEnded: ended, dial };
   }
 
   /** The order `ref` when `userId` bought it; 404 otherwise, the same answer as an unknown order. */
@@ -116,10 +125,10 @@ export class PaymentsService {
   }
 
   /** The order's collection intent, created once (the partial unique index) and locked: two taps queue here. */
-  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, body: PayOrderDto): Promise<string> {
+  private async lockIntent(tx: Prisma.TransactionClient, order: PaymentOrder, msisdn: string, operator: PaymentOperatorName): Promise<string> {
     await tx.$executeRaw`
       INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "status", "createdAt", "updatedAt")
-      VALUES (${randomUUID()}::uuid, ${order.id}::uuid, 'COLLECTION', ${order.totalXaf}, ${body.operator}::"PaymentOperator", ${body.msisdn}, 'OPEN', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')
+      VALUES (${randomUUID()}::uuid, ${order.id}::uuid, 'COLLECTION', ${order.totalXaf}, ${operator}::"PaymentOperator", ${msisdn}, 'OPEN', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')
       ON CONFLICT ("orderId", "purpose") WHERE "purpose" = 'COLLECTION' DO NOTHING`;
     const [intent] = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "PaymentIntent" WHERE "orderId" = ${order.id}::uuid AND "purpose" = 'COLLECTION' FOR UPDATE`;

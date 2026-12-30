@@ -37,7 +37,7 @@ const order = (status: Order["status"]) =>
     createdAt: "2026-12-15T10:00:00.000Z",
     handover: null,
   }) as unknown as Order;
-const payment = (state: Payment["state"], orderEnded: boolean): Payment => ({ paymentId: "p1", state, failure: state === "FAILED" ? "REFUSED" : null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded });
+const payment = (state: Payment["state"], orderEnded: boolean): Payment => ({ paymentId: "p1", state, failure: state === "FAILED" ? "REFUSED" : null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded, dial: null });
 
 let current: Order;
 let paid: { status: number; body?: Payment } | "network";

@@ -176,6 +176,25 @@ describe('SimulatedProvider (G11): the script picked by the last digit', () => {
     expect(await restarted.status('OP-REAL-1')).toEqual({ kind: 'not_found' });
   });
 
+  it('an Orange number gets a code; …0 is paid on the seventh read, …3 refused (story 08-02)', async () => {
+    const provider = new SimulatedProvider();
+    const answer = (await provider.collect(request('690000000'))) as { idoper: string };
+    expect(answer).toMatchObject({ kind: 'accepted', orange: { code: '#150*47*000000#', amountXaf: request('690000000').amountXaf, validationSec: 180 } });
+    for (let read = 0; read < 6; read++) expect(await provider.status(answer.idoper)).toEqual({ kind: 'pending' });
+    expect(await provider.status(answer.idoper)).toEqual({ kind: 'succeeded' });
+    const refused = (await provider.collect(request('690000003'))) as { idoper: string };
+    expect(await provider.status(refused.idoper)).toEqual({ kind: 'pending' });
+    expect(await provider.status(refused.idoper)).toEqual({ kind: 'cancelled' });
+  });
+
+  it('an Orange …4 is never dialed; …5 asks to type another amount; an MTN number gets no code', async () => {
+    const provider = new SimulatedProvider();
+    const ignored = (await provider.collect(request('690000004'))) as { idoper: string };
+    for (let read = 0; read < 20; read++) expect(await provider.status(ignored.idoper)).toEqual({ kind: 'pending' });
+    expect(await provider.collect(request('690000005'))).toMatchObject({ orange: { amountXaf: request('690000005').amountXaf + 100 } });
+    expect(await provider.collect(request('670000000'))).not.toHaveProperty('orange');
+  });
+
   it('pays out and reads a zero balance', async () => {
     const provider = new SimulatedProvider();
     expect((await provider.disburse(request('699000000'))).kind).toBe('accepted');
