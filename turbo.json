@@ -40,6 +40,7 @@
       ],
       "env": [
         "API_URL",
+        "CSP_ENFORCE",
         "EDGE_PROXY_SECRET",
         "NEXT_PUBLIC_*",
         "PRODUCTION_API_URL",

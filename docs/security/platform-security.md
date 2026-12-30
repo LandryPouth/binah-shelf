@@ -8,7 +8,12 @@
 strict-origin-when-cross-origin`, pas de `X-Powered-By`.
 
 **Site** (`apps/web/lib/security-headers.ts`) : les mêmes en-têtes fixes, plus `Permissions-Policy`
-(caméra sur les pages du vendeur seulement ; ni micro ni position).
+(caméra permise au site lui-même, jamais à un tiers ; ni micro ni position). La caméra est permise sur
+toutes les pages : le navigateur garde l'en-tête de la première page ouverte, et un vendeur entré par
+l'accueil arrive au studio sans recharger. Le navigateur demande toujours son accord à la personne.
+
+Une réponse sans page (un fichier, une adresse avec un point comme `/foo.bar`) porte une CSP minimale :
+`frame-ancestors 'none'; object-src 'none'; base-uri 'self'`.
 
 **CSP des pages** (`apps/web/proxy.ts`), avec un nonce neuf à chaque requête :
 
@@ -23,8 +28,8 @@ Trois modes :
 
 - **développement** : aucune CSP (les outils de Next en ont besoin) ;
 - **préview** : `Content-Security-Policy-Report-Only`, les violations s'affichent dans la console ;
-- **production** : appliquée avec `CSP_ENFORCE=true`. Remettre `false` et redéployer revient au
-  mode précédent sans changer le code.
+- **production** : appliquée avec `CSP_ENFORCE=true`. La mise en ligne refuse une variable absente ou
+  mal écrite (`True`, `1`). Remettre `false` et redéployer revient au mode précédent sans changer le code.
 
 Un nouveau service appelé par le navigateur s'ajoute dans `contentSecurityPolicy()`, avec son test.
 `pnpm --filter @binah/e2e-tests test:e2e:csp` ouvre les pages du site compilé, CSP appliquée, en
@@ -92,9 +97,12 @@ bloquent le compte 15 minutes ; le troisième blocage en 24 heures dure 24 heure
 ## Vérifier en ligne
 
 ```
-curl -sI https://<site>/fr | grep -iE 'content-security|strict-transport|x-frame|x-powered'
+curl -sI https://<site>/fr | grep -i '^content-security-policy:.*nonce-' || echo 'CSP NON APPLIQUÉE'
+curl -sI https://<site>/fr | grep -iE '^(strict-transport|x-frame|permissions-policy|x-powered)'
 curl -sI https://<API>/v1/health | grep -iE 'strict-transport|nosniff|x-powered'
 curl -s https://<site>/.well-known/security.txt
 ```
 
-`x-powered-by` ne doit jamais apparaître.
+La première ligne doit montrer la CSP. « CSP NON APPLIQUÉE » veut dire que le site n'envoie que
+`content-security-policy-report-only`, qui ne bloque rien : vérifiez `CSP_ENFORCE`. `x-powered-by`
+ne doit jamais apparaître.

@@ -10,7 +10,7 @@ type Env = SeoEnv & { SECURITY_CONTACT?: string };
 
 /** Where a report goes until the operator names an address (development and previews only). */
 export const FALLBACK_SECURITY_CONTACT = "https://github.com/LandryPouth/binah-shelf/security/advisories/new";
-/** RFC 9116 asks for an expiry under a year: each answer is good for 180 days from now. */
+/** RFC 9116 asks for an expiry under a year: the file is written by the build and good for 180 days after it. */
 export const SECURITY_TXT_LIFETIME_DAYS = 180;
 
 /** The file's text for `env` at `now`: Contact, Expires, Preferred-Languages, Canonical. */

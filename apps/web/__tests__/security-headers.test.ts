@@ -11,8 +11,8 @@ import {
   CSP_REPORT_ONLY_HEADER,
   cspHeaderName,
   newNonce,
+  FALLBACK_CSP,
   PERMISSIONS_POLICY,
-  SELLER_PERMISSIONS_POLICY,
   securityHeaderRules,
   sentryIngestOrigin,
   staticSecurityHeaders,
@@ -141,30 +141,38 @@ describe("the proxy stamps each page with its policy (story 13-02)", () => {
 describe("the fixed headers of every answer (story 13-02)", () => {
   const value = (headers: { key: string; value: string }[], key: string) => headers.find((header) => header.key === key)?.value;
 
-  it("outside development: HSTS a year with subdomains, nosniff, DENY, the referrer policy, no camera", () => {
+  it("outside development: HSTS a year with subdomains, nosniff, DENY, the referrer policy, and a minimal CSP", () => {
     const headers = staticSecurityHeaders({ NODE_ENV: "production" });
     expect(value(headers, "Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
     expect(value(headers, "X-Content-Type-Options")).toBe("nosniff");
     expect(value(headers, "X-Frame-Options")).toBe("DENY");
     expect(value(headers, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(value(headers, "Permissions-Policy")).toBe(PERMISSIONS_POLICY);
-    expect(PERMISSIONS_POLICY).toMatch(/(^|, )camera=\(\)/);
+    // The proxy's page policy replaces it; a path the proxy skips (`/foo.bar`, a file) keeps this one.
+    expect(value(headers, "Content-Security-Policy")).toBe(FALLBACK_CSP);
+    expect(FALLBACK_CSP).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
     expect(PERMISSIONS_POLICY).toMatch(/geolocation=\(\)/);
     expect(PERMISSIONS_POLICY).toMatch(/microphone=\(\)/);
   });
 
-  it("in development, no HSTS (localhost over plain http)", () => {
-    expect(value(staticSecurityHeaders({ NODE_ENV: "development" }), "Strict-Transport-Security")).toBeUndefined();
+  it("in development, no HSTS (localhost over plain http) and no CSP", () => {
+    const headers = staticSecurityHeaders({ NODE_ENV: "development" });
+    expect(value(headers, "Strict-Transport-Security")).toBeUndefined();
+    expect(value(headers, "Content-Security-Policy")).toBeUndefined();
   });
 
-  it("the camera only on the seller's pages (the barcode scanner, the photo picker), the rule written after the general one", () => {
+  it("the page's own policy holds every directive of the minimal one (both sent, nothing changes)", () => {
+    const page = directives(contentSecurityPolicy("n", { https: true }, {}));
+    for (const [name, sources] of directives(FALLBACK_CSP)) expect(page.get(name), name).toEqual(sources);
+  });
+
+  // The policy is fixed when the document loads and a click inside the site loads none: a seller who
+  // enters at `/fr` keeps the headers of `/fr` in the studio, where « Scanner » needs the camera (15-10).
+  it("allows the camera to the site itself on every page, one rule for all, never to a third party", () => {
+    expect(PERMISSIONS_POLICY).toMatch(/^camera=\(self\), /);
     const rules = securityHeaderRules({ NODE_ENV: "production" });
-    expect(rules[0]?.source).toBe("/:path*");
-    const seller = rules.slice(1);
-    expect(seller.map((rule) => rule.source)).toEqual(["/:locale(fr|en)/seller", "/:locale(fr|en)/seller/:path*"]);
-    for (const rule of seller) expect(rule.headers).toEqual([{ key: "Permissions-Policy", value: SELLER_PERMISSIONS_POLICY }]);
-    expect(SELLER_PERMISSIONS_POLICY).toMatch(/^camera=\(self\), /);
-    expect(SELLER_PERMISSIONS_POLICY).toMatch(/microphone=\(\)/);
+    expect(rules.map((rule) => rule.source)).toEqual(["/:path*"]);
+    expect(rules.flatMap((rule) => rule.headers).filter((header) => header.key === "Permissions-Policy").map((header) => header.value)).toEqual([PERMISSIONS_POLICY]);
   });
 
   it("next.config loads with no `@/` import on its way (Next does not resolve the alias there: the build stops)", () => {
@@ -205,6 +213,19 @@ describe("/.well-known/security.txt (story 13-02)", () => {
     const expires = new Date(/Expires: (\S+)/.exec(text)?.[1] ?? "");
     expect(expires.getTime() - now.getTime()).toBeLessThan(365 * 24 * 3600 * 1000);
     expect(expires.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  it("refuses a placeholder contact, at the production build and when the file is written", () => {
+    for (const bad of ["mailto:security@example.invalid", "https://www.example.invalid/security", "mailto:security@example.com", "https://binah.example/security", "https://localhost/security", "mailto:security@EXAMPLE.org"]) {
+      expect(securityContactProblem(bad), bad).toMatch(/placeholder/);
+      expect(securityTxt({ SECURITY_CONTACT: bad }, now), bad).toContain(`Contact: ${FALLBACK_SECURITY_CONTACT}\n`);
+    }
+    expect(securityContactProblem("mailto:security@notexample.com")).toBeNull();
+  });
+
+  it("is written once per build, so an abandoned site's file expires", async () => {
+    const route = await import("../app/security.txt/route");
+    expect(route.dynamic).toBe("force-static");
   });
 
   it("without a valid contact, the repository's report form stands in (never an empty Contact)", () => {

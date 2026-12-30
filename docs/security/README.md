@@ -26,4 +26,6 @@ quoi faire si quelque chose fuit.
 ## Signaler une faille
 
 Le site publie `/.well-known/security.txt`. Son contact est `SECURITY_CONTACT` (Vercel), obligatoire
-en production. Sa date d'expiration se renouvelle seule.
+en production ; une adresse d'exemple y est refusée. Le fichier est écrit à chaque mise en ligne et
+expire 180 jours après : un site qu'on ne met plus à jour cesse d'annoncer un contact. Sans mise en
+ligne pendant six mois, redéployez.

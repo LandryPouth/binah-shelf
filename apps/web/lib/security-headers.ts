@@ -75,21 +75,25 @@ export function contentSecurityPolicy(nonce: string, options: { https: boolean }
 }
 
 /**
- * The camera: only the seller's pages ask for it (the barcode scanner of story 15-10, the photo
- * picker); everywhere else, like the microphone and the location, it is refused to the page and
- * to anything it embeds.
+ * The camera is allowed to the site itself on every page, never to a third party; the microphone, the
+ * location and the rest to nobody. Not « on the seller's pages only »: the browser keeps the policy of
+ * the document it loaded, and the site's links load none, so a seller who enters by `/fr` would reach
+ * the studio's barcode scanner (story 15-10) with the camera refused. The person is still asked.
  */
-const PERMISSIONS = "accelerometer=(), autoplay=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
-export const PERMISSIONS_POLICY = `camera=(), ${PERMISSIONS}`;
-export const SELLER_PERMISSIONS_POLICY = `camera=(self), ${PERMISSIONS}`;
-/** The seller's pages, in both languages: the only ones the camera is allowed on. */
-export const SELLER_PAGES = ["/:locale(fr|en)/seller", "/:locale(fr|en)/seller/:path*"] as const;
+export const PERMISSIONS_POLICY =
+  "camera=(self), accelerometer=(), autoplay=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+
+/**
+ * What an answer the proxy does not stamp carries (a file, `/foo.bar` and its 404). The page's policy
+ * replaces it, and holds the same three directives: were both sent, nothing would change.
+ */
+export const FALLBACK_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 type Header = { key: string; value: string };
 
 /**
  * The fixed headers of every answer (`next.config.ts` `headers()`). HSTS a year, subdomains
- * included, outside development (a browser ignores it over plain http anyway).
+ * included, and the minimal CSP, outside development (a browser ignores HSTS over plain http anyway).
  */
 export function staticSecurityHeaders(env: Env = process.env): Header[] {
   const headers: Header[] = [
@@ -98,14 +102,12 @@ export function staticSecurityHeaders(env: Env = process.env): Header[] {
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
   ];
-  if (env.NODE_ENV !== "development") headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
+  if (env.NODE_ENV !== "development")
+    headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }, { key: CSP_HEADER, value: FALLBACK_CSP });
   return headers;
 }
 
-/** `next.config.ts` `headers()`: every path, then the seller's pages, whose camera rule wins (last match). */
+/** `next.config.ts` `headers()`: one rule for every path. */
 export function securityHeaderRules(env: Env = process.env): { source: string; headers: Header[] }[] {
-  return [
-    { source: "/:path*", headers: staticSecurityHeaders(env) },
-    ...SELLER_PAGES.map((source) => ({ source, headers: [{ key: "Permissions-Policy", value: SELLER_PERMISSIONS_POLICY }] })),
-  ];
+  return [{ source: "/:path*", headers: staticSecurityHeaders(env) }];
 }
