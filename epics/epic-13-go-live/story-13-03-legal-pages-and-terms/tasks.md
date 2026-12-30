@@ -34,27 +34,31 @@
 
 Done, not yet verified or reviewed (verify, review and evidence come at closure).
 
-- API: `User.termsAcceptedAt` and `termsVersion` (migration `20261230000000_terms_acceptance`, rollback in `apps/api/prisma/rollbacks/`). Every route that signs in answers 403 `TERMS_NOT_ACCEPTED` until the current version is accepted, but `GET /v1/auth/me` and `POST /v1/me/terms`. Email sign-up needs `acceptTerms: true` (400 `TERMS_REQUIRED`).
-- Web: `/legal/{terms,privacy,notice,cookies}` in fr and en, footer links, sitemap, the box at sign-up, the blocking acceptance step (dialog, full-height drawer on a phone), placeholders in `publisher.ts` refused by a Vercel production build.
+- API: `User.termsAcceptedAt` and `termsVersion` (migration `20261230000000_terms_acceptance`, rollback in `apps/api/prisma/rollbacks/`). Every route that signs in answers 403 `TERMS_NOT_ACCEPTED` until the current version is accepted, but `GET /v1/auth/me`, `POST /v1/me/terms`, `GET /v1/me` and `DELETE /v1/me`. Sign-up by email and the acceptance need `acceptTerms: true` (400 `TERMS_REQUIRED`) and the version shown (another or none: 409 `TERMS_VERSION_CHANGED`). A newer acceptance counts and is never overwritten.
+- Web: `/legal/{terms,privacy,notice,cookies}` in fr and en, footer links, sitemap, the box at sign-up, the blocking acceptance step (dialog, full-height drawer on a phone, with account deletion), reopened by `fetchWithSession` on a 403 `TERMS_NOT_ACCEPTED`, `checkout.terms` rewritten with a link to the terms, placeholders in `publisher.ts` refused by a Vercel production build.
 - Docs: `docs/legal/registre-des-traitements.md`, `docs/legal/processors.md`, models marked `/// @personal`.
 
-Tests (targeted):
+Tests after the review round 1 corrections (targeted):
 
-- API e2e on `binah_s1303_test`: terms and migration 14/14; identity and auth e2e green after two exact-shape fixes. API unit and coverage specs green.
-- Web: the story's own tests and 25 files around the shell and messages, 246/246; UI overlay tests 53/53, search components 40/40.
-- `tsc --noEmit` (shared, ui, web, api), lint:deps, the four `scripts/check-*`, `api:check`: clean.
-- Not run: the other e2e files, where the only change is `acceptTerms: true` on `register` calls; the full suite; verify.
+- API e2e, named files, green: the 26 files using the `cart-world` or `request-world` fixtures and `terms.e2e-spec.ts` (27 files, 300 tests, `binah_s1303_test`); the other files whose sign-up calls changed, with `terms` and the migration (45 files, 632 tests); `account`, `account-deletion-hooks` and the migration again (3 files, 28 tests). API unit and coverage specs of the story: 6/6.
+- Web: 10 files of the story and around it, 150/150. The deletion from the step, the step's 409 and the sign-up's 409 message were each seen failing with the code broken, then restored.
+- `pnpm typecheck`, `pnpm lint` (0 errors, the four `scripts/check-*` included), `lint:deps`, `api:check`: clean.
+- Not run: the full suite; verify.
 
-Browser check (outside verify, `cdt`, throwaway database `binah_s1303_demo` with the demo seed):
+Browser check after the corrections (outside verify, `cdt`, isolated context, `binah_s1303_demo` migrated, servers through `binah-serve` and stopped after):
 
-- The four pages, fr at 1440 px and en at 390 px: title, version and date, draft line, sections, footer links, no horizontal scroll, no console error.
-- Sign-up at 390 px without the box: refused under the box, focus on it, no request sent.
-- Demo account with its acceptance cleared: dialog at 1440 px, full-height drawer at 390 px; Escape does not close it; a private page is not rendered behind it; `/api/v1/cart`, `/orders`, `/shelf` answer 403 `TERMS_NOT_ACCEPTED`; accepting stored version 1 and showed the page; « continue reading » and sign-out work; no step on `/legal/*`.
+- fr at 390 px: after « Continuer à lire sans accepter », « Ajouter au panier » reopened the step (403 on the call); accepted, the copy went in the cart with the success toast.
+- fr at 390 px: checkout with a new address typed, acceptance cleared in the database, « Payer »: the step came over the form, the address stayed; accepted, the order was created once, with that address.
+- « Supprimer mon compte » from the step, fr at 390 px and en at 1440 px: the confirmation opened, « Garder mon compte » went back to the step; nothing was deleted. Escape does not close the step.
+- `/fr/requests` and `/en/requests`: readable after « Continuer à lire », without « Mes demandes ».
+- The step at 360x640, private and public page: every button inside the screen, no horizontal scroll.
+- The four legal pages, fr at 390 px and en at 1440 px: title, draft line, no horizontal scroll, taller than the screen, no step over them, no console error.
 
 Found, not changed:
 
 - `pnpm seed:demo` on an empty database fails at `seed-demo.ts` (`bookRequest.create` passes `budgetXaf`, which the schema no longer has since 11-09). It fails after shops, accounts, books and orders, so this check still had its accounts.
-- The checkout text `checkout.terms` promises no fee added by Binah Shelf and names « les conditions de {shop} », which do not exist: it disagrees with the 14/12 fee decision and with the terms page.
+
+- By reading the code, not seen in the browser: the tastes dialog of the signed-in home (`saveTastes`, `lib/connected-home.ts`) shows its generic failure, not the terms sentence, when a reader declines the step it opened.
 
 Left behind: databases `binah_s1303_test` and `binah_s1303_demo` (not dropped).
 
