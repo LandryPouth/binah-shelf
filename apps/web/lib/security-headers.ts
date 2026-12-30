@@ -50,9 +50,10 @@ export function sentryIngestOrigin(env: Env = process.env): string | null {
  * bars) that no nonce can cover, and a style cannot run code. Images: the site, Cloudinary, and
  * the `blob:`/`data:` previews of a photo being picked. Calls: the site (the API is reached through
  * its `/api/v1` rewrite), Cloudinary's upload endpoint, Sentry's ingest. Nothing may frame a page.
- * `https` adds `upgrade-insecure-requests` (never on a plain-http local check).
+ * `upgrade-insecure-requests` only on https (never on a plain-http local check) and in an enforced
+ * policy: a report-only one ignores it and the browser says so as a console error on every page.
  */
-export function contentSecurityPolicy(nonce: string, options: { https: boolean }, env: Env = process.env): string {
+export function contentSecurityPolicy(nonce: string, options: { https: boolean; enforced: boolean }, env: Env = process.env): string {
   const sentry = sentryIngestOrigin(env);
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
@@ -70,7 +71,7 @@ export function contentSecurityPolicy(nonce: string, options: { https: boolean }
     ["form-action", "'self'"],
     ["frame-ancestors", "'none'"],
   ];
-  if (options.https) directives.push(["upgrade-insecure-requests"]);
+  if (options.https && options.enforced) directives.push(["upgrade-insecure-requests"]);
   return directives.map((directive) => directive.join(" ")).join("; ");
 }
 
@@ -83,17 +84,25 @@ export function contentSecurityPolicy(nonce: string, options: { https: boolean }
 export const PERMISSIONS_POLICY =
   "camera=(self), accelerometer=(), autoplay=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
 
-/**
- * What an answer the proxy does not stamp carries (a file, `/foo.bar` and its 404). The page's policy
- * replaces it, and holds the same three directives: were both sent, nothing would change.
- */
+/** What an answer the proxy does not stamp carries (a file, an image, an API answer). */
 export const FALLBACK_CSP = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+/*
+ * The paths the proxy skips: Next's own files, this server's `/api/` and `/webhooks/`, and the files
+ * it serves by name. Every other address goes through the proxy and gets a page's policy and nonce,
+ * one with a dot included (`/%66r/books/a.b` renders the French route). `proxy.ts` writes these in
+ * its matcher as a literal, which is all Next reads there: a test holds the two together, and another
+ * fails on a file of `public/` missing here.
+ */
+export const PROXY_SKIPPED_FOLDERS = "(?:api|_next|_vercel|webhooks)/";
+export const PROXY_SKIPPED_FILES =
+  "favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md)";
 
 type Header = { key: string; value: string };
 
 /**
  * The fixed headers of every answer (`next.config.ts` `headers()`). HSTS a year, subdomains
- * included, and the minimal CSP, outside development (a browser ignores HSTS over plain http anyway).
+ * included, outside development (a browser ignores HSTS over plain http anyway).
  */
 export function staticSecurityHeaders(env: Env = process.env): Header[] {
   const headers: Header[] = [
@@ -102,12 +111,18 @@ export function staticSecurityHeaders(env: Env = process.env): Header[] {
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
   ];
-  if (env.NODE_ENV !== "development")
-    headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }, { key: CSP_HEADER, value: FALLBACK_CSP });
+  if (env.NODE_ENV !== "development") headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
   return headers;
 }
 
-/** `next.config.ts` `headers()`: one rule for every path. */
+/**
+ * `next.config.ts` `headers()`: the fixed headers on every path, and, outside development, the
+ * minimal CSP on the paths the proxy does not stamp only (`/api/v1` is matched for its rewrite, never
+ * stamped). No page then carries two policies a host would have to choose between.
+ */
 export function securityHeaderRules(env: Env = process.env): { source: string; headers: Header[] }[] {
-  return [{ source: "/:path*", headers: staticSecurityHeaders(env) }];
+  const rules = [{ source: "/:path*", headers: staticSecurityHeaders(env) }];
+  if (env.NODE_ENV !== "development")
+    rules.push({ source: `/:unstamped(${PROXY_SKIPPED_FOLDERS}.*|${PROXY_SKIPPED_FILES})`, headers: [{ key: CSP_HEADER, value: FALLBACK_CSP }] });
+  return rules;
 }

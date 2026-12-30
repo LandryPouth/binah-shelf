@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
 import { edgeHeaders, PATH_HEADER } from "@/lib/edge";
 import { accountLocaleOfToken, LOCALE_COOKIE, localeOfPath, pickLocale, withLocale } from "@/lib/locale";
-import { contentSecurityPolicy, cspHeaderName, newNonce, NONCE_HEADER } from "@/lib/security-headers";
+import { contentSecurityPolicy, CSP_HEADER, cspHeaderName, newNonce, NONCE_HEADER } from "@/lib/security-headers";
 
 const intl = createMiddleware(routing);
 
@@ -59,7 +59,8 @@ function pagePolicy(request: NextRequest): PagePolicy | null {
   const header = cspHeaderName();
   if (!header) return null;
   const nonce = newNonce();
-  return { header, nonce, value: contentSecurityPolicy(nonce, { https: request.nextUrl.protocol === "https:" }) };
+  const value = contentSecurityPolicy(nonce, { https: request.nextUrl.protocol === "https:", enforced: header === CSP_HEADER });
+  return { header, nonce, value };
 }
 
 function withPolicy(response: NextResponse, csp: PagePolicy | null): NextResponse {
@@ -83,10 +84,14 @@ function pageResponse(request: NextRequest, headers: Headers): NextResponse {
 
 /**
  * The API rewrite, and every page: not Next's own files (`_next/`, `_vercel/`), not the folders
- * `/api/` and `/webhooks/` of this server, not a file of `public/` (a path with a dot outside
- * `/fr/` and `/en/`). A page whose address holds a dot (`/fr/seller/books/a.b`) still goes through,
- * so its `x-binah-path` is always the proxy's, never one the browser sent (review 12-01).
+ * `/api/` and `/webhooks/` of this server, not a file served by name (`PROXY_SKIPPED_FILES`,
+ * `lib/security-headers.ts`). A dot in an address skips nothing: `/fr/seller/books/a.b` and
+ * `/%66r/books/a.b` go through, so every page has its policy and nonce, and its `x-binah-path` is
+ * always the proxy's, never one the browser sent (review 12-01).
  */
 export const config = {
-  matcher: ["/api/v1/:path*", "/((?!api/|_next/|_vercel/|webhooks/)(?!(?!fr/|en/)[^?]*\\.).*)"],
+  matcher: [
+    "/api/v1/:path*",
+    "/((?!(?:api|_next|_vercel|webhooks)/|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml|security\\.txt|\\.well-known/security\\.txt|(?:brand|providers|seed/listings)/[^/]+\\.(?:png|jpe?g|svg|webp|md))$).*)",
+  ],
 };

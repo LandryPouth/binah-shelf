@@ -281,12 +281,34 @@ test("the static 500 page, whose scripts the policy blocks, still reloads", asyn
   await context.close();
 });
 
-test("an answer the proxy does not stamp still carries a policy", async ({ request }) => {
+test("an answer the proxy does not stamp carries the minimal policy", async ({ request }) => {
   const policyOf = async (path: string) => (await request.get(path, { maxRedirects: 0 })).headers()["content-security-policy"];
-  expect(await policyOf("/foo.bar")).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
-  expect(await policyOf("/brand/nowhere.png")).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  const minimal = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+  for (const path of ["/robots.txt", "/icon.svg", "/brand/binah-shelf-icon-48.png", "/brand/nowhere.png"]) expect(await policyOf(path), path).toBe(minimal);
   // The API's own, stricter policy goes through the site's rewrite unchanged.
   expect(await policyOf("/api/v1/health")).toContain("default-src 'none'");
+});
+
+// A dot skips nothing: `/%66r/books/a.b` renders the French route, and `/foo.bar` turns into a page too.
+test("an address with a dot, its language written in percent or missing, is a page under its own policy", async ({ browser }, info) => {
+  const context = await contextOf(browser, info, null);
+  const seen = await watch(context);
+  const page = await context.newPage();
+  const encoded = localeOf(info) === "fr" ? "%66r" : "%65n";
+  for (const path of [`/${encoded}/books/a.b`, "/foo.bar", `/${localeOf(info)}/books/a.b`]) {
+    const response = await page.goto(path);
+    const policy = response?.headers()["content-security-policy"] ?? "";
+    const nonce = /'nonce-([^']+)'/.exec(policy)?.[1] ?? "";
+    expect(nonce, `${path}: nonce`).not.toBe("");
+    expect(policy.match(/frame-ancestors/g), path).toHaveLength(1);
+    await inspect(page);
+    const parsed = await page.evaluate(() =>
+      [...document.querySelectorAll("script")].filter((script) => script.type !== "application/ld+json").map((script) => script.nonce),
+    );
+    expect(parsed, `${path}: a script holds the nonce`).toContain(nonce);
+  }
+  expect(seen).toEqual(CLEAN);
+  await context.close();
 });
 
 test("security.txt is served as text at its well-known address", async ({ request }) => {

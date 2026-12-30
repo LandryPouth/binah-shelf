@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { unstable_doesMiddlewareMatch, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import nextConfig from "../next.config";
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 import {
   contentSecurityPolicy,
   CSP_HEADER,
@@ -13,6 +14,8 @@ import {
   newNonce,
   FALLBACK_CSP,
   PERMISSIONS_POLICY,
+  PROXY_SKIPPED_FILES,
+  PROXY_SKIPPED_FOLDERS,
   securityHeaderRules,
   sentryIngestOrigin,
   staticSecurityHeaders,
@@ -32,7 +35,7 @@ function directives(policy: string): Map<string, string[]> {
 }
 
 describe("the page's Content-Security-Policy (story 13-02)", () => {
-  const policy = directives(contentSecurityPolicy("abc123", { https: true }, { NEXT_PUBLIC_SENTRY_DSN: "https://k@o1.ingest.de.sentry.io/42" }));
+  const policy = directives(contentSecurityPolicy("abc123", { https: true, enforced: true }, { NEXT_PUBLIC_SENTRY_DSN: "https://k@o1.ingest.de.sentry.io/42" }));
 
   it("runs only the scripts carrying this request's nonce, never inline or eval", () => {
     expect(policy.get("script-src")).toEqual(["'self'", "'nonce-abc123'", "'strict-dynamic'"]);
@@ -57,14 +60,19 @@ describe("the page's Content-Security-Policy (story 13-02)", () => {
 
   it("upgrades insecure requests on https only (a plain-http local check keeps its assets)", () => {
     expect(policy.has("upgrade-insecure-requests")).toBe(true);
-    expect(directives(contentSecurityPolicy("n", { https: false }, {})).has("upgrade-insecure-requests")).toBe(false);
+    expect(directives(contentSecurityPolicy("n", { https: false, enforced: true }, {})).has("upgrade-insecure-requests")).toBe(false);
+  });
+
+  // A browser ignores the directive in a report-only policy and says so as a console error on every page.
+  it("leaves the upgrade out of a report-only policy", () => {
+    expect(directives(contentSecurityPolicy("n", { https: true, enforced: false }, {})).has("upgrade-insecure-requests")).toBe(false);
   });
 
   it("reaches Sentry only with an https DSN", () => {
     expect(sentryIngestOrigin({})).toBeNull();
     expect(sentryIngestOrigin({ NEXT_PUBLIC_SENTRY_DSN: "not a url" })).toBeNull();
     expect(sentryIngestOrigin({ NEXT_PUBLIC_SENTRY_DSN: "http://k@sentry.local/1" })).toBeNull();
-    expect(directives(contentSecurityPolicy("n", { https: true }, {})).get("connect-src")).toEqual(["'self'", "https://api.cloudinary.com"]);
+    expect(directives(contentSecurityPolicy("n", { https: true, enforced: true }, {})).get("connect-src")).toEqual(["'self'", "https://api.cloudinary.com"]);
   });
 
   it("is a fresh, unguessable nonce on every call", () => {
@@ -109,6 +117,7 @@ describe("the proxy stamps each page with its policy (story 13-02)", () => {
     vi.stubEnv("NODE_ENV", "production");
     const response = page("https://preview.binah.cm/en/search?q=x");
     expect(response.headers.get(CSP_REPORT_ONLY_HEADER)).toMatch(/'nonce-/);
+    expect(response.headers.get(CSP_REPORT_ONLY_HEADER)).not.toContain("upgrade-insecure-requests");
     expect(response.headers.get(CSP_HEADER)).toBeNull();
   });
 
@@ -141,15 +150,15 @@ describe("the proxy stamps each page with its policy (story 13-02)", () => {
 describe("the fixed headers of every answer (story 13-02)", () => {
   const value = (headers: { key: string; value: string }[], key: string) => headers.find((header) => header.key === key)?.value;
 
-  it("outside development: HSTS a year with subdomains, nosniff, DENY, the referrer policy, and a minimal CSP", () => {
+  it("outside development: HSTS a year with subdomains, nosniff, DENY, the referrer policy; no CSP on every path", () => {
     const headers = staticSecurityHeaders({ NODE_ENV: "production" });
     expect(value(headers, "Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
     expect(value(headers, "X-Content-Type-Options")).toBe("nosniff");
     expect(value(headers, "X-Frame-Options")).toBe("DENY");
     expect(value(headers, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(value(headers, "Permissions-Policy")).toBe(PERMISSIONS_POLICY);
-    // The proxy's page policy replaces it; a path the proxy skips (`/foo.bar`, a file) keeps this one.
-    expect(value(headers, "Content-Security-Policy")).toBe(FALLBACK_CSP);
+    // Never beside a page's own policy: the minimal one has a rule of its own, for the paths the proxy skips.
+    expect(value(headers, "Content-Security-Policy")).toBeUndefined();
     expect(FALLBACK_CSP).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
     expect(PERMISSIONS_POLICY).toMatch(/geolocation=\(\)/);
     expect(PERMISSIONS_POLICY).toMatch(/microphone=\(\)/);
@@ -159,10 +168,11 @@ describe("the fixed headers of every answer (story 13-02)", () => {
     const headers = staticSecurityHeaders({ NODE_ENV: "development" });
     expect(value(headers, "Strict-Transport-Security")).toBeUndefined();
     expect(value(headers, "Content-Security-Policy")).toBeUndefined();
+    expect(securityHeaderRules({ NODE_ENV: "development" }).flatMap((rule) => rule.headers).filter((header) => header.key === CSP_HEADER)).toEqual([]);
   });
 
   it("the page's own policy holds every directive of the minimal one (both sent, nothing changes)", () => {
-    const page = directives(contentSecurityPolicy("n", { https: true }, {}));
+    const page = directives(contentSecurityPolicy("n", { https: true, enforced: true }, {}));
     for (const [name, sources] of directives(FALLBACK_CSP)) expect(page.get(name), name).toEqual(sources);
   });
 
@@ -171,7 +181,7 @@ describe("the fixed headers of every answer (story 13-02)", () => {
   it("allows the camera to the site itself on every page, one rule for all, never to a third party", () => {
     expect(PERMISSIONS_POLICY).toMatch(/^camera=\(self\), /);
     const rules = securityHeaderRules({ NODE_ENV: "production" });
-    expect(rules.map((rule) => rule.source)).toEqual(["/:path*"]);
+    expect(rules.filter((rule) => rule.headers.some((header) => header.key === "Permissions-Policy")).map((rule) => rule.source)).toEqual(["/:path*"]);
     expect(rules.flatMap((rule) => rule.headers).filter((header) => header.key === "Permissions-Policy").map((header) => header.value)).toEqual([PERMISSIONS_POLICY]);
   });
 
@@ -202,6 +212,78 @@ describe("the fixed headers of every answer (story 13-02)", () => {
   });
 });
 
+// Every address is either a page's (the proxy gives it its policy and nonce) or a file's (next.config
+// gives it the minimal one): never neither, never both, so no host has to pick between two policies.
+describe("which policy each address gets (story 13-02)", () => {
+  const WEB = path.resolve(__dirname, "..");
+  const stamped = (address: string) => unstable_doesMiddlewareMatch({ config, url: `https://binah.cm${address}` });
+  const minimal = async (address: string) => {
+    const response = await unstable_getResponseFromNextConfig({ url: `https://binah.cm${address}`, nextConfig: { headers: nextConfig.headers! } });
+    return response.headers.get(CSP_HEADER);
+  };
+
+  it.each([
+    "/",
+    "/fr",
+    "/en/search?q=a.b",
+    "/fr/books/a.b",
+    "/%66r/books/a.b",
+    "/%66r/books/le-livre",
+    "/foo.bar",
+    "/wp-login.php",
+    "/api",
+    "/apiary.json",
+    "/brand/books/a.b",
+    "/seed/books/x",
+    "/robots.txt.php",
+    "/.well-known/books/a.b",
+    "/en/api/x",
+  ])("%s goes through the proxy, and gets no second policy", async (address) => {
+    expect(stamped(address)).toBe(true);
+    expect(await minimal(address)).toBeNull();
+  });
+
+  /** Every file the site serves from `public/` and Next's metadata files of `app/`. */
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((entry) => (statSync(path.join(dir, entry)).isDirectory() ? files(path.join(dir, entry)).map((name) => `${entry}/${name}`) : [entry]));
+
+  it("the proxy skips every file of public/ (a new kind of file is added to its list)", async () => {
+    const served = files(path.join(WEB, "public"));
+    expect(served.length).toBeGreaterThan(10);
+    for (const file of served) {
+      expect(stamped(`/${file}`), file).toBe(false);
+      expect(await minimal(`/${file}`), file).toBe(FALLBACK_CSP);
+    }
+  });
+
+  it.each([
+    "/favicon.ico",
+    "/icon.svg",
+    "/apple-icon.png",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/security.txt",
+    "/.well-known/security.txt",
+    "/_next/static/chunks/main.js",
+    "/_next/image?url=%2Fbrand%2Fa.png&w=64&q=75",
+    "/_vercel/insights/script.js",
+    "/api/health",
+    "/webhooks/whatsapp",
+  ])("%s is not a page: skipped by the proxy, under the minimal policy", async (address) => {
+    expect(stamped(address)).toBe(false);
+    expect(await minimal(address)).toBe(FALLBACK_CSP);
+  });
+
+  it("the API rewrite goes through the proxy unstamped, under the minimal policy", async () => {
+    expect(stamped("/api/v1/books")).toBe(true);
+    expect(await minimal("/api/v1/books")).toBe(FALLBACK_CSP);
+  });
+
+  it("the proxy's matcher (a literal, as Next reads it) skips what next.config covers", () => {
+    expect(config.matcher).toEqual(["/api/v1/:path*", `/((?!${PROXY_SKIPPED_FOLDERS}|(?:${PROXY_SKIPPED_FILES})$).*)`]);
+  });
+});
+
 describe("/.well-known/security.txt (story 13-02)", () => {
   const now = new Date("2026-12-18T10:00:00Z");
 
@@ -213,6 +295,15 @@ describe("/.well-known/security.txt (story 13-02)", () => {
     const expires = new Date(/Expires: (\S+)/.exec(text)?.[1] ?? "");
     expect(expires.getTime() - now.getTime()).toBeLessThan(365 * 24 * 3600 * 1000);
     expect(expires.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  // A preview or a local build has no public address set: it announced `http://localhost:3000`.
+  it("names no canonical address without NEXT_PUBLIC_SITE_URL, never localhost", () => {
+    for (const env of [{}, { VERCEL_ENV: "preview" }, { NEXT_PUBLIC_SITE_URL: "  " }]) {
+      const text = securityTxt(env, now);
+      expect(text).not.toContain("Canonical");
+      expect(text).not.toContain("localhost");
+    }
   });
 
   it("refuses a placeholder contact, at the production build and when the file is written", () => {
@@ -247,8 +338,9 @@ describe("/.well-known/security.txt (story 13-02)", () => {
 });
 
 describe("nothing sensitive in the browser's storage (story 13-02)", () => {
-  const WEB = path.resolve(__dirname, "..");
-  const SKIPPED = new Set(["node_modules", ".next", "__tests__"]);
+  const ROOT = path.resolve(__dirname, "..", "..", "..");
+  const SOURCES = ["apps/web", "packages/ui/src"];
+  const SKIPPED = new Set(["node_modules", ".next", "__tests__", "test"]);
   function sources(dir: string, out: string[] = []): string[] {
     for (const entry of readdirSync(dir)) {
       if (SKIPPED.has(entry)) continue;
@@ -259,19 +351,36 @@ describe("nothing sensitive in the browser's storage (story 13-02)", () => {
     return out;
   }
 
-  // Each file allowed to use the browser's storage, and what it keeps: never a token nor a personal datum.
-  const ALLOWED = {
-    "components/auth/admin-session-renewal.tsx": "the time of the last admin session renewal (sessionStorage)",
-    "components/shell/confirm-email-notice.tsx": "« notice closed » for this tab (sessionStorage)",
-    "lib/locale-client.ts": "the interface language",
-    "lib/recent-searches.ts": "the visitor's own recent searches",
+  // Every key the browser keeps, by the file that writes it: never a token nor a personal datum.
+  const ALLOWED: Record<string, string[]> = {
+    // The time of the last admin session renewal (sessionStorage).
+    "apps/web/components/auth/admin-session-renewal.tsx": ["binah.adminRenewal"],
+    // « notice closed » for this tab (sessionStorage).
+    "apps/web/components/shell/confirm-email-notice.tsx": ["binah:confirm-email-dismissed"],
+    // The account lined up with the interface language, and a language choice still to be sent.
+    "apps/web/lib/locale-client.ts": ["binah:locale-pending", "binah:locale-synced"],
+    // The visitor's own recent searches.
+    "apps/web/lib/recent-searches.ts": ["binah.recent-searches"],
   };
 
-  it("only a known short list of files touches localStorage or sessionStorage (a new one is reviewed here)", () => {
-    const writers = sources(WEB)
-      .filter((file) => /\b(localStorage|sessionStorage)\b/.test(readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")))
-      .map((file) => path.relative(WEB, file))
-      .sort();
-    expect(writers).toEqual(Object.keys(ALLOWED).sort());
+  const code = (file: string) => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const users = SOURCES.flatMap((folder) => sources(path.join(ROOT, folder)))
+    .map((file) => ({ name: path.relative(ROOT, file), text: code(file) }))
+    .filter(({ text }) => /\b(localStorage|sessionStorage)\b/.test(text));
+
+  it("only the known keys are kept, in the web app and in packages/ui (a new one is reviewed here)", () => {
+    const kept = Object.fromEntries(
+      users.map(({ name, text }) => [name, [...text.matchAll(/\bconst\s+\w*KEY\s*=\s*["'`]([^"'`]*)["'`]/g)].map((match) => match[1] ?? "").sort()]),
+    );
+    expect(kept).toEqual(ALLOWED);
+  });
+
+  it("every write names one of those key constants, never a key written in place", () => {
+    for (const { name, text } of users) {
+      // `write(key, value)` is locale-client's wrapper: its own calls are checked like `setItem`'s.
+      const written = [...text.matchAll(/(?<!function )\b(?:setItem|write)\(\s*([^,)]+)/g)].map((match) => match[1]?.trim() ?? "");
+      for (const key of written) expect(key, name).toMatch(/^([A-Z_]*KEY|key)$/);
+      expect(text, `${name}: a storage property written directly`).not.toMatch(/(local|session)Storage\s*(\[|\.(?!(getItem|setItem|removeItem)\b)\w)/);
+    }
   });
 });

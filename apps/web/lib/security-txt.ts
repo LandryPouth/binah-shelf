@@ -13,7 +13,10 @@ export const FALLBACK_SECURITY_CONTACT = "https://github.com/LandryPouth/binah-s
 /** RFC 9116 asks for an expiry under a year: the file is written by the build and good for 180 days after it. */
 export const SECURITY_TXT_LIFETIME_DAYS = 180;
 
-/** The file's text for `env` at `now`: Contact, Expires, Preferred-Languages, Canonical. */
+/**
+ * The file's text for `env` at `now`: Contact, Expires, Preferred-Languages, and Canonical when the
+ * site's address is set (production): a preview or a local build announces none, never localhost.
+ */
 export function securityTxt(env: Env = process.env, now: Date = new Date()): string {
   const configured = env.SECURITY_CONTACT?.trim();
   const contact = configured && !securityContactProblem(configured) ? configured : FALLBACK_SECURITY_CONTACT;
@@ -23,7 +26,7 @@ export function securityTxt(env: Env = process.env, now: Date = new Date()): str
     `Contact: ${contact}`,
     `Expires: ${expires.toISOString().replace(/\.\d{3}Z$/, "Z")}`,
     "Preferred-Languages: fr, en",
-    `Canonical: ${siteUrl(env)}/.well-known/security.txt`,
+    ...(env.NEXT_PUBLIC_SITE_URL?.trim() ? [`Canonical: ${siteUrl(env)}/.well-known/security.txt`] : []),
     "",
   ].join("\n");
 }
