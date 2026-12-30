@@ -52,6 +52,8 @@ Targeted runs, on `binah_s0811_test` for the e2e:
 
 Review round 1 fixes: API unit `src/payments` 232 passed (with 6 for `payableAfter`); e2e `payments-duplicate` 25, `payments` 43, `payments-orange` 23; web, `payment-duplicate`, `payment`, `payment-orange`, `order-page-payment`, `orders`: 189 passed (`payment-duplicate` 82). Seen failing first: 25 web tests, 6 unit, 6 e2e; the amount e2e failed with the old amount put back, and each test-gap assertion with its line broken. Typecheck and lint of web and API (one warning in `providers.spec.ts`, untouched by the fixes), `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check`: green. No verify, build or browser.
 
+Review round 2 fixes (all 12 items): the API adds `askSecondsLeft`, `orangeSecondsLeft` and compares the amount of an own `600`; the page's words and reads follow (plan.md, Decisions). API unit `src/payments` 237 passed; e2e `payments-duplicate`, `payments`, `payments-orange`, `mark-paid`: 105 passed (4 files, `binah_s0811_test`); web `payment-duplicate`, `order-page-payment`, `payment`, `payment-orange`, `orders`: 208 passed. Seen failing first: the new web tests of a behaviour (18 with the old words and code), the new API tests of the two counts and of the amount. The tests of behaviour that already held (database clock, journal line, number place, stale answers, count's cap, order page) were each seen failing with their line broken. Typecheck of API, web and client, lint, `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check` (additions only): green. No verify, build or browser.
+
 ### Rollback Notes
 
 Revert the story's commits; no migration, no configuration. A `600` reads again « attendez quelques minutes » and two orders are again guarded by MMGate's check only. `PAYMENT_DUPLICATE_CONFIRMED` journal lines stay, shown by their code.
@@ -73,5 +75,13 @@ Review round 1, the story's own tests (the contract gained two fields; one text 
 | `apps/api/test/payments-duplicate.e2e-spec.ts` | the 5 exact answers of `duplicate` (criteria 3, 6 and 9) | gain `holdSecondsLeft: expect.any(Number)`, the new field |
 | `apps/web/__tests__/payment-duplicate.test.tsx` | its `duplicate()` and `conflict()` fixtures | gain `holdSecondsLeft: null` and `payableAfterWait: true` on a wait; no assertion changes |
 | `apps/web/__tests__/payment-duplicate.test.tsx` | « asks first; confirmed: sent with the yes, … » | the Ready sentence now says « pour cette commande » (P2): the old one could be read as false about another order's money |
+
+Review round 2:
+
+| File | Test | Change and reason |
+|---|---|---|
+| `apps/api/test/payments-duplicate.e2e-spec.ts` | the 5 exact answers of `duplicate` (criteria 3, 6 and 9) | gain `askSecondsLeft` and `orangeSecondsLeft`, the new fields |
+| `apps/web/__tests__/payment-duplicate.test.tsx` | its `duplicate()` fixture | gains the two fields, null; no assertion changes |
+| `apps/web/__tests__/payment-duplicate.test.tsx` | « Wait: the English words », « Held: the English words », « Held (/en): … », « Held: no wait is promised … » | « within N minutes » becomes « in N minutes at most » (P3: it read as a deadline), the pattern of the refused promise with it |
 
 Must stay as they are: « …6: a probable duplicate creates nothing: failed at once, with why »; « a retry whose answer is lost does not take the refusal before it for its own »; « one number is asked at most 5 times an hour, … » (five accounts); `providers.spec.ts` « …6: probable duplicate; …9: times out ».

@@ -8,7 +8,7 @@ MMGate refuses a request for the same amount, to the same number, within about 1
 
 ## Requirements
 
-Words used below. **Same request**: same number and same amount. **Own refusal**: this order's latest operation is a `600`, and the number sent is the one it was for. **Other request**: a collection of the same account, same number, same amount, on another order (table below).
+Words used below. **Same request**: same number and same amount. **Own refusal**: this order's latest operation is a `600`, and the number and the amount to ask are the ones it was for. **Other request**: a collection of the same account, same number, same amount, on another order (table below).
 
 ### This order
 
@@ -37,17 +37,19 @@ Words used below. **Same request**: same number and same amount. **Own refusal**
   - after it, with an own refusal or an other request, and `confirmDuplicate` not `true`, or `confirmOther` not exactly the other request found now: 409 `PAYMENT_DUPLICATE_CONFIRM`;
   - otherwise a new operation. It carries `X-MMGate-Confirm-Duplicate: 1` only with an own refusal: the server's record decides, never the client. With none, MMGate's own check stays on.
 - Both 409 have `details: { here, secondsLeft, other }`: `here` = there is an own refusal; `secondsLeft` is null for `…_CONFIRM`; `other` = `{ orderRef, state: OPEN | RECEIVED }` or null.
+- `…_WAIT` adds `payableAfterWait` (the reservation still leaves the operator's minimum once the wait is over) and `orangeSecondsLeft` (how long an Orange number can still be asked).
 - With neither an own refusal nor an other request, both fields change nothing.
-- `GET …/payments/current` gains `duplicate`, null unless `failure = DUPLICATE` and the order has not ended: `{ step, secondsLeft, canPayOther, other }`.
+- `GET …/payments/current` gains `duplicate`, null unless `failure = DUPLICATE` and the order has not ended: `{ step, secondsLeft, canPayOther, other, holdSecondsLeft, askSecondsLeft, orangeSecondsLeft }`.
   - `step`: `CLOSED` when less than the operator's minimum (MTN 2 minutes, Orange 4) would be left at `max(now, end of the wait)`; else `WAIT` before the end of the wait; else `READY`.
   - `secondsLeft`: in `WAIT` only, rounded up. `canPayOther`: at least 2 minutes of reservation left now.
+  - In whole seconds, rounded up, on the database's clock: `holdSecondsLeft`, the reservation; `askSecondsLeft`, during which this payment's number can still be asked (the reservation less its operator's minimum); `orangeSecondsLeft`, the same for an Orange number. 0 once over.
 - Journal `PAYMENT_DUPLICATE_CONFIRMED`, by the reader, in the transaction of the new operation, whenever a confirmation let it go: the order, the amount, the new operation, the refused one if any, the other order and its state if any. Never the number.
 - A `600` gives its place back in `PayingNumberLimit`: no phone was asked. The account's 10 « Payer » an hour still count every try.
 - The simulated provider answers `600` to …6 without the confirmation, and the usual script with it.
 
 ## Acceptance Criteria
 
-- [ ] 1. Given a `600`, When she looks at the payment page, Then she reads that a request of {amount} was just sent to {number}, that she can try again within 5 minutes, the time left, and can pay with another number at once; and When she leaves and comes back, reloads, or her phone's clock is wrong, Then the time left is the server's.
+- [ ] 1. Given a `600`, When she looks at the payment page, Then she reads that a request of {amount} was just sent to {number}, that she can try again in 5 minutes at most, the time left, and can pay with another number at once; and When she leaves and comes back, reloads, or her phone's clock is wrong, Then the time left is the server's.
 - [ ] 2. Given this order's latest try is a `600` less than 5 minutes old, When the same number is sent, confirmed or not, Then 409 `PAYMENT_DUPLICATE_WAIT` with the seconds left, no operation is written and `collect` is not called.
 - [ ] 3. Given those 5 minutes over, When the same number is sent without the confirmation, Then 409 `PAYMENT_DUPLICATE_CONFIRM` and `collect` is not called; When she taps « Payer quand même » and confirms, Then one operation is sent with the header, one `PAYMENT_DUPLICATE_CONFIRMED` line exists without her number, and the order can become `PAID`.
 - [ ] 4. Given no `600` before, or one for another number, When `confirmDuplicate: true` is sent, Then the request leaves without the header; Given a `600` for A, then a refusal for B, When A is sent again, Then it leaves at once, without the header.
