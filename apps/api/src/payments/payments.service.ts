@@ -20,6 +20,7 @@ import {
   otherRequest,
   type OwnRefusal,
   ownRefusal,
+  payableAfter,
   secondsUntil,
 } from './duplicate-rule.js';
 import { OperationBook } from './operation-book.js';
@@ -37,6 +38,8 @@ type Asked = {
   operationId: string;
   /** The reader confirmed over this order's own 600: MMGate's duplicate check is off for this call only. */
   confirmed: boolean;
+  /** The order's total as read under its lock: what the intent holds, and what is asked. */
+  amountXaf: number;
   /** Gives back the number's place: no phone was asked. */
   giveBack: () => void;
 };
@@ -44,11 +47,12 @@ type Asked = {
 /**
  * Stops a request identical to an earlier one (story 08-11): during the wait whatever is sent, after
  * it until the reader confirms what they were shown. `here`: this order has its own 600.
+ * `payableAfterWait`: the reservation outlives the wait enough to pay then, else no wait is promised.
  */
-function requireConfirmed(rule: DuplicateRule, body: PayOrderDto, now: Date): void {
+function requireConfirmed(rule: DuplicateRule, body: PayOrderDto, holdExpiresAt: Date, operator: PaymentOperatorName, now: Date): void {
   const other = rule.other ? { orderRef: rule.other.orderRef, state: rule.other.state } : null;
   if (rule.waitUntil && rule.waitUntil > now)
-    throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_WAIT', 'Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.', { here: rule.here, secondsLeft: secondsUntil(rule.waitUntil, now), other });
+    throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_WAIT', 'Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.', { here: rule.here, secondsLeft: secondsUntil(rule.waitUntil, now), other, payableAfterWait: payableAfter(holdExpiresAt, rule.waitUntil, operator, now) });
   if (!confirmsRequest(rule, body.confirmDuplicate, body.confirmOther ?? undefined))
     throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_DUPLICATE_CONFIRM', 'Confirmez d’abord que vous voulez envoyer une nouvelle demande.', { here: rule.here, secondsLeft: null, other });
 }
@@ -82,7 +86,7 @@ export class PaymentsService {
     if (operator === 'ORANGE' && body.consent !== true) throw new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'PAYMENT_CONSENT_REQUIRED', 'Cochez la case pour payer avec Orange Money.');
 
     const asked = await this.begin(order, body, operator);
-    if (asked) await this.collect(asked, order, body.msisdn);
+    if (asked) await this.collect(asked, body.msisdn);
     return this.current(userId, ref);
   }
 
@@ -115,14 +119,16 @@ export class PaymentsService {
         const latest = await tx.providerOperation.findFirst({ where: { intentId }, orderBy: { createdAt: 'desc' }, select: { id: true, state: true, raw: true, settledAt: true } });
         const own = intent.msisdn === msisdn ? ownRefusal(latest, current.holdExpiresAt) : null;
         const rule = await this.duplicateFor(tx, current, msisdn, own, now);
-        if (rule) requireConfirmed(rule, body, now);
+        if (rule) requireConfirmed(rule, body, current.holdExpiresAt, operator, now);
         giveBack = this.numbers.take(order.buyerId, msisdn);
         // A retry after a failure: the same intent, the number and operator chosen now.
-        await tx.paymentIntent.update({ where: { id: intentId }, data: { status: 'OPEN', operator, msisdn, amountXaf: order.totalXaf } });
+        // `lockIntent` inserted the amount read before the order's lock: this one replaces it.
+        const amountXaf = current.totalXaf;
+        await tx.paymentIntent.update({ where: { id: intentId }, data: { status: 'OPEN', operator, msisdn, amountXaf } });
         const operation = await tx.providerOperation.create({ data: { intentId, kind: 'COLLECT', state: 'SENDING', createdAt: now }, select: { id: true } });
         // With a rule here, a confirmation let it go.
         if (rule) await this.book.journalConfirmed(tx, order.buyerId, current, { operationId: operation.id, refusedOperationId: own?.operationId, other: rule.other });
-        return { operationId: operation.id, confirmed: own !== null, giveBack };
+        return { operationId: operation.id, confirmed: own !== null, amountXaf, giveBack };
       });
     } catch (error) {
       // Rolled back: nothing leaves for this number.
@@ -151,7 +157,7 @@ export class PaymentsService {
     let duplicate = null;
     if (failure === 'DUPLICATE' && !ended && refusedAt) {
       const rule = await this.duplicateFor(this.prisma, order, intent.msisdn, ownRefusal(telling, order.holdExpiresAt), refusedAt);
-      duplicate = rule && duplicateScreen(rule, order.holdExpiresAt, intent.operator, refusedAt);
+      duplicate = rule && { ...duplicateScreen(rule, order.holdExpiresAt, intent.operator, refusedAt), holdSecondsLeft: secondsUntil(order.holdExpiresAt, refusedAt) };
     }
     return { paymentId: intent.id, state, failure, operator: intent.operator, msisdn: intent.msisdn, amountXaf: intent.amountXaf, orderEnded: ended, dial, duplicate };
   }
@@ -202,10 +208,10 @@ export class PaymentsService {
    * The one call to `collect`, after the `SENDING` row committed, its answer written back. A timeout
    * or a failure of ours leaves the operation `UNKNOWN` (G9): never sent again.
    */
-  private async collect({ operationId, confirmed, giveBack }: Asked, order: PaymentOrder, msisdn: string): Promise<void> {
+  private async collect({ operationId, confirmed, amountXaf, giveBack }: Asked, msisdn: string): Promise<void> {
     let answer;
     try {
-      answer = await this.provider.collect({ msisdn, amountXaf: order.totalXaf, partnerRef: operationId, ...(confirmed ? { confirmDuplicate: true } : {}) });
+      answer = await this.provider.collect({ msisdn, amountXaf, partnerRef: operationId, ...(confirmed ? { confirmDuplicate: true } : {}) });
     } catch (error) {
       if (!(error instanceof ProviderUnreachable)) {
         this.reporter.capture(error, { source: 'payment', errorCode: 'PROVIDER_ERROR', operationId });

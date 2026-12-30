@@ -4985,6 +4985,8 @@ export interface components {
             secondsLeft: number | null;
             /** @description The reservation still leaves time to pay with another number. */
             canPayOther: boolean;
+            /** @description Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date. */
+            holdSecondsLeft: number | null;
             /** @description Another order of the reader’s with the same request, else null. */
             other: components["schemas"]["OtherRequestDto"] | null;
         };
@@ -11447,7 +11449,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal. Nothing sent */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal; …_WAIT also carries `payableAfterWait`: the reservation still leaves time to pay once the wait is over. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -82,12 +82,19 @@ export function confirmsRequest(rule: DuplicateRule, confirmDuplicate: boolean |
 /** Whole seconds until `deadline`, rounded up. */
 export const secondsUntil = (deadline: Date, now: Date): number => Math.max(0, Math.ceil((deadline.getTime() - now.getTime()) / 1000));
 
+/**
+ * Whether the reservation still leaves this operator's minimum once the wait that ends at `waitUntil`
+ * is over: a wait is only promised when it does.
+ */
+export const payableAfter = (holdExpiresAt: Date, waitUntil: Date | null, operator: PaymentOperatorName, now: Date): boolean =>
+  holdExpiresAt.getTime() - Math.max(now.getTime(), waitUntil?.getTime() ?? 0) >= MIN_HOLD_LEFT_MS[operator];
+
 export type DuplicateScreen = { step: DuplicateStep; secondsLeft: number | null; canPayOther: boolean; other: ShownRequest | null };
 
 /** What the payment page is told of this order's 600. CLOSED: the reservation ends too soon to use this number again. */
 export function duplicateScreen(rule: DuplicateRule, holdExpiresAt: Date, operator: PaymentOperatorName, now: Date): DuplicateScreen {
   const end = Math.max(now.getTime(), rule.waitUntil?.getTime() ?? 0);
-  const step: DuplicateStep = holdExpiresAt.getTime() - end < MIN_HOLD_LEFT_MS[operator] ? 'CLOSED' : end > now.getTime() ? 'WAIT' : 'READY';
+  const step: DuplicateStep = !payableAfter(holdExpiresAt, rule.waitUntil, operator, now) ? 'CLOSED' : end > now.getTime() ? 'WAIT' : 'READY';
   return {
     step,
     secondsLeft: step === 'WAIT' ? secondsUntil(new Date(end), now) : null,

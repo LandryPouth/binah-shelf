@@ -161,7 +161,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const order = await pending('confirm');
       await pay(order, DUPLICATE).expect(202);
       await age(order.id, 5 * MINUTE);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null });
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
       const sent = vi.spyOn(provider, 'collect');
       for (const more of [{}, { confirmDuplicate: false }]) {
         const refused = await pay(order, DUPLICATE, more).expect(409);
@@ -244,7 +244,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
     it('criterion 9: a 600 with fields we did not expect: no countdown, no confirmation until the reservation ends', async () => {
       const order = await pending('odd');
       const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' });
-      expect((await pay(order, PAYS).expect(202)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null });
+      expect((await pay(order, PAYS).expect(202)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
       await age(order.id, 6 * MINUTE);
       expect((await current(order).expect(200)).body.duplicate.step).toBe('CLOSED');
       expect((await pay(order, PAYS, { confirmDuplicate: true }).expect(409)).body.error.code).toBe('PAYMENT_DUPLICATE_WAIT');
@@ -256,9 +256,13 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       const order = await pending('short');
       await pay(order, DUPLICATE).expect(202);
       await endHold(order.id, 6 * MINUTE);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null });
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
       await endHold(order.id, 90 * SECOND);
-      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: false, other: null });
+      // What the page counts down to read again: the reservation's seconds, on the server's clock.
+      const { holdSecondsLeft } = (await current(order).expect(200)).body.duplicate;
+      expect(holdSecondsLeft).toBeLessThanOrEqual(90);
+      expect(holdSecondsLeft).toBeGreaterThan(80);
+      expect((await current(order).expect(200)).body.duplicate).toEqual({ step: 'CLOSED', secondsLeft: null, canPayOther: false, other: null, holdSecondsLeft: expect.any(Number) });
     });
 
     it('a dying reservation is never told to wait; a suspended shop is said before the wait', async () => {
@@ -351,6 +355,41 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
   });
 
   describe('the same request on another order of the account', () => {
+    it('the 409 of a wait says whether this order can still be paid once it is over, on the reservation and the operator’s minimum', async () => {
+      const [first, second] = await two('after-wait');
+      await pay(first, PAYS).expect(202);
+      const details = async (msisdn: string) => (await pay(second, msisdn).expect(409)).body.error;
+      // 15 minutes of reservation, 10 of wait: 5 are left.
+      expect(await details(PAYS)).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { payableAfterWait: true } });
+      // 1 minute would be left after the wait: under MTN's 2.
+      await endHold(second.id, 11 * MINUTE);
+      expect((await details(PAYS)).details.payableAfterWait).toBe(false);
+      // 3 minutes: enough for MTN, not for Orange's 4 (the number says the operator).
+      await endHold(second.id, 13 * MINUTE);
+      expect((await details(PAYS)).details.payableAfterWait).toBe(true);
+      const [mine, next] = await two('after-wait-om');
+      const om = { operator: 'ORANGE', consent: true };
+      await pay(mine, '690000000', om).expect(202);
+      await endHold(next.id, 13 * MINUTE);
+      expect((await pay(next, '690000000', om).expect(409)).body.error.details.payableAfterWait).toBe(false);
+    });
+
+    it('the amount asked of the provider is the one read under the lock, not the one read before it', async () => {
+      const order = await pending('amount');
+      // The total changes between the read that finds the order and « Payer »'s transaction (story 08-03 will change totals).
+      const transaction = prisma.$transaction.bind(prisma) as (run: unknown) => Promise<unknown>;
+      const change = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (run: unknown) => {
+        await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+        return transaction(run);
+      }) as never);
+      const sent = vi.spyOn(provider, 'collect');
+      const asked = await pay(order, PAYS).expect(202);
+      expect(change).toHaveBeenCalled();
+      expect(sent.mock.calls.map(([request]) => request.amountXaf)).toEqual([14_500]);
+      expect(asked.body.amountXaf).toBe(14_500);
+      expect((await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: order.id } })).amountXaf).toBe(14_500);
+    });
+
     it.each([
       ['under way (…0)', PAYS],
       ['unknown (…9)', TIMES_OUT],
@@ -390,7 +429,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect(own.body.error).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { here: true, other: null } });
       expect(own.body.error.details.secondsLeft).toBeLessThanOrEqual(300);
       await age(second.id, 5 * MINUTE);
-      expect((await current(second).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null });
+      expect((await current(second).expect(200)).body.duplicate).toEqual({ step: 'READY', secondsLeft: null, canPayOther: true, other: null, holdSecondsLeft: expect.any(Number) });
       expect(sent).toHaveBeenCalledTimes(2);
     });
 

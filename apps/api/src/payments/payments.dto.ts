@@ -95,6 +95,9 @@ export class PaymentDuplicateDto {
   @ApiProperty({ description: 'The reservation still leaves time to pay with another number.' })
   canPayOther!: boolean;
 
+  @ApiProperty({ nullable: true, type: Number, description: 'Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date.' })
+  holdSecondsLeft!: number | null;
+
   @ApiProperty({ type: () => OtherRequestDto, nullable: true, description: 'Another order of the reader’s with the same request, else null.' })
   other!: OtherRequestDto | null;
 }

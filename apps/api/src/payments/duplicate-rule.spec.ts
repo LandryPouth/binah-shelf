@@ -3,6 +3,7 @@ import {
   DUPLICATE_WAIT_MS,
   duplicateRule,
   duplicateScreen,
+  payableAfter,
   type OtherRow,
   otherRequest,
   ownRefusal,
@@ -157,5 +158,20 @@ describe('duplicateScreen (story 08-11): what the payment page is told of a 600'
   it('names the other request with no time of its own', () => {
     const other = { orderRef: 'BNH-A', state: 'OPEN' as const, waitUntil: at(7 * MINUTE) };
     expect(duplicateScreen({ here: true, waitUntil: other.waitUntil, other }, at(15 * MINUTE), 'MTN', NOW)).toEqual({ step: 'WAIT', secondsLeft: 420, canPayOther: true, other: { orderRef: 'BNH-A', state: 'OPEN' } });
+  });
+});
+
+describe('payableAfter (story 08-11): can the reservation still be paid once the wait is over', () => {
+  it.each([
+    // left, wait, operator, payable
+    [7 * MINUTE, 5 * MINUTE, 'MTN', true],
+    [7 * MINUTE - SECOND, 5 * MINUTE, 'MTN', false],
+    [9 * MINUTE, 5 * MINUTE, 'ORANGE', true],
+    [9 * MINUTE - SECOND, 5 * MINUTE, 'ORANGE', false],
+    // A wait already over: from now.
+    [2 * MINUTE, -MINUTE, 'MTN', true],
+    [2 * MINUTE - SECOND, -MINUTE, 'MTN', false],
+  ] as const)('%i ms of reservation, %i ms of wait, %s: %s', (left, wait, operator, payable) => {
+    expect(payableAfter(at(left), at(wait), operator, NOW)).toBe(payable);
   });
 });
