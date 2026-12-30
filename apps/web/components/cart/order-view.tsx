@@ -16,6 +16,7 @@ import { useFormat } from "@/lib/format";
 import { useHandoverWords } from "@/components/orders/handover-words";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
+import { holdsMoney } from "@/lib/payments";
 
 /**
  * One order (story 07-01, completed by 07-05): its ref and status with its history, the books as
@@ -23,15 +24,18 @@ import { doualaTime } from "@/lib/orders";
  * it is handed over as frozen at the checkout (story 07-04: delivery or pickup, never who delivers
  * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
- * Story 08-01: « Payer 14 000 F » while it awaits payment. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
+ * Story 08-01: « Payer 14 000 F » while it awaits payment; a payment under way, unknown or received is
+ * said and followed, the order ended or not; one that cannot be read (`paymentUnread`) is said so.
+ * Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  */
-export function OrderView({ order, readerName, disputeEntry = null, payment = null }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; payment?: Payment | null }) {
+export function OrderView({ order, readerName, disputeEntry = null, payment = null, paymentUnread = false }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; payment?: Payment | null; paymentUnread?: boolean }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
+  const holding = holdsMoney(payment);
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -51,9 +55,20 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
             <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
           </div>
         ) : null}
+        {holding || paymentUnread ? (
+          <p data-slot="order-payment" className="mt-3.5 max-w-[560px] text-base text-ink-2">
+            {!holding
+              ? t("payment.notice.unread")
+              : payment.state === "REFUND_DUE"
+                ? t("payment.refundDue.text", { amount: format.price(payment.amountXaf) })
+                : payment.orderEnded || !pending
+                  ? t("payment.checking.ended")
+                  : t("payment.notice.underWay")}
+          </p>
+        ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
-          {pending ? <PayOrder order={order} payment={payment} /> : null}
-          <OrderActions order={order} />
+          {pending || holding ? <PayOrder order={order} payment={payment} /> : null}
+          <OrderActions order={order} paymentHolds={holding} paymentUnread={paymentUnread} />
           {disputeEntry ? (
             <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">
               <Link href={`${routes.orders}/${order.ref}/dispute`}>{t(`dispute.${disputeEntry}`)}</Link>

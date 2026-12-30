@@ -20,7 +20,8 @@ type StepState = "done" | "current" | "upcoming";
  * téléphone » while the operator waits for the reader's code, then « C'est payé ». Everything said
  * is the API's (`GET …/payments/current`, every 3 s): nothing here decides that an order is paid
  * (rule A4). After 3 minutes, or when the API does not know, « Vérification en cours »: the server
- * keeps reading the operator, and the reader is told not to pay twice.
+ * keeps reading the operator, and the reader is told not to pay twice. Money received for an order
+ * that could no longer be paid is said received and owed back, with no date (story 08-07 sends it).
  */
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
   const [payment, setPayment] = useState(first);
@@ -80,7 +81,9 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
             }}
           />
         ) : shown === "CHECKING" ? (
-          <Checking order={order} onRead={readAgain} />
+          <Checking order={order} ended={payment.orderEnded} onRead={readAgain} />
+        ) : shown === "REFUND_DUE" ? (
+          <RefundDue order={order} payment={payment} />
         ) : (
           <Waiting order={order} payment={payment} />
         )}
@@ -181,14 +184,15 @@ function Countdown({ until }: { until: string }) {
   );
 }
 
-function Checking({ order, onRead }: { order: Pick<Order, "ref">; onRead: () => Promise<void> }) {
+/** `ended`: the order is over while the request may still be on the phone: it must not be confirmed. */
+function Checking({ order, ended, onRead }: { order: Pick<Order, "ref">; ended: boolean; onRead: () => Promise<void> }) {
   const t = useTranslations("orders.payment");
   const [busy, setBusy] = useState(false);
   return (
     <div>
       <Pill tone="wait">{t("checking.status")}</Pill>
       <h1 className={titleClass}>{t("checking.title")}</h1>
-      <p className={textClass}>{t("checking.text")}</p>
+      <p className={textClass}>{ended ? t("checking.ended") : t("checking.text")}</p>
       <div className="mt-6.5 flex flex-wrap gap-3">
         <Button
           type="button"
@@ -210,6 +214,21 @@ function Checking({ order, onRead }: { order: Pick<Order, "ref">; onRead: () => 
   );
 }
 
+function RefundDue({ order, payment }: { order: Pick<Order, "ref">; payment: Payment }) {
+  const t = useTranslations("orders.payment");
+  const format = useFormat();
+  return (
+    <div>
+      <Pill tone="wait">{t("refundDue.status")}</Pill>
+      <h1 className={titleClass}>{t("refundDue.title")}</h1>
+      <p className={textClass}>{t("refundDue.text", { amount: format.price(payment.amountXaf) })}</p>
+      <Button asChild variant="outline" className="mt-6.5 h-11.5 px-5.5">
+        <Link href={`${routes.orders}/${order.ref}`}>{t("backToOrder")}</Link>
+      </Button>
+    </div>
+  );
+}
+
 function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment) => void }) {
   const t = useTranslations("orders.payment");
   return (
@@ -218,7 +237,7 @@ function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "statu
       <h1 className={titleClass}>{t("failure.title")}</h1>
       <p className={textClass}>{t(`failure.reasons.${payment.failure ?? "UNAVAILABLE"}`)}</p>
       <div className="mt-6.5 flex flex-wrap gap-3">
-        {order.status === "PENDING_PAYMENT" ? <PayOrder order={order} payment={payment} label={t("retry")} onAsked={onAsked} /> : null}
+        {order.status === "PENDING_PAYMENT" && !payment.orderEnded ? <PayOrder order={order} payment={payment} label={t("retry")} onAsked={onAsked} /> : null}
         <Button asChild variant="outline" className="h-11.5 px-5.5">
           <Link href={`${routes.orders}/${order.ref}`}>{t("backToOrder")}</Link>
         </Button>

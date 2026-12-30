@@ -22,6 +22,21 @@ export async function readPayment(client: ApiClient, ref: string): Promise<Payme
   return { kind: "payment", payment: data };
 }
 
+/**
+ * The same for the order's page: the order still shows when its payment cannot be read, and the page
+ * claims nothing about it (`unread`).
+ */
+export async function readPaymentOrUnread(client: ApiClient, ref: string): Promise<PaymentRead | { kind: "unread" }> {
+  try {
+    return await readPayment(client, ref);
+  } catch {
+    return { kind: "unread" };
+  }
+}
+
+/** Money may be moving, or is owed back: neither a second payment, nor a cancel, nor the books back in the cart. */
+export const holdsMoney = (payment: Payment | null): payment is Payment => payment !== null && ["WAITING_PHONE", "CHECKING", "REFUND_DUE"].includes(payment.state);
+
 /** The paying number as the API takes it (9 digits from 6), or null: a landline cannot pay. */
 export function payingNumber(typed: string): string | null {
   const phone = normalizeCameroonPhone(typed)?.slice(4);
@@ -55,6 +70,16 @@ export function payOrder(ref: string, msisdn: string, send: typeof fetch = fetch
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ operator: "MTN", msisdn }) },
     send,
   );
+}
+
+/**
+ * After a « Payer » whose answer was lost or came too late: the API may have asked the phone all the
+ * same. The payment to follow, or null when nothing says so (which does not say nothing was asked).
+ * `retry`: a refusal read now may be the one before, so it says nothing of this call.
+ */
+export async function paymentAfterLostAnswer(ref: string, retry: boolean, send: typeof fetch = fetch): Promise<Payment | null> {
+  const answer = await fetchPayment(ref, send);
+  return answer.ok && !(retry && answer.payment.state === "FAILED") ? answer.payment : null;
 }
 
 /** Where the payment stands now, from the browser. */

@@ -14,14 +14,15 @@ import { TextField } from "@/components/auth/fields";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
-import { payingNumber, paymentHref, payOrder } from "@/lib/payments";
+import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder } from "@/lib/payments";
 
 /**
  * « Payer 14 000 F » on an order awaiting payment (story 08-01): opens « Payer avec » (board
  * Checkout-payer-mobile: a drawer on a phone, a dialog on desktop) with the operator (MTN; Orange
  * comes with 08-02) and the paying number, prefilled from the order's. The amount shown is the
  * order's total as the API gives it, and is never sent. Once asked, `onAsked` (the payment's page),
- * or that page opens. A payment already under way is followed, never asked again.
+ * or that page opens. A payment already under way is followed, never asked again. A lost answer is
+ * looked up before anything is said: the phone may be ringing.
  */
 export function PayOrder({ order, payment = null, label, onAsked }: { order: Pick<Order, "ref" | "totalXaf" | "handover">; payment?: Payment | null; label?: string; onAsked?: (payment: Payment) => void }) {
   const t = useTranslations("orders.payment");
@@ -52,16 +53,19 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
     if (!msisdn) return;
     setBusy(true);
     const answer = await trackLoading(payOrder(order.ref, msisdn));
-    if (answer.ok) {
+    const lost = !answer.ok && answer.error === "failed";
+    const asked = answer.ok ? answer.payment : lost ? await trackLoading(paymentAfterLostAnswer(order.ref, payment !== null)) : null;
+    if (asked) {
       if (!onAsked) return router.push(paymentHref(order.ref));
       setBusy(false);
       setOpen(false);
-      return onAsked(answer.payment);
+      return onAsked(asked);
     }
     setBusy(false);
+    if (answer.ok) return;
     if (answer.error === "rateLimited") return toast.error(tStates("rateLimited"));
-    if (answer.error === "failed") return toast.error(t("failed"));
-    if (answer.error === "refused") toast.error(answer.code === "ORDER_NOT_PAYABLE" ? tOrders("refused.ORDER_NOT_PAYABLE") : t("failed"));
+    if (answer.error === "failed") return toast.error(t("unsure"));
+    if (answer.error === "refused") toast.error(tOrders.has(`refused.${answer.code}`) ? tOrders(`refused.${answer.code}`) : t("failed"));
     // Signed out, or no longer payable: the page shows where it stands now.
     setOpen(false);
     router.refresh();

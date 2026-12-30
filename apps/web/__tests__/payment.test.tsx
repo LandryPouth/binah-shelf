@@ -88,7 +88,8 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
   it.each([
     ["no longer payable", json({ error: { code: "ORDER_NOT_PAYABLE", message: "x" } }, 409), "Cette commande ne peut plus être payée.", true],
     ["too many tries", json({ error: { code: "RATE_LIMITED", message: "x" } }, 429), messages.states.rateLimited, false],
-    ["the API down", json({}, 503), "Le paiement n’a pas pu être demandé. Réessayez.", false],
+    ["cancelled or paid meanwhile", json({ error: { code: "ORDER_PAYMENT_UNDER_WAY", message: "x" } }, 409), messages.orders.refused.ORDER_PAYMENT_UNDER_WAY, true],
+    ["too little of the hold left", json({ error: { code: "PAYMENT_TOO_LATE", message: "x" } }, 409), messages.orders.refused.PAYMENT_TOO_LATE, true],
   ])("%s: said, and the page never claims a payment", async (_case, answer, said, refreshed) => {
     fetchMock.mockResolvedValue(answer);
     renderPage(<PayOrder order={order} />);
@@ -97,6 +98,42 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said));
     expect(push).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledTimes(refreshed ? 1 : 0);
+  });
+
+  const none = () => json({ error: { code: "PAYMENT_NOT_FOUND", message: "x" } }, 404);
+  const pressPay = async (over: Partial<Parameters<typeof PayOrder>[0]> = {}) => {
+    renderPage(<PayOrder order={order} {...over} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Payer/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Payer/ }));
+  };
+  const lost: [string, () => Promise<Response>][] = [
+    ["a 500", async () => json({}, 500)],
+    ["the proxy giving up", async () => new Response("Internal Server Error", { status: 500 })],
+    ["the network cut", async () => Promise.reject(new TypeError("Failed to fetch"))],
+  ];
+
+  it.each(lost)("%s on « Payer » while the phone was asked: the payment is followed, no failure said", async (_case, answer) => {
+    fetchMock.mockImplementationOnce(answer).mockResolvedValueOnce(json(payment()));
+    await pressPay();
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`));
+    expect(fetchMock.mock.calls[1]![0]).toBe(`/api/v1/orders/${REF}/payments/current`);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it.each(lost)("%s and no payment to read: it says the answer is missing and to look at the phone, never that nothing was asked", async (_case, answer) => {
+    fetchMock.mockImplementationOnce(answer).mockImplementation(async () => none());
+    await pressPay();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.orders.payment.unsure));
+    expect(messages.orders.payment.unsure).toMatch(/Regardez votre téléphone/);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a retry whose answer is lost does not take the refusal before it for its own", async () => {
+    const refused = payment({ state: "FAILED", failure: "REFUSED" });
+    fetchMock.mockImplementationOnce(async () => json({}, 500)).mockImplementation(async () => json(refused));
+    await pressPay({ payment: refused });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.orders.payment.unsure));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("a payment under way is followed, never asked again", () => {
@@ -169,9 +206,31 @@ describe("the payment's page (story 08-01, boards Paiement)", () => {
     expect(screen.getByRole("link", { name: "Voir la commande" })).toBeInTheDocument();
   });
 
+  it("money received for an order that ended: said received and owed back, no date promised, no « Payer »", () => {
+    const { container } = renderPage(<PaymentView order={{ ...order, status: "PAYMENT_EXPIRED" }} payment={payment({ state: "REFUND_DUE", orderEnded: true })} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Paiement reçu, à vous rembourser.");
+    expect(text(container)).toContain("Nous avons reçu vos 14 000 F, mais cette commande ne pouvait plus être payée.");
+    expect(text(container)).toContain("Ne payez pas de nouveau.");
+    expect(text(container)).not.toMatch(/Vérification|jours|heures|sous \d/);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toBeInTheDocument();
+  });
+
+  it("an order that ended while the phone may still ring: do not confirm any more, nor pay again", () => {
+    renderPage(<PaymentView order={{ ...order, status: "CANCELLED" }} payment={payment({ state: "CHECKING", orderEnded: true })} />);
+    expect(screen.getByText(/Ne validez plus la demande sur votre téléphone et ne payez pas de nouveau/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
+  });
+
+  it("the order ended after the page was read: the payment says so, no « Réessayer »", () => {
+    renderPage(<PaymentView order={order} payment={payment({ state: "FAILED", failure: "REFUSED", orderEnded: true })} />);
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+  });
+
   it("every state speaks English on /en, no message missing", () => {
-    for (const state of ["WAITING_PHONE", "PAID", "FAILED", "CHECKING"] as const) {
-      const { onError, unmount, container } = renderPage(<PaymentView order={order} payment={payment({ state })} />, "en");
+    const states: Partial<Payment>[] = [...(["WAITING_PHONE", "PAID", "FAILED", "CHECKING", "REFUND_DUE"] as const).map((state) => ({ state })), { state: "CHECKING", orderEnded: true }];
+    for (const over of states) {
+      const { onError, unmount, container } = renderPage(<PaymentView order={order} payment={payment(over)} />, "en");
       expect(onError).not.toHaveBeenCalled();
       expect(text(container)).not.toMatch(/votre|paiement/i);
       unmount();

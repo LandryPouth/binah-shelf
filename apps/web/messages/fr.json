@@ -2511,7 +2511,7 @@
     "delay": "Délai",
     "statuses": {
       "PENDING_PAYMENT": "En attente de paiement",
-      "PAYMENT_EXPIRED": "Paiement non reçu · livres remis en rayon",
+      "PAYMENT_EXPIRED": "Non payée à temps · livres remis en rayon",
       "CANCELLED": "Annulée",
       "PAID": "Payée · en attente de la boutique",
       "ACCEPTED": "En préparation",
@@ -2631,6 +2631,11 @@
       "number": "Numéro qui paie",
       "numberInvalid": "Numéro mobile camerounais attendu (6XX XX XX XX).",
       "failed": "Le paiement n’a pas pu être demandé. Réessayez.",
+      "unsure": "Nous n’avons pas reçu la réponse. Regardez votre téléphone : une demande de paiement y est peut-être déjà. Sinon, réessayez dans un instant.",
+      "notice": {
+        "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. Vous pourrez l’annuler s’il n’aboutit pas.",
+        "unread": "Nous n’arrivons pas à lire le paiement de cette commande pour le moment. Rechargez la page avant de payer ou de commander de nouveau ces livres."
+      },
       "backToOrder": "Voir la commande",
       "waiting": {
         "status": "Paiement en attente",
@@ -2652,10 +2657,16 @@
         "cancel": "Annuler",
         "send": "Envoyer"
       },
+      "refundDue": {
+        "status": "Paiement reçu",
+        "title": "Paiement reçu, à vous rembourser.",
+        "text": "Nous avons reçu vos {amount}, mais cette commande ne pouvait plus être payée. Cette somme est à vous rembourser. Ne payez pas de nouveau."
+      },
       "checking": {
         "status": "Vérification en cours",
         "title": "Vérification en cours.",
         "text": "L’opérateur ne nous a pas encore répondu. Ne payez pas une seconde fois : votre commande se met à jour dès que nous avons sa réponse. Vous pouvez fermer cette page.",
+        "ended": "Cette commande est terminée alors que son paiement est encore en vérification. Ne validez plus la demande sur votre téléphone et ne payez pas de nouveau. Si l’argent nous arrive quand même, il sera à vous rembourser.",
         "again": "Vérifier maintenant"
       },
       "failure": {
@@ -2706,7 +2717,7 @@
     },
     "ends": {
       "CANCELLED": "Commande annulée",
-      "PAYMENT_EXPIRED": "Paiement non reçu : livres remis en rayon"
+      "PAYMENT_EXPIRED": "Non payée à temps : livres remis en rayon"
     }
   },
   "orderContact": {
@@ -3983,6 +3994,7 @@
       "cause": {
         "cancelled": "Refusé ou annulé par le payeur",
         "duplicate": "Doublon probable",
+        "not_sent": "Demande non envoyée à l’opérateur",
         "bad_number": "Numéro non reconnu",
         "auth": "Accès au fournisseur refusé",
         "invalid": "Demande refusée par le fournisseur",
@@ -3991,6 +4003,7 @@
         "modem_liquidity": "Liquidité de l’opérateur insuffisante"
       },
       "orderOutcome": {
+        "ALREADY_PAID": "Déjà payée autrement",
         "EXPIRED": "Réservation terminée",
         "RELEASED": "Livres remis en rayon",
         "PAYMENT_EXPIRED": "Commande expirée",

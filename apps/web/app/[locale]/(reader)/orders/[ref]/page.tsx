@@ -1,3 +1,4 @@
+import type { Order } from "@binah/openapi-client";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { OrderView } from "@/components/cart/order-view";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -5,9 +6,11 @@ import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { orderRefOf, readOrder } from "@/lib/orders";
-import { readPayment } from "@/lib/payments";
+import { readPaymentOrUnread } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
 import { notFound } from "next/navigation";
+
+const UNPAID: ReadonlySet<Order["status"]> = new Set(["PENDING_PAYMENT", "PAYMENT_EXPIRED", "CANCELLED"]);
 
 /**
  * `/orders/BNH-…` (story 07-01): the buyer's own order, from `/v1/orders/{ref}` with their
@@ -16,7 +19,8 @@ import { notFound } from "next/navigation";
  * 11-08: « Écrire à <shop> sur WhatsApp » once the shop accepted, greeting with the recipient's
  * first name, else the account's (an order of 07-01 has no recipient). Story 09-04: the dispute's
  * entry, from `/v1/orders/{ref}/dispute`. Story 08-01: « Payer » while it awaits payment, or the
- * way back to the payment under way, from `/v1/orders/{ref}/payments/current`.
+ * way back to the payment under way, from `/v1/orders/{ref}/payments/current`; read once the order
+ * ended unpaid too (the money may come after), and never needed to show the order.
  */
 export default async function OrderPage({ params }: { params: Promise<{ ref: string }> }) {
   const ref = orderRefOf((await params).ref);
@@ -29,13 +33,13 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   const [read, dispute] = await Promise.all([readOrder(client, ref), readDispute(client, ref, "reader")]);
   if (read.kind === "signedOut") return <SessionRefresh next={here} />;
   if (read.kind === "notFound") notFound();
-  const payment = read.order.status === "PENDING_PAYMENT" ? await readPayment(client, ref) : null;
+  const payment = UNPAID.has(read.order.status) ? await readPaymentOrUnread(client, ref) : null;
   // Story 09-04: « Un souci avec cette commande ? » while the window is open, or the dispute's link.
   const view = dispute.kind === "view" ? dispute.view : null;
   const disputeEntry = view?.dispute ? ("see" as const) : view && view.openable.length > 0 ? ("open" as const) : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? payment.payment : null} />
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? payment.payment : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
     </ClientMessages>
   );
 }

@@ -881,7 +881,7 @@
     "delay": "Delay",
     "statuses": {
       "PENDING_PAYMENT": "Awaiting payment",
-      "PAYMENT_EXPIRED": "Payment not received · books back on the shelf",
+      "PAYMENT_EXPIRED": "Not paid in time · books back on the shelf",
       "CANCELLED": "Cancelled",
       "PAID": "Paid · waiting for the shop",
       "ACCEPTED": "Being prepared",
@@ -1001,6 +1001,11 @@
       "number": "Paying number",
       "numberInvalid": "Cameroon mobile number expected (6XX XX XX XX).",
       "failed": "The payment could not be requested. Try again.",
+      "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
+      "notice": {
+        "underWay": "A payment is under way for this order: do not pay again. You can cancel the order if it does not go through.",
+        "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
+      },
       "backToOrder": "See the order",
       "waiting": {
         "status": "Awaiting payment",
@@ -1022,10 +1027,16 @@
         "cancel": "Cancel",
         "send": "Send"
       },
+      "refundDue": {
+        "status": "Payment received",
+        "title": "Payment received, owed back to you.",
+        "text": "We received your {amount}, but this order could no longer be paid. This amount is owed back to you. Do not pay again."
+      },
       "checking": {
         "status": "Checking",
         "title": "Checking your payment.",
         "text": "The operator has not answered us yet. Do not pay a second time: your order updates as soon as we have the answer. You can close this page.",
+        "ended": "This order is over while its payment is still being checked. Do not approve the request on your phone any more, and do not pay again. If the money still reaches us, it will be owed back to you.",
         "again": "Check now"
       },
       "failure": {
@@ -1076,7 +1087,7 @@
     },
     "ends": {
       "CANCELLED": "Order cancelled",
-      "PAYMENT_EXPIRED": "Payment not received: books back on the shelf"
+      "PAYMENT_EXPIRED": "Not paid in time: books back on the shelf"
     }
   },
   "orderContact": {
@@ -3983,6 +3994,7 @@
       "cause": {
         "cancelled": "Declined or cancelled by the payer",
         "duplicate": "Probable duplicate",
+        "not_sent": "Request not sent to the operator",
         "bad_number": "Number not recognised",
         "auth": "Provider access refused",
         "invalid": "Request refused by the provider",
@@ -3991,6 +4003,7 @@
         "modem_liquidity": "Operator short of liquidity"
       },
       "orderOutcome": {
+        "ALREADY_PAID": "Already paid another way",
         "EXPIRED": "Reservation over",
         "RELEASED": "Books back on the shelf",
         "PAYMENT_EXPIRED": "Order expired",
