@@ -172,20 +172,21 @@ const REMOVED_HIDES_PICTURE = Prisma.sql`CASE WHEN l."status" = 'REMOVED'::"List
            (l."status" <> 'REMOVED'::"ListingStatus" AND l."photoUrl" IS NULL AND ${KEPT_COVER} IS NOT NULL) AS "photoIsCover"`;
 
 /**
- * Each book's edition cover for its card (story 15-01, rules 1.1 and 1.2): among the counted
- * copies of the CTE `copies` (`listingId`, `bookId`, `priceXaf`, `createdAt`), the FOUND cover of
- * the cheapest copy's edition that has one (then the oldest, then by id), whether its seller kept
- * it or not: `bookId`, `url`. A book none of whose counted copies' editions has one is absent.
- * The caller restricts `copies` to the books it shows.
+ * Each card's edition cover (story 15-01, rules 1.1 and 1.2): among the counted copies of the CTE
+ * `copies` (`listingId`, `key`, `priceXaf`, `createdAt`), grouped by `key` (the search's work, story
+ * 15-11, or a card's one printing), the FOUND cover of the cheapest copy's edition that has one
+ * (then the oldest, then by id), whether its seller kept it or not: `key`, `url`. A card none of
+ * whose counted copies' editions has one is absent. The caller restricts `copies` to the cards it shows.
  */
-export function editionCovers(copies: CteName): Prisma.Sql {
+export function editionCovers(copies: CteName, key: 'bookId' | 'workId' = 'bookId'): Prisma.Sql {
+  const group = Prisma.raw(`c."${key}"`);
   return Prisma.sql`
-    SELECT DISTINCT ON (c."bookId") c."bookId", ec."url"
+    SELECT DISTINCT ON (${group}) ${group}, ec."url"
     FROM ${copies} c
     JOIN "Listing" l ON l."id" = c."listingId"
     JOIN "BookEdition" e ON e."id" = l."editionId"
     JOIN "EditionCover" ec ON ec."isbn" = e."isbn" AND ec."status" = 'FOUND'::"CoverStatus"
-    ORDER BY c."bookId", c."priceXaf", c."createdAt", c."listingId"`;
+    ORDER BY ${group}, c."priceXaf", c."createdAt", c."listingId"`;
 }
 
 /**
@@ -205,17 +206,19 @@ export function cardPictureIsCover(covers: string): Prisma.Sql {
 }
 
 /**
- * The counted copies of the books of the CTE `books` (`bookId`): in stock (rule P3) in an
- * approved shop, passing `kept` (read from `l`, Listing, and `s`, Store: the search's condition and
- * city), narrow: `listingId`, `bookId`, `priceXaf`, `createdAt`. For the cards of the searches read
- * from the stock summary (story 05-06), which keeps no edition: their page's covers (`editionCovers`).
+ * The counted copies of the works of the CTE `works` (`workId`): in stock (rule P3) in an approved
+ * shop, of any printing, passing `kept` (read from `l`, Listing, `s`, Store, and `b`, the copy's
+ * printing: the search's condition, city and language), narrow: `listingId`, `workId`, `language`,
+ * `priceXaf`, `createdAt`. For the cards of the searches read from the stock summary (story 05-06),
+ * which keeps no edition: their page's covers (`editionCovers`) and languages.
  */
-export function countedCopiesOf(books: CteName, kept: Prisma.Sql = Prisma.sql`TRUE`): Prisma.Sql {
+export function countedCopiesOf(works: CteName, kept: Prisma.Sql = Prisma.sql`TRUE`): Prisma.Sql {
   return Prisma.sql`
-    SELECT l."id" AS "listingId", l."bookId", l."priceXaf", l."createdAt"
-    FROM "Listing" l
+    SELECT l."id" AS "listingId", b."workId", b."language", l."priceXaf", l."createdAt"
+    FROM "Book" b
+    JOIN "Listing" l ON l."bookId" = b."id"
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
-    WHERE l."bookId" IN (SELECT "bookId" FROM ${books}) AND ${IN_STOCK} AND ${kept}`;
+    WHERE b."workId" IN (SELECT "workId" FROM ${works}) AND ${IN_STOCK} AND ${kept}`;
 }
 
 /** What `copyDetails` answers for each copy, under these column names. */

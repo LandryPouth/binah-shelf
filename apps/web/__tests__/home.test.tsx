@@ -47,6 +47,7 @@ const card = (item: SearchItem, index: number): BookCard => ({
   shopsCount: 1 + (index % 2),
   minPriceXaf: item.priceXaf,
   matchedAlias: null,
+  languages: ["fr"],
 });
 
 function home({ count = 12, thisWeek = true, example = true, stores = true }: { count?: number; thisWeek?: boolean; example?: boolean; stores?: boolean } = {}): HomeData {

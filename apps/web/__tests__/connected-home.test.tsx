@@ -37,6 +37,7 @@ const book = (n: number, over: Partial<BookCard> = {}): BookCard => ({
   minPriceXaf: 5000 + n * 100,
   shopsCount: 1,
   matchedAlias: null,
+  languages: ["fr"],
   ...over,
 } as BookCard);
 

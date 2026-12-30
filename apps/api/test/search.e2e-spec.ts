@@ -25,6 +25,8 @@ type Item = {
   photoUrl: string | null;
   shopsCount: number;
   minPriceXaf: number;
+  languages: string[];
+  matchedAlias: { title: string; language: string } | null;
 };
 type Count = { value: string; count: number };
 type Facets = {
@@ -122,7 +124,7 @@ describe('GET /v1/search', () => {
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.slug === book.slug);
     expect(mine).toEqual([
-      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, matchedAlias: null },
+      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, languages: ['fr'], matchedAlias: null },
     ]);
     expect(res.items.map((i) => i.slug)).toEqual([book.slug, other.slug]);
     expect(res.items[1]).toMatchObject({ shopsCount: 1, minPriceXaf: 4200 });
@@ -286,7 +288,7 @@ describe('GET /v1/search', () => {
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, matchedAlias: null };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, languages: ['fr'], matchedAlias: null };
 
       // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
       for (const q of ['978-2-7087-0999-9', '9782708708886'])
@@ -744,6 +746,28 @@ describe('GET /v1/search', () => {
           await prisma.listing.create({
             data: { bookId: book.id, editionId: book.editionId, storeId: shops[i % shops.length]!.id, priceXaf: i % 6 === 4 ? 700 : 5000, condition: CONDITIONS[(i + 3) % CONDITIONS.length]!, quantity: 1 },
           });
+        // Story 15-11: every third book has a second printing, in another language or in none,
+        // half of them sold by the shop of the first one too.
+        if (i % 3 === 0) {
+          const other = await createWork(prisma, {
+            slug: `${PREFIX}same-${String(i).padStart(2, '0')}-bis`,
+            title: `Pareil ${i}`,
+            author: 'Auteur Pareil',
+            rayon: RAYONS[(i + 1) % RAYONS.length]!,
+            language: i % 9 === 0 ? 'de' : i % 2 === 0 ? 'en' : null,
+          });
+          await prisma.listing.create({
+            data: {
+              bookId: other.id,
+              editionId: other.editionId,
+              storeId: shops[(i + (i % 2)) % shops.length]!.id,
+              priceXaf: 900 + (i % 5) * 500,
+              condition: CONDITIONS[(i + 1) % CONDITIONS.length]!,
+              quantity: 1,
+              createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 5))),
+            },
+          });
+        }
       }
       // Review P3-5. A shop that moves city once its copies are in (the summary's offers follow
       // its trigger), and a cover tie: one book in three shops at the same price and the same
@@ -761,8 +785,12 @@ describe('GET /v1/search', () => {
       await prisma.$executeRaw`ANALYZE "Listing"`;
     });
 
-    afterAll(() => {
+    // Its second printings go with it: the tests after it count books, one per work.
+    afterAll(async () => {
       app.get(SearchService).useStockSummary = true;
+      const seconds = { slug: { startsWith: `${PREFIX}same-`, endsWith: '-bis' } };
+      await prisma.listing.deleteMany({ where: { book: seconds } });
+      await prisma.book.deleteMany({ where: seconds });
     });
 
     const SORTS: SearchSort[] = ['relevance', 'price-asc', 'price-desc', 'newest'];
@@ -774,6 +802,9 @@ describe('GET /v1/search', () => {
       { conditions: ['GOOD', 'ACCEPTABLE'] },
       { city: 'DOUALA', conditions: ['NEW', 'VERY_GOOD'] },
       { rayon: 'SCOLAIRE', city: 'YAOUNDE' },
+      // Story 15-11: a language only second printings have.
+      { language: 'de' },
+      { language: 'de', city: 'DOUALA', conditions: ['NEW', 'GOOD'] },
       { rayon: 'ROMANS', language: 'fr', conditions: ['LIKE_NEW'] },
       { city: 'BUEA' },
       { city: 'LIMBE' },
@@ -805,6 +836,176 @@ describe('GET /v1/search', () => {
         for (let page = 2; next !== null && page <= 6; page++) next = (await both(decodeCursor(next), filters)).next;
         if (last <= 6) expect(next, JSON.stringify(filters)).toBeNull();
       }
+    });
+  });
+
+  describe('one result per book, all languages together (story 15-11)', () => {
+    type Query = Record<string, string | number | string[] | undefined>;
+    type Suggest = { total: number; items: Item[]; authors: Array<{ name: string; books: number; shops: number }> };
+    // One client address per test: this block stays out of the other tests' requests a minute.
+    let ip = 0;
+    beforeEach(() => {
+      ip += 1;
+    });
+    const get = (url: string, query: Query) =>
+      request(app.getHttpServer()).get(url).set('x-binah-client-ip', `10.61.0.${ip}`).set('x-binah-edge', process.env.EDGE_PROXY_SECRET!).query(query).expect(200);
+    const find = async (query: Query) => (await get('/v1/search', query)).body as Results;
+    const suggest = async (q: string, lang?: string) => (await get('/v1/search/suggest', { q, lang })).body as Suggest;
+    /** This block's own items: a search with no words also answers other files' books. */
+    const mine = (results: { items: Item[] }) => results.items.filter((i) => i.slug.startsWith(`${PREFIX}w-`));
+
+    /** A printing of a work: its own row, one edition (publisher and ISBN optional). */
+    const printing = (slug: string, title: string, author: string, language: string | null, edition: { isbn?: string; publisher?: string } = {}) =>
+      createWork(prisma, { slug: `${PREFIX}w-${slug}`, title, author, language, rayon: 'BD_MANGAS' }, edition);
+    type Printing = Awaited<ReturnType<typeof printing>>;
+    const copy = (book: Printing, storeId: string, priceXaf: number, condition: 'NEW' | 'LIKE_NEW' | 'VERY_GOOD' | 'GOOD' | 'ACCEPTABLE' = 'GOOD') =>
+      prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId, priceXaf, condition, quantity: 1 } });
+
+    let both: { id: string; slug: string };
+    let second: { id: string; slug: string };
+    let third: { id: string; slug: string };
+    let fr: Printing;
+    let en: Printing;
+
+    beforeAll(async () => {
+      // Bafang: a city no other test of this file uses, so « BD_MANGAS in Bafang » is this block's own.
+      both = await store('Œuvre Deux Langues', 'Centre', 'BAFANG');
+      second = await store('Œuvre Française', 'Centre', 'BAFANG');
+      third = await store('Œuvre Troisième', 'Centre', 'BAFANG');
+      // The English printing first: the oldest, shown when the page's language has none.
+      en = await printing('deep-en', 'Profondeur Quinzaine', 'Cal Quinzaine', 'en', { publisher: 'Grandcentral Quinzaine', isbn: '9791095000006' });
+      fr = await printing('deep-fr', 'Profondeur Quinzaine', 'Quinzaine, Cal', 'fr', { publisher: 'Alisio Quinzaine' });
+      await copy(en, both.id, 3000, 'ACCEPTABLE');
+      await copy(fr, both.id, 6000, 'NEW');
+      await copy(fr, second.id, 8500, 'LIKE_NEW');
+    });
+
+    afterAll(() => {
+      app.get(SearchService).useStockSummary = true;
+    });
+
+    it('criterion 1: one result, its distinct shops, its lowest price, its languages, the printing of the page', async () => {
+      const onFr = await find({ q: 'profondeur quinzaine', lang: 'fr' });
+      expect(onFr.total).toBe(1);
+      expect(onFr.shops).toBe(2);
+      expect(onFr.items).toEqual([expect.objectContaining({ slug: fr.slug, shopsCount: 2, minPriceXaf: 3000, languages: ['fr', 'en'], matchedAlias: null })]);
+      const onEn = await find({ q: 'profondeur quinzaine', lang: 'en' });
+      expect(onEn.items).toEqual([expect.objectContaining({ slug: en.slug, author: 'Cal Quinzaine', languages: ['en', 'fr'] })]);
+      // No page language: the oldest printing gives the address, the codes in order.
+      expect((await find({ q: 'profondeur quinzaine' })).items).toEqual([expect.objectContaining({ slug: en.slug, languages: ['en', 'fr'] })]);
+      const later = await copy(en, third.id, 9000);
+      expect((await find({ q: 'profondeur quinzaine' })).items[0]).toMatchObject({ shopsCount: 3 });
+      await prisma.listing.delete({ where: { id: later.id } });
+    });
+
+    it('criterion 1: a match by one printing only (its publisher, its ISBN) counts every copy of the work', async () => {
+      for (const q of ['grandcentral quinzaine', '979-10-95000-00-6', 'alisio quinzaine']) {
+        const res = await find({ q, lang: 'fr' });
+        expect(res.items, q).toEqual([expect.objectContaining({ slug: fr.slug, shopsCount: 2, minPriceXaf: 3000 })]);
+        expect(res.total, q).toBe(1);
+      }
+    });
+
+    it('criterion 2: the live search says one book and one author row; criterion 4: a shop once everywhere', async () => {
+      const live = await suggest('quinzaine', 'fr');
+      expect(live.total).toBe(1);
+      expect(live.items).toEqual([expect.objectContaining({ slug: fr.slug, shopsCount: 2, languages: ['fr', 'en'] })]);
+      // « Cal Quinzaine » and « Quinzaine, Cal » are one row, with the spelling of the oldest printing.
+      expect(live.authors).toEqual([{ name: 'Cal Quinzaine', books: 1, shops: 2 }]);
+      const res = await find({ q: 'quinzaine' });
+      // By count, then by name: each shop holds the one book.
+      expect(res.facets!.stores.map((s) => [s.slug, s.count])).toEqual([
+        [both.slug, 1],
+        [second.slug, 1],
+      ]);
+      expect(res.facets!.storesTotal).toBe(2);
+      expect(res.facets!.cities.find((c) => c.value === 'BAFANG')).toEqual({ value: 'BAFANG', count: 1 });
+      expect(res.facets!.languages).toEqual([
+        { value: 'en', count: 1 },
+        { value: 'fr', count: 1 },
+      ]);
+      expect(res.facets!.rayons.find((c) => c.value === 'BD_MANGAS')).toEqual({ value: 'BD_MANGAS', count: 1 });
+      expect(res.facets!.conditions.map((c) => c.count)).toEqual([1, 1, 0, 0, 1]);
+    });
+
+    it.each([
+      ['with words', { q: 'profondeur quinzaine' }, true],
+      ['from the copies', { rayon: 'BD_MANGAS', city: 'BAFANG' }, false],
+      ['from the summary', { rayon: 'BD_MANGAS', city: 'BAFANG' }, true],
+    ] as Array<[string, Query, boolean]>)('criterion 5: the language filter counts that language only, %s', async (_, query, fromSummary) => {
+      app.get(SearchService).useStockSummary = fromSummary;
+      const french = await find({ ...query, language: 'fr', lang: 'en' });
+      expect(mine(french)).toEqual([expect.objectContaining({ slug: fr.slug, shopsCount: 2, minPriceXaf: 6000, languages: ['fr'] })]);
+      const english = await find({ ...query, language: 'en', lang: 'fr' });
+      expect(mine(english)).toEqual([expect.objectContaining({ slug: en.slug, shopsCount: 1, minPriceXaf: 3000, languages: ['en'] })]);
+      // « New » only the French printing has: in English, nothing.
+      const none = await find({ ...query, language: 'en', condition: 'NEW' });
+      expect(mine(none)).toEqual([]);
+      // Both printings' counts stay beside the filter: it can be changed.
+      expect(english.facets!.languages.find((l) => l.value === 'fr')!.count).toBeGreaterThan(0);
+    });
+
+    it('criterion 6: never two books in one result', async () => {
+      const one = await printing('traction-a', 'Traction Quinzaine', 'Gabriel Quinzaine-Weinberg', 'en');
+      const two = await printing('traction-b', 'Traction Quinzaine', 'Gino Wickman', 'en');
+      const collectif = await printing('maths-fr', 'Algèbre Quinzaine', 'Collectif', 'fr');
+      const other = await printing('maths-en', 'Algèbre Quinzaine', 'Collectif', 'en');
+      const thaler = await printing('nudge-fr', 'Coup De Pouce Quinzaine', 'Thaler et Sunstein', 'fr');
+      const and = await printing('nudge-en', 'Coup De Pouce Quinzaine', 'Thaler & Sunstein', 'en');
+      for (const [book, price] of [[one, 1000], [two, 1100], [collectif, 1200], [other, 1300], [thaler, 1400], [and, 1500]] as const) await copy(book, third.id, price);
+      expect((await find({ q: 'traction quinzaine' })).total).toBe(2);
+      expect((await find({ q: 'algebre quinzaine' })).total).toBe(2);
+      expect((await find({ q: 'coup de pouce quinzaine' })).total).toBe(1);
+    });
+
+    it('« Paru en … sous le titre » only when no printing of the work matched as well by its own text', async () => {
+      const own = await printing('alias-en', 'Houseboy Quinzaine', 'Ferdinand Quinzaine', 'en');
+      const traduit = await printing('alias-fr', 'Houseboy Quinzaine', 'Ferdinand Quinzaine', 'fr');
+      await copy(own, third.id, 2000);
+      await copy(traduit, third.id, 2100);
+      for (const [bookId, title, language] of [[traduit.id, 'Houseboy Quinzaine Junior', 'en'], [traduit.id, 'Une Vie De Boy Quinzaine', 'de']] as const)
+        await prisma.bookTitleAlias.create({ data: { bookId, title, language, source: 'OPEN_LIBRARY', sourceRef: `OL-${title}` } });
+      // The English printing holds the words itself: no note, though the French one has them as another title.
+      expect((await find({ q: 'houseboy quinzaine', lang: 'fr' })).items).toEqual([expect.objectContaining({ slug: traduit.slug, matchedAlias: null })]);
+      // Only another title holds these words: the note names it.
+      expect((await find({ q: 'une vie de boy quinzaine', lang: 'fr' })).items).toEqual([
+        expect.objectContaining({ slug: traduit.slug, matchedAlias: { title: 'Une Vie De Boy Quinzaine', language: 'de' } }),
+      ]);
+    });
+
+    it('a shop’s own list keeps one card per copy, each with its printing', async () => {
+      const res = (await get('/v1/search/copies', { q: 'profondeur quinzaine', store: both.slug })).body as { items: unknown[] };
+      const items = res.items as unknown as Array<{ priceXaf: number; book: { slug: string; author: string } }>;
+      expect(items.map((i) => [i.book.slug, i.priceXaf]).sort()).toEqual([
+        [en.slug, 3000],
+        [fr.slug, 6000],
+      ]);
+    });
+
+    it('criterion 2: 30 works, 10 of them in two printings: 30 results, each once by page and by cursor in every sort', async () => {
+      const books: Printing[] = [];
+      for (let i = 0; i < 30; i++) {
+        const title = `Trentaine Quinzaine ${String(i).padStart(2, '0')}`;
+        books.push(await printing(`t${i}-fr`, title, 'Auteur Trentaine', 'fr'));
+        if (i % 3 === 0) books.push(await printing(`t${i}-en`, title, 'Auteur Trentaine', 'en'));
+      }
+      await prisma.listing.createMany({
+        data: books.map((b, i) => ({
+          bookId: b.id, editionId: b.editionId, storeId: [both, second, third][i % 3]!.id, priceXaf: 1000 + (i % 7) * 100, condition: 'GOOD' as const,
+          quantity: 1, createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 5))),
+        })),
+      });
+      for (const sort of ['relevance', 'price-asc', 'price-desc', 'newest']) {
+        const first = await find({ q: 'trentaine quinzaine', sort });
+        const byPage = await find({ q: 'trentaine quinzaine', sort, page: 2 });
+        const byCursor = await find({ q: 'trentaine quinzaine', sort, after: first.next! });
+        expect(first.total, sort).toBe(30);
+        expect(byPage.items, sort).toHaveLength(6);
+        expect(byCursor.items, sort).toEqual(byPage.items);
+        const titles = [...first.items, ...byCursor.items].map((i) => i.title);
+        expect(new Set(titles).size, sort).toBe(30);
+      }
+      expect((await suggest('trentaine')).authors).toEqual([{ name: 'Auteur Trentaine', books: 30, shops: 3 }]);
     });
   });
 
@@ -897,7 +1098,7 @@ describe('GET /v1/search', () => {
       expect(all.items.find((i) => i.slug === `${PREFIX}zephyrin-un`)).toMatchObject({ shopsCount: 2, minPriceXaf: 1500 });
       const fresh = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(fresh.items).toEqual([
-        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, matchedAlias: null },
+        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, languages: ['fr'], matchedAlias: null },
       ]);
       expect(fresh).toMatchObject({ total: 1, shops: 1 });
       // The condition facet counts books: the novel has a copy in four conditions, the school book in two;

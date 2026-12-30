@@ -2715,6 +2715,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
         };
         BookPageTitleDto: {
             /**
@@ -3022,6 +3030,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
             /** @description One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds */
             badge: components["schemas"]["DiscoverBadge"] | null;
         };
@@ -3594,6 +3610,14 @@ export interface components {
             minPriceXaf: number;
             /** @description The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched */
             matchedAlias: components["schemas"]["MatchedAliasDto"] | null;
+            /**
+             * @description The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)
+             * @example [
+             *       "fr",
+             *       "en"
+             *     ]
+             */
+            languages: string[];
             /**
              * @description The share of the reader’s signals the book meets (signals met ÷ signals, owner decision « only if honest »)
              * @example 96

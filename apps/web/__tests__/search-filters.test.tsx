@@ -67,6 +67,7 @@ const item = (n: number) => ({
   shopsCount: 1,
   minPriceXaf: 3000,
   matchedAlias: null,
+  languages: ["fr"],
 });
 
 const results = (over: Partial<SearchResults> = {}): SearchResults => ({

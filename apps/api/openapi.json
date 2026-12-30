@@ -11694,6 +11694,17 @@
                 "$ref": "#/components/schemas/MatchedAliasDto"
               }
             ]
+          },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -11704,7 +11715,8 @@
           "photoIsCover",
           "shopsCount",
           "minPriceXaf",
-          "matchedAlias"
+          "matchedAlias",
+          "languages"
         ]
       },
       "BookPageTitleDto": {
@@ -12438,6 +12450,17 @@
               }
             ]
           },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "badge": {
             "nullable": true,
             "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds",
@@ -12457,6 +12480,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "languages",
           "badge"
         ]
       },
@@ -14245,6 +14269,17 @@
               }
             ]
           },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "matchPercent": {
             "type": "number",
             "minimum": 1,
@@ -14262,6 +14297,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "languages",
           "matchPercent"
         ]
       },
