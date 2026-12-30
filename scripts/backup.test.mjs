@@ -15,18 +15,23 @@ const LAST = '20260102000000_last';
 const STUBS = {
   // Answers by the query: STUB_USERS, STUB_PRESENT (tables in the target before a restore),
   // STUB_TABLES (after), STUB_APPLIED, STUB_ROWS.
-  psql: `q="\${@: -1}"
+  psql: `echo "psql $* [pw=\${PGPASSWORD:-}]" >> "$STUB_DIR/calls.log"
+q="\${@: -1}"
 case "$q" in
+  *'ALTER SYSTEM'* | *pg_reload_conf*) [ -z "\${STUB_NOT_SUPERUSER:-}" ] || { echo 'ERROR: permission denied' >&2; exit 1; } ;;
+  'SHOW log_min'*) echo "\${STUB_LOG_LEVEL:-panic}" ;;
   *information_schema*) if [ -f "$STUB_DIR/restored" ]; then echo "\${STUB_TABLES:-58}"
     elif [[ "$1" == *target* ]]; then echo "\${STUB_PRESENT:-0}"; else echo 58; fi ;;
   *_prisma_migrations*) echo "\${STUB_APPLIED:-${LAST}}" ;;
   *'"User"'*) echo "\${STUB_USERS:-3}" ;;
   *) echo "\${STUB_ROWS:-3}" ;;
 esac`,
-  pg_dump: `[ -n "\${STUB_DUMP_ERROR:-}" ] && { echo 'ERROR: Key (email)=(reader@example.invalid) ${SECRET_URL} permission denied' >&2; exit 1; }
+  pg_dump: `echo "pg_dump $* [pw=\${PGPASSWORD:-}]" >> "$STUB_DIR/calls.log"
+[ -n "\${STUB_DUMP_ERROR:-}" ] && { echo 'ERROR: Key (email)=(reader@example.invalid) ${SECRET_URL} permission denied' >&2; exit 1; }
 [ -n "\${STUB_DUMP_EMPTY:-}" ] && exit 0
 printf 'PGDMP fake'`,
-  pg_restore: `if [ "$1" = --list ]; then
+  pg_restore: `echo "pg_restore $* [pw=\${PGPASSWORD:-}]" >> "$STUB_DIR/calls.log"
+if [ "$1" = --list ]; then
   data=$(cat); [ -n "$data" ] || { echo 'input file is too short' >&2; exit 1; }
   for t in User Order Listing _prisma_migrations; do
     [ "$t" = "\${STUB_NO_TABLE:-}" ] || echo "1; 0 0 TABLE DATA public $t owner"
@@ -41,17 +46,24 @@ else [ "$2" = age1ok ] || { echo 'bad recipient' >&2; exit 1; }; { echo age-ok; 
   aws: `shift 2; cmd="$1 $2"; shift 2
 case "$cmd" in
   's3 cp') src=$1 dst=$2
-    [ -n "\${STUB_AWS_ERROR:-}" ] && { echo 'upload failed' >&2; exit 1; }
+    [ -n "\${STUB_AWS_ERROR:-}" ] && { echo 'upload failed: An error occurred (AccessDenied) for reader@example.invalid' >&2; exit 1; }
+    echo "aws cp $src $dst $*" >> "$STUB_DIR/calls.log"
     case $src in
       s3://*) cp "$STUB_DIR/bucket/\${src#s3://*/}" "$dst" ;;
       *) k=\${dst#s3://*/}; mkdir -p "$(dirname "$STUB_DIR/bucket/$k")"; cp "$src" "$STUB_DIR/bucket/$k" ;;
     esac ;;
   's3api head-object') while [ $# -gt 0 ]; do case $1 in --key) k=$2 ;; --query) q=$2 ;; esac; shift; done
-    if [ "$q" = ContentLength ]; then echo "\${STUB_STORED:-$(wc -c < "$STUB_DIR/bucket/$k")}"; else echo 58; fi ;;
+    case $q in
+      ContentLength) echo "\${STUB_STORED:-$(wc -c < "$STUB_DIR/bucket/$k")}" ;;
+      Metadata.migration) echo "\${STUB_MIGRATION:-${LAST}}" ;;
+      *) echo 58 ;;
+    esac ;;
   's3api list-objects-v2') (cd "$STUB_DIR/bucket" && find . -type f -printf '%P\\t'); echo ;;
 esac`,
   gh: `echo "$*" >> "$STUB_DIR/gh.log"
-[ "$2" = list ] && echo "\${STUB_ISSUE:-}"
+if [ "$2" = list ]; then
+  if [[ "$*" == *'--app github-actions'* ]]; then echo "\${STUB_ISSUE:-}"; else echo "\${STUB_OUTSIDER_ISSUE:-\${STUB_ISSUE:-}}"; fi
+fi
 exit 0`,
 };
 
@@ -193,6 +205,121 @@ test('the backup workflows pin their actions, run the scripts and report a failu
     assert.match(text, /result != 'success'[\s\S]*issues: write[\s\S]*report-failure\.sh/);
     assert.doesNotMatch(text, /upload-artifact|BACKUP_SHOW_ERRORS/);
   }
+});
+
+const calls = (dir) => readFileSync(join(dir, 'calls.log'), 'utf8');
+const workflow = (file) => readFileSync(join(ROOT, '.github/workflows', file), 'utf8');
+const runbook = () => readFileSync(join(ROOT, 'docs/ops/backups.md'), 'utf8');
+
+test('restore: the server log is silenced before any row reaches it', () => {
+  const dir = sandbox();
+  stored(dir);
+  const r = restore(dir, { RESTORE_SILENCE_SERVER_LOG: '1' });
+  assert.equal(r.status, 0, r.out);
+  const log = calls(dir);
+  for (const setting of ['log_min_messages', 'log_min_error_statement']) {
+    const at = log.indexOf(`ALTER SYSTEM SET ${setting} = 'panic'`);
+    assert.ok(at >= 0 && at < log.indexOf('pg_restore '), log);
+  }
+  assert.match(workflow('backup-restore-test.yml'), /RESTORE_SILENCE_SERVER_LOG: "1"/);
+});
+
+for (const [name, env] of [
+  ['the role may not change it', { STUB_NOT_SUPERUSER: '1' }],
+  ['the setting does not take', { STUB_LOG_LEVEL: 'warning' }],
+]) {
+  test(`restore: nothing is restored when the server log cannot be silenced: ${name}`, () => {
+    const dir = sandbox();
+    stored(dir);
+    refused(restore(dir, { RESTORE_SILENCE_SERVER_LOG: '1', ...env }), /server log/);
+    assert.doesNotMatch(calls(dir), /pg_restore /);
+  });
+}
+
+test('dump: a second run the same day keeps the first copy, and the restore takes the later one', () => {
+  const dir = sandbox();
+  stored(dir, `${today}.dump.age`, 'age-ok\nfirst copy');
+  const r = dump(dir);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(readFileSync(join(dir, 'bucket/binah', `${today}.dump.age`), 'utf8'), 'age-ok\nfirst copy');
+  const second = r.out.match(new RegExp(`uploaded (binah/${today}T\\d{6}Z\\.dump\\.age)`))?.[1];
+  assert.ok(second, r.out);
+  const checked = restore(dir);
+  assert.equal(checked.status, 0, checked.out);
+  assert.ok(checked.out.includes(`restoring ${second}`), checked.out);
+});
+
+test('dump: the last migration is recorded with the object', () => {
+  const dir = sandbox();
+  assert.equal(dump(dir).status, 0);
+  assert.match(calls(dir), new RegExp(`--metadata tables=58,migration=${LAST}`));
+});
+
+test('restore: a dump older than a merged migration passes and says how far behind it is', () => {
+  const dir = sandbox();
+  stored(dir);
+  const older = '20260101000000_first';
+  const r = restore(dir, { STUB_MIGRATION: older, STUB_APPLIED: older });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /1 migration\(s\) behind/);
+  const foreign = sandbox();
+  stored(foreign);
+  const unknown = '20260103000000_elsewhere';
+  refused(restore(foreign, { STUB_MIGRATION: unknown, STUB_APPLIED: unknown }), /not one of the repository/);
+});
+
+test('restore: a backup that is too old names the way to restore it anyway', () => {
+  const dir = sandbox();
+  stored(dir, '2020-01-01.dump.age');
+  refused(restore(dir), /BACKUP_OBJECT_KEY=binah\/2020-01-01\.dump\.age/);
+  assert.match(runbook(), /trop ancienne[\s\S]*BACKUP_OBJECT_KEY/);
+});
+
+test("the storage's error messages stay out of the log", () => {
+  const r = dump(sandbox(), { STUB_AWS_ERROR: '1' });
+  refused(r, /cause: AccessDenied/);
+});
+
+test('connection passwords reach the tools by the environment, never as arguments', () => {
+  const dir = sandbox();
+  assert.equal(dump(dir, { BACKUP_DATABASE_URL: 'postgresql://backup:s3cret%40pw@db.example.invalid/binah?sslmode=require' }).status, 0);
+  assert.equal(restore(dir, { RESTORE_DATABASE_URL: 'postgres://postgres:s3cretpw@localhost/target' }).status, 0);
+  const log = calls(dir);
+  for (const line of log.split('\n').filter((l) => /^(psql|pg_dump|pg_restore) .*(example|localhost)/.test(l))) {
+    assert.doesNotMatch(line.replace(/\[pw=.*$/, ''), /s3cret/);
+  }
+  assert.match(log, /pg_dump .*postgresql:\/\/backup@db\.example\.invalid\/binah\?sslmode=require \[pw=s3cret@pw\]/);
+  assert.match(log, /pg_restore .*postgres:\/\/postgres@localhost\/target \[pw=s3cretpw\]/);
+});
+
+test("an outsider's issue with the same title does not swallow the alert", () => {
+  const dir = sandbox();
+  const env = { GH_TOKEN: 't', GH_REPO: 'o/r', ISSUE_TITLE: 'Nightly backup failed', RUN_URL: 'https://example.invalid/1' };
+  assert.equal(run('report-failure.sh', dir, { ...env, STUB_OUTSIDER_ISSUE: '9' }).status, 0);
+  assert.match(readFileSync(join(dir, 'gh.log'), 'utf8'), /issue create/);
+});
+
+test('scheduled runs wait for BACKUP_ENABLED, both workflows read their secrets from the environment', () => {
+  for (const file of ['backup.yml', 'backup-restore-test.yml']) {
+    const text = workflow(file);
+    assert.match(text, /if: github\.event_name == 'workflow_dispatch' \|\| vars\.BACKUP_ENABLED == 'true'/);
+    assert.match(text, /vars\.BACKUP_ENABLED != 'true'[\s\S]*GITHUB_STEP_SUMMARY/);
+    assert.match(text, /result != 'skipped'/);
+    assert.match(text, /\n    environment: backup\n/);
+  }
+});
+
+test('the restore test has its own read-only token and a database image pinned by digest', () => {
+  const text = workflow('backup-restore-test.yml');
+  assert.match(text, /R2_ACCESS_KEY_ID: \$\{\{ secrets\.R2_READ_ACCESS_KEY_ID \}\}/);
+  assert.match(text, /R2_SECRET_ACCESS_KEY: \$\{\{ secrets\.R2_READ_SECRET_ACCESS_KEY \}\}/);
+  assert.match(text, /image: postgres:17-alpine@sha256:[0-9a-f]{64}\n/);
+  assert.match(runbook(), /r2 bucket lock add/);
+});
+
+test('the backup role refuses an existing role with rights of its own', () => {
+  const sql = readFileSync(join(ROOT, 'apps/api/prisma/sql/backup-role.sql'), 'utf8').replace(/--.*$/gm, '');
+  assert.match(sql, /r\.rolsuper OR r\.rolcreatedb OR r\.rolcreaterole OR r\.rolreplication OR r\.rolbypassrls[\s\S]*pg_auth_members[\s\S]*RAISE EXCEPTION/);
 });
 
 test('the backup role is granted reading only', () => {

@@ -10,12 +10,21 @@ s'ouvre. Rien ici ne touche l'application : couper les deux workflows n'arrête 
 | Chaque nuit, 01:00 UTC | `.github/workflows/backup.yml` (**Backup**) | `pg_dump` (rôle en lecture seule), chiffrement `age`, envoi sous `binah/AAAA-MM-JJ.dump.age` |
 | Le 2 de chaque mois, 04:00 UTC | `.github/workflows/backup-restore-test.yml` (**Backup restore test**) | prend la dernière sauvegarde, la déchiffre, la restaure dans un PostgreSQL jetable du job, vérifie |
 
-Les deux se lancent aussi à la main (*Actions → le workflow → Run workflow*).
+Les deux se lancent aussi à la main (*Actions → le workflow → Run workflow*). Les passages
+programmés attendent la variable de dépôt `BACKUP_ENABLED` = `true` : sans elle ils ne font rien et
+le disent dans le résumé du passage.
+
+Une sauvegarde n'est jamais écrasée : un second passage le même jour s'appelle
+`binah/AAAA-MM-JJTHHMMSSZ.dump.age` (heure UTC), et la vérification prend la plus récente. Après un
+accident, **la bonne copie peut donc être la première du jour** : la choisir avec
+`BACKUP_OBJECT_KEY`.
 
 La vérification mensuelle échoue si : la dernière sauvegarde a plus de 2 jours, le fichier ne se
 déchiffre pas, `pg_restore` signale une erreur, le nombre de tables diffère de celui de la
-sauvegarde, la dernière migration n'est pas la dernière du dépôt, ou `User`, `Order` ou `Listing`
-est vide. Avant la première commande réelle, `Order` vide fait donc échouer la vérification d'une
+sauvegarde, la dernière migration restaurée n'est pas celle notée avec la sauvegarde (ou n'existe
+pas dans le dépôt), ou `User`, `Order` ou `Listing` est vide. Une migration fusionnée après la
+sauvegarde ne fait pas échouer : le journal dit de combien elle est en retard (un retard qui
+grandit signale un déploiement arrêté). Avant la première commande réelle, `Order` vide fait donc échouer la vérification d'une
 base de production : c'est voulu (rien ne prouve qu'on a la bonne base).
 
 Un échec ouvre l'issue « Nightly backup failed » ou « Backup restore test failed » (une seule
@@ -24,52 +33,77 @@ ouverte par sujet, les échecs suivants s'y ajoutent). La fermer une fois un pas
 **Le dépôt est public, les journaux des workflows aussi** : les scripts n'affichent ni adresse de
 base, ni donnée, ni clé. Le message de PostgreSQL est caché (il peut citer une ligne) ; seule une
 cause connue est nommée. Pour le lire, relancer le script à la main avec `BACKUP_SHOW_ERRORS=1`,
-jamais dans un workflow.
+jamais dans un workflow. Pour la même raison, la vérification ferme le journal du PostgreSQL du
+job avant de restaurer (GitHub l'affiche à la fin, et PostgreSQL y cite les lignes en erreur).
 
 Deux limites de GitHub : les horaires ne partent que de la branche par défaut (`develop`), et
 GitHub les coupe après 60 jours sans activité sur un dépôt public (un email prévient ; les
-rallumer dans *Actions*). Aucune issue ne s'ouvre pour un horaire coupé.
+rallumer dans *Actions*). Aucune issue ne s'ouvre pour un horaire coupé ou désactivé à la main :
+**l'arrêt est silencieux, et la règle des 30 jours vide le bucket pendant ce temps** (plus aucune
+sauvegarde 29 à 30 jours après la dernière nuit réussie). Une surveillance « battement de cœur »
+qui alerte quand la nuit ne passe plus est à poser avec la story 13-05 ; d'ici là, regarder
+*Actions → Backup* au moins une fois par semaine.
 
 ## Mise en place (le propriétaire)
 
-1. **Bucket R2**, juridiction UE, privé (ni domaine public ni `r2.dev`). Un jeton d'API limité à
-   ce bucket, droits *Object Read & Write*.
-2. **Effacement à 30 jours** (avec votre compte, le jeton du bucket n'a pas ce droit) :
+1. **Bucket R2**, juridiction UE, privé (ni domaine public ni `r2.dev`). **Deux** jetons d'API
+   limités à ce bucket : *Object Read & Write* (la nuit) et *Object Read only* (la vérification
+   mensuelle). Ranger les deux dans le gestionnaire de mots de passe.
+2. **Effacement à 30 jours et verrou à 29 jours** (avec votre compte, les jetons du bucket n'ont
+   pas ce droit). Le verrou empêche d'effacer ou d'écraser une sauvegarde récente, même avec le
+   jeton d'écriture ; il passe avant la règle d'effacement, d'où un jour de moins.
 
    ```
    npx wrangler r2 bucket lifecycle add <bucket> expire-30-days binah/ --expire-days 30 --jurisdiction eu
+   npx wrangler r2 bucket lock add <bucket> keep-29-days binah/ --retention-days 29 --jurisdiction eu
    npx wrangler r2 bucket lifecycle list <bucket> --jurisdiction eu
+   npx wrangler r2 bucket lock list <bucket> --jurisdiction eu
    ```
 
 3. **Clés `age`** : `age-keygen -o binah-backup.key`. La ligne `public key: age1…` est le
    destinataire ; le fichier est la clé privée. La ranger dans le gestionnaire de mots de passe
    **et** une copie hors ligne : sans elle, aucune sauvegarde ne s'ouvre. Puis effacer le fichier.
-4. **Rôle de lecture** sur la base (en production : action de production, sur votre accord) :
+4. **Rôle de lecture** sur la base (en production : action de production, sur votre accord). Le
+   mot de passe (généré par le gestionnaire, rangé dedans) se tape sans écho : il n'est ni dans la
+   commande ni dans l'historique.
 
    ```
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql
-   psql "$DATABASE_URL" -c '\password binah_backup'
+   read -rsp 'Mot de passe de binah_backup : ' BACKUP_ROLE_PASSWORD; echo
+   export BACKUP_ROLE_PASSWORD
+   printf '%s\n' '\getenv pw BACKUP_ROLE_PASSWORD' "ALTER ROLE binah_backup PASSWORD :'pw';" |
+     psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1
+   unset BACKUP_ROLE_PASSWORD
    ```
 
-   Le créer avec ce fichier, pas dans la console Neon (ses rôles sont administrateurs).
-5. **Secrets GitHub** (*Settings → Secrets and variables → Actions*) :
+   Pas de `\password` : il envoie un mot de passe déjà haché, que Neon refuserait (un seul
+   témoignage, d'où l'essai sur la préview d'abord). Créer le rôle avec ce fichier, pas dans la
+   console Neon (ses rôles sont administrateurs) : le fichier refuse un rôle qui a des droits
+   d'administration ou qui appartient à un autre rôle.
+5. **Environnement GitHub `backup`** (*Settings → Environments*), à créer **avant** les secrets :
+   *Deployment branches and tags → Selected branches* : `develop` et `main`. Ses secrets ne sont
+   donnés à aucune autre branche poussée. Ne pas les mettre dans les secrets du dépôt.
 
-   | Secret | Valeur |
+   | Secret de l'environnement | Valeur |
    |---|---|
    | `BACKUP_DATABASE_URL` | la chaîne **directe** (hôte sans `-pooler`) avec le rôle `binah_backup` |
    | `BACKUP_AGE_RECIPIENT` | `age1…` |
    | `BACKUP_AGE_IDENTITY` | la ligne `AGE-SECRET-KEY-1…` |
    | `R2_ENDPOINT` | `https://<identifiant de compte>.eu.r2.cloudflarestorage.com` |
    | `R2_BUCKET` | nom du bucket |
-   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | le jeton du bucket |
+   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | le jeton *Read & Write* |
+   | `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY` | le jeton *Read only* |
 
-   Variables (onglet *Variables*, facultatives) : `PG_MAJOR` = version majeure de la base
-   (17 par défaut ; `pg_dump` refuse une base plus récente que lui) ; `BACKUP_DEPLOYED_REF` =
-   branche dont la base est déployée (`develop` par défaut : la préview ; **`main` pour la
-   production**).
+6. **Variables du dépôt** (*Settings → Secrets and variables → Actions → Variables*) :
+   - `BACKUP_ENABLED` = `true`, une fois les secrets en place : les horaires partent ;
+   - `PG_MAJOR` = la version majeure **de la base elle-même** (17 par défaut). La vérification
+     restaure dans PostgreSQL 17, image figée par son empreinte : pour une base plus récente,
+     changer l'image dans `backup-restore-test.yml` ;
+   - `BACKUP_DEPLOYED_REF` = branche dont la base est déployée (`develop` par défaut : la
+     préview ; **`main` pour la production**).
 
 D'abord avec les valeurs de la **préview** (bucket, rôle et base de préview), puis les mêmes noms
-avec les valeurs de production. Tant que les secrets manquent, chaque nuit échoue et le dit.
+avec les valeurs de production.
 
 ## Vérifier à la main
 
@@ -85,9 +119,12 @@ Toujours dans une **base neuve et vide**, jamais par-dessus la base qui sert. Le
 base qui a déjà des tables.
 
 Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la CLI `aws`, ce dépôt
-(à la branche déployée) et la clé privée.
+(à la branche déployée) et la clé privée. Le jeton R2 *Read only* suffit.
 
-1. Créer une base vide (Neon : *Databases → New database*) et copier sa chaîne directe.
+1. Créer une base vide et copier sa chaîne directe.
+   - Le projet Neon existe encore : *Databases → New database*.
+   - **Le projet (ou le compte) Neon est perdu** : créer un nouveau projet (région Frankfurt, même
+     version majeure que l'ancienne base), une base `binah` vide, et noter le nouvel hôte.
 2. Restaurer la dernière sauvegarde. Les secrets se tapent sans écho, pas dans la commande :
 
    ```
@@ -99,18 +136,25 @@ Il faut `psql` et `pg_restore` (version de la base ou plus récente), `age`, la 
    scripts/backup/restore-check.sh
    ```
 
-   Une autre nuit : `export BACKUP_OBJECT_KEY=binah/AAAA-MM-JJ.dump.age`. Un fichier déjà
-   téléchargé (sans R2) : `export BACKUP_FILE=<fichier> EXPECTED_TABLES=<n>`, `n` étant la
-   métadonnée `tables` de l'objet (aussi écrite dans le journal de la nuit).
+   Une autre copie : `export BACKUP_OBJECT_KEY=binah/AAAA-MM-JJ.dump.age`. Si la dernière
+   sauvegarde est jugée trop ancienne (plus de 2 jours, la nuit s'est arrêtée), le message donne
+   son nom : le mettre dans `BACKUP_OBJECT_KEY` la restaure quand même. Un fichier déjà téléchargé
+   (sans R2) : `export BACKUP_FILE=<fichier> EXPECTED_TABLES=<n>`, `n` étant la métadonnée `tables`
+   de l'objet (aussi écrite dans le journal de la nuit), et si possible `EXPECTED_MIGRATION`, sa
+   métadonnée `migration`.
 
-   Une sauvegarde prise avant une migration fait échouer la vérification de la dernière
-   migration **après** la restauration : les données sont là ; utiliser
-   `MIGRATIONS_DIR` d'un dépôt à la bonne version, ou passer les migrations manquantes
-   (`prisma migrate deploy`, sur la base neuve).
+   Si le journal dit que la sauvegarde a des migrations de retard, les passer sur la base neuve
+   (`prisma migrate deploy`) avant de basculer.
 3. Remettre le rôle de sauvegarde : `psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql`.
+   Sur un nouveau serveur, le rôle recréé **n'a pas de mot de passe** : lui en donner un (commandes
+   du « Rôle de lecture » ci-dessus, avec la chaîne de la base neuve).
 4. Basculer : poser la nouvelle chaîne dans `DATABASE_URL` (Render), redéployer, vérifier
    `/v1/health`. Mettre à jour `BACKUP_DATABASE_URL` vers la nouvelle base.
-5. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
+5. Nouvel hôte (projet perdu) : remplacer `PRODUCTION_DB_HOST` (hôte sans `-pooler`) dans le
+   service de préview sur Render et sur chaque machine qui lance un seed ou un script de
+   développement contre une base distante. Sinon la garde protège l'ancien hôte, mort, et plus la
+   production.
+6. Garder l'ancienne base tant que tout n'est pas vérifié. Ce qui a été écrit depuis la
    sauvegarde n'est pas dans la nouvelle : au pire une journée.
 
 ## Conservation et vie privée

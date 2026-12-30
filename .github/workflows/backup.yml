@@ -16,12 +16,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A scheduled run waits until the owner has set the secrets up (docs/ops/backups.md).
+  not-configured:
+    name: Not configured yet
+    if: github.event_name == 'schedule' && vars.BACKUP_ENABLED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "Skipped, the repository variable BACKUP_ENABLED is not true (docs/ops/backups.md)." >> "$GITHUB_STEP_SUMMARY"
+
   backup:
     name: Dump, encrypt, upload
+    if: github.event_name == 'workflow_dispatch' || vars.BACKUP_ENABLED == 'true'
+    # Its secrets are only given to the deployed branches.
+    environment: backup
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # The database's major version or newer: pg_dump refuses a server newer than itself.
+      # The database's own major version.
       PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,7 +57,7 @@ jobs:
   report:
     name: Open an issue on failure
     needs: backup
-    if: ${{ always() && needs.backup.result != 'success' }}
+    if: ${{ always() && needs.backup.result != 'success' && needs.backup.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

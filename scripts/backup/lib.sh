@@ -33,10 +33,27 @@ show_errors() { # show_errors <file>
   for label in 'password authentication failed' 'could not translate host name' 'Connection refused' \
     'timeout expired' 'server version mismatch' 'permission denied' 'no identity matched' \
     'failed to decrypt' 'input file is too short' 'does not appear to be a valid archive' \
-    'already exists' 'does not exist' 'No space left on device'; do
+    'already exists' 'does not exist' 'No space left on device' \
+    'AccessDenied' 'NoSuchBucket' 'NoSuchKey' 'InvalidAccessKeyId' 'SignatureDoesNotMatch' \
+    'ObjectLockedByBucketPolicy' 'Could not connect to the endpoint'; do
     if grep -qiF -- "$label" "$1"; then echo "backup: cause: $label" >&2; fi
   done
   echo "backup: the tool's own message is hidden (public log); run by hand with BACKUP_SHOW_ERRORS=1." >&2
+}
+
+# A command line is readable by every process of the machine: the password of a connection URL goes
+# to libpq through the environment. Sets DB_URL (the URL without it) and PGPASSWORD.
+split_password() { # split_password <url>
+  local password
+  [[ $1 != *[?\&]password=* ]] || fail "put the password before the @ of the connection URL, not in a parameter"
+  DB_URL=$1
+  if [[ $1 =~ ^(postgres(ql)?://[^:/@?]*):([^@/?]*)@(.*)$ ]]; then
+    # shellcheck disable=SC2034
+    DB_URL="${BASH_REMATCH[1]}@${BASH_REMATCH[4]}"
+    password=${BASH_REMATCH[3]}
+    printf -v PGPASSWORD '%b' "${password//%/\\x}" # percent-decoded
+    export PGPASSWORD
+  fi
 }
 
 sql() { # sql <url> <query>
@@ -51,12 +68,20 @@ count_tables() { # count_tables <url>
   sql "$1" "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
 }
 
+# shellcheck disable=SC2034 # used by the scripts that source this file
+LAST_MIGRATION_QUERY='SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE "C" DESC LIMIT 1'
+
 # Cloudflare R2 speaks S3; the newer default checksums of the AWS CLI are not all supported by it.
+# Its errors can quote the endpoint, the bucket or a signed request: filtered like PostgreSQL's.
 s3() {
+  # shellcheck disable=SC2154 # work: the temporary directory of the caller
   AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
     AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
     AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-    aws --endpoint-url "$R2_ENDPOINT" "$@"
+    aws --endpoint-url "$R2_ENDPOINT" "$@" 2> "$work/aws.err" || {
+    show_errors "$work/aws.err"
+    return 1
+  }
 }
 
 # shellcheck disable=SC2034 # used by the scripts that source this file

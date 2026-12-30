@@ -2,16 +2,25 @@
 -- connected to that database as the role that owns the tables (the one of DATABASE_URL):
 --
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/prisma/sql/backup-role.sql
---   psql "$DATABASE_URL" -c '\password binah_backup'   -- asks for it, nothing is written down here
+--
+-- then give it a password (docs/ops/backups.md, « Rôle de lecture »).
 --
 -- Create it with this file, not in the provider's console: Neon's console gives its roles admin rights.
--- No password here: until \password is run, the role cannot sign in.
+-- No password here: until one is set, the role cannot sign in.
+-- Its limits: it reads every table of the schema, personal data included, and it can still create
+-- temporary tables (granted to every role by PostgreSQL) once it switches the read-only default off.
 
 -- Run again on a restored database: the role belongs to the server and may already exist there.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'binah_backup') THEN
     CREATE ROLE binah_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+  -- A role made elsewhere (a console, an older script) may hold rights a read-only one must not.
+  IF EXISTS (SELECT FROM pg_roles r WHERE r.rolname = 'binah_backup' AND (
+       r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls
+       OR EXISTS (SELECT FROM pg_auth_members m WHERE m.member = r.oid))) THEN
+    RAISE EXCEPTION 'binah_backup already exists with admin rights or memberships: drop it or strip them, then run this file again';
   END IF;
 END
 $$;

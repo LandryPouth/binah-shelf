@@ -21,15 +21,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A scheduled run waits until the owner has set the secrets up (docs/ops/backups.md).
+  not-configured:
+    name: Not configured yet
+    if: github.event_name == 'schedule' && vars.BACKUP_ENABLED != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "Skipped, the repository variable BACKUP_ENABLED is not true (docs/ops/backups.md)." >> "$GITHUB_STEP_SUMMARY"
+
   restore:
     name: Restore the latest backup
+    if: github.event_name == 'workflow_dispatch' || vars.BACKUP_ENABLED == 'true'
+    # Its secrets are only given to the deployed branches.
+    environment: backup
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
     services:
       postgres:
-        image: postgres:${{ vars.PG_MAJOR || '17' }}-alpine
+        # Pinned: it receives the decrypted database. A database newer than 17 needs a new pin here.
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: password
@@ -59,18 +72,21 @@ jobs:
         env:
           RESTORE_DATABASE_URL: postgresql://postgres:password@localhost:5432/restore
           MIGRATIONS_DIR: deployed/apps/api/prisma/migrations
+          # GitHub prints this job's PostgreSQL log: closed before any row reaches it.
+          RESTORE_SILENCE_SERVER_LOG: "1"
           BACKUP_OBJECT_KEY: ${{ inputs.object_key }}
           BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # A token that can only read: this job cannot remove a backup.
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
         run: scripts/backup/restore-check.sh
 
   report:
     name: Open an issue on failure
     needs: restore
-    if: ${{ always() && needs.restore.result != 'success' }}
+    if: ${{ always() && needs.restore.result != 'success' && needs.restore.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
