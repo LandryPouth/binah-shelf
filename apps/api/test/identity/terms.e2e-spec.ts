@@ -2,20 +2,20 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { API_PREFIX, configureApp } from '../src/app.setup.js';
-import { MailSender } from '../src/common/mail/mail-sender.js';
-import { AccountEmails } from '../src/identity/account-emails.service.js';
-import { SOCIAL_CONFIG } from '../src/identity/social/social.tokens.js';
-import { SOCIAL_FETCH, type SocialFetch } from '../src/identity/social/social-providers.js';
-import { TERMS_VERSION } from '../src/identity/terms.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { cookieHeader, emailWith, FakeMailSender, setCookies, tokenOf } from './identity/account-email-helpers.js';
-import { concrete, servedRoutes } from './fixtures/served-routes.js';
+import { API_PREFIX, configureApp } from '../../src/app.setup.js';
+import { MailSender } from '../../src/common/mail/mail-sender.js';
+import { AccountEmails } from '../../src/identity/account-emails.service.js';
+import { SOCIAL_CONFIG } from '../../src/identity/social/social.tokens.js';
+import { SOCIAL_FETCH, type SocialFetch } from '../../src/identity/social/social-providers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
+import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { cookieHeader, emailWith, FakeMailSender, setCookies, tokenOf } from './account-email-helpers.js';
+import { concrete, servedRoutes } from '../fixtures/served-routes.js';
 
 // The sweep calls every route twice; the global throttler (120 a minute) would answer 429.
 const throttleLimit = process.env.THROTTLE_LIMIT;
 process.env.THROTTLE_LIMIT = '1000000';
-const { AppModule } = await import('../src/app.module.js');
+const { AppModule } = await import('../../src/app.module.js');
 if (throttleLimit === undefined) delete process.env.THROTTLE_LIMIT;
 else process.env.THROTTLE_LIMIT = throttleLimit;
 
