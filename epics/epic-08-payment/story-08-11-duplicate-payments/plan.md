@@ -3,73 +3,253 @@
 ## Implementation Context
 
 Files:
-- API `apps/api/src/payments`: `payments.service.ts` (`begin`, `collect`, `current`), `payment-state.ts` (the wait), `payments.dto.ts`, `payments.controller.ts`, `provider/{payment-provider,mmgate.provider,simulated.provider}.ts` (`confirmDuplicate` on the request); `error-codes.ts` and `packages/shared/src/errors.ts`; `packages/shared/src/audit.ts` and `admin/journal-kinds.ts`; OpenAPI regenerated;
-- web: `components/payments/{payment-view,pay-order}.tsx`, new `components/payments/duplicate-wait.tsx`, `lib/payments.ts`, `messages/{fr,en}.json`;
-- tests: `payment-state.spec.ts`, `provider/providers.spec.ts` (the header), `test/payments-duplicate.e2e-spec.ts`, web `__tests__/payment-duplicate.test.tsx`.
+- API `apps/api/src/payments`: new `duplicate-rule.ts` (pure) and `paying-lock.ts`; new `database-clock.ts` (`databaseNow` moved out of `payments.service.ts`, which imports `operation-book.ts`: both need it); `payments.service.ts` (`pay`, `begin`, `collect`, `current`), `operation-book.ts` (`writeCollected`, a journal line), `payments.dto.ts`, `payments.controller.ts` (descriptions), `public/index.ts` (`databaseNow`'s path); `provider/{payment-provider,mmgate.provider,simulated.provider}.ts`; `common/errors/error-codes.ts` and `packages/shared/src/errors.ts`; `packages/shared/src/audit.ts` and `admin/journal-kinds.ts`; `openapi.json` and `packages/openapi-client` regenerated;
+- web `apps/web`: `components/payments/{payment-view,pay-order,dial-code}.tsx`; new `components/payments/{duplicate-screen,confirm-payment,orange-consent,use-seconds-until}.tsx`; `lib/payments.ts`; `app/[locale]/(reader)/orders/[ref]/page.tsx` (what it strips); `messages/{fr,en}.json`;
+- tests: `duplicate-rule.spec.ts`, `provider/providers.spec.ts`, `test/payments-duplicate.e2e-spec.ts`, `test/payments.e2e-spec.ts`, web `__tests__/payment-duplicate.test.tsx`.
 
-Search anchors: `begin`, `giveBack`, `duplicate`, `failure.reasons.DUPLICATE`, `AlertOverlay`.
+Search anchors (08-02 may still move lines): `begin`, `giveBack`, `MIN_HOLD_LEFT_MS`, `writeCollected`, `withoutCode`, `paymentAfterLostAnswer`, `useSecondsUntil`, `failure.reasons.DUPLICATE`, `AlertOverlay`, `CART_LOCK_CLASS`.
 
 Execution mode: `STRICT`. Scout pre-step: no.
 
-Avoid: a second open operation; a column for the wait; the header on any path but a confirmed one.
+Avoid: a second open operation; a column for the wait; the header on any path but a confirmed own refusal; a change to `packages/ui`; any trace of another account.
+
+## Review of the spec: findings and decisions
+
+Situations review of 30/12/2026. Every claim was checked in the code.
+
+| Finding | Decision | Where |
+|---|---|---|
+| P1-1 pays twice across two orders | Accepted and widened: also on the first « Payer », and under a new lock, the account's being shared (`FOR SHARE`) | spec « Another order », criteria 6 to 8; « The rule » |
+| P1-2 no screen for an ended order | Accepted | criterion 10; screen Ended |
+| P1-3 the 409 leaves her where she was | Accepted, lost answers included | criterion 11; « After an answer » |
+| P2-1 stale countdown | Accepted | criterion 1; « Reading » |
+| P2-2 wrong reservation maths | Accepted; the three values became one `step` | spec « The API », criterion 9 |
+| P2-3 two clocks | Accepted for a `600`. `PaymentSettlement` keeps the job's clock: it recognises its own retry by `settledAt`, and there it only opens a question | spec « This order » |
+| P2-4 A, then B, then A | Accepted: A goes at once, without the header | criteria 2 and 4 |
+| P2-5 the overlay cannot disable its button | Second way: `onConfirm` answers `false`, the reason by the box; `packages/ui` untouched | criterion 13; Overlay |
+| P2-6 a broken test, a simulator too short | Accepted | « Test Plan », `## Test Exemption` in tasks.md |
+| P2-7 number and amount missing | Accepted | « Texts » |
+| P3 guard order | Accepted | spec « The API » |
+| P3 stale overlay | Accepted as it is for a newer `600`; refused for another order, whose name and state are sent back | Edge Cases; `confirmOther` |
+| P3 odd `600` | Accepted, with no new state: its wait lasts until the reservation ends | criterion 9 |
+| P3 suspended shop | Covered by the read after a refusal | Edge Cases |
+| P3 in flight, words, « Annuler », focus, journal | Accepted | « Overlay », « Texts », « Accessibility » |
+| Choice 1: a request received on another order only changes the overlay's words | Changed: it must be confirmed by name on a first « Payer » too. MMGate counts from the request, we from the money: one asked 12 minutes ago and received 1 minute ago passes its check | criterion 7 |
 
 ## Decisions
 
 « Assumption (owner absent) » on 30/12/2026, except the first.
 
-- **Owner decision 10 (14/12/2026) is kept whole**: 5 minutes, then a confirmation.
-- **Why the confirmation stays**, the simpler rule being « wait until MMGate accepts again »: that takes about 10 minutes (study §4.1) of a 15-minute reservation. With Orange, which needs 4 minutes left, a reader refused after the first minute could never retry this order with her number; with MTN, after about the third. One wrong digit would cost her the order.
-- **It cannot charge this order twice**: at most one operation is open, and none is sent while another is open, unknown, under review or paid. What it can do is pay a second order; that is what the overlay asks about.
-- **No column.** The latest operation already says « duplicate » and when; the intent holds its number, and the amount is the order's, which never changes. A new operation makes that record the past, so a confirmation serves once.
-- No upper limit on a confirmation's age: the reservation, 15 minutes, is one.
-- `confirmDuplicate` without a `600` is ignored, not refused: one code fewer, and the safe result.
+- **Owner decision 10 (14/12/2026) is kept whole**: 5 minutes, then a confirmation; another number at any time.
+- **10 minutes for a request under way on another order**, not 5: it is MMGate's own window, during which the operator may still take the money and she may be typing her code. It never shortens the 5 minutes. After it, MMGate would let the request through: our question takes over, and she decides.
+- **24 hours** for an old request: the time the job follows one. An `UNKNOWN` never leaves that state before 08-09; it must not ask a question for ever.
+- **On the first « Payer » too.** The page of an ended order tells her to order again: that is exactly when the first request may still be paid. Stopping before the call also spares her a `600` and its 5 minutes.
+- **The header needs this order's own `600`.** Confirming another order's request alone does not switch MMGate's check off. The price: a reader who wants both orders may confirm twice.
+- **`confirmOther` sends back what she read.** A boolean could confirm an « still being checked » that has become « received ».
+- **One pair of codes** for both causes: to her it is one question. `here` tells the web whether the payment page has something to show.
+- **Why the confirmation stays**, the simpler rule being « wait until MMGate accepts again »: that takes about 10 minutes (study §4.1) of a 15-minute reservation. One wrong digit would cost her the order.
+- **It cannot charge this order twice**: at most one operation is open, and none is sent while another is open, unknown, under review or paid.
+- **No column, no migration.** The latest operation says « duplicate » and when; its intent holds the number and the amount. The intent's number only changes with a new operation, so for any operation not `CANCELLED` it is that operation's number. A new operation makes the refusal the past: a confirmation serves once.
+- The confirmation fields without a cause are ignored, not refused: the safe result.
+- One other request is named even if several match: one is enough to stop and think.
 - `PAYMENT_FAILED` keeps its action for a `600`; its label becomes « Paiement non abouti », the cause already says « Doublon probable ».
+- **Not split.** About 1,500 lines with tests, without the generated files, no migration, one rule: one reviewer. The API without the screens would leave a 409 nobody explains.
+
+## No trap
+
+A reader who really wants two orders, or has only one number:
+
+| Order 1's request | Order 2, same number and amount |
+|---|---|
+| refused | goes at once |
+| paid | one confirmation; if MMGate answers `600`, 5 minutes, then a second one |
+| never answered | blocked 10 minutes at most, then one confirmation |
+
+A reservation lasts 15 minutes. If order 2 was created after order 1's request, its reservation outlives the 10 minutes by at least 5, more than either operator needs (2 and 4). If it was created before, the wait may not fit: the screen says `CLOSED`, she pays with another number or orders again, once, and the new order fits.
 
 ## Design
 
-`begin`, once the intent is locked and no operation is open or paid: read the latest operation and the intent's number **before** the update that overwrites it; compare with `databaseNow`. Refusals throw before `numbers.take`. `begin` answers the operation's id, whether to send the header, and how to give the number's place back when the answer is `duplicate`.
+### The rule (`duplicate-rule.ts`, pure)
 
-| Screen | Must show |
-|---|---|
-| Wait | `duplicate.title`, `duplicate.wait`, the countdown from `secondsLeft`; « Payer avec un autre numéro » (the sheet, number empty); « Voir la commande » |
-| Wait over | `duplicate.title`, `duplicate.ready`; « Payer quand même » (the overlay); « Payer avec un autre numéro »; « Voir la commande » |
-| Overlay | `duplicate.confirmTitle`, `duplicate.confirmText`; for Orange, 08-02's checkbox, the confirm button disabled until ticked; « Annuler », « Payer {total} » |
-| Too short | `duplicate.title`, `duplicate.tooLate`; « Payer avec un autre numéro »; « Voir la commande » |
+Constants: `DUPLICATE_WAIT_MS` 5 min, `OTHER_REQUEST_LIVE_MS` 10 min, `OTHER_REQUEST_FOLLOWED_MS` = `POLL_GIVE_UP_AFTER_MS`, `OTHER_REQUEST_RECEIVED_MS` 10 min.
 
-| Key (`orders.payment`) | fr | en |
+- `ownRefusal(latest, heldUntil)` → null, or `{ operationId, waitUntil }`: `CANCELLED` and `answerKindOf(raw) = 'duplicate'`; `waitUntil` = `settledAt + 5 min`, or `heldUntil` when `raw` has the key `etat`.
+- `otherRequest(rows, now)` → null, or `{ orderRef, state, waitUntil: Date | null }`: the spec's table and its priority.
+- `duplicateRule(own, other)` → null, or `{ here, waitUntil, other }`.
+- `duplicateScreen(rule, holdExpiresAt, operator, now)` → `{ step, secondsLeft, canPayOther, other }`.
+
+`begin` and `current` use the same functions and the same query, so the screen and the refusal cannot disagree. `MIN_HOLD_LEFT_MS` moves here if `payments.service.ts` would otherwise be imported back.
+
+The query, one `providerOperation.findMany`: `kind: COLLECT`, `intent: { purpose: COLLECTION, msisdn, amountXaf, orderId: { not }, order: { buyerId } }`, and (`state` in `OPEN_OPERATION_STATES` and `createdAt` after now − 24 h, or `SUCCEEDED` and `settledAt` after now − 10 min). It reads `state`, `createdAt`, `settledAt` and the order's `ref`. `Order` is indexed by buyer: no new index.
+
+### `begin`
+
+1. `lockActiveAccount`, then `lockPayments(tx, buyerId)`: `pg_advisory_xact_lock(PAYING_LOCK_CLASS, hashtext(userId))`, class 811 (free: 502, 606, 701 and 801 are taken; `cron-lock.spec.ts` checks it), then the intent, the order and its shop as today. Only `begin` takes this lock, right after the account, so it closes no cycle with the job, the cancel or the deletion.
+2. The operation not `CANCELLED` answers (null), as today.
+3. The intent's number and the latest operation, read before the `update` that overwrites the number. `ownRefusal` counts only when that number is `msisdn`.
+4. Not payable, too late, shop: unchanged. Then the rule on `msisdn` and `order.totalXaf`: `WAIT` → 409; a missing or different confirmation → 409. Both before `numbers.take`.
+5. The operation, then the journal line when a confirmation was needed.
+
+It answers null or `{ operationId, confirmed, giveBack }`; `confirmed` = own refusal and confirmation. `collect` passes `confirmDuplicate: true` only then: the key is absent otherwise, so 08-01's assertion on `collect`'s arguments stays as it is. `collect` calls `giveBack()` when the answer is `duplicate` without `unexpected`.
+
+The other order's rows are read, not locked. The job can end that payment at the same moment: she is then told « under way » a second too long, or asked again. Nothing is sent wrongly, because a new request can only come from `begin`, under the same lock.
+
+### Clock
+
+`writeCollected` gives `fail` the time of `databaseNow(tx)`. `current` reads `databaseNow` once for a `600` as it does for Orange, and uses it for `orderEnded` too in that case, so `duplicate` is never set on an ended order.
+
+### States
+
+| Event | Server state | The reader sees | She can |
+|---|---|---|---|
+| « Payer », nothing similar | new operation, no header | 08-01 / 08-02 screens | — |
+| MMGate answers `600` | operation `CANCELLED`, `duplicate.step = WAIT` | Wait, 5:00 | another number, see the order |
+| the same, the reservation too short, or an odd `600` | `CLOSED` | Closed | another number if 2 minutes are left, see the order |
+| same number sent during the wait | 409 `…_WAIT`, `here: true` | payment page, Wait | as Wait |
+| the 5 minutes are over | `READY` | Ready | « Payer quand même », another number, see the order |
+| « Payer quand même », confirmed | new operation with the header, journal line | 08-01 / 08-02 screens | — |
+| that one answers `600` / times out | new `WAIT` / `UNKNOWN` | Wait, 5:00 / « Vérification en cours » | as Wait / check again |
+| the same number sent without the confirmation (old tab) | 409 `…_CONFIRM`, `here: true` | payment page, Ready | as Ready |
+| first « Payer », other request under 10 minutes | 409 `…_WAIT`, `here: false`, nothing written | overlay Held | follow the other payment, another number, close |
+| `600`, and other request under 10 minutes | `WAIT` or `CLOSED`, `other.state = OPEN` | Wait or Closed, order 1 named | follow the other payment, another number, see the order |
+| first « Payer », other request older, or received | 409 `…_CONFIRM`, `here: false`, nothing written | overlay Confirm, order 1 named | confirm, or cancel |
+| the other request changed before she confirmed | 409 again | overlay Held or Confirm with the new words | as shown |
+| the other request is refused | no longer counted | Ready at the next read, or an ordinary « Payer » | pay |
+| the reservation ends, or she cancels | order ended, `duplicate = null`, `failure = DUPLICATE` | Ended | see the order |
+| the answer is lost | whatever was written | what `current` says, and the `unsure` toast if it is still a refusal | as shown |
+
+### Screens
+
+All on the payment page keep the pill `failure.status`. `<b>` is the number, the amount or the order's reference, never cut (`whitespace-nowrap`). Buttons wrap; full width in the drawers.
+
+| Screen | When | Must show |
 |---|---|---|
-| `duplicate.title` | Ce numéro vient déjà d’être sollicité. | This number was just asked already. |
-| `duplicate.wait` | Une demande du même montant a été envoyée à ce numéro il y a peu. Cette fois, rien n’a été débité. Attendez avant de recommencer, ou payez tout de suite avec un autre numéro. | A request for the same amount was sent to this number a short while ago. This time, nothing was charged. Wait before trying again, or pay now with another number. |
-| `duplicate.left` | avant de pouvoir recommencer | before you can try again |
-| `duplicate.ready` | Vous pouvez recommencer avec ce numéro. Cette fois, rien n’a été débité. | You can try again with this number. This time, nothing was charged. |
-| `duplicate.anyway` | Payer quand même | Pay anyway |
-| `duplicate.other` | Payer avec un autre numéro | Pay with another number |
-| `duplicate.confirmTitle` | Envoyer une nouvelle demande ? | Send a new request? |
-| `duplicate.confirmText` | Une demande du même montant a été envoyée à ce numéro il y a peu. Si vous l’avez déjà validée pour ces livres, ne confirmez pas : vous paieriez deux fois. | A request for the same amount was sent to this number a short while ago. If you already approved it for these books, do not confirm: you would pay twice. |
-| `duplicate.tooLate` | La réservation de vos livres se termine trop tôt pour recommencer avec ce numéro. Payez avec un autre numéro, ou commandez de nouveau après {time}. | Your books’ reservation ends too soon to try again with this number. Pay with another number, or order again after {time}. |
-| `refused.PAYMENT_DUPLICATE_WAIT` (and `errors`) | Attendez quelques minutes avant de recommencer avec ce numéro. | Wait a few minutes before trying again with this number. |
-| `refused.PAYMENT_DUPLICATE_CONFIRM` (and `errors`) | Confirmez d’abord que vous voulez envoyer une nouvelle demande. | First confirm that you want to send a new request. |
+| Wait | `WAIT` | `title`; `wait`, or `waitOther` when the other request is `OPEN`; `orOther`; the clock with `left`; « Suivre l’autre paiement » in that same case; « Payer avec un autre numéro »; « Voir la commande » |
+| Wait, not read yet | the server's render, or `WAIT` with no seconds | the same without the clock |
+| Ready | `READY`, read by the browser | `readyTitle`, `ready`; « Payer quand même »; « Payer avec un autre numéro »; « Voir la commande ». In a server's render, without « Payer quand même » |
+| Closed | `CLOSED` | `closedTitle`, `closed`, then `closedOther` or, when `canPayOther` is false, `closedOver`; « Suivre l’autre paiement » as above; « Payer avec un autre numéro » only when `canPayOther`; « Voir la commande » |
+| Ended | `failure = DUPLICATE`, `duplicate = null` | `endedTitle`, `ended`; « Voir la commande » |
+| Overlay Confirm | « Payer quand même », or a 409 `…_CONFIRM` with `here: false` | `confirmTitle`; `confirmHere`, `confirmOpen` or `confirmReceived` (an other request wins); for Orange on the payment page, the box; « Annuler », « Payer {total} » |
+| Overlay Held | 409 `…_WAIT` with `here: false` | `heldTitle`, `held` with the minutes rounded up; « Fermer » (`orders.payment.close`), « Payer avec un autre numéro » (`alternative` of `AlertOverlay`: back to the sheet, number empty and focused), « Suivre l’autre paiement » (its confirm button, to that order’s payment page) |
 
-Words that become false: `failure.reasons.DUPLICATE` (deleted, the screens above replace it); `journal.actions.PAYMENT_FAILED` → « Paiement non abouti » / “Payment not completed”; the API descriptions of the 409. New: `journal.actions.PAYMENT_DUPLICATE_CONFIRMED` → « Nouvelle demande confirmée malgré un doublon probable » / “New request confirmed despite a probable duplicate”.
+« Payer avec un autre numéro » opens the 08-02 sheet with an empty number. The sheet closes before an overlay opens. From the sheet the Orange box is already ticked: `consent` is sent again as it was.
+
+### Overlay
+
+`confirm-payment.tsx`, over `AlertOverlay`. For Orange, `onConfirm` answers `false` while the box is not ticked: the overlay stays, `refused.PAYMENT_CONSENT_REQUIRED` shows by the box (`role="alert"`) and the box takes the focus. The box and its notice move out of `pay-order.tsx` into `orange-consent.tsx`, used by both, naming the number.
+
+Until the answer comes, « Payer quand même » ignores taps and is `aria-disabled`, not `disabled`: the overlay gives it the focus back. An open overlay closes when the page is no longer `READY`, and when the other request changed.
+
+### Reading
+
+- `withoutCode` also empties `duplicate.secondsLeft`; the order page uses it too, as it already empties `dial`.
+- On Wait, Ready and Closed the page reads on mount, on `visibilitychange` (visible) and `pageshow`, and when the count reaches 0; every 30 s (`PAYMENT_SLOW_POLL_MS`) while the other request is `OPEN`.
+- The count is `readAt + secondsLeft`, by `useSecondsUntil` (moved out of `dial-code.tsx`), never above `secondsLeft`. It enables nothing: only `READY` read from the API does. At 0 without `READY`: 00:00, read again every 3 s.
+
+### After an answer
+
+One function for the sheet and « Payer quand même »:
+
+| Answer | From the order page | From the payment page |
+|---|---|---|
+| accepted | go to `/orders/{ref}/pay` | show it |
+| either 409, `here: true` | go to `/orders/{ref}/pay`, no toast | read `current` and show it, no toast |
+| either 409, `here: false` | overlay Held or Confirm | the same |
+| lost, `current` is a payment not refused | go there | show it |
+| lost, `current` has `duplicate` | go there, toast `unsure` | show it, toast `unsure` |
+| lost, anything else | as today: toast `unsure`, stay | the same |
+| any other refusal | as today: toast, close, `router.refresh()` | the same, and read `current` |
+
+`payments.ts`: `PaymentAnswer`'s `refused` gains `duplicate?`, read from `details` defensively (unreadable: treated as `here: true`, the page then says what is known). `paymentAfterLostAnswer` with `retry` also answers a `FAILED` payment that has `duplicate`; 08-01's test on a `REFUSED` one stays as it is.
+
+### Accessibility
+
+- The payment page's region is already `aria-live="polite"`; the clock is `role="timer"`, `aria-live="off"`, with a spoken label (`Clock`). The new title at 0:00 is therefore said once, the seconds never.
+- « Payer avec un autre numéro » and « Voir la commande » are the same elements in Wait, Ready and Closed (stable `key`), so the focus stays. When the focused element goes, the focus moves to the new `h1` (`tabIndex={-1}`).
+- Overlays: `role="alertdialog"`, title and description linked, focus trapped; Escape = « Annuler » or « Fermer », nothing is sent.
+
+### Texts
+
+Final. New, under `orders.payment.duplicate`. `{time}` is the reservation's end.
+
+| Key | fr | en |
+|---|---|---|
+| `title` | Une demande vient d’être envoyée à ce numéro. | A request was just sent to this number. |
+| `wait` | Une demande de <b>{amount}</b> a déjà été envoyée au <b>{number}</b> il y a peu. Cette fois, rien n’a été débité. Vous pourrez recommencer avec ce numéro dans 5 minutes au plus. | A request for <b>{amount}</b> was already sent to <b>{number}</b> a short while ago. This time, nothing was charged. You can try again with this number within 5 minutes. |
+| `waitOther` | <b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Pour cette commande-ci, rien n’a été débité. | <b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. For this order, nothing was charged. |
+| `orOther` | Ou payez tout de suite avec un autre numéro. | Or pay now with another number. |
+| `left` | avant de pouvoir recommencer avec ce numéro | before you can try again with this number |
+| `readyTitle` | Vous pouvez recommencer. | You can try again. |
+| `ready` | La dernière demande de <b>{amount}</b> au <b>{number}</b> n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle. | The last request for <b>{amount}</b> to <b>{number}</b> did not go through: nothing was charged. You can send a new one. |
+| `closedTitle` | Ce numéro ne peut plus payer cette commande. | This number can no longer pay for this order. |
+| `closed` | Vos livres sont réservés jusqu’à {time}, et une nouvelle demande au <b>{number}</b> n’est pas possible d’ici là. | Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible before then. |
+| `closedOther` | Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}. | Pay with another number, or order these books again after {time}. |
+| `closedOver` | Vous pourrez commander de nouveau ces livres après {time}. | You can order these books again after {time}. |
+| `endedTitle` | Cette commande est terminée. | This order is over. |
+| `ended` | Rien n’a été débité pour cette demande. Vous pouvez commander de nouveau ces livres. | Nothing was charged for this request. You can order these books again. |
+| `anyway` | Payer quand même | Pay anyway |
+| `other` | Payer avec un autre numéro | Pay with another number |
+| `follow` | Suivre l’autre paiement | Follow the other payment |
+| `cancel` | Annuler | Cancel |
+| `confirmTitle` | Envoyer une nouvelle demande ? | Send a new request? |
+| `confirmHere` | Une demande de <b>{amount}</b> a été envoyée au <b>{number}</b> il y a peu. Si cette demande a déjà été validée sur ce téléphone pour ces livres, ne confirmez pas : ils seraient payés deux fois. | A request for <b>{amount}</b> was sent to <b>{number}</b> a short while ago. If it was already approved on that phone for these books, do not confirm: they would be paid twice. |
+| `confirmOpen` | Nous vérifions encore un paiement de <b>{amount}</b> demandé au <b>{number}</b> pour votre commande <b>{ref}</b> : il peut encore aboutir. Ne confirmez que si vous acceptez de payer aussi cette commande-ci. | We are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through. Confirm only if you agree to pay for this order as well. |
+| `confirmReceived` | Nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>. Ne confirmez que si vous voulez payer aussi cette commande-ci. | We have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. Confirm only if you want to pay for this order as well. |
+| `heldTitle` | Un paiement identique est en cours. | An identical payment is under way. |
+| `held` | <b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus. | <b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number within {minutes, plural, one {# minute} other {# minutes}}. |
+
+| Key (`orders.refused` and `errors`) | fr | en |
+|---|---|---|
+| `PAYMENT_DUPLICATE_WAIT` | Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre. | Wait a few minutes before trying again with this number, or pay with another one. |
+| `PAYMENT_DUPLICATE_CONFIRM` | Confirmez d’abord que vous voulez envoyer une nouvelle demande. | First confirm that you want to send a new request. |
+
+Words that become false: `orders.payment.failure.reasons.DUPLICATE` (deleted, the screens above replace it); `journal.actions.PAYMENT_FAILED` → « Paiement non abouti » / “Payment not completed”; the API's descriptions of the 409. New: `journal.actions.PAYMENT_DUPLICATE_CONFIRMED` → « Paiement confirmé par le lecteur malgré une demande identique » / “Payment confirmed by the reader despite an identical request”.
 
 ## Order of work
 
-1. The wait (pure) and its table; the header in both providers.
-2. `begin` and `current`; journal; number limit; OpenAPI; e2e.
-3. Web screens and texts; browser check.
+1. The rule and its table; the header in both providers.
+2. The lock, `begin`, `collect`, `current`, journal, number limit, OpenAPI; e2e.
+3. Web: what is shared (consent, countdown, answers), the screens, the overlays, the texts.
+4. Browser check.
 
 ## Security Questions (for the STRICT review)
 
-- Can the header leave without a `600` for this number, before 5 minutes, or twice?
-- Does a new operation still pass every guard of `begin`?
+- Can the header leave without this order's own `600` for this number, before 5 minutes, or twice?
+- Can two orders of one account each have a same request open, asked within 10 minutes, by any interleaving?
+- Can any answer, word, delay or log tell a reader that another account asked the same number?
+- Does a new operation still pass every guard of `begin`, and can the new lock deadlock?
 
 ## Test Plan
 
-e2e for 1 to 5, 7 and 8 (a provider double that answers 403, then 600, then accepts: the real sequence of a mistyped code); unit for `canRetry` (6) and the header; web for the screens (1, 3, 6, 8); `cdt` for 9.
+« Double »: `collect` replaced as in `payments-orange.e2e-spec.ts` (`answering`), one body per call. « Dated back »: the operation's `createdAt` / `settledAt` moved in the test's database.
+
+| Criterion | Proof |
+|---|---|
+| 1 | web: words, clock with a wrong device clock, read on mount, `pageshow` and 0:00, no seconds in the server's props; e2e: `duplicate` after …6, and 100 s later |
+| 2 | e2e …6, simulator: with and without `confirmDuplicate`; app clock moved by 10 minutes, same answer |
+| 3 | e2e …6 dated back 5 min: 409, then confirmed up to `PAID`; `providers.spec.ts`: the exact header over a fake network, absent otherwise |
+| 4 | e2e …0 with `confirmDuplicate`; double 600 (A), 403 through the job (B), 200 (A) |
+| 5 | e2e: two calls at once on …6; double 600 then 600; double 600 then `ProviderUnreachable` |
+| 6 | e2e, one reader and two orders of the same total: …0 left open, then …9 (`UNKNOWN`); order 2 with and without its own `600`; order 1 refused through the job (…3), order 2 goes |
+| 7 | e2e: order 1 dated back 11 min; order 1 paid; the header's presence in both cases; `confirmOther` with the old state; 24 h + 1 min asks nothing |
+| 8 | e2e: `Promise.all` on the two orders, 10 rounds, one `collect` each; two accounts: `other` null in body and details, the other ref nowhere in the answer |
+| 9 | `duplicate-rule.spec.ts` table (hold left × wait × operator, 3 minutes late, odd `600`); e2e for the odd `600` with a double; web for both sentences |
+| 10 | e2e: hold ended, then cancelled: `duplicate` null; web: Ended, no retry button |
+| 11 | web: both 409 from the order page and the payment page; lost answers, with a new `600` read after |
+| 12 | e2e, double: accepted then refused through the job, `600`, confirmed then refused through the job, one more accepted; the limit at its default |
+| 13 | web: overlay with an Orange number; e2e: 422 without `consent` |
+| 14 | web: each row of « Screens » in both languages, refused patterns (`600`, `MMGate`, `doublon`, `duplicate`, « opération »), focus after each change |
+| 15 | `cdt`, outside verify, noted in tasks.md |
+
+Also: the journal line holds neither number nor `msisdn`; `journal-kinds.spec.ts` and `cron-lock.spec.ts` stay green unchanged.
 
 ## Risks for the reviewer
 
-- Nobody knows whether a refused request counts for the `600`, nor its exact length (MMGate question 17). If it does not, this screen is rare and still right.
+- Nobody knows whether a refused request counts for the `600`, nor its exact length (MMGate question 17). If it does not, the Wait screen is rare and still right.
+- Nobody knows how long an MTN request stays on the phone. Past 10 minutes the reader is asked, not stopped.
+- The same books ordered again at another total (other delivery) are not caught, by MMGate nor by us.
+- Two requests from two accounts to one phone are caught by MMGate only.
+- 08-03 changes the total with the fees: the rule compares `amountXaf`, what was really asked, and must keep doing so.
 
 ## Acceptance Traceability
 
@@ -82,6 +262,12 @@ e2e for 1 to 5, 7 and 8 (a provider double that answers 403, then 600, then acce
 7.
 8.
 9.
+10.
+11.
+12.
+13.
+14.
+15.
 
 ## Commands
 
@@ -93,4 +279,4 @@ pnpm run test
 
 ## Rollback
 
-Revert; no migration. A `600` reads again « attendez quelques minutes ».
+Revert; no migration, no configuration. A `600` reads again « attendez quelques minutes »; two orders are again guarded by MMGate's check only. Journal lines stay, shown by their code.
