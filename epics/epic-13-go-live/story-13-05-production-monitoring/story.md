@@ -97,3 +97,21 @@ pnpm run test
 ### Rollback Notes
 
 - Unset the DSNs; revert the health changes.
+
+## Review findings
+
+### Round 1 — FAIL (two independent reviewers) — 0 P1, 4 P2, 9 P3
+
+- [ ] P2 story.md:52-76 — a botched insertion left a bogus « ## Result`). » heading and an older copy of Commands, Decisions and Human to-do that contradicts the real one (token on Render) — fix: delete that block; each heading once.
+- [ ] P2 story.md Human to-do — `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (preview / production) and Vercel's « Automatically expose System Environment Variables » are missing: preview errors would be tagged production and the probe would answer 404 — fix: both in the to-do, a pointer to « Surveillance » in « Premier déploiement » step 3 of docs/deployment.md; fall back to `VERCEL_ENV` in the web code, with a test.
+- [ ] P2 docs/ops/alerts.md:34 — the backup alert needs GitHub « Watch → Custom → Issues », said in prose only — fix: a to-do line (before: deploy).
+- [ ] P2 docs/ops/alerts.md:39, story.md:49-50 — the UptimeRobot account and the alert contact are asked of nobody — fix: a to-do line (before: deploy).
+- [ ] P3 apps/web/app/api/sentry-probe/route.ts:8 — one hand-typed variable opens the probe in production — fix: 404 too when `VERCEL_ENV` is `production`; test.
+- [ ] P3 same route — no rate limit, and preview and production share one Sentry quota — fix: docs and to-do ask for a DSN key of its own for the preview, with a Sentry rate limit.
+- [ ] P3 apps/api/src/health/health.controller.ts:23,38 — every deep 503 is a Sentry event on an unthrottled public route: quota and « Pic d'erreurs » during an outage — fix: the health check's 503 is not reported to Sentry (UptimeRobot covers it), still logged; test.
+- [ ] P3 docs/ops/runbook.md:59-68 — in production a database outage also takes `/v1/health` down (Render stops routing, then restarts) — fix: check Neon first.
+- [ ] P3 docs/ops/runbook.md:74-75 — the home page answers 200 with the API down, so step « the API » is wrong — fix: drop it, and say which monitor sees an API outage.
+- [ ] P3 render.yaml:21 — « does not sleep for long » hides the cause — fix: the check keeps the database awake, at a cost.
+- [ ] P3 apps/api/test/health.e2e-spec.ts:58-59 — « a failed check is still logged » is tested with a POST 404 only — fix: assert the 503 access line in the database-down test.
+- [ ] P3 apps/api/src/health/database-probe.spec.ts:33-35 — the dropped connection and the recovery are not asserted — fix: count the sockets, add the recovery.
+- [ ] P3 apps/web/next.config.ts:50 — the comment credits this option with what the SDK already does — fix: correct the comment and Result, or remove the option.
