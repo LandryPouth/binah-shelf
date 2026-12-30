@@ -199,11 +199,16 @@ Dans cet ordre, une seule fois (le propriétaire) :
      refusée.
    - `CSP_ENFORCE` : avec `true`, le navigateur bloque tout ce que les pages n'ont pas prévu ; avec
      `false`, il le signale seulement. La valeur se choisit à l'étape 6.
+
+   Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
+   jusqu'à l'étape 6.
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
    domaine de production ; l'URL Vercel de la branche `develop` pour la préview).
 5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
    `WHATSAPP_VERIFY_TOKEN`.
-6. **Contrôler la préview, puis choisir `CSP_ENFORCE`** :
+6. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
+   remplir d'abord avec le seed (voir « Préview »), puis se connecter avec les comptes de
+   démonstration.
    1. Vercel → le projet → *Settings* → *General* → *Vercel Toolbar* → *Pre-Production
       Deployments* : **Off**, *Save*, puis redéployer la préview. La barre d'outils de Vercel est
       refusée par la CSP : allumée, elle remplit la console de fausses alertes.
@@ -213,6 +218,9 @@ Dans cet ordre, une seule fois (le propriétaire) :
    4. Aucune ligne avec « Content Security Policy » : Vercel → *Settings* → *Environment
       Variables* → `CSP_ENFORCE` = `true`, **Production** seulement. S'il y en a une : mettre
       `false`, et envoyer la ligne à la personne qui maintient le code.
+
+   Avant l'étape 7 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
+   retiennent l'en-tête HSTS du site pendant un an (`includeSubDomains`).
 7. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
