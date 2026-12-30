@@ -246,7 +246,7 @@ Dans cet ordre, une seule fois (le propriétaire) :
   schéma, on applique son `.down.sql` à la main (`psql "$DATABASE_URL" -f …down.sql`) puis on
   revient au déploiement précédent. Jamais `migrate reset`.
 - **Données** : Neon garde l'historique (restauration à un instant, offre « Launch ») ; la
-  sauvegarde chiffrée est l'objet de la story 13-04.
+  sauvegarde chiffrée de chaque nuit et sa restauration : [ops/backups.md](ops/backups.md).
 
 ## Changer un secret
 

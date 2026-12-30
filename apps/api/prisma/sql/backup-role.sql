@@ -7,7 +7,14 @@
 -- Create it with this file, not in the provider's console: Neon's console gives its roles admin rights.
 -- No password here: until \password is run, the role cannot sign in.
 
-CREATE ROLE binah_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+-- Run again on a restored database: the role belongs to the server and may already exist there.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'binah_backup') THEN
+    CREATE ROLE binah_backup WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+END
+$$;
 
 -- A second guard only (a session may switch it off): the rights below are what keeps it read-only.
 ALTER ROLE binah_backup SET default_transaction_read_only = on;
