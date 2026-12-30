@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-30T06:38:52.660Z",
+  "story": "epics/epic-13-go-live/story-13-04-encrypted-backups",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 4,
+    "p3": 8
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-30T06:38:50.399Z",
+    "git": {
+      "commit": "60fed1aeb0ed0deb73583554bdb39d00d6bcf9e5",
+      "shortCommit": "60fed1a",
+      "branch": "story-13-04-encrypted-backups",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "9680f4e9e35b7243538fffd6fbaee861068ad1cc"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
