@@ -6,8 +6,14 @@
  * addresses and phone numbers masked: the repository is public). Only the part between the two
  * markers is rewritten.
  *
+ * A bullet there without a checkbox is named by file and line, so none is dropped in silence.
+ *
  *   node scripts/launch-checklist.mjs          regenerate
  *   node scripts/launch-checklist.mjs --check  exit 1 when the checklist no longer matches the stories
+ *                                              or a bullet has no checkbox
+ *
+ * The check of this repository runs in CI for a release to `main` only, never in `pnpm test`: two
+ * branches that are each right can together leave the checklist behind.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -49,23 +55,49 @@ function uncheckedItems(lines, keeps = () => true) {
   return items;
 }
 
-/** The unticked items under `## Human to-do`. A heading inside a code block or a sentence is not one. */
-export function todoItems(text) {
-  const lines = text.split(/\r?\n/);
+/** For each line, whether it sits under `## Human to-do`. A heading inside a code block or a sentence is not one. */
+function todoLines(lines) {
   let open = false;
   let fence = false;
-  const inSection = lines.map((line) => {
+  return lines.map((line) => {
     if (/^\s*(```|~~~)/.test(line)) fence = !fence;
     else if (!fence && /^##? /.test(line)) open = /^## Human to-do\b/.test(line);
     return open && !fence;
   });
+}
+
+/** The unticked items under `## Human to-do`. */
+export function todoItems(text) {
+  const lines = text.split(/\r?\n/);
+  const inSection = todoLines(lines);
   return uncheckedItems(lines, (_, index) => inSection[index]);
+}
+
+/**
+ * The bullets under `## Human to-do` that have no checkbox, as `{ line, text }`. One nested under a
+ * checkbox item is a detail of that item, not an action of its own.
+ */
+function bareBullets(text) {
+  const lines = text.split(/\r?\n/);
+  const inSection = todoLines(lines);
+  let item = Infinity;
+  return lines.flatMap((line, index) => {
+    if (!inSection[index] || !line.trim()) return [];
+    const indent = indentOf(line);
+    if (CHECKBOX.test(line)) {
+      item = Math.min(indent, item);
+      return [];
+    }
+    if (indent > item) return [];
+    item = Infinity;
+    return /^\s*[-*+] /.test(line) ? [{ line: index + 1, text: line.trim() }] : [];
+  });
 }
 
 const masked = (item) =>
   item
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi, '(adresse email masquée)')
-    .replace(/\+237(?:[ .-]?\d){8,9}|\b6(?:[ .-]?\d){8}\b/g, '(numéro masqué)');
+    .replace(/(?:\+|\b00)237(?:[ .-]?\d){8,9}|\b6(?:[ .-]?\d){8}\b/g, '(numéro masqué)');
 
 const names = (dir, prefix) =>
   readdirSync(dir, { withFileTypes: true })
@@ -75,27 +107,38 @@ const names = (dir, prefix) =>
 
 const firstHeading = (text) => /^# (.+)$/m.exec(text)?.[1].trim() ?? '';
 
-/** Every story or epic with something open: `{ label, link, items }`, in the order of the folders. */
+/** Every epic index and story, in the order of the folders: `{ epic, folder, files }` (`folder` is null for an index). */
+function documents(root) {
+  const files = (paths) =>
+    paths.filter((path) => existsSync(join(root, path))).map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') }));
+  return names(join(root, 'epics'), 'epic-').flatMap((epic) => [
+    { epic, folder: null, files: files([`epics/${epic}/index.md`]) },
+    ...names(join(root, 'epics', epic), 'story-').map((folder) => ({
+      epic,
+      folder,
+      files: files(['story', 'spec', 'tasks'].map((name) => `epics/${epic}/${folder}/${name}.md`)),
+    })),
+  ]);
+}
+
+/** Every story or epic with something open: `{ label, link, items }`. */
 function owners(root) {
-  const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : null);
-  const found = [];
-  for (const epic of names(join(root, 'epics'), 'epic-')) {
-    const index = read(`epics/${epic}/index.md`);
-    if (index !== null)
-      found.push({ label: firstHeading(index) || epic, link: `[index](../epics/${epic}/index.md)`, items: todoItems(index) });
-    for (const folder of names(join(root, 'epics', epic), 'story-')) {
-      const path = `epics/${epic}/${folder}`;
-      const [story, spec, tasks] = ['story', 'spec', 'tasks'].map((name) => read(`${path}/${name}.md`));
-      const title = firstHeading(story ?? spec ?? tasks ?? '').replace(/^.*?\d\d-\d\d\s*[—–:·-]\s*/, '');
-      const id = /^story-(\d+-\d+)/.exec(folder)?.[1] ?? folder;
-      found.push({
-        label: `${id} · ${title || folder}`,
-        link: `[story](../${path}/)`,
-        items: [story, spec, tasks].flatMap((text) => (text === null ? [] : todoItems(text))),
-      });
-    }
-  }
-  return found.map((owner) => ({ ...owner, items: owner.items.map(masked) })).filter((owner) => owner.items.length);
+  const found = documents(root).map(({ epic, folder, files }) => {
+    const items = files.flatMap(({ text }) => todoItems(text)).map(masked);
+    const heading = firstHeading(files[0]?.text ?? '');
+    if (folder === null) return { label: heading || epic, link: `[index](../epics/${epic}/index.md)`, items };
+    const title = heading.replace(/^.*?\d\d-\d\d\s*[—–:·-]\s*/, '');
+    const id = /^story-(\d+-\d+)/.exec(folder)?.[1] ?? folder;
+    return { label: `${id} · ${title || folder}`, link: `[story](../epics/${epic}/${folder}/)`, items };
+  });
+  return found.filter((owner) => owner.items.length);
+}
+
+/** One `path:line: bullet` per bullet without a checkbox. */
+function unboxed(root) {
+  return documents(root).flatMap(({ files }) =>
+    files.flatMap(({ path, text }) => bareBullets(text).map((bullet) => `${path}:${bullet.line}: ${masked(bullet.text)}`)),
+  );
 }
 
 /** The generated part, without its markers. No date and no count: two branches that add lines merge. */
@@ -152,14 +195,24 @@ const shortened = (entry) => {
   return `  ${line.length > 140 ? `${line.slice(0, 140)}…` : line}`;
 };
 
-/** Null when the checklist matches the stories, else one message ending with what to do. */
-export function checkChecklist(root) {
+const report = (title, entries) => (entries.length ? [`${title} (${entries.length}):`, ...entries.map(shortened)] : []);
+
+const unboxedReport = (root) => {
+  const found = unboxed(root);
+  if (!found.length) return [];
+  return [
+    'Give each its checkbox (`- [ ]`, or `- [x]` with why), or write it as a sentence.',
+    ...report('Bullets without a checkbox under « ## Human to-do »', found),
+  ];
+};
+
+/** What keeps the checklist from matching the stories, else nothing. */
+function mismatch(root) {
   const { body } = split(root);
   const expected = generate(root);
-  if (body === expected) return null;
+  if (body === expected) return [];
   const missing = without(listed(expected), listed(body));
   const gone = without(listed(body), listed(expected));
-  const report = (title, entries) => (entries.length ? [`${title} (${entries.length}):`, ...entries.map(shortened)] : []);
   return [
     `${CHECKLIST} no longer matches the « ## Human to-do » lines of the stories.`,
     `Run: ${COMMAND}`,
@@ -167,7 +220,13 @@ export function checkChecklist(root) {
     ...report('Missing from the checklist', missing),
     ...report('No longer open in the stories', gone),
     ...(missing.length || gone.length ? [] : ['Every line is there: the headings or their order differ.']),
-  ].join('\n');
+  ];
+}
+
+/** Null when the checklist matches the stories and every bullet has its checkbox, else what to do. */
+export function checkChecklist(root) {
+  const problems = [...mismatch(root), ...unboxedReport(root)];
+  return problems.length ? problems.join('\n') : null;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -185,6 +244,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else process.stdout.write(`${CHECKLIST} matches the stories.\n`);
   } else {
     writeChecklist(root);
+    const warnings = unboxedReport(root);
+    if (warnings.length) process.stderr.write(`${warnings.join('\n')}\n`);
     process.stdout.write(`${CHECKLIST} written.\n`);
   }
 }

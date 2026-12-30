@@ -118,10 +118,10 @@ test('a checklist without its markers is refused, not overwritten', () => {
 });
 
 test('never copies an email address or a phone number into the checklist', () => {
-  const root = repo({ [STORY]: story('- [ ] (later) Remove `test.seller@binah.local`, call +237 6 99 00 11 22 or 699001122; keep `@binah/api`.') });
+  const root = repo({ [STORY]: story('- [ ] (later) Remove `test.seller@binah.local`, call +237 6 99 00 11 22, 00237 6 99 00 11 22, 00237699001122 or 699001122; keep `@binah/api`.') });
   writeChecklist(root);
   const text = checklist(root);
-  assert.doesNotMatch(text, /binah\.local|699|00 11 22/);
+  assert.doesNotMatch(text, /binah\.local|237|699|00 11 22/);
   assert.match(text, /adresse email masquée/);
   assert.match(text, /numéro masqué/);
   assert.match(text, /`@binah\/api`/);
@@ -137,7 +137,22 @@ test('the command exits 1 on a stale checklist with --check, 0 once it has writt
   assert.equal(spawnSync(process.execPath, [SCRIPT, '--chek', '--root', root]).status, 2);
 });
 
-test('docs/launch-checklist.md holds every open human to-do of this repository', () => {
-  const problem = checkChecklist(ROOT);
-  assert.equal(problem, null, problem ?? '');
+test('a bullet without a checkbox under « ## Human to-do » is named by file and line, not dropped', () => {
+  const root = repo({
+    [STORY]: story('- [ ] (later) An action', '  - a detail of it', '', '- (before: deploy) Forgotten box', '1. not a bullet', '```', '- in a code block', '```'),
+  });
+  writeChecklist(root);
+  const problem = checkChecklist(root);
+  assert.match(problem, /Bullets without a checkbox under « ## Human to-do » \(1\):\n {2}epics\/epic-01-base\/story-01-02-the-thing\/story\.md:8: - \(before: deploy\) Forgotten box/);
+  assert.doesNotMatch(problem, /a detail of it|in a code block|no longer matches/);
+});
+
+test('the command names a bullet without a checkbox: exit 1 with --check, a warning when it writes', () => {
+  const root = repo({ [STORY]: story('- Call +237 699001122') });
+  const written = spawnSync(process.execPath, [SCRIPT, '--root', root], { encoding: 'utf8' });
+  assert.equal(written.status, 0);
+  assert.match(written.stderr, /story\.md:5: - Call \(numéro masqué\)/);
+  const checked = spawnSync(process.execPath, [SCRIPT, '--check', '--root', root], { encoding: 'utf8' });
+  assert.equal(checked.status, 1);
+  assert.match(checked.stderr, /story\.md:5:/);
 });
