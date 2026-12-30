@@ -4,13 +4,26 @@
     "/v1/health": {
       "get": {
         "operationId": "HealthController_check",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "deep",
+            "required": false,
+            "in": "query",
+            "description": "1: check the database too (1 s at most)",
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The API and its database answer"
+            "description": "The API answers (and its database, with deep=1)"
           },
           "503": {
-            "description": "The database does not answer",
+            "description": "With deep=1: the database does not answer",
             "content": {
               "application/json": {
                 "schema": {

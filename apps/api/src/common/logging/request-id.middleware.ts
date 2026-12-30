@@ -40,10 +40,13 @@ export function readablePath(url: string | undefined): string {
   return path;
 }
 
+const isHealthCheck = (method: string | undefined, path: string) =>
+  (method === 'GET' || method === 'HEAD') && (path === '/v1/health' || path === '/v1/health/');
+
 /**
  * Gives each request its id (the caller's `x-request-id`, or a new one), echoes it
  * in the response header, runs the rest of the request inside that context, and
- * writes one access line when the response is sent. The line carries the path
+ * writes one access line when the response is sent (none for a successful health check). The line carries the path
  * without its query string and never the body.
  */
 export function requestIdMiddleware(
@@ -62,6 +65,8 @@ export function requestIdMiddleware(
     ),
   );
   res.on('finish', () => {
+    // The host and the uptime monitors call it all day (story 13-05): only a failure is logged.
+    if (isHealthCheck(req.method, path) && res.statusCode < 400) return;
     logger.log({
       msg: 'request completed',
       requestId,
