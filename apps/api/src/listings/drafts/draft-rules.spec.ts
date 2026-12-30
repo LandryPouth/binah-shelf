@@ -34,6 +34,17 @@ describe('missingFor (story 15-06: what a draft still lacks, one list for every 
     expect(missing(complete({ photoUploadIds: six, useEditionCover: false }), 'KEPT')).toEqual([]);
   });
 
+  it('a copy already past 6 lacks no picture while its count does not grow, as the publication counts it', () => {
+    const six = Array.from({ length: 6 }, (_, n) => PHOTO(n + 1));
+    const seven = complete({ photoUploadIds: six, useEditionCover: true });
+    expect(missingFor(seven, [], 'KEPT', 7)).toEqual([]);
+    expect(missingFor(seven, [], 'FOUND', 7)).toEqual([]);
+    expect(missingFor(seven, [], 'KEPT', 6)).toEqual(['PICTURES']);
+    expect(missingFor({ ...seven, tableOfContentsUploadId: PHOTO(9) }, [], 'KEPT', 7)).toEqual(['PICTURES']);
+    // The minimum stays: a count before never lets a copy lose its last picture.
+    expect(missingFor(complete({ photoUploadIds: [] }), [], 'NONE', 7)).toEqual(['PICTURES']);
+  });
+
   it('the table of contents (11-05) counts among the 6 pictures, never as the photo a public copy needs', () => {
     const toc = PHOTO(9);
     expect(missing(complete({ photoUploadIds: [], tableOfContentsUploadId: toc }))).toEqual(['PICTURES']);

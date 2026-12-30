@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CoverCandidates } from './covers/cover-candidates.service.js';
-import { coverCount } from './covers/edition-covers.service.js';
+import { copyPictures, coverCount } from './covers/edition-covers.service.js';
 import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
@@ -271,7 +271,7 @@ export class MyListingsService {
     // copy keeps at least one; a draft or a withdrawn one may lose them all (publishing again asks).
     const useEditionCover = dto.useEditionCover ?? current.useEditionCover;
     const editionId = (data.editionId as string | undefined) ?? current.editionId;
-    const before = pictureCount(current.photos.length, await coverCount(tx, current.editionId, current.useEditionCover));
+    const before = await copyPictures(tx, current);
     checkPictures(current.status === 'PUBLISHED', photoCount - tocCount, await coverCount(tx, editionId, useEditionCover), before, tocCount);
     if (Object.keys(data).length) await tx.listing.update({ where: { id }, data });
     // Its other-language title (story 15-03): a copy moved to another book leaves its claim behind

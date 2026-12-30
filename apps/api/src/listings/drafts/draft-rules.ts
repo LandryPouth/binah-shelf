@@ -2,9 +2,8 @@ import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { invalidFields, type InvalidField } from '../../common/errors/validation.js';
 import type { BookCondition, Rayon } from '../../generated/prisma/enums.js';
-import { PHOTOS_MAX } from '../listing-rules.js';
 import { CreateListingDto } from '../seller-listings.dto.js';
-import { type CoverCount, pictureCount } from '../listing-photos.js';
+import { type CoverCount, overPicturesCap, pictureCount } from '../listing-photos.js';
 
 /** « Le livre » as typed in the studio (story 15-06): the create body's book, every field optional. */
 export type DraftBook = {
@@ -129,9 +128,10 @@ export function draftFieldErrors(draft: DraftContent): InvalidField[] {
 /**
  * The codes the draft still lacks, `errors` its `draftFieldErrors`; `cover`: where its kept edition
  * cover stands (15-08, `CoverCount`): toward the 6 whatever its state, toward the 1 only FOUND, as
- * `checkPictures` counts it at publish (review round 2 P3).
+ * `checkPictures` counts it at publish (review round 2 P3). `before`: the pictures of the copy the
+ * draft changes (0: a new copy), so a copy already past 6 lacks nothing while its count does not grow.
  */
-export function missingFor(draft: DraftContent, errors: readonly InvalidField[], cover: CoverCount): MissingCode[] {
+export function missingFor(draft: DraftContent, errors: readonly InvalidField[], cover: CoverCount, before = 0): MissingCode[] {
   const counted = draft.useEditionCover ? cover : 'NONE';
   const photos = draft.photoUploadIds.length;
   // The table of contents (11-05) counts among the 6 pictures, never as the one a public copy needs.
@@ -143,7 +143,7 @@ export function missingFor(draft: DraftContent, errors: readonly InvalidField[],
     AUTHOR: !text(draft.book.author),
     CONDITION: !draft.copy.condition,
     PRICE: (draft.copy.priceXaf === null || draft.copy.priceXaf === undefined) && !text(draft.copy.priceText),
-    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || pictureCount(photos, counted) + tableOfContents > PHOTOS_MAX,
+    PICTURES: photos + (counted === 'FOUND' ? 1 : 0) === 0 || overPicturesCap(pictureCount(photos, counted) + tableOfContents, before),
     CONTACT_IN_TEXT: contact,
     INVALID_FIELDS: invalid,
   };
