@@ -1,0 +1,557 @@
+import type { Order, Payment } from "@binah/openapi-client";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import messages from "../messages/fr.json";
+
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  usePathname: () => "/orders",
+  useSearchParams: () => new URLSearchParams(),
+}));
+const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
+
+const { PayOrder } = await import("@/components/payments/pay-order");
+const { PaymentView } = await import("@/components/payments/payment-view");
+const { withoutCode } = await import("@/lib/payments");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
+
+const REF = "BNH-1512-0001";
+const OTHER = "BNH-1512-0002";
+const order = {
+  ref: REF,
+  status: "PENDING_PAYMENT",
+  mode: "CUSTOMER_PICKUP",
+  totalXaf: 14_000,
+  handover: { recipientPhone: "+237671731430" },
+  store: { slug: "page-237", name: "Page 237", district: "Bastos", address: null },
+  holdExpiresAt: "2026-12-15T10:15:00.000Z",
+} as unknown as Order;
+type Duplicate = NonNullable<Payment["duplicate"]>;
+type Other = NonNullable<Duplicate["other"]>;
+const duplicate = (over: Partial<Duplicate> = {}): Duplicate => ({ step: "WAIT", secondsLeft: 300, canPayOther: true, other: null, ...over });
+const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "FAILED", failure: "DUPLICATE", operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, dial: null, duplicate: duplicate(), ...over });
+const ready = (over: Partial<Duplicate> = {}, more: Partial<Payment> = {}) => payment({ duplicate: duplicate({ step: "READY", secondsLeft: null, ...over }), ...more });
+const waiting = () => payment({ state: "WAITING_PHONE", failure: null, duplicate: null });
+const open: Other = { orderRef: OTHER, state: "OPEN" };
+const received: Other = { orderRef: OTHER, state: "RECEIVED" };
+
+const fetchMock = vi.fn<typeof fetch>();
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const conflict = (code: "PAYMENT_DUPLICATE_WAIT" | "PAYMENT_DUPLICATE_CONFIRM", here: boolean, other: Other | null = null, secondsLeft: number | null = code === "PAYMENT_DUPLICATE_WAIT" ? 300 : null) =>
+  json({ error: { code, message: "x", details: { here, secondsLeft, other } } }, 409);
+const text = (node: Element | null) => (node?.textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const tap = (element: HTMLElement) => act(async () => void fireEvent.click(element));
+/** A moment for what follows an overlay's close (the sheet opening, the focus). */
+const closed = () => wait(1_000);
+/** jsdom ends no animation: a closed drawer stays in the page, marked closed. */
+const openDialogs = () => screen.queryAllByRole("dialog").filter((dialog) => dialog.getAttribute("data-state") !== "closed");
+const openAlerts = () => screen.queryAllByRole("alertdialog").filter((dialog) => dialog.getAttribute("data-state") !== "closed");
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const noButton = (name: string | RegExp) => expect(screen.queryByRole("button", { name })).toBeNull();
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(init!.body as string) as Record<string, unknown>);
+const reads = () => fetchMock.mock.calls.filter(([, init]) => init?.method !== "POST").length;
+
+/** `current` answers these, the last one for ever; « Payer » answers `post`. */
+function api(read: Payment | (() => Response), post: () => Response | Promise<Response> = () => json(waiting(), 202)) {
+  let now = read;
+  fetchMock.mockImplementation(async (_url, init) => (init?.method === "POST" ? post() : typeof now === "function" ? now() : json(now)));
+  return {
+    now: (next: Payment | (() => Response)) => {
+      now = next;
+    },
+  };
+}
+
+function renderPage(ui: ReactElement, locale: "fr" | "en" = "fr") {
+  const onError = vi.fn();
+  const all = locale === "fr" ? messages : (english as unknown as typeof messages);
+  const result = render(
+    <NextIntlClientProvider locale={locale} messages={pickMessages(all, CLIENT_NAMESPACES.orders)} onError={onError} timeZone="Africa/Douala">
+      {ui}
+    </NextIntlClientProvider>,
+  );
+  return { ...result, onError };
+}
+
+/** The payment's page as the server drew it (no seconds: `withoutCode`), then its first read. */
+async function show(first: Payment, locale: "fr" | "en" = "fr") {
+  const result = renderPage(<PaymentView order={order} payment={withoutCode(first)} />, locale);
+  await wait(0);
+  return result;
+}
+
+beforeEach(() => {
+  for (const mock of [push, refresh, toast.error, toast.success, fetchMock]) mock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.useFakeTimers({ now: new Date("2026-12-15T10:00:00.000Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("after a 600 (story 08-11): the wait", () => {
+  it("criterion 1: the amount, the number, another number at once, and the server’s time left whatever the phone’s clock says", async () => {
+    vi.setSystemTime(new Date("1999-01-01T00:00:00.000Z"));
+    api(payment({ duplicate: duplicate({ secondsLeft: 221 }) }));
+    const { container, onError } = await show(payment({ duplicate: duplicate({ secondsLeft: 221 }) }));
+    expect(text(container)).toContain("Paiement non abouti");
+    expect(title()).toBe("Une demande vient d’être envoyée à ce numéro.");
+    expect(text(container)).toContain("Une demande de 14 000 F a déjà été envoyée au +237 6 71 73 14 30 il y a peu. Cette fois, rien n’a été débité. Vous pourrez recommencer avec ce numéro dans 5 minutes au plus.");
+    expect(text(container)).toContain("Ou payez tout de suite avec un autre numéro.");
+    expect(screen.getByRole("timer")).toHaveTextContent("03:41");
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-live", "off");
+    expect(screen.getByRole("timer")).toHaveAccessibleName("3 minutes et 41 secondes restantes");
+    expect(text(container)).toContain("avant de pouvoir recommencer avec ce numéro");
+    expect(button("Payer avec un autre numéro")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toHaveAttribute("href", `/orders/${REF}`);
+    noButton("Payer quand même");
+    noButton("Réessayer");
+    expect(screen.queryByRole("link", { name: "Suivre l’autre paiement" })).toBeNull();
+    await wait(2_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("03:39");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("criterion 1: the server’s render holds no seconds and no countdown; the page reads on mount, when shown again and at 0:00", async () => {
+    const held = withoutCode(payment({ duplicate: duplicate({ secondsLeft: 221 }) }));
+    expect(held.duplicate).toEqual(duplicate({ secondsLeft: null }));
+    const read = api(() => new Response("", { status: 500 }));
+    const { container } = await show(payment({ duplicate: duplicate({ secondsLeft: 221 }) }));
+    expect(title()).toBe("Une demande vient d’être envoyée à ce numéro.");
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(container.textContent).not.toContain("avant de pouvoir");
+    expect(reads()).toBe(1);
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 10 }) }));
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(screen.getByRole("timer")).toHaveTextContent("00:10");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(reads()).toBe(3);
+    // Nothing more is read until the count ends.
+    await wait(9_000);
+    expect(reads()).toBe(3);
+  });
+
+  it("criterion 1: at 0:00 it reads again every 3 s, and offers no « Payer quand même » until the API says READY", async () => {
+    const read = api(payment({ duplicate: duplicate({ secondsLeft: 2 }) }));
+    await show(payment());
+    read.now(() => new Response("", { status: 500 }));
+    await wait(2_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("00:00");
+    noButton("Payer quand même");
+    const at = reads();
+    await wait(6_000);
+    expect(reads()).toBe(at + 2);
+    read.now(ready());
+    await wait(3_000);
+    expect(title()).toBe("Vous pouvez recommencer.");
+    expect(button("Payer quand même")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).toBeNull();
+    const done = reads();
+    await wait(60_000);
+    expect(reads()).toBe(done);
+  });
+
+  it("another order’s request: named, followed, and read every 30 s", async () => {
+    const read = api(payment({ duplicate: duplicate({ other: open, secondsLeft: 600 }) }));
+    const { container, onError } = await show(payment({ duplicate: duplicate({ other: open }) }));
+    expect(text(container)).toContain(`14 000 F sont déjà demandés au +237 6 71 73 14 30 pour votre commande ${OTHER}. Suivez d’abord cet autre paiement. Pour cette commande-ci, rien n’a été débité.`);
+    expect(screen.getByRole("link", { name: "Suivre l’autre paiement" })).toHaveAttribute("href", `/orders/${OTHER}/pay`);
+    const at = reads();
+    await wait(30_000);
+    expect(reads()).toBe(at + 1);
+    // Refused meanwhile: no longer named.
+    read.now(ready());
+    await wait(30_000);
+    expect(title()).toBe("Vous pouvez recommencer.");
+    expect(screen.queryByRole("link", { name: "Suivre l’autre paiement" })).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("criterion 9: CLOSED: no countdown, no « Payer quand même »; another number while there is time, else only to order again", async () => {
+    const read = api(payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null }) }));
+    const { container, onError } = await show(payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null }) }));
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+    expect(text(container)).toMatch(/Vos livres sont réservés jusqu’à 11\sh\s15, et une nouvelle demande au \+237 6 71 73 14 30 n’est pas possible d’ici là\./);
+    expect(text(container)).toMatch(/Payez avec un autre numéro, ou commandez de nouveau ces livres après 11\sh\s15\./);
+    expect(button("Payer avec un autre numéro")).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).toBeNull();
+    noButton("Payer quand même");
+
+    read.now(payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, canPayOther: false }) }));
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(text(container)).toMatch(/Vous pourrez commander de nouveau ces livres après 11\sh\s15\./);
+    expect(text(container)).not.toContain("Payez avec un autre numéro");
+    noButton("Payer avec un autre numéro");
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("criterion 10: the order over, the page open or reopened: said over, nothing charged, « Voir la commande » alone", async () => {
+    const read = api(payment({ duplicate: duplicate({ secondsLeft: 2 }) }));
+    const { container } = await show(payment());
+    read.now(payment({ orderEnded: true, duplicate: null }));
+    await wait(2_000);
+    expect(title()).toBe("Cette commande est terminée.");
+    expect(text(container)).toContain("Rien n’a été débité pour cette demande. Vous pouvez commander de nouveau ces livres.");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toBeInTheDocument();
+    const at = reads();
+    await wait(60_000);
+    expect(reads()).toBe(at);
+  });
+
+  it.each([
+    ["READY", ready()],
+    ["CLOSED", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null }) })],
+  ])("criterion 10: a %s page left open when the reservation ends says the order is over", async (_step, value) => {
+    const read = api(value);
+    await show(value);
+    expect(reads()).toBe(1);
+    // The reservation ends at 10:15.
+    await wait(14 * 60_000);
+    expect(reads()).toBe(1);
+    read.now(payment({ orderEnded: true, duplicate: null }));
+    await wait(60_000);
+    expect(title()).toBe("Cette commande est terminée.");
+    const at = reads();
+    await wait(5 * 60_000);
+    expect(reads()).toBe(at);
+  });
+
+  it("criterion 10: reopened on an ended order, nothing is read and nothing offered", async () => {
+    api(payment({ orderEnded: true, duplicate: null }));
+    await show(payment({ orderEnded: true, duplicate: null }));
+    expect(title()).toBe("Cette commande est terminée.");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(reads()).toBe(0);
+  });
+});
+
+describe("« Payer quand même » (story 08-11)", () => {
+  const overlay = () => within(screen.getByRole("alertdialog"));
+
+  it("asks first; confirmed: sent with the yes, and the page follows the new request", async () => {
+    const read = api(ready(), () => json(waiting(), 202));
+    const { container, onError } = await show(ready());
+    expect(title()).toBe("Vous pouvez recommencer.");
+    expect(text(container)).toContain("La dernière demande de 14 000 F au +237 6 71 73 14 30 n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle.");
+    button("Payer quand même").focus();
+    await tap(button("Payer quand même"));
+    expect(overlay().getByText("Envoyer une nouvelle demande ?")).toBeInTheDocument();
+    expect(text(screen.getByRole("alertdialog"))).toContain("Une demande de 14 000 F a été envoyée au +237 6 71 73 14 30 il y a peu. Si cette demande a déjà été validée sur ce téléphone pour ces livres, ne confirmez pas : ils seraient payés deux fois.");
+    expect(overlay().queryByRole("checkbox")).toBeNull();
+    expect(posts()).toEqual([]);
+    await tap(overlay().getByRole("button", { name: "Annuler" }));
+    await closed();
+    expect(openAlerts()).toEqual([]);
+    expect(button("Payer quand même")).toHaveFocus();
+    expect(posts()).toEqual([]);
+
+    await tap(button("Payer quand même"));
+    read.now(waiting());
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()).toEqual([{ operator: "MTN", msisdn: "671731430", confirmDuplicate: true }]);
+    expect(title()).toBe("Confirmez sur votre téléphone.");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("while the answer is awaited it ignores taps, aria-disabled and not disabled", async () => {
+    let answer: (response: Response) => void = () => {};
+    api(ready(), () => new Promise<Response>((resolve) => (answer = resolve)));
+    await show(ready());
+    await tap(button("Payer quand même"));
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    const anyway = button("Payer quand même");
+    expect(anyway).toHaveAttribute("aria-disabled", "true");
+    expect(anyway).not.toBeDisabled();
+    await tap(anyway);
+    expect(openAlerts()).toEqual([]);
+    expect(posts()).toHaveLength(1);
+    await act(async () => answer(json(waiting(), 202)));
+    await wait(0);
+    expect(title()).toBe("Confirmez sur votre téléphone.");
+  });
+
+  it.each([
+    [open, `Nous vérifions encore un paiement de 14 000 F demandé au +237 6 71 73 14 30 pour votre commande ${OTHER} : il peut encore aboutir. Ne confirmez que si vous acceptez de payer aussi cette commande-ci.`],
+    [received, `Nous venons de recevoir 14 000 F du +237 6 71 73 14 30 pour votre commande ${OTHER}. Ne confirmez que si vous voulez payer aussi cette commande-ci.`],
+  ] as const)("another order (%o) is named, and sent back as it was shown", async (other, words) => {
+    api(ready({ other }));
+    await show(ready({ other }));
+    await tap(button("Payer quand même"));
+    expect(text(screen.getByRole("alertdialog"))).toContain(words);
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()).toEqual([{ operator: "MTN", msisdn: "671731430", confirmDuplicate: true, confirmOther: other }]);
+  });
+
+  it("an open overlay closes when the page is no longer READY, or the other request changed", async () => {
+    const read = api(ready({ other: open }));
+    await show(ready({ other: open }));
+    await tap(button("Payer quand même"));
+    read.now(ready({ other: received }));
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(openAlerts()).toEqual([]);
+    await tap(button("Payer quand même"));
+    read.now(payment({ duplicate: duplicate({ other: received }) }));
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(openAlerts()).toEqual([]);
+    expect(posts()).toEqual([]);
+  });
+
+  it("criterion 13: Orange: the box is asked; without it the overlay stays and says so beside the box, nothing is sent", async () => {
+    const orange = ready({}, { operator: "ORANGE", msisdn: "690000006" });
+    api(orange);
+    const { onError } = await show(orange);
+    await tap(button("Payer quand même"));
+    const box = overlay().getByRole("checkbox");
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleName(/^J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du \+237\s6\s90\s00\s00\s06\.$/);
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(overlay().getByRole("alert")).toHaveTextContent("Cochez la case pour payer avec Orange Money.");
+    expect(box).toHaveFocus();
+    expect(posts()).toEqual([]);
+    await tap(box);
+    expect(overlay().queryByRole("alert")).toBeNull();
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()).toEqual([{ operator: "ORANGE", msisdn: "690000006", consent: true, confirmDuplicate: true }]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("criterion 11: an old tab: 409 with `here` shows what the API says now, no toast", async () => {
+    const read = api(ready(), () => conflict("PAYMENT_DUPLICATE_WAIT", true));
+    await show(ready());
+    await tap(button("Payer quand même"));
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 290 }) }));
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    await wait(0);
+    expect(title()).toBe("Une demande vient d’être envoyée à ce numéro.");
+    expect(screen.getByRole("timer")).toHaveTextContent("04:50");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(openAlerts()).toEqual([]);
+  });
+
+  it("criterion 11: a lost answer, then a new 600 read: shown, and said unsure", async () => {
+    const read = api(ready(), () => Promise.reject(new Error("offline")));
+    await show(ready());
+    await tap(button("Payer quand même"));
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 300 }) }));
+    await tap(overlay().getByRole("button", { name: /^Payer 14/ }));
+    await wait(0);
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Nous n’avons pas reçu la réponse."));
+  });
+});
+
+describe("the number typed again in the sheet (story 08-11)", () => {
+  const sheet = () => within(screen.getByRole("dialog"));
+  const send = () => tap(sheet().getByRole("button", { name: /^Payer 14/ }));
+  // By its label alone: in jsdom a closed overlay never leaves, and keeps the rest hidden from roles.
+  const field = () => screen.getByLabelText("Numéro qui paie") as HTMLInputElement;
+  /** « Payer » on the order page, the number prefilled from the order. */
+  async function fromOrder(refused: Payment | null = null) {
+    const result = renderPage(<PayOrder order={order} payment={refused} />);
+    await tap(button(/^Payer 14/));
+    return result;
+  }
+
+  it.each(["PAYMENT_DUPLICATE_WAIT", "PAYMENT_DUPLICATE_CONFIRM"] as const)("criterion 11: from the order page, %s with `here`: the payment page, no toast", async (code) => {
+    api(payment(), () => conflict(code, true));
+    await fromOrder(payment());
+    await send();
+    expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(openAlerts()).toEqual([]);
+  });
+
+  it("criterion 11: an answer that cannot be read is treated as `here`", async () => {
+    api(payment(), () => json({ error: { code: "PAYMENT_DUPLICATE_CONFIRM", message: "x" } }, 409));
+    await fromOrder();
+    await send();
+    expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`);
+  });
+
+  it("criterion 11: from the order page, a lost answer and a new 600 read: the payment page, said unsure", async () => {
+    api(payment(), () => Promise.reject(new Error("offline")));
+    await fromOrder(payment({ failure: "REFUSED", duplicate: null }));
+    await send();
+    expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Nous n’avons pas reçu la réponse."));
+  });
+
+  it("criterion 11: from the payment page, « another number » typed as the same one: the page shows what `current` says now", async () => {
+    const read = api(payment({ duplicate: duplicate({ secondsLeft: 100 }) }), () => conflict("PAYMENT_DUPLICATE_WAIT", true));
+    await show(payment());
+    await tap(button("Payer avec un autre numéro"));
+    expect(field()).toHaveValue("");
+    fireEvent.change(field(), { target: { value: "671 73 14 30" } });
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 80 }) }));
+    await send();
+    await closed();
+    expect(openDialogs()).toEqual([]);
+    expect(screen.getByRole("timer")).toHaveTextContent("01:19");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a first « Payer », the other request under way: the overlay Held, then the sheet again with an empty number, focused", async () => {
+    api(payment(), () => conflict("PAYMENT_DUPLICATE_WAIT", false, open, 481));
+    const { onError } = await fromOrder();
+    await send();
+    await closed();
+    expect(openDialogs()).toEqual([]);
+    const held = () => within(screen.getByRole("alertdialog"));
+    expect(held().getByText("Un paiement identique est en cours.")).toBeInTheDocument();
+    expect(text(screen.getByRole("alertdialog"))).toContain(`14 000 F sont déjà demandés au +237 6 71 73 14 30 pour votre commande ${OTHER}. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans 9 minutes au plus.`);
+    expect(held().getByRole("button", { name: "Fermer" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    await tap(held().getByRole("button", { name: "Payer avec un autre numéro" }));
+    // The overlay closes, then the sheet opens, then its number takes the focus: each on its own tick.
+    await closed();
+    await closed();
+    expect(openAlerts()).toEqual([]);
+    expect(field()).toHaveValue("");
+    expect(field()).toHaveFocus();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("Held: « Suivre l’autre paiement » opens that order’s payment page", async () => {
+    api(payment(), () => conflict("PAYMENT_DUPLICATE_WAIT", false, open, 481));
+    await fromOrder();
+    await send();
+    await wait(0);
+    await tap(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Suivre l’autre paiement" }));
+    expect(push).toHaveBeenCalledWith(`/orders/${OTHER}/pay`);
+  });
+
+  it("a first « Payer », the other request older: the overlay Confirm, then sent again with the yes and what was shown", async () => {
+    let calls = 0;
+    api(payment(), () => (++calls === 1 ? conflict("PAYMENT_DUPLICATE_CONFIRM", false, open) : calls === 2 ? conflict("PAYMENT_DUPLICATE_CONFIRM", false, received) : json(waiting(), 202)));
+    await fromOrder();
+    await send();
+    await wait(0);
+    const confirm = () => within(screen.getByRole("alertdialog"));
+    expect(text(screen.getByRole("alertdialog"))).toContain("il peut encore aboutir");
+    await tap(confirm().getByRole("button", { name: /^Payer 14/ }));
+    await wait(0);
+    // It changed meanwhile: asked again with the new words.
+    expect(text(screen.getByRole("alertdialog"))).toContain("Nous venons de recevoir 14 000 F");
+    await tap(confirm().getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()).toEqual([
+      { operator: "MTN", msisdn: "671731430" },
+      { operator: "MTN", msisdn: "671731430", confirmDuplicate: true, confirmOther: open },
+      { operator: "MTN", msisdn: "671731430", confirmDuplicate: true, confirmOther: received },
+    ]);
+    expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`);
+  });
+
+  it("an Orange payer whose box is ticked sends the consent again, with no second box", async () => {
+    let calls = 0;
+    api(payment(), () => (++calls === 1 ? conflict("PAYMENT_DUPLICATE_CONFIRM", false, open) : json(waiting(), 202)));
+    renderPage(<PayOrder order={{ ...order, handover: { recipientPhone: "+237690000006" } } as unknown as Order} />);
+    await tap(button(/^Payer 14/));
+    await tap(sheet().getByRole("checkbox"));
+    await send();
+    await wait(0);
+    expect(within(screen.getByRole("alertdialog")).queryByRole("checkbox")).toBeNull();
+    await tap(within(screen.getByRole("alertdialog")).getByRole("button", { name: /^Payer 14/ }));
+    expect(posts()[1]).toEqual({ operator: "ORANGE", msisdn: "690000006", consent: true, confirmDuplicate: true, confirmOther: open });
+  });
+
+  it("another refusal on the payment page: toast, close, and the payment read again", async () => {
+    const read = api(payment(), () => json({ error: { code: "ORDER_SHOP_UNAVAILABLE", message: "x" } }, 409));
+    await show(payment());
+    await tap(button("Payer avec un autre numéro"));
+    fireEvent.change(field(), { target: { value: "671 73 14 31" } });
+    const at = reads();
+    read.now(payment({ duplicate: duplicate({ secondsLeft: 40 }) }));
+    await send();
+    await closed();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Cette boutique ne prend plus de commandes"));
+    expect(refresh).toHaveBeenCalled();
+    expect(reads()).toBeGreaterThan(at);
+    expect(openDialogs()).toEqual([]);
+  });
+});
+
+describe("criteria 14: every screen in both languages, no code on it, and the focus never lost", () => {
+  const forbidden = /600|MMGate|doublon|duplicate|opération|PAYMENT_|\bWAIT\b|\bREADY\b|\bCLOSED\b/i;
+  const screens: Array<[string, Payment]> = [
+    ["Wait", payment()],
+    ["Wait, another order", payment({ duplicate: duplicate({ other: open }) })],
+    ["Ready", ready()],
+    ["Ready, another order", ready({ other: received })],
+    ["Closed", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, other: open }) })],
+    ["Closed, no other number", payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null, canPayOther: false }) })],
+    ["Ended", payment({ orderEnded: true, duplicate: null })],
+  ];
+
+  it.each(screens.flatMap(([name, value]) => (["fr", "en"] as const).map((locale) => [name, locale, value] as const)))("%s (/%s)", async (_name, locale, value) => {
+    api(value);
+    const { container, onError } = await show(value, locale);
+    expect(title()).not.toBe("");
+    expect(container.textContent).not.toMatch(forbidden);
+    if (locale === "en") expect(text(container)).not.toMatch(/votre|paiement|numéro|demande/i);
+    if (value.duplicate && value.duplicate.step !== "CLOSED") {
+      expect(text(container)).toContain("+237 6 71 73 14 30");
+      expect(text(container)).toContain(locale === "fr" ? "14 000 F" : "14,000");
+    }
+    if (value.duplicate?.step === "READY") {
+      await tap(button(locale === "fr" ? "Payer quand même" : "Pay anyway"));
+      expect(screen.getByRole("alertdialog").textContent).not.toMatch(forbidden);
+      expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription();
+    }
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("the buttons stay the same elements from Wait to Ready to Closed, and keep the focus", async () => {
+    const read = api(payment({ duplicate: duplicate({ secondsLeft: 2 }) }));
+    await show(payment());
+    const other = button("Payer avec un autre numéro");
+    const back = screen.getByRole("link", { name: "Voir la commande" });
+    other.focus();
+    read.now(ready());
+    await wait(2_000);
+    expect(title()).toBe("Vous pouvez recommencer.");
+    expect(button("Payer avec un autre numéro")).toBe(other);
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toBe(back);
+    expect(other).toHaveFocus();
+    read.now(payment({ duplicate: duplicate({ step: "CLOSED", secondsLeft: null }) }));
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(other).toHaveFocus();
+  });
+
+  it("an overlay closed by what the page reads leaves the focus on the new title", async () => {
+    const read = api(ready());
+    await show(ready());
+    button("Payer quand même").focus();
+    await tap(button("Payer quand même"));
+    expect(screen.getByRole("alertdialog")).toContainElement(document.activeElement as HTMLElement);
+    read.now(payment());
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    await wait(1_000);
+    expect(openAlerts()).toEqual([]);
+    expect(document.querySelector("h1")).toHaveFocus();
+  });
+
+  it("when the focused element goes, the focus moves to the new title", async () => {
+    const read = api(ready());
+    await show(ready());
+    button("Payer quand même").focus();
+    await act(async () => void fireEvent.focus(button("Payer quand même")));
+    read.now(payment());
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    await wait(100);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+});

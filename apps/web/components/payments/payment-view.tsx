@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DialScreen } from "@/components/payments/dial-code";
+import { DuplicateScreen } from "@/components/payments/duplicate-screen";
 import { PayOrder } from "@/components/payments/pay-order";
 import { CheckAgain, Clock, Steps, type StepState, textClass, titleClass } from "@/components/payments/payment-parts";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -28,6 +29,8 @@ import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_M
  * Story 08-02: an Orange payment awaiting its payer shows its code's screens (`DialScreen`), reads for
  * 5 minutes then every 30 s, at once when the page is shown again, and never ends on « Vérification
  * en cours ».
+ * Story 08-11: a payment refused as a probable duplicate says how long to wait (`DuplicateScreen`).
+ * The focus is never lost: when the element that held it goes, the new title takes it.
  */
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
   const t = useTranslations("orders.payment");
@@ -40,6 +43,20 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
   const [wait, setWait] = useState(0);
   const [overdue, setOverdue] = useState(false);
   const waiting = payment.state === "WAITING_PHONE";
+  // The latest read or « Payer » of `readNow`: an older answer that comes after it is dropped.
+  const turn = useRef(0);
+  const region = useRef<HTMLDivElement>(null);
+  const focused = useRef<Element | null>(null);
+  useEffect(() => {
+    const held = focused.current;
+    // Lost: on the page's body, or in an overlay already closed, which leaves once its animation ends.
+    const active = document.activeElement;
+    if (!held || held.isConnected || (active && active !== document.body && !active.closest("[data-state=closed]"))) return;
+    focused.current = null;
+    const title = region.current?.querySelector("h1");
+    title?.setAttribute("tabindex", "-1");
+    title?.focus();
+  });
   const dialling = waiting && payment.operator === "ORANGE";
 
   useEffect(() => {
@@ -101,6 +118,29 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
     }
   }
 
+  /** Reads the payment for the screens of a duplicate; false once there is no more reading to do. */
+  async function readNow() {
+    const mine = ++turn.current;
+    const asked = Date.now();
+    const answer = await fetchPayment(order.ref);
+    if (mine !== turn.current) return true;
+    if (answer.ok) {
+      setRead({ payment: answer.payment, at: asked });
+      if (answer.payment.state === "WAITING_PHONE") setOverdue(false);
+      return true;
+    }
+    if (answer.error !== "signedOut" && answer.error !== "refused") return true;
+    router.refresh();
+    return false;
+  }
+
+  function onAsked(next: Payment, askedAt: number) {
+    turn.current += 1;
+    setRead({ payment: next, at: askedAt });
+    setOverdue(false);
+    setWait((n) => n + 1);
+  }
+
   // Past the wait, MTN is being checked. An Orange screen stays, unless the API never said what to show.
   const shown = waiting && overdue && (!dialling || payment.dial?.step === "ASKING" || at === null) ? "CHECKING" : payment.state;
   return (
@@ -109,19 +149,24 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
         <ChevronLeftIcon aria-hidden="true" className="size-4" />
         <OrderRef order={order} />
       </Link>
-      <div aria-live="polite" className="mt-6 desktop:mt-10">
+      <div
+        aria-live="polite"
+        className="mt-6 desktop:mt-10"
+        ref={region}
+        onFocus={(event) => {
+          // An overlay's focus bubbles here too (React), from outside this region: not held.
+          if (region.current?.contains(event.target)) focused.current = event.target;
+        }}
+      >
         {shown === "PAID" ? (
           <Paid order={order} />
+        ) : shown === "FAILED" && payment.failure === "DUPLICATE" ? (
+          <div>
+            <Pill tone="plain">{t("failure.status")}</Pill>
+            <DuplicateScreen order={order} payment={payment} readAt={at} onRead={readNow} onAsked={onAsked} />
+          </div>
         ) : shown === "FAILED" ? (
-          <Failed
-            order={order}
-            payment={payment}
-            onAsked={(next, askedAt) => {
-              setRead({ payment: next, at: askedAt });
-              setOverdue(false);
-              setWait((n) => n + 1);
-            }}
-          />
+          <Failed order={order} payment={payment} onAsked={onAsked} onRead={readNow} />
         ) : shown === "CHECKING" ? (
           <Checking order={order} ended={payment.orderEnded} onRead={readAgain} />
         ) : shown === "REFUND_DUE" ? (
@@ -244,7 +289,7 @@ function RefundDue({ order, payment }: { order: Pick<Order, "ref">; payment: Pay
   );
 }
 
-function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void }) {
+function Failed({ order, payment, onAsked, onRead }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void; onRead: () => Promise<boolean> }) {
   const t = useTranslations("orders.payment");
   return (
     <div>
@@ -252,7 +297,7 @@ function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "statu
       <h1 className={titleClass}>{t("failure.title")}</h1>
       <p className={textClass}>{t(`failure.reasons.${payment.failure ?? "UNAVAILABLE"}`)}</p>
       <div className="mt-6.5 flex flex-wrap gap-3">
-        {order.status === "PENDING_PAYMENT" && !payment.orderEnded ? <PayOrder order={order} payment={payment} label={t("retry")} onAsked={onAsked} /> : null}
+        {order.status === "PENDING_PAYMENT" && !payment.orderEnded ? <PayOrder order={order} payment={payment} label={t("retry")} onAsked={onAsked} onRead={onRead} /> : null}
         <Button asChild variant="outline" className="h-11.5 px-5.5">
           <Link href={`${routes.orders}/${order.ref}`}>{t("backToOrder")}</Link>
         </Button>
