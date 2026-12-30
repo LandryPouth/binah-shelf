@@ -98,3 +98,5 @@ Revert; the guard is removed with the code, the columns are nullable.
 - [x] P3 `apps/web/lib/connected-home.ts` (`saveTastes`) — same generic failure when the step is declined — fix: same mapping.
 - [x] P3 `apps/web/components/legal/terms-gate.tsx` (`onLeft`) — signing out or deleting from a reopened step leaves the waiting call pending forever — fix: settle the waiters without ever resending the call.
 - [~] P3 `account-forms.tsx:141` — after the sign-in proof, the reader lands on the step and must start the deletion again — fix: only if simple and safe (never delete without the typed word); otherwise `[~]` with the reason. Not done: it needs the return address carried through the Google or Facebook sign-in and an address that opens the deletion confirmation by itself, which any link could then do, and it cannot be proven without a real provider sign-in. The gain is one press of « Supprimer mon compte »; the typed word stays required as today.
+
+Orchestrator (Opus 5.6) read the round 2 fix diff `f2d40303..9b3ae74a`: nothing found; the terms helper gives a non-admin the same 404 and reads no data before acceptance.
