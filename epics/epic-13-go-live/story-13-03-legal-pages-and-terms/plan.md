@@ -90,3 +90,11 @@ Revert; the guard is removed with the code, the columns are nullable.
 - [x] P3-12 how to raise the version is only in a code comment — docs/deployment.md.
 - [x] P3-13 a seller or a buyer who refuses a new version cannot see a handover code or open a dispute in time — say in Decisions what they can do; the step says it blocks orders under way.
 - [x] P3-14 e2e files where only `acceptTerms: true` was added were not run — run them (named files).
+
+### Round 2 — PASS (Opus, only the round 1 fixes, `1d373d7b..9fb559d2`)
+
+- [ ] P2 `apps/web/app/[locale]/(seller)/seller/**`, `apps/web/lib/seller-*-server.ts`, `apps/web/lib/session.ts:128` — after a soft navigation in a tab opened before the version rose, seller pages say « réservée aux libraires » or stay blank, and `/admin` answers 404, without the step — fix: the pages (not a layout, which does not run again) render `<TermsPending />` when the account has not accepted; same for the admin pages; add them to `terms-private-pages.test.tsx`.
+- [ ] P3 `apps/web/lib/photo-upload.ts:32` — declining the step while adding a cover on `/requests` shows a generic failure — fix: map `TERMS_NOT_ACCEPTED` to the existing terms sentence.
+- [ ] P3 `apps/web/lib/connected-home.ts` (`saveTastes`) — same generic failure when the step is declined — fix: same mapping.
+- [ ] P3 `apps/web/components/legal/terms-gate.tsx` (`onLeft`) — signing out or deleting from a reopened step leaves the waiting call pending forever — fix: settle the waiters without ever resending the call.
+- [ ] P3 `account-forms.tsx:141` — after the sign-in proof, the reader lands on the step and must start the deletion again — fix: only if simple and safe (never delete without the typed word); otherwise `[~]` with the reason.
