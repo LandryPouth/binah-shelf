@@ -21,6 +21,7 @@ model Store {
   listings       Listing[]
   /// Its rows of the search's stock summary (story 05-06), kept by the database's triggers.
   offerSummaries BookOfferSummary[]
+  workOffers     WorkOfferSummary[]
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
 
@@ -173,6 +174,18 @@ model Book {
   searchTitle    String?            @default(dbgenerated("binah_normalise(title)")) @ignore
   /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
   searchAuthor   String?            @default(dbgenerated("binah_normalise(author)")) @ignore
+  /// Story 15-11, the printings of one work, grouped and never merged; never written by the app.
+  /// Generated: the compared author (null: it names nobody), and the key of the compared title and
+  /// author (null: either is empty or names nobody).
+  workAuthor     String?            @default(dbgenerated("binah_work_author(author)")) @ignore
+  workKey        String?            @default(dbgenerated("binah_work_key(title, author)")) @ignore
+  /// The id of the work's oldest printing (its own when alone), and the rayon of the oldest printing
+  /// that has one: kept by the database's triggers (CHECK Book_workId_set).
+  workId         String?            @db.Uuid @ignore
+  workRayon      Rayon?             @ignore
+  /// The summaries of the work this printing heads (story 15-11), kept by the database.
+  workStocks     WorkStockSummary[]
+  workOffers     WorkOfferSummary[]
   editions       BookEdition[]
   listings       Listing[]
   /// Readers' requests linked to this book (story 11-04).
@@ -191,6 +204,8 @@ model Book {
   updatedAt      DateTime           @updatedAt
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
+  @@index([workKey])
+  @@index([workId])
 }
 
 /// One edition of a work (story 04-01): what a seller sells and a copy names. Bounded by CHECK
@@ -853,6 +868,51 @@ model BookOfferSummary {
   coverCreatedAt    DateTime
 
   @@id([bookId, storeId, condition])
+  @@index([storeId])
+}
+
+/// Story 15-11: `BookStockSummary` per work and scope, the same columns. `scope` is '*' (every copy
+/// of the work) or a language code (the copies of the printings in it); `rayon` is the work's.
+/// Written ONLY by the database (`binah_refresh_work_stock`); CHECK WorkStockSummary_scope.
+model WorkStockSummary {
+  /// The work: the id of its oldest printing (`Book.workId`).
+  workId           String   @db.Uuid
+  work             Book     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  scope            String
+  rayon            Rayon?
+  shopsCount       Int
+  minPriceXaf      Int
+  maxPriceXaf      Int
+  newestAt         DateTime
+  conditionBits    Int
+  cityBits         Int
+  conditionsByCity Int[]
+  coverListingId   String   @db.Uuid
+  coverCreatedAt   DateTime
+
+  @@id([workId, scope])
+}
+
+/// Story 15-11: `BookOfferSummary` per work and scope. Written ONLY by the database (see
+/// `WorkStockSummary`); CHECK WorkOfferSummary_scope.
+model WorkOfferSummary {
+  workId            String        @db.Uuid
+  work              Book          @relation(fields: [workId], references: [id], onDelete: Cascade)
+  scope             String
+  storeId           String        @db.Uuid
+  store             Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  condition         BookCondition
+  city              City
+  rayon             Rayon?
+  /// The conditions the work has in this shop, in this scope.
+  shopConditionBits Int
+  minPriceXaf       Int
+  maxPriceXaf       Int
+  newestAt          DateTime
+  coverListingId    String        @db.Uuid
+  coverCreatedAt    DateTime
+
+  @@id([workId, scope, storeId, condition])
   @@index([storeId])
 }
 
