@@ -1,9 +1,10 @@
 import type { ListingDraft } from "@binah/openapi-client";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
+import { COVER_POLL_MS } from "@/components/seller/edition-cover";
 import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { draftErrors, saveBodyOf, targetOf, valuesOfDraft } from "@/lib/listing-drafts";
 import { renderWithIntl } from "./intl";
@@ -20,19 +21,37 @@ vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSucces
 // Section 03 is story 04-03's (listing-photos.test.tsx): here a ready photo is one tap.
 // Like the real one, it reports the photos it starts from once mounted.
 vi.mock("@/components/seller/listing-photos", async () => {
-  const { useEffect } = await import("react");
+  const { useEffect, useState } = await import("react");
   type PhotosState = { ids: string[]; busy: boolean; failed: boolean; main: string | null; mainUploadId: string | null };
   return {
     ListingPhotos: ({ initial, onChange }: { initial: Array<{ id: string }>; onChange: (state: PhotosState) => void }) => {
       useEffect(() => onChange({ ids: initial.map((photo) => photo.id), busy: false, failed: false, main: null, mainUploadId: null }), []); // eslint-disable-line react-hooks/exhaustive-deps
+      // A failed tile lives in the real component's own state: a remount drops it.
+      const [failed, setFailed] = useState(false);
       return (
-        <button type="button" onClick={() => onChange({ ids: [PHOTO], busy: false, failed: false, main: null, mainUploadId: null })}>
-          Photo prête
-        </button>
+        <>
+          <button type="button" onClick={() => onChange({ ids: [PHOTO], busy: false, failed: false, main: null, mainUploadId: null })}>
+            Photo prête
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(true);
+              onChange({ ids: [], busy: false, failed: true, main: null, mainUploadId: null });
+            }}
+          >
+            Photo en échec
+          </button>
+          {failed ? <span>Tuile en échec</span> : null}
+        </>
       );
     },
   };
 });
+
+// The table of contents is the real component; only the upload itself is the test's to answer.
+const uploadPhoto = vi.fn();
+vi.mock("@/lib/photo-upload", async (original) => ({ ...(await original<object>()), uploadPhoto: (...args: unknown[]) => uploadPhoto(...args) }));
 
 const PHOTO = "33333333-3333-4333-8333-333333333333";
 const VILLE = {
@@ -75,6 +94,8 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
 
 /** A fake API: saves merge into `server`, which computes its missing list as the API does (simplified). */
 let server: ListingDraft;
+/** The edition's cover is found (in the catalogue, or held after its background fetch). */
+let coverFound = false;
 let sent: Array<{ url: string; method: string; body?: Record<string, unknown>; keepalive?: boolean }> = [];
 let answer: (url: string, method: string, body?: Record<string, unknown>) => Response | null | Promise<Response | null> = () => null;
 function missingOf(draft: ListingDraft): ListingDraft["missing"] {
@@ -83,7 +104,8 @@ function missingOf(draft: ListingDraft): ListingDraft["missing"] {
   if (!draft.book.author) codes.push("AUTHOR");
   if (!draft.copy.condition) codes.push("CONDITION");
   if (!draft.copy.priceXaf) codes.push("PRICE");
-  if (!draft.photos.length) codes.push("PICTURES");
+  const kept = draft.useEditionCover && Boolean(draft.book.isbn);
+  if (draft.photos.length + (kept && coverFound ? 1 : 0) === 0 || draft.photos.length + (kept ? 1 : 0) > 6) codes.push("PICTURES");
   return codes;
 }
 function api() {
@@ -105,12 +127,14 @@ function api() {
         copy: { ...server.copy, ...(body.copy as object) },
         ...("fromEditionId" in body && { fromEditionId: body.fromEditionId as string | null }),
         ...("isbnLookup" in body && { isbnLookup: body.isbnLookup as ListingDraft["isbnLookup"] }),
+        ...("useEditionCover" in body && { useEditionCover: body.useEditionCover as boolean }),
         ...("requestId" in body && { requestId: null, request: null }),
         ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/x/image/upload/v1/${id}.jpg` })) }),
       };
       server = { ...next, missing: missingOf(next) };
       return Response.json(server);
     }
+    if (url.startsWith("/api/v1/seller/drafts/") && method === "GET") return Response.json({ ...server, missing: missingOf(server) });
     if (url.endsWith("/publish")) return answered(Response.json({ id: "l1", book: { title: server.book.title } }));
     if (method === "DELETE") return new Response(null, { status: 204 });
     return Response.json({ range: null }, { status: url.includes("price-range") ? 200 : 404 });
@@ -118,12 +142,28 @@ function api() {
 }
 const saves = () => sent.filter((call) => call.method === "PATCH");
 
+const TOC = "66666666-6666-4666-8666-666666666666";
+/** Picks a table of contents whose upload stays on its way until the test answers it. */
+function pickToc() {
+  let done: (outcome: unknown) => void = () => {};
+  uploadPhoto.mockReturnValueOnce(new Promise((resolve) => (done = resolve)));
+  URL.createObjectURL = () => "blob:toc";
+  URL.revokeObjectURL = () => {};
+  fireEvent.change(screen.getByLabelText("Ajouter la table des matières"), { target: { files: [new File(["x"], "toc.jpg", { type: "image/jpeg" })] } });
+  return {
+    ready: () => done({ ok: true, photo: { id: TOC } }),
+    fail: () => done({ ok: false, error: "failed" }),
+  };
+}
+
 beforeEach(() => {
+  uploadPhoto.mockReset();
   push.mockReset();
   refresh.mockReset();
   toastSuccess.mockReset();
   toastInfo.mockReset();
   answer = () => null;
+  coverFound = false;
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -423,6 +463,33 @@ describe("the one studio (story 15-06)", () => {
     expect(server.photos.map((photo) => photo.id)).toEqual([PHOTO]);
     await user.click(step("Le livre"));
     expect(title()).toHaveValue("Ailleurs");
+  });
+
+  it.each(["on its way", "failed"])("another device's save: a table of contents %s stays on screen", async (state) => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    const upload = pickToc();
+    if (state === "failed") await act(async () => upload.fail());
+    server = { ...server, revision: 4, book: { title: "Ailleurs" } };
+    await user.click(step("Le livre"));
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await waitFor(() => expect(title()).toHaveValue("Ailleurs"), { timeout: 5000 });
+    if (state === "failed") return expect(screen.getByAltText("Table des matières (si possible)").parentElement).toHaveAttribute("data-status", "failed");
+    await act(async () => upload.ready());
+    await waitFor(() => expect(saves().map((call) => call.body?.tableOfContentsUploadId)).toContain(TOC), { timeout: 5000 });
+  });
+
+  it("another device's save: a failed photo tile stays, with its « Réessayer »", async () => {
+    const user = userEvent.setup();
+    studio(draftOf());
+    await user.click(step("Photos"));
+    await user.click(screen.getByRole("button", { name: "Photo en échec" }));
+    server = { ...server, revision: 4, book: { title: "Ailleurs" } };
+    await user.click(step("Le livre"));
+    await user.type(screen.getByLabelText("Auteur"), "Eza");
+    await waitFor(() => expect(title()).toHaveValue("Ailleurs"), { timeout: 5000 });
+    expect(screen.getByText("Tuile en échec")).toBeInTheDocument();
   });
 
   it("review round 2 P1: a link inside the app before the save leaves: the change is sent at once, with keepalive", async () => {
@@ -937,6 +1004,37 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     expect(await publishes()).toContain(false);
   });
 
+  const SIX = Array.from({ length: 6 }, (_, i) => ({ id: `33333333-3333-4333-8333-33333333333${i}`, url: `https://res.cloudinary.com/x/image/upload/v1/${i}.jpg` }));
+  const full = (over: Partial<ListingDraft> = {}) =>
+    readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" }, photos: SIX, missing: ["PICTURES"], ...over });
+
+  it.each(["NONE", "UNKNOWN"])("six photos and a hidden box (%s), new copy: the box is unticked without « Publier », which opens", async (status) => {
+    cover({ status, url: null, previewUrl: null });
+    studio(full());
+    const user = userEvent.setup();
+    await user.click(step("Vérifier"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publier sur ma vitrine" })).toBeEnabled(), { timeout: 3_000 });
+    expect(saves().map((c) => c.body?.useEditionCover)).toContain(false);
+  });
+
+  it("five photos and the table of contents, NONE: the limit is reached too", async () => {
+    cover({ status: "NONE", url: null, previewUrl: null });
+    studio(full({ photos: SIX.slice(1), tableOfContents: SIX[0]! }));
+    await waitFor(() => expect(saves().map((c) => c.body?.useEditionCover)).toContain(false), { timeout: 3_000 });
+  });
+
+  it.each([
+    ["no photo, the picture listed, not known now: the cover may still come", "UNKNOWN", { photos: [] as ListingDraft["photos"] }],
+    ["a change of a published copy keeps its cover on UNKNOWN", "UNKNOWN", { listingId: "l1", listingStatus: "PUBLISHED" as const }],
+    ["six photos, the cover still looked for (PENDING)", "PENDING", {}],
+  ])("%s: the box stays ticked", async (_name, status, over) => {
+    cover({ status, url: null, previewUrl: null });
+    studio(full(over));
+    await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_100)));
+    expect(saves().map((c) => c.body?.useEditionCover)).not.toContain(false);
+  });
+
   it("not known now (UNKNOWN) for a new copy: unticked too", async () => {
     cover({ status: "UNKNOWN", url: null, previewUrl: null });
     studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
@@ -966,6 +1064,244 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
     await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
     expect(await publishes()).not.toContain(false);
+  });
+});
+
+describe("a cover that arrives alone (fix of story 15-08): the missing list is read again from the server", () => {
+  const ISBN = "9782708701236";
+  const PREVIEW = `/v1/seller/editions/cover/preview?isbn=${ISBN}`;
+  const reads = () => sent.filter((call) => call.method === "GET" && call.url === `/api/v1/seller/drafts/${server.id}`);
+  const publishButton = () => screen.getByRole("button", { name: "Publier sur ma vitrine" });
+  const listed = () => within(document.querySelector<HTMLElement>('[data-slot="missing"]')!).queryAllByRole("button").length;
+  /** What the test answers before the fake API (a held or failed call). */
+  let first: typeof answer = () => null;
+  /** All but a picture: the cover, still being fetched, is the only one. */
+  const waiting = (over: Partial<ListingDraft> = {}) =>
+    readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" }, photos: [], missing: ["PICTURES"], ...over });
+  const pass = (ms: number) => act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  async function open(draft: ListingDraft) {
+    studio(draft);
+    fireEvent.click(step("Vérifier"));
+    await pass(1_000);
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  }
+  const arrives = async () => {
+    coverFound = true;
+    await pass(COVER_POLL_MS.closed);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    first = () => null;
+    answer = async (url, method, body) => {
+      const custom = await first(url, method, body);
+      if (custom) return custom;
+      if (!url.startsWith("/api/v1/seller/editions/cover")) return null;
+      return Response.json(coverFound ? { status: "FOUND", url: null, previewUrl: PREVIEW } : { status: "PENDING", url: null, previewUrl: null });
+    };
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("« Publier » opens with no other action, nothing saved; the draft is read once", async () => {
+    await open(waiting());
+    await arrives();
+    expect(publishButton()).toBeEnabled();
+    expect(listed()).toBe(0);
+    await pass(60_000);
+    expect(reads()).toHaveLength(1);
+    expect(saves()).toHaveLength(0);
+  });
+
+  it("the box unticked: « Publier » stays closed, the picture still listed", async () => {
+    await open(waiting({ useEditionCover: false }));
+    await arrives();
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  });
+
+  it("too many pictures: still refused once the cover is there, and not asked in a loop", async () => {
+    const photos = Array.from({ length: 6 }, (_, i) => ({ id: `33333333-3333-4333-8333-33333333333${i}`, url: `https://res.cloudinary.com/x/image/upload/v1/${i}.jpg` }));
+    await open(waiting({ photos }));
+    await arrives();
+    await pass(60_000);
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("typing while the draft is read again: what is typed stays, is saved with no conflict, and its save has the last word", async () => {
+    let release = () => {};
+    first = (url, method) => {
+      if (method !== "GET" || !url.startsWith("/api/v1/seller/drafts/")) return null;
+      const stale = Response.json({ ...server, missing: missingOf(server) });
+      return new Promise((resolve) => (release = () => resolve(stale)));
+    };
+    await open(waiting());
+    await arrives();
+    expect(reads()).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "" } });
+    release();
+    await pass(100);
+    // The read is older than what is typed: it opens nothing.
+    expect(publishButton()).toBeDisabled();
+    await pass(1_000);
+    expect(screen.getByLabelText(/^Prix/)).toHaveValue("");
+    expect(saves()).toHaveLength(1);
+    expect(saves()[0]!.body).toMatchObject({ revision: 1, copy: { priceXaf: null } });
+    expect(toastInfo).not.toHaveBeenCalled();
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  });
+
+  it("a save on its way when the cover arrives, answered as before it: the draft is read after that save", async () => {
+    let release = () => {};
+    first = (_url, method, body) => {
+      if (method !== "PATCH") return null;
+      server = { ...server, revision: 2, copy: { ...server.copy, ...(body!.copy as object) } };
+      const before = Response.json({ ...server, missing: ["PICTURES"] });
+      return new Promise((resolve) => (release = () => resolve(before)));
+    };
+    await open(waiting());
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "3000" } });
+    await pass(1_000);
+    expect(saves()).toHaveLength(1);
+    await arrives();
+    expect(reads()).toHaveLength(0);
+    release();
+    await pass(100);
+    expect(reads()).toHaveLength(1);
+    expect(publishButton()).toBeEnabled();
+    expect(screen.getByLabelText(/^Prix/)).toHaveValue("3000");
+  });
+
+  /** Answers the draft's read (GET) with `reply`. */
+  const onRead = (reply: () => Response) => {
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") ? reply() : null);
+  };
+
+  it("saved on another device meanwhile (another revision), nothing unsent: the server's draft is taken, said, and the next save leaves from it", async () => {
+    onRead(() => {
+      server = { ...server, revision: 5, book: { ...server.book, title: "Un autre titre" } };
+      return Response.json({ ...server, missing: [] });
+    });
+    await open(waiting());
+    await arrives();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Un autre titre");
+    expect(toastInfo).toHaveBeenCalledWith("Ce brouillon a été modifié ailleurs : la dernière version est affichée.");
+    expect(publishButton()).toBeEnabled();
+    expect(saves()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "3000" } });
+    await pass(1_000);
+    expect(saves().map((c) => c.body?.revision)).toEqual([5]);
+  });
+
+  it("the server's draft taken when the cover arrives: a table of contents on its way still arrives", async () => {
+    onRead(() => {
+      server = { ...server, revision: 5, book: { ...server.book, title: "Un autre titre" } };
+      return Response.json({ ...server, missing: [] });
+    });
+    await open(waiting());
+    const upload = pickToc();
+    await arrives();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Un autre titre");
+    await act(async () => upload.ready());
+    await pass(1_000);
+    expect(saves().map((c) => c.body?.tableOfContentsUploadId)).toEqual([TOC]);
+  });
+
+  it("reads given up after 3 minutes: the connection back reads again; nothing listens once the studio is gone", async () => {
+    let down = true;
+    first = (url, method) => (down && method === "GET" && url.startsWith("/api/v1/seller/drafts/") ? new Response(null, { status: 503 }) : null);
+    await open(waiting());
+    await arrives();
+    await pass(COVER_POLL_MS.for + COVER_POLL_MS.open);
+    down = false;
+    const asked = reads().length;
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await pass(100);
+    expect(reads()).toHaveLength(asked + 1);
+    expect(publishButton()).toBeEnabled();
+    // Read once: the connection back again asks nothing more.
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    cleanup();
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    expect(reads()).toHaveLength(asked + 1);
+  });
+
+  it("a read older than the revision on screen: dropped", async () => {
+    onRead(() => Response.json({ ...server, revision: 1, book: { ...server.book, title: "Ancien" }, missing: [] }));
+    await open(waiting({ revision: 3 }));
+    await arrives();
+    expect(screen.getByLabelText("Titre")).toHaveValue("Ville cruelle");
+    expect(toastInfo).not.toHaveBeenCalled();
+    expect(publishButton()).toBeDisabled();
+  });
+
+  it.each([401, 403, 404])("the read refused (%i): not asked again", async (status) => {
+    onRead(() => new Response(null, { status }));
+    await open(waiting());
+    await arrives();
+    await pass(60_000);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("the read answered 429: asked again", async () => {
+    let failures = 1;
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") && failures-- > 0 ? new Response(null, { status: 429 }) : null);
+    await open(waiting());
+    await arrives();
+    await pass(COVER_POLL_MS.open);
+    expect(publishButton()).toBeEnabled();
+    expect(reads()).toHaveLength(2);
+  });
+
+  it("the read keeps failing: given up after 3 minutes", async () => {
+    onRead(() => new Response(null, { status: 503 }));
+    await open(waiting());
+    await arrives();
+    await pass(COVER_POLL_MS.for + COVER_POLL_MS.open);
+    const asked = reads().length;
+    expect(asked).toBeGreaterThan(10);
+    await pass(60_000);
+    expect(reads()).toHaveLength(asked);
+  });
+
+  it("the focused line disappears: the change is said politely and the focus moves to the list's block", async () => {
+    await open(waiting());
+    const block = document.querySelector<HTMLElement>('[data-slot="missing"]')!;
+    const live = block.querySelector('[aria-live="polite"]')!;
+    expect(live).toHaveTextContent("Ce qu'il manque pour publier");
+    within(block).getByRole("button").focus();
+    await arrives();
+    expect(block.querySelector('[aria-live="polite"]')).toBe(live);
+    expect(live).toHaveTextContent("Tout est prêt : vous pouvez publier.");
+    expect(document.activeElement).toBe(block);
+  });
+
+  it("a line disappears without the focus: the focus stays where it is", async () => {
+    await open(waiting());
+    const other = screen.getByRole("button", { name: "Supprimer le brouillon" });
+    other.focus();
+    await arrives();
+    expect(listed()).toBe(0);
+    expect(document.activeElement).toBe(other);
+  });
+
+  it("the read fails (network, 5xx): asked again a little later", async () => {
+    let failures = 1;
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") && failures-- > 0 ? new Response(null, { status: 503 }) : null);
+    await open(waiting());
+    await arrives();
+    expect(publishButton()).toBeDisabled();
+    await pass(COVER_POLL_MS.open);
+    expect(publishButton()).toBeEnabled();
+    expect(reads()).toHaveLength(2);
   });
 });
 

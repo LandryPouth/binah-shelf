@@ -6519,21 +6519,24 @@ export type $defs = Record<string, never>;
 export interface operations {
     HealthController_check: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: check the database too (1 s at most) */
+                deep?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The API and its database answer */
+            /** @description The API answers (and its database, with deep=1) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The database does not answer */
+            /** @description With deep=1: the database does not answer */
             503: {
                 headers: {
                     [name: string]: unknown;

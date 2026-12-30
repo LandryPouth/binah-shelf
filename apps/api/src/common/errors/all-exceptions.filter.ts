@@ -12,6 +12,7 @@ import { currentRequestId } from '../logging/request-context.js';
 import { REQUEST_ID_HEADER } from '../logging/request-id.middleware.js';
 import { ErrorReporter, NoopErrorReporter } from '../reporting/error-reporter.js';
 import { type ApiErrorBody, toApiError } from './api-error.js';
+import { ExpectedOutage } from './expected-outage.js';
 
 /**
  * Every error leaves the API in the same shape, with the request id of the
@@ -19,7 +20,7 @@ import { type ApiErrorBody, toApiError } from './api-error.js';
  * never carries a stack or an internal message.
  *
  * A 5xx is also reported to the error service (story 14-01), once, with the request id as a
- * tag; a 4xx is the client's doing and never reported. The reporter is the no-op one when
+ * tag; a 4xx is the client's doing and never reported, and neither is an `ExpectedOutage`. The reporter is the no-op one when
  * `SENTRY_DSN` is unset.
  */
 @Catch()
@@ -40,12 +41,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (status >= 500) {
       this.logServerError(exception, error.code, status);
-      this.reporter.capture(exception, {
-        source: 'http',
-        requestId,
-        errorCode: error.code,
-        status,
-      });
+      if (!(exception instanceof ExpectedOutage))
+        this.reporter.capture(exception, {
+          source: 'http',
+          requestId,
+          errorCode: error.code,
+          status,
+        });
     }
 
     const body: ApiErrorBody = { error: { ...error, requestId } };

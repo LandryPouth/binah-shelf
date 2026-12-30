@@ -1,0 +1,119 @@
+name: Backup restore test
+
+# Story 13-04: every month, the latest backup is downloaded, decrypted, restored into this job's own
+# PostgreSQL and checked. The plain data never leaves that container, which dies with the job.
+on:
+  schedule:
+    # The 2nd of each month, 04:00 UTC.
+    - cron: "0 4 2 * *"
+  workflow_dispatch:
+    inputs:
+      object_key:
+        description: "Object to restore (empty: the latest nightly backup)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-restore-test
+  cancel-in-progress: false
+
+jobs:
+  # A scheduled run waits until the owner has set the secrets up (docs/ops/backups.md). A skipped
+  # run is green: this job says so, and fails on a value that is neither unset nor true.
+  gate:
+    name: Check BACKUP_ENABLED
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          BACKUP_ENABLED: ${{ vars.BACKUP_ENABLED }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "${BACKUP_ENABLED,,}" in
+            true) ;;
+            '')
+              message="The repository variable BACKUP_ENABLED is not set: the scheduled runs do nothing (docs/ops/backups.md)."
+              echo "::warning::${message}"
+              echo "${message} This run: ${EVENT}." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::The repository variable BACKUP_ENABLED must be exactly true (docs/ops/backups.md)."
+              exit 1
+              ;;
+          esac
+
+  restore:
+    name: Restore the latest backup
+    if: github.event_name == 'workflow_dispatch' || vars.BACKUP_ENABLED == 'true'
+    # Its secrets are only given to the deployed branches.
+    environment: backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+    services:
+      postgres:
+        # Pinned: it receives the decrypted database. A database newer than 17 needs a new pin here.
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The migrations of the branch that database is deployed from (develop: the preview; set the
+      # repository variable BACKUP_DEPLOYED_REF to main once production is backed up).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ vars.BACKUP_DEPLOYED_REF || 'develop' }}
+          path: deployed
+          sparse-checkout: apps/api/prisma/migrations
+          persist-credentials: false
+      - name: Install pg_restore and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}" age
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+      - name: Restore and check
+        env:
+          RESTORE_DATABASE_URL: postgresql://postgres:password@localhost:5432/restore
+          MIGRATIONS_DIR: deployed/apps/api/prisma/migrations
+          # GitHub prints this job's PostgreSQL log: closed before any row reaches it.
+          RESTORE_SILENCE_SERVER_LOG: "1"
+          BACKUP_OBJECT_KEY: ${{ inputs.object_key }}
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          # A token that can only read: this job cannot remove a backup.
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY }}
+        run: scripts/backup/restore-check.sh
+
+  report:
+    name: Open an issue on failure
+    needs: [gate, restore]
+    if: ${{ always() && (needs.gate.result == 'failure' || (needs.restore.result != 'success' && needs.restore.result != 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_TITLE: "Backup restore test failed"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/backup/report-failure.sh
