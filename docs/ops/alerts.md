@@ -7,7 +7,8 @@ arrive : `docs/ops/runbook.md`.
 ## Sentry (région UE)
 
 Deux projets : `binah-api` et `binah-web`. Sans DSN, rien n'est envoyé. Les variables sont dans
-`docs/deployment.md`, « Surveillance ». Destinataire de chaque règle : le propriétaire, par email.
+`docs/deployment.md`, « Surveillance ». La préview a sa propre clé DSN dans chaque projet, avec une
+limite de débit, pour ne pas vider le quota de la production. Destinataire de chaque règle : le propriétaire, par email.
 
 | Alerte | Projet | Règle | Premiers contrôles |
 |---|---|---|---|
@@ -57,6 +58,9 @@ Les moniteurs de préview peuvent être créés par le run ; ceux de production 
 - `<API>/v1/health` : l'API répond. La base n'est pas interrogée.
 - `<API>/v1/health?deep=1` : la base répond aussi, en 1 s au plus, sinon 503.
 - `<site>/api/health` : le site répond. Ni l'API ni la base ne sont interrogées.
+
+Le 503 du contrôle de santé est journalisé mais jamais envoyé à Sentry : c'est UptimeRobot qui
+signale la panne.
 
 Aucun ne dit de version ni la cause d'une panne. Ils ne comptent pas dans les limites de requêtes
 (le site n'en a pas) et une réponse réussie de l'API n'écrit pas de ligne dans ses journaux.

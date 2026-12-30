@@ -56,14 +56,15 @@ Le tag `job` donne la tâche :
 
 ## API ou base en panne
 
-1. `<API>/v1/health` : sans réponse, c'est l'API (Render : état du service, journaux, dernier
-   déploiement). Avec `ok`, l'API tient et c'est la base.
-2. `<API>/v1/health?deep=1` en 503 : Neon (page de statut, état du projet, quota de calcul) et
-   `DATABASE_URL` dans Render.
+1. Neon d'abord (page de statut, état du projet, quota de calcul), puis `DATABASE_URL` dans
+   Render. En production, Render interroge la base : quand elle tombe, il cesse d'envoyer le
+   trafic au service puis le redémarre, et `<API>/v1/health` ne répond plus non plus.
+2. La base va bien : c'est l'API (Render : état du service, journaux, dernier déploiement).
+   `<API>/v1/health` avec `ok` et `?deep=1` en 503 : l'API tient mais n'atteint pas la base.
 3. Après un déploiement : les journaux du démarrage (variable manquante, migration en échec).
 
-Pendant une panne de la base, Render redémarre le service de production : son contrôle interroge
-la base. Sentry regroupe les 503 en une *issue*.
+Les 503 du contrôle de santé ne sont pas envoyés à Sentry (ils restent dans les journaux Render) :
+ce sont les moniteurs UptimeRobot qui signalent la panne.
 
 En préview, une alerte isolée peut venir du réveil : l'API gratuite s'endort après 15 min et la
 base met un moment à répondre. Attendre le contrôle suivant.
@@ -71,8 +72,9 @@ base met un moment à répondre. Attendre le contrôle suivant.
 ## Site en panne
 
 1. `<site>/api/health` : sans réponse, c'est Vercel (déploiement, domaine, page de statut).
-2. `/api/health` répond mais pas l'accueil : l'API (ci-dessus) ou le dernier déploiement du site
-   (journaux Vercel).
+2. `/api/health` répond mais pas l'accueil : le dernier déploiement du site (journaux Vercel).
+   L'accueil répond même sans l'API : une panne de l'API se voit au moniteur « API et base »
+   (« API ou base en panne »), pas à ceux du site.
 3. Le dernier déploiement est en cause : *Instant Rollback* dans Vercel.
 
 ## Sauvegarde
