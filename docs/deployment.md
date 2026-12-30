@@ -30,7 +30,7 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   variable obligatoire manque ou est mal formée, et les nomme toutes d'un coup (jamais leur
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
   Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
-  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les neuf modèles WhatsApp,
+  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les dix modèles WhatsApp,
   la paire Google, la paire Facebook). Il refuse `PAYMENT_PROVIDER=simulated` : la production
   paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01).
 - **Préview** (`SENTRY_ENVIRONMENT=preview`, quel que soit `NODE_ENV`) : le même contrôle exige
@@ -75,15 +75,16 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `WHATSAPP_ACCESS_TOKEN` | API | oui | oui | vous | codes and messages printed in the API terminal | Permanent token of a Meta system user. |
 | `WHATSAPP_PHONE_NUMBER_ID` | API | oui | — | vous | — | The WhatsApp Business number id. |
 | `WHATSAPP_TEMPLATE_NAME` | API | oui | — | vous | — | Approved authentication template of the phone codes. |
-| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
 | `WHATSAPP_APP_SECRET` | API | oui | oui | vous | — | Meta app secret: the signature key of the WhatsApp webhook. |
 | `WHATSAPP_VERIFY_TOKEN` | API | oui | oui | vous | — | Verify token of the WhatsApp webhook, the same in the Meta app. |
 | `PHONE_CODE_PEPPER` | API | oui | oui | vous | a fixed development pepper | Pepper of the phone-code hashes, 32+ characters. Rotating it voids the codes in flight. |
@@ -143,7 +144,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `BINAH_DEV_ROUTES` | API | — | — | outil/test | off (tests open them on their own) | Set to 1 on a developer machine to open the dev pages' API routes (/v1/dev/whatsapp). Off unless set; never set on Render. |
 | `NEXT_RUNTIME` | Web | — | — | plateforme | — | nodejs or edge, set by Next per runtime. |
 | `VERCEL` | Web | — | — | plateforme | — | Set to 1 by Vercel: its headers name the visitor. (lu au build) |
-| `VERCEL_ENV` | Web | — | — | plateforme | — | production, preview or development, set by Vercel: only production is indexed. (lu au build) |
+| `VERCEL_ENV` | Web | — | — | plateforme | — | production, preview or development, set by Vercel: only production is indexed; Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset. (lu au build) |
+| `NEXT_PUBLIC_VERCEL_ENV` | Web | — | — | plateforme | — | VERCEL_ENV in the browser (Vercel): Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset. (lu au build) |
 | `VERCEL_GIT_COMMIT_SHA` | Web | — | — | plateforme | — | The deployed commit (Vercel): Sentry's release on the server and the edge. (lu au build) |
 | `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` | Web | — | — | plateforme | — | The deployed commit in the browser (Vercel): Sentry's release. (lu au build) |
 | `CI` | Web | — | — | outil/test | — | Set by CI: Sentry's build output and the test workers. (lu au build) |
@@ -151,7 +153,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `PRODUCTION_API_URL` | Web | — | — | vous | — | The production API's address, set on Vercel Preview: a preview build whose API_URL reaches it is refused. (lu au build) |
 | `NEXT_PUBLIC_SITE_URL` | Web | oui (Vercel prod.) | — | vous | http://localhost:3000 | Public address of the site, without a final « / »: canonical, sitemap, hreflang. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Web | — | — | vous | — | Sentry project of the web (browser, server, edge); unset, nothing is sent. (lu au build) |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Web | — | — | vous | NODE_ENV | Sentry's environment name. (lu au build) |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Web | — | — | vous | NODE_ENV | Sentry's environment name; unset on Vercel: VERCEL_ENV. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Web | — | — | vous | 0 | Share of traced navigations, 0 to 1. (lu au build) |
 | `SENTRY_AUTH_TOKEN` | Web | — | oui | vous | — | Uploads source maps to Sentry at build; never needed for a build. (lu au build) |
 | `SENTRY_ORG` | Web | — | — | vous | — | Sentry organisation of the source maps. (lu au build) |
@@ -183,15 +185,16 @@ Dans cet ordre, une seule fois (le propriétaire) :
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
    de production ; préview : l'URL directe de la branche Neon `preview` (sans `-pooler`), `PRODUCTION_DB_HOST`, et rien
    de Meta ni de Resend (ses clés `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`,
-   `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les neuf
+   `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les dix
    `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
-   WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les neuf à la
+   WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
    main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
    `vercel.json`). Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
    `binah-api-preview` en **Preview** ; `EDGE_PROXY_SECRET` pareil ; `NEXT_PUBLIC_SITE_URL` en
    Production seulement ; `PRODUCTION_API_URL` = URL de `binah-api` en **Preview** seulement : le
    build d'une préview dont `API_URL` y mène s'arrête. Une préview ne pointe jamais vers l'API de production.
+   Pour Sentry (DSN, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, source maps) : voir « Surveillance ».
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle (le domaine de
    production ; l'URL Vercel de la branche `develop` pour la préview).
 5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
@@ -200,7 +203,8 @@ Dans cet ordre, une seule fois (le propriétaire) :
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
    toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
-7. **Vérifier** : `https://<API>/v1/health` répond `ok` (API et base) ; le site s'ouvre en HTTPS.
+7. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
+   le site s'ouvre en HTTPS.
    Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
    machine avec le `DATABASE_URL` de production (jamais un seed).
 
@@ -230,6 +234,30 @@ Dans cet ordre, une seule fois (le propriétaire) :
   soient les autres drapeaux, toute base distante tant que `PRODUCTION_DB_HOST` n'est pas posé,
   et `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
 
+## Surveillance
+
+Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/ops/runbook.md`.
+
+| Où | Préview | Production |
+|---|---|---|
+| Render, API | `SENTRY_DSN` : la clé « préview » du projet `binah-api` (`SENTRY_ENVIRONMENT=preview` est dans `render.yaml`) | la clé par défaut de `binah-api` (`production` est dans `render.yaml`) |
+| Vercel, site | `NEXT_PUBLIC_SENTRY_DSN` : la clé « préview » de `binah-web`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=preview` | la clé par défaut de `binah-web`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=production` |
+| Vercel, source maps | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web` | pareil |
+
+- La `release` est le SHA du commit : `RENDER_GIT_COMMIT` sur Render, les variables `VERCEL_GIT_*`
+  sur Vercel (laisser *Automatically expose System Environment Variables* coché).
+- Sans `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, le site prend `VERCEL_ENV` (que Vercel expose avec la
+  même case). La sonde du site répond toujours 404 sur le déploiement de production.
+- La préview a sa propre clé DSN dans chaque projet, avec une limite de débit (Sentry → projet →
+  *Settings* → *Client Keys (DSN)* → *Configure*) : la préview et la production partagent un
+  quota, et la sonde du site, publique sur la préview, n'a pas de limite de requêtes.
+- Source maps : le site les envoie à Sentry au build et n'en garde aucune en ligne. L'API n'envoie
+  rien : elle lit les siennes au démarrage (`--enable-source-maps`), ses piles nomment déjà les
+  fichiers TypeScript. `SENTRY_AUTH_TOKEN` n'est donc pas à poser sur Render.
+- Vérifier sur la préview : ouvrir `<API de préview>/v1/health/sentry-probe` et
+  `<site de préview>/api/sentry-probe` (erreur voulue ; 404 ailleurs), puis lire dans Sentry
+  l'environnement `preview`, la `release` et la pile.
+
 ## Une migration
 
 1. Elle naît dans une story : `prisma migrate dev` sur une base de test privée, jamais sur la
@@ -251,7 +279,7 @@ Dans cet ordre, une seule fois (le propriétaire) :
   schéma, on applique son `.down.sql` à la main (`psql "$DATABASE_URL" -f …down.sql`) puis on
   revient au déploiement précédent. Jamais `migrate reset`.
 - **Données** : Neon garde l'historique (restauration à un instant, offre « Launch ») ; la
-  sauvegarde chiffrée est l'objet de la story 13-04.
+  sauvegarde chiffrée de chaque nuit et sa restauration : [ops/backups.md](ops/backups.md).
 
 ## Changer un secret
 

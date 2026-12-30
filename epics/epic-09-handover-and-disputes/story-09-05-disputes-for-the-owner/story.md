@@ -1,6 +1,6 @@
 # Story 09-05 — Les litiges pour le propriétaire
 
-## Status: planned
+## Status: in-progress
 
 Mode: **STRICT** (an admin decision on another party's order, journaled). Scout: no. Starts once **09-04** and epic 10's **10-01** (admin tab list) and **10-02** (journal) have landed.
 
@@ -34,4 +34,4 @@ pnpm run test
 
 ### Rollback Notes
 
-- Revert; the new columns are nullable.
+- Revert the merge, then run the two runbooks in this order: `apps/api/prisma/rollbacks/20261218200100_dispute_decided_kinds.down.sql` before the reverted code starts, then `20261218200000_dispute_decisions.down.sql` once it is up (each in one transaction; lossy, as their headers say: the decision steps, their outbox rows and the decision columns go). Decided disputes keep their `DECIDED` status and outcome; applied again, the migration gives them back a whole decision (against no one, the reason pointing to the journal). See plan.md `## Rollback`.

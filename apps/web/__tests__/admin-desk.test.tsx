@@ -681,3 +681,24 @@ describe("/admin: « Fiche à corriger » (story 15-07)", () => {
     expect(screen.getByText("Aucune fiche n'a été signalée.")).toBeInTheDocument();
   });
 });
+
+/** Story 09-05, requirement 9 (review 09-05 round 2): the escalated disputes in the desk's sentence, linked to « Litiges ». */
+describe("/admin: « N litiges à trancher » (story 09-05)", () => {
+  it("counts the escalated disputes through the count route (never the rows) and links to « Litiges »; none: no sentence", async () => {
+    const get = vi.spyOn(client, "GET");
+    queue([BAOBAB], []);
+    answers["/v1/admin/disputes/count"] = { status: 200, data: { total: 3 } };
+    await desk();
+    expect(screen.getByRole("link", { name: "3 litiges à trancher." })).toHaveAttribute("href", "/admin/disputes");
+    const paths = get.mock.calls.map(([path]) => path);
+    expect(paths).toContain("/v1/admin/disputes/count");
+    expect(paths).not.toContain("/v1/admin/disputes");
+  });
+
+  it("no escalated dispute: no sentence", async () => {
+    queue([BAOBAB], []);
+    answers["/v1/admin/disputes/count"] = { status: 200, data: { total: 0 } };
+    await desk();
+    expect(screen.queryByText(/litiges? à trancher/)).toBeNull();
+  });
+});

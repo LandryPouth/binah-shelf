@@ -57,6 +57,7 @@ Renamed or reworded with the behaviour they describe, none removed:
 - `apps/web/__tests__/help-page.test.tsx` « the FAQ says « bientôt » for what a later epic brings: payment… » → « …for what a later story brings: Orange Money; paying with MTN (story 08-01)… are here »: payment by MTN exists now, so the FAQ must explain it.
 - `apps/web/__tests__/checkout.test.tsx` « …« Commande créée · paiement à venir »… » → « …« Commande créée »… »: « Payer » stands right below.
 - `apps/web/__tests__/orders.test.tsx` and `order-timeline.test.tsx`: the expired order's words, « Réservation terminée » (plan.md Decisions, round 3).
+- `apps/web/__tests__/disputes.test.tsx` (09-05): the decided dispute's sentence, « Tout remboursement décidé est dû au lecteur » (plan.md Decisions, round 4).
 - `apps/api/src/payments/provider/normalise.spec.ts` « 600 with an IDOPER »: a duplicate, no longer followed (round 3).
 
 ### Rollback Notes

@@ -55,10 +55,15 @@ describe('render.yaml (story 13-01)', () => {
   const production = services.find((service) => service.name === 'binah-api');
   const preview = services.find((service) => service.name === 'binah-api-preview');
 
-  it('has a production service and a preview, both checked on /v1/health', () => {
-    expect(production).toBeDefined();
-    expect(preview).toBeDefined();
-    for (const service of services) expect(service.block, service.name).toMatch(/^ {4}healthCheckPath: \/v1\/health$/m);
+  // Story 13-05: the preview's check stays shallow so it never wakes its free database.
+  it('has a production service checked with its database and a preview checked without it', () => {
+    expect(production?.block).toMatch(/^ {4}healthCheckPath: \/v1\/health\?deep=1$/m);
+    expect(preview?.block).toMatch(/^ {4}healthCheckPath: \/v1\/health$/m);
+  });
+
+  // Story 13-05: stacks sent to Sentry name the TypeScript lines.
+  it('starts the built API with its source maps read', () => {
+    expect(JSON.parse(read('apps/api/package.json')).scripts['start:prod']).toBe('node --enable-source-maps dist/main.js');
   });
 
   it('migrates production with `prisma migrate deploy` before the deploy, never `migrate dev` or `reset`', () => {

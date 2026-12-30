@@ -357,6 +357,8 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     await settled();
     expect(await prisma.coverCandidate.findUniqueOrThrow({ where: { isbn: slow } })).toMatchObject({ status: 'QUEUED', attempts: 1 });
     expect(source.asked.length).toBe(asked + 2);
+    // What the studio reads right after « Réessayer »: the fetch is on its way.
+    expect((await state(me, slow).expect(200)).body).toEqual({ status: 'PENDING', url: null, previewUrl: null });
 
     // None at the source (a 404, or an image the adapter finds too small): NONE, asked again only after 30 days.
     const none = newIsbn();
@@ -729,6 +731,26 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     expect((await create(copy(failedBook, { useEditionCover: false, photoUploadIds: six })).expect(201)).body.status).toBe('PUBLISHED');
     answer();
     await settled();
+  });
+
+  it('a draft read again once its cover arrived no longer lacks a picture, at the same revision; the box unticked, it still does', async () => {
+    const me = await seller('arrivee');
+    const isbn = newIsbn();
+    sourceHas(isbn);
+    const answer = source.holdNext();
+    await ask(me, isbn).expect(200);
+    const draft = (await http().post('/v1/seller/drafts').set('Cookie', me.cookie).expect(201)).body;
+    const save = (body: object) => http().patch(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).send(body).expect(200);
+    const read = async () => (await http().get(`/v1/seller/drafts/${draft.id}`).set('Cookie', me.cookie).expect(200)).body;
+    const saved = (await save({ revision: draft.revision, book: { isbn } })).body;
+    expect(saved.missing).toContain('PICTURES');
+    answer();
+    await settled();
+    const arrived = await read();
+    expect(arrived.missing).not.toContain('PICTURES');
+    expect(arrived.revision).toBe(saved.revision);
+    await save({ revision: arrived.revision, useEditionCover: false });
+    expect((await read()).missing).toContain('PICTURES');
   });
 
   it('story 15-08 criterion 9: a cover in the catalogue answers at once, nothing queued; REMOVED is NONE, never queued, fetched or promoted, even with an old candidate', async () => {

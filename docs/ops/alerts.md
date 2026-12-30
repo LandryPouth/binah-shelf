@@ -1,0 +1,70 @@
+# Alertes et surveillance
+
+Story 13-05. Ce fichier dit quoi créer chez Sentry et UptimeRobot ; rien n'y est créé tant que le
+propriétaire n'a pas donné son go (ou ne l'a pas fait lui-même). Que faire quand une alerte
+arrive : `docs/ops/runbook.md`.
+
+## Sentry (région UE)
+
+Deux projets : `binah-api` et `binah-web`. Sans DSN, rien n'est envoyé. Les variables sont dans
+`docs/deployment.md`, « Surveillance ». La préview a sa propre clé DSN dans chaque projet, avec une
+limite de débit, pour ne pas vider le quota de la production. Destinataire de chaque règle : le propriétaire, par email.
+
+| Alerte | Projet | Règle | Premiers contrôles |
+|---|---|---|---|
+| Nouvelle erreur en production | `binah-api` et `binah-web` | alerte sur les *issues* : une *issue* nouvelle ou redevenue ouverte, filtre `environment:production` | `runbook.md`, « Nouvelle erreur » |
+| Pic d'erreurs | les deux | alerte sur les métriques : nombre d'erreurs, `environment:production`, plus de 20 en 10 min | `runbook.md`, « Pic d'erreurs » |
+| Tâche planifiée en échec | `binah-api` | alerte sur les *issues* : tag `source:cron`, `environment:production`, à chaque événement (au plus un email par heure) | `runbook.md`, « Tâche planifiée » |
+| Messages WhatsApp en échec | `binah-api` | alerte sur les métriques : erreurs avec `source:notification`, `environment:production`, plus de 5 en 1 h | `runbook.md`, « WhatsApp » |
+
+Les seuils (20 en 10 min, 5 en 1 h) sont un point de départ pour un faible trafic : à revoir après
+le premier mois. L'alerte WhatsApp ne compte que les messages de notification refusés à l'envoi :
+ni les codes de vérification du téléphone, ni les échecs que Meta annonce plus tard par son
+webhook.
+
+## Sauvegardes (story 13-04)
+
+Pas encore en place. La story 13-04 fait ouvrir une *issue* GitHub par tout échec de la sauvegarde
+ou du test de restauration.
+
+| Alerte | Règle | Premiers contrôles |
+|---|---|---|
+| Sauvegarde ou restauration en échec | *issue* GitHub ouverte par le workflow ; le dépôt suivi par email (*Watch* → *Custom* → *Issues*) | `runbook.md`, « Sauvegarde » |
+
+## UptimeRobot
+
+Contact d'alerte : l'email du propriétaire (`uptimerobot getAlertContacts` donne son identifiant).
+Trois moniteurs par environnement :
+
+| Moniteur | Adresse | Type | Intervalle production / préview | Alerte | Premiers contrôles |
+|---|---|---|---|---|---|
+| API et base | `<API>/v1/health?deep=1` | HTTP | 5 min / 15 min | pas de réponse 2xx | `runbook.md`, « API ou base en panne » |
+| Site | `<site>/api/health` | HTTP | 5 min / 15 min | pas de réponse 2xx | `runbook.md`, « Site en panne » |
+| Page d'accueil | `<site>/fr` | mot-clé `Binah Shelf` | 5 min / 15 min | le mot-clé manque | `runbook.md`, « Site en panne » |
+
+Création avec le CLI (`interval` en secondes : `300` en production, `900` en préview ;
+`keyword_type=2` alerte quand le mot-clé est absent) :
+
+```
+uptimerobot newMonitor friendly_name="Binah production - API et base" type=1 url="<API>/v1/health?deep=1" interval=300 alert_contacts="<id>_0_0"
+uptimerobot newMonitor friendly_name="Binah production - Site" type=1 url="<site>/api/health" interval=300 alert_contacts="<id>_0_0"
+uptimerobot newMonitor friendly_name="Binah production - Accueil" type=2 url="<site>/fr" keyword_type=2 keyword_value="Binah Shelf" interval=300 alert_contacts="<id>_0_0"
+```
+
+Les moniteurs de préview peuvent être créés par le run ; ceux de production seulement sur go.
+
+## Ce que voit chaque point de santé
+
+- `<API>/v1/health` : l'API répond. La base n'est pas interrogée.
+- `<API>/v1/health?deep=1` : la base répond aussi, en 1 s au plus, sinon 503.
+- `<site>/api/health` : le site répond. Ni l'API ni la base ne sont interrogées.
+
+Le 503 du contrôle de santé est journalisé mais jamais envoyé à Sentry : c'est UptimeRobot qui
+signale la panne.
+
+Aucun ne dit de version ni la cause d'une panne. Ils ne comptent pas dans les limites de requêtes
+(le site n'en a pas) et une réponse réussie de l'API n'écrit pas de ligne dans ses journaux.
+
+Render interroge `?deep=1` en production et le contrôle simple en préview, pour ne pas réveiller
+la base gratuite. Une base interrogée en continu ne se met pas en veille : à regarder sur la
+facture Neon de production.

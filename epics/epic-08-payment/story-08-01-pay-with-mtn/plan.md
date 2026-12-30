@@ -74,6 +74,7 @@ Taken while fixing review round 3 — Assumption (owner absent):
 Taken while fixing review round 4 — Assumption (owner absent):
 
 - Known limit: a run of the job holds the cron lock until its last status read answers, up to 30 s. A slow read of another order can then delay the last reads before a hold ends, and a payment confirmed in those seconds is read after it: owed back (`REFUND_DUE`), never lost. Not fixed here: a line is in 08-09's spec.
+- 09-05's two texts, merged from `develop`, said any refund « sera traité avec le paiement ». The payment is there now, so they say what is true without a date: « Tout remboursement décidé est dû au lecteur » (both parties) and, on the owner's desk, « Aucun argent ne part d’ici ». 09-05's test follows. 08-07 replaces them with the refund's state.
 
 ## Security Questions (for the STRICT review)
 
