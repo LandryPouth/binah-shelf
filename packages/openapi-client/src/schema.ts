@@ -2416,6 +2416,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminDisputesController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3971,7 +4035,7 @@ export interface components {
         /** @enum {string} */
         DisputeSide: "READER" | "SHOP" | "OWNER" | "SYSTEM";
         /** @enum {string} */
-        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED";
+        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED" | "DECIDED";
         /** @enum {string} */
         DisputeDisagreeReason: "BOOK_AS_DESCRIBED" | "CHECKED_AT_HANDOVER" | "NOT_THIS_SHOP_BOOK" | "OTHER";
         DisputeEntryDto: {
@@ -4016,6 +4080,13 @@ export interface components {
             resolvedAt: string | null;
             /** Format: date-time */
             escalatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The owner’s decision (story 09-05)
+             */
+            decidedAt: string | null;
+            /** @description The owner’s reason, as written (story 09-05) */
+            decisionReason: string | null;
             /**
              * Format: date-time
              * @description From when a party may ask for Binah Shelf’s help
@@ -6199,6 +6270,11 @@ export interface components {
             name: string | null;
             /** @description A shop whose application waits in the guichet's queue: its name opens the detail */
             openable: boolean;
+            /**
+             * Format: uuid
+             * @description An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »
+             */
+            disputeId?: string;
         };
         JournalChangeDto: {
             /** @example status */
@@ -6308,6 +6384,105 @@ export interface components {
         };
         OwnerHandoverDto: {
             /** @example Client sans téléphone, remise vue en boutique */
+            reason: string;
+        };
+        OwnerDisputeLastMessageDto: {
+            side: components["schemas"]["DisputeSide"];
+            kind: components["schemas"]["DisputeEntryKind"];
+            /** @description Its first 140 characters, if it is a text */
+            text: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OwnerDisputeRowDto: {
+            /** Format: uuid */
+            id: string;
+            orderRef: string;
+            storeName: string;
+            reason: components["schemas"]["DisputeReason"];
+            escalatedBy: components["schemas"]["DisputeEscalatedBy"];
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            escalatedAt: string;
+            lastMessage: components["schemas"]["OwnerDisputeLastMessageDto"] | null;
+        };
+        OwnerDisputeListDto: {
+            /** @description Oldest escalation first, at most 200 */
+            items: components["schemas"]["OwnerDisputeRowDto"][];
+            /** @description Every escalated dispute, past the 200 rows */
+            total: number;
+        };
+        OwnerDisputeCountDto: {
+            /** @description Every escalated dispute */
+            total: number;
+        };
+        OwnerOrderStepsDto: {
+            status: components["schemas"]["OrderStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            readyAt: string | null;
+            /** Format: date-time */
+            handedOverAt: string | null;
+            /** @description Confirmed by hand by Binah Shelf (story 09-03) */
+            handedOverByAdmin: boolean;
+        };
+        /** @enum {string} */
+        DisputeDecidedAgainst: "SHOP" | "READER" | "NONE";
+        ReaderHistoryDto: {
+            opened: number;
+            refunded: number;
+            decidedAgainst: number;
+        };
+        ShopHistoryDto: {
+            received: number;
+            refunded: number;
+            decidedAgainst: number;
+        };
+        DisputeHistoryDto: {
+            reader: components["schemas"]["ReaderHistoryDto"];
+            shop: components["schemas"]["ShopHistoryDto"];
+        };
+        OwnerDisputeDto: {
+            /** Format: uuid */
+            id: string;
+            orderRef: string;
+            storeName: string;
+            /** @description Null once the reader’s account is deleted */
+            readerName: string | null;
+            order: components["schemas"]["OwnerOrderStepsDto"];
+            reason: components["schemas"]["DisputeReason"];
+            status: components["schemas"]["DisputeStatus"];
+            itemIds: string[];
+            outcome: components["schemas"]["DisputeOutcome"] | null;
+            refundItemIds: string[];
+            escalatedBy: components["schemas"]["DisputeEscalatedBy"] | null;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            escalatedAt: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionReason: string | null;
+            decidedAgainst: components["schemas"]["DisputeDecidedAgainst"] | null;
+            /** @description Every line of the order, with the listing’s photo and the copy’s photos today */
+            items: components["schemas"]["DisputeItemDto"][];
+            entries: components["schemas"]["DisputeEntryDto"][];
+            history: components["schemas"]["DisputeHistoryDto"];
+        };
+        DecideDisputeDto: {
+            /** @description REFUND_ALL, REFUND_ITEMS (books among the dispute’s) or NO_REFUND */
+            outcome: components["schemas"]["DisputeOutcome"];
+            /** @description REFUND_ITEMS: the books refunded, among the dispute’s; every line of the order is REFUND_ALL. None for NO_REFUND. */
+            itemIds?: string[];
+            /** @description A refund: SHOP or NONE; no refund: READER (« en faveur de la boutique ») or NONE (« sans suite ») */
+            decidedAgainst: components["schemas"]["DisputeDecidedAgainst"];
+            /** @example Les photos montrent des pages manquantes que l’annonce ne disait pas. */
             reason: string;
         };
     };
@@ -15118,6 +15293,183 @@ export interface operations {
                 };
             };
             /** @description ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escalated disputes, oldest escalation first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escalated disputes, counted: the desk's « N litiges à trancher » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeCountDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideDisputeDto"];
+            };
+        };
+        responses: {
+            /** @description DECIDED: the outcome for epic 08, journaled with the reason; both parties told */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 500 characters, an unknown outcome or side; DISPUTE_DECISION_INVALID: a book outside the dispute, a book twice, an outcome and a side that do not go together */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_ALREADY_DECIDED; DISPUTE_NOT_ESCALATED: the parties are still settling it, or settled it; OWN_ORDER: the admin is the buyer or owns the shop */
             409: {
                 headers: {
                     [name: string]: unknown;

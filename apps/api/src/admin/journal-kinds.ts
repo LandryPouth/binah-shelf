@@ -35,6 +35,8 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   DISPUTE_REFUND_AGREED: 'orders',
   DISPUTE_RESOLVED: 'orders',
   DISPUTE_ESCALATED: 'orders',
+  // The owner's decision on an escalated dispute (story 09-05).
+  DISPUTE_DECIDED: 'orders',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

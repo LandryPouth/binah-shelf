@@ -1037,7 +1037,8 @@
     "ideas": "Ideas",
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
     "journal": "Journal",
-    "orders": "Orders"
+    "orders": "Orders",
+    "disputes": "Disputes"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -2313,7 +2314,8 @@
       "today": "Today: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach.",
       "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
-      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers."
+      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
+      "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}."
     },
     "filters": {
       "label": "Filter the desk",
@@ -3042,7 +3044,10 @@
     "DISPUTE_PHOTO_REQUIRED": "Add at least one photo: it helps the shop understand.",
     "DISPUTE_REFUND_INVALID": "Choose the whole order, or books of the dispute.",
     "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
-    "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed."
+    "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed.",
+    "DISPUTE_ALREADY_DECIDED": "This dispute has already been decided.",
+    "DISPUTE_DECISION_INVALID": "This decision does not hold: pick books of the dispute, and an outcome that goes with them.",
+    "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3760,7 +3765,8 @@
       "SECOND_FACTOR_VERIFIED": "Verification code given",
       "SECOND_FACTOR_FAILED": "Wrong verification code",
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
-      "SECOND_FACTOR_RESET": "Second factor reset"
+      "SECOND_FACTOR_RESET": "Second factor reset",
+      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf"
     },
     "actors": {
       "you": "You",
@@ -3777,6 +3783,7 @@
     "byline": "By {actor} · {date}",
     "reason": "Reason: {reason}",
     "openShop": "Open the application of {name}",
+    "openDispute": "Open the dispute of order {ref}",
     "showChanges": "See what changed: {action}",
     "overlay": {
       "title": "What changed",
@@ -4152,8 +4159,12 @@
         "PROPOSED_RESOLVED": "Offers to close: the problem is settled",
         "RESOLVED": "Confirmed: the problem is settled",
         "ESCALATED": "Asked for Binah Shelf's help",
-        "ESCALATED_SYSTEM": "Passed to the Binah Shelf team"
-      }
+        "ESCALATED_SYSTEM": "Passed to the Binah Shelf team",
+        "DECIDED_REFUND_ALL": "Decided: the whole order is refunded",
+        "DECIDED_REFUND_ITEMS": "Decided: refund of {titles}",
+        "DECIDED_NO_REFUND": "Decided: no refund"
+      },
+      "decidedRefundLater": "Any refund will be handled with the payment."
     },
     "status": {
       "OPEN_reader": "{shop} received your report and answers within 48 h.",
@@ -4262,5 +4273,142 @@
       "confirm": "Send",
       "done": "Answer sent."
     }
+  },
+  "adminDisputes": {
+    "eyebrow": "Desk · disputes",
+    "title": "Disputes to decide",
+    "lead": "The disputes the reader and the shop did not settle between them, sent by one of them or by the system. Oldest first.",
+    "more": "{shown} of {total} disputes shown: decide the first ones to see the next.",
+    "empty": {
+      "label": "Disputes",
+      "title": "No dispute to decide",
+      "description": "When a reader and a shop cannot agree, their dispute comes here."
+    },
+    "row": {
+      "open": "Open the dispute of order {ref}",
+      "escalatedBy": {
+        "READER": "Sent by the reader",
+        "SHOP": "Sent by the shop",
+        "SYSTEM": "Sent by the system"
+      },
+      "age": "Opened {day}",
+      "last": {
+        "READER": "The reader",
+        "SHOP": "The shop",
+        "SYSTEM": "System",
+        "OWNER": "Binah Shelf"
+      },
+      "noText": {
+        "OPENED": "reported the problem",
+        "DISAGREE": "disagrees",
+        "REFUND_AGREED": "offers a refund",
+        "PROPOSED_RESOLVED": "offers to close",
+        "RESOLVED": "confirmed",
+        "ESCALATED": "sent it to Binah Shelf",
+        "DECIDED": "decided",
+        "MESSAGE": "wrote"
+      },
+      "action": "Open"
+    },
+    "back": "All disputes",
+    "missing": "This dispute cannot be found.",
+    "detail": {
+      "order": "Order {ref}",
+      "parties": "{reader} · {shop}",
+      "deletedReader": "Deleted account",
+      "steps": {
+        "title": "The order",
+        "createdAt": "Placed",
+        "paidAt": "Paid",
+        "acceptedAt": "Accepted",
+        "readyAt": "Ready",
+        "handedOverAt": "Handed over",
+        "byAdmin": "confirmed by Binah Shelf",
+        "none": "—"
+      },
+      "stillReady": "The order still waits for its handover: you can confirm it from “Orders”.",
+      "openOrder": "Open in Orders",
+      "books": {
+        "title": "Listed, then received",
+        "listing": "Listing photo",
+        "reader": "Reader’s photos",
+        "concerned": "Concerned",
+        "noPhoto": "No photo"
+      },
+      "said": "What each side says",
+      "history": {
+        "title": "Over 12 months",
+        "reader": "The reader",
+        "shop": "The shop",
+        "opened": "{count, plural, =0 {no dispute opened} one {# dispute opened} other {# disputes opened}}",
+        "received": "{count, plural, =0 {no dispute received} one {# dispute received} other {# disputes received}}",
+        "refunded": "{count, plural, =0 {none refunded} one {# refunded} other {# refunded}}",
+        "against": "{count, plural, =0 {none decided against them} one {# decided against them} other {# decided against them}}",
+        "againstShop": "{count, plural, =0 {none decided against it} one {# decided against it} other {# decided against it}}"
+      },
+      "reason": "Reason: {reason}",
+      "decided": {
+        "title": "Decision",
+        "on": "Decided on {day} at {time}",
+        "against": {
+          "SHOP": "In the reader’s favour",
+          "READER": "In the shop’s favour",
+          "NONE": "No further action"
+        }
+      },
+      "notEscalated": "The reader and the shop are still settling this dispute: it is not yet to decide.",
+      "status": {
+        "PENDING_PAYMENT": "Awaiting payment",
+        "PAYMENT_EXPIRED": "Payment expired",
+        "CANCELLED": "Cancelled",
+        "PAID": "Paid",
+        "ACCEPTED": "Accepted",
+        "READY_FOR_HANDOVER": "Ready",
+        "HANDED_OVER": "Handed over"
+      }
+    },
+    "decision": {
+      "title": "Decision",
+      "outcome": "Outcome",
+      "outcomes": {
+        "REFUND_ALL": "Refund the whole order",
+        "REFUND_ITEMS": "Refund these books",
+        "NO_REFUND": "No refund"
+      },
+      "books": "Books refunded",
+      "booksNone": "Tick at least one book.",
+      "side": "In favour of",
+      "sides": {
+        "SHOP": "The reader",
+        "READER": "The shop",
+        "NONE": "No further action"
+      },
+      "sideHelp": "Counted in the losing side’s history; “No further action” counts against no one.",
+      "reason": "Reason",
+      "reasonHint": "{min} to {max} characters. The reader and the shop see it, and the journal keeps it.",
+      "reasonShort": "Write at least {min} characters.",
+      "submit": "Record the decision",
+      "confirm": {
+        "title": "Decide dispute {ref}?",
+        "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
+        "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
+        "cancel": "Go back",
+        "action": "Decide"
+      },
+      "done": "Dispute {ref} decided.",
+      "noMoney": "Any refund will be handled with the payment.",
+      "outcomeNone": "Choose a decision.",
+      "sideNone": "Choose in whose favour."
+    },
+    "errors": {
+      "refused": "Your desk session has expired.",
+      "alreadyDecided": "This dispute has just been decided.",
+      "notEscalated": "This dispute is no longer to decide.",
+      "ownOrder": "You are a party to this order: another admin decides.",
+      "invalid": "This decision does not hold: check the outcome, the books and the reason.",
+      "missing": "This dispute cannot be found.",
+      "failed": "The decision could not be recorded. Try again."
+    },
+    "list": "Disputes to decide"
   }
 }

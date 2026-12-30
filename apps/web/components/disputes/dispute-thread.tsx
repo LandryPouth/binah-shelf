@@ -9,12 +9,19 @@ import { useFormat } from "@/lib/format";
  * « Échanges » of a dispute (story 09-04, boards Litige and Vendeur-commande): every step in order,
  * whoever wrote it (« Vous », the shop, the reader, Binah Shelf, « Compte supprimé »), when, its
  * words and its photos. The thread is the record; talking happens on WhatsApp (story 11-08).
+ * Story 09-05: Binah Shelf's decision, its outcome and its reason as written, then « Le remboursement
+ * éventuel sera traité avec le paiement. » on both parties' pages; the owner's desk shows the same
+ * thread (`side="owner"`: the owner's own steps are « Vous », the reader is « Le lecteur »).
  */
-export function DisputeThread({ dispute, items, side, storeName }: { dispute: DisputeDetail; items: DisputeItem[]; side: DisputeSide; storeName: string }) {
+type ThreadDispute = Pick<DisputeDetail, "entries" | "outcome" | "reason" | "status" | "decisionReason">;
+
+export function DisputeThread({ dispute, items, side, storeName }: { dispute: ThreadDispute; items: DisputeItem[]; side: DisputeSide | "owner"; storeName: string }) {
   const t = useTranslations("disputes.thread");
   const tDisputes = useTranslations("disputes");
   const format = useFormat();
   const titleOf = (id: string) => items.find((item) => item.id === id)?.title ?? "";
+  const decidedLabel = (outcome: ThreadDispute["outcome"], titles: string) =>
+    outcome === "REFUND_ALL" ? t("kinds.DECIDED_REFUND_ALL") : outcome === "REFUND_ITEMS" ? t("kinds.DECIDED_REFUND_ITEMS", { titles }) : t("kinds.DECIDED_NO_REFUND");
   return (
     <ol aria-label={t("title")} className="mt-2">
       {dispute.entries.map((entry) => {
@@ -39,6 +46,8 @@ export function DisputeThread({ dispute, items, side, storeName }: { dispute: Di
                     ? dispute.outcome === "REFUND_ALL"
                       ? t("kinds.REFUND_ALL")
                       : t("kinds.REFUND_ITEMS", { titles: entry.itemIds.map(titleOf).filter(Boolean).join(", ") })
+                    : entry.kind === "DECIDED"
+                      ? decidedLabel(dispute.outcome, entry.itemIds.map(titleOf).filter(Boolean).join(", "))
                     : entry.kind === "ESCALATED" && entry.side === "SYSTEM"
                       ? t("kinds.ESCALATED_SYSTEM")
                       : entry.kind === "OPENED"
@@ -48,6 +57,7 @@ export function DisputeThread({ dispute, items, side, storeName }: { dispute: Di
                           : t(`kinds.${entry.kind}`)}
               </p>
               {entry.text ? <p className="mt-1 text-[14.5px] whitespace-pre-line text-ink-2">{entry.text}</p> : null}
+              {entry.kind === "DECIDED" && dispute.decisionReason ? <p className="mt-1 text-[14.5px] whitespace-pre-line text-ink-2">{dispute.decisionReason}</p> : null}
               {entry.photos.length > 0 ? (
                 <ul aria-label={t("photos")} className="mt-2.5 flex flex-wrap gap-2">
                   {entry.photos.map((url, index) => (
@@ -68,6 +78,7 @@ export function DisputeThread({ dispute, items, side, storeName }: { dispute: Di
       {side === "reader" && dispute.status === "RESOLVED" && dispute.outcome !== "NO_REFUND" ? (
         <li className="border-t border-line py-4 text-[14px] text-ink-2">{t("refundLater")}</li>
       ) : null}
+      {side !== "owner" && dispute.status === "DECIDED" ? <li className="border-t border-line py-4 text-[14px] text-ink-2">{t("decidedRefundLater")}</li> : null}
     </ol>
   );
 }

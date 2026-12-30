@@ -72,7 +72,7 @@ describe('the production start-up check (story 13-01)', () => {
       expect(problems, first).toEqual(others.map((name) => `${name} is missing (set together with ${first}, or none of them)`));
       expect(productionProblems({ ...productionExample(), ...Object.fromEntries(group.map((name) => [name, 'set'])) }), first).toEqual([]);
     }
-    expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(9);
+    expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(10);
   });
 
   it('checks nothing conditional in development and tests', () => {

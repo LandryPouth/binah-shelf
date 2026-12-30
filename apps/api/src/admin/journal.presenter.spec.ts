@@ -40,4 +40,18 @@ describe('journal presenter (story 10-02)', () => {
     expect(shown.changes.map((change) => change.field)).toEqual(['status', 'handedOverAt']);
     expect(presentLine({ ...line, after: { status: 'HANDED_OVER' } }, names).subject.name).toBeNull();
   });
+  it('a dispute line names its dispute, so the guichet opens it even once decided (review 09-05 round 2)', () => {
+    const names = { viewerId: 'v', systemId: 's', accounts: new Map(), shops: new Map() };
+    const disputeId = '0b6a8f8e-5d2c-4d6e-9b1a-2f3c4d5e6f70';
+    const line = {
+      id: 'l', actorId: 'a', action: 'DISPUTE_DECIDED', subjectType: 'Order', subjectId: 'o', reason: 'Les photos montrent les pages.', createdAt: new Date('2026-12-18T09:00:00Z'),
+      before: { disputeId, status: 'ESCALATED', outcome: null },
+      after: { disputeId, status: 'DECIDED', outcome: 'NO_REFUND', orderRef: 'BNH-1812-0001' },
+    };
+    expect(presentLine(line, names).subject).toEqual({ type: 'order', id: 'o', name: 'BNH-1812-0001', openable: false, disputeId });
+    // 09-04's lines hold it in `after` only; a value that is not an id is never linked.
+    expect(presentLine({ ...line, action: 'DISPUTE_ESCALATED', before: null, after: { disputeId, escalatedBy: 'SYSTEM' } }, names).subject.disputeId).toBe(disputeId);
+    expect(presentLine({ ...line, before: null, after: { disputeId: 'x/../y' } }, names).subject).not.toHaveProperty('disputeId');
+    expect(presentLine({ ...line, action: 'ORDER_HANDED_OVER', before: null, after: { status: 'HANDED_OVER' } }, names).subject).not.toHaveProperty('disputeId');
+  });
 });
