@@ -35,6 +35,7 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 ## Edge Cases
 
 - Existing development accounts (no acceptance): they get the acceptance step; the seed accepts the current version for its accounts.
+- Backups are kept 30 days (story 13-04, `docs/ops/backups.md`): the privacy page says erased data stays in them, encrypted, up to 30 days, and that erasures are redone after a restore.
 - A user deleting their account: acceptance dates go with the account (anonymised).
 - Admin accounts accept like everyone.
 
