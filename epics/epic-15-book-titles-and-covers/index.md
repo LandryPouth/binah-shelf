@@ -19,7 +19,7 @@
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
   - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
   - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
-- Appetite: 10 stories, about two weeks and a half (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12).
+- Appetite: 12 stories (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12, 15-11 on 30/12 and its follow-up 15-12).
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -95,6 +95,11 @@
    - « quand un user commence à rentrer un isbn, on peut comparer à la bd et commencer à faire une proposition de 3 max au fur à mesure qu'il tape […] tout ça part de la bd et des données déjà existantes, rien d'inventé ».
    - Decision (owner 14/12, on the proposal): the shop's own books first; nothing when the prefix is too vague (more than 50 matches); « Vouliez-vous dire… » for an ISBN one typo away; catalogue only, never `IsbnFacts`. The camera scan is a separate story, 15-10.
 
+14. **30/12/2026 — one book, one result (15-11, 15-12):**
+   - Searching « deep work » shows two results with one title and one author; the owner wants one, with its three copies, the languages available, and a choice of language on the page.
+   - Printings (`Book` rows) are grouped, never merged: « no merge of two `Book` rows on a title » still holds, and an author is always compared too.
+   - Assumption (owner absent): split in two. 15-11 groups the same title and author; 15-12 groups titles that change with the language and covers the other surfaces.
+
 ## Backbone
 
 ```text
@@ -104,9 +109,10 @@ s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, t
 s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN: s1's cover, s5's Open Library reader, s6's studio)
 s7 ──► s8            (s8 fetches covers in the background and copies them at s7's publish)
 s7 ──► s9 ──► s10    (s9 suggests catalogue ISBNs while typing; s10 scans the barcode; s9 may run beside s8)
-s5 … s10 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all)
+s3 + s5 ──► s11 ──► s12   (s11 groups the printings of one work; s12 adds the links s3 and s5 wrote)
+s5 … s12 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all; its pairs then group by s12's rule)
 
-Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s12, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -141,6 +147,15 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, then s4 last of
   - From 4 digits, up to 3 catalogue editions whose ISBN starts with them, the shop's own first; nothing when too vague; « Vouliez-vous dire… » one typo away. Catalogue only.
 - **s10 — Scan the barcode** · `QUICK` (added by the owner, 14/12)
   - The phone's camera reads the EAN-13 through `BarcodeDetector`; elsewhere, typing as before.
+- **s11 — One book, one result** · `STRICT` (added by the owner, 30/12)
+  - `Book.workId`, kept by the database: the printings with the same title and author are one work. Stock summaries per work, with one row per language.
+  - One result in search and live search, with its languages; the page shows every copy with its language and a choice; old addresses answer, one canonical per interface language.
+  - A seller's copy joins a printing of its own language.
+- **s12 — One book under two titles, everywhere** · `STRICT` · to plan after s11
+  - Criterion 7 of the owner's card: « Une vie de boy » / « Houseboy » is one result under the title of the page's language, when the link is sure. The rule is decided in s11's `plan.md`, « What makes a link sure »: an open source, or two different shops; removed by « Retirer ce titre ».
+  - `binah_work_key`'s groups are joined through those links in the same triggers; `workId` keeps its meaning.
+  - The other surfaces: home, idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language), sitemap (canonical addresses only).
+  - The language written on the cart, the shelf and the order's lines (a new column in the order's snapshot). The cover follows the language of the title shown.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
@@ -153,6 +168,7 @@ Migrations, all additive:
 - s6 adds `ListingDraft`;
 - s7 adds `BookEdition.factsSource`/`factsSourceId`, `IsbnFacts` and `IsbnFactsReport`;
 - s8 adds `CoverCandidate`;
+- s11 adds `Book.workKey`, `workId`, `workRayon`, `WorkStockSummary`, `WorkOfferSummary` and their triggers;
 - s4 adds none.
 
 Shared files:
@@ -166,7 +182,7 @@ Shared files:
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD` (s8 included). Only s7 is `STRICT` (a server-held lock on shared facts, an admin write route, a report route). The others are not:
+- Default execution mode: `STANDARD` (s8 included). Only s7 (a server-held lock on shared facts, an admin write route, a report route), s11 and s12 (triggers on `Book` and the summaries behind every search) are `STRICT`. The others are not:
   - no money, no access rule beyond the existing admin role, and no personal data;
   - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
   - s6's draft routes are checked for ownership like today's copy routes.

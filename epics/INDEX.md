@@ -166,6 +166,7 @@ the proof-derived state comes from `ai-flow status`.
 - 15-08 · Les couvertures en arrière-plan, gardées à la publication · planned
 - 15-09 · L'ISBN se complète en tapant · planned
 - 15-10 · Scanner le code-barres · planned
+- 15-11 · Un livre, un seul résultat · planned
 
 ### Epic 16 — Une app qui paraît rapide et jamais vide (`epics/epic-16-feels-fast-and-full/`)
 
