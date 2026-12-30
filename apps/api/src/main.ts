@@ -4,7 +4,7 @@ import './common/config/startup-check.js';
 import './instrument.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { configureApp, frontendOrigins } from './app.setup.js';
+import { configureApp } from './app.setup.js';
 import { AppLogger } from './common/logging/app-logger.js';
 
 async function bootstrap() {
@@ -13,11 +13,6 @@ async function bootstrap() {
     await NestFactory.create(AppModule, { bufferLogs: true }),
   );
   app.useLogger(new AppLogger());
-  app.enableCors({
-    origin: frontendOrigins(),
-    credentials: true,
-    exposedHeaders: ['x-request-id'],
-  });
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 8000);
 }

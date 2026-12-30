@@ -9,6 +9,7 @@
     "lint": "oxlint --type-aware fixtures tests",
     "test": "vitest run",
     "test:e2e": "tsx fixtures/prepare-e2e-db.ts && playwright test",
+    "test:e2e:csp": "tsx fixtures/prepare-e2e-db.ts && E2E_WEB=production playwright test",
     "test:e2e:headed": "tsx fixtures/prepare-e2e-db.ts && playwright test --headed"
   },
   "dependencies": {

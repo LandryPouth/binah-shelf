@@ -38,9 +38,10 @@ export function messagePattern(locale: Locale, key: string): RegExp {
 
 /**
  * Journey 1's path, also the start of journey 2: search the book, add Page 237's copy, open the
- * cart, check out with pickup. Returns the order's reference (`BNH-DDMM-NNNN`).
+ * cart, check out with pickup. Returns the order's reference (`BNH-DDMM-NNNN`). `onPage` looks at
+ * each page on the way, once it is there and before the reader acts on it.
  */
-export async function placePickupOrder(page: Page, locale: Locale): Promise<string> {
+export async function placePickupOrder(page: Page, locale: Locale, onPage: (page: Page) => Promise<void> = async () => {}): Promise<string> {
   const m = (key: string, values?: Record<string, string>) => message(locale, key, values);
 
   // A cart holds one shop's books and the reader's cart lives on the server: start from an empty one,
@@ -51,6 +52,7 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
   await page.goto(`/${locale}/search?q=${encodeURIComponent(BOOK.title)}`);
   await page.getByRole("link", { name: new RegExp(BOOK.title) }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/books/${BOOK.slug}`));
+  await onPage(page);
 
   await page.getByRole("button", { name: new RegExp(`^${escape(m("cart.add"))}`) }).first().click();
   await expect(page.getByText(m("cart.added"))).toBeVisible();
@@ -73,10 +75,12 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
     await page.waitForURL(onCart);
   }
   await expect(page.getByText(BOOK.title).first()).toBeVisible();
+  await onPage(page);
   // « Passer la commande » in the summary; the phone's bottom bar says « Commander ».
   const order = new RegExp(`^(${escape(m("cart.order"))}|${escape(m("cart.barOrder"))})$`);
   await page.getByRole("link", { name: order }).or(page.getByRole("button", { name: order })).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/checkout`));
+  await onPage(page);
 
   const pickup = m("checkout.modes.CUSTOMER_PICKUP");
   if (isPhone(page)) {
@@ -95,6 +99,7 @@ export async function placePickupOrder(page: Page, locale: Locale): Promise<stri
   await expect(page).toHaveURL(new RegExp(`/${locale}/orders/BNH-\\d{4}-\\d{4}`));
   const ref = /BNH-\d{4}-\d{4}/.exec(page.url())?.[0];
   if (!ref) throw new Error("e2e: référence de commande absente de l’URL");
+  await onPage(page);
   return ref;
 }
 

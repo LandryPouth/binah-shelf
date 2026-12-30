@@ -115,6 +115,8 @@ describe('order tracking (story 09-02): the timeline and the WhatsApp step messa
       () => rows(orderId),
       (found) => found.length === count && found.every((row) => row.status !== 'QUEUED' && row.status !== 'SENDING'),
     );
+  /** The messages about this order only: a send is never awaited by the API, so another order's may still arrive. */
+  const sentAbout = (ref: string) => sender.sent.filter((message) => message.params.includes(ref));
   const states = (timeline: { steps: Array<{ key: string; state: string; at: string | null }> }) => timeline.steps.map((step) => [step.key, step.state, step.at !== null]);
 
   it('an accepted then ready order: both pages read « Payée · Acceptée · Prête » with their moments, « Remise » upcoming', async () => {
@@ -130,6 +132,8 @@ describe('order tracking (story 09-02): the timeline and the WhatsApp step messa
     ]);
     await accept(owner.cookie, order.ref);
     await markReady(owner.cookie, order.ref);
+    // Both sends over before the next test: the API never awaits them.
+    expect((await settled(order.id, 2)).map((row) => row.status)).toEqual(['SENT', 'SENT']);
 
     const expected = [
       ['PAID', 'done', true],
@@ -171,14 +175,14 @@ describe('order tracking (story 09-02): the timeline and the WhatsApp step messa
     ]);
 
     const link = expect.stringMatching(new RegExp(`/en/orders/${order.ref}$`));
-    expect(sender.sent).toEqual([
+    expect(sentAbout(order.ref)).toEqual([
       { phone: '+237677220902', template: 'order_accepted', language: 'en', params: ['Page 237', order.ref, link] },
       { phone: '+237677220902', template: 'order_ready', language: 'en', params: ['Page 237', order.ref, 'ready for pickup', link] },
       { phone: '+237677220902', template: 'order_handed_over', language: 'en', params: ['Page 237', order.ref, link] },
     ]);
     // Never the code, in any parameter (the ref's own digits and the link's are not it).
     const own = new RegExp(`(^|[^0-9])${code}([^0-9]|$)`);
-    for (const message of sender.sent) for (const param of message.params) expect(param.replace(order.ref, '')).not.toMatch(own);
+    for (const message of sentAbout(order.ref)) for (const param of message.params) expect(param.replace(order.ref, '')).not.toMatch(own);
   });
 
   it('a delivery order is « prête à être livrée » in French', async () => {
@@ -190,7 +194,7 @@ describe('order tracking (story 09-02): the timeline and the WhatsApp step messa
     await accept(owner.cookie, order.ref);
     await markReady(owner.cookie, order.ref);
     await settled(order.id, 2);
-    expect(sender.sent.find((message) => message.template === 'order_ready')).toMatchObject({ language: 'fr', params: ['Page 237', order.ref, 'prête à être livrée', expect.stringMatching(new RegExp(`/fr/orders/${order.ref}$`))] });
+    expect(sentAbout(order.ref).find((message) => message.template === 'order_ready')).toMatchObject({ language: 'fr', params: ['Page 237', order.ref, 'prête à être livrée', expect.stringMatching(new RegExp(`/fr/orders/${order.ref}$`))] });
   });
 
   it('tracking off: the step still moves, its row is SKIPPED with KIND_OFF and nothing is sent', async () => {
@@ -203,7 +207,7 @@ describe('order tracking (story 09-02): the timeline and the WhatsApp step messa
       ['ORDER_ACCEPTED', 'SKIPPED', 'KIND_OFF'],
       ['ORDER_READY', 'SKIPPED', 'KIND_OFF'],
     ]);
-    expect(sender.sent).toEqual([]);
+    expect(sentAbout(order.ref)).toEqual([]);
     expect((await readerOrder(reader.cookie, order.ref)).body.status).toBe('READY_FOR_HANDOVER');
   });
 
