@@ -148,14 +148,19 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     type(dialog, "699 00 00 00");
     expect(box()).not.toBeChecked();
     expect(box()).toHaveAccessibleName(/6\s99\s00\s00\s00\.$/);
+    // Never cut across two lines, where it is misread.
+    expect(dialog.getByText(/^J’ai lu/).textContent).toContain("+237\u00a06\u00a099\u00a000\u00a000\u00a000.");
   });
 
-  it("« Payer » without the box: what is missing is said beside it, and it leads to the box, as « Aller » on the keyboard does", async () => {
+  it("« Payer » without the box says what is missing under it and leads there, as « Aller » on the keyboard does", async () => {
     const dialog = await openSheet();
     const box = dialog.getByRole("checkbox");
-    const missing = dialog.getByRole("button", { name: "Cochez la case pour payer avec Orange Money." });
+    // Nothing is said before it is tried.
+    expect(dialog.queryByRole("alert")).toBeNull();
     expect(payButton(dialog)).toBeDisabled();
-    fireEvent.click(missing);
+    // A disabled button takes no pointer event: the tap lands on what holds it.
+    fireEvent.click(payButton(dialog).parentElement!);
+    expect(dialog.getByRole("alert")).toHaveTextContent("Cochez la case pour payer avec Orange Money.");
     expect(box).toHaveFocus();
     const field = dialog.getByLabelText("Numéro qui paie");
     field.focus();
@@ -163,7 +168,7 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     expect(box).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(box);
-    expect(dialog.queryByRole("button", { name: /Cochez la case/ })).toBeNull();
+    expect(dialog.queryByRole("alert")).toBeNull();
   });
 
   it("an unknown number asks to choose the operator: nothing follows it", async () => {
@@ -195,7 +200,8 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     if (locale === "fr") return;
     expect(text(sheet)).not.toMatch(/votre|paiement|téléphone/i);
     expect(dialog.getByRole("checkbox")).toHaveAccessibleName(/^I have read and accept: I dial the code within 3 minutes on the phone of \+237\s6\s90\s00\s00\s00\.$/);
-    expect(dialog.getByRole("button", { name: "Tick the box to pay with Orange Money." })).toBeInTheDocument();
+    fireEvent.click(payButton(dialog).parentElement!);
+    expect(dialog.getByRole("alert")).toHaveTextContent("Tick the box to pay with Orange Money.");
     expect(dialog.getByText("The operator follows the number.")).toBeInTheDocument();
   });
 

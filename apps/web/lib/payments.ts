@@ -1,5 +1,5 @@
 import type { ApiClient, Payment } from "@binah/openapi-client";
-import { normalizeCameroonPhone } from "@binah/shared";
+import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { routes } from "./navigation";
 import { fetchWithSession } from "./session-client";
 
@@ -17,6 +17,9 @@ export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3
  * and kept with it, so it never holds the code to dial nor its time. The browser reads them itself.
  */
 export const withoutCode = (payment: Payment): Payment => (payment.dial ? { ...payment, dial: { ...payment.dial, code: null, secondsLeft: null } } : payment);
+
+/** A paying number as the screens write it, never cut across two lines: a half number is misread. */
+export const unbroken = (msisdn: string) => formatCameroonPhone(`+237${msisdn}`).replaceAll(" ", "\u00a0");
 
 /** `/orders/BNH-…/pay`: the payment under way. */
 export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;

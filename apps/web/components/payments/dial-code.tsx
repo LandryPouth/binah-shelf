@@ -1,7 +1,6 @@
 "use client";
 
 import type { Order, Payment } from "@binah/openapi-client";
-import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { cn } from "@binah/ui/lib/utils";
@@ -11,6 +10,7 @@ import { toast } from "sonner";
 import { CheckAgain, Clock, Steps, type StepState, textClass, titleClass } from "@/components/payments/payment-parts";
 import { useFormat } from "@/lib/format";
 import { doualaTime } from "@/lib/orders";
+import { unbroken } from "@/lib/payments";
 
 /** The `tel:` link of a code the API checked (digits, `*`, `#`): `#` would read as a fragment. */
 const dialHref = (code: string) => `tel:${code.replaceAll("#", "%23")}`;
@@ -47,7 +47,7 @@ export function DialScreen({ order, payment, readAt, onRead }: { order: Pick<Ord
   const left = useSecondsUntil(given === null ? null : (readAt as number) + given * 1000);
   // `READING`: a code is open and not read yet. Never « we are asking » for a code that is there.
   const step = !dial ? "ASKING" : dial.step !== "OPEN" ? dial.step : given === null ? "READING" : left === 0 ? "OVER" : "OPEN";
-  const number = formatCameroonPhone(`+237${payment.msisdn}`);
+  const number = unbroken(payment.msisdn);
   const amount = format.price(payment.amountXaf);
   const time = doualaTime(order.holdExpiresAt, format.locale);
 

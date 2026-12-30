@@ -15,9 +15,11 @@ import { TextField } from "@/components/auth/fields";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
-import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder } from "@/lib/payments";
+import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder, unbroken } from "@/lib/payments";
 
 type Operator = Payment["operator"];
+
+const now = () => Date.now();
 
 /**
  * « Payer 14 000 F » on an order awaiting payment (story 08-01): opens « Payer avec » (board
@@ -42,6 +44,8 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
   // The radio's choice, read only while the number says no operator.
   const [chosen, setChosen] = useState<Operator>(payment?.operator ?? "MTN");
   const [consent, setConsent] = useState(false);
+  // « Payer » was tried without the box.
+  const [missed, setMissed] = useState(false);
   const [problem, setProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const msisdn = payingNumber(number);
@@ -57,8 +61,11 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
       </Button>
     );
 
-  // The box, scrolled into view and ready for the keyboard: « Payer » waits for it.
-  const toConsent = () => document.getElementById(`${id}-consent`)?.focus();
+  // What is missing is said under the box, scrolled into view and ready for the keyboard.
+  const toConsent = () => {
+    setMissed(true);
+    document.getElementById(`${id}-consent`)?.focus();
+  };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -66,10 +73,10 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
     setProblem(!msisdn);
     if (!msisdn) return;
     setBusy(true);
-    let askedAt = Date.now();
+    let askedAt = now();
     const answer = await trackLoading(payOrder(order.ref, { operator: selected, msisdn, ...(selected === "ORANGE" ? { consent } : {}) }));
     const lost = !answer.ok && answer.error === "failed";
-    if (lost) askedAt = Date.now();
+    if (lost) askedAt = now();
     const asked = answer.ok ? answer.payment : lost ? await trackLoading(paymentAfterLostAnswer(order.ref, payment !== null)) : null;
     if (asked) {
       if (!onAsked) return router.push(paymentHref(order.ref));
@@ -104,13 +111,8 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
         description={t("withText")}
         closeLabel={t("close")}
         footer={
-          <div className="grid w-full gap-2">
-            {/* A disabled « Payer » says nothing: what is missing stands beside it, and leads there. */}
-            {unaccepted ? (
-              <Button type="button" variant="link" className="h-auto justify-self-center py-1 text-center text-[13.5px] whitespace-normal" onClick={toConsent}>
-                {tOrders("refused.PAYMENT_CONSENT_REQUIRED")}
-              </Button>
-            ) : null}
+          // A disabled « Payer » takes no pointer event: the tap lands here, and says why it is disabled.
+          <div role="presentation" className="w-full" onClick={unaccepted ? toConsent : undefined}>
             <Button type="submit" form={`${id}-form`} variant="default" className="h-12.5 w-full" disabled={busy || unaccepted}>
               {pay}
             </Button>
@@ -185,8 +187,13 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
               <p className="text-[14px] text-ink-2">{t("orangeNotice")}</p>
               <Label htmlFor={`${id}-consent`} className="mt-3 flex cursor-pointer items-start gap-3 py-2 font-normal">
                 <Checkbox id={`${id}-consent`} checked={consent} onCheckedChange={(checked) => setConsent(checked === true)} className="mt-0.5 size-5" />
-                <span className="text-[14px] leading-[1.45] text-ink">{msisdn ? t("consentNumber", { number: formatCameroonPhone(`+237${msisdn}`) }) : t("consent")}</span>
+                <span className="text-[14px] leading-[1.45] text-ink">{msisdn ? t("consentNumber", { number: unbroken(msisdn) }) : t("consent")}</span>
               </Label>
+              {missed && !consent ? (
+                <p role="alert" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })} className="mt-1 text-[13px] text-destructive">
+                  {tOrders("refused.PAYMENT_CONSENT_REQUIRED")}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </form>
