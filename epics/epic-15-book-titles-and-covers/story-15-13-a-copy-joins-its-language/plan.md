@@ -1,0 +1,99 @@
+# Plan — Story 15-13
+
+## Implementation Context
+
+- Execution mode: **`STRICT`**: which book a seller's copy is, and which printing is deleted. No migration, no money. TDD for the table, the language correction, the deletion and the crossings.
+- Starts from `develop` once 15-11 is merged. One reviewer a round, two passes in a row to close.
+
+## Decisions
+
+- **P1-2, looking the book up.** `workKey` when it is not null (indexed, 15-11), else `searchTitle` and `searchAuthor` equal, as today. The key alone would make a new book for every seller of a « Collectif » title.
+- **P1-3, the language of a copy.** It moves; nobody else's copy changes. Refused: changing the shared printing (it relabels other shops' copies), and keeping the 409 (the seller has no way out).
+- **P2-1, the emptied printing.** Kept while its work lives elsewhere. Refused: « kept whenever a sibling exists » (the review's wording): two emptied printings would each keep the other for ever.
+- The ISBN rule is checked first, as today: `byIsbn` still compares the exact title and author, so « Newport, Cal » with the ISBN of « Cal Newport » is 409 `ISBN_OTHER_BOOK`, « C'est ce livre » fixes it.
+- The choice of language is computed by the web from the offers' `language` (15-11): no new field.
+- `replace`, not `push`: each choice would else add a step before leaving the page.
+
+### Assumptions (owner absent)
+
+- Assumption (owner absent): a seller may correct their copy's language even when other shops sell the book; only their copy moves.
+- Assumption (owner absent): with an ISBN Binah knows, the ISBN's language wins; a wrong sheet goes through « Signaler une erreur », as in 15-07.
+- Assumption (owner absent): the choice of language is in the address, not kept in the browser.
+
+## Targets
+
+### API
+
+- `catalog/book-resolution.ts`:
+  - `workOf` becomes `printingOf(tx, book, leaving?)`. `lockWorks` (15-11) is already held, so what it reads cannot change under it. Read every candidate (`id`, `language`, in `createdAt`, `id` order), then choose in TypeScript, in this order:
+    1. an edit whose own printing is a candidate, and whose typed language is absent or equal: that one;
+    2. a language typed and a candidate has it: the oldest;
+    3. an edit, a language typed, the own printing is a candidate, made by a shop (no edition with `proposedByStoreId` null) and holds no other copy: that one (`setOwnWork` changes its language);
+    4. a language typed and a candidate has none: the oldest such (`fillBlanks` writes it);
+    5. no language typed: the only candidate, else the oldest with no language;
+    6. else a new one.
+    The one chosen is locked `FOR UPDATE`, as today.
+  - `bySuggestion`: unchanged also means the same language, when both are known.
+  - `setOwnWork`: no rule changes; its 409 on the language is now reached only through an ISBN. Say so in its comment.
+  - `removeIfOrphan`: the edition as today; then, under `lockWorks`, the shop-made printings of the work with no copy go only when no printing of the work has a copy or is the catalogue's. The caller passes the work's lock: `remove` and the edit already hold it.
+  - The file's header comment (rule 3) says the table.
+- `catalog/isbn-facts/isbn-facts.service.ts`, `correct`: the twin only when `"language" IS NULL`, or the corrected language is null, or both are equal.
+- No change in `listings/`, except comments. No DTO change; `generate:api` must give no diff.
+
+### Web
+
+- `lib/books.ts`: `offersIn(book, language, marked)`, pure: the offers kept, shops, lowest, highest. Used by the header, the list and the phone's bar. JSON-LD keeps every offer and gains `inLanguage`.
+- `app/[locale]/(reader)/books/[slug]/language-choice.tsx` (new, localised `Link`, `replace`, `scroll={false}`), `page.tsx`.
+- `lib/search.ts`: `bookHref(slug, language?)`; the results list passes the filter's language when there is one (the live search has no filter: unchanged).
+- Messages fr/en, `lib/client-messages.ts` if a client segment needs them. `BOOK_SHARED`'s sentence stays true: no change.
+
+## Tests that will move, and why
+
+| Test | Today | Becomes | Why |
+|---|---|---|---|
+| `my-books.e2e-spec.ts` « an edit fills blanks only, and never another shop's copy (404) » | `language: 'en'` on a catalogue book in `fr`: 409, nothing written | 200: the copy is on a new English printing; the catalogue's stays `fr`, `rayon: null`. The 409 is kept in a new case with the ISBN, and one with a set rayon | P1-3 |
+| `my-books.e2e-spec.ts` « a work the copy holds alone takes the language and rayon typed; a shared one says so (review P2-3) » | second half: `fr` on a shared `en` book is 409 | 200: the copy moves, the other shop's copy and the book stay `en`. First half **unchanged** | P1-3 |
+| `seller-listings.e2e-spec.ts` « fills blanks only: a shared work keeps its language, gains a genre it had not » | a second shop typing `en` joins the `fr` book | split: same language, blanks filled (every assertion kept); `en`, a new printing, the French one untouched | the table |
+| `isbn-facts.e2e-spec.ts` « review P3: a correction to another work's title and author is 409 » | 409, the twin in the fixture's language | the correction sends the twin's language; same assertions. New case: another language, 200 | the twin rule |
+| `my-books.e2e-spec.ts`, deletions (« editing the author… », « deleting a draft… ») | the emptied book goes | **unchanged**: one printing only | |
+| `isbn-facts.e2e-spec.ts` « keeps the source's language » | | **unchanged** | the ISBN wins |
+
+No assertion is loosened: each 409 removed is replaced by what must now be true for the copy, for the other shop's copy and for the book left.
+
+## Test Plan
+
+- `seller-listings.e2e-spec.ts`: each line of the table, « Collectif », « Newport, Cal », two shops at once.
+- `my-books.e2e-spec.ts`: criteria 3, 4, 5, 6.
+- `isbn-facts.e2e-spec.ts`: criterion 7. `works.e2e-spec.ts`: the crossing rounds with language corrections.
+- Web Vitest: `offersIn`, the choice, `?language=`, the filtered result's address.
+
+```bash
+binah-heavy pnpm --filter @binah/api exec vitest run --config ./vitest.config.e2e.ts test/my-books.e2e-spec.ts
+pnpm --filter @binah/web exec vitest run __tests__/book-page.test.tsx
+heavy pnpm run typecheck
+binah-heavy ai-flow verify --story    # once, at the end
+```
+
+## Acceptance Traceability
+
+| # | Criterion | Proof (to write) |
+|---|---|---|
+| 1 | « Collectif » | `apps/api/test/seller-listings.e2e-spec.ts` |
+| 2 | the table, « Newport, Cal » | `apps/api/test/seller-listings.e2e-spec.ts` |
+| 3 | the language corrected | `apps/api/test/my-books.e2e-spec.ts` |
+| 4 | the emptied printing | `apps/api/test/my-books.e2e-spec.ts` |
+| 5 | an edit stays | `apps/api/test/my-books.e2e-spec.ts` |
+| 6 | writes that cross | `apps/api/test/works.e2e-spec.ts` |
+| 7 | « Fiche à corriger » | `apps/api/test/isbn-facts.e2e-spec.ts` |
+| 8 | the choice on the page | `apps/web/__tests__/book-page.test.tsx`, `apps/web/__tests__/search-listings.test.tsx` |
+| 9 | browser check | `tasks.md`, `## Result` |
+
+## Situations for the review
+
+1. A seller corrects the language of a copy several shops share: only theirs moves, and their photos, price, stock, cart lines and shelves follow the copy.
+2. Every way a printing can be left empty (edit, deletion), and who still points to it: a request, a view, an other title.
+3. A language typed with an ISBN: known here, known by the source, unknown, removed from the form.
+4. A draft opened for a request, published in the other language (15-11, criterion 12).
+5. A copy held in a checkout.
+
+## Review findings
