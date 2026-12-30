@@ -45,6 +45,8 @@ export const AUDIT_KINDS = {
   PAYMENT_SUCCEEDED: "payments",
   PAYMENT_FAILED: "payments",
   PAYMENT_UNMATCHED: "payments",
+  // A reader who confirmed a request identical to an earlier one (story 08-11).
+  PAYMENT_DUPLICATE_CONFIRMED: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

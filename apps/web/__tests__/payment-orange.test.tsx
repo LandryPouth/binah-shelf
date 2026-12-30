@@ -33,7 +33,7 @@ const order = {
 } as unknown as Order;
 type Dial = NonNullable<Payment["dial"]>;
 const dial = (step: Dial["step"], secondsLeft = 180): Dial => (step === "OPEN" ? { step, code: CODE, secondsLeft } : { step, code: null, secondsLeft: null });
-const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "ORANGE", msisdn: "690000000", amountXaf: 14_000, orderEnded: false, dial: dial("OPEN"), ...over });
+const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "ORANGE", msisdn: "690000000", amountXaf: 14_000, orderEnded: false, dial: dial("OPEN"), duplicate: null, ...over });
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

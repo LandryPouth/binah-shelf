@@ -90,7 +90,7 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const sent = vi.spyOn(provider, 'collect');
 
     const asked = await pay(order.cookie, order.ref, '+237 6 71 73 14 30').expect(202);
-    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 14_000, orderEnded: false, dial: null });
+    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 14_000, orderEnded: false, dial: null, duplicate: null });
     const [accepted] = await operations(order.id);
     expect(accepted).toMatchObject({ kind: 'COLLECT', state: 'ACCEPTED', idoper: expect.any(String), raw: { kind: 'accepted' }, settledAt: null });
     // Our operation's id goes with the call, the order's total and nothing the client chose.
@@ -430,12 +430,19 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
   // Review round 2.
 
   it('one account asks a number 3 times an hour; its owner still may', async () => {
-    const number = '671731416';
+    const number = '671731413';
     const stranger = await pending('number-stranger');
     const owner = await pending('number-owner');
     const sent = vi.spyOn(provider, 'collect');
-    // …6 is refused at once: each try is a new request.
-    for (let i = 0; i < 3; i++) await pay(stranger.cookie, stranger.ref, number).expect(202);
+    // …3 is inserted, then refused at the job's reads: each try is a new request (a 600 would wait, and give its place back, story 08-11).
+    for (let i = 0; i < 3; i++) {
+      await pay(stranger.cookie, stranger.ref, number).expect(202);
+      if (i === 2) break;
+      await pollIn(6_000);
+      await pollIn(12_000);
+    }
+    await pollIn(6_000);
+    await pollIn(12_000);
     expect((await pay(stranger.cookie, stranger.ref, number).expect(429)).body.error.details).toEqual({ limit: 'payingNumber' });
     await pay(owner.cookie, owner.ref, number).expect(202);
     expect(sent).toHaveBeenCalledTimes(4);

@@ -2576,7 +2576,9 @@
       "SHOP_PAUSED": "Cette boutique est en pause : ses livres ne peuvent pas revenir dans le panier pour l’instant.",
       "HANDOVER_CODE_RENEW_LIMIT": "Vous avez déjà demandé 3 nouveaux codes pour cette commande.",
       "ORDER_NOT_READY": "Cette commande n’attend plus sa remise : pas de nouveau code.",
-      "PAYMENT_CONSENT_REQUIRED": "Cochez la case pour payer avec Orange Money."
+      "PAYMENT_CONSENT_REQUIRED": "Cochez la case pour payer avec Orange Money.",
+      "PAYMENT_DUPLICATE_WAIT": "Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.",
+      "PAYMENT_DUPLICATE_CONFIRM": "Confirmez d’abord que vous voulez envoyer une nouvelle demande."
     },
     "handoverCode": {
       "title": "Votre code de remise",
@@ -2677,7 +2679,6 @@
         "title": "Le paiement n’est pas passé.",
         "reasons": {
           "REFUSED": "Le paiement a été refusé, annulé, ou n’a pas été validé à temps. Rien n’a été débité.",
-          "DUPLICATE": "Un paiement identique vient d’être demandé avec ce numéro. Attendez quelques minutes avant de réessayer.",
           "BAD_NUMBER": "L’opérateur ne reconnaît pas ce numéro. Vérifiez-le ou payez avec un autre.",
           "UNAVAILABLE": "Le paiement mobile n’est pas disponible pour le moment. Rien n’a été débité."
         }
@@ -2735,6 +2736,31 @@
           "title": "Orange Money n’a pas donné de code utilisable.",
           "text": "Si une demande de {amount} arrive sur le téléphone du {number}, vous pouvez la valider. Sinon, rien ne sera débité : votre commande se termine à {time}, et vous pourrez commander de nouveau ces livres."
         }
+      },
+      "duplicate": {
+        "title": "Une demande vient d’être envoyée à ce numéro.",
+        "wait": "Une demande de <b>{amount}</b> a déjà été envoyée au <b>{number}</b> il y a peu. Cette fois, rien n’a été débité. Vous pourrez recommencer avec ce numéro dans 5 minutes au plus.",
+        "waitOther": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. Pour cette commande-ci, rien n’a été débité.",
+        "orOther": "Ou payez tout de suite avec un autre numéro.",
+        "left": "avant de pouvoir recommencer avec ce numéro",
+        "readyTitle": "Vous pouvez recommencer.",
+        "ready": "La dernière demande de <b>{amount}</b> au <b>{number}</b> n’est pas passée : rien n’a été débité. Vous pouvez en envoyer une nouvelle.",
+        "closedTitle": "Ce numéro ne peut plus payer cette commande.",
+        "closed": "Vos livres sont réservés jusqu’à {time}, et une nouvelle demande au <b>{number}</b> n’est pas possible d’ici là.",
+        "closedOther": "Payez avec un autre numéro, ou commandez de nouveau ces livres après {time}.",
+        "closedOver": "Vous pourrez commander de nouveau ces livres après {time}.",
+        "endedTitle": "Cette commande est terminée.",
+        "ended": "Rien n’a été débité pour cette demande. Vous pouvez commander de nouveau ces livres.",
+        "anyway": "Payer quand même",
+        "other": "Payer avec un autre numéro",
+        "follow": "Suivre l’autre paiement",
+        "cancel": "Annuler",
+        "confirmTitle": "Envoyer une nouvelle demande ?",
+        "confirmHere": "Une demande de <b>{amount}</b> a été envoyée au <b>{number}</b> il y a peu. Si cette demande a déjà été validée sur ce téléphone pour ces livres, ne confirmez pas : ils seraient payés deux fois.",
+        "confirmOpen": "Nous vérifions encore un paiement de <b>{amount}</b> demandé au <b>{number}</b> pour votre commande <b>{ref}</b> : il peut encore aboutir. Ne confirmez que si vous acceptez de payer aussi cette commande-ci.",
+        "confirmReceived": "Nous venons de recevoir <b>{amount}</b> du <b>{number}</b> pour votre commande <b>{ref}</b>. Ne confirmez que si vous voulez payer aussi cette commande-ci.",
+        "heldTitle": "Un paiement identique est en cours.",
+        "held": "<b>{amount}</b> sont déjà demandés au <b>{number}</b> pour votre commande <b>{ref}</b>. Suivez d’abord cet autre paiement. S’il n’aboutit pas, vous pourrez payer ici avec ce numéro dans {minutes, plural, one {# minute} other {# minutes}} au plus."
       }
     }
   },
@@ -3087,7 +3113,9 @@
     "DISPUTE_REFUND_INVALID": "Choisissez toute la commande, ou des livres du litige.",
     "DISPUTE_TOO_EARLY": "Vous pourrez demander l’aide de Binah Shelf 24 h après l’ouverture du litige.",
     "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé.",
-    "PAYMENT_CONSENT_REQUIRED": "Cochez la case pour payer avec Orange Money."
+    "PAYMENT_CONSENT_REQUIRED": "Cochez la case pour payer avec Orange Money.",
+    "PAYMENT_DUPLICATE_WAIT": "Attendez quelques minutes avant de recommencer avec ce numéro, ou payez avec un autre.",
+    "PAYMENT_DUPLICATE_CONFIRM": "Confirmez d’abord que vous voulez envoyer une nouvelle demande."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3881,8 +3909,9 @@
       "DISPUTE_RESOLVED": "Litige résolu",
       "DISPUTE_ESCALATED": "Litige transmis à Binah Shelf",
       "PAYMENT_SUCCEEDED": "Paiement confirmé par l’opérateur",
-      "PAYMENT_FAILED": "Paiement refusé ou annulé",
+      "PAYMENT_FAILED": "Paiement non abouti",
       "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
+      "PAYMENT_DUPLICATE_CONFIRMED": "Paiement confirmé par le lecteur malgré une demande identique",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",
