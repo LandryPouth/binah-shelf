@@ -437,12 +437,9 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     // …3 is inserted, then refused at the job's reads: each try is a new request (a 600 would wait, and give its place back, story 08-11).
     for (let i = 0; i < 3; i++) {
       await pay(stranger.cookie, stranger.ref, number).expect(202);
-      if (i === 2) break;
       await pollIn(6_000);
       await pollIn(12_000);
     }
-    await pollIn(6_000);
-    await pollIn(12_000);
     expect((await pay(stranger.cookie, stranger.ref, number).expect(429)).body.error.details).toEqual({ limit: 'payingNumber' });
     await pay(owner.cookie, owner.ref, number).expect(202);
     expect(sent).toHaveBeenCalledTimes(4);

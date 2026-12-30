@@ -55,6 +55,13 @@ Situations review of 30/12/2026. Every claim was checked in the code.
 - `PAYMENT_FAILED` keeps its action for a `600`; its label becomes « Paiement non abouti », the cause already says « Doublon probable ».
 - **Not split.** About 1,500 lines with tests, without the generated files, no migration, one rule: one reviewer. The API without the screens would leave a 409 nobody explains.
 
+Found while coding (30/12/2026), each « Assumption (owner absent) »:
+
+- **A Ready or Closed page also reads when the reservation ends** (by the phone's clock, which only says when to ask), then every 30 s until the order is over. « Reading » below listed no such read: a page left open would have kept offering a request after the end, against criterion 10.
+- **An overlay closed by what the page reads gives the focus to the new title**: its opening button may be gone with it (criterion 14).
+- `DUPLICATE_STEPS` and `OTHER_REQUEST_STATES` are declared in `payments.dto.ts`, not `duplicate-rule.ts`: the other way round is an import cycle (`lint:deps`).
+- The confirm overlay and the held overlay stay mounted, closed, after their first use: that is how the focus returns to the button that opened them.
+
 ## No trap
 
 A reader who really wants two orders, or has only one number:
@@ -253,21 +260,21 @@ Also: the journal line holds neither number nor `msisdn`; `journal-kinds.spec.ts
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
-12.
-13.
-14.
-15.
+1. → `apps/web/__tests__/payment-duplicate.test.tsx::criterion 1: the amount, the number, another number at once, and the server’s time left whatever the phone’s clock says`; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 1: the server’s render holds no seconds and no countdown; the page reads on mount, when shown again and at 0:00`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 1: the page is told the time left, on the server’s count, and that another number can pay`
+2. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 2: during the 5 minutes, 409 with the seconds left, confirmed or not, whatever the app’s clock says: nothing written nor sent`
+3. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 3: the 5 minutes over: 409 without the confirmation; confirmed: one operation with the header, one journal line, the order paid`; `apps/api/src/payments/provider/providers.spec.ts::sends X-MMGate-Confirm-Duplicate only when asked to, and only on a collection (story 08-11)`; `apps/web/__tests__/payment-duplicate.test.tsx::asks first; confirmed: sent with the yes, and the page follows the new request`
+4. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 4: with no 600 before, or one for another number, the request leaves without the header; A, then B refused, then A: at once`
+5. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 5: two tabs confirm at once: one operation, one header`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 5: a confirmed request answered 600 starts a new wait; one that times out is unknown and never sent again`
+6. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 6: %s less than 10 minutes ago: 409 naming that order, confirmed or not, and nothing is written`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 6: with its own 600 too: the later end; order 1 refused: those 10 minutes no longer hold order 2, its own wait still does`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 6: order 1 refused and no 600 of its own: order 2 is asked at once`; `apps/web/__tests__/payment-duplicate.test.tsx::another order’s request: named, followed, and read every 30 s`
+7. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 7: older than 10 minutes and not final: confirmed by name, without the header; with order 2’s own 600, with it`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 7: received less than 10 minutes ago: confirmed by name; what changed in between is asked again`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 7: asked more than 24 hours ago: no question`
+8. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 8: two orders paid at the same moment: one operation is written and sent, the other call is a 409`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 8: another account’s request is never looked for nor mentioned, its MMGate refusal included`
+9. → `apps/api/src/payments/duplicate-rule.spec.ts::%i ms of reservation, %i ms of wait, %s: %s`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 9: a 600 with fields we did not expect: no countdown, no confirmation until the reservation ends`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 9: a reservation too short for the wait: CLOSED; under 2 minutes, no other number either`; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 9: CLOSED: no countdown, no « Payer quand même »; another number while there is time, else only to order again`
+10. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 10: the order over or cancelled: no screen of a wait, and nothing left to confirm`; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 10: the order over, the page open or reopened: said over, nothing charged, « Voir la commande » alone`; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 10: a %s page left open when the reservation ends says the order is over`; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 10: reopened on an ended order, nothing is read and nothing offered`
+11. → ``apps/web/__tests__/payment-duplicate.test.tsx::criterion 11: an old tab: 409 with `here` shows what the API says now, no toast``; ``apps/web/__tests__/payment-duplicate.test.tsx::criterion 11: from the order page, %s with `here`: the payment page, no toast``; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 11: from the order page, a lost answer and a new 600 read: the payment page, said unsure`; ``apps/web/__tests__/payment-duplicate.test.tsx::criterion 11: from the payment page, « another number » typed as the same one: the page shows what `current` says now``; `apps/web/__tests__/payment-duplicate.test.tsx::criterion 11: a lost answer, then a new 600 read: shown, and said unsure`
+12. → `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 12: refused, then a 600, then a confirmation, with one number: a place is left for one more try`
+13. → `apps/web/__tests__/payment-duplicate.test.tsx::criterion 13: Orange: the box is asked; without it the overlay stays and says so beside the box, nothing is sent`; `apps/api/test/payments-duplicate.e2e-spec.ts::criterion 13: an Orange number is confirmed only with the box ticked`
+14. → `apps/web/__tests__/payment-duplicate.test.tsx::%s (/%s)`; `apps/web/__tests__/payment-duplicate.test.tsx::Held (/%s): its words, no code on it, and « Fermer » gives the focus back to « Payer »`; `apps/web/__tests__/payment-duplicate.test.tsx::the buttons stay the same elements from Wait to Ready to Closed, and keep the focus`; `apps/web/__tests__/payment-duplicate.test.tsx::when the focused element goes, the focus moves to the new title`; `apps/web/__tests__/payment-duplicate.test.tsx::an overlay closed by what the page reads leaves the focus on the new title`
+15. → **outside verify**: no test proves it; browser check with `cdt` at 390 px and 1440 px, `/fr` and `/en` (tasks.md « Result »)
 
 ## Commands
 
