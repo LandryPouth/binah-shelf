@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-30T06:13:01.944Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-05-production-monitoring",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-30T06:13:01.944Z",
+    "git": {
+      "commit": "2c937dadcc99e1a269f25d64211180cc5bca6d2d",
+      "shortCommit": "2c937da",
+      "branch": "story-13-05-production-monitoring",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "e8f33d521629ba1917138cb702a683b27cc74e9f"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-13-go-live/story-13-05-production-monitoring",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "e5133164047f3fe52e6109dcdfdb6540d8c237e4",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "medium",
+    "source": "story",
+    "matchedTerms": [
+      "token",
+      "upload",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [],
+    "reason": "Security-sensitive terms appear in the story text. Wording alone does not prove the change reaches a trust boundary — the diff decides that."
+  },
+  "recommendedMode": "standard",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      },
+      {
+        "code": "missing_rollback_notes",
+        "message": "the tasks.md ## Result should include rollback notes",
+        "file": "epics/epic-13-go-live/story-13-05-production-monitoring/story.md"
+      }
+    ]
+  },
+  "rollbackNotes": "",
+  "remainingRisks": []
+}
