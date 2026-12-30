@@ -44,7 +44,7 @@ describe('delivery and pickup settings (story 07-03)', () => {
 
   async function account(label: string, role: UserRole = 'READER'): Promise<Account> {
     const address = email(label);
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { role, emailVerifiedAt: new Date() } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     const phone = freshPhone();

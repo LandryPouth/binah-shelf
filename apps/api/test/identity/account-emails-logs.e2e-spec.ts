@@ -74,7 +74,7 @@ describe('account emails in production mode', () => {
         .set('x-binah-client-ip', nextIp())
         .set('x-binah-edge', PROOF)
         .send({ email: address });
-    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8' }).expect(201);
+    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8', acceptTerms: true }).expect(201);
     await forgot().expect(202);
     await emails.idle();
     const confirmToken = tokenOf(mail.to(address)[0], '/confirm-email');

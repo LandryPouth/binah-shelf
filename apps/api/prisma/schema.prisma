@@ -467,6 +467,10 @@ model User {
   credentialsChangedAt    DateTime?
   /// The reader's language (story 12-01): null until chosen or first signed in; then it follows the account across devices.
   locale                  Locale?
+  /// The terms and privacy policy this account accepted (story 13-03): when, and which version. Both
+  /// null until accepted (CHECK User_terms_acceptance_whole); erased when the account is deleted.
+  termsAcceptedAt         DateTime?
+  termsVersion            String?
   oneTimeTokens           OneTimeToken[]
   socialAccounts          SocialAccount[]
   store                   Store?                   @relation("StoreOwner")

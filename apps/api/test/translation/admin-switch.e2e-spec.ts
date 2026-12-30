@@ -30,7 +30,7 @@ describe('the owner’s switch of machine translation (story 12-05, R7–R8)', (
 
   async function account(label: string, role: UserRole): Promise<{ id: string; cookie: string }> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     created.userIds.push(user.id);

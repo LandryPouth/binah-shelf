@@ -189,7 +189,7 @@ describe('a copy’s description, translated on the book page (story 12-04)', ()
 
     async function seller(label: string, locale: 'fr' | 'en' | null) {
       const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-      const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS }).expect(201);
+      const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS, acceptTerms: true }).expect(201);
       const user = await prisma.user.update({ where: { email }, data: { role: 'SELLER', locale }, select: { id: true } });
       const slug = `${PREFIX}${label}-${randomUUID().slice(0, 8)}`;
       const store = await prisma.store.create({

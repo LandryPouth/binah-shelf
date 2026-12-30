@@ -126,7 +126,7 @@ describe('the per-book stock summary follows every write (story 05-06)', () => {
   async function account(label: string, role: 'SELLER' | 'ADMIN' | 'READER' = 'SELLER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     ip = nextIp();
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() }, select: { id: true } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     owners.push(user.id);

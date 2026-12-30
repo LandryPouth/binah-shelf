@@ -63,7 +63,7 @@ describe('report a copy (story 10-05): a reader reports, the owner removes or di
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name, email: address, password: PASS })
+      .send({ name, email: address, password: PASS, acceptTerms: true })
       .expect(201);
     const user = await prisma.user.update({
       where: { email: address },
@@ -572,7 +572,7 @@ describe('report a copy (story 10-05): a reader reports, the owner removes or di
       const address = email('unproved');
       const res = await http()
         .post('/v1/auth/register')
-        .send({ name: 'Admin Sans Code', email: address, password: PASS })
+        .send({ name: 'Admin Sans Code', email: address, password: PASS, acceptTerms: true })
         .expect(201);
       await prisma.user.update({
         where: { email: address },

@@ -13,6 +13,7 @@ import {
   type StoreActivityType,
   type StoreSpeciality,
 } from '../src/generated/prisma/client.js';
+import { TERMS_VERSION } from '../src/identity/terms.js';
 import { editionLabel } from '../src/catalog/catalog-copies.service.js';
 import { CloudinaryAssetStore } from '../src/common/images/cloudinary-client.js';
 import { ImageHost } from '../src/common/images/image-host.js';
@@ -686,6 +687,9 @@ async function seedUsers(
       locale: user.locale,
       passwordHash,
       emailVerifiedAt: verifiedAt,
+      // The demo accounts have accepted the current terms (story 13-03).
+      termsAcceptedAt: verifiedAt,
+      termsVersion: TERMS_VERSION,
       deletedAt: null,
     };
     const row = existing

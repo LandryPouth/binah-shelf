@@ -46,7 +46,7 @@ describe('no phone, link, email or HTML in a seller’s texts (story 14-02)', ()
 
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

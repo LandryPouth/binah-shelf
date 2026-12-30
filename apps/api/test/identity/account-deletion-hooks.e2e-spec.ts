@@ -64,7 +64,7 @@ describe('DELETE /v1/me with AccountDeletionHooks', () => {
 
   it('a failing hook rolls the whole deletion back: account, sessions and kept copies unchanged', async () => {
     const email = `${PREFIX}${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: 'Aïcha Ngono', email, password: READER_PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: 'Aïcha Ngono', email, password: READER_PASS, acceptTerms: true }).expect(201);
     const cookie = setCookies(res).map((c) => c.split(';')[0]).join('; ');
     const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     await http().put(`/v1/shelf/${listingId}`).set('Cookie', cookie).expect(201);

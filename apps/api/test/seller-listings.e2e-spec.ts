@@ -85,7 +85,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
   /** A signed-in account with `role`, and its session's cookies. */
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

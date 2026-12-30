@@ -53,7 +53,7 @@ describe('the admin second factor (story 10-07)', () => {
 
   async function admin(label: string): Promise<Admin> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Guichet ${label}`, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Guichet ${label}`, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
     return { id: user.id, email, device: new Device().take(res) };
   }

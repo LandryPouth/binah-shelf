@@ -21,7 +21,7 @@ describe('email confirmation: sent at sign-up, resent on request, confirmed by l
   const http = () => request(app.getHttpServer());
 
   const register = (address: string) =>
-    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS }).expect(201);
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true }).expect(201);
   const me = (cookie: string) => http().get('/v1/auth/me').set('Cookie', cookie).expect(200);
   const confirm = (token: string) => http().post('/v1/auth/email/confirm').send({ token });
   const resend = (cookie: string, ip = nextIp()) =>

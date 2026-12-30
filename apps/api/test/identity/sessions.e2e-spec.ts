@@ -104,7 +104,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Aïcha Bello', email: address, password: READER_PASS })
+      .send({ name: 'Aïcha Bello', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     return { device: new Device().take(res), address };
   }
@@ -140,7 +140,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   it('signing in also sets the signed_in hint: httpOnly, on the whole site, no secret in it', async () => {
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Aïcha', email: email('hint'), password: READER_PASS })
+      .send({ name: 'Aïcha', email: email('hint'), password: READER_PASS, acceptTerms: true })
       .expect(201);
     const hint = setCookies(res).find((c) => c.startsWith('signed_in='))!;
     expect(hint).toMatch(/^signed_in=1;/);

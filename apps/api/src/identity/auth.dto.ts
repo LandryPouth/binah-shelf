@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
+import { Allow, IsEmail, IsIn, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 import { LOCALES, type UserLocale } from './locale.js';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -51,6 +51,22 @@ export class RegisterDto extends EmailDto {
   @ValidateIf((dto: RegisterDto) => dto.locale !== undefined)
   @IsIn(LOCALES)
   locale?: UserLocale;
+
+  /**
+   * « J’accepte les conditions d’utilisation et la politique de confidentialité » (story 13-03).
+   * Anything but `true` is 400 `TERMS_REQUIRED`, said by the service: not a validation rule. The
+   * version accepted is the server's, never sent.
+   */
+  @ApiProperty({ type: Boolean, description: 'The box is ticked; anything but true is 400 TERMS_REQUIRED' })
+  @Allow()
+  acceptTerms: boolean;
+}
+
+/** `POST /v1/me/terms`: the same box, on the acceptance step (story 13-03). */
+export class AcceptTermsDto {
+  @ApiProperty({ type: Boolean, description: 'The box is ticked; anything but true is 400 TERMS_REQUIRED' })
+  @Allow()
+  acceptTerms: boolean;
 }
 
 export enum UserRoleDto {
@@ -68,4 +84,6 @@ export class SessionUserDto {
   @ApiProperty() emailVerified: boolean;
   /** The account's language (story 12-01); null until chosen or first signed in. */
   @ApiProperty({ enum: LOCALES, enumName: 'Locale', nullable: true }) locale: UserLocale | null;
+  /** False: the current terms are not accepted yet, and every other route answers 403 (story 13-03). */
+  @ApiProperty() termsAccepted: boolean;
 }

@@ -100,7 +100,7 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
     const res = await http()
       .post('/v1/auth/register')
       .set('user-agent', userAgent)
-      .send({ name: 'Aïcha Ngono', email: address, password: READER_PASS })
+      .send({ name: 'Aïcha Ngono', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     return { device: new Device().take(res), address };
   }
@@ -541,7 +541,7 @@ describe('/v1/me: « Mon compte » (story 02-06)', () => {
       // The address is free: a new, separate account.
       const again = await http()
         .post('/v1/auth/register')
-        .send({ name: 'Nouvelle Aïcha', email: address, password: READER_PASS })
+        .send({ name: 'Nouvelle Aïcha', email: address, password: READER_PASS, acceptTerms: true })
         .expect(201);
       expect(again.body.id).not.toBe(user.id);
     });

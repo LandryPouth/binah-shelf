@@ -41,6 +41,7 @@ import { sessionIdOf } from './identity.config.js';
 import { ChangePasswordDto, PasswordChangedDto, ResendConfirmationDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
+import { AllowWithoutTerms } from './terms.js';
 
 /** Sign-up and sign-in by email. The tokens travel only in httpOnly cookies, never in a body. */
 @ApiTags('auth')
@@ -60,7 +61,7 @@ export class AuthController {
   })
   @ApiBadRequestResponse({
     type: ApiErrorDto,
-    description: 'VALIDATION_FAILED',
+    description: 'TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED',
   })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'EMAIL_TAKEN' })
   async register(
@@ -289,8 +290,10 @@ export class AuthController {
     await this.emails.confirmEmail(dto.token);
   }
 
+  /** Open before the terms are accepted (story 13-03): the web reads `termsAccepted` here. */
   @Get('me')
   @UseGuards(JwtAuthGuard)
+  @AllowWithoutTerms()
   @ApiOkResponse({ type: SessionUserDto })
   @ApiUnauthorizedResponse({
     type: ApiErrorDto,

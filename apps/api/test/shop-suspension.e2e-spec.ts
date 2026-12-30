@@ -50,7 +50,7 @@ describe('suspend a shop (story 10-03): the owner suspends and reinstates, the s
 
   async function account(label: string, role: UserRole = 'READER', name = `Aïcha Ndongo ${label}`): Promise<Account> {
     const address = email(label);
-    const res = await http().post('/v1/auth/register').send({ name, email: address, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email: address, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { role, emailVerifiedAt: new Date() } });
     const phone = freshPhone();
     const at = new Date();

@@ -24,7 +24,7 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
   /** A new reader, signed in: their id and session cookie. */
   async function reader(label: string) {
     const email = `${prefix}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true }).expect(201);
     const user = await prisma().user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

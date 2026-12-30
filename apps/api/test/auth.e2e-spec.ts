@@ -64,6 +64,7 @@ describe('/v1/auth', () => {
         name: '  Aïcha Bello  ',
         email: `  ${address.toUpperCase()} `,
         password: READER_PASS,
+        acceptTerms: true,
       })
       .expect(201);
 
@@ -75,6 +76,8 @@ describe('/v1/auth', () => {
       emailVerified: false,
       // No Accept-Language: recorded in French (story 12-01).
       locale: 'fr',
+      // Signed up with the box ticked (story 13-03).
+      termsAccepted: true,
     });
     const user = await prisma.user.findUniqueOrThrow({
       where: { email: address },
@@ -104,7 +107,7 @@ describe('/v1/auth', () => {
     const address = email('login');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Paul', email: address, password: READER_PASS })
+      .send({ name: 'Paul', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
 
     const login = await http()
@@ -147,7 +150,7 @@ describe('/v1/auth', () => {
     const address = email('timing');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .send({ name: 'Awa', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
 
     const attempt = async (who: string) => {
@@ -200,7 +203,7 @@ describe('/v1/auth', () => {
     const address = email('taken');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Une', email: address, password: READER_PASS })
+      .send({ name: 'Une', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     const res = await http()
       .post('/v1/auth/register')
@@ -208,6 +211,7 @@ describe('/v1/auth', () => {
         name: 'Deux',
         email: address.toUpperCase(),
         password: 'autre-mot-de-passe',
+        acceptTerms: true,
       })
       .expect(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');
@@ -217,7 +221,7 @@ describe('/v1/auth', () => {
   it('400 naming password', async () => {
     const short = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Court', email: email('short'), password: '7lettre' })
+      .send({ name: 'Court', email: email('short'), password: '7lettre', acceptTerms: true })
       .expect(400);
     expect(short.body.error.code).toBe('VALIDATION_FAILED');
     expect(short.body.error.details).toEqual([
@@ -226,7 +230,7 @@ describe('/v1/auth', () => {
 
     const long = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Long', email: email('long'), password: 'x'.repeat(129) })
+      .send({ name: 'Long', email: email('long'), password: 'x'.repeat(129), acceptTerms: true })
       .expect(400);
     expect(long.body.error.details).toEqual([
       { field: 'password', rules: ['isLength'] },
@@ -234,7 +238,7 @@ describe('/v1/auth', () => {
 
     const name = await http()
       .post('/v1/auth/register')
-      .send({ name: '   ', email: email('noname'), password: READER_PASS })
+      .send({ name: '   ', email: email('noname'), password: READER_PASS, acceptTerms: true })
       .expect(400);
     expect(name.body.error.details).toEqual([
       { field: 'name', rules: ['isLength'] },
@@ -265,7 +269,7 @@ describe('/v1/auth', () => {
     const address = email('short-login');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .send({ name: 'Awa', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     const res = await http()
       .post('/v1/auth/login')
@@ -278,7 +282,7 @@ describe('/v1/auth', () => {
     const address = email('locked');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .send({ name: 'Awa', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     const from = (ip: string) =>
       http()
@@ -301,7 +305,7 @@ describe('/v1/auth', () => {
     const address = email('often');
     await http()
       .post('/v1/auth/register')
-      .send({ name: 'Awa', email: address, password: READER_PASS })
+      .send({ name: 'Awa', email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     for (let i = 0; i < 7; i++)
       await http()
@@ -314,7 +318,7 @@ describe('/v1/auth', () => {
     const address = email('tokens');
     const register = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Zoé', email: address, password: READER_PASS });
+      .send({ name: 'Zoé', email: address, password: READER_PASS, acceptTerms: true });
     const login = await http()
       .post('/v1/auth/login')
       .send({ email: address, password: READER_PASS });
@@ -345,6 +349,7 @@ describe('/v1/auth', () => {
       'locale',
       'name',
       'role',
+      'termsAccepted',
     ]);
   });
 
@@ -362,7 +367,7 @@ describe('/v1/auth', () => {
     try {
       await http()
         .post('/v1/auth/register')
-        .send({ name: 'Log', email: address, password: typed })
+        .send({ name: 'Log', email: address, password: typed, acceptTerms: true })
         .expect(201);
       await http()
         .post('/v1/auth/login')
@@ -374,7 +379,7 @@ describe('/v1/auth', () => {
         .expect(401);
       await http()
         .post('/v1/auth/register')
-        .send({ name: 'Log', email: address, password: 'court' })
+        .send({ name: 'Log', email: address, password: 'court', acceptTerms: true })
         .expect(400);
       await http()
         .post(`/v1/auth/login?email=${encodeURIComponent(address)}`)

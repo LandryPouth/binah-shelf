@@ -27,7 +27,7 @@ export default async function globalSetup(): Promise<void> {
   try {
     for (const name of names) {
       const response = await api.post("/v1/auth/register", {
-        data: { email: email(name), password, name: accounts[name].name, locale: "fr" },
+        data: { email: email(name), password, name: accounts[name].name, locale: "fr", acceptTerms: true },
       });
       if (!response.ok()) throw new Error(`e2e: inscription de ${name} refusée (${response.status()}) : ${await response.text()}`);
     }

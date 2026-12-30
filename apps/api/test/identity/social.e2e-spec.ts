@@ -130,7 +130,7 @@ describe('sign in with Google or Facebook (story 02-05)', () => {
   }
 
   const register = (address: string) =>
-    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS }).expect(201);
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true }).expect(201);
   const login = (address: string, password = PASS) => http().post('/v1/auth/login').send({ email: address, password });
   const me = (cookie: string) => http().get('/v1/auth/me').set('Cookie', cookie);
   const googleProfile = (address: string, extra: Profile = {}) => ({

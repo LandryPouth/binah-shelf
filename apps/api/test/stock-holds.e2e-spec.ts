@@ -79,7 +79,7 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
   /** A SELLER account owning a shop in `status`, signed in. */
   async function seller(label: string, status: StoreStatus = 'APPROVED') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role: 'SELLER' }, select: { id: true } });
     owners.push(user.id);
     const store = await prisma.store.create({

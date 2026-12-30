@@ -14,9 +14,11 @@ import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { AccountService } from './account.service.js';
 import { sessionIdOf } from './identity.config.js';
 import { localeOfAcceptLanguage } from './locale.js';
+import { AcceptTermsDto } from './auth.dto.js';
 import { AccountDto, DeleteAccountDto, DeviceSessionDto, UpdateProfileDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
+import { AllowWithoutTerms, termsRequired } from './terms.js';
 
 /** An access token from before story 02-06 does not name its session: 401, the browser's one refresh brings one that does. */
 const renewFirst = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
@@ -49,6 +51,20 @@ export class MeController {
   })
   update(@CurrentUser() user: SessionUser, @Body() dto: UpdateProfileDto): Promise<AccountDto> {
     return this.account.update(user.id, { name: dto.name, locale: dto.locale });
+  }
+
+  /**
+   * Accepts the current terms (story 13-03), seller section included: the version is the server's.
+   * Open before acceptance, and the only way past it besides signing out.
+   */
+  @Post('terms')
+  @AllowWithoutTerms()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The current terms are recorded as accepted' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED' })
+  async acceptTerms(@CurrentUser() user: SessionUser, @Body() dto: AcceptTermsDto): Promise<void> {
+    if (dto.acceptTerms !== true) throw termsRequired();
+    await this.account.acceptTerms(user.id);
   }
 
   /**

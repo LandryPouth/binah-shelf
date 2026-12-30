@@ -103,7 +103,7 @@ describe('the ISBN completes as you type (story 15-09)', () => {
       .post('/v1/auth/register')
       .set('x-binah-client-ip', ip)
       .set('x-binah-edge', PROOF)
-      .send({ name: label, email, password: PASS })
+      .send({ name: label, email, password: PASS, acceptTerms: true })
       .expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };

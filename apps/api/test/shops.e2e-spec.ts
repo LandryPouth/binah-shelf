@@ -40,7 +40,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
   async function account(label: string, { role = 'READER', confirmed = true }: { role?: UserRole; confirmed?: boolean } = {}) {
     const address = email(label);
     const name = `${PREFIX}${label}`;
-    const res = await http().post('/v1/auth/register').send({ name, email: address, password: READER_PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email: address, password: READER_PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({
       where: { email: address },
       data: { role, ...(confirmed && { emailVerifiedAt: new Date() }) },

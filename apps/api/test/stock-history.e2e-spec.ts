@@ -86,7 +86,7 @@ describe('« Derniers mouvements »: GET /v1/seller/stock-movements and /v1/sell
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
     const name = `Awa ${label}`;
-    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, name, email, cookie: cookieHeader(res) };
   }

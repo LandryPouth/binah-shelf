@@ -41,7 +41,7 @@ describe('roles (rule C3): the API decides who reaches the seller and admin spac
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: label, email: address, password: READER_PASS })
+      .send({ name: label, email: address, password: READER_PASS, acceptTerms: true })
       .expect(201);
     if (role !== 'READER') {
       const user = await prisma.user.update({

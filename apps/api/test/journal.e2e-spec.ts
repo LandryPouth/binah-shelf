@@ -46,7 +46,7 @@ describe('GET /v1/admin/journal (story 10-02): the owner reads who did what, whe
 
   async function account(label: string, role: 'READER' | 'SELLER' | 'ADMIN' = 'READER', name = `Aïcha Ndongo ${label}`): Promise<Account> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
     // An ADMIN here has given the second factor (story 10-07): this file tests the journal, not the gate.
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);

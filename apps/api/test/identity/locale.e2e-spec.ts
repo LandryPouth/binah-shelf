@@ -64,7 +64,7 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
   const register = (label: string, acceptLanguage?: string) => {
     const req = http().post('/v1/auth/register');
     if (acceptLanguage) req.set('accept-language', acceptLanguage);
-    return req.send({ name: 'Aïcha Ngono', email: email(label), password: PASS }).expect(201);
+    return req.send({ name: 'Aïcha Ngono', email: email(label), password: PASS, acceptTerms: true }).expect(201);
   };
   const login = (label: string) =>
     http().post('/v1/auth/login').send({ email: email(label), password: PASS }).expect(200);
@@ -88,7 +88,7 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
       const res = await http()
         .post('/v1/auth/register')
         .set('accept-language', browser)
-        .send({ name: 'Aïcha Ngono', email: email(label), password: PASS, locale: 'en' })
+        .send({ name: 'Aïcha Ngono', email: email(label), password: PASS, locale: 'en', acceptTerms: true })
         .expect(201);
       expect(res.body.locale).toBe('en');
       expect(accessClaims(res).locale).toBe('en');
@@ -98,7 +98,7 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
     const fr = await http()
       .post('/v1/auth/register')
       .set('accept-language', 'en-GB')
-      .send({ name: 'Aïcha Ngono', email: email('web-fr-en'), password: PASS, locale: 'fr' })
+      .send({ name: 'Aïcha Ngono', email: email('web-fr-en'), password: PASS, locale: 'fr', acceptTerms: true })
       .expect(201);
     expect(fr.body.locale).toBe('fr');
   });
@@ -107,7 +107,7 @@ describe('/v1/me locale: the reader’s language (story 12-01)', () => {
     for (const locale of ['de', null, 3]) {
       const res = await http()
         .post('/v1/auth/register')
-        .send({ name: 'Aïcha Ngono', email: email('bad-locale'), password: PASS, locale })
+        .send({ name: 'Aïcha Ngono', email: email('bad-locale'), password: PASS, locale, acceptTerms: true })
         .expect(400);
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
     }

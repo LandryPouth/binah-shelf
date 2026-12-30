@@ -94,7 +94,7 @@ describe('WhatsApp webhook (story 03-06)', () => {
 
   async function account(label: string) {
     const address = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS, acceptTerms: true }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { emailVerifiedAt: new Date() } });
     return { id: user.id, cookie: cookieHeader(res) };
   }
