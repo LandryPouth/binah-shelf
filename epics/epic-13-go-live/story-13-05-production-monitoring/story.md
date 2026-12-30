@@ -59,6 +59,7 @@ pnpm run test
 
 - `/v1/health` (shallow) and `/v1/health?deep=1` (database, 1 s), `/api/health` on the web; production Render check on `?deep=1`; no access line for a successful health call.
 - Preview-only Sentry probes; API stacks mapped to TypeScript; web source maps deleted after upload (the SDK does this for the maps it turns on itself; the option only says it).
+- After the closing verify, CI alone went red (PR 157): the deprecated option `deleteSourcemapsAfterUpload` prints a warning in CI, which breaks every test loading `next.config.ts`. Now `sourcemaps.delete`, with `apps/web/__tests__/next-config-quiet.test.ts`; targeted tests and typecheck run again, the full proof is the PR's CI.
 - `docs/ops/alerts.md`, `docs/ops/runbook.md`, `docs/deployment.md` « Surveillance ». No migration, no CI change; no variable to type, one more Vercel platform variable read (`NEXT_PUBLIC_VERCEL_ENV`).
 - Nothing was created at Sentry or UptimeRobot and nothing was sent to them.
 - Checks (30/12): targeted unit tests of both apps; `binah-heavy … vitest --config ./vitest.config.e2e.ts test/health.e2e-spec.ts test/conventions.e2e-spec.ts test/error-reporting.e2e-spec.ts` 17/17; `pnpm run lint` (0 errors, `api:check` up to date); typecheck by the pre-commit hook; API and web builds. A built web server answered `/api/health` 200 `no-store`, the probe 404, `/fr` 200 containing « Binah Shelf » (API not running). A built API module threw with a frame on `src/prisma/prisma.service.ts`.
