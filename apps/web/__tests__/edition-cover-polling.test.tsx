@@ -12,12 +12,15 @@ let lookups: string[] = [];
 let states: string[] = [];
 /** What `/cover/state` answers, in order; the last one repeats. */
 let stateAnswers: unknown[] = [];
+/** What `/cover` answers, in order; the last one repeats. */
+let lookupAnswers: unknown[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
   lookups = [];
   states = [];
   stateAnswers = [{ status: "PENDING", url: null, previewUrl: null }];
+  lookupAnswers = [{ status: "PENDING", url: null, previewUrl: null }];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = input as string;
     if (url.startsWith("/api/v1/seller/editions/cover/state?")) {
@@ -27,7 +30,7 @@ beforeEach(() => {
     }
     if (url.startsWith("/api/v1/seller/editions/cover?")) {
       lookups.push(url);
-      return Response.json({ status: "PENDING", url: null, previewUrl: null });
+      return Response.json(lookupAnswers.length > 1 ? lookupAnswers.shift() : lookupAnswers[0]);
     }
     return new Response(null, { status: 404 });
   });
@@ -106,6 +109,41 @@ describe("useEditionCover while the cover is fetched (story 15-08)", () => {
     act(() => (result.current as { retry: () => void }).retry());
     await wait(0);
     expect(lookups).toHaveLength(2);
+  });
+
+  const UNKNOWN = { status: "UNKNOWN", url: null, previewUrl: null };
+  const PENDING = { status: "PENDING", url: null, previewUrl: null };
+
+  it("« Réessayer » after a failed fetch: the lookup says the failure once and queues it, the studio shows the wait, then the cover", async () => {
+    lookupAnswers = [PENDING, UNKNOWN];
+    stateAnswers = [UNKNOWN, PENDING, PENDING, { status: "FOUND", url: null, previewUrl: PREVIEW }];
+    const { result } = renderHook(() => useEditionCover(ISBN, true));
+    await wait(0);
+    await wait(COVER_POLL_MS.open);
+    expect(result.current).toMatchObject({ status: "UNKNOWN" });
+    act(() => (result.current as { retry: () => void }).retry());
+    await wait(0);
+    expect(result.current).toMatchObject({ status: "PENDING" });
+    await wait(COVER_POLL_MS.open);
+    expect(result.current).toMatchObject({ status: "PENDING" });
+    await wait(COVER_POLL_MS.open);
+    expect(result.current).toEqual({ status: "FOUND", url: null, previewUrl: PREVIEW });
+    // One lookup per « Réessayer »: only it may queue.
+    expect(lookups).toHaveLength(2);
+  });
+
+  it("« Réessayer » when nothing could be queued: still not known, with « Réessayer »; a first lookup's failure is said as it is", async () => {
+    lookupAnswers = [UNKNOWN];
+    stateAnswers = [UNKNOWN];
+    const { result } = renderHook(() => useEditionCover(ISBN, true));
+    await wait(0);
+    expect(result.current).toMatchObject({ status: "UNKNOWN" });
+    expect(states).toHaveLength(0);
+    act(() => (result.current as { retry: () => void }).retry());
+    await wait(0);
+    expect(result.current).toMatchObject({ status: "UNKNOWN", retry: expect.any(Function) });
+    await wait(COVER_POLL_MS.closed);
+    expect(states).toHaveLength(1);
   });
 });
 

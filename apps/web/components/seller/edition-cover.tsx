@@ -5,8 +5,8 @@ import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { Skeleton } from "@binah/ui/components/skeleton";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import { type CoverLookup, coverImageOf, coverState, lookUpCover } from "@/lib/edition-covers";
+import { useEffect, useRef, useState } from "react";
+import { type CoverLookup, coverImageOf, coverState, lookUpCover, retryCover } from "@/lib/edition-covers";
 
 /** Story 15-08: how often a PENDING cover is asked again, with the photos step open or not, and for how long. */
 export const COVER_POLL_MS = { open: 4_000, closed: 15_000, for: 3 * 60_000 } as const;
@@ -14,7 +14,8 @@ export const COVER_POLL_MS = { open: 4_000, closed: 15_000, for: 3 * 60_000 } as
 /**
  * The edition's cover for the ISBN typed (story 15-01): asked once the ISBN is a valid one (as its
  * 13 digits: `isbn13`), at most once per ISBN; null while there is none to ask. UNKNOWN (the
- * source failed, or busy) comes with `retry`, which asks again (review P3). PENDING (story 15-08:
+ * source failed, or busy) comes with `retry`, which asks again (review P3) and shows the wait when
+ * the fetch was queued. PENDING (story 15-08:
  * fetched in the background) is asked again every 4 s while the photos step is open (`open`),
  * every 15 s otherwise, never queuing anything; still PENDING after 3 minutes, LATER and no more
  * asking.
@@ -22,12 +23,16 @@ export const COVER_POLL_MS = { open: 4_000, closed: 15_000, for: 3 * 60_000 } as
 export function useEditionCover(isbn13: string | null, open = false): (CoverLookup & { retry?: () => void }) | null {
   // The last answer, by its ISBN: a newer ISBN reads LOADING until its own answer comes.
   const [answer, setAnswer] = useState<{ isbn: string; lookup: CoverLookup; since: number } | null>(null);
+  /** The ISBN « Réessayer » was tapped for, until its answer comes. */
+  const retried = useRef<string | null>(null);
   const known = isbn13 !== null && answer?.isbn === isbn13;
   useEffect(() => {
     if (!isbn13 || known) return;
     let current = true;
-    void lookUpCover(isbn13).then((lookup) => {
-      if (current) setAnswer({ isbn: isbn13, lookup, since: Date.now() });
+    void (retried.current === isbn13 ? retryCover : lookUpCover)(isbn13).then((lookup) => {
+      if (!current) return;
+      retried.current = null;
+      setAnswer({ isbn: isbn13, lookup, since: Date.now() });
     });
     return () => {
       current = false;
@@ -61,7 +66,11 @@ export function useEditionCover(isbn13: string | null, open = false): (CoverLook
   if (!isbn13) return null;
   if (!known) return { status: "LOADING" };
   // Forgetting the answer asks again: the effect sees the ISBN unknown.
-  return answer!.lookup.status === "UNKNOWN" ? { ...answer!.lookup, retry: () => setAnswer(null) } : answer!.lookup;
+  const retry = () => {
+    retried.current = isbn13;
+    setAnswer(null);
+  };
+  return answer!.lookup.status === "UNKNOWN" ? { ...answer!.lookup, retry } : answer!.lookup;
 }
 
 /**
