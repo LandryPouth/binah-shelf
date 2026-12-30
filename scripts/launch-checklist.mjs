@@ -6,11 +6,13 @@
  * addresses and phone numbers masked: the repository is public). Only the part between the two
  * markers is rewritten.
  *
- * A bullet there without a checkbox is named by file and line, so none is dropped in silence.
+ * So that nothing is dropped or misfiled in silence, these are named by file and line: a bullet or a
+ * numbered item there without a checkbox, a heading that only nearly says `## Human to-do`, and a
+ * deadline tag that is not understood (case and spacing are tolerated).
  *
  *   node scripts/launch-checklist.mjs          regenerate
  *   node scripts/launch-checklist.mjs --check  exit 1 when the checklist no longer matches the stories
- *                                              or a bullet has no checkbox
+ *                                              or something is named as above
  *
  * The check of this repository runs in CI for a release to `main` only, never in `pnpm test`: two
  * branches that are each right can together leave the checklist behind.
@@ -25,13 +27,28 @@ export const END = '<!-- launch-checklist:end -->';
 const COMMAND = 'node scripts/launch-checklist.mjs';
 
 const SECTIONS = [
-  { title: 'Avant la mise en ligne', holds: (item) => /^\S \[ \] \(before: deploy\)/.test(item) },
-  { title: 'Autres échéances', holds: (item) => /^\S \[ \] \((before:|after:|later\)|next-story\)|deploy\))/.test(item) },
+  { title: 'Avant la mise en ligne', holds: (tag) => tag === 'before: deploy' },
+  { title: 'Autres échéances', holds: (tag) => /^(before: |after: |(later|next-story|deploy)$)/.test(tag) },
   { title: 'Sans échéance', holds: () => true },
 ];
 
+/** The parenthesis that opens an unticked item, lower case and evenly spaced; '' without one. */
+const tagOf = (item) =>
+  (/^\s*[-*+] \[ \]\s*\(([^)]*)\)/.exec(item)?.[1] ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/ ?: ?/, ': ');
+
+/** A tag that reads as a deadline and is none of the known ones. Other parentheses are prose. */
+const unknownTag = (tag) =>
+  /^(bef|aft|lat|next|deploy|avant|après)/.test(tag) && !/^((before|after): (?!deploy.)\S|(later|next-story|deploy)$)/.test(tag);
+
 const UNTICKED = /^(\s*)[-*+] \[ \] /;
 const CHECKBOX = /^\s*[-*+] \[.\] /;
+const LIST_ITEM = /^\s*([-*+]|\d+[.)]) /;
+const NEAR_HEADING = /^ {0,3}#{1,6}\s*human[\s-]*to[\s-]*dos?\b/i;
+const HEADING = /^## Human to-do\b/;
 const indentOf = (line) => line.length - line.trimStart().length;
 
 /**
@@ -55,14 +72,22 @@ function uncheckedItems(lines, keeps = () => true) {
   return items;
 }
 
-/** For each line, whether it sits under `## Human to-do`. A heading inside a code block or a sentence is not one. */
-function todoLines(lines) {
-  let open = false;
+/** For each line, whether it is in a fenced code block (its fences included, the closing one excepted). */
+function fencedLines(lines) {
   let fence = false;
   return lines.map((line) => {
     if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    else if (!fence && /^##? /.test(line)) open = /^## Human to-do\b/.test(line);
-    return open && !fence;
+    return fence;
+  });
+}
+
+/** For each line, whether it sits under `## Human to-do`. A heading inside a code block or a sentence is not one. */
+function todoLines(lines) {
+  let open = false;
+  const fenced = fencedLines(lines);
+  return lines.map((line, index) => {
+    if (!fenced[index] && /^##? /.test(line)) open = HEADING.test(line);
+    return open && !fenced[index];
   });
 }
 
@@ -74,11 +99,10 @@ export function todoItems(text) {
 }
 
 /**
- * The bullets under `## Human to-do` that have no checkbox, as `{ line, text }`. One nested under a
- * checkbox item is a detail of that item, not an action of its own.
+ * The bullets and numbered items under `## Human to-do` that have no checkbox, as `{ line, text }`.
+ * One nested under a checkbox item is a detail of that item, not an action of its own.
  */
-function bareBullets(text) {
-  const lines = text.split(/\r?\n/);
+function bareBullets(lines) {
   const inSection = todoLines(lines);
   let item = Infinity;
   return lines.flatMap((line, index) => {
@@ -90,14 +114,34 @@ function bareBullets(text) {
     }
     if (indent > item) return [];
     item = Infinity;
-    return /^\s*[-*+] /.test(line) ? [{ line: index + 1, text: line.trim() }] : [];
+    return LIST_ITEM.test(line) ? [{ line: index + 1, text: line.trim() }] : [];
   });
+}
+
+/** The headings that look like `## Human to-do` and are not read as it. */
+function strayHeadings(lines) {
+  const fenced = fencedLines(lines);
+  return lines.flatMap((line, index) =>
+    !fenced[index] && NEAR_HEADING.test(line) && !HEADING.test(line) ? [{ line: index + 1, text: line.trim() }] : [],
+  );
+}
+
+/** The unticked items under `## Human to-do` whose deadline tag is not understood. */
+function unknownTags(lines) {
+  const inSection = todoLines(lines);
+  return lines.flatMap((line, index) =>
+    inSection[index] && unknownTag(tagOf(line)) ? [{ line: index + 1, text: line.trim() }] : [],
+  );
 }
 
 const masked = (item) =>
   item
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi, '(adresse email masquée)')
-    .replace(/(?:\+|\b00)237(?:[ .-]?\d){8,9}|\b6(?:[ .-]?\d){8}\b/g, '(numéro masqué)');
+    // With a prefix, with 237 alone, then without: a mobile (6…), a landline (222, 233, 242, 243).
+    .replace(
+      /(?:\+|\b00)237(?:[ .-]?\d){8,9}|\b237[ .-]?[26](?:[ .-]?\d){8}\b|\b6(?:[ .-]?\d){8}\b|\b2[ .-]?(?:22|33|42|43)(?:[ .-]?\d){6}\b/g,
+      '(numéro masqué)',
+    );
 
 const names = (dir, prefix) =>
   readdirSync(dir, { withFileTypes: true })
@@ -134,17 +178,17 @@ function owners(root) {
   return found.filter((owner) => owner.items.length);
 }
 
-/** One `path:line: bullet` per bullet without a checkbox. */
-function unboxed(root) {
+/** One `path:line: text` per thing `find` names in the lines of each index and story. */
+function findings(root, find) {
   return documents(root).flatMap(({ files }) =>
-    files.flatMap(({ path, text }) => bareBullets(text).map((bullet) => `${path}:${bullet.line}: ${masked(bullet.text)}`)),
+    files.flatMap(({ path, text }) => find(text.split(/\r?\n/)).map((found) => `${path}:${found.line}: ${masked(found.text)}`)),
   );
 }
 
 /** The generated part, without its markers. No date and no count: two branches that add lines merge. */
 export function generate(root) {
   const all = owners(root);
-  const sectionOf = (item) => SECTIONS.findIndex((section) => section.holds(item));
+  const sectionOf = (item) => SECTIONS.findIndex((section) => section.holds(tagOf(item)));
   const blocks = SECTIONS.flatMap(({ title }, rank) => {
     const stories = all.flatMap(({ label, link, items }) => {
       const mine = items.filter((item) => sectionOf(item) === rank);
@@ -158,7 +202,7 @@ export function generate(root) {
 /** The checklist split around its generated part. Throws when the markers are not both there, once. */
 function split(root) {
   const path = join(root, CHECKLIST);
-  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const text = existsSync(path) ? readFileSync(path, 'utf8').replace(/\r\n/g, '\n') : '';
   const [head, rest, ...more] = text.split(BEGIN);
   const [body, tail, ...extra] = (rest ?? '').split(END);
   if (tail === undefined || more.length || extra.length)
@@ -197,14 +241,26 @@ const shortened = (entry) => {
 
 const report = (title, entries) => (entries.length ? [`${title} (${entries.length}):`, ...entries.map(shortened)] : []);
 
-const unboxedReport = (root) => {
-  const found = unboxed(root);
-  if (!found.length) return [];
+/** What the stories hold that the checklist would drop or misfile, each kind with what to do about it. */
+function strays(root) {
   return [
-    'Give each its checkbox (`- [ ]`, or `- [x]` with why), or write it as a sentence.',
-    ...report('Bullets without a checkbox under « ## Human to-do »', found),
-  ];
-};
+    {
+      advice: 'Give each its checkbox (`- [ ]`, or `- [x]` with why), or write it as a sentence.',
+      title: 'Bullets without a checkbox under « ## Human to-do »',
+      found: findings(root, bareBullets),
+    },
+    {
+      advice: 'Nothing under such a heading is read: write it exactly as « ## Human to-do ».',
+      title: 'Headings to write « ## Human to-do »',
+      found: findings(root, strayHeadings),
+    },
+    {
+      advice: 'Use (before: …), (after: …), (later), (next-story) or (deploy), or drop the tag.',
+      title: 'Unknown deadline tags under « ## Human to-do »',
+      found: findings(root, unknownTags),
+    },
+  ].flatMap(({ advice, title, found }) => (found.length ? [advice, ...report(title, found)] : []));
+}
 
 /** What keeps the checklist from matching the stories, else nothing. */
 function mismatch(root) {
@@ -223,9 +279,9 @@ function mismatch(root) {
   ];
 }
 
-/** Null when the checklist matches the stories and every bullet has its checkbox, else what to do. */
+/** Null when the checklist matches the stories and nothing is dropped or misfiled, else what to do. */
 export function checkChecklist(root) {
-  const problems = [...mismatch(root), ...unboxedReport(root)];
+  const problems = [...mismatch(root), ...strays(root)];
   return problems.length ? problems.join('\n') : null;
 }
 
@@ -244,7 +300,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else process.stdout.write(`${CHECKLIST} matches the stories.\n`);
   } else {
     writeChecklist(root);
-    const warnings = unboxedReport(root);
+    const warnings = strays(root);
     if (warnings.length) process.stderr.write(`${warnings.join('\n')}\n`);
     process.stdout.write(`${CHECKLIST} written.\n`);
   }

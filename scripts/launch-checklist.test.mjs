@@ -143,7 +143,7 @@ test('a bullet without a checkbox under « ## Human to-do » is named by file an
   });
   writeChecklist(root);
   const problem = checkChecklist(root);
-  assert.match(problem, /Bullets without a checkbox under « ## Human to-do » \(1\):\n {2}epics\/epic-01-base\/story-01-02-the-thing\/story\.md:8: - \(before: deploy\) Forgotten box/);
+  assert.match(problem, /Bullets without a checkbox under « ## Human to-do » \(2\):\n {2}epics\/epic-01-base\/story-01-02-the-thing\/story\.md:8: - \(before: deploy\) Forgotten box\n {2}epics\/epic-01-base\/story-01-02-the-thing\/story\.md:9: 1\. not a bullet/);
   assert.doesNotMatch(problem, /a detail of it|in a code block|no longer matches/);
 });
 
@@ -155,4 +155,53 @@ test('the command names a bullet without a checkbox: exit 1 with --check, a warn
   const checked = spawnSync(process.execPath, [SCRIPT, '--check', '--root', root], { encoding: 'utf8' });
   assert.equal(checked.status, 1);
   assert.match(checked.stderr, /story\.md:5:/);
+});
+
+test('a numbered item under « ## Human to-do » is named, with or without a box, unless it details a checkbox item', () => {
+  const root = repo({ [STORY]: story('- [ ] (later) An action', '  1. a step of it', '', '1. (before: deploy) Pay', '2) [ ] Buy') });
+  writeChecklist(root);
+  const problem = checkChecklist(root);
+  assert.match(problem, /Bullets without a checkbox under « ## Human to-do » \(2\):\n.*story\.md:8: 1\. \(before: deploy\) Pay\n.*story\.md:9: 2\) \[ \] Buy/);
+  assert.doesNotMatch(problem, /a step of it/);
+});
+
+test('a heading that nearly says « ## Human to-do » is named, not skipped', () => {
+  for (const heading of ['## Human to-dos', '### Human to-do', '## Human todo', '## Human To-Do']) {
+    const root = repo({ [STORY]: ['# Story 01-02 — La chose', '', heading, '', '- [ ] (before: deploy) Lost'] });
+    writeChecklist(root);
+    assert.match(checkChecklist(root) ?? '', /Headings to write « ## Human to-do » \(1\):\n.*story\.md:3: /, heading);
+  }
+  const quoted = repo({ [STORY]: ['# Story', '', 'Under `## Human to-dos`.', '```', '## Human to-dos', '```', '## Human prerequisites'] });
+  writeChecklist(quoted);
+  assert.equal(checkChecklist(quoted), null);
+});
+
+test('case and spacing do not misfile a deadline', () => {
+  const root = repo({ [STORY]: story('- [ ] (Before: deploy) Capital', '- [ ]  (before:  deploy) Spaces', '- [ ] ( before:deploy ) Tight') });
+  writeChecklist(root);
+  const text = checklist(root);
+  assert.doesNotMatch(text, /### Autres échéances|### Sans échéance/);
+  assert.equal(checkChecklist(root), null);
+});
+
+test('a deadline tag that is not understood is named by file and line', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy, prod) A', '- [ ] (before deploy) B', '- [ ] (befor: deploy) C', '- [ ] (before: close) D', '- [ ] (decision) E', '- [ ] (once the accounts exist) F') });
+  writeChecklist(root);
+  const problem = checkChecklist(root);
+  assert.match(problem, /Unknown deadline tags under « ## Human to-do » \(3\):\n.*story\.md:5: .*\n.*story\.md:6: .*\n.*story\.md:7: /);
+});
+
+test('masks a number written with 237 and no plus, and a landline, but no date, number of story, hash, price or migration', () => {
+  const numbers = ['237 6 99 00 11 22', '237699001122', '237 222 22 33 44', '222 22 33 44', '233-42-11-00', '242000000'];
+  const kept = 'the 30/12/2026, 2026-12-30, 22-12-2026, story 13-06, commit dae3ed44 or 2334567, 3 000 F, 2 500 000 F, `20261206110000_no_reference_moderation`, 237 tests';
+  const root = repo({ [STORY]: story(`- [ ] (later) Call ${numbers.join(', ')}; keep ${kept}.`) });
+  writeChecklist(root);
+  assert.ok(checklist(root).includes(`Call ${numbers.map(() => '(numéro masqué)').join(', ')}; keep ${kept}.`), checklist(root));
+});
+
+test('a checklist with CRLF line endings that says the right thing passes the check', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain', '- [ ] (later) Next') });
+  writeChecklist(root);
+  writeFileSync(join(root, 'docs/launch-checklist.md'), checklist(root).replace(/\n/g, '\r\n'));
+  assert.equal(checkChecklist(root), null);
 });
