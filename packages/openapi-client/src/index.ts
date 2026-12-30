@@ -193,3 +193,6 @@ export type PublicRequests = components['schemas']['PublicRequestsDto'];
 export type RequestFound = components['schemas']['RequestFoundDto'];
 export type RequestCondition = components['schemas']['RequestCondition'];
 export type RequestSupport = components['schemas']['RequestSupportDto'];
+
+/** Story 08-01: where the reader's payment of an order stands. */
+export type Payment = components['schemas']['PaymentDto'];

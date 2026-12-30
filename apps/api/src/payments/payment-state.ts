@@ -24,6 +24,8 @@ export function readerState(
   orderStatus: OrderStatus,
   operation: { state: ProviderOperationState; orderOutcome: PaymentOrderOutcome | null; raw: unknown } | null,
 ): { state: ReaderPaymentState; failure: PaymentFailure | null } {
+  // Paid through this operation: paid, whatever the order became since (a shop's refusal is a refund, 08-07).
+  if (operation?.state === 'SUCCEEDED' && operation.orderOutcome === 'PAID') return { state: 'PAID', failure: null };
   if (!UNPAID.includes(orderStatus)) return { state: 'PAID', failure: null };
   if (!operation) return { state: 'FAILED', failure: 'UNAVAILABLE' };
   switch (operation.state) {

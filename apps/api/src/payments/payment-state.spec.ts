@@ -22,6 +22,7 @@ describe('readerState (story 08-01): what the reader’s page reads', () => {
     expect(readerState('PAID', op('SUCCEEDED', { orderOutcome: 'PAID' }))).toEqual({ state: 'PAID', failure: null });
     expect(readerState('HANDED_OVER', op('PENDING'))).toEqual({ state: 'PAID', failure: null });
     expect(readerState('ACCEPTED', null)).toEqual({ state: 'PAID', failure: null });
+    expect(readerState('CANCELLED', op('SUCCEEDED', { orderOutcome: 'PAID' }))).toEqual({ state: 'PAID', failure: null });
   });
 
   it('fails with why: refused on the phone, duplicate, bad number, anything else unavailable', () => {

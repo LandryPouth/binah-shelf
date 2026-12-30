@@ -9,9 +9,9 @@ import { kindOf } from './journal-kinds.js';
 
 /**
  * What the journal holds for the platform's own use (a callback request, a Cloudinary asset, the migration that
- * applied a change, 03-07; the ref naming an order's line, 09-01): never shown as a change.
+ * applied a change, 03-07; the ref naming an order's line, 09-01; the operation behind a payment's line, 08-01): never shown as a change.
  */
-const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId', 'appliedBy', 'orderRef']);
+const INTERNAL_FIELDS = new Set(['requestId', 'sourceId', 'publicId', 'appliedBy', 'orderRef', 'operationId']);
 /** A number in E.164 (`+237…`), wherever it sits in `before` / `after`. */
 const E164 = /^\+\d{8,15}$/;
 

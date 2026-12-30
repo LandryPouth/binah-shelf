@@ -22,6 +22,9 @@ export function msisdnOf(value: unknown): unknown {
   return digits.replace(/^(?:\+|00)?237(?=6\d{8}$)/, '');
 }
 
+/** No field: the payment is the session's order's; any query field is refused by the validation pipe. */
+export class PaymentQueryDto {}
+
 export class PayOrderDto {
   @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE).' })
   @IsIn(PAYMENT_OPERATORS)

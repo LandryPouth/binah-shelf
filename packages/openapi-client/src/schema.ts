@@ -1440,6 +1440,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{ref}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PaymentsController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{ref}/payments/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PaymentsController_current"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/phone-verifications": {
         parameters: {
             query?: never;
@@ -4904,6 +4936,41 @@ export interface components {
             lowStockThreshold: number;
             /** @description LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy) */
             stockState: components["schemas"]["StockState"];
+        };
+        PayOrderDto: {
+            /**
+             * @description MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE).
+             * @enum {string}
+             */
+            operator: "MTN" | "ORANGE";
+            /**
+             * @description The paying number, 9 digits from 6 (spaces and a +237 prefix are dropped).
+             * @example 671731430
+             */
+            msisdn: string;
+        };
+        PaymentDto: {
+            /**
+             * Format: uuid
+             * @description The order’s payment: the same one answers a replay.
+             */
+            paymentId: string;
+            /** @enum {string} */
+            state: "WAITING_PHONE" | "PAID" | "FAILED" | "CHECKING";
+            /**
+             * @description Why it failed (state FAILED), else null.
+             * @enum {string|null}
+             */
+            failure: "REFUSED" | "DUPLICATE" | "BAD_NUMBER" | "UNAVAILABLE" | null;
+            /** @enum {string} */
+            operator: "MTN" | "ORANGE";
+            /**
+             * @description The paying number (the reader’s own).
+             * @example 671731430
+             */
+            msisdn: string;
+            /** @description Whole CFA francs asked. */
+            amountXaf: number;
         };
         VerifiedPhoneDto: {
             /**
@@ -11271,6 +11338,135 @@ export interface operations {
                 };
             };
             /** @description LISTING_NOT_FOUND: unknown, or another shop's copy (its existence is not said) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayOrderDto"];
+            };
+        };
+        responses: {
+            /** @description The payer is asked on their phone; while a payment is open, unknown or done, the same payment and nothing sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYMENT_OPERATOR_UNAVAILABLE: Orange, until story 08-02 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    PaymentsController_current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the payment stands, as the page reads it every 3 s */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND: unknown, or another reader's; PAYMENT_NOT_FOUND: nothing asked yet */
             404: {
                 headers: {
                     [name: string]: unknown;

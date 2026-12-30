@@ -6209,6 +6209,166 @@
         ]
       }
     },
+    "/v1/orders/{ref}/payments": {
+      "post": {
+        "operationId": "PaymentsController_pay",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The payer is asked on their phone; while a payment is open, unknown or done, the same payment and nothing sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PAYMENT_OPERATOR_UNAVAILABLE: Orange, until story 08-02",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/payments/current": {
+      "get": {
+        "operationId": "PaymentsController_current",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the payment stands, as the page reads it every 3 s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's; PAYMENT_NOT_FOUND: nothing asked yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/v1/phone-verifications": {
       "get": {
         "operationId": "PhoneVerificationController_mine",
@@ -17822,6 +17982,82 @@
           "listingId",
           "lowStockThreshold",
           "stockState"
+        ]
+      },
+      "PayOrderDto": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "ORANGE"
+            ],
+            "description": "MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE)."
+          },
+          "msisdn": {
+            "type": "string",
+            "example": "671731430",
+            "description": "The paying number, 9 digits from 6 (spaces and a +237 prefix are dropped)."
+          }
+        },
+        "required": [
+          "operator",
+          "msisdn"
+        ]
+      },
+      "PaymentDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The order’s payment: the same one answers a replay."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING_PHONE",
+              "PAID",
+              "FAILED",
+              "CHECKING"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "REFUSED",
+              "DUPLICATE",
+              "BAD_NUMBER",
+              "UNAVAILABLE"
+            ],
+            "nullable": true,
+            "description": "Why it failed (state FAILED), else null."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "ORANGE"
+            ]
+          },
+          "msisdn": {
+            "type": "string",
+            "example": "671731430",
+            "description": "The paying number (the reader’s own)."
+          },
+          "amountXaf": {
+            "type": "number",
+            "description": "Whole CFA francs asked."
+          }
+        },
+        "required": [
+          "paymentId",
+          "state",
+          "failure",
+          "operator",
+          "msisdn",
+          "amountXaf"
         ]
       },
       "VerifiedPhoneDto": {
