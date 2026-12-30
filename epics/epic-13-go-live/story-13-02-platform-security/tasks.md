@@ -18,10 +18,11 @@
 ## Human to-do
 
 - [ ] (before: deploy) Give a working contact address for `security.txt` (`SECURITY_CONTACT`); create `security@<domain>` once the domain exists.
-- [ ] (before: deploy) Turn on Dependabot alerts in the repository settings; check « Require actions to be pinned to a full-length commit SHA ».
+- [ ] (before: deploy) Turn on Dependabot alerts and « Private vulnerability reporting » in the repository settings (without it, the report form that stands in for `SECURITY_CONTACT` is closed); check « Require actions to be pinned to a full-length commit SHA ».
 - [ ] (before: deploy) FIDO2 keys or 2FA on GitHub, Vercel, Render, the database provider, Cloudinary, Sentry, Meta, Resend, DeepL, UptimeRobot.
 
-- [ ] (before: deploy) Set `CSP_ENFORCE=true` in Vercel Production; leave it unset in Preview, whose console then shows any violation without blocking.
+- [ ] (before: deploy) Check that every subdomain of the domain answers over HTTPS, before the first production answer: HSTS covers them all for a year (`includeSubDomains`).
+- [ ] (before: deploy) Set `CSP_ENFORCE=true` in Vercel Production (the build refuses to go on without it); leave it unset in Preview, whose console then shows any violation without blocking.
 - [ ] (before: deploy) Have the lawyer confirm the breach notification of `docs/security/incident.md`: which authority, which deadline (law 2024/017, article 22).
 
 ## Result
@@ -29,9 +30,10 @@
 - API: `configureApp` sets the headers and the CORS (`app.setup.ts`), for every answer. Web: `lib/security-headers.ts`, `proxy.ts` (CSP and nonce), `next.config.ts` (fixed headers), `/.well-known/security.txt`.
 - Repository: actions pinned to full SHAs (`scripts/check-pinned-actions.mjs`, in `lint` and `api:check`), `.github/dependabot.yml`, CI job `audit` (warning only). Guides: `docs/security/` (4 files, fr).
 - Two defects found by building and opening the production site, both fixed with a test: `next build` stopped on an `@/` import reached from `next.config.ts`; zod's `new Function` probe raised a violation on every page.
-- Browser (30/12, `heavy pnpm run test:e2e:csp`, headless Chromium rev 1223, production build, CSP enforced): **28 passed (7.5m)**, 390 and 1440 px, fr and en. Each run opens the pages of a visitor, a reader, a seller and an admin, places an order, and checks that another origin and an inline handler are refused.
-- Targeted tests (30/12): api unit 44 (`app.setup`, `common/config`), api integration 38 (session cookies, sessions, conventions), web 33 (headers, env list), shared 4 (accounts), e2e fixtures 46, scripts 126. Typecheck and lint of every package pass; `lint:deps` passes.
-- Not proven: a photo sent through the seller's own form to the real Cloudinary (the suite checks the policy with intercepted requests from that page); the pages in `cdt` (criterion 7, see plan.md); the headers on Vercel and Render (13-06); the workflows' new steps on GitHub (first run with the PR and the nightly E2E).
+- Browser, after review round 1 (30/12, `heavy pnpm --filter @binah/e2e-tests test:e2e:csp`, headless Chromium rev 1223, production build, CSP enforced): **44 passed (7.7m)**, 390 and 1440 px, fr and en. Pages of a visitor, a reader, a seller and an admin; every page of a checkout; a photo sent through the form (ticket, Cloudinary and confirmation intercepted); the camera kept from `/fr` to the studio by links; the static 500 page; answers the proxy does not stamp.
+- The first run (28 passed) and the first one after the fixes (40 of 44) showed a hole: the accounts were French, so the first signed-in `/en` page of each visit turned into `/fr` and was examined in French. The suite now gives the account the project's language and checks that each page keeps it.
+- Targeted tests after round 1 (30/12): web 40 (security headers, env list, global error), api 50 (`app.setup`, `common/config`), pinned actions 8, e2e fixtures 46. Typecheck of web, api and e2e-tests, and lint of the touched files, pass.
+- Not proven: a photo on the real Cloudinary; a real camera (the suite reads the policy Chromium applies: its headless build has no camera); the pages in the owner's Chrome (`cdt`); the headers on Vercel and Render (13-06), the replacement of the minimal CSP by the page's included; the two nightly jobs on GitHub (first run after the merge).
 - `develop` (e5133164) is merged in: the browser suite needs its admin second-factor fixture.
 
 ### Rollback Notes

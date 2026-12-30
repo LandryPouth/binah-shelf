@@ -23,7 +23,7 @@ Exposed on the internet, the app must not be framed, sniffed, downgraded to HTTP
 - [x] Given the session cookie in production mode, When set, Then `HttpOnly`, `Secure` and `SameSite` are as specified (test).
 - [x] Given a workflow using `actions/checkout@v4`, When the tests run, Then they fail asking for a SHA.
 - [x] Given `/.well-known/security.txt`, When fetched, Then it is valid (contact, expires) and served as text.
-- [ ] Given the pages above at 390 px and 1440 px in `/fr` and `/en` under the enforced CSP, When opened with `cdt`, Then no violation and no broken image or script.
+- [x] Given the pages above at 390 px and 1440 px in `/fr` and `/en` under the enforced CSP, When opened in headless Chromium by the Playwright suite on the production build (`test:e2e:csp`; planned with `cdt`, see plan.md Decisions), Then no violation and no broken image or script.
 
 ## Edge Cases
 
