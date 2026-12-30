@@ -296,6 +296,52 @@ describe('/v1/seller/requests (story 11-05): tabs, green dot, the full answer, t
     });
   });
 
+  it('story 15-11 (criterion 12): a request linked to one printing is answered and found by a copy of the other; « Newport, Cal » is the same book', async () => {
+    const reader = await world.reader('works');
+    const page = await world.sellerShop('page-works', 'Page 237', 'YAOUNDE');
+    const printing = (title: string, author: string, language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author, language });
+    const tag = randomUUID().slice(0, 8);
+    for (const [asked, offered, i] of [['en', 'fr', 1], ['fr', 'en', 2]] as const) {
+      const linkedTo = await printing(`Profondeur ${tag} ${i}`, 'Cal Témoin', asked);
+      const other = await printing(`Profondeur ${tag} ${i}`, 'Témoin, Cal', offered);
+      const id = await ask(reader.cookie, { title: linkedTo.title, bookSlug: linkedTo.slug });
+
+      // The draft typed « Newport, Cal » for a request typed « Cal Newport »: no « un autre livre ».
+      const ready = await world.readyDraft(page, id, { book: { ...other, author: 'Témoin, Cal' }, byTitleOnly: true });
+      const draft = (await http().get(`/v1/seller/drafts/${ready.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+      expect(draft.request.mismatch).toBeNull();
+      await world.publish(page, ready.draftId).then((res) => expect(res.status).toBe(200));
+
+      const request = await prisma.bookRequest.findUniqueOrThrow({ where: { id } });
+      expect(request).toMatchObject({ status: 'FOUND', bookId: linkedTo.id, foundShops: 1 });
+      expect((await prisma.requestAnswer.findFirstOrThrow({ where: { requestId: id, storeId: page.shop.id } })).bookId).toBe(other.id);
+    }
+  });
+
+  it('story 15-11: a « Collectif » book groups with nothing: it is compared exactly, and only its own copy answers', async () => {
+    const reader = await world.reader('collectif');
+    const page = await world.sellerShop('page-collectif', 'Page 237', 'YAOUNDE');
+    const title = `Mathématiques ${randomUUID().slice(0, 8)}`;
+    const printing = (language: string) => createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title, author: 'Collectif', language });
+    const asked = await printing('fr');
+    const other = await printing('en');
+    const id = await ask(reader.cookie, { title, bookSlug: asked.slug });
+
+    // Another author typed: another book, though « Auteurs divers » names nobody either.
+    const wrong = await world.readyDraft(page, id, { book: { ...other, author: 'Auteurs divers' }, byTitleOnly: true });
+    const draft = (await http().get(`/v1/seller/drafts/${wrong.draftId}`).set('Cookie', page.owner.cookie).expect(200)).body as { request: { mismatch: string | null } };
+    expect(draft.request.mismatch).toBe('BOOK');
+
+    // The other language's « Mathématiques » is another book: it answers nothing.
+    await byCopy(page, id, { book: other });
+    expect(await prisma.requestAnswer.count({ where: { requestId: id } })).toBe(0);
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('OPEN');
+
+    // Its own copy answers it.
+    await byCopy(page, id, { book: asked });
+    expect((await prisma.bookRequest.findUniqueOrThrow({ where: { id } })).status).toBe('FOUND');
+  });
+
   it('roles and other city', async () => {
     const reader = await world.reader('roles');
     const id = await ask(reader.cookie, { title: 'Les Soleils des indépendances' });
