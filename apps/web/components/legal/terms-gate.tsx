@@ -94,11 +94,8 @@ export function TermsGate({ needsTerms, children }: { needsTerms: boolean; child
           setDone(true);
           settle(true);
         }}
-        onLeft={() => {
-          // The session is gone, and what was waiting for it with it: never sent again.
-          waiting.current = [];
-          setRefused(false);
-        }}
+        // The session is gone: what waited for it gets its refusal back, never sent again.
+        onLeft={() => settle(false)}
       />
     </>
   );

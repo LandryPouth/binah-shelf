@@ -2050,7 +2050,8 @@
       "unavailable": "Les photos sont indisponibles pour le moment.",
       "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
-      "notApproved": "Votre boutique n'est pas validée pour l'instant."
+      "notApproved": "Votre boutique n'est pas validée pour l'instant.",
+      "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
     },
     "cover": {
       "title": "Couverture de l'édition",
@@ -3283,7 +3284,8 @@
           "unavailable": "Les photos sont indisponibles pour le moment.",
           "tooMany": "Trop de photos envoyées pour le moment : réessayez plus tard.",
           "failed": "L'envoi n'a pas abouti.",
-          "notApproved": "L'envoi n'a pas abouti."
+          "notApproved": "L'envoi n'a pas abouti.",
+          "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
         }
       }
     },
@@ -4084,7 +4086,8 @@
       "close": "Fermer",
       "errors": {
         "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
-        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez."
+        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez.",
+        "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
       },
       "names": {
         "ROMANS": "Romans",
@@ -4251,7 +4254,8 @@
         "unavailable": "Indisponible",
         "tooMany": "Trop de photos",
         "failed": "Échec de l’envoi",
-        "notApproved": "Indisponible"
+        "notApproved": "Indisponible",
+        "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
       }
     },
     "banner": {

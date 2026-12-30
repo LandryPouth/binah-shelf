@@ -1224,7 +1224,8 @@
       "unavailable": "Photos are unavailable for now.",
       "tooMany": "Too many photos sent for now: publish the books in progress, or try again later.",
       "failed": "The upload did not go through.",
-      "notApproved": "Your bookshop is not approved yet."
+      "notApproved": "Your bookshop is not approved yet.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     },
     "cover": {
       "title": "Edition cover",
@@ -3283,7 +3284,8 @@
           "unavailable": "Photos are unavailable for now.",
           "tooMany": "Too many photos sent for now: try again later.",
           "failed": "The upload did not go through.",
-          "notApproved": "The upload did not go through."
+          "notApproved": "The upload did not go through.",
+          "terms": "Accept the terms of use to continue: open “My account”."
         }
       }
     },
@@ -4084,7 +4086,8 @@
       "close": "Close",
       "errors": {
         "signedOut": "Your session expired: sign in again to save your tastes.",
-        "failed": "Your tastes could not be saved. Try again."
+        "failed": "Your tastes could not be saved. Try again.",
+        "terms": "Accept the terms of use to continue: open “My account”."
       },
       "names": {
         "ROMANS": "Novels",
@@ -4251,7 +4254,8 @@
         "unavailable": "Unavailable",
         "tooMany": "Too many photos",
         "failed": "Upload failed",
-        "notApproved": "Unavailable"
+        "notApproved": "Unavailable",
+        "terms": "Accept the terms of use to continue: open “My account”."
       }
     },
     "banner": {

@@ -29,6 +29,9 @@ const { AddToCart } = await import("@/components/cart/add-to-cart");
 const { CheckoutView } = await import("@/components/checkout/checkout-view");
 const { ParcelView } = await import("@/components/seller/parcel/parcel-view");
 const { saveLocale } = await import("@/lib/locale-client");
+const { fetchWithSession } = await import("@/lib/session-client");
+const { RequestCover } = await import("@/components/requests/request-cover");
+const { TastesButton, TastesProvider } = await import("@/components/connected-home/tastes-dialog");
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (status: number, body: unknown = null) =>
@@ -165,6 +168,73 @@ describe("an account that refuses the terms", () => {
     fetchMock.mockResolvedValueOnce(json(204));
     await accept();
     await noStep();
+  });
+});
+
+describe("review round 2: the step declined or left while a call waits", () => {
+  const declined = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Continuer à lire sans accepter" })));
+
+  /** Signed in and accepted when the page was read, then a call is refused: the step reopens. */
+  async function waitingCall() {
+    pathname = "/books/les-impatientes";
+    render(page(false, <p>La fiche</p>));
+    fetchMock.mockResolvedValueOnce(refused());
+    const answered = vi.fn<(status: number) => void>();
+    void fetchWithSession("/api/v1/me/tastes", { method: "PUT" }, fetchMock).then((res) => answered(res.status));
+    await step();
+    return answered;
+  }
+
+  it("signing out answers the waiting call with its refusal, never sending it again", async () => {
+    const answered = await waitingCall();
+    fetchMock.mockResolvedValueOnce(json(204));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" })));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(403));
+    expect(urls()).toEqual(["/api/v1/me/tastes", "/api/v1/auth/logout"]);
+  });
+
+  it("deleting the account too", async () => {
+    const answered = await waitingCall();
+    fetchMock.mockResolvedValueOnce(json(200, { hasPassword: false, providers: ["google"] }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer mon compte" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Supprimer mon compte ?" });
+    fireEvent.change(screen.getByLabelText("Tapez SUPPRIMER pour confirmer"), { target: { value: "SUPPRIMER" } });
+    fetchMock.mockResolvedValueOnce(json(204));
+    await act(async () => fireEvent.click(within(confirmation).getByRole("button", { name: "Supprimer mon compte" })));
+    await waitFor(() => expect(answered).toHaveBeenCalledWith(403));
+    expect(urls()).toEqual(["/api/v1/me/tastes", "/api/v1/me", "/api/v1/me"]);
+  });
+
+  it("a request's cover, the step declined: it says to accept the terms, not that a shop is not approved", async () => {
+    pathname = "/requests";
+    URL.createObjectURL = () => "blob:couverture";
+    URL.revokeObjectURL = () => {};
+    vi.stubGlobal("fetch", fetchMock);
+    render(page(false, <RequestCover onChange={() => {}} />));
+    fetchMock.mockResolvedValueOnce(refused());
+    const file = new File(["x"], "couverture.jpg", { type: "image/jpeg" });
+    await act(async () => fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } }));
+    await step();
+    await declined();
+    expect(await screen.findByRole("alert")).toHaveTextContent(fr.shelf.errors.terms);
+  });
+
+  it("the tastes, the step declined: it says to accept the terms", async () => {
+    pathname = "/";
+    render(
+      page(
+        false,
+        <TastesProvider tastes={[]}>
+          <TastesButton>Affiner mes goûts</TastesButton>
+        </TastesProvider>,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Affiner mes goûts" }));
+    fetchMock.mockResolvedValueOnce(refused());
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Mettre à jour" })));
+    await step();
+    await declined();
+    expect(await screen.findByText(fr.shelf.errors.terms)).toBeInTheDocument();
   });
 });
 
