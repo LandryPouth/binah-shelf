@@ -181,6 +181,11 @@ Ce qu'on en retient :
 11. `ETAT 201` à l'encaissement : un IDOPER est-il parfois donné, et l'opération peut-elle encore aboutir ? La lecture d'une opération renvoie-t-elle toujours son IDOPER ? (08-01 suit l'IDOPER s'il existe, et n'accepte pas la réponse d'un autre.)
 12. `ETAT 500` ou `501` à l'encaissement : la demande a-t-elle pu partir vers le téléphone ? (08-01 ne dit ni payé ni échoué, et n'en renvoie pas une autre.)
 13. Un IDOPER à côté d'un code d'erreur (202 à 205, 500, 600) est-il possible, et désigne-t-il alors l'opération demandée ou, pour 600, la précédente ? (08-01 le suit et le signale, sauf à côté d’un 600 : jamais suivi, seulement signalé.)
+14. Orange en mode passif : un code que personne n'a composé finit-il par répondre 403, et au bout de combien de temps ? (08-02 continue de suivre l'opération, puis la remet au propriétaire après 24 h.)
+15. Un code Orange peut-il encore être payé après les 180 s, après qu'un autre code a été donné, depuis un autre téléphone ou une autre puce que `msisdn`, ou pour un autre montant ? Le suivi ne renvoie aucun montant. (08-02 ne donne jamais deux codes pour une commande, et nomme le numéro et le montant.)
+16. Forme exacte de `MODE_ORANGE`, `USSD_CLIENT`, `TEL_URI` (le `#` est-il encodé ?), `MONTANT_A_COMPOSER` (frais compris ? à taper par le payeur ?) et `CLIENT_VALIDATION_SEC`. (08-02 n'affiche aucun code si le code est illisible ou si le montant n'est pas celui de la commande.)
+17. Contrôle 600 : durée exacte, et compte-t-il les demandes refusées, sans réponse, ou les dépôts ? Une réponse 600 prolonge-t-elle le délai ? (08-11 attend 5 minutes puis demande confirmation.)
+18. Comment MMGate trouve-t-il l'opérateur d'un numéro, l'appel n'en portant aucun ? À qui sont les 62, 66 et 685 ? (08-02 suit les préfixes connus, puis ce que dit la réponse.)
 
 ## 8. Essais en argent réel (avec le propriétaire, petits montants)
 
@@ -201,6 +206,7 @@ Préalables :
 | 8 | Dépôt vers un numéro invalide | 310 |
 | 9 | Solde avant et après | Les écarts expliquent montants et commissions |
 | 10 | Frais réels | Lire la colonne « Commission » de chaque ligne |
+| 11 | Orange (08-02), sur un iPhone puis un Android | Le code affiché se compose ; « Composer » remplit le clavier sur Android ; un code composé après 3 min, et un depuis une autre puce : noter la réponse |
 
 ## 9. Décisions du propriétaire (14/12/2026)
 
@@ -217,7 +223,7 @@ Elles remplacent les recommandations de la proposition de l'epic 08.
 | 7 | Nom du titulaire | **Vérifié avant le premier versement** d'une boutique (v1 `INSERIDENTITE`, mot de passe côté serveur seulement). | 08-05 |
 | 8 | Frais MMGate | **Ajoutés à nos 10 % en un taux global.** Au début, **le client paie tout** (frais de service inclus dans ce qu'il paie). Taux et répartition client / boutique **modifiables dans l'admin** (remplace 10-06). | 08-03 |
 | 9 | Remboursement | **Partiel** au MVP (un ou plusieurs livres d'une commande). Le système de retours complet est l'epic 17. | 08-07 |
-| 10 | Doublon 600 | **Bloquer 5 min**, demander au client de réessayer après, et renvoyer avec la confirmation seulement s'il confirme. | 08-02 |
+| 10 | Doublon 600 | **Bloquer 5 min**, demander au client de réessayer après, et renvoyer avec la confirmation seulement s'il confirme. | 08-11 |
 | 11 | Utilisateur MMGate | **« binah-api »**, dédié au serveur, avec son propre jeton. | index (action humaine) |
 | 12 | Raisons de remboursement | Liste fermée, preuve proportionnée (§10). | 09-04, 09-05, 08-07 |
 

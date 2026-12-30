@@ -2,39 +2,179 @@
 
 ## Implementation Context
 
-Likely files:
-- `apps/api/src/payments/{payments.service,payments.dto}.ts`, `provider/{normalise,mmgate.provider,simulated.provider}.ts` (+ specs);
-- migration: `PaymentIntent.duplicateBlockedUntil`, `ProviderOperation.ussd` (JSON without secrets);
-- `apps/api/test/payments-orange.e2e-spec.ts`;
-- web `components/payments/{orange-steps,duplicate-wait}.tsx`, fr/en keys.
+Files:
+- API `apps/api/src/payments`: `provider/{normalise,simulated.provider}.ts`, new `dial-code.ts` (pure: the code, the amount, the time), `operation-step.ts`, `operation-book.ts` (`writeCollected`, `fail`), `payment-settlement.service.ts` (erase the code), `payments.service.ts` (`pay`, `begin`, `current`), `payments.dto.ts`, `payments.controller.ts` (descriptions); `common/errors/error-codes.ts` and `packages/shared/src/errors.ts`;
+- migration `<timestamp>_orange_dial_code` and its `.down.sql`; `openapi.json` and `packages/openapi-client` regenerated;
+- web: `components/payments/{pay-order,payment-view}.tsx`, new `components/payments/dial-code.tsx`, `lib/payments.ts` (`payOrder` hardcodes `operator: "MTN"`), `messages/{fr,en}.json`;
+- tests: `payments/provider/normalise.spec.ts`, `payments/dial-code.spec.ts`, `payments/payment-state.spec.ts`, `test/payments-orange.e2e-spec.ts`, `test/payments.e2e-spec.ts` (two tests refuse Orange today), `test/migrations/`, web `__tests__/{payment,payment-orange,order-page-payment,help-page}.test.tsx`.
 
-Search anchors: `collect`, `duplicate`, `requiresConfirmDuplicate`, `TEL_URI`, `CLIENT_VALIDATION_SEC`.
+Search anchors: `PAYMENT_OPERATOR_UNAVAILABLE`, `MIN_HOLD_LEFT_MS`, `writeCollected`, `tellingOperation`, `PAYMENT_POLL_FOR_MS`, `numberOrange`, `checking.ended`.
 
 Execution mode: `STRICT`. Scout pre-step: no.
 
-Avoid: the polling schedule of 08-01 (reuse it); any money booking.
-
-Validation focus:
-- a confirmation is the only path to the duplicate header, and never before 5 min;
-- `TEL_URI` validated before it reaches the page.
+Avoid: a second open operation, a change to `ProviderOperation_one_open`, the job's schedule, `markPaid`, any ledger entry, the duplicate header.
 
 ## Decisions
 
-- 5-minute block (owner decision 10) rather than MMGate's ~10-minute window: after 5 minutes the reader may confirm, and MMGate still needs the header.
-- « Relancer » is a new operation on the same intent, so G2's « never two open collections » becomes « never two without the reader asking »; a double success is refunded (08-07).
+All « Assumption (owner absent) », taken on 30/12/2026 after the situations review. Order of reasons: nobody pays twice and no money goes to the wrong person; the reader knows what to do next; the smallest story.
+
+- **No « Relancer ».** The study does not say that an old code dies after 180 s, nor that it dies when another is given. Two codes on one order are two possible charges. The reader is not stuck without it: a reservation lasts 15 minutes at most, a refused code can be retried at once, and an order that ended can be placed again. It also removes the review's questions on two numbers, two successes and their refunds. The price, accepted: a reader who misses the 3 minutes, when MMGate does not answer 403, waits for the end of the reservation.
+- **No early cancel after a missed code.** Same reason: the first code may still be paid.
+- **No number or operator copied onto the operation.** With one operation open at a time, the intent's number changes only once the earlier one is final with nothing taken: it is always the number of the only operation that can succeed.
+- **The number decides, a contrary `operator` is not an error.** Refusing it would add a code and a text for a case the page cannot produce. The dangerous side (an Orange number labelled MTN) is refused by the consent rule.
+- **Consent is not stored.** No Orange operation can exist without it: the row and its `createdAt` are the record. One exception: an unknown number sent as MTN and answered by Orange; the code screen then says the 3 minutes itself.
+- **Our own `tel:` link, never `TEL_URI`.** The page gets a checked code only, so there is no scheme to attack. `#` is written `%23`.
+- **« Composer » on Android only.** Apple documents that the Phone app does not dial a link holding `*` or `#` (not checked on a device: owner's test). A button that does nothing is worse than none; the code stands in large type everywhere.
+- **A missing or different amount shows no code.** `MONTANT_A_COMPOSER` may include a fee, nobody knows (question 16). A reader must never pay another amount than the order's.
+- **The time to dial counts from before the call**, so the page never gives more time than Orange does, and ends 1 minute before the reservation, so the job can still read the payment (every 30 s after 2 minutes). Hence 4 minutes: 3 to dial, 1 to be read.
+- **`secondsLeft`, not a date**: a phone whose clock is wrong would hide a good code or show a dead one.
+- **The code is not withdrawn when the shop is suspended.** 3 minutes, very rare, the money is owed back and said so; a check would lock the shop's row at every read.
+- **No CHECK on the code's column.** A refused write would lose the IDOPER, which is money nobody can follow. The one function that reads the code checks it.
+- The « ended » sentence changes for MTN too. « Ne payez pas de nouveau » alone left a reader who never confirmed with nothing to do, for ever. The secret code is what separates the two cases, and only she knows. « Remettre dans le panier » stays hidden (08-01): one tap there would be too easy for someone who did pay.
+- API contract: `PaymentDto.dial` and `PayOrderDto.consent` are new; `operator` stays required, its meaning narrows; `PAYMENT_OPERATOR_UNAVAILABLE` is removed. The web changes in the same story; no other client exists.
+- Split: with the duplicate rule the diff would pass 2,000 lines. 08-11 needs no migration and touches Orange only through its consent.
+
+## Design
+
+### Data
+
+`ProviderOperation` gains two nullable columns: `dialCode TEXT` and `dialUntil TIMESTAMP(3)`. No index, no CHECK. Rollback: drop both; 08-01's code ignores them, and an Orange payment in flight is still followed by its IDOPER (only its code disappears from the page).
+
+### Reading the answer
+
+`normalise` adds to `accepted` an optional `orange: { code: string | null, amountXaf: number | null, validationSec: number }`. The code's rule, in `dial-code.ts`: spaces removed; `TEL_URI` must start with `tel:` and is percent-decoded once (a decoding error is no code); `^[*#][0-9*#]{1,62}#$`; both readable and different → null. The amount goes through `amountOf`. `raw` keeps the kind only, as today.
+
+`payments-writes.spec.ts` keeps raw fields inside `normalise`.
+
+### States
+
+The operation's states do not change. `writeCollected`, on `ACCEPTED` with `orange`: under the locks it already takes, sets the intent's operator to `ORANGE`, and `dialCode` + `dialUntil` when the code is usable (else neither, and one alert). An operation sent as Orange whose answer has no Orange field: same, no code, one alert.
+
+`dialUntil = min(createdAt + validationSec, holdExpiresAt − 60 s)`.
+
+What `current` answers, for operator `ORANGE` and state `WAITING_PHONE`:
+
+| Operation | `dial.step` |
+|---|---|
+| `SENDING` | `ASKING` |
+| `ACCEPTED` / `PENDING`, `dialUntil` null | `NONE` |
+| `ACCEPTED` / `PENDING`, now < `dialUntil` | `OPEN`, with `code` and `secondsLeft` |
+| `ACCEPTED` / `PENDING`, now ≥ `dialUntil` | `OVER` |
+
+Any other payment state: `dial` is null. The code is erased by `fail`, by a success, and by the move to `REQUIRES_REVIEW` (`dialUntil` stays).
+
+### `begin`
+
+Same locks, same order (account, intent, order, shop). The operator is `operatorOf(msisdn) ?? body.operator`, computed before the transaction with the consent check. The minimum reservation is 4 minutes for `ORANGE`, 2 for `MTN`.
+
+### Screens
+
+Texts are final. `{number}` is the paying number, `{time}` the reservation's end, amounts come from the API.
+
+| Screen | Must show |
+|---|---|
+| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked. |
+| `ASKING` | `asking.title`, `asking.text`. No code, no countdown. |
+| `OPEN` | `open.title`, `open.text`; the code in large mono type, selectable; the amount; « Composer » (Android) then « Copier le code »; the countdown with `open.left`; `open.amount`; the steps, « Code reçu » done. Not the reservation's countdown: one clock at a time. |
+| `OVER` | `over.title`, `over.text`; « Vérifier maintenant »; « Voir la commande ». No code, no « Réessayer ». |
+| `NONE` | `none.title`, `none.text`; the same two buttons. |
+
+The page reads every 3 s for 5 minutes on an Orange payment (3 for MTN), and at once when it becomes visible again. After that, `OVER` and `NONE` stay as they are: never the generic « Vérification en cours ». The device is known after mount only, as `Countdown` does.
+
+### Texts
+
+New, under `orders.payment`:
+
+| Key | fr | en |
+|---|---|---|
+| `orangeHint` | code à composer, valable 3 minutes | a code to dial, valid for 3 minutes |
+| `operatorFollows` | L’opérateur suit le numéro. | The operator follows the number. |
+| `orangeNotice` | Préparez le téléphone du numéro qui paie. Vous aurez 3 minutes pour composer un code et valider. Passé ce délai, vous devrez peut-être commander de nouveau. | Have the paying number’s phone ready. You will have 3 minutes to dial a code and approve. After that, you may have to order again. |
+| `consent` | J’ai lu et j’accepte : je compose le code sur mon téléphone dans les 3 minutes. | I have read and accept: I dial the code on my phone within 3 minutes. |
+| `dial.asking.title` | Nous demandons votre code à Orange Money. | We are asking Orange Money for your code. |
+| `dial.asking.text` | Préparez le téléphone du {number}. Le code s’affichera ici. | Have the phone of {number} ready. The code will show here. |
+| `dial.open.title` | Composez ce code. | Dial this code. |
+| `dial.open.text` | Composez-le depuis le téléphone du {number}, puis entrez votre code secret Orange Money. | Dial it from the phone of {number}, then enter your Orange Money PIN. |
+| `dial.open.amount` | Si Orange Money vous demande le montant, entrez exactement {amount}. | If Orange Money asks for the amount, enter exactly {amount}. |
+| `dial.open.call` | Composer | Dial |
+| `dial.open.copy` / `copied` | Copier le code / Code copié. | Copy the code / Code copied. |
+| `dial.open.left` | pour composer et valider | to dial and approve |
+| `dial.steps.received` | Code reçu d’Orange Money | Code received from Orange Money |
+| `dial.over.title` | Le temps pour composer le code est passé. | The time to dial the code is over. |
+| `dial.over.text` | Ne composez plus ce code. Vous avez entré votre code secret ? Ne payez pas de nouveau, nous vérifions. Sinon, rien n’a été débité : votre commande se termine à {time}, et vous pourrez commander de nouveau ces livres. | Do not dial this code any more. Did you enter your PIN? Do not pay again, we are checking. If not, nothing was charged: your order ends at {time}, and you can then order these books again. |
+| `dial.none.title` | Orange Money n’a pas donné de code utilisable. | Orange Money gave no usable code. |
+| `dial.none.text` | Si une demande de {amount} arrive sur le téléphone du {number}, vous pouvez la valider. Sinon, rien ne sera débité : votre commande se termine à {time}, et vous pourrez commander de nouveau ces livres. | If a request for {amount} arrives on the phone of {number}, you can approve it. If not, nothing will be charged: your order ends at {time}, and you can then order these books again. |
+| `refused.PAYMENT_CONSENT_REQUIRED` (and `errors`) | Cochez la case pour payer avec Orange Money. | Tick the box to pay with Orange Money. |
+
+Words that become false (fr and en, each):
+
+| Where | Change |
+|---|---|
+| `orders.payment.soon`, `numberOrange`; `orders.refused` and `errors` `PAYMENT_OPERATOR_UNAVAILABLE` | deleted |
+| `orders.payment.waiting.*`, `steps.sent`, `phone.*` (« vous envoie une demande », `*126#`, the drawn phone) | true for MTN only: never rendered for Orange |
+| `orders.payment.unsure` (« une demande de paiement y est peut-être déjà ») | « Nous n’avons pas reçu la réponse. Rechargez cette page avant de réessayer : si un paiement est en cours, elle le montrera. » / “We did not get the answer. Reload this page before trying again: if a payment is under way, it will show it.” |
+| `orders.payment.checking.ended` (payment page and order page) | « Cette commande est terminée et nous vérifions encore son paiement. Ne validez plus rien sur votre téléphone. Vous avez déjà entré votre code secret ? Ne payez pas de nouveau : si l’argent nous arrive, il sera à vous rembourser. Sinon, rien n’a été débité : vous pouvez commander de nouveau ces livres. » / “This order is over and we are still checking its payment. Do not approve anything more on your phone. Did you already enter your PIN? Do not pay again: if the money reaches us, it will be owed back to you. If not, nothing was charged: you can order these books again.” |
+| `orders.payment.failure.reasons.REFUSED` | « Le paiement a été refusé, annulé, ou n’a pas été validé à temps. Rien n’a été débité. » / “The payment was declined, cancelled, or not approved in time. Nothing was charged.” |
+| `PAYMENT_TOO_LATE` (`orders.refused`, `errors`, and the API's message; « moins de 2 minutes ») | « La réservation de vos livres se termine trop tôt pour payer. Commandez de nouveau ensuite. » / “Your books’ reservation ends too soon to pay. Order again afterwards.” |
+| `help.topics.pay.hint` | « MTN MoMo ou Orange Money » / “MTN MoMo or Orange Money” |
+| `help.faq.items.pay.a` | « Sur la page de votre commande, touchez « Payer » et indiquez le numéro qui paie. Avec MTN MoMo, vous confirmez la demande reçue sur votre téléphone. Avec Orange Money, vous composez dans les 3 minutes le code affiché. Votre code secret se tape sur votre téléphone, jamais sur Binah Shelf. Un paiement n’est confirmé que par l’opérateur. » / “On your order’s page, tap “Pay” and give the paying number. With MTN MoMo, you confirm the request received on your phone. With Orange Money, you dial the code shown within 3 minutes. You type your PIN on your phone, never on Binah Shelf. Only the operator confirms a payment.” |
+| OpenAPI descriptions of `operator` and the 422 (`payments.dto.ts`, `payments.controller.ts`); the comment above `PayOrder` | rewritten |
+
+Checked and still true: `withText`, `notice.underWay`, `checking.text`, `numberLimited`, `myAccount.soon.payment`, `sell.*`.
+
+## Order of work
+
+1. `dial-code.ts` and `normalise` (tables first), simulated scripts.
+2. Migration, `writeCollected`, erasing the code, `readerState` → `dial`.
+3. `pay` / `begin` / `current`, DTO, error codes, OpenAPI; e2e.
+4. Web: sheet, then the four screens, then the texts that became false.
+5. Browser check, four combinations.
 
 ## Security Questions (for the STRICT review)
 
-- Can the duplicate header be sent without the reader's explicit confirmation, or before the block ends?
-- Is `TEL_URI` an injection path (javascript:, other schemes) into the page?
+- Can one order have two operations that may both be paid, by any path?
+- Can a string from the provider reach an `href`, a log, Sentry or the journal?
+- Can an Orange request leave without consent (other label, spaces, `+237`, retry)?
+- Can a reader read another reader's code?
 
 ## Test Plan
 
-Unit: `normalise` Orange and 600 bodies. e2e: consent, Orange success and timeout, Relancer, duplicate block and confirmation. Web: countdown, overlay. Browser: 390/1440 fr/en.
+| Criterion | Proof |
+|---|---|
+| 1 | web `payment-orange`; e2e: no `consent`, `false`, an Orange number labelled MTN: 422, no row, `collect` not called |
+| 2 | e2e with …0 up to `PAID`, `dialCode` null after; web: the `OPEN` screen then « C'est payé. » |
+| 3 | e2e, one case per row of the criterion; the last with a provider double |
+| 4 | e2e: operation dated back 100 s, `current` and a second `POST`; 404 for another reader; web: countdown from `secondsLeft` with a wrong device clock |
+| 5 | e2e: dated back 181 s, then 400; web: words of `OVER`, no retry button, still `OVER` after 5 minutes |
+| 6 | e2e …4 and …3; web: `checking.ended` on both pages |
+| 7 | `dial-code.spec.ts` and `normalise.spec.ts` tables; e2e …5: one report, holding neither code nor number |
+| 8 | e2e at 3 min for both operators; unit: `dialUntil` near the reservation's end |
+| 9 | web with an Android, an iPhone and a desktop user agent; `href` exact |
+| 10 | web: every Orange screen and the help page rendered in both languages, refused patterns (`126`, « reçu une demande », « bientôt », “coming soon”) |
+| 11 | `cdt`, outside verify, noted in tasks.md |
+
+Tests to change, with a line in `## Test Exemption`: the ones of 08-01 that say Orange is refused, « bientôt », or « ne payez pas de nouveau » alone.
+
+## Risks for the reviewer
+
+- Everything on Orange rests on the study's reading of the documentation: no real answer was ever seen. The field names, the code's shape and the amount may differ; then the reader sees `NONE`, not a wrong code.
+- The operator list by prefix is Google's; a number it gets wrong is caught only by the answer.
+- MMGate may never close a code nobody dialed: each one would reach the owner's review after 24 h (question 14; 08-09).
+- If another SIM can pay the code, a refund to the paying number would go to somebody else (question 15; 08-07 must have the answer before it pays).
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+1.
+2.
+3.
+4.
+5.
+6.
+7.
+8.
+9.
+10.
+11.
 
 ## Commands
 
@@ -46,4 +186,4 @@ pnpm run test
 
 ## Rollback
 
-Revert; two nullable columns (`.down.sql`).
+Revert, then `<timestamp>_orange_dial_code.down.sql` (two nullable columns). Payments under way keep being followed.
