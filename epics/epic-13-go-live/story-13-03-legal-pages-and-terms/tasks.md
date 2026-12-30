@@ -4,23 +4,59 @@
 
 ## Pre-Implementation
 
-- [ ] 13-01 landed; read spec.md, plan.md, `docs/product/dossier-technique.md` §16.2, the law's public text (n° 2024/017); `ai-flow harness preflight --story` (STRICT)
+- [x] 13-01 landed; read spec.md, plan.md, `docs/product/dossier-technique.md` §16.2, the law's official text (n° 2024/017, scanned PDF: sections 1 to 47 read; read near the end of the story, and the privacy page and register corrected to it); `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
-- [ ] Failing tests first (three sign-up paths, guard coverage, register test)
-- [ ] Migration, guard, sign-up and OAuth acceptance, pages, footer, publisher, docs/legal; fr + en
+- [x] Failing tests first (three sign-up paths, guard coverage, register test): web and register tests seen failing first; the API tests were written first but their red was shown afterwards, by removing the rule
+- [x] Migration, guard, sign-up and OAuth acceptance, pages, footer, publisher, docs/legal; fr + en
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser 390/1440 fr/en (email sign-up, Google acceptance step on the dev provider)
+- [ ] Commands green via `heavy` (one verify at close): targeted tests, typecheck of the touched packages, lint checks and `api:check` are green (see Result); verify is left to closure
+- [x] Browser 390/1440 fr/en (email sign-up box, the acceptance step on a demo account; the Google path itself was not driven in a browser)
 
 ## Human to-do
 
-- [ ] (before: deploy) Give the publisher identity for `publisher.ts`: name, address in Cameroon (or domiciliation), publication director, contact; decide whether the activity runs as a company before launch.
-- [ ] (before: deploy) Have a Cameroonian lawyer review the terms, privacy policy, notice, the processing register (law 2024/017: prior authorisation art. 19, transfers outside Cameroon art. 32 — Vercel, Render, the database, Cloudinary, DeepL, Sentry, Resend, Meta are outside Cameroon), then turn off the « Version provisoire » flag.
-- [ ] (before: deploy) Fill `docs/legal/processors.md` with each provider's region and accept or download its DPA.
+- [ ] (before: deploy) Give the publisher identity for `apps/web/lib/publisher.ts`: name, address in Cameroon (or domiciliation), publication director, contact; decide whether the activity runs as a company before launch. Until then every Vercel production build fails, naming the fields.
+- [ ] (before: deploy) Have a Cameroonian lawyer review the terms, privacy policy, notice and processing register against law 2024/017: consent as the only basis (s.9; one box covers terms and privacy, and visitors without account have IP logs and error reports with no consent), parents' consent under 18 (s.9(3); no age is asked today), breach notice (s.22), annual security report (s.27(2)), processor contracts (s.30), hosts' postal addresses in the notice if required, transfer safeguards. Then set `lawyerReviewedOn` in `publisher.ts`, which removes the « Version provisoire » line.
+- [ ] (before: deploy) File the prior authorisation requests with the Authority before real personal data is processed: processing (s.19) and transfers outside Cameroon (s.32: Vercel, Render, Neon, Cloudflare, Cloudinary, DeepL, Sentry, Resend, Meta, Google are outside). Check first that the Authority and its implementing decree exist.
+- [ ] (before: deploy) Fill `docs/legal/processors.md` with each provider's region and accept or download its DPA; then write the confirmed regions into `legal.privacy` (fr, en), which says « région à confirmer » today.
+- [ ] (before: deploy) Create the Sentry project in the EU region and turn on « Prevent Storing of IP Addresses »: the pages say so.
+- [ ] (before: deploy) Put 13-04's backups in place before these pages go live (the privacy page and the register say encrypted backups kept 30 days), or change the text.
+- [ ] (before: deploy) Decide the retention periods still « non fixée » (past orders, dispute messages, stock movements, audit journal, ideas, reports, translation memory), then plan a story that purges and publishes them.
+- [ ] (before: next-story) Payments (epic 08): law 2024/017 s.5 counts banking transactions as sensitive data; ask the lawyer what that changes before real money.
 
 ## Result
 
+Done, not yet verified or reviewed (verify, review and evidence come at closure).
+
+- API: `User.termsAcceptedAt` and `termsVersion` (migration `20261230000000_terms_acceptance`, rollback in `apps/api/prisma/rollbacks/`). Every route that signs in answers 403 `TERMS_NOT_ACCEPTED` until the current version is accepted, but `GET /v1/auth/me` and `POST /v1/me/terms`. Email sign-up needs `acceptTerms: true` (400 `TERMS_REQUIRED`).
+- Web: `/legal/{terms,privacy,notice,cookies}` in fr and en, footer links, sitemap, the box at sign-up, the blocking acceptance step (dialog, full-height drawer on a phone), placeholders in `publisher.ts` refused by a Vercel production build.
+- Docs: `docs/legal/registre-des-traitements.md`, `docs/legal/processors.md`, models marked `/// @personal`.
+
+Tests (targeted):
+
+- API e2e on `binah_s1303_test`: terms and migration 14/14; identity and auth e2e green after two exact-shape fixes. API unit and coverage specs green.
+- Web: the story's own tests and 25 files around the shell and messages, 246/246; UI overlay tests 53/53, search components 40/40.
+- `tsc --noEmit` (shared, ui, web, api), lint:deps, the four `scripts/check-*`, `api:check`: clean.
+- Not run: the other e2e files, where the only change is `acceptTerms: true` on `register` calls; the full suite; verify.
+
+Browser check (outside verify, `cdt`, throwaway database `binah_s1303_demo` with the demo seed):
+
+- The four pages, fr at 1440 px and en at 390 px: title, version and date, draft line, sections, footer links, no horizontal scroll, no console error.
+- Sign-up at 390 px without the box: refused under the box, focus on it, no request sent.
+- Demo account with its acceptance cleared: dialog at 1440 px, full-height drawer at 390 px; Escape does not close it; a private page is not rendered behind it; `/api/v1/cart`, `/orders`, `/shelf` answer 403 `TERMS_NOT_ACCEPTED`; accepting stored version 1 and showed the page; « continue reading » and sign-out work; no step on `/legal/*`.
+
+Found, not changed:
+
+- `pnpm seed:demo` on an empty database fails at `seed-demo.ts` (`bookRequest.create` passes `budgetXaf`, which the schema no longer has since 11-09). It fails after shops, accounts, books and orders, so this check still had its accounts.
+- The checkout text `checkout.terms` promises no fee added by Binah Shelf and names « les conditions de {shop} », which do not exist: it disagrees with the 14/12 fee decision and with the terms page.
+
+Left behind: databases `binah_s1303_test` and `binah_s1303_demo` (not dropped).
+
 ### Rollback Notes
+
+- Revert the story's commits. The two columns are nullable, so the previous code runs with them in place.
+- To remove them too, after the code is reverted: `psql --single-transaction -f apps/api/prisma/rollbacks/20261230000000_terms_acceptance.down.sql`. This destroys the recorded acceptances.
+- `render.yaml` applies the migration itself (`prisma migrate deploy`); no manual step on the way up.
