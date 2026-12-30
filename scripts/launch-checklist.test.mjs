@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { BEGIN, checkChecklist, END, generate, todoItems, writeChecklist } from './launch-checklist.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = join(ROOT, 'scripts/launch-checklist.mjs');
+const STORY = 'epics/epic-01-base/story-01-02-the-thing/story.md';
+
+/** A throwaway repository: `files` maps a path to its lines; the checklist has its two markers. */
+function repo(files) {
+  const root = mkdtempSync(join(tmpdir(), 'launch-checklist-'));
+  const all = { 'docs/launch-checklist.md': ['# Checklist', '', BEGIN, END, '', '## Suite'], ...files };
+  for (const [path, lines] of Object.entries(all)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), `${lines.join('\n')}\n`);
+  }
+  return root;
+}
+const story = (...todo) => ['# Story 01-02 — La chose', '', '## Human to-do', '', ...todo, '', '## Result', '', '- [ ] not a to-do'];
+const checklist = (root) => readFileSync(join(root, 'docs/launch-checklist.md'), 'utf8');
+
+test('quotes a multi-line item as written, its continuation lines included', () => {
+  const items = todoItems(story('- [ ] (before: deploy) First line', '      second line,', '', '      third after a blank.', '- [ ] (later) Next').join('\n'));
+  assert.deepEqual(items, ['- [ ] (before: deploy) First line\n      second line,\n\n      third after a blank.', '- [ ] (later) Next']);
+});
+
+test('leaves ticked and declined lines out, and takes an unticked line under a ticked one', () => {
+  const items = todoItems(story('- [x] (before: deploy) Done', '  - [ ] (before: deploy) Still open', '- [X] (later) Done', '- [~] (later) Declined').join('\n'));
+  assert.deepEqual(items, ['- [ ] (before: deploy) Still open']);
+});
+
+test('reads nothing without a « ## Human to-do » section', () => {
+  assert.deepEqual(todoItems('# Story\n\n## Tasks\n\n- [ ] a task\n\n## Human prerequisites\n\n- [ ] not this one\n'), []);
+});
+
+test('a heading quoted inside a sentence or a code block neither opens nor closes the section', () => {
+  const text = [
+    '## Decisions',
+    'Write it under `## Human to-do` as one line.',
+    '- [ ] a decision, not a to-do',
+    '## Human to-do',
+    '- [ ] (later) The end goes to `## Result` when done.',
+    '```markdown',
+    '## Result',
+    '- [ ] an example',
+    '```',
+    '- [ ] (later) Still in the section',
+    '## Result',
+    '- [ ] not a to-do',
+  ].join('\n');
+  assert.deepEqual(todoItems(text), ['- [ ] (later) The end goes to `## Result` when done.', '- [ ] (later) Still in the section']);
+});
+
+test('orders before: deploy, then other tags, then untagged, each with its story', () => {
+  const root = repo({
+    'epics/epic-01-base/index.md': ['# Epic 01 — La base', '', '## Human to-do', '', '- [ ] Untagged of the epic', '- [ ] (before: deploy) Deploy of the epic'],
+    [STORY]: story('- [ ] (later) Later of the story', '- [ ] (before: deploy) Deploy of the story'),
+    'epics/epic-01-base/story-01-02-the-thing/tasks.md': ['# Tasks — Story 01-02', '', '## Human to-do', '', '- [ ] (before: merge) From tasks'],
+  });
+  const text = generate(root);
+  const at = (needle) => {
+    assert.ok(text.includes(needle), needle);
+    return text.indexOf(needle);
+  };
+  assert.ok(at('### Avant la mise en ligne') < at('Deploy of the epic'));
+  assert.ok(at('Deploy of the epic') < at('Deploy of the story'));
+  assert.ok(at('Deploy of the story') < at('### Autres échéances'));
+  assert.ok(at('### Autres échéances') < at('Later of the story'));
+  assert.ok(at('From tasks') < at('### Sans échéance'));
+  assert.ok(at('### Sans échéance') < at('Untagged of the epic'));
+  assert.ok(text.includes('#### Epic 01 — La base ([index](../epics/epic-01-base/index.md))'));
+  assert.ok(text.includes('#### 01-02 · La chose ([story](../epics/epic-01-base/story-01-02-the-thing/))'));
+});
+
+test('writes only between its markers, and the check passes on what it wrote', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain') });
+  writeChecklist(root);
+  assert.match(checklist(root), /^# Checklist\n[\s\S]*Buy the domain[\s\S]*\n## Suite\n$/);
+  assert.equal(checkChecklist(root), null);
+  const once = checklist(root);
+  writeChecklist(root);
+  assert.equal(checklist(root), once);
+});
+
+test('a missing line fails the check, naming the story, the line and the command', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain') });
+  writeChecklist(root);
+  writeFileSync(join(root, STORY), `${story('- [ ] (before: deploy) Buy the domain', '- [ ] (before: deploy) Pay the host').join('\n')}\n`);
+  const problem = checkChecklist(root);
+  assert.match(problem, /Run: node scripts\/launch-checklist\.mjs/);
+  assert.match(problem, /Missing from the checklist \(1\):\n {2}01-02 · La chose: - \[ \] \(before: deploy\) Pay the host/);
+  assert.doesNotMatch(problem, /Buy the domain/);
+});
+
+test('a line removed from its story, or ticked there, fails the check as no longer open', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain', '- [ ] (later) Old thing') });
+  writeChecklist(root);
+  writeFileSync(join(root, STORY), `${story('- [x] (later) Old thing', '- [ ] (before: deploy) Buy the domain').join('\n')}\n`);
+  assert.match(checkChecklist(root), /No longer open in the stories \(1\):\n {2}01-02 · La chose: - \[ \] \(later\) Old thing/);
+});
+
+test('a checklist edited by hand inside the markers fails even with every line present', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain') });
+  writeChecklist(root);
+  writeFileSync(join(root, 'docs/launch-checklist.md'), checklist(root).replace('### Avant la mise en ligne', '### Autre titre'));
+  assert.match(checkChecklist(root), /headings or their order/);
+});
+
+test('a checklist without its markers is refused, not overwritten', () => {
+  const root = repo({ [STORY]: story('- [ ] (later) x'), 'docs/launch-checklist.md': ['# Checklist', 'by hand'] });
+  assert.throws(() => writeChecklist(root), /markers/);
+  assert.equal(checklist(root), '# Checklist\nby hand\n');
+});
+
+test('never copies an email address or a phone number into the checklist', () => {
+  const root = repo({ [STORY]: story('- [ ] (later) Remove `test.seller@binah.local`, call +237 6 99 00 11 22 or 699001122; keep `@binah/api`.') });
+  writeChecklist(root);
+  const text = checklist(root);
+  assert.doesNotMatch(text, /binah\.local|699|00 11 22/);
+  assert.match(text, /adresse email masquée/);
+  assert.match(text, /numéro masqué/);
+  assert.match(text, /`@binah\/api`/);
+});
+
+test('the command exits 1 on a stale checklist with --check, 0 once it has written it', () => {
+  const root = repo({ [STORY]: story('- [ ] (before: deploy) Buy the domain') });
+  const stale = spawnSync(process.execPath, [SCRIPT, '--check', '--root', root], { encoding: 'utf8' });
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /Run: node scripts\/launch-checklist\.mjs/);
+  execFileSync(process.execPath, [SCRIPT, '--root', root]);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--check', '--root', root]).status, 0);
+  assert.equal(spawnSync(process.execPath, [SCRIPT, '--chek', '--root', root]).status, 2);
+});
+
+test('docs/launch-checklist.md holds every open human to-do of this repository', () => {
+  const problem = checkChecklist(ROOT);
+  assert.equal(problem, null, problem ?? '');
+});

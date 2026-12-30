@@ -1,6 +1,6 @@
 # Story 13-06 — Checklist de lancement et répétition locale
 
-## Status: planned
+## Status: in-progress
 
 Mode: **STANDARD** (docs, a script and its test, the existing journeys run locally). Scout: no. Starts once **13-01 to 13-05** and **14-07** have landed.
 
