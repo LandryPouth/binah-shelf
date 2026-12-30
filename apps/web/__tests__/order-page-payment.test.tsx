@@ -120,9 +120,9 @@ describe("the order's page and its payment (story 08-01)", () => {
   it("awaiting payment with one under way: followed, no cancel and no second « Payer »", async () => {
     const said = await show("PENDING_PAYMENT", { status: 200, body: payment("WAITING_PHONE", false) });
     expect(said).toContain("Un paiement est en cours");
-    expect(said).toContain("S’il est refusé, vous pourrez réessayer avant la fin de la réservation.");
+    expect(said).toContain("S’il est refusé, vous pourrez réessayer avant la fin de la réservation, avec un autre numéro, ou avec le même quelques minutes plus tard.");
     // The cancel stays refused while nobody knows: none is promised.
-    expect(said).toContain("S’il n’est pas confirmé d’ici là, la commande se termine d’elle-même.");
+    expect(said).toContain("S’il n’est pas confirmé avant la fin de la réservation, la commande se termine d’elle-même.");
     expect(said).not.toMatch(/annuler/);
     expect(follow()).not.toBeNull();
     expect(button(CANCEL)).toBeNull();

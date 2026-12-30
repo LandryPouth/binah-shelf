@@ -1006,7 +1006,7 @@
       "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
       "numberLimited": "Too many payment requests for this number. Pay with another number, or order again later.",
       "notice": {
-        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends. If it is not confirmed by then, the order ends by itself.",
+        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends, with another number, or with the same one a few minutes later. If it is not confirmed before the reservation ends, the order ends by itself.",
         "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
       },
       "backToOrder": "See the order",

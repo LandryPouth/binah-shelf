@@ -2636,7 +2636,7 @@
       "unsure": "Nous n’avons pas reçu la réponse. Regardez votre téléphone : une demande de paiement y est peut-être déjà. Sinon, réessayez dans un instant.",
       "numberLimited": "Trop de demandes de paiement pour ce numéro. Payez avec un autre numéro, ou repassez commande plus tard.",
       "notice": {
-        "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. S’il est refusé, vous pourrez réessayer avant la fin de la réservation. S’il n’est pas confirmé d’ici là, la commande se termine d’elle-même.",
+        "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. S’il est refusé, vous pourrez réessayer avant la fin de la réservation, avec un autre numéro, ou avec le même quelques minutes plus tard. S’il n’est pas confirmé avant la fin de la réservation, la commande se termine d’elle-même.",
         "unread": "Nous n’arrivons pas à lire le paiement de cette commande pour le moment. Rechargez la page avant de payer ou de commander de nouveau ces livres."
       },
       "backToOrder": "Voir la commande",

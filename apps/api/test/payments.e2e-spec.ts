@@ -638,6 +638,34 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     await app.get(OrderPayments).settled();
   });
 
+  it('a commit whose answer was lost on the move to the owner’s review: the retry still alerts, once', async () => {
+    const order = await pending('review-lost');
+    await pay(order.cookie, order.ref, PAYS).expect(202);
+    const operationId = (await operations(order.id))[0]!.id;
+    // This file's other operations are not read: the lost answer must be this one's.
+    await prisma.providerOperation.updateMany({ where: { id: { not: operationId }, intent: { order: { store: { slug: { startsWith: PREFIX } } } } }, data: { nextPollAt: null } });
+    vi.spyOn(provider, 'status').mockResolvedValue({ kind: 'pending' });
+    const real = prisma.$transaction.bind(prisma) as (...args: unknown[]) => Promise<unknown>;
+    let lost = 0;
+    const transactions = vi.spyOn(prisma, '$transaction').mockImplementation((async (...args: unknown[]) => {
+      const done = await real(...args);
+      const row = await prisma.providerOperation.findUniqueOrThrow({ where: { id: operationId }, select: { state: true } });
+      if (row.state === 'REQUIRES_REVIEW' && lost === 0) {
+        lost++;
+        throw new Error('the connection dropped after the commit');
+      }
+      return done;
+    }) as never);
+    const alerts = () => paymentReports().filter((r) => r.operationId === operationId);
+    await pollIn(25 * HOUR);
+    transactions.mockRestore();
+    expect(lost).toBe(1);
+    expect((await operations(order.id))[0]).toMatchObject({ state: 'REQUIRES_REVIEW', attempts: 1 });
+    expect(alerts()).toEqual([{ source: 'payment', errorCode: 'PAYMENT_REQUIRES_REVIEW', operationId }]);
+    await pollIn(26 * HOUR);
+    expect(alerts()).toHaveLength(1);
+  });
+
   it('the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)', async () => {
     const token = 'fake-partner-tok-7q';
     const quoting = `failed https://mmgate.example/v2/collections X-Partner-Token: ${token}`;
