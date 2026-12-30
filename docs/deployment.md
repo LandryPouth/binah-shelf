@@ -153,6 +153,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `SUPPORT_WHATSAPP` | Web | — | — | vous | « Contact bientôt disponible » | Support WhatsApp number on /help, international format. |
 | `SUPPORT_PHONE` | Web | — | — | vous | — | Support phone number on /help. |
 | `SUPPORT_HOURS` | Web | — | — | vous | — | Support hours on /help, as 8-20. |
+| `CSP_ENFORCE` | Web | — | — | vous | non défini : report-only | true enforces the pages' Content-Security-Policy; anything else sends it report-only. Production: true once the preview shows no violation. |
+| `SECURITY_CONTACT` | Web | oui (Vercel prod.) | — | vous | formulaire de signalement du dépôt | Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>). |
 
 Production : chaque variable « oui » de l'API va dans le service `binah-api` de Render, chaque
 variable du site dans Vercel, environnement **Production** seulement. Les secrets se génèrent au

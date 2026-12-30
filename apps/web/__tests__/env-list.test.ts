@@ -64,6 +64,7 @@ describe("the Vercel build check (story 13-01)", () => {
       "API_URL is missing",
       "EDGE_PROXY_SECRET is missing",
       "NEXT_PUBLIC_SITE_URL is missing",
+      "SECURITY_CONTACT is missing",
     ]);
     expect(() => assertVercelBuildEnvironment({ VERCEL: "1", VERCEL_ENV: "production" })).toThrow(/API_URL is missing/);
   });
@@ -78,7 +79,7 @@ describe("the Vercel build check (story 13-01)", () => {
       "API_URL is the production API (PRODUCTION_API_URL): a preview never points at production",
     ]);
     expect(vercelBuildProblems({ ...preview, API_URL: "https://binah-api-preview.onrender.com" })).toEqual([]);
-    expect(vercelBuildProblems({ ...preview, VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: "https://binah.cm", API_URL: "https://binah-api.onrender.com" })).toEqual([]);
+    expect(vercelBuildProblems({ ...preview, VERCEL_ENV: "production", NEXT_PUBLIC_SITE_URL: "https://binah.cm", SECURITY_CONTACT: "mailto:security@binah.cm", API_URL: "https://binah-api.onrender.com" })).toEqual([]);
   });
 
   it("goes on with every required variable present", () => {

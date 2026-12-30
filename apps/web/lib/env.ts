@@ -27,6 +27,8 @@ export interface WebEnvVariable {
   malformed?: (value: string) => string | null;
 }
 
+import { securityContactProblem } from "./security-txt";
+
 const httpsUrl = (value: string): string | null => {
   try {
     const url = new URL(value);
@@ -94,6 +96,27 @@ export const WEB_ENV: readonly WebEnvVariable[] = [
   { name: "SENTRY_PROJECT", setBy: "operator", secret: false, atBuild: true, description: "Sentry project of the source maps (binah-web).", checkedBy: "next.config.ts" },
   { name: "SUPPORT_WHATSAPP", setBy: "operator", secret: false, atBuild: false, developmentDefault: "« Contact bientôt disponible »", description: "Support WhatsApp number on /help, international format.", checkedBy: "lib/support-contact.ts" },
   { name: "SUPPORT_PHONE", setBy: "operator", secret: false, atBuild: false, description: "Support phone number on /help.", checkedBy: "lib/support-contact.ts" },
+  {
+    name: "CSP_ENFORCE",
+    setBy: "operator",
+    secret: false,
+    atBuild: false,
+    developmentDefault: "unset: report-only (development sends no CSP)",
+    description: "true enforces the pages' Content-Security-Policy; anything else sends it report-only. Production: true once the preview shows no violation.",
+    checkedBy: "lib/security-headers.ts",
+    malformed: (value) => (value === "true" || value === "false" ? null : "must be true or false"),
+  },
+  {
+    name: "SECURITY_CONTACT",
+    setBy: "operator",
+    requiredOn: "vercel-production",
+    secret: false,
+    atBuild: false,
+    developmentDefault: "the repository's vulnerability report form",
+    description: "Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>).",
+    checkedBy: "lib/security-txt.ts",
+    malformed: securityContactProblem,
+  },
   { name: "SUPPORT_HOURS", setBy: "operator", secret: false, atBuild: false, description: "Support hours on /help, as 8-20.", checkedBy: "lib/support-contact.ts" },
 ];
 

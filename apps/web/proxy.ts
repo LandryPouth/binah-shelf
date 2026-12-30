@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
 import { edgeHeaders, PATH_HEADER } from "@/lib/edge";
 import { accountLocaleOfToken, LOCALE_COOKIE, localeOfPath, pickLocale, withLocale } from "@/lib/locale";
+import { contentSecurityPolicy, cspHeaderName, newNonce, NONCE_HEADER } from "@/lib/security-headers";
 
 const intl = createMiddleware(routing);
 
@@ -39,6 +40,34 @@ export function proxy(request: NextRequest) {
   }
   const headers = new Headers(request.headers);
   headers.set(PATH_HEADER, pathname + search);
+  // A forged CSP or nonce from the browser never reaches the page.
+  headers.delete(NONCE_HEADER);
+  headers.delete("content-security-policy");
+  headers.delete("content-security-policy-report-only");
+  const csp = pagePolicy(request);
+  if (csp) {
+    headers.set(NONCE_HEADER, csp.nonce);
+    headers.set(csp.header, csp.value);
+  }
+  return withPolicy(pageResponse(request, headers), csp);
+}
+
+type PagePolicy = { header: string; value: string; nonce: string };
+
+/** This page's policy and nonce, or null in development (no CSP there). */
+function pagePolicy(request: NextRequest): PagePolicy | null {
+  const header = cspHeaderName();
+  if (!header) return null;
+  const nonce = newNonce();
+  return { header, nonce, value: contentSecurityPolicy(nonce, { https: request.nextUrl.protocol === "https:" }) };
+}
+
+function withPolicy(response: NextResponse, csp: PagePolicy | null): NextResponse {
+  if (csp) response.headers.set(csp.header, csp.value);
+  return response;
+}
+
+function pageResponse(request: NextRequest, headers: Headers): NextResponse {
   const response = intl(new NextRequest(request.url, { headers, method: request.method }));
   // next-intl answers a path it cannot decode with a bare `next()`, which would forward the
   // browser's own headers, a forged `x-binah-path` included: forward the proxy's instead.
