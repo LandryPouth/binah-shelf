@@ -1,6 +1,7 @@
 import { SHOP_RULES } from "@binah/shared";
 import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { Link } from "@/i18n/navigation";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
@@ -14,6 +15,7 @@ import { getFormat } from "@/lib/format-server";
 import { routes } from "@/lib/navigation";
 import { getSessionUser } from "@/lib/session";
 import { cityNames, getMySuspension, getMyStorefront } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("storefront");
@@ -28,6 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * (story 10-03) shows its suspension instead.
  */
 export default async function SellerStorefrontPage() {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const client = await visitorApi();
   const mine = await getMyStorefront(client);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.seller} />;

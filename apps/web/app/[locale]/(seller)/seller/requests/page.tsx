@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { sectionTitleClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { SellerRequests, SellerRequestTabs } from "@/components/seller/requests/seller-requests";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { Link } from "@/i18n/navigation";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readSellerRequests, sellerTabOf } from "@/lib/requests-server";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("sellerRequests");
@@ -22,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * each with its own honest empty state; opening the page is the shop's visit (the navigation count).
  */
 export default async function SellerRequestsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const tab = sellerTabOf((await searchParams).tab);
   const read = await readSellerRequests(await visitorApi(), tab);
   if (read.kind === "signedOut") return <SessionRefresh next={routes.sellerRequests} />;
