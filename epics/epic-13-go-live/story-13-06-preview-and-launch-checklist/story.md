@@ -119,3 +119,14 @@ To confirm on the accounts: whether creating the Blueprint starts a first deploy
 - [x] P3 theme grouping and « who acts » dropped: keep the assumption, already recorded → nothing to change
 - [x] P3 13-07 — « monitors created » does not prove an alert fires; « fresh preview » not observable → done: criteria 5 and 6 of 13-07 reworded
 - [x] P3 epic-13 index, Dependencies — still says s6 runs the journeys on the preview → done
+
+### Round 2 — FAIL (independent, whole diff, 0 P1)
+
+- [ ] P2 `docs/deployment.md:234` — the Meta webhook (step 5) comes before the production API runs (step 7), so Meta cannot check the address; the `messages` subscription is missing, and « Mise en production » has no webhook step — fix: move it after step 7, add `messages`, add the step to « Mise en production ».
+- [ ] P2 `docs/deployment.md:12` — recommends Render « Starter » while 02-01 asks for at least 1 GB of memory (scrypt logN 17) or logN 16 — fix: state the choice in the architecture table and step 2, name the `render.yaml` change, list it under the changes the configuration or code could take; correct 13-01's to-do, which points the same way.
+- [ ] P3 `scripts/launch-checklist.mjs:35-36,63,91` — a numbered item and a heading `## Human to-dos` are dropped in silence — fix: report both.
+- [ ] P3 `scripts/launch-checklist.mjs:28-29` — `(before: deploy, prod)`, `(Before: deploy)` or two spaces after the box are misfiled — fix: tolerate case and spaces, report an unknown tag.
+- [ ] P3 `scripts/launch-checklist.mjs:97-100` — phone mask misses `237` without `+` and a landline without prefix — fix: cover both.
+- [ ] P3 `docs/deployment.md:229-233` — step 4 says to redeploy the API, which for production is the first deploy — fix: preview redeploys, production waits for step 7.
+- [ ] P3 02-03 — the « First admin » line has no tag, so it lands in the last section — fix: tag it with the moment the guide gives.
+- [ ] P3 `scripts/launch-checklist.mjs` `split()` — with CRLF line endings `--check` fails on a right checklist — fix: normalise line endings.
