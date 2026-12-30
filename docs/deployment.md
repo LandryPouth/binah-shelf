@@ -195,7 +195,8 @@ Dans cet ordre, une seule fois (le propriétaire) :
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
    toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
-7. **Vérifier** : `https://<API>/v1/health` répond `ok` (API et base) ; le site s'ouvre en HTTPS.
+7. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
+   le site s'ouvre en HTTPS.
    Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
    machine avec le `DATABASE_URL` de production (jamais un seed).
 
@@ -224,6 +225,26 @@ Dans cet ordre, une seule fois (le propriétaire) :
   Le seed refuse l'hôte nommé par `PRODUCTION_DB_HOST` (écrit direct ou `-pooler`) quels que
   soient les autres drapeaux, toute base distante tant que `PRODUCTION_DB_HOST` n'est pas posé,
   et `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
+
+## Surveillance
+
+Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/ops/runbook.md`.
+
+| Où | Préview | Production |
+|---|---|---|
+| Render, API | `SENTRY_DSN` du projet `binah-api` (`SENTRY_ENVIRONMENT=preview` est dans `render.yaml`) | le même DSN (`production` est dans `render.yaml`) |
+| Vercel, site | `NEXT_PUBLIC_SENTRY_DSN` de `binah-web`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=preview` | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=production` |
+| Vercel, source maps | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web` | pareil |
+
+- La `release` est le SHA du commit : `RENDER_GIT_COMMIT` sur Render, les variables `VERCEL_GIT_*`
+  sur Vercel (laisser *Automatically expose System Environment Variables* coché).
+- Sans `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, une préview Vercel se dirait `production`.
+- Source maps : le site les envoie à Sentry au build et n'en garde aucune en ligne. L'API n'envoie
+  rien : elle lit les siennes au démarrage (`--enable-source-maps`), ses piles nomment déjà les
+  fichiers TypeScript. `SENTRY_AUTH_TOKEN` n'est donc pas à poser sur Render.
+- Vérifier sur la préview : ouvrir `<API de préview>/v1/health/sentry-probe` et
+  `<site de préview>/api/sentry-probe` (erreur voulue ; 404 ailleurs), puis lire dans Sentry
+  l'environnement `preview`, la `release` et la pile.
 
 ## Une migration
 
