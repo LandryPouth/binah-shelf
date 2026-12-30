@@ -9,13 +9,13 @@
 
 ## Implementation
 
-- [ ] Failing tests first: the code's table, consent, one operation only, the time left
-- [ ] `dial-code.ts`, `normalise`, simulated Orange scripts
-- [ ] Migration and its `.down.sql`; the code written, then erased
-- [ ] `pay`, `begin`, `current`, DTO, error codes; OpenAPI regenerated
-- [ ] « Payer avec » sheet: the operator follows the number, notice and checkbox
-- [ ] The four Orange screens (`ASKING`, `OPEN`, `OVER`, `NONE`), fr + en
-- [ ] Every text of plan.md « Words that become false », fr + en
+- [x] Failing tests first: the code's table, consent, one operation only, the time left
+- [x] `dial-code.ts`, `normalise`, simulated Orange scripts
+- [x] Migration and its `.down.sql`; the code written, then erased
+- [x] `pay`, `begin`, `current`, DTO, error codes; OpenAPI regenerated
+- [x] « Payer avec » sheet: the operator follows the number, notice and checkbox
+- [x] The four Orange screens (`ASKING`, `OPEN`, `OVER`, `NONE`), fr + en
+- [x] Every text of plan.md « Words that become false », fr + en
 
 ## Validation
 
@@ -24,6 +24,7 @@
 
 ## Human to-do
 
+- [ ] (before: later) Drop the story’s throwaway databases `binah_s0802_test` and `binah_s0802_browser`.
 - [ ] (before: deploy) A real Orange payment, about 100 F, on an iPhone and on an Android, before opening Orange to readers. On each: the code shown is the one to dial; « Composer » fills the keypad on Android; whether the iPhone would have dialed a link; « C'est payé » and after how long.
 - [ ] (before: deploy) In the same session: leave one code undialed (does MMGate ever answer 403, and when?), dial one after 3 minutes, dial one from another SIM. Write the raw answer's fields, without the number, in the study.
 - [ ] (before: deploy) Send MMGate questions 14 to 18 of `docs/plans/payment-mmgate.md` §7, and question 9 (is our account in passive Orange mode?).
@@ -31,4 +32,23 @@
 
 ## Result
 
+Orange Money is paid through the passive mode on the simulated provider: consent box, operator taken from the number, the code and its countdown on the payment page, the code erased once the operation is final or goes to review. The real MMGate was never called.
+
+Targeted runs, on `binah_s0802_test` for the e2e:
+- API e2e, `payments-orange`, `payments`, both migration specs, `mark-paid`, `shop-suspension`: 6 files, 87 tests passed.
+- API unit, `src/payments`: 179 passed. Web: 17 files, 227 passed.
+- Seen failing first: 10 unit tests (`dial-code`, `normalise`), 23 of 23 e2e (`payments-orange` and its migration spec), 17 of 19 (`payment-orange.test.tsx`).
+- API and web typecheck, lint (only warnings that were already there), `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check` (no breaking change): green.
+
 ### Rollback Notes
+
+Revert the story's commits, then `apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql` (two nullable columns; operations stay and are followed by their IDOPER, proved by `test/migrations/payments-orange.e2e-spec.ts`). No configuration and no new environment variable.
+
+## Test Exemption
+
+Tests of 08-01 changed with the behaviour they describe, none weakened:
+- `apps/api/test/payments.e2e-spec.ts`: Orange without consent answers `PAYMENT_CONSENT_REQUIRED` instead of `PAYMENT_OPERATOR_UNAVAILABLE`; the payment answer gained `dial: null`.
+- `apps/api/src/payments/provider/normalise.spec.ts` « Orange passive mode is still inserted »: the row now also reads the code, the amount and the seconds.
+- `apps/web/__tests__/payment.test.tsx`: the two tests that refused an Orange number under the field are replaced (Orange is paid: `payment-orange.test.tsx`; an unknown number still goes); « bientôt » gone; the new words of « unsure », of a refusal and of an ended order.
+- `apps/web/__tests__/order-page-payment.test.tsx`: « Ne payez pas de nouveau » is now followed by what to do without a PIN.
+- `apps/web/__tests__/help-page.test.tsx`: the FAQ explains Orange instead of « bientôt ».
