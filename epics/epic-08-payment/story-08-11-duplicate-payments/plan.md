@@ -287,3 +287,18 @@ pnpm run test
 ## Rollback
 
 Revert; no migration, no configuration. A `600` reads again « attendez quelques minutes »; two orders are again guarded by MMGate's check only. Journal lines stay, shown by their code.
+
+## Review findings
+
+### Round 1 — FAIL (money and security: Opus, PASS, 2 P3; situations: Sonnet, FAIL, 1 P1, 2 P2)
+
+- [ ] P1 `apps/web/components/payments/duplicate-screen.tsx:56-81` — the page reads once on arrival and never retries a failed read: WAIT stays without a countdown for good, READY never offers « Payer quand même » (criteria 1, 3, 10; proved by running) — fix: retry on the payment poll while no read has succeeded and the page is live (`useReadEvery(live && readAt === null, PAYMENT_POLL_MS, onRead)` in place of the single mount read), with a test whose first read fails, in WAIT and in READY.
+- [ ] P2 `confirm-payment.tsx:103`, `pay-order.tsx:170` — Held promises « vous pourrez payer ici dans 10 minutes au plus » when this order's reservation ends before that — fix: the API says it in the 409's `details` (its own clock, never the phone's); the overlay then says another sentence: pay with another number, or order again after that time.
+- [ ] P2 `fr.json:2747`, `en.json:1117`, `duplicate-screen.tsx:85` — « La dernière demande … n'est pas passée : rien n'a été débité » reads as false when money was just received, or is being asked, from the same number for another order — fix: « pour cette commande » / « for this order », and name the other order when `other` is set.
+- [ ] P3 `pay-order.tsx:162-166` — a 409 followed by a failed read closes the overlay with no word — fix: say `checking.unreadable`.
+- [ ] P3 `pay-order.tsx` — « Payer quand même » answered 409 CONFIRM with a new `other.state` closes the overlay and nothing on the page says what changed, though the plan's « States » says new words appear — fix: show them.
+- [ ] P3 `duplicate-screen.tsx` — with a phone clock behind, a READY page left open never reads at the end of the reservation — fix: a delay from the server's values, not the phone's date.
+- [ ] P3 `duplicate-screen.tsx:50` — `duplicate: null` with `orderEnded: false`, or an unknown step, says « Cette commande est terminée » — fix: ENDED only on `payment.orderEnded`.
+- [ ] P3 `apps/api/src/payments/payments.service.ts` `begin`/`collect` — the amount compared and journalled is read under the lock, the amount sent is read before it; equal today, not once 08-03 changes totals — fix: `begin` returns the amount, used for the intent, the operation and `collect`.
+- [ ] P3 `payment-duplicate.test.tsx` — tests stay green when: `aria-live` becomes `assertive`; « Payer quand même » is offered on the server render; the Orange box stays ticked from a previous opening; the English words change (criteria 1, 13, 14) — fix: assertions that fail for each.
+- [~] P3 `settledAt` of money received uses the job's clock — kept: deliberate (P2-3 above); it can shorten a warning about another order, never charge one order twice.
