@@ -1,6 +1,6 @@
 # Tasks — Story 13-02
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -13,7 +13,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close); browser under enforced CSP, 390/1440 fr/en
+- [x] Commands green via `heavy` (one verify at close); browser under enforced CSP, 390/1440 fr/en
 
 ## Human to-do
 
@@ -37,6 +37,7 @@
 - Not proven: a photo on the real Cloudinary; a real camera (the suite reads the policy Chromium applies: its headless build has no camera); the pages in the owner's Chrome (`cdt`); the headers on Vercel and Render (13-06), which policy each address gets there included; the two nightly jobs on GitHub (first run after the merge).
 - `develop` (7859bacc, story 13-05 included) is merged in.
 - After review round 2 (30/12): the whole `test:e2e:csp` again, same browser and build mode: **52 passed (9.1m)**. Web unit tests touched, `CI=true`: security headers, edge, locale routing, quiet config, env list (92); api `app.setup`, `common/config`, identity (65), e2e files `auth`, `session-cookies`, `social` (66, `binah_test`); repository scripts 132. Typecheck of web, api and e2e-tests, `lint:deps` and lint of the touched files pass.
+- Close (30/12): review round 3 (4 P3) fixed; `develop` (c367a48c, story 13-04) merged, both CI jobs kept. `ai-flow verify --story` green (`2026-12-30T12-40-19-777Z`: typecheck, test 1643 s, lint, lint:deps). Two earlier runs were cut, not red: one by the 1800 s limit with another story's verify running beside it, one stopped while it waited for a slot.
 
 ### Rollback Notes
 

@@ -35,6 +35,7 @@ Avoid: changing auth flows; loosening any existing guard.
 - **HSTS stays a year with subdomains from the first answer** (spec): a Human to-do asks to check every subdomain first, rather than a shorter start.
 - **`yaml` as a root devDependency**, for the pinned-actions check: already in the lockfile, and a regular expression cannot read every way YAML writes a key.
 - Assumption (owner absent): `incident.md` says a breach is notified to the authority and to the people concerned (law 2024/017, article 22) from published analyses, not from the law's text; no deadline is given, the lawyer confirms it (13-03's review).
+- Review round 3 read the last fixes only, not the whole diff (owner's review-loop rule: after a round without P1, a new review covers only the fixes); rounds 1 and 2 read the whole story.
 
 ## Security Questions (for the STRICT review)
 

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-30T15:33:17.675Z",
+  "story": "epics/epic-13-go-live/story-13-02-platform-security",
+  "ok": false,
+  "verdict": "fail",
+  "round": 2,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 2,
+    "p3": 12
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-30T15:33:13.931Z",
+    "git": {
+      "commit": "134533382208ec9c86797ed177be41807e6c87cc",
+      "shortCommit": "1345333",
+      "branch": "story-13-02-platform-security",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "12511e38b265bc7cf9fa8b47b16464279eca2696"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
