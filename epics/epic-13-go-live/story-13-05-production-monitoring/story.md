@@ -17,12 +17,12 @@ Avoid: changing 14-01's scrubbing (no personal data to Sentry).
 
 ## Acceptance Criteria
 
-- [ ] Given the preview with its DSN, When an error is thrown on purpose (dev route of 14-01, preview only), Then it reaches Sentry tagged `preview` with the commit SHA and a readable stack (source maps).
+- [~] Given the preview with its DSN, When an error is thrown on purpose (dev route of 14-01, preview only), Then it reaches Sentry tagged `preview` with the commit SHA and a readable stack (source maps). — waits for the owner: no Sentry account and no preview yet (Human to-do).
 - [x] Given no DSN, When the API and the web run, Then nothing is sent (14-01's test still green).
 - [x] Given the database down, When `/health?deep=1` is called, Then 503 within 1.5 s; `/health` still 200.
 - [x] Given 200 health calls a minute, When made, Then none is refused by 14-03's limits and none is logged at info.
 - [x] Given `docs/ops/alerts.md` and `runbook.md`, When read, Then each alert has its rule and its first checks.
-- [ ] Given the preview, When the run creates preview UptimeRobot monitors, Then they report up (proof in `## Result`).
+- [~] Given the preview, When the run creates preview UptimeRobot monitors, Then they report up (proof in `## Result`). — waits for the owner: no UptimeRobot account and no preview yet (Human to-do).
 
 ## Commands
 
@@ -53,6 +53,7 @@ pnpm run test
 - [ ] (before: deploy) On the preview, open both `sentry-probe` addresses and check in Sentry the environment `preview`, the commit SHA and a readable stack (criterion 1).
 - [ ] (before: deploy) Once the preview is up, have the run create the preview UptimeRobot monitors, or create them, from `docs/ops/alerts.md` (criterion 6); check Vercel's preview protection lets them in.
 - [ ] (before: deploy) Go for the run to create the production UptimeRobot monitors and Sentry alert rules from the docs (or create them yourself).
+- [ ] (before: deploy) On the first deploy, check that Render's production health check path still ends with `?deep=1` and that no `.map` file is served by the Vercel build (neither could be checked without the accounts).
 
 ## Result
 
