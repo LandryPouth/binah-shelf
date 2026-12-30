@@ -412,17 +412,25 @@ describe('GET /v1/search', () => {
     );
     const pick = () => vocabulary[Math.floor(random() * vocabulary.length)]!;
     const BOOKS = 20_000;
+    const building = performance.now();
+    const languageOf = (i: number) => (i % 7 === 0 ? 'en' : 'fr');
+    // Story 15-11: one book in ten is the second printing of the one before it (same title and
+    // author, the other language), so the works, their summaries and their grouping are measured.
+    const second = (i: number) => i % 10 === 9;
+    let previous = { title: '', author: '' };
     for (let from = 0; from < BOOKS; from += 5_000) {
       await prisma.book.createMany({
         data: Array.from({ length: 5_000 }, (_, k) => {
           const i = from + k;
           const words = [pick(), ...(i % 4 === 0 ? ['de'] : []), pick(), ...(i % 3 === 0 ? [pick()] : [])];
+          const own = { title: words.join(' '), author: `${pick()} ${pick()}` };
+          const written = second(i) ? previous : own;
+          previous = written;
           return {
             slug: `${PREFIX}perf-${i}`,
-            title: words.join(' '),
-            author: `${pick()} ${pick()}`,
+            ...written,
             rayon: RAYON_SPREAD[i % RAYON_SPREAD.length]!,
-            language: i % 7 === 0 ? 'en' : 'fr',
+            language: second(i) ? (languageOf(i - 1) === 'fr' ? 'en' : 'fr') : languageOf(i),
           };
         }),
       });
@@ -434,14 +442,16 @@ describe('GET /v1/search', () => {
     const books = (
       await prisma.book.findMany({
         where: { slug: { startsWith: `${PREFIX}perf-` } },
-        select: { id: true, title: true, author: true, editions: { select: { id: true } } },
+        select: { id: true, slug: true, title: true, author: true, editions: { select: { id: true } } },
         orderBy: { slug: 'asc' },
       })
-    ).map(({ editions, ...book }) => ({ ...book, editionId: editions[0]!.id }));
+    ).map(({ editions, slug, ...book }) => ({ ...book, n: Number(slug.slice(slug.lastIndexOf('-') + 1)), editionId: editions[0]!.id }));
+    // Half of the second printings (n % 20 = 19) are sold by the shop of the first.
+    const storeOf = new Map(books.map((b, i) => [b.n, shops[(i * 7) % shops.length]!.id]));
     await prisma.listing.createMany({
       data: books.map((b, i) => ({
         bookId: b.id, editionId: b.editionId,
-        storeId: shops[(i * 7) % shops.length]!.id,
+        storeId: storeOf.get(b.n % 20 === 19 ? b.n - 1 : b.n)!,
         priceXaf: 1000 + (i % 40) * 100,
         condition: CONDITION_SPREAD[i % CONDITION_SPREAD.length]!,
         quantity: 1 + (i % 3),
@@ -484,6 +494,9 @@ describe('GET /v1/search', () => {
     // The stock summary the triggers filled (story 05-06): statistics, as for the tables above.
     await prisma.$executeRaw`ANALYZE "BookStockSummary"`;
     await prisma.$executeRaw`ANALYZE "BookOfferSummary"`;
+    await prisma.$executeRaw`ANALYZE "WorkStockSummary"`;
+    await prisma.$executeRaw`ANALYZE "WorkOfferSummary"`;
+    const built = Math.round((performance.now() - building) / 1000);
 
     // Timed at the search service (both its SQL round trips), not through HTTP: Nest and
     // supertest add load-dependent overhead that says nothing about the search itself.
@@ -538,6 +551,8 @@ describe('GET /v1/search', () => {
       // Filters and facets (story 06-02): the broad « de » narrowed, and a rayon alone (no words:
       // every book of the catalogue is a novel here, the broadest search there is).
       filteredBroad: await p95(['de', vocabulary[3]!], 'search', { filters: { conditions: ['GOOD'], priceMax: 3000, city: 'YAOUNDE' } }),
+      // Story 15-11: the broad « de » in one language, the works' copies filtered per copy.
+      wordsInLanguage: await p95(['de'], 'search', { filters: { language: 'en' } }),
     };
     // No words: every book of a rayon or a city, the broadest searches there are, read from the stock summary (story 05-06).
     const noWords = {
@@ -547,6 +562,9 @@ describe('GET /v1/search', () => {
       cityPriceDesc: await p95([null], 'search', { filters: { city: 'YAOUNDE' }, sort: 'price-desc' }),
       // « Occasion » in a city (story 05-06): a condition and a city, the summary's per-offer rows.
       usedInCity: await p95([null], 'search', { filters: { conditions: ['LIKE_NEW', 'VERY_GOOD', 'GOOD', 'ACCEPTABLE'], city: 'DOUALA' }, sort: 'price-asc' }),
+      // Story 15-11: a language alone, and with a city and a condition, read from its summary rows.
+      languageAlone: await p95([null], 'search', { filters: { language: 'en' } }),
+      languageInCity: await p95([null], 'search', { filters: { language: 'en', city: 'YAOUNDE', conditions: ['GOOD'] } }),
     };
     // The seller's « Quel livre ? » (story 04-02, review 1): every edition, in stock or not,
     // from two letters (the form's minimum) up, best first, at most 10.
@@ -569,7 +587,7 @@ describe('GET /v1/search', () => {
     });
     // Reported with the test, so a run's numbers can be recorded (tasks.md Result).
     const rounded = (measured: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(measured).map(([k, v]) => [k, Math.round(v)])));
-    await annotate(`search p95 on ${BOOKS} books (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
+    await annotate(`search p95 on ${BOOKS} books (built in ${built} s) (ms), with words: ${rounded(withWords)}; no words: ${rounded(noWords)}`);
     for (const [kind, value] of Object.entries({ ...withWords, ...noWords })) {
       expect(value, `p95 (${kind}) over 20 runs on ${BOOKS} books: ${value.toFixed(1)} ms, budget ${BUDGET_MS} ms`).toBeLessThan(BUDGET_MS);
     }
