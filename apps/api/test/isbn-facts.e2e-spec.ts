@@ -8,6 +8,7 @@ import { AccountShareSpent, BookFactsSource, BookFactsUnavailable, type FoundFac
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { forcedDeadlock } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
 
 /** Everything this file creates starts with this prefix, or carries one of its ISBNs, and is deleted by it. */
@@ -466,6 +467,26 @@ describe('the ISBN first (story 15-07): lookup, lock, reports and correction', (
     expect(facts.asked.length).toBe(asked);
     // Closed: nothing left to correct.
     expect((await correct({ ...corrected, reason: 'Encore' }).expect(404)).body.error.code).toBe('FACTS_REPORT_NOT_FOUND');
+  });
+
+  it('story 15-11 (criterion 13): « Corriger » blocked by a write holding its work\'s key is run again and succeeds', async () => {
+    const me = await seller('croise');
+    const isbn = newIsbn();
+    const work = await createWork(prisma, { slug: `${PREFIX}croise-${randomUUID().slice(0, 8)}`, title: `${PREFIX}croise avant ${randomUUID().slice(0, 6)}`, author: 'David Goggins' }, { isbn });
+    await report(me, isbn, { fields: ['title'] }).expect(201);
+    const admin = await account('croise-admin', 'ADMIN');
+    const fixed = `${PREFIX}croise après ${randomUUID().slice(0, 6)}`;
+    const { answer, victimWasTheWrite } = await forcedDeadlock(work.id, { sql: 'SELECT 1 FROM "IsbnFactsReport" WHERE "isbn" = $1 FOR UPDATE', params: [isbn] }, () =>
+      http()
+        .put(`/v1/admin/isbn-facts/${isbn}`)
+        .set('Cookie', admin.cookie)
+        .send({ ...GOGGINS, title: fixed, author: 'David Goggins', reason: 'Titre lu sur la couverture' })
+        .then((res) => res),
+    );
+    expect(victimWasTheWrite, 'the correction was the one cancelled').toBe(true);
+    expect(answer.status).toBe(204);
+    expect(await prisma.book.findUniqueOrThrow({ where: { id: work.id } })).toMatchObject({ title: fixed });
+    expect(await prisma.auditEntry.count({ where: { action: 'ISBN_FACTS_CORRECTED', subjectId: work.editionId } })).toBe(1);
   });
 
   it('review P2: a correction made while a publish holds the old facts waits for it, then corrects the edition it made', async () => {

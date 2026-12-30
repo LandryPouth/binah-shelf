@@ -8,6 +8,7 @@ import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.j
 import type { SellerEditionDto } from './seller-editions.dto.js';
 import { linkNewBook } from './title-aliases/title-aliases.js';
 import { queueTitleLinks } from './title-links/title-links-queue.js';
+import { lockWorks } from './works.js';
 
 /*
  * Which book a shop's copy is (story 04-07, decided by the owner on 05/12/2026: no review of book
@@ -215,6 +216,8 @@ async function byIsbn(tx: Tx, isbn: string, book: BookFields, leaving?: LeftCopy
   )
     return held;
   if (leaving && held.id === leaving.editionId && (await ownedAlone(tx, held.id, leaving.listingId))) {
+    // Story 15-11: the ISBN given up writes the book's text; the works' keys first, as every write of a "Book".
+    await lockWorks(tx, [leaving.bookId], book);
     // Its lookup state goes with the ISBN (CHECK BookEdition_titleLinks_isbn): a new one is looked up afresh (story 15-05).
     await tx.bookEdition.update({ where: { id: held.id }, data: { isbn: null, titleLinksStatus: null, titleLinksCheckedAt: null, titleLinksAttempts: 0 } });
     return null;
@@ -362,6 +365,8 @@ export async function resolveBook(tx: Tx, storeId: string, typed: BookFields, fr
   // No edition holds the ISBN: the source's facts, when it gave some, are locked (story 15-07).
   const { book, facts } = isbn && !held ? await withSourceFacts(tx, isbn, typed) : { book: typed, facts: null };
   const known = held || (fromEditionId && (await bySuggestion(tx, fromEditionId, book, isbn))) || null;
+  // Story 15-11: the works left, joined and typed, locked together before the first lock or write of a "Book".
+  await lockWorks(tx, [known?.bookId, leaving?.bookId], book);
   let bookId: string;
   let editionId: string;
   if (known) {
