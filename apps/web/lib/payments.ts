@@ -3,9 +3,12 @@ import { normalizeCameroonPhone } from "@binah/shared";
 import { routes } from "./navigation";
 import { fetchWithSession } from "./session-client";
 
-/** The page asks where the payment stands every 3 s, 3 minutes at most, then says « Vérification en cours » (story 08-01). */
+/**
+ * The page asks where the payment stands every 3 s: 3 minutes at most with MTN, then says
+ * « Vérification en cours » (story 08-01); 5 with Orange, the 3 to dial and the job's read (08-02).
+ */
 export const PAYMENT_POLL_MS = 3_000;
-export const PAYMENT_POLL_FOR_MS = 3 * 60_000;
+export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3 * 60_000, ORANGE: 5 * 60_000 };
 
 /** `/orders/BNH-…/pay`: the payment under way. */
 export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;
@@ -69,11 +72,14 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
   }
 }
 
+/** `consent`: the box ticked by an Orange payer (story 08-02); not sent for MTN. */
+export type PayBy = { operator: Payment["operator"]; msisdn: string; consent?: boolean };
+
 /** « Payer »: `POST /v1/orders/{ref}/payments`. Sent twice, the API answers the same payment and asks once. */
-export function payOrder(ref: string, msisdn: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+export function payOrder(ref: string, by: PayBy, send: typeof fetch = fetch): Promise<PaymentAnswer> {
   return call(
     `/api/v1/orders/${encodeURIComponent(ref)}/payments`,
-    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ operator: "MTN", msisdn }) },
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(by) },
     send,
   );
 }

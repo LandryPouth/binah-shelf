@@ -34,6 +34,21 @@ All « Assumption (owner absent) », taken on 30/12/2026 after the situations re
 - API contract: `PaymentDto.dial` and `PayOrderDto.consent` are new; `operator` stays required, its meaning narrows; `PAYMENT_OPERATOR_UNAVAILABLE` is removed. The web changes in the same story; no other client exists.
 - Split: with the duplicate rule the diff would pass 2,000 lines. 08-11 needs no migration and touches Orange only through its consent.
 
+Taken during the implementation — Assumption (owner absent):
+
+- An Orange field counts when it holds something: `null`, `''` and `false` are read as absent.
+- An IDOPER beside another code than 200 gives no code: it may be another operation's, and a payment on it could not be followed.
+- A `USSD_CLIENT` that is there but unreadable is no code, even beside a readable `TEL_URI`. An unreadable `TEL_URI` beside a readable `USSD_CLIENT` changes nothing: the link is never used.
+- The order ended before `collect` answered: no code is stored and nothing is alerted, the order is already said over.
+- The page never shows the code of the server's render: a page opened again from history could hold one from minutes ago. It reads « Nous demandons votre code » until its first read, which leaves at once.
+- The countdown's end hides the code without waiting for the API.
+- Past 5 minutes, « Vérification en cours » only for a screen the API never gave (still asking, or never read): it has a « Vérifier maintenant ». `OPEN`, `OVER` and `NONE` never end on it.
+- No pill above the Orange screens: « Paiement en attente » is one of the `waiting.*` words kept for MTN.
+- « Copier le code » selects the code when the browser gives no clipboard.
+- In the sheet, the MTN row keeps « validation avec *126# » : it says MTN's way, in MTN's row, disabled for an Orange number.
+- Simulated Orange …3: 402 then 403, as for MTN, not after six reads.
+- The e2e's Orange bodies go through the real `MmgateProvider` over a fake network, as 08-01's tests do.
+
 ## Design
 
 ### Data
@@ -164,17 +179,17 @@ Tests to change, with a line in `## Test Exemption`: the ones of 08-01 that say 
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
-10.
-11.
+1. `apps/web/__tests__/payment-orange.test.tsx::criterion 1: Orange prefilled and selected, the notice and the box; « Payer » disabled until ticked, then sends the consent`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 1: without the box ticked: 422, no row, nothing sent, whatever the operator is called`
+2. `apps/api/test/payments-orange.e2e-spec.ts::criterion 2: …0: the code and at most 180 s, then paid by the job, the code erased`; `apps/web/__tests__/payment-orange.test.tsx::criterion 2: paid once the job read it: « C’est payé. »`
+3. `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: %s: the intent’s operator`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: an unknown number sent as MTN, answered with an Orange code: the Orange screen`
+4. `apps/api/test/payments-orange.e2e-spec.ts::criterion 4: 100 seconds later, a reload or « Payer » again: the same code, about 80 seconds, one collection; another reader: 404`; `apps/web/__tests__/payment-orange.test.tsx::OPEN: the code, the amount, one countdown from the server’s seconds whatever the phone’s clock, the steps`
+5. `apps/api/test/payments-orange.e2e-spec.ts::criterion 5: the time over: no code, no second one; paid if the job then reads 400`; `apps/web/__tests__/payment-orange.test.tsx::criterion 5: OVER says not to dial and what to do in each case, offers no second code, and stays past 5 minutes`
+6. `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …4, nobody dials: the reservation ends, the payment is still checked, the order ended`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …3, refused: the code erased, and « Réessayer » starts a second operation`; `apps/web/__tests__/payment-orange.test.tsx::criterion 6: the order ended: without the secret code nothing was charged, these books can be ordered again`; `apps/web/__tests__/order-page-payment.test.tsx::%s, payment still unknown: do not confirm nor pay again, no books back in the cart`
+7. `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: …5, an amount to type that is not the order’s: no code, one alert with neither code nor number, still followed`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: %s: no code, one alert, followed`; `apps/api/src/payments/dial-code.spec.ts::%s: no code`; `apps/web/__tests__/payment-orange.test.tsx::criterion 7: NONE says there is no code, covers a request on the phone, and stays past 5 minutes`
+8. `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: 3 minutes of reservation left: Orange is too late and nothing is sent, MTN still goes`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: a code never stays open in the last minute of the reservation`; `apps/api/src/payments/dial-code.spec.ts::counts from the operation’s creation, and ends 1 minute before the reservation at the latest`
+9. `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on an Android phone, « Composer » dials the checked code; « Copier le code » copies it`; `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on %s, no « Composer »: the code is read and copied`
+10. `apps/web/__tests__/payment-orange.test.tsx::criterion 10: no Orange screen speaks of a request received, of *126# or of « soon » (/%s)`; `apps/web/__tests__/help-page.test.tsx::the FAQ says how to pay with MTN and with Orange (story 08-02); the 4-digit code (09-01) and the dispute (09-04) are here`
+11. **outside verify**: browser check with `cdt` (tasks.md Result), 390 px `/fr` and 1440 px `/en`
 
 ## Commands
 

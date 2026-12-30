@@ -3,6 +3,7 @@
 import type { Order, Payment } from "@binah/openapi-client";
 import { formatCameroonPhone, operatorOf } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { Checkbox } from "@binah/ui/components/checkbox";
 import { Label } from "@binah/ui/components/label";
 import { Overlay } from "@binah/ui/components/overlay";
 import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
@@ -16,14 +17,22 @@ import { useFormat } from "@/lib/format";
 import { useTrackLoading } from "@/lib/loading";
 import { payingNumber, paymentAfterLostAnswer, paymentHref, payOrder } from "@/lib/payments";
 
+type Operator = Payment["operator"];
+
+/** The operator a typed number says, once it is a whole one that is known. */
+function operatorOfTyped(typed: string): Operator | null {
+  const msisdn = payingNumber(typed);
+  return msisdn ? operatorOf(msisdn) : null;
+}
+
 /**
  * « Payer 14 000 F » on an order awaiting payment (story 08-01): opens « Payer avec » (board
- * Checkout-payer-mobile: a drawer on a phone, a dialog on desktop) with the operator (MTN; Orange
- * comes with 08-02) and the paying number, prefilled from the order's. The amount shown is the
- * order's total as the API gives it, and is never sent. Once asked, `onAsked` (the payment's page),
- * or that page opens. A payment already under way is followed, never asked again. A lost answer is
- * looked up before anything is said: the phone may be ringing. A number known to be Orange's is not
- * proposed, and is refused under the field.
+ * Checkout-payer-mobile: a drawer on a phone, a dialog on desktop) with the operator and the paying
+ * number, prefilled from the order's. The amount shown is the order's total as the API gives it, and
+ * is never sent. Once asked, `onAsked` (the payment's page), or that page opens. A payment already
+ * under way is followed, never asked again. A lost answer is looked up before anything is said.
+ * Story 08-02: a number known to be MTN's or Orange's says the operator; Orange asks that the box be
+ * ticked first, unticked again when the operator changes.
  */
 export function PayOrder({ order, payment = null, label, onAsked }: { order: Pick<Order, "ref" | "totalXaf" | "handover">; payment?: Payment | null; label?: string; onAsked?: (payment: Payment) => void }) {
   const t = useTranslations("orders.payment");
@@ -34,12 +43,15 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
   const trackLoading = useTrackLoading();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [number, setNumber] = useState(() => {
-    const known = payment ? `+237${payment.msisdn}` : (order.handover?.recipientPhone ?? "");
-    return operatorOf(known.slice(4)) === "ORANGE" ? "" : formatCameroonPhone(known);
-  });
-  const [problem, setProblem] = useState<"invalid" | "orange" | null>(null);
+  const [number, setNumber] = useState(() => formatCameroonPhone(payment ? `+237${payment.msisdn}` : (order.handover?.recipientPhone ?? "")));
+  // The radio's choice, read only while the number says no operator.
+  const [chosen, setChosen] = useState<Operator>(payment?.operator ?? "MTN");
+  const [consent, setConsent] = useState(false);
+  const [problem, setProblem] = useState(false);
   const [busy, setBusy] = useState(false);
+  const known = operatorOfTyped(number);
+  const selected = known ?? chosen;
+  const unaccepted = selected === "ORANGE" && !consent;
   const pay = t("pay", { total: format.price(order.totalXaf) });
 
   if (payment && payment.state !== "FAILED")
@@ -51,13 +63,12 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || unaccepted) return;
     const msisdn = payingNumber(number);
-    const wrong = !msisdn ? "invalid" : operatorOf(msisdn) === "ORANGE" ? "orange" : null;
-    setProblem(wrong);
-    if (!msisdn || wrong) return;
+    setProblem(!msisdn);
+    if (!msisdn) return;
     setBusy(true);
-    const answer = await trackLoading(payOrder(order.ref, msisdn));
+    const answer = await trackLoading(payOrder(order.ref, { operator: selected, msisdn, ...(selected === "ORANGE" ? { consent } : {}) }));
     const lost = !answer.ok && answer.error === "failed";
     const asked = answer.ok ? answer.payment : lost ? await trackLoading(paymentAfterLostAnswer(order.ref, payment !== null)) : null;
     if (asked) {
@@ -78,9 +89,9 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
   }
 
   const operators = [
-    { value: "MTN", mark: "MoMo", name: t("operators.MTN"), hint: t("mtnHint"), disabled: false },
-    { value: "ORANGE", mark: "OM", name: t("operators.ORANGE"), hint: t("soon"), disabled: true },
-  ];
+    { value: "MTN", mark: "MoMo", name: t("operators.MTN"), hint: t("mtnHint") },
+    { value: "ORANGE", mark: "OM", name: t("operators.ORANGE"), hint: t("orangeHint") },
+  ] as const;
   return (
     <>
       <Button type="button" variant="default" className="h-11.5 px-5.5" onClick={() => setOpen(true)}>
@@ -93,20 +104,28 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
         description={t("withText")}
         closeLabel={t("close")}
         footer={
-          <Button type="submit" form={`${id}-form`} variant="default" className="h-12.5 w-full" disabled={busy}>
+          <Button type="submit" form={`${id}-form`} variant="default" className="h-12.5 w-full" disabled={busy || unaccepted}>
             {pay}
           </Button>
         }
       >
         <form id={`${id}-form`} noValidate onSubmit={(event) => void submit(event)} data-slot="pay-order">
-          <RadioGroup defaultValue="MTN" aria-label={t("method")} className="gap-0 border-t border-line">
+          <RadioGroup
+            value={selected}
+            onValueChange={(value) => {
+              setChosen(value as Operator);
+              if (value !== selected) setConsent(false);
+            }}
+            aria-label={t("method")}
+            className="gap-0 border-t border-line"
+          >
             {operators.map((operator) => (
               <Label
                 key={operator.value}
                 htmlFor={`${id}-${operator.value}`}
-                className={cn("grid grid-cols-[20px_52px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-4 font-normal", operator.disabled ? "opacity-60" : "cursor-pointer")}
+                className={cn("grid grid-cols-[20px_52px_minmax(0,1fr)] items-center gap-3.5 border-b border-line py-4 font-normal", known && known !== operator.value ? "opacity-60" : "cursor-pointer")}
               >
-                <RadioGroupItem id={`${id}-${operator.value}`} value={operator.value} disabled={operator.disabled} />
+                <RadioGroupItem id={`${id}-${operator.value}`} value={operator.value} disabled={known !== null && known !== operator.value} />
                 <span aria-hidden="true" className="flex h-8.5 items-center justify-center rounded-field bg-ink text-[12.5px] font-semibold text-paper">
                   {operator.mark}
                 </span>
@@ -126,20 +145,31 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
               autoComplete="tel"
               maxLength={32}
               value={number}
-              invalid={problem !== null}
+              invalid={problem}
               describedBy={`${id}-error`}
               onChange={(event) => {
                 setNumber(event.target.value);
-                setProblem(null);
+                setProblem(false);
+                if ((operatorOfTyped(event.target.value) ?? chosen) !== selected) setConsent(false);
               }}
             >
               {problem ? (
                 <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-destructive">
-                  {problem === "orange" ? t("numberOrange") : t("numberInvalid")}
+                  {t("numberInvalid")}
                 </p>
               ) : null}
+              <p className="mt-1.5 text-[13px] text-muted">{t("operatorFollows")}</p>
             </TextField>
           </div>
+          {selected === "ORANGE" ? (
+            <div data-slot="orange-consent" className="mt-5">
+              <p className="text-[14px] text-ink-2">{t("orangeNotice")}</p>
+              <Label htmlFor={`${id}-consent`} className="mt-3 flex cursor-pointer items-start gap-3 py-2 font-normal">
+                <Checkbox id={`${id}-consent`} checked={consent} onCheckedChange={(checked) => setConsent(checked === true)} className="mt-0.5 size-5" />
+                <span className="text-[14px] leading-[1.45] text-ink">{t("consent")}</span>
+              </Label>
+            </div>
+          ) : null}
         </form>
       </Overlay>
     </>

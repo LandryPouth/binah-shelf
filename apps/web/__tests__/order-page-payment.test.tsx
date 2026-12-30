@@ -103,7 +103,10 @@ describe("the order's page and its payment (story 08-01)", () => {
   });
 
   it.each(["PAYMENT_EXPIRED", "CANCELLED"] as const)("%s, payment still unknown: do not confirm nor pay again, no books back in the cart", async (status) => {
-    expect(await show(status, { status: 200, body: payment("CHECKING", true) })).toContain("ne payez pas de nouveau");
+    const said = await show(status, { status: 200, body: payment("CHECKING", true) });
+    expect(said).toContain("Ne payez pas de nouveau");
+    // Story 08-02, criterion 6: what to do for someone who never gave their PIN.
+    expect(said).toContain("Sinon, rien n’a été débité : vous pouvez commander de nouveau ces livres.");
     expect(follow()).not.toBeNull();
     expect(button(BACK)).toBeNull();
   });

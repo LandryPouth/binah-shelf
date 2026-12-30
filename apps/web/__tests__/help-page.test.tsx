@@ -202,12 +202,15 @@ describe("help messages (story 10-01)", () => {
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
   });
 
-  it("the FAQ says « bientôt » for what a later story brings: Orange Money; paying with MTN (story 08-01), the 4-digit code (09-01) and the dispute (09-04) are here", () => {
-    expect(fr.help.faq.items.pay.a).toMatch(/^Sur la page de votre commande, touchez « Payer », choisissez MTN MoMo/);
-    expect(fr.help.faq.items.pay.a).toContain("Orange Money arrive bientôt");
-    expect(en.help.faq.items.pay.a).toContain("Orange Money is coming soon");
-    expect(fr.help.topics.pay.hint).toBe("MTN MoMo, sur votre téléphone");
-    expect(en.help.topics.pay.hint).toBe("MTN MoMo, on your phone");
+  it("the FAQ says how to pay with MTN and with Orange (story 08-02); the 4-digit code (09-01) and the dispute (09-04) are here", () => {
+    expect(fr.help.faq.items.pay.a).toMatch(/^Sur la page de votre commande, touchez « Payer » et indiquez le numéro qui paie\./);
+    expect(fr.help.faq.items.pay.a).toContain("Avec Orange Money, vous composez dans les 3 minutes le code affiché.");
+    expect(en.help.faq.items.pay.a).toContain("With Orange Money, you dial the code shown within 3 minutes.");
+    expect(fr.help.topics.pay.hint).toBe("MTN MoMo ou Orange Money");
+    expect(en.help.topics.pay.hint).toBe("MTN MoMo or Orange Money");
+    // Criterion 10: the request received is MTN's only, and nothing is still to come.
+    expect(fr.help.faq.items.pay.a).toContain("Avec MTN MoMo, vous confirmez la demande reçue sur votre téléphone.");
+    expect(`${fr.help.faq.items.pay.a} ${en.help.faq.items.pay.a}`).not.toMatch(/126|bientôt|coming soon/i);
     for (const item of ["code", "problem"] as const) {
       expect(fr.help.faq.items[item].a).not.toMatch(/bientôt/i);
       expect(en.help.faq.items[item].a).not.toMatch(/soon/i);

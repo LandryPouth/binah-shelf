@@ -6,7 +6,7 @@ import { DIAL_STEPS, type DialStep } from './dial-code.js';
 export const PAYMENT_OPERATORS = ['MTN', 'ORANGE'] as const;
 export type PaymentOperatorName = (typeof PAYMENT_OPERATORS)[number];
 
-/** What the reader's page reads (story 08-01): it polls every 3 s, 3 min at most, then says « Vérification en cours ». */
+/** What the reader's page reads (story 08-01): every 3 s, 3 min with MTN, then « Vérification en cours »; 5 with Orange (08-02). */
 export const READER_PAYMENT_STATES = ['WAITING_PHONE', 'PAID', 'FAILED', 'CHECKING', 'REFUND_DUE'] as const;
 export type ReaderPaymentState = (typeof READER_PAYMENT_STATES)[number];
 

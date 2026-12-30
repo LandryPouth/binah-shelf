@@ -5,8 +5,7 @@ import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
-import { PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
-import { normalise } from '../src/payments/provider/normalise.js';
+import { MmgateProvider, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld } from './fixtures/cart-world.js';
 
@@ -83,9 +82,12 @@ describe('a reader pays with Orange Money (story 08-02), through the simulated p
     await prisma.stockReservation.updateMany({ where: { holderRef: orderId }, data: past });
     await prisma.order.update({ where: { id: orderId }, data: { createdAt: past.createdAt, holdExpiresAt: past.expiresAt } });
   }
-  /** What the provider answers one `collect`, read as MMGate's own body would be. */
+  /** `collect` answered by the real adapter over a fake network: MMGate's body as the study describes it (§4.1). */
   const answering = (body: Record<string, unknown>) =>
-    vi.spyOn(provider, 'collect').mockImplementation(async (request) => normalise('collect', { ETAT: 200, IDOPER: `SIM-dialed-${request.partnerRef}`, ...body }));
+    vi.spyOn(provider, 'collect').mockImplementation((request) => {
+      const answer = { ETAT: 200, IDOPER: `SIM-dialed-${request.partnerRef}`, MONT: request.amountXaf, ...body };
+      return new MmgateProvider('fake-partner-token', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answer) })).collect(request);
+    });
   const orangeBody = (over: Record<string, unknown> = {}) => ({ MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: CODE, TEL_URI: `tel:${encodeURIComponent(CODE)}`, MONTANT_A_COMPOSER: 14_000, CLIENT_VALIDATION_SEC: 180, ...over });
 
   it('criterion 1: without the box ticked: 422, no row, nothing sent, whatever the operator is called', async () => {
