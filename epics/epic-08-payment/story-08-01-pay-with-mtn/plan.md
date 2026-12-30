@@ -33,6 +33,18 @@ Validation focus:
 - Polling, not webhooks: MMGate has none (study §4.3). Rule A4's « verified callback » is read as « a server-side read of the provider's state ».
 - `UNKNOWN` is never resent automatically: a resend could charge twice; resolution is by IDOPER or by the owner (08-09).
 
+Taken during the implementation — Assumption (owner absent):
+
+- Settlement is split out: `PaymentSettlement` (held by the job only) pays through `markPaidIn`; the controllers' `OperationBook` cannot reach `OrderPayments`. `mark-paid.e2e-spec.ts` walks the graph and stays as it was.
+- `orderOutcome` is `EXPIRED` when the hold ended and the sweep has not run, `PAYMENT_EXPIRED` once it has.
+- The job runs every 5 s: 5 readers, 60 s of work, a lease on `nextPollAt` so that a crash frees the row by itself.
+- A payment taken for an order that could not be paid (`PAYMENT_UNMATCHED`) reads « Vérification en cours », never « Réessayer »: the reader's money is out, 08-07 refunds it.
+- Money rows keep the paying number when an account is deleted, as the order keeps its own copy. The epic's Boundaries mention a deletion hook: none is written here.
+- The intent's `EXPIRED` status exists and nothing writes it yet.
+- Web messages live in `orders.payment` (both client segments that render the order already carry `orders`).
+- A failed read of the provider goes to Sentry once per change of kind, not at every poll.
+- The help page's « Comment payer ma commande ? » says how to pay with MTN, and Orange « bientôt »; its test follows.
+
 ## Security Questions (for the STRICT review)
 
 - Can a client mark an order paid, or reach `markPaid`, by any route?
@@ -48,7 +60,15 @@ Validation focus:
 
 ## Acceptance Traceability
 
-(filled by the implementer)
+1. `apps/api/test/payments.e2e-spec.ts::…0: asked, then confirmed by the job alone: one intent, one operation, the order paid, one journal line`; `apps/web/__tests__/payment.test.tsx::waits with the amount and the number, reads every 3 s, and says « C’est payé » only when the API does`
+2. `apps/api/test/payments.e2e-spec.ts::« Payer » again, replayed or at the same time: the same payment, one collection sent`; `apps/web/__tests__/payment.test.tsx::a payment under way is followed, never asked again`
+3. `apps/api/test/payments.e2e-spec.ts::…3: refused on the phone: failed, the order still awaits payment, and a new try is a second operation of the same payment`; `apps/web/__tests__/payment.test.tsx::refused on the phone: why, and « Réessayer » asks again then waits`
+4. `apps/api/test/payments.e2e-spec.ts::…9: a timed-out collection is unknown, never resent nor read as paid or failed`; `apps/web/__tests__/payment.test.tsx::a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing`
+5. `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`
+6. `apps/api/src/payments/provider/normalise.spec.ts` (the `it.each` table, one row per body of the study; the names are the rows'); `apps/api/src/payments/payments-writes.spec.ts::only normalise reads a raw ETAT`
+7. `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`
+8. `apps/api/test/payments.e2e-spec.ts::another reader, the shop’s side or the owner: 404, signed out: 401, nothing written nor sent`
+9. `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved **outside verify**, by the browser check (tasks.md Result): phone in `/fr`, desktop in `/en`
 
 ## Commands
 

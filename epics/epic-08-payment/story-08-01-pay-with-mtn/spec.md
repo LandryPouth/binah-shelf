@@ -25,15 +25,15 @@ Aïcha's order waits in « À payer ». She taps « Payer avec MTN MoMo », conf
 
 ## Acceptance Criteria
 
-- [ ] Given Aïcha's order `PENDING_PAYMENT` and the simulated provider, When she pays with MTN number …0, Then one intent and one operation exist, the operation goes `ACCEPTED` → `SUCCEEDED`, the order is `PAID` through `markPaid` with one `PAYMENT_SUCCEEDED` line, and her page reads « Payée ».
-- [ ] Given a payment in progress, When she taps « Payer » again or the request is replayed, Then no second collection is sent and the same payment is answered.
-- [ ] Given number …3 (refused on the phone), When the job reads 403, Then the operation is `FAILED`, the order stays `PENDING_PAYMENT`, and her page offers « Réessayer ».
-- [ ] Given number …9 (timeout), When `collect` times out, Then the operation is `UNKNOWN`, never resent, and her page reads « Vérification en cours ».
-- [ ] Given a 400 arriving after the order's hold expired, When the job reads it, Then the order is not paid, the operation keeps `orderOutcome = EXPIRED`, and one `PAYMENT_UNMATCHED` journal line exists.
-- [ ] Given every body of the study (§4.1–4.2), When `normalise` reads it, Then it returns the expected kind (unit table), and no other module reads a raw ETAT.
-- [ ] Given production with `PAYMENT_PROVIDER=simulated` or without `MMGATE_API_TOKEN`, When the API starts, Then it refuses to start, naming the variable; and no log line or Sentry event holds the token.
-- [ ] Given another reader, the shop or the owner, When they call the payment routes on Aïcha's order, Then 404/403 and nothing is sent.
-- [ ] Given the payment screens at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match boards Checkout-payer-mobile and Paiement with shadcn components only.
+- [x] Given Aïcha's order `PENDING_PAYMENT` and the simulated provider, When she pays with MTN number …0, Then one intent and one operation exist, the operation goes `ACCEPTED` → `SUCCEEDED`, the order is `PAID` through `markPaid` with one `PAYMENT_SUCCEEDED` line, and her page reads « Payée ».
+- [x] Given a payment in progress, When she taps « Payer » again or the request is replayed, Then no second collection is sent and the same payment is answered.
+- [x] Given number …3 (refused on the phone), When the job reads 403, Then the operation is `FAILED`, the order stays `PENDING_PAYMENT`, and her page offers « Réessayer ».
+- [x] Given number …9 (timeout), When `collect` times out, Then the operation is `UNKNOWN`, never resent, and her page reads « Vérification en cours ».
+- [x] Given a 400 arriving after the order's hold expired, When the job reads it, Then the order is not paid, the operation keeps `orderOutcome = EXPIRED`, and one `PAYMENT_UNMATCHED` journal line exists.
+- [x] Given every body of the study (§4.1–4.2), When `normalise` reads it, Then it returns the expected kind (unit table), and no other module reads a raw ETAT.
+- [x] Given production with `PAYMENT_PROVIDER=simulated` or without `MMGATE_API_TOKEN`, When the API starts, Then it refuses to start, naming the variable; and no log line or Sentry event holds the token.
+- [x] Given another reader, the shop or the owner, When they call the payment routes on Aïcha's order, Then 404/403 and nothing is sent.
+- [x] Given the payment screens at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then they match boards Checkout-payer-mobile and Paiement with shadcn components only.
 
 ## Edge Cases
 
