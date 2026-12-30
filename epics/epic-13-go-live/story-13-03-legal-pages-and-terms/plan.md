@@ -26,7 +26,7 @@ Avoid: changing the OAuth providers' flows beyond the acceptance step; the sessi
 - Assumption (owner absent): the texts are `next-intl` messages (`legal.*`), not MDX; the four pages are in the sitemap; the draft line stays until `PUBLISHER.lawyerReviewedOn` holds a date.
 - A model of `schema.prisma` is marked `/// @personal` or listed as holding none in `legal-register.spec.ts`, so a new table cannot be forgotten.
 - `Overlay` gains `dismissible={false}` (no Escape, backdrop, swipe or close button); it needs no `closeLabel` then.
-- Review capture: the pass recorded for round 2 carries `--accept`. The round 2 fixes got no reviewer round of their own, under the owner's standing rule « after a round without P1, a new review covers only the fixes »; the orchestrator read their diff. It is a standing rule, not an agreement given for this story.
+- Review capture: round 3 in the run evidence is not a new reviewer's round. Under the owner's standing rule « after a round without P1, a new review covers only the fixes » (a standing rule, not an agreement given for this story), it records the orchestrator's read of the round 2 fix diff only, as `--reviewer self`; no reviewer read the whole diff again.
 
 ## Security Questions (for the STRICT review)
 
