@@ -11,6 +11,7 @@ import { DRAFTS_MAX, PhotoCleanup } from '../src/listings/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
 import { FakeMailSender } from './identity/account-email-helpers.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-drafts-';
@@ -103,7 +104,7 @@ describe('the studio\'s drafts: /v1/seller/drafts (story 15-06)', () => {
 
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

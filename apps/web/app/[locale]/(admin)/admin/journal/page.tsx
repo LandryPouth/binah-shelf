@@ -1,15 +1,18 @@
 import { getTranslations } from "next-intl/server";
 import { JournalList } from "@/components/admin/journal/journal-list";
 import { eyebrowClass } from "@/components/home/section-head";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { getJournal, journalFilter } from "@/lib/journal";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /**
  * « Journal » of the desk (story 10-02): who did what, when, why, before and after, newest first.
  * Everything comes from `@Roles('ADMIN')` with the visitor's cookies: the layout's gate is UX only (RULES.md).
  */
 export default async function AdminJournalPage({ searchParams }: { searchParams: Promise<{ kind?: string | string[] }> }) {
+  if (await awaitsTerms("admin")) return <TermsPending />;
   const { kind } = await searchParams;
   const filter = journalFilter(Array.isArray(kind) ? kind[0] : kind);
   const read = await getJournal(await visitorApi(), filter);

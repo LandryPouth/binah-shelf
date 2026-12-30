@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { CheckoutView } from "@/components/checkout/checkout-view";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -18,6 +19,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   const access = await requireSession(routes.checkout);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const read = await readCheckout(await visitorApi());
   if (read.signedOut) return <SessionRefresh next={routes.checkout} />;
   const { checkout } = read;

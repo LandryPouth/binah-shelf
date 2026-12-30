@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ReaderDispute } from "@/components/disputes/reader-dispute";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
@@ -26,6 +27,7 @@ export default async function OrderDisputePage({ params }: { params: Promise<{ r
   const here = `${routes.orders}/${ref}/dispute`;
   const access = await requireSession(routes.orders);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const read = await readDispute(await visitorApi(), ref, "reader");
   if (read.kind === "signedOut") return <SessionRefresh next={here} />;
   if (read.kind === "none") notFound();

@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, Pa
 import { CurrentSession, type JwtClaims } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -14,9 +15,11 @@ import { ApiError, ApiErrorDto } from '../common/errors/api-error.js';
 import { AccountService } from './account.service.js';
 import { sessionIdOf } from './identity.config.js';
 import { localeOfAcceptLanguage } from './locale.js';
+import { AcceptTermsDto } from './auth.dto.js';
 import { AccountDto, DeleteAccountDto, DeviceSessionDto, UpdateProfileDto } from './me.dto.js';
 import { CurrentUser, JwtAuthGuard, type SessionUser } from './public/index.js';
 import { SessionResponses } from './session-responses.js';
+import { AllowWithoutTerms, checkAcceptance } from './terms.js';
 
 /** An access token from before story 02-06 does not name its session: 401, the browser's one refresh brings one that does. */
 const renewFirst = () => new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED', 'Vous devez être connecté.');
@@ -35,7 +38,9 @@ export class MeController {
     private readonly responses: SessionResponses,
   ) {}
 
+  /** Open before the terms are accepted: the step reads how the account proves who it is, to delete it. */
   @Get()
+  @AllowWithoutTerms()
   @ApiOkResponse({ type: AccountDto })
   me(@CurrentUser() user: SessionUser): Promise<AccountDto> {
     return this.account.profile(user.id);
@@ -52,11 +57,28 @@ export class MeController {
   }
 
   /**
+   * Accepts the current terms (story 13-03), seller section included: the version written is the
+   * server's, the one sent only says which was shown. Open before acceptance.
+   */
+  @Post('terms')
+  @AllowWithoutTerms()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'The current terms are recorded as accepted' })
+  @ApiBadRequestResponse({ type: ApiErrorDto, description: 'TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'TERMS_VERSION_CHANGED: another version than the current one was shown' })
+  async acceptTerms(@CurrentUser() user: SessionUser, @Body() dto: AcceptTermsDto): Promise<void> {
+    checkAcceptance(dto);
+    await this.account.acceptTerms(user.id);
+  }
+
+  /**
    * Anonymises the account and deletes every session; this browser's cookies are cleared.
    * The reader proves who they are first: the current password, or a Google or Facebook
-   * sign-in of less than 10 minutes for an account without one.
+   * sign-in of less than 10 minutes for an account without one. Open before the terms are
+   * accepted (story 13-03): a reader who refuses them can still be erased (law 2024/017).
    */
   @Delete()
+  @AllowWithoutTerms()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: 'Account deleted, signed out everywhere' })
   @ApiBadRequestResponse({

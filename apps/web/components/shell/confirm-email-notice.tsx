@@ -57,7 +57,9 @@ export function ConfirmEmailNotice() {
   async function resend() {
     setState("pending");
     const outcome = await resendConfirmation(fetch, locale);
-    setState(outcome.ok ? "sent" : outcome.error === "rateLimited" ? "rateLimited" : "failed");
+    if (outcome.ok) return setState("sent");
+    // Declined the terms: nothing failed, the pill stays as it was.
+    setState(outcome.error === "terms" ? "idle" : outcome.error === "rateLimited" ? "rateLimited" : "failed");
   }
 
   function dismiss() {

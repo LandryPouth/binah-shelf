@@ -150,7 +150,8 @@
         "OWN_LISTING": "C’est un exemplaire de votre boutique : vous ne pouvez pas le signaler.",
         "LISTING_NOT_FOUND": "Cet exemplaire n’est plus en vente.",
         "invalid": "Choisissez une raison ; pour « Autre chose », ajoutez un mot (300 caractères au plus).",
-        "failed": "L’envoi n’a pas abouti. Réessayez dans un instant."
+        "failed": "L’envoi n’a pas abouti. Réessayez dans un instant.",
+        "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
       }
     }
   },
@@ -240,7 +241,11 @@
     "about": {
       "title": "Binah Shelf",
       "help": "Aide",
-      "disputes": "Litiges & retours"
+      "disputes": "Litiges & retours",
+      "terms": "Conditions d’utilisation",
+      "privacy": "Confidentialité",
+      "notice": "Mentions légales",
+      "cookies": "Cookies"
     },
     "colophon": "© {year} Binah Shelf · Fait au Cameroun"
   },
@@ -308,9 +313,9 @@
       "submit": "Créer mon compte",
       "swap": "Déjà un compte ?",
       "swapAction": "Se connecter",
-      "legal": "En continuant, vous acceptez les <terms>conditions</terms> et la <privacy>politique de confidentialité</privacy>. Votre numéro vous sera demandé à la première commande, pour la livraison.",
       "sell": "Vous vendez des livres ?",
-      "sellAction": "Ouvrir une boutique"
+      "sellAction": "Ouvrir une boutique",
+      "phoneLater": "Votre numéro vous sera demandé à la première commande, pour la livraison."
     },
     "fields": {
       "name": "Prénom et nom",
@@ -334,7 +339,9 @@
       "invalidCredentials": "Email ou mot de passe incorrect.",
       "emailTaken": "Un compte existe déjà avec cet email.",
       "rateLimited": "Trop d’essais. Réessayez dans une minute.",
-      "failed": "La connexion n’a pas abouti. Vérifiez votre réseau et réessayez."
+      "failed": "La connexion n’a pas abouti. Vérifiez votre réseau et réessayez.",
+      "termsRequired": "Cochez la case pour créer votre compte.",
+      "termsChanged": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version."
     },
     "pending": "Un instant…",
     "session": {
@@ -803,7 +810,8 @@
       "signedOut": "Votre session a expiré : reconnectez-vous.",
       "full": "Votre étagère est pleine : 500 livres au plus. Retirez-en un pour garder celui-ci.",
       "gone": "Cet exemplaire n’est plus proposé par sa boutique.",
-      "failed": "Votre étagère n’a pas pu être mise à jour. Réessayez."
+      "failed": "Votre étagère n’a pas pu être mise à jour. Réessayez.",
+      "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
     }
   },
   "myAccount": {
@@ -2041,7 +2049,8 @@
       "unavailable": "Les photos sont indisponibles pour le moment.",
       "tooMany": "Trop de photos envoyées pour le moment : publiez vos livres en cours, ou réessayez plus tard.",
       "failed": "L'envoi n'a pas abouti.",
-      "notApproved": "Votre boutique n'est pas validée pour l'instant."
+      "notApproved": "Votre boutique n'est pas validée pour l'instant.",
+      "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
     },
     "cover": {
       "title": "Couverture de l'édition",
@@ -2703,7 +2712,7 @@
     "total": "Total à payer",
     "totalShort": "Total",
     "pay": "Payer {total}",
-    "terms": "En payant, vous acceptez les conditions de {shop} et la politique de remise et de litige de Binah Shelf. Aucun frais ajouté par Binah Shelf.",
+    "terms": "En passant commande, vous acceptez les <terms>conditions d’utilisation et de vente</terms> de Binah Shelf.",
     "hold": "{count, plural, one {Votre livre est réservé} other {Vos # livres sont réservés}} 15 minutes à partir du moment où vous payez. Passé ce délai, {count, plural, one {il redevient disponible} other {ils redeviennent disponibles}} pour les autres lecteurs.",
     "holdMobile": "Vos livres sont réservés 15 min pendant le paiement. L’argent n’est versé à la boutique qu’après la remise du colis.",
     "paused": "Commandes en pause jusqu’au {date}",
@@ -2958,7 +2967,10 @@
     "DISPUTE_WINDOW_CLOSED": "Le délai pour signaler un souci sur cette commande est passé.",
     "DISPUTE_ALREADY_DECIDED": "Ce litige est déjà tranché.",
     "DISPUTE_DECISION_INVALID": "Cette décision ne tient pas : choisissez des livres du litige, et une issue qui va avec.",
-    "DISPUTE_NOT_ESCALATED": "Ce litige n’a pas été transmis à Binah Shelf : la lectrice et la boutique le règlent encore."
+    "DISPUTE_NOT_ESCALATED": "Ce litige n’a pas été transmis à Binah Shelf : la lectrice et la boutique le règlent encore.",
+    "TERMS_NOT_ACCEPTED": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte ».",
+    "TERMS_REQUIRED": "Cochez la case pour accepter les conditions d’utilisation.",
+    "TERMS_VERSION_CHANGED": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version."
   },
   "validation": {
     "isNotEmpty": "Champ obligatoire.",
@@ -3227,7 +3239,7 @@
       "city": "Ville",
       "submit": "Publier ma demande",
       "sending": "Publication…",
-      "privacy": "Votre nom n’est pas affiché. Les libraires voient seulement le titre, la ville et l’état.",
+      "privacy": "Votre nom n’est pas affiché. Les autres lecteurs et les libraires voient le reste de la demande : le livre, la précision, la ville, l’état et la photo.",
       "published": "Demande publiée. Les boutiques de {city} la voient.",
       "tooShort": "Écrivez au moins {min} caractères.",
       "tooLong": "{max} caractères au plus.",
@@ -3271,7 +3283,8 @@
           "unavailable": "Les photos sont indisponibles pour le moment.",
           "tooMany": "Trop de photos envoyées pour le moment : réessayez plus tard.",
           "failed": "L'envoi n'a pas abouti.",
-          "notApproved": "L'envoi n'a pas abouti."
+          "notApproved": "L'envoi n'a pas abouti.",
+          "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
         }
       }
     },
@@ -3544,7 +3557,8 @@
     "errors": {
       "IDEA_LIMIT": "Vous avez déjà envoyé 5 idées aujourd’hui. Revenez demain.",
       "invalid": "Votre idée doit faire entre 10 et 1 000 caractères.",
-      "failed": "L’envoi n’a pas abouti. Réessayez dans un instant."
+      "failed": "L’envoi n’a pas abouti. Réessayez dans un instant.",
+      "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
     }
   },
   "adminIdeas": {
@@ -4071,7 +4085,8 @@
       "close": "Fermer",
       "errors": {
         "signedOut": "Votre session a expiré : reconnectez-vous pour enregistrer vos goûts.",
-        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez."
+        "failed": "Vos goûts n’ont pas pu être enregistrés. Réessayez.",
+        "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
       },
       "names": {
         "ROMANS": "Romans",
@@ -4238,7 +4253,8 @@
         "unavailable": "Indisponible",
         "tooMany": "Trop de photos",
         "failed": "Échec de l’envoi",
-        "notApproved": "Indisponible"
+        "notApproved": "Indisponible",
+        "terms": "Acceptez les conditions d’utilisation pour continuer : ouvrez « Mon compte »."
       }
     },
     "banner": {
@@ -4409,5 +4425,363 @@
       "failed": "La décision n’a pas pu être enregistrée. Réessayez."
     },
     "list": "Litiges à trancher"
+  },
+  "legal": {
+    "version": "Version {version} du {date}",
+    "provisional": "Version provisoire, en cours de relecture",
+    "placeholder": "À compléter",
+    "identity": {
+      "title": "Qui publie ce site",
+      "name": "Éditeur",
+      "address": "Adresse",
+      "publicationDirector": "Directeur de la publication",
+      "contact": "Contact"
+    },
+    "writeTitle": "Nous écrire",
+    "terms": {
+      "title": "Conditions d’utilisation et de vente",
+      "lead": "Les règles du jeu entre les lecteurs, les boutiques et Binah Shelf.",
+      "sections": {
+        "roles": {
+          "title": "Qui fait quoi",
+          "text": {
+            "a": "Binah Shelf est une place de marché en ligne pour des livres physiques, neufs ou d’occasion, au Cameroun.",
+            "b": "Les boutiques vendent leurs livres. Elles fixent leurs prix, leurs photos, leur stock et leurs frais de livraison.",
+            "c": "Binah Shelf ne possède aucun livre et n’en achète aucun. Elle met en relation les lecteurs et les boutiques et fait fonctionner le site."
+          }
+        },
+        "account": {
+          "title": "Votre compte",
+          "text": {
+            "a": "Il faut un compte pour commander, garder des livres ou ouvrir une boutique. La consultation du site reste libre.",
+            "b": "Vous donnez des informations exactes et vous gardez votre mot de passe pour vous. Un compte est personnel.",
+            "c": "Vous pouvez supprimer votre compte depuis « Mon compte », ou depuis l’écran d’acceptation si vous n’acceptez pas ces conditions."
+          }
+        },
+        "listings": {
+          "title": "Les livres en vente",
+          "items": {
+            "a": "Seuls des livres physiques sont vendus. Pas de livre numérique, de PDF ni d’abonnement de lecture.",
+            "b": "La boutique possède les exemplaires qu’elle annonce. Elle répond de leur état et de leur préparation.",
+            "c": "Le titre et l’auteur d’un livre sont communs à toutes les boutiques. Le prix, l’état, les photos et le stock sont ceux de la boutique.",
+            "d": "Chaque boutique publie ses photos. Pour un livre d’occasion, elles montrent l’exemplaire vendu. Quand la couverture de l’édition est connue, la boutique peut l’utiliser.",
+            "e": "La page d’un livre montre toutes les offres en stock, de la moins chère à la plus chère.",
+            "f": "Pas de numéro de téléphone, d’email ni d’adresse dans les textes publics."
+          }
+        },
+        "orders": {
+          "title": "Les commandes",
+          "text": {
+            "a": "Un panier et une commande concernent une seule boutique.",
+            "b": "Quand vous passez commande, les livres sont réservés 15 minutes. Sans paiement dans ce délai, la commande expire et les livres redeviennent disponibles.",
+            "c": "Vous pouvez annuler une commande tant qu’elle n’est pas payée.",
+            "d": "La boutique accepte une commande payée puis la prépare. Après son acceptation, vous pouvez vous joindre l’un l’autre."
+          }
+        },
+        "handover": {
+          "title": "La remise",
+          "text": {
+            "a": "Deux modes : la boutique vous livre elle-même, ou vous retirez vos livres chez elle.",
+            "b": "La boutique fixe à l’avance le prix de la livraison pour chaque quartier.",
+            "c": "Un code à 4 chiffres s’affiche sur votre commande quand le colis est prêt. Vérifiez vos livres, puis donnez le code. La boutique ne le voit jamais avant.",
+            "d": "Si le code ne peut pas être saisi, l’équipe Binah Shelf peut confirmer la remise et note pourquoi."
+          }
+        },
+        "payment": {
+          "title": "Paiement et frais",
+          "text": {
+            "a": "Paiement : à venir. Le paiement en ligne n’est pas encore ouvert.",
+            "b": "Binah Shelf prend une commission sur le prix des livres (10 % au lancement), jamais sur la livraison. Le taux copié sur une commande ne change plus.",
+            "c": "Avant l’ouverture du paiement, ces conditions seront mises à jour. Les frais de service seront affichés avant de payer."
+          }
+        },
+        "disputes": {
+          "title": "Les litiges",
+          "text": {
+            "a": "Après la remise, vous avez 24 heures pour signaler un souci depuis la page de la commande.",
+            "b": "Si vous n’avez rien reçu, vous pouvez le signaler 3 jours après que la boutique a accepté ou préparé la commande.",
+            "c": "En règle générale, la boutique répond d’abord. L’équipe Binah Shelf décide si elle ne répond pas sous 48 heures ou si rien n’est réglé après 3 jours, et chacun peut demander son aide 24 heures après le signalement. Elle est saisie tout de suite, sans attendre la boutique, quand un code saisi est contesté ou à partir du quatrième signalement d’un même lecteur en 90 jours.",
+            "d": "Changer d’avis, avoir déjà lu le livre ou le trouver moins cher ne sont pas des motifs.",
+            "e": "Les motifs acceptés :"
+          },
+          "items": {
+            "a": "Vous n’avez pas reçu la commande, ou le code a été saisi sans que vous ayez vos livres.",
+            "b": "Ce n’est pas le bon livre ou la bonne édition.",
+            "c": "L’état est pire que ce qui était décrit.",
+            "d": "Un livre est abîmé, il manque des pages ou il manque un livre."
+          }
+        },
+        "selling": {
+          "title": "Vendre sur Binah Shelf",
+          "text": {
+            "a": "Une boutique dépose une demande. L’équipe la vérifie, avec le numéro WhatsApp, avant de l’accepter ou de la refuser.",
+            "b": "La boutique tient son stock à jour, accepte et prépare ses commandes et respecte les prix affichés.",
+            "c": "Elle utilise les coordonnées d’un lecteur uniquement pour sa commande.",
+            "d": "En acceptant ces conditions, une boutique accepte aussi cette partie."
+          }
+        },
+        "suspension": {
+          "title": "Suspension et retrait",
+          "text": {
+            "a": "L’équipe peut suspendre une boutique ou retirer un livre qui ne respecte pas ces conditions ou la loi. La raison est notée et montrée à la boutique.",
+            "b": "Une boutique suspendue n’est plus visible et ne peut plus rien publier. La suspension peut être levée.",
+            "c": "Un lecteur connecté peut signaler un exemplaire depuis sa page."
+          }
+        },
+        "liability": {
+          "title": "Responsabilité",
+          "text": {
+            "a": "La boutique répond des livres qu’elle vend : leur existence, leur état, leur prix et leur remise.",
+            "b": "Binah Shelf fait fonctionner le site avec soin, sans promettre un accès sans interruption.",
+            "c": "Rien dans ces conditions ne retire les droits que la loi vous donne."
+          }
+        },
+        "changes": {
+          "title": "Quand ces conditions changent",
+          "text": {
+            "a": "Elles reçoivent un nouveau numéro de version. Votre compte vous demande alors de les accepter de nouveau. La lecture des pages publiques reste ouverte.",
+            "b": "Tant que vous ne les avez pas acceptées, votre compte ne permet que de les accepter, de vous déconnecter ou de le supprimer. Vos commandes en cours restent bloquées pour vous : pas de code de remise à voir ni à saisir, pas de problème à signaler."
+          }
+        },
+        "law": {
+          "title": "Droit applicable",
+          "text": {
+            "a": "Ces conditions sont régies par le droit camerounais."
+          }
+        }
+      }
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "lead": "Quelles données Binah Shelf utilise, pourquoi, combien de temps et qui les reçoit.",
+      "sections": {
+        "scope": {
+          "title": "De quoi parle cette page",
+          "text": {
+            "a": "Au Cameroun, la loi n° 2024/017 du 23 décembre 2024 encadre les données personnelles.",
+            "b": "L’éditeur du site, nommé dans les mentions légales, est responsable de ces données.",
+            "c": "La loi demande votre accord avant de traiter vos données, sauf dans quelques cas qu’elle liste. Vous le donnez en cochant la case à la création de votre compte. Avec Google ou Facebook, votre nom, votre email et l’identifiant du compte sont enregistrés dès la connexion, avant la case : tant qu’elle n’est pas cochée, le compte ne sert à rien d’autre et vous pouvez le supprimer depuis cet écran. Vous pouvez aussi lire le site sans compte.",
+            "d": "Avant 18 ans, il faut aussi l’accord d’un parent ou d’un représentant légal."
+          }
+        },
+        "account": {
+          "title": "Votre compte",
+          "items": {
+            "a": "Données : nom, email, mot de passe (jamais gardé en clair), langue, date d’acceptation des conditions et, pour chaque connexion ouverte, le nom de l’appareil et ses dates. Avec Google ou Facebook : nom, email et identifiant du compte.",
+            "b": "Pourquoi : créer votre compte et vous connecter.",
+            "c": "Base : votre accord.",
+            "d": "Durée : jusqu’à la suppression du compte. Une session se ferme après 30 jours sans usage, au plus tard après 180 jours, puis elle est effacée 30 jours après sa fin."
+          }
+        },
+        "phone": {
+          "title": "Votre numéro de téléphone",
+          "items": {
+            "a": "Données : numéro et code de vérification, gardé sous une forme illisible.",
+            "b": "Pourquoi : vérifier que le numéro est à vous et vous joindre pour une commande.",
+            "c": "Base : votre accord.",
+            "d": "Durée : un code non utilisé est effacé après 24 heures, une vérification après 30 jours. Des messages reçus sur WhatsApp, nous gardons la date et l’état pendant 3 jours, jamais le texte."
+          }
+        },
+        "orders": {
+          "title": "Vos commandes et vos livres",
+          "items": {
+            "a": "Données : panier, livres gardés, nom et numéro de la personne qui reçoit, adresse, historique des commandes.",
+            "b": "Pourquoi : préparer et remettre vos commandes.",
+            "c": "Base : votre accord.",
+            "d": "Durée : le panier, les livres gardés et les adresses enregistrées sont effacés avec le compte. Les commandes passées sont conservées. Leur durée de conservation n’est pas encore fixée."
+          }
+        },
+        "shops": {
+          "title": "Si vous ouvrez une boutique",
+          "items": {
+            "a": "Données : nom de la boutique, ville, quartier, adresse, numéro WhatsApp vérifié, présentation, horaires, type d’activité et spécialités, zones et frais de livraison, livres, photos et stock, auteur de chaque mouvement de stock, décisions de l’équipe et leur raison.",
+            "b": "Pourquoi : vérifier la boutique, publier ses offres, préparer ses commandes et garder la trace des décisions.",
+            "c": "Base : votre accord.",
+            "d": "Public : le nom, la ville, le quartier, l’adresse, la présentation, les horaires, le type d’activité, les spécialités, la date d’arrivée, les livres, leurs photos et leurs prix. Le numéro n’est pas affiché : il permet au lecteur d’une commande de vous écrire sur WhatsApp entre votre acceptation et la remise.",
+            "e": "Durée : à la suppression du compte, une boutique déjà ouverte reste sur le site (écrivez-nous pour la retirer) et une demande non acceptée perd son numéro et son adresse. Les mouvements de stock et les décisions sont conservés ; leur durée de conservation n’est pas encore fixée."
+          }
+        },
+        "disputes": {
+          "title": "Les litiges et les signalements",
+          "items": {
+            "a": "Données : motif, messages, photos, signalements de livres.",
+            "b": "Pourquoi : régler un désaccord et retirer ce qui n’a pas sa place.",
+            "c": "Base : votre accord.",
+            "d": "Durée : les photos d’un litige sont détruites un an après sa fin. Les messages restent avec la commande, qui garde le nom de la personne qui reçoit, même après la suppression du compte."
+          }
+        },
+        "requests": {
+          "title": "Vos demandes de livres et vos idées",
+          "items": {
+            "a": "Données : livre demandé, ville, précisions, photo et idées envoyées.",
+            "b": "Pourquoi : vous aider à trouver un livre et améliorer le site.",
+            "c": "Base : votre accord.",
+            "d": "Durée : une demande ouverte s’affiche 60 jours, une demande trouvée encore 60 jours. Une fois fermée, elle ne s’affiche plus, sa photo est détruite et elle est conservée jusqu’à la suppression du compte. Une idée reste, sans lien avec votre nom après la suppression du compte.",
+            "e": "Ce que vous écrivez dans une demande est vu par d’autres : n’y mettez pas de coordonnées."
+          }
+        },
+        "suggestions": {
+          "title": "Les suggestions de lecture",
+          "items": {
+            "a": "Données : livres consultés quand vous êtes connecté et goûts que vous indiquez.",
+            "b": "Pourquoi : vous proposer des livres.",
+            "c": "Base : votre accord.",
+            "d": "Durée : les consultations sont effacées après 90 jours. Les goûts sont effacés avec le compte."
+          }
+        },
+        "messages": {
+          "title": "Les messages que nous envoyons",
+          "items": {
+            "a": "Données : email, numéro WhatsApp, vos choix et la trace des envois.",
+            "b": "Pourquoi : vous prévenir pour une commande ou un livre attendu.",
+            "c": "Base : votre accord, demandé à part pour WhatsApp.",
+            "d": "Durée : jusqu’à la suppression du compte. Si vous répondez « STOP », votre numéro est gardé pour ne plus vous écrire."
+          }
+        },
+        "security": {
+          "title": "Sécurité et pannes",
+          "items": {
+            "a": "Données : adresse IP, journaux des requêtes, rapports d’erreur, journal des gestes de l’équipe.",
+            "b": "Pourquoi : limiter les abus, réparer les pannes et garder la trace des décisions.",
+            "c": "Ces données servent à protéger le service. Leur base légale est en cours de vérification avec un juriste.",
+            "d": "L’adresse IP sert à limiter les abus. Nos hébergeurs peuvent la garder dans leurs journaux techniques, selon leurs propres durées.",
+            "e": "Les emails, numéros, cookies, jetons et adresses IP sont retirés d’un rapport d’erreur avant son envoi."
+          }
+        },
+        "backups": {
+          "title": "Les sauvegardes",
+          "text": {
+            "a": "La base de données est sauvegardée chaque nuit. Les sauvegardes sont chiffrées et gardées 30 jours.",
+            "b": "Une donnée effacée peut donc rester jusqu’à environ 31 jours dans les sauvegardes. Si une sauvegarde est restaurée, les effacements faits depuis sont refaits."
+          }
+        },
+        "recipients": {
+          "title": "Qui reçoit vos données",
+          "items": {
+            "a": "La boutique d’une commande : le nom de la personne qui reçoit et, entre son acceptation de la commande et la remise, son numéro et son adresse. Si vous signalez un problème, elle reçoit aussi le motif, vos messages et vos photos.",
+            "b": "L’équipe Binah Shelf : pour vérifier les boutiques, régler les litiges et vous répondre.",
+            "c": "Nos prestataires, listés ci-dessous, pour faire fonctionner le service."
+          }
+        },
+        "processors": {
+          "title": "Nos prestataires",
+          "text": {
+            "a": "Il n’y a sur le site ni publicité ni outil de mesure d’audience."
+          },
+          "items": {
+            "a": "Vercel héberge le site (Francfort, Allemagne).",
+            "b": "Render héberge le serveur (Francfort, Allemagne).",
+            "c": "Neon héberge la base de données (Francfort, Allemagne).",
+            "d": "Cloudflare garde les sauvegardes chiffrées (Union européenne).",
+            "e": "Cloudinary garde les photos (région à confirmer).",
+            "f": "Resend envoie les emails (région à confirmer).",
+            "g": "Meta achemine les messages WhatsApp et la connexion avec Facebook (région à confirmer).",
+            "h": "Google assure la connexion avec Google (région à confirmer).",
+            "i": "DeepL traduit les textes des boutiques et les résumés de livres (région à confirmer).",
+            "j": "Sentry reçoit les rapports d’erreur (Union européenne).",
+            "k": "GitHub (Microsoft) exécute la sauvegarde de chaque nuit et, chaque mois, l’essai de sa restauration (région à confirmer)."
+          }
+        },
+        "transfers": {
+          "title": "Hors du Cameroun",
+          "text": {
+            "a": "Vos données sont traitées hors du Cameroun, surtout dans l’Union européenne. Certains prestataires peuvent les traiter dans d’autres pays.",
+            "b": "Les garanties de ces transferts sont en cours de vérification avec un juriste."
+          }
+        },
+        "rights": {
+          "title": "Vos droits",
+          "text": {
+            "a": "Vous pouvez demander à voir vos données et à en recevoir une copie, les faire corriger ou effacer, ou en limiter l’usage.",
+            "b": "Vous pouvez aussi vous opposer à un usage, faire transférer vos données, refuser qu’elles soient données à un tiers et retirer votre accord.",
+            "c": "Vous pouvez dire ce que vos données devront devenir après votre décès.",
+            "d": "Vous pouvez saisir l’Autorité de protection des données à caractère personnel prévue par la loi.",
+            "e": "Dans « Mon compte », vous changez votre nom et vos choix de messages, et vous pouvez supprimer votre compte. La suppression est aussi proposée sur l’écran d’acceptation des conditions.",
+            "f": "La suppression efface le nom et l’email de votre compte, vos moyens de connexion, vos sessions, vos adresses enregistrées, votre panier, vos livres gardés, vos demandes et vos notifications.",
+            "g": "Elle conserve les commandes passées, avec le nom, le numéro et l’adresse de la personne qui reçoit, les messages de litige et une boutique déjà ouverte. La boutique d’une commande voit encore ce nom ; elle ne voit le numéro et l’adresse qu’entre son acceptation et la remise.",
+            "h": "Pour toute autre demande, écrivez-nous au contact ci-dessous."
+          }
+        }
+      }
+    },
+    "notice": {
+      "title": "Mentions légales",
+      "lead": "Qui publie Binah Shelf et qui l’héberge.",
+      "sections": {
+        "hosting": {
+          "title": "Hébergement",
+          "items": {
+            "a": "Site : Vercel, à Francfort (Allemagne).",
+            "b": "Serveur : Render, à Francfort (Allemagne).",
+            "c": "Base de données : Neon, à Francfort (Allemagne)."
+          }
+        },
+        "content": {
+          "title": "Les contenus",
+          "text": {
+            "a": "Les textes et les photos des offres sont publiés par les boutiques, qui en répondent.",
+            "b": "Des couvertures et des informations sur les livres viennent d’Open Library."
+          }
+        },
+        "report": {
+          "title": "Signaler un contenu",
+          "text": {
+            "a": "Une fois connecté, vous pouvez signaler un exemplaire depuis sa page. Pour tout autre contenu, écrivez-nous."
+          }
+        }
+      }
+    },
+    "cookies": {
+      "title": "Cookies",
+      "lead": "Seulement ce qu’il faut pour que le site fonctionne.",
+      "sections": {
+        "necessary": {
+          "title": "Des cookies nécessaires",
+          "text": {
+            "a": "Binah Shelf utilise uniquement des cookies nécessaires au fonctionnement du site. Il n’y a ni publicité ni mesure d’audience."
+          }
+        },
+        "list": {
+          "title": "La liste",
+          "items": {
+            "a": "access_token : vous garde connecté, 15 minutes.",
+            "b": "refresh_token : renouvelle la connexion, 30 jours.",
+            "c": "signed_in : dit au site qu’une session existe, 30 jours.",
+            "d": "social_state_… : protège une connexion avec Google ou Facebook, 10 minutes.",
+            "e": "social_pending : termine une connexion quand Facebook ne donne pas d’email, 30 minutes.",
+            "f": "NEXT_LOCALE : retient votre langue, 1 an."
+          }
+        },
+        "storage": {
+          "title": "Dans votre navigateur",
+          "text": {
+            "a": "Le navigateur garde aussi vos recherches récentes, votre choix de langue, le fait que vous avez fermé un rappel et, quand vous êtes connecté, l’identifiant de votre compte, pour appliquer votre langue. Il est effacé quand vous vous déconnectez ou supprimez votre compte.",
+            "b": "Vos recherches récentes restent sur votre appareil."
+          }
+        },
+        "errors": {
+          "title": "Les rapports d’erreur",
+          "text": {
+            "a": "Quand le suivi des pannes est activé, une panne envoie un rapport à Sentry. Cet outil n’écrit aucun cookie."
+          }
+        }
+      }
+    }
+  },
+  "terms": {
+    "title": "Avant de continuer",
+    "lead": "Pour utiliser votre compte, acceptez les conditions d’utilisation et la politique de confidentialité.",
+    "accept": "J’accepte les <terms>conditions d’utilisation</terms> et la <privacy>politique de confidentialité</privacy>",
+    "required": "Cochez la case pour continuer.",
+    "submit": "Accepter et continuer",
+    "pending": "Un instant…",
+    "signOut": "Se déconnecter",
+    "readOnly": "Continuer à lire sans accepter",
+    "failed": "Votre accord n’a pas été enregistré. Réessayez.",
+    "signOutFailed": "La déconnexion a échoué. Réessayez.",
+    "blocked": "Tant que vous n’avez pas accepté, vos commandes en cours restent bloquées pour vous : pas de code de remise à voir ni à saisir, pas de problème à signaler.",
+    "changed": "Les conditions ont changé. Rechargez la page pour lire la nouvelle version.",
+    "reload": "Recharger la page",
+    "deleteFailed": "La suppression n’a pas pu s’ouvrir. Réessayez."
   }
 }

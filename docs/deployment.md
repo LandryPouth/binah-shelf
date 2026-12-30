@@ -310,6 +310,27 @@ Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/op
    déploiement s'arrête et l'ancienne version continue de servir.
 4. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
 
+## Changer les conditions (nouvelle version)
+
+Les quatre pages légales et la case portent un numéro de version (story 13-03). Un changement de
+leur texte demande à tous les comptes de l'accepter de nouveau.
+
+1. Dans la même PR : les textes (`legal.*` dans `apps/web/messages/fr.json` et `en.json`),
+   `TERMS_VERSION` (le nombre suivant, jamais un numéro déjà servi) et `TERMS_DATE`
+   (`packages/shared/src/terms.ts`), la copie de `TERMS_VERSION` dans
+   `apps/api/src/identity/terms.ts`, puis l'empreinte de `apps/web/__tests__/legal-version.test.ts`
+   (le test donne la valeur).
+2. Déployer le **web d'abord, puis l'API**, à quelques minutes l'un de l'autre. Entre les deux,
+   une inscription est refusée (« les conditions ont changé, rechargez la page ») : rien de faux
+   n'est enregistré, et les comptes existants ne voient rien. L'API d'abord, ils verraient en plus
+   l'ancien texte sans pouvoir l'accepter.
+3. Une page restée ouverte pendant le changement demande à être rechargée : ce qui y était tapé
+   et non envoyé est perdu. Tant qu'il n'a pas accepté, un compte ne peut ni commander, ni voir ou
+   saisir un code de remise, ni ouvrir un litige : publier un changement loin des heures de remise.
+
+Revenir en arrière après une nouvelle version : les comptes qui l'ont acceptée restent acceptés
+(une version plus récente compte), et leur acceptation n'est jamais écrasée par une plus ancienne.
+
 ## Revenir en arrière
 
 - **Code** : Render → `binah-api` → *Rollback* vers le déploiement précédent ; Vercel →

@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from "@binah/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,10 +33,13 @@ async function modal() {
   return within(await screen.findByRole("dialog"));
 }
 
-function fillSignup(m: ReturnType<typeof within>, typed = "lecture8") {
+const termsBox = (m: ReturnType<typeof within>) => m.getByRole("checkbox", { name: /J’accepte les|I accept the/ });
+
+function fillSignup(m: ReturnType<typeof within>, typed = "lecture8", accept = true) {
   fireEvent.change(m.getByLabelText("Prénom et nom"), { target: { value: " Aïcha Ngono " } });
   fireEvent.change(m.getByLabelText("Email"), { target: { value: " Aicha@Example.com " } });
   fireEvent.change(m.getByLabelText("Mot de passe"), { target: { value: typed } });
+  if (accept) fireEvent.click(termsBox(m));
   fireEvent.click(m.getByRole("button", { name: "Créer mon compte" }));
 }
 
@@ -127,7 +131,7 @@ describe("AuthModal", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/v1/auth/register");
     expect(init?.credentials).toBe("same-origin");
-    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8", locale: "fr" });
+    expect(JSON.parse(init?.body as string)).toEqual({ name: "Aïcha Ngono", email: "aicha@example.com", password: "lecture8", acceptTerms: true, termsVersion: TERMS_VERSION, locale: "fr" });
   });
 
   it("signing up on /en with a French browser records the account in English (the page's language, not the browser's)", async () => {
@@ -209,6 +213,48 @@ describe("AuthModal", () => {
     const m = await modal();
     fillSignup(m);
     await waitFor(() => expect(m.getByLabelText("Email")).toHaveAccessibleDescription("Un compte existe déjà avec cet email."));
+  });
+
+  it("without the box ticked, sign-up is refused under the box, without calling the API (story 13-03)", async () => {
+    openAt("modal=signup");
+    const m = await modal();
+    fillSignup(m, "lecture8", false);
+    await waitFor(() => expect(termsBox(m)).toHaveAttribute("aria-invalid", "true"));
+    expect(termsBox(m)).toHaveAccessibleDescription("Cochez la case pour créer votre compte.");
+    expect(termsBox(m)).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(termsBox(m));
+    expect(termsBox(m)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("the server's TERMS_REQUIRED is said at the box too (story 13-03)", async () => {
+    answer(400, { error: { code: "TERMS_REQUIRED" } });
+    openAt("modal=signup");
+    const m = await modal();
+    fillSignup(m);
+    await waitFor(() => expect(termsBox(m)).toHaveAccessibleDescription("Cochez la case pour créer votre compte."));
+  });
+
+  it("409 TERMS_VERSION_CHANGED (the terms changed since this page was loaded): the form says to reload (story 13-03)", async () => {
+    answer(409, { error: { code: "TERMS_VERSION_CHANGED" } });
+    openAt("modal=signup");
+    const m = await modal();
+    fillSignup(m);
+    expect(await m.findByText("Les conditions ont changé. Rechargez la page pour lire la nouvelle version.")).toBeInTheDocument();
+  });
+
+  it("the box links the two texts in a new tab, and the sign-in form has no box (story 13-03)", async () => {
+    openAt("modal=signup");
+    const m = await modal();
+    const terms = m.getByRole("link", { name: "conditions d’utilisation" });
+    const privacy = m.getByRole("link", { name: "politique de confidentialité" });
+    expect([terms.getAttribute("href"), privacy.getAttribute("href")]).toEqual(["/legal/terms", "/legal/privacy"]);
+    expect([terms.getAttribute("target"), privacy.getAttribute("target")]).toEqual(["_blank", "_blank"]);
+  });
+
+  it("the sign-in form asks for no acceptance (story 13-03)", async () => {
+    openAt("modal=login");
+    expect((await modal()).queryByRole("checkbox")).toBeNull();
   });
 
   it("the password can be shown and hidden", async () => {

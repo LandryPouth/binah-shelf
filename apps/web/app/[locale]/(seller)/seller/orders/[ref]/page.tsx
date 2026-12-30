@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
 import { ShopDispute } from "@/components/disputes/shop-dispute";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ParcelView } from "@/components/seller/parcel/parcel-view";
 import { SuspendedNotice } from "@/components/seller/suspended-state";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -12,6 +13,7 @@ import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { getMyParcel } from "@/lib/seller-parcel-server";
 import { getMySuspension } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata({ params }: { params: Promise<{ ref: string }> }): Promise<Metadata> {
   const { ref } = await params;
@@ -27,6 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ ref: stri
  * Story 09-04: the order's « Litige » (`ShopDispute`), from `/v1/seller/orders/{ref}/dispute`.
  */
 export default async function SellerParcelPage({ params }: { params: Promise<{ ref: string }> }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const ref = (await params).ref.toUpperCase();
   const client = await visitorApi();
   const [read, suspension, dispute] = await Promise.all([getMyParcel(client, ref), getMySuspension(client), readDispute(client, ref, "shop")]);

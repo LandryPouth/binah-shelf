@@ -1,6 +1,7 @@
 import { ACCOUNT_RULES, forgotPasswordSchema } from "@binah/shared";
 import type { Locale } from "./locale";
 import { safeNext } from "./safe-next";
+import { fetchWithSession, refusedForTerms } from "./session-client";
 import { isSocialProvider, type SocialProvider } from "./social";
 
 /**
@@ -14,12 +15,14 @@ import { isSocialProvider, type SocialProvider } from "./social";
 export type AccountEmailError = "email" | "passwordShort" | "passwordLong" | "linkInvalid" | "rateLimited" | "failed";
 
 export type Outcome = { ok: true } | { ok: false; error: AccountEmailError };
+/** `terms`: the reader declined the acceptance step (story 13-03), so nothing was asked for. */
+export type ResendOutcome = Outcome | { ok: false; error: "terms" };
 
 type ApiErrorBody = { error?: { code?: string } };
 
-async function post(path: string, body: unknown, send: typeof fetch): Promise<Response | null> {
+async function post(path: string, body: unknown, send: typeof fetch, call: (input: string, init: RequestInit) => Promise<Response> = send): Promise<Response | null> {
   try {
-    return await send(`/api/v1/auth/${path}`, {
+    return await call(`/api/v1/auth/${path}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "same-origin",
@@ -71,8 +74,12 @@ export async function confirmEmail(token: string, send: typeof fetch = fetch): P
 }
 
 /** Sends the confirmation link again, in the page's language (`locale`) when the account has none. */
-export async function resendConfirmation(send: typeof fetch = fetch, locale?: Locale): Promise<Outcome> {
-  return outcome(await post("email/send-confirmation", locale ? { locale } : undefined, send));
+export async function resendConfirmation(send: typeof fetch = fetch, locale?: Locale): Promise<ResendOutcome> {
+  // The one signed-in route here: refused until the terms are accepted (story 13-03).
+  const signedIn = (input: string, init: RequestInit) => fetchWithSession(input, init, send);
+  const res = await post("email/send-confirmation", locale ? { locale } : undefined, send, signedIn);
+  if (res && (await refusedForTerms(res))) return { ok: false, error: "terms" };
+  return outcome(res);
 }
 
 /**
