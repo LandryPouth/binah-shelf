@@ -1,11 +1,11 @@
 # Tasks — Story 08-02
 
-## Status: planned
+## Status: in-progress
 
 ## Pre-Implementation
 
-- [ ] 08-01 landed; read spec.md, plan.md, study §4.1 (Orange) and §7 (questions 9, 14 to 18), 08-01's Decisions
-- [ ] `ai-flow harness preflight --story` (STRICT)
+- [x] 08-01 branch taken as the base (not landed yet); read spec.md, plan.md, study §4.1 (Orange) and §7 (questions 9, 14 to 18), 08-01's Decisions
+- [x] `ai-flow harness preflight --story` (STRICT)
 
 ## Implementation
 
