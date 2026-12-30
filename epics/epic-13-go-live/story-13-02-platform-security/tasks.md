@@ -29,13 +29,14 @@
 ## Result
 
 - API: `configureApp` sets the headers and the CORS (`app.setup.ts`), for every answer. Web: `lib/security-headers.ts`, `proxy.ts` (CSP and nonce), `next.config.ts` (fixed headers), `/.well-known/security.txt`.
-- Repository: actions pinned to full SHAs (`scripts/check-pinned-actions.mjs`, in `lint` and `api:check`), `.github/dependabot.yml`, CI job `audit` (warning only). Guides: `docs/security/` (4 files, fr).
+- Repository: actions pinned to full SHAs (`scripts/check-pinned-actions.mjs`, in `lint` and `api:check`), `.github/dependabot.yml`, CI job `audit` (warning only, green check), no known production advisory left. Guides: `docs/security/` (4 files, fr).
 - Two defects found by building and opening the production site, both fixed with a test: `next build` stopped on an `@/` import reached from `next.config.ts`; zod's `new Function` probe raised a violation on every page.
 - Browser, after review round 1 (30/12, `heavy pnpm --filter @binah/e2e-tests test:e2e:csp`, headless Chromium rev 1223, production build, CSP enforced): **44 passed (7.7m)**, 390 and 1440 px, fr and en. Pages of a visitor, a reader, a seller and an admin; every page of a checkout; a photo sent through the form (ticket, Cloudinary and confirmation intercepted); the camera kept from `/fr` to the studio by links; the static 500 page; answers the proxy does not stamp.
 - The first run (28 passed) and the first one after the fixes (40 of 44) showed a hole: the accounts were French, so the first signed-in `/en` page of each visit turned into `/fr` and was examined in French. The suite now gives the account the project's language and checks that each page keeps it.
 - Targeted tests after round 1 (30/12): web 40 (security headers, env list, global error), api 50 (`app.setup`, `common/config`), pinned actions 8, e2e fixtures 46. Typecheck of web, api and e2e-tests, and lint of the touched files, pass.
-- Not proven: a photo on the real Cloudinary; a real camera (the suite reads the policy Chromium applies: its headless build has no camera); the pages in the owner's Chrome (`cdt`); the headers on Vercel and Render (13-06), the replacement of the minimal CSP by the page's included; the two nightly jobs on GitHub (first run after the merge).
-- `develop` (e5133164) is merged in: the browser suite needs its admin second-factor fixture.
+- Not proven: a photo on the real Cloudinary; a real camera (the suite reads the policy Chromium applies: its headless build has no camera); the pages in the owner's Chrome (`cdt`); the headers on Vercel and Render (13-06), which policy each address gets there included; the two nightly jobs on GitHub (first run after the merge).
+- `develop` (7859bacc, story 13-05 included) is merged in.
+- After review round 2 (30/12): the whole `test:e2e:csp` again, same browser and build mode: **52 passed (9.1m)**. Web unit tests touched, `CI=true`: security headers, edge, locale routing, quiet config, env list (92); api `app.setup`, `common/config`, identity (65), e2e files `auth`, `session-cookies`, `social` (66, `binah_test`); repository scripts 132. Typecheck of web, api and e2e-tests, `lint:deps` and lint of the touched files pass.
 
 ### Rollback Notes
 
