@@ -108,3 +108,29 @@ describe('CORS (story 13-02)', () => {
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+// CORS compares the `Origin` header as text: the list is read as a browser writes an origin.
+describe('CORS with a FRONTEND_URL written by hand (story 13-02)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    app = await appIn({ NODE_ENV: 'production', FRONTEND_URL: ' HTTPS://BinahShelf.cm:443/ , https://www.binahshelf.cm/fr, localhost:3000, not a url' });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const preflight = (origin: string) =>
+    request(app.getHttpServer()).options('/v1/probe').set('Origin', origin).set('Access-Control-Request-Method', 'POST');
+
+  it.each([WEB, 'https://www.binahshelf.cm'])('grants %s, whatever case, port, path or slash the variable holds', async (origin) => {
+    const res = await preflight(origin);
+    expect(res.headers['access-control-allow-origin']).toBe(origin);
+  });
+
+  it('never grants « null » (what `localhost:3000` reads as, and what a sandboxed frame sends)', async () => {
+    const res = await preflight('null');
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

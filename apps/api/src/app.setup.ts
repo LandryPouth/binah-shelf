@@ -13,12 +13,20 @@ import {
 
 export const API_PREFIX = 'v1';
 
-/** The web origins allowed to call the API from a browser (CORS and CSRF). */
+/**
+ * The web origins allowed to call the API from a browser (CORS and CSRF), each as a browser writes
+ * it in `Origin` (lower case, no default port, no path): CORS compares text, so `HTTPS://Binah.cm/`
+ * would refuse the site itself. An entry that is not a web address is dropped: `localhost:3000`
+ * reads as the origin « null », which a sandboxed frame sends.
+ */
 export function frontendOrigins(env: NodeJS.ProcessEnv = process.env): string[] {
   return (env.FRONTEND_URL ?? 'http://localhost:3000')
     .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+    .map((entry) => entry.trim())
+    .filter((entry) => URL.canParse(entry))
+    .map((entry) => new URL(entry))
+    .filter((url) => url.protocol === 'https:' || url.protocol === 'http:')
+    .map((url) => url.origin);
 }
 
 /**
@@ -95,7 +103,7 @@ export function configureApp<T extends INestApplication>(app: T, env: NodeJS.Pro
   app.enableCsrfProtection({ trustedOrigins: origins, exclude: webhooks });
   // Same request hook as the CSRF check: 404s, errors and refusals carry the headers too.
   app.useSecurityHeaders(securityHeaders(!isDevelopmentLike(env)));
-  // Only the listed web origins, matched exactly (never reflected), with their cookies. The browser
+  // Only the listed web origins, compared exactly (never reflected), with their cookies. The browser
   // normally calls through the web's same-origin rewrite; this covers a direct call.
   app.enableCors({
     origin: origins,
