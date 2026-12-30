@@ -1,6 +1,6 @@
 import type { ProviderOperationState } from '../generated/prisma/enums.js';
 import { answerKindOf, OPEN_OPERATION_STATES } from './payment-state.js';
-import type { PaymentOperatorName } from './payments.dto.js';
+import type { DuplicateStep, OtherState, PaymentOperatorName } from './payments.dto.js';
 import { POLL_GIVE_UP_AFTER_MS } from './poll-schedule.js';
 
 /**
@@ -23,11 +23,6 @@ export const OTHER_REQUEST_RECEIVED_MS = 10 * 60_000;
  * be read by the job. With Orange the reader has 3 minutes to dial, then 1 to be read.
  */
 export const MIN_HOLD_LEFT_MS: Record<PaymentOperatorName, number> = { MTN: 2 * 60_000, ORANGE: 4 * 60_000 };
-
-export const OTHER_REQUEST_STATES = ['OPEN', 'RECEIVED'] as const;
-export type OtherState = (typeof OTHER_REQUEST_STATES)[number];
-export const DUPLICATE_STEPS = ['WAIT', 'READY', 'CLOSED'] as const;
-export type DuplicateStep = (typeof DUPLICATE_STEPS)[number];
 
 /** This order's latest try, a 600, and when it may be confirmed. */
 export type OwnRefusal = { operationId: string; waitUntil: Date };

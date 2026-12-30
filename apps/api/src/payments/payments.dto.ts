@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsObject, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { DIAL_STEPS, type DialStep } from './dial-code.js';
-import { DUPLICATE_STEPS, type DuplicateStep, OTHER_REQUEST_STATES, type OtherState } from './duplicate-rule.js';
 
 export const PAYMENT_OPERATORS = ['MTN', 'ORANGE'] as const;
 export type PaymentOperatorName = (typeof PAYMENT_OPERATORS)[number];
@@ -23,6 +22,13 @@ export function msisdnOf(value: unknown): unknown {
   const digits = value.replace(/[\s.\-()]/g, '');
   return digits.replace(/^(?:\+|00)?237(?=6\d{8}$)/, '');
 }
+
+/** What another order's same request may still do (story 08-11): go through, or it just did. */
+export const OTHER_REQUEST_STATES = ['OPEN', 'RECEIVED'] as const;
+export type OtherState = (typeof OTHER_REQUEST_STATES)[number];
+/** The screens of a payment refused as a probable duplicate. */
+export const DUPLICATE_STEPS = ['WAIT', 'READY', 'CLOSED'] as const;
+export type DuplicateStep = (typeof DUPLICATE_STEPS)[number];
 
 /** No field: the payment is the session's order's; any query field is refused by the validation pipe. */
 export class PaymentQueryDto {}
