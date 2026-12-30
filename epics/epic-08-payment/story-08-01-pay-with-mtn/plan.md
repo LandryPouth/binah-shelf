@@ -142,3 +142,19 @@ Revert; the migration only adds tables and enums (`.down.sql` drops them). `orde
 - [x] P3 common/config/env.ts:84,209, docs/deployment.md:125 — `PAYMENT_NUMBER_LIMIT` described as per account — fix: per paying number. Done: env list and deployment.md.
 - [x] P3 criterion 7 — no test fails if a log or a report carried the token — fix: one test on what is logged and captured when the provider fails. Done: e2e: six provider failures quoting the token; nothing logged, reported, stored nor answered holds it.
 - [x] P3 payments.e2e-spec.ts:247-255, order-page-payment.test.tsx:115 — a count that depends on other tests, a status that does not exist — fix: filter by operation id; `PAID`. Done: filtered by operation id; `PAID`.
+
+### Round 3 — FAIL (money and security: 1 P2, 5 P3; spec, tests, situations: 1 P2, 5 P3) — 0 P1
+
+- [ ] P2 apps/api/src/payments/payments.dto.ts:18,33, payments.service.ts:59, apps/web/lib/payments.ts:42, pay-order.tsx:39 — an Orange number (69…, 655 to 659) goes out as MTN: no request the page describes, and the order is blocked until its hold ends — fix: one shared `operatorOf(msisdn)`; a number known to be Orange answers 422 `PAYMENT_OPERATOR_UNAVAILABLE` before anything is written or sent; the web says it under the field, does not prefill such a number, and has the code's text; tests on `69…` and `655…` with `collect` never called. An unknown prefix is not refused.
+- [ ] P2 apps/web/messages/fr.json:3539, en.json:3539 (`help.topics.pay.hint`) — the help page still says mobile payment comes « bientôt » — fix: « MTN MoMo, sur votre téléphone »; assertion in help-page.test.tsx.
+- [ ] P3 provider/normalise.ts:107-110 — a `600` with an IDOPER is followed though the study says a 600 creates nothing: another payer's money could pay this order — fix: never adopted, `duplicate`, the odd body reported; a unique conflict on `idoper` is final (no retry, `UNKNOWN`, its own alert).
+- [ ] P3 normalise.ts:86 — a numeric IDOPER above 2^53 is rounded — fix: `Number.isSafeInteger`, else unknown and reported.
+- [ ] P3 poll-schedule.ts:14 — reads 30 s apart can miss a payment confirmed just before the hold ends — fix: the next read never later than a few seconds before `holdExpiresAt` while the order is unpaid.
+- [ ] P3 payment-settlement.service.ts:52,60-69 — a retry after a lost commit answer never tells the shop — fix: the email goes when this operation is found settled as `PAID`; no second email otherwise.
+- [ ] P3 per-user-limits.ts — two accounts can still use up a number's allowance — fix: accepted, written in Decisions with its reason.
+- [ ] P3 order-view.tsx:50 — « Non payée à temps » above money received or still being checked — fix: label and timeline follow the payment.
+- [ ] P3 fr.json:2636, en.json:1006 — « Réessayez dans une heure » is useless on a 15-minute hold — fix: another number, or a new order later.
+- [ ] P3 fr.json:2638, en.json:1008 — the notice hides that a refused payment can be tried again — fix: « S'il est refusé, vous pourrez réessayer avant la fin de la réservation. »
+- [ ] P3 fr.json:923,925,4275,4382, en.json:2372,2374,4275,4382 — account and dispute texts wait for a payment that is there — fix: reworded without a promise of refund date.
+- [ ] P3 later stories — written in their specs: 08-02 (`ProviderOperation_one_open` forbids a second open operation), 08-06 (`claim` and `giveUpStaleSending` do not filter on `kind`, `intentId` not nullable, `disburse` drops an IDOPER beside an error code and reads 500/501 as final), 08-07 (`disburse` too), 08-09 (`SUCCEEDED` needs an IDOPER).
+- [ ] P3 proof scan — a test of help-page.test.tsx was renamed or removed without a line in `## Test Exemption` — fix: the line, with its reason.
