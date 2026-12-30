@@ -17,9 +17,22 @@ concurrency:
 
 jobs:
   journeys:
-    name: Browser journeys (Chromium, 390 and 1440 px, fr and en)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    # Each suite on its own machine, with its own 40 minutes and its own report: one red never hides
+    # or stops the other (story 13-02).
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Browser journeys (Chromium, 390 and 1440 px, fr and en)
+            script: test:e2e
+            report: playwright-report
+          # Story 13-02: the production build under its enforced Content-Security-Policy.
+          - name: Production build under the enforced CSP (390 and 1440 px, fr and en)
+            script: test:e2e:csp
+            report: playwright-report-csp
     services:
       postgres:
         image: postgres:16-alpine
@@ -56,16 +69,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm --filter @binah/e2e-tests exec playwright install --with-deps chromium
       # Migrates and seeds binah_e2e, then Playwright starts the API and the web itself.
-      - run: pnpm --filter @binah/e2e-tests test:e2e
-      # Story 13-02: the production build under its enforced Content-Security-Policy.
-      - run: pnpm --filter @binah/e2e-tests test:e2e:csp
-        if: ${{ !cancelled() }}
+      - run: pnpm --filter @binah/e2e-tests ${{ matrix.script }}
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: ${{ matrix.report }}
           path: |
-            packages/e2e-tests/playwright-report
-            packages/e2e-tests/test-results
+            packages/e2e-tests/playwright-report*
+            packages/e2e-tests/test-results*
           retention-days: 14
