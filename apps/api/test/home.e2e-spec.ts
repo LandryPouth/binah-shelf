@@ -140,7 +140,7 @@ describe('GET /v1/home', () => {
       home.statementTimeoutMs = limit;
     }
     // Nothing left running, and the connection serves the next read.
-    const sleeping = await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE query LIKE '%pg_sleep%' AND pid <> pg_backend_pid() AND state = 'active'`;
+    const sleeping = await prisma.$queryRaw<Array<{ n: number }>>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE datname = current_database() AND query LIKE '%pg_sleep%' AND pid <> pg_backend_pid() AND state = 'active'`;
     expect(sleeping[0]!.n).toBe(0);
     await expect(home.home()).resolves.toHaveProperty('shelf');
   });
