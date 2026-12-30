@@ -40,6 +40,7 @@ Aïcha's order waits in « À payer ». She taps « Payer avec MTN MoMo », conf
 - Two instances polling: the cron lock and a `SELECT … FOR UPDATE SKIP LOCKED` on operations keep one reader per operation.
 - The reader closes the page: the job still confirms; the order page shows « Payée » on return.
 - The hold ends, or money arrives, after the order ended: the order page still shows the payment, « Ne payez pas de nouveau », and money received reads as owed back.
+- A number known to be Orange's: 422 `PAYMENT_OPERATOR_UNAVAILABLE`, nothing written nor sent, said under the field. An unknown prefix is not refused.
 - No cancelling while a payment is open or unknown; a payment starts only with 2 minutes of hold left.
 - `ETAT` as a string (« 200 »): `normalise` converts; an unknown code is `unknown{raw}` and alerts through Sentry, never read as success.
 - A shop suspended before « Payer »: refused, the order can be cancelled. Suspended while the reader pays: `markPaid` answers `SHOP_SUSPENDED`; booked and refunded by 08-07.

@@ -40,7 +40,24 @@
   - 1440 px `/fr`: dialog, waiting page, « C'est payé »; timeout (…9) → order page with « Suivre le paiement », no cancel (the cancel route answers 409); once the hold ended, « Ne validez plus la demande »; once the job read the money (the operation given a simulated reference by hand), « Paiement reçu, à vous rembourser »;
   - no horizontal overflow, no console error.
 - Review round 2 fixed (1 P2, 16 P3). Targeted runs: API unit (`payments`, `orders`, `common`) 898 passed; e2e `payments`, `mark-paid`, `shop-suspension` 59 passed; six web files 92 passed; typecheck of api and web, lint, `lint:deps`, `api:check` green. No browser pass on the changed sentences.
+- Review round 3 fixed (2 P2, 11 P3). Each code fix has a test seen failing first (13 API unit, 17 web, 4 e2e, 1 shared). Targeted runs: API unit (`common`, `payments`, `orders`) 913 passed; e2e `payments`, `mark-paid` 51 passed on `binah_s0801_test`; 13 web files 214 passed; `packages/shared` phone 3 passed; typecheck, lint with `api:check`, `lint:deps` green.
+- Browser check of round 3 (`binah_s0801_browser`, demo reader, simulated provider, the real 5 s job), `/fr` at 390 px and `/en` at 1440 px, each state in both:
+  - an Orange number on the order is not prefilled; typed, it is refused under the field, nothing sent;
+  - the number limit (4th request in an hour): the toast says another number, or order again later;
+  - timeout (…9): « Vérification en cours », and on the order « S’il est refusé, vous pourrez réessayer… »;
+  - the reservation ended by hand in the database: status « Vérification en cours », « Ne validez plus la demande », timeline « Réservation terminée : livres remis en rayon »; the list says the same;
+  - the operation given a simulated reference by hand, read by the job: « Paiement reçu », « à vous rembourser », on both pages;
+  - `/fr/help`: « MTN MoMo, sur votre téléphone ». No horizontal overflow.
+  - Not looked at: the account and dispute texts (unit test on the messages only).
 - Found, not caused here: `seed:demo` stops at its book requests (`prisma.bookRequest.create()` is refused, `prisma/seed-demo.ts:1325`); the readers' requests are not seeded on a new database. Not fixed.
+
+## Test Exemption
+
+Renamed or reworded with the behaviour they describe, none removed:
+- `apps/web/__tests__/help-page.test.tsx` « the FAQ says « bientôt » for what a later epic brings: payment… » → « …for what a later story brings: Orange Money; paying with MTN (story 08-01)… are here »: payment by MTN exists now, so the FAQ must explain it.
+- `apps/web/__tests__/checkout.test.tsx` « …« Commande créée · paiement à venir »… » → « …« Commande créée »… »: « Payer » stands right below.
+- `apps/web/__tests__/orders.test.tsx` and `order-timeline.test.tsx`: the expired order's words, « Réservation terminée » (plan.md Decisions, round 3).
+- `apps/api/src/payments/provider/normalise.spec.ts` « 600 with an IDOPER »: a duplicate, no longer followed (round 3).
 
 ### Rollback Notes
 

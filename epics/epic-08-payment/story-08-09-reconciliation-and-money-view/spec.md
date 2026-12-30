@@ -28,6 +28,8 @@ The owner, alone, must know every night that the money is where the ledger says:
 - MMGate unreachable at 02:00: the run is stored `FAILED`, retried hourly until 08:00, then alerts.
 - `SOLDE` with decimals: compared in whole francs after rounding down, the remainder logged.
 
+- Left by 08-01: `ProviderOperation_idoper_when_inserted` (CHECK) refuses `SUCCEEDED` without an IDOPER: recording an `UNKNOWN` operation « réussie » must also take its IDOPER from MMGate's dashboard. `PAYMENT_IDOPER_TAKEN` operations (their IDOPER already followed by another) land in this queue too.
+
 ## UX
 
 Board Admin-guichet (tabs, rows). Amounts in tabular figures.
