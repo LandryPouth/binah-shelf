@@ -45,9 +45,24 @@ Taken during the implementation — Assumption (owner absent):
 - Past 5 minutes, « Vérification en cours » only for a screen the API never gave (still asking, or never read): it has a « Vérifier maintenant ». `OPEN`, `OVER` and `NONE` never end on it.
 - No pill above the Orange screens: « Paiement en attente » is one of the `waiting.*` words kept for MTN.
 - « Copier le code » selects the code when the browser gives no clipboard.
-- In the sheet, the MTN row keeps « validation avec *126# » : it says MTN's way, in MTN's row, disabled for an Orange number.
+- In the sheet, a row disabled by the number shows no hint: « validation avec *126# » is never read by an Orange number (review P3-10). With an unknown number both rows are open and each says its own way.
 - Simulated Orange …3: 402 then 403, as for MTN, not after six reads.
 - The e2e's Orange bodies go through the real `MmgateProvider` over a fake network, as 08-01's tests do.
+
+Taken after review round 1 — Assumption (owner absent):
+
+- A « send failed » answer (201) with an IDOPER gives no code; the operation is followed.
+- `CLIENT_VALIDATION_SEC`: 180 when missing (`null`, `''`, `false`), a decimal floored, anything unreadable or under 1 second is no code (`NONE` and the alert).
+- Without a code field, only `MODE_ORANGE: CLIENT_INITIE` makes an answer an Orange one.
+- A code starting with `**`, `##` or `*#` is refused. A single `*` or `#` service code (`*21*…#`) still passes: narrowing to the real prefix waits for one real answer (tasks.md).
+- No code nor time in a server's render: the payment page gets the step only, the order page no `dial` at all. A code open and not read yet says « Nous lisons votre paiement Orange Money », with no claim about the code.
+- Past 5 minutes an Orange page reads every 30 s until the API says the wait is over, rather than once at `holdExpiresAt`: the phone's clock decides nothing.
+- The code's time counts from when its answer was asked for, never from when a late one arrived.
+- The box names the paying number, and is unticked when the number changes, not only the operator.
+- « Payer » stays disabled without the box (criterion 1). Beside it, the missing thing is said and leads to the box; so does « Aller » on the keyboard.
+- The order page says « Un code à composer vous attend peut-être » for an Orange payment under way, never « ne payez pas de nouveau » alone: she must still dial.
+- « Composer » names the number whose SIM must dial; no way to know it from the page.
+- The owner's journal reads « Refusé, annulé par le payeur, ou pas validé à temps » for every 403.
 
 ## Design
 
@@ -88,13 +103,14 @@ Texts are final. `{number}` is the paying number, `{time}` the reservation's end
 
 | Screen | Must show |
 |---|---|
-| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked. |
+| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`, or `operatorChoose` for a whole number neither operator is known to own. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked, with `refused.PAYMENT_CONSENT_REQUIRED` beside it leading to the box. The box names the number once it is whole (`consentNumber`), and is unticked when the number changes. |
 | `ASKING` | `asking.title`, `asking.text`. No code, no countdown. |
 | `OPEN` | `open.title`, `open.text`; the code in large mono type, selectable; the amount; « Composer » (Android) then « Copier le code »; the countdown with `open.left`; `open.amount`; the steps, « Code reçu » done. Not the reservation's countdown: one clock at a time. |
+| Server render, code open | `reading.title`, `reading.text`. No code, no countdown, no button; the first read leaves at once. |
 | `OVER` | `over.title`, `over.text`; « Vérifier maintenant »; « Voir la commande ». No code, no « Réessayer ». |
 | `NONE` | `none.title`, `none.text`; the same two buttons. |
 
-The page reads every 3 s for 5 minutes on an Orange payment (3 for MTN), and at once when it becomes visible again. After that, `OVER` and `NONE` stay as they are: never the generic « Vérification en cours ». The device is known after mount only, as `Countdown` does.
+The page reads every 3 s for 5 minutes on an Orange payment (3 for MTN), and at once when it becomes visible again. After that it reads every 30 s until the order ended; `OVER` and `NONE` stay as long as the API says them: never the generic « Vérification en cours » for them. The device is known after mount only, as `Countdown` does.
 
 ### Texts
 
@@ -105,7 +121,13 @@ New, under `orders.payment`:
 | `orangeHint` | code à composer, valable 3 minutes | a code to dial, valid for 3 minutes |
 | `operatorFollows` | L’opérateur suit le numéro. | The operator follows the number. |
 | `orangeNotice` | Préparez le téléphone du numéro qui paie. Vous aurez 3 minutes pour composer un code et valider. Passé ce délai, vous devrez peut-être commander de nouveau. | Have the paying number’s phone ready. You will have 3 minutes to dial a code and approve. After that, you may have to order again. |
-| `consent` | J’ai lu et j’accepte : je compose le code sur mon téléphone dans les 3 minutes. | I have read and accept: I dial the code on my phone within 3 minutes. |
+| `consent` | J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du numéro qui paie. | I have read and accept: I dial the code within 3 minutes on the paying number’s phone. |
+| `consentNumber` | J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du {number}. | I have read and accept: I dial the code within 3 minutes on the phone of {number}. |
+| `operatorChoose` | Choisissez l’opérateur de ce numéro. | Choose this number’s operator. |
+| `dial.reading.title` | Nous lisons votre paiement Orange Money. | We are reading your Orange Money payment. |
+| `dial.reading.text` | Un instant. | One moment. |
+| `dial.open.callFrom` | « Composer » sert si le {number} est dans ce téléphone : choisissez sa SIM. Sinon, composez le code sur l’autre téléphone. | “Dial” works if {number} is in this phone: choose its SIM. If not, dial the code on the other phone. |
+| `notice.underWayOrange` | Un paiement Orange Money est en cours pour cette commande. Un code à composer vous attend peut-être : touchez « Suivre le paiement ». S’il n’est pas confirmé avant la fin de la réservation, la commande se termine d’elle-même. | An Orange Money payment is under way for this order. A code to dial may be waiting for you: tap “Follow the payment”. If it is not confirmed before the reservation ends, the order ends by itself. |
 | `dial.asking.title` | Nous demandons votre code à Orange Money. | We are asking Orange Money for your code. |
 | `dial.asking.text` | Préparez le téléphone du {number}. Le code s’affichera ici. | Have the phone of {number} ready. The code will show here. |
 | `dial.open.title` | Composez ce code. | Dial this code. |
@@ -208,22 +230,22 @@ Revert, then `<timestamp>_orange_dial_code.down.sql` (two nullable columns). Pay
 
 ### Round 1 — FAIL (money, Opus: FAIL; situations, words and tests, Sonnet: PASS) — 0 P0, 0 P1, 1 P2, 17 P3
 
-- [ ] P2-1 provider/normalise.ts, `case collect` (`orangeOf(body, unexpected === undefined)`) — « send failed » (`ETAT 201`) with an IDOPER and the Orange fields still gives a code to dial, against the Decision « an IDOPER beside another code than 200 gives no code » — fix: `etat === 200 && !twice`; a 201 row in the test that only tries 500; result `NONE`, the alert, the operation still followed.
-- [ ] P3-1 orders/[ref]/pay/page.tsx:42, orders/[ref]/page.tsx:42 (order-view.tsx:80) — the live code is serialised in the server's page although never displayed — fix: strip `code` and `secondsLeft` on the server (pay page), no `dial` content the order page does not use; a test that reads the props or payload, not `textContent`.
-- [ ] P3-2 normalise.ts, `CLIENT_VALIDATION_SEC` — `90.5` or `'90 s'` becomes 180, more than the provider gave — fix: floor a decimal; present but unreadable gives no code; correct the test row that fixes the wrong side.
-- [ ] P3-3 dial-code.ts `CODE` — accepts service codes (`**21*…#` is call forwarding) that would become the « Composer » link — fix: refuse `**`, `##` and `*#` starts.
-- [ ] P3-4 normalise.ts `MODE_ORANGE` — `'NON'` or `0` counts as Orange — fix: without a code field, only `CLIENT_INITIE` does; add it to the real-service checks of tasks.md.
-- [ ] P3-5 payment-view.tsx:57,92 — `OVER` and `NONE` go stale after polling stops at 5 minutes (« vous pouvez la valider » after the end) — fix: one more read at `holdExpiresAt`.
-- [ ] P3-6 messages/fr.json:4028 and en — the owner's journal says « Refusé ou annulé par le payeur » for every 403 — fix: add « ou pas validé à temps ».
-- [ ] P3-7 payment-view.tsx `onAsked` — `at: Date.now()` at arrival over-states the time left on a slow answer — fix: stamp at the send.
-- [ ] P3-8 order-view.tsx:76 `orders.payment.notice.underWay` — back on the order page within the 3 minutes she reads « ne payez pas une seconde fois » and may not dial — fix: an Orange sentence saying a code may be waiting on the payment page.
-- [ ] P3-9 dial-code.tsx:46 — a reload says « nous demandons votre code » while it exists — fix: a neutral sentence when the server said `OPEN`.
-- [ ] P3-10 pay-order.tsx:92 — the MTN row shows « *126# » to someone paying with Orange, criterion 10's test renders neither the sheet nor the refusals — fix: hide the hint on a disabled row; the test renders the sheet.
-- [ ] P3-11 pay-order.tsx:161 — « l'opérateur suit le numéro » is false for an unknown prefix — fix: ask to choose the operator.
-- [ ] P3-12 pay-order.tsx:107 — box not ticked: « Aller » on the keyboard does nothing and « Payer » gives no reason — fix: say what is missing, bring the box into view, reachable by keyboard.
-- [ ] P3-13 dial-code.tsx:100, consent text — « mon téléphone » and « Composer » when the paying number is another phone or SIM — fix: name the number that must dial.
-- [ ] P3-14 tasks.md, real-money to-do — add « too little balance » and « wrong PIN », and what the page then says.
-- [ ] P3-15 dial-code.tsx:93 `break-all` — a longer code breaks in the middle and is misread — fix: one line that shrinks or scrolls (ScrollArea).
-- [ ] P3-16 untested: `ASKING` past 5 minutes, the copy fallback, the `pageshow` re-read, an order ended before `collect` answers, retyping a number clears the field's error (`setProblem(false)`, pay-order.tsx:152), the sheet in `/en`.
-- [ ] P3-17 tasks.md:47 `## Test Exemption` — name the eight tests of the proof scan, each with its reason (reviewer: six kept or renamed, `payment.test` :88 and :104 void in part).
+- [x] P2-1 provider/normalise.ts, `case collect` (`orangeOf(body, unexpected === undefined)`) — « send failed » (`ETAT 201`) with an IDOPER and the Orange fields still gives a code to dial, against the Decision « an IDOPER beside another code than 200 gives no code » — fix: `etat === 200 && !twice`; a 201 row in the test that only tries 500; result `NONE`, the alert, the operation still followed.
+- [x] P3-1 orders/[ref]/pay/page.tsx:42, orders/[ref]/page.tsx:42 (order-view.tsx:80) — the live code is serialised in the server's page although never displayed — fix: strip `code` and `secondsLeft` on the server (pay page), no `dial` content the order page does not use; a test that reads the props or payload, not `textContent`.
+- [x] P3-2 normalise.ts, `CLIENT_VALIDATION_SEC` — `90.5` or `'90 s'` becomes 180, more than the provider gave — fix: floor a decimal; present but unreadable gives no code; correct the test row that fixes the wrong side.
+- [x] P3-3 dial-code.ts `CODE` — accepts service codes (`**21*…#` is call forwarding) that would become the « Composer » link — fix: refuse `**`, `##` and `*#` starts.
+- [x] P3-4 normalise.ts `MODE_ORANGE` — `'NON'` or `0` counts as Orange — fix: without a code field, only `CLIENT_INITIE` does; add it to the real-service checks of tasks.md.
+- [x] P3-5 payment-view.tsx:57,92 — `OVER` and `NONE` go stale after polling stops at 5 minutes (« vous pouvez la valider » after the end) — fix: one more read at `holdExpiresAt`.
+- [x] P3-6 messages/fr.json:4028 and en — the owner's journal says « Refusé ou annulé par le payeur » for every 403 — fix: add « ou pas validé à temps ».
+- [x] P3-7 payment-view.tsx `onAsked` — `at: Date.now()` at arrival over-states the time left on a slow answer — fix: stamp at the send.
+- [x] P3-8 order-view.tsx:76 `orders.payment.notice.underWay` — back on the order page within the 3 minutes she reads « ne payez pas une seconde fois » and may not dial — fix: an Orange sentence saying a code may be waiting on the payment page.
+- [x] P3-9 dial-code.tsx:46 — a reload says « nous demandons votre code » while it exists — fix: a neutral sentence when the server said `OPEN`.
+- [x] P3-10 pay-order.tsx:92 — the MTN row shows « *126# » to someone paying with Orange, criterion 10's test renders neither the sheet nor the refusals — fix: hide the hint on a disabled row; the test renders the sheet.
+- [x] P3-11 pay-order.tsx:161 — « l'opérateur suit le numéro » is false for an unknown prefix — fix: ask to choose the operator.
+- [x] P3-12 pay-order.tsx:107 — box not ticked: « Aller » on the keyboard does nothing and « Payer » gives no reason — fix: say what is missing, bring the box into view, reachable by keyboard.
+- [x] P3-13 dial-code.tsx:100, consent text — « mon téléphone » and « Composer » when the paying number is another phone or SIM — fix: name the number that must dial.
+- [x] P3-14 tasks.md, real-money to-do — add « too little balance » and « wrong PIN », and what the page then says.
+- [x] P3-15 dial-code.tsx:93 `break-all` — a longer code breaks in the middle and is misread — fix: one line that shrinks or scrolls (ScrollArea).
+- [x] P3-16 untested: `ASKING` past 5 minutes, the copy fallback, the `pageshow` re-read, an order ended before `collect` answers, retyping a number clears the field's error (`setProblem(false)`, pay-order.tsx:152), the sheet in `/en`.
+- [x] P3-17 tasks.md:47 `## Test Exemption` — name the eight tests of the proof scan, each with its reason (reviewer: six kept or renamed, `payment.test` :88 and :104 void in part).
 - [ ] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief.
