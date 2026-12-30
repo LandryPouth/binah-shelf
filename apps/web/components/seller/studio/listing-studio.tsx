@@ -21,6 +21,7 @@ import {
   isEmptyPatch,
   mergePatch,
   publishDraft,
+  readDraft,
   saveBodyOf,
   saveDraft,
   shapeErrors,
@@ -40,7 +41,7 @@ import { FactsReport } from "../facts-report";
 import { FACT_FIELDS, factsShown, lockedFields, locks, lookUpIsbn, valuesOfFacts } from "@/lib/isbn-facts";
 import { CopyFields } from "../copy-fields";
 import { coverImageOf } from "@/lib/edition-covers";
-import { coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
+import { COVER_POLL_MS, coverBoxHidden, coverMayCount, EditionCover, useEditionCover } from "../edition-cover";
 import { ListingPhotos, type PhotosState } from "../listing-photos";
 import { TableOfContentsPhoto, type TableOfContentsState } from "../table-of-contents-photo";
 import { ListingPreview } from "../listing-preview";
@@ -355,6 +356,36 @@ export function ListingStudio({
   const coverKept = coverImage !== null && values.useEditionCover;
   // Kept while on its way (PENDING), the cover already takes one of the 6 places (never the 1).
   const coverTakesPlace = coverMayCount(cover) && values.useEditionCover;
+
+  // A cover that arrives by itself is no save, so `missing` still says « une photo »: read again from
+  // the server, the only judge of what may be published, once per ISBN found. Only between saves (a
+  // save sent since then answers its own `missing`), and only `missing` is taken, for the revision
+  // on screen: nothing typed is touched, and no revision is made for the autosave to conflict with.
+  const coverFoundFor = cover?.status === "FOUND" ? isbn13 : null;
+  const missingReadFor = useRef<string | null>(null);
+  const settled = saveState.kind === "saved";
+  const lacksPicture = draft.missing.includes("PICTURES");
+  useEffect(() => {
+    if (!coverFoundFor || !settled || !lacksPicture || missingReadFor.current === coverFoundFor) return;
+    let current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const until = Date.now() + COVER_POLL_MS.for;
+    const read = async () => {
+      const fresh = await readDraft(initial.id);
+      if (!current) return;
+      if (!fresh) {
+        if (Date.now() < until) timer = setTimeout(() => void read(), COVER_POLL_MS.open);
+        return;
+      }
+      missingReadFor.current = coverFoundFor;
+      setDraft((shown) => (shown.revision === fresh.revision ? { ...shown, missing: fresh.missing } : shown));
+    };
+    void read();
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [coverFoundFor, settled, lacksPicture, initial.id]);
 
   // The errors said under the fields: the draft's own (as saved), a shape the API would refuse, a publish refusal.
   const saved = draftErrors(draft);

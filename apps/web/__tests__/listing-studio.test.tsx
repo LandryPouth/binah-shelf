@@ -1,9 +1,10 @@
 import type { ListingDraft } from "@binah/openapi-client";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import english from "../messages/en.json";
+import { COVER_POLL_MS } from "@/components/seller/edition-cover";
 import { ListingStudio } from "@/components/seller/studio/listing-studio";
 import { draftErrors, saveBodyOf, targetOf, valuesOfDraft } from "@/lib/listing-drafts";
 import { renderWithIntl } from "./intl";
@@ -75,6 +76,8 @@ const draftOf = (over: Partial<ListingDraft> = {}): ListingDraft => ({
 
 /** A fake API: saves merge into `server`, which computes its missing list as the API does (simplified). */
 let server: ListingDraft;
+/** The edition's cover is found (in the catalogue, or held after its background fetch). */
+let coverFound = false;
 let sent: Array<{ url: string; method: string; body?: Record<string, unknown>; keepalive?: boolean }> = [];
 let answer: (url: string, method: string, body?: Record<string, unknown>) => Response | null | Promise<Response | null> = () => null;
 function missingOf(draft: ListingDraft): ListingDraft["missing"] {
@@ -83,7 +86,8 @@ function missingOf(draft: ListingDraft): ListingDraft["missing"] {
   if (!draft.book.author) codes.push("AUTHOR");
   if (!draft.copy.condition) codes.push("CONDITION");
   if (!draft.copy.priceXaf) codes.push("PRICE");
-  if (!draft.photos.length) codes.push("PICTURES");
+  const kept = draft.useEditionCover && Boolean(draft.book.isbn);
+  if (draft.photos.length + (kept && coverFound ? 1 : 0) === 0 || draft.photos.length + (kept ? 1 : 0) > 6) codes.push("PICTURES");
   return codes;
 }
 function api() {
@@ -105,12 +109,14 @@ function api() {
         copy: { ...server.copy, ...(body.copy as object) },
         ...("fromEditionId" in body && { fromEditionId: body.fromEditionId as string | null }),
         ...("isbnLookup" in body && { isbnLookup: body.isbnLookup as ListingDraft["isbnLookup"] }),
+        ...("useEditionCover" in body && { useEditionCover: body.useEditionCover as boolean }),
         ...("requestId" in body && { requestId: null, request: null }),
         ...("photoUploadIds" in body && { photos: (body.photoUploadIds as string[]).map((id) => ({ id, url: `https://res.cloudinary.com/x/image/upload/v1/${id}.jpg` })) }),
       };
       server = { ...next, missing: missingOf(next) };
       return Response.json(server);
     }
+    if (url.startsWith("/api/v1/seller/drafts/") && method === "GET") return Response.json({ ...server, missing: missingOf(server) });
     if (url.endsWith("/publish")) return answered(Response.json({ id: "l1", book: { title: server.book.title } }));
     if (method === "DELETE") return new Response(null, { status: 204 });
     return Response.json({ range: null }, { status: url.includes("price-range") ? 200 : 404 });
@@ -124,6 +130,7 @@ beforeEach(() => {
   toastSuccess.mockReset();
   toastInfo.mockReset();
   answer = () => null;
+  coverFound = false;
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -966,6 +973,131 @@ describe("story 15-08 review round 1 (P1): a copy never keeps a cover box the se
     studio(readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" } }));
     await waitFor(() => expect(sent.some((c) => c.url.startsWith("/api/v1/seller/editions/cover"))).toBe(true));
     expect(await publishes()).not.toContain(false);
+  });
+});
+
+describe("a cover that arrives alone (fix of story 15-08): the missing list is read again from the server", () => {
+  const ISBN = "9782708701236";
+  const PREVIEW = `/v1/seller/editions/cover/preview?isbn=${ISBN}`;
+  const reads = () => sent.filter((call) => call.method === "GET" && call.url === `/api/v1/seller/drafts/${server.id}`);
+  const publishButton = () => screen.getByRole("button", { name: "Publier sur ma vitrine" });
+  const listed = () => within(document.querySelector<HTMLElement>('[data-slot="missing"]')!).queryAllByRole("button").length;
+  /** What the test answers before the fake API (a held or failed call). */
+  let first: typeof answer = () => null;
+  /** All but a picture: the cover, still being fetched, is the only one. */
+  const waiting = (over: Partial<ListingDraft> = {}) =>
+    readyDraft({ book: { title: "Ville cruelle", author: "Eza Boto", language: "fr", isbn: ISBN }, isbnLookup: { status: "FOUND", source: "CATALOGUE" }, photos: [], missing: ["PICTURES"], ...over });
+  const pass = (ms: number) => act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  async function open(draft: ListingDraft) {
+    studio(draft);
+    fireEvent.click(step("Vérifier"));
+    await pass(1_000);
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  }
+  const arrives = async () => {
+    coverFound = true;
+    await pass(COVER_POLL_MS.closed);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    first = () => null;
+    answer = async (url, method, body) => {
+      const custom = await first(url, method, body);
+      if (custom) return custom;
+      if (!url.startsWith("/api/v1/seller/editions/cover")) return null;
+      return Response.json(coverFound ? { status: "FOUND", url: null, previewUrl: PREVIEW } : { status: "PENDING", url: null, previewUrl: null });
+    };
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("« Publier » opens with no other action, nothing saved; the draft is read once", async () => {
+    await open(waiting());
+    await arrives();
+    expect(publishButton()).toBeEnabled();
+    expect(listed()).toBe(0);
+    await pass(60_000);
+    expect(reads()).toHaveLength(1);
+    expect(saves()).toHaveLength(0);
+  });
+
+  it("the box unticked: « Publier » stays closed, the picture still listed", async () => {
+    await open(waiting({ useEditionCover: false }));
+    await arrives();
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  });
+
+  it("too many pictures: still refused once the cover is there, and not asked in a loop", async () => {
+    const photos = Array.from({ length: 6 }, (_, i) => ({ id: `33333333-3333-4333-8333-33333333333${i}`, url: `https://res.cloudinary.com/x/image/upload/v1/${i}.jpg` }));
+    await open(waiting({ photos }));
+    await arrives();
+    await pass(60_000);
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+    expect(reads()).toHaveLength(1);
+  });
+
+  it("typing while the draft is read again: what is typed stays, is saved with no conflict, and its save has the last word", async () => {
+    let release = () => {};
+    first = (url, method) => {
+      if (method !== "GET" || !url.startsWith("/api/v1/seller/drafts/")) return null;
+      const stale = Response.json({ ...server, missing: missingOf(server) });
+      return new Promise((resolve) => (release = () => resolve(stale)));
+    };
+    await open(waiting());
+    await arrives();
+    expect(reads()).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "" } });
+    release();
+    await pass(100);
+    // The read is older than what is typed: it opens nothing.
+    expect(publishButton()).toBeDisabled();
+    await pass(1_000);
+    expect(screen.getByLabelText(/^Prix/)).toHaveValue("");
+    expect(saves()).toHaveLength(1);
+    expect(saves()[0]!.body).toMatchObject({ revision: 1, copy: { priceXaf: null } });
+    expect(toastInfo).not.toHaveBeenCalled();
+    expect(publishButton()).toBeDisabled();
+    expect(listed()).toBe(1);
+  });
+
+  it("a save on its way when the cover arrives, answered as before it: the draft is read after that save", async () => {
+    let release = () => {};
+    first = (_url, method, body) => {
+      if (method !== "PATCH") return null;
+      server = { ...server, revision: 2, copy: { ...server.copy, ...(body!.copy as object) } };
+      const before = Response.json({ ...server, missing: ["PICTURES"] });
+      return new Promise((resolve) => (release = () => resolve(before)));
+    };
+    await open(waiting());
+    fireEvent.change(screen.getByLabelText(/^Prix/), { target: { value: "3000" } });
+    await pass(1_000);
+    expect(saves()).toHaveLength(1);
+    await arrives();
+    expect(reads()).toHaveLength(0);
+    release();
+    await pass(100);
+    expect(reads()).toHaveLength(1);
+    expect(publishButton()).toBeEnabled();
+    expect(screen.getByLabelText(/^Prix/)).toHaveValue("3000");
+  });
+
+  it("the read fails (network, 5xx): asked again a little later", async () => {
+    let failures = 1;
+    first = (url, method) => (method === "GET" && url.startsWith("/api/v1/seller/drafts/") && failures-- > 0 ? new Response(null, { status: 503 }) : null);
+    await open(waiting());
+    await arrives();
+    expect(publishButton()).toBeDisabled();
+    await pass(COVER_POLL_MS.open);
+    expect(publishButton()).toBeEnabled();
+    expect(reads()).toHaveLength(2);
   });
 });
 

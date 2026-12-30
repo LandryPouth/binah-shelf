@@ -266,6 +266,16 @@ export async function saveDraft(id: string, body: Record<string, unknown>, revis
   return { ok: false, failed: error.code ?? `HTTP_${res.status}` };
 }
 
+/** The draft as the server holds it now (`GET /v1/seller/drafts/:id`); null when it could not be read. */
+export async function readDraft(id: string, send: typeof fetch = fetch): Promise<ListingDraft | null> {
+  try {
+    const res = await fetchWithSession(`/api/v1/seller/drafts/${encodeURIComponent(id)}`, { credentials: "same-origin" }, send);
+    return res.ok ? ((await res.json()) as ListingDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
 export type PublishOutcome =
   | { ok: true; listing: MyListing }
   | { ok: false; signedOut?: true; missing?: DraftMissingCode[]; code?: string; details?: unknown };
