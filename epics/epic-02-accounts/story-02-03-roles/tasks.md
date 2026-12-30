@@ -22,7 +22,7 @@ done
 
 ## Human to-do
 
-- [ ] First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
+- [ ] (after: deploy) First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
 
   ```sql
   BEGIN;

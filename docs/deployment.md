@@ -8,7 +8,7 @@ propriétaire : le run ne prépare que la préview.
 
 | Pièce | Où | Région | Offre |
 |---|---|---|---|
-| API (NestJS, `apps/api`) | Render, service web `binah-api` (`render.yaml`) | Frankfurt | Starter (pas de mise en veille : les webhooks WhatsApp arrivent à toute heure) |
+| API (NestJS, `apps/api`) | Render, service web `binah-api` (`render.yaml`) | Frankfurt | payante, jamais en veille (les webhooks WhatsApp arrivent à toute heure). **À choisir avant le premier déploiement** : voir « Mémoire de l'API » |
 | Site (Next.js, `apps/web`) | Vercel, racine du projet `apps/web` (`apps/web/vercel.json`) | fonctions à Frankfurt (`fra1`) | selon le trafic |
 | Base PostgreSQL | Neon, projet UE (Frankfurt) | Frankfurt | « Launch » en production ; branche gratuite pour la préview |
 | Photos et couvertures | Cloudinary | — | compte existant |
@@ -18,6 +18,26 @@ propriétaire : le run ne prépare que la préview.
 Le navigateur n'appelle jamais l'API directement : le site réécrit `/api/v1/*` vers `API_URL`
 (cookies de session sur le domaine du site). L'API n'est donc appelée que par le site et par les
 webhooks (Meta).
+
+### Mémoire de l'API : l'offre Render à choisir
+
+Les mots de passe sont hachés avec scrypt `logN` 17 (la valeur par défaut de
+`@nestjs/authentication`, le code ne la change pas) : environ 128 Mio par hachage, et jusqu'à
+quatre à la fois, soit environ 512 Mio en plus de l'application (story 02-01). `render.yaml` dit
+encore `plan: starter` (`0.5c-512mb`, 512 Mo, 7 $ par mois) : quelques connexions simultanées
+suffiraient à faire tomber l'API, faute de mémoire. Deux choix, avant de créer le Blueprint ; la
+dépense est la décision du propriétaire :
+
+- **Recommandé : une offre d'au moins 1 Go.** La première chez Render est `1c-2g` (ancien nom
+  `standard`, 2 Go, 25 $ par mois) : remplacer `plan: starter` par `plan: standard` pour
+  `binah-api` dans `render.yaml`, par une PR. Le coût du hachage reste celui d'aujourd'hui.
+- Rester à 512 Mo : passer d'abord à `logN` 16 dans le code (`password: { logN: 16 }` dans les
+  options d'`AuthenticationModule.forRootAsync`, `apps/api/src/identity/identity.module.ts`),
+  par une PR. Deux fois moins de mémoire (environ 256 Mio pour quatre), mais un mot de passe volé
+  coûte aussi deux fois moins à deviner, et la marge reste mince.
+
+Noms, mémoire et prix lus le 30/12/2026 sur render.com (*Pricing*, *Updates to Render Compute
+Plans*) : les revérifier avant de payer.
 
 Node vient de `.nvmrc` (22), pnpm de `packageManager` (`package.json`, via corepack).
 Le paquet `@binah/translation` est compilé avant l'API et le site : les deux builds passent par
@@ -189,7 +209,7 @@ Dans cet ordre, une seule fois (le propriétaire) :
    pooler de Neon (PgBouncer en mode transaction) ne garde pas (erreur P1002).
 2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et crée les deux services
    d'un coup : même pour la seule préview, il demande les valeurs de production, et une carte de
-   paiement pour l'offre Starter de `binah-api`. Il peut lancer un premier déploiement dès la
+   paiement pour l'offre de `binah-api` (la choisir avant : « Mémoire de l'API »). Il peut lancer un premier déploiement dès la
    création (à vérifier) ; un échec faute de variables n'abîme rien. Il demande chaque variable
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
    de production ; préview : l'URL directe de la branche Neon `preview` (sans `-pooler`), `PRODUCTION_DB_HOST`, et rien
@@ -197,7 +217,7 @@ Dans cet ordre, une seule fois (le propriétaire) :
    `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les dix
    `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
    WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
-   main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
+   main dans `binah-api` quand Meta a approuvé les modèles (étape 7), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
    `vercel.json`). **L'import déploie aussitôt, et ce premier déploiement est toujours en
    production**, même s'il échoue (documentation Vercel, *Environments*) : publier `develop` vers
@@ -222,18 +242,19 @@ Dans cet ordre, une seule fois (le propriétaire) :
      `mailto:security@<votre domaine>`, une boîte que quelqu'un lit. Une adresse d'exemple est
      refusée.
    - `CSP_ENFORCE` : avec `true`, le navigateur bloque tout ce que les pages n'ont pas prévu ; avec
-     `false`, il le signale seulement. La valeur se choisit à l'étape 6.
+     `false`, il le signale seulement. La valeur se choisit à l'étape 5.
 
    Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
-   jusqu'à l'étape 6.
+   jusqu'à l'étape 5.
 4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
    domaine de production ; l'URL Vercel de la branche `develop` pour la préview). Le site a besoin
    de l'adresse de l'API (`API_URL`) et l'API de celle du site : créer d'abord le service Render
    (son adresse existe même si son premier démarrage échoue), puis le projet Vercel, puis poser
-   `FRONTEND_URL` et redéployer l'API. Jusque-là l'API refuse de démarrer, c'est normal.
-5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
-   `WHATSAPP_VERIFY_TOKEN`.
-6. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
+   `FRONTEND_URL`. Jusque-là l'API refuse de démarrer, c'est normal. Ensuite :
+   - **préview** : redéployer `binah-api-preview` ;
+   - **production** : enregistrer la variable sans déployer ; le premier déploiement de l'API est
+     l'étape 6.
+5. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
    remplir d'abord avec le seed (voir « Préview »), qui ne crée aucun compte : ouvrir les
    siens sur le site (codes et liens dans les journaux Render), puis les passer vendeur ou admin
    (`seller:grant`, `admin:grant`, avec le `DATABASE_URL` de la préview).
@@ -249,10 +270,19 @@ Dans cet ordre, une seule fois (le propriétaire) :
 
    Avant l'étape 9 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
    retiennent l'en-tête HSTS du site pendant un an (`includeSubDomains`).
-7. **Premier déploiement de l'API** : Render → `binah-api` → *Manual Deploy* (aucun
+6. **Premier déploiement de l'API** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
    toutes et aucune migration n'est appliquée. N'ouvrir encore aucun compte.
+7. **Webhook Meta, sur l'API de production** (l'API doit tourner : Meta appelle l'adresse au moment
+   où on l'enregistre). Dans l'app Meta, produit WhatsApp, configuration du webhook :
+   - adresse de rappel `https://<API de production>/webhooks/whatsapp` (sans `/v1`), jeton de
+     vérification = la valeur de `WHATSAPP_VERIFY_TOKEN` sur `binah-api` ; enregistrer : Meta doit
+     l'accepter (refus : jeton différent, ou API arrêtée) ;
+   - s'abonner au champ **`messages`** : sans lui, ni statut des messages ni réponse « STOP »
+     n'arrive.
+
+   La préview n'a pas de webhook : sans variable WhatsApp, la route y répond 404.
 8. **Sauvegardes, avant le domaine et avant tout compte** : mettre en place
    [ops/backups.md](ops/backups.md) avec les valeurs de production (`BACKUP_DEPLOYED_REF=main`),
    puis *Actions → Backup → Run workflow* : le journal finit par `backup: uploaded …`. La

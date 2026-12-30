@@ -219,7 +219,7 @@ main :
 
 - [ ] (before: deploy) Create the accounts: Vercel (project root `apps/web`), Render (blueprint from `render.yaml`), the database provider (production + preview), per Decisions; give the run access to the **preview** only.
 - [ ] (before: deploy) Set every production variable of `docs/deployment.md` in Render and Vercel (secrets generated randomly, copied to the password manager).
-- [ ] (before: deploy) Add a payment card to Render (the `binah-api` Starter plan; `render blueprints validate` answers `need_payment_info` until then).
+- [ ] (before: deploy) Choose the `binah-api` plan (`docs/deployment.md`, « Mémoire de l'API »: 1 GB of memory or more, or scrypt logN 16 in the code first; `render.yaml` still says `starter`, 512 MB), then add a payment card to Render (`render blueprints validate` answers `need_payment_info` until then).
 
 #### 13-02 · La plateforme se protège ([story](../epics/epic-13-go-live/story-13-02-platform-security/))
 
@@ -311,6 +311,22 @@ main :
 
 - [ ] (before: later) Keep the API on a single instance, or move the refresh grace memo (`AuthService.rotations`) to a shared store (Postgres or Redis) before running several instances: otherwise two tabs refreshing at once on two instances count as reuse and sign the reader out, and a sign-out no longer waits for a refresh running on another instance (the device can keep a 15-minute access cookie after « Vous êtes déconnecté »).
 - [ ] (before: next-story) Restart your dev API and web servers to pick up the new endpoints and cookies; the user can sign out from `/account`.
+
+#### 02-03 · Rôles : lecteur, vendeur, admin ([story](../epics/epic-02-accounts/story-02-03-roles/))
+
+- [ ] (after: deploy) First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
+
+  ```sql
+  BEGIN;
+  -- The columns are TIMESTAMP(3) in UTC (as Prisma writes them): a bare now() would be read in the session's time zone.
+  UPDATE "Session" SET "revokedAt" = now() AT TIME ZONE 'UTC' WHERE "userId" = '<id>' AND "revokedAt" IS NULL;
+  -- `email` stays unique on deleted rows: free the address so you can sign up with it.
+  UPDATE "User" SET "deletedAt" = now() AT TIME ZONE 'UTC', "updatedAt" = now() AT TIME ZONE 'UTC', email = 'deleted+' || id || '@binah.invalid' WHERE id = '<id>' AND "deletedAt" IS NULL;
+  COMMIT;
+  ```
+
+  Every guard refuses the account from the next request (`deletedAt`). Then sign up yourself and run `admin:grant` again. On production this waits for the explicit go of epic 12.
+  - The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
 
 #### 03-02 · Le numéro vérifié par un code WhatsApp ([story](../epics/epic-03-shops/story-03-02-whatsapp-code/))
 
@@ -442,22 +458,6 @@ main :
 - [ ] Confirm the two token choices that differ from the mockup: buttons at 16 px radius (mockup: pill) and the `ink`/`sky` tile colours.
 - [ ] Update the board `Compte-deconnexion-mobile` in the mockup if it should show the confirmation as a drawer, as the new rule says.
 
-#### 02-03 · Rôles : lecteur, vendeur, admin ([story](../epics/epic-02-accounts/story-02-03-roles/))
-
-- [ ] First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
-
-  ```sql
-  BEGIN;
-  -- The columns are TIMESTAMP(3) in UTC (as Prisma writes them): a bare now() would be read in the session's time zone.
-  UPDATE "Session" SET "revokedAt" = now() AT TIME ZONE 'UTC' WHERE "userId" = '<id>' AND "revokedAt" IS NULL;
-  -- `email` stays unique on deleted rows: free the address so you can sign up with it.
-  UPDATE "User" SET "deletedAt" = now() AT TIME ZONE 'UTC', "updatedAt" = now() AT TIME ZONE 'UTC', email = 'deleted+' || id || '@binah.invalid' WHERE id = '<id>' AND "deletedAt" IS NULL;
-  COMMIT;
-  ```
-
-  Every guard refuses the account from the next request (`deletedAt`). Then sign up yourself and run `admin:grant` again. On production this waits for the explicit go of epic 12.
-  - The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
-
 <!-- launch-checklist:end -->
 
 ## Paiement (ouvert jusqu'à l'epic 08)
@@ -486,18 +486,22 @@ sans objet pour elle. Elles restent valables pour une base qui a déjà des donn
    build de production du site s'arrête. Choisir et acheter le domaine.
 2. Sur `develop`, lancer `node scripts/launch-checklist.mjs`, fusionner le résultat, puis publier
    `develop` vers `main` : la CI de cette PR vérifie la liste, et Render et Vercel prennent `main`.
-3. Créer la base, l'API (Render) et le site (Vercel) ; couper la mise en production automatique
-   de Vercel ; poser les variables de production.
+3. Choisir l'offre de l'API (deployment.md, « Mémoire de l'API »). Créer la base, l'API (Render)
+   et le site (Vercel) ; couper la mise en production automatique de Vercel ; poser les variables de
+   production.
 4. Déployer l'API (les migrations passent avant qu'elle serve). N'ouvrir aucun compte.
-5. **Activer les sauvegardes** ([ops/backups.md](ops/backups.md)) et vérifier qu'un passage
+5. Brancher le webhook Meta sur l'API de production, qui tourne alors : adresse
+   `https://<API>/webhooks/whatsapp`, jeton `WHATSAPP_VERIFY_TOKEN`, abonnement au champ
+   `messages` (deployment.md, étape 7).
+6. **Activer les sauvegardes** ([ops/backups.md](ops/backups.md)) et vérifier qu'un passage
    réussit, avant le domaine et avant tout compte.
-6. Brancher le domaine sur Vercel (HTTPS) et vérifier le domaine d'envoi chez Resend (DNS).
-7. Promouvoir le site.
-8. Vérifier la santé et les en-têtes de sécurité, ouvrir votre compte, le passer admin (avec le
+7. Brancher le domaine sur Vercel (HTTPS) et vérifier le domaine d'envoi chez Resend (DNS).
+8. Promouvoir le site.
+9. Vérifier la santé et les en-têtes de sécurité, ouvrir votre compte, le passer admin (avec le
    `DATABASE_URL` de production) et enrôler aussitôt le second facteur. Jamais `seed:demo` ni ses
    comptes.
-9. Créer les moniteurs UptimeRobot et les alertes Sentry ([ops/alerts.md](ops/alerts.md)) ;
-   vérifier le passage programmé de la sauvegarde le lendemain.
-10. Essai rapide, à 390 px et sur ordinateur, en français et en anglais : créer un compte (email
+10. Créer les moniteurs UptimeRobot et les alertes Sentry ([ops/alerts.md](ops/alerts.md)) ;
+    vérifier le passage programmé de la sauvegarde le lendemain.
+11. Essai rapide, à 390 px et sur ordinateur, en français et en anglais : créer un compte (email
     reçu), chercher un livre, ouvrir sa fiche, mettre au panier, ouvrir une page légale, recevoir
     un code WhatsApp.
