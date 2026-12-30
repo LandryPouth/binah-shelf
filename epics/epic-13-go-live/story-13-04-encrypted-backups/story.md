@@ -18,7 +18,20 @@ The run proves the workflows against the **preview** database (same secrets name
 - [ ] Given that object, When `backup-restore-test.yml` runs, Then it restores into a service container and the checks pass; Given a corrupted object, Then the job fails and opens an issue.
 - [ ] Given the bucket, When inspected, Then a 30-day lifecycle rule exists (documented command in the runbook).
 - [x] Given `backup-role.sql`, When reviewed, Then the role can only `SELECT` (and `USAGE` on schemas), never write.
-- [ ] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `- [ ] (before: deploy) Preview first: bucket, lifecycle, `age` key, `backup-role.sql` on the preview database, the secrets of `docs/ops/backups.md` with preview values, variable `PG_MAJOR` if the database is not 17; then dispatch both workflows, try the corrupted object and one restore by hand (criteria 1, 2, 3, 5).
+- [ ] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `## Result`).
+
+## Commands
+
+```
+pnpm run lint
+shellcheck scripts/backup/*.sh
+```
+
+## Human to-do
+
+- [ ] (before: deploy) Create the storage bucket (R2 or per Decisions), a token limited to it, the 30-day lifecycle; generate the `age` key pair (private key in the password manager, offline copy); set GitHub secrets `BACKUP_DATABASE_URL`, `BACKUP_AGE_RECIPIENT`, `BACKUP_AGE_IDENTITY`, `R2_*` for production.
+- [ ] (before: deploy) Run `backup-role.sql` on the production database (production action, explicit go) and store the role's password in the password manager.
+- [ ] (before: deploy) Preview first: bucket, lifecycle, `age` key, `backup-role.sql` on the preview database, the secrets of `docs/ops/backups.md` with preview values, variable `PG_MAJOR` if the database is not 17; then dispatch both workflows, try the corrupted object and one restore by hand (criteria 1, 2, 3, 5).
 - [ ] (before: deploy) Set the repository variable `BACKUP_DEPLOYED_REF=main` when the secrets move to production.
 - [ ] (before: deploy) Once this is merged into `develop`, the nightly run fails and opens « Nightly backup failed » until the secrets exist: set them, or disable the two workflows in Actions until then (and re-enable them).
 
