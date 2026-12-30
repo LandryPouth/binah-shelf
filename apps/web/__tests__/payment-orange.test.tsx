@@ -171,6 +171,30 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     expect(dialog.queryByRole("alert")).toBeNull();
   });
 
+  it("the missing box is scrolled to once per try, and its alert goes when the number changes", async () => {
+    const scroll = vi.fn();
+    const before = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    try {
+      const dialog = await openSheet();
+      const tap = () => fireEvent.click(payButton(dialog).parentElement!);
+      tap();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      // A render that is no new try scrolls nothing.
+      fireEvent.click(radio(dialog, /Orange Money/));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      tap();
+      expect(scroll).toHaveBeenCalledTimes(2);
+      type(dialog, "+237 6 90 00 00 0");
+      type(dialog, "+237 6 90 00 00 01");
+      expect(dialog.queryByRole("alert")).toBeNull();
+      expect(scroll).toHaveBeenCalledTimes(2);
+    } finally {
+      if (before) Object.defineProperty(Element.prototype, "scrollIntoView", before);
+      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("an unknown number asks to choose the operator: nothing follows it", async () => {
     const dialog = await openSheet("");
     expect(dialog.getByText("L’opérateur suit le numéro.")).toBeInTheDocument();
@@ -359,6 +383,21 @@ describe("the Orange screens (story 08-02)", () => {
     const reads = fetchMock.mock.calls.length;
     await wait(5 * 60_000);
     expect(fetchMock.mock.calls.length).toBe(reads);
+  });
+
+  it.each([
+    [401, "UNAUTHORIZED"],
+    [404, "NOT_FOUND"],
+  ])("a %i on the payment’s read ends the reading and refreshes the page", async (status, code) => {
+    fetchMock.mockImplementation(async () => json({ error: { code } }, status));
+    await show(payment({ dial: dial("NONE") }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    const reads = fetchMock.mock.calls.length;
+    await wait(10 * 60_000);
+    fireEvent(window, new Event("pageshow"));
+    await wait(0);
+    expect(fetchMock.mock.calls.length).toBe(reads);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("asking past 5 minutes: « Vérification en cours », with a way to check", async () => {

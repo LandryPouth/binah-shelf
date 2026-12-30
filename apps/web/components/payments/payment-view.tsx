@@ -6,7 +6,7 @@ import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { CheckIcon, ChevronLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DialScreen } from "@/components/payments/dial-code";
 import { PayOrder } from "@/components/payments/pay-order";
@@ -32,6 +32,8 @@ import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_M
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
   const t = useTranslations("orders.payment");
   const router = useRouter();
+  // For the polling effect, which a new `router` object must not restart (it would reset the wait).
+  const routerRef = useRef(router);
   // `at`: when the browser asked for this answer; null for the server's render.
   const [{ payment, at }, setRead] = useState<{ payment: Payment; at: number | null }>({ payment: first, at: null });
   // Each « Réessayer » is a new wait.
@@ -47,12 +49,18 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
     let latest = 0;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
+      if (stopped) return;
       clearTimeout(timer);
       const turn = ++latest;
       const asked = Date.now();
       const answer = await fetchPayment(order.ref);
       // A read started since answers instead.
       if (stopped || turn !== latest) return;
+      // Signed out, or no payment of theirs to read: asking again would say the same for ever.
+      if (!answer.ok && (answer.error === "signedOut" || answer.error === "refused")) {
+        stopped = true;
+        return routerRef.current.refresh();
+      }
       // A lost answer changes nothing: the next one says.
       if (answer.ok) setRead({ payment: answer.payment, at: asked });
       const late = Date.now() >= until;

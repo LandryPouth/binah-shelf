@@ -9,7 +9,7 @@ import { Overlay } from "@binah/ui/components/overlay";
 import { RadioGroup, RadioGroupItem } from "@binah/ui/components/radio-group";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TextField } from "@/components/auth/fields";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -44,8 +44,13 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
   // The radio's choice, read only while the number says no operator.
   const [chosen, setChosen] = useState<Operator>(payment?.operator ?? "MTN");
   const [consent, setConsent] = useState(false);
-  // « Payer » was tried without the box.
-  const [missed, setMissed] = useState(false);
+  // How many times « Payer » was tried without the box, since the number last changed.
+  const [missed, setMissed] = useState(0);
+  const alert = useRef<HTMLParagraphElement>(null);
+  // Once per try: a later render must not pull the form back from the field being typed in.
+  useEffect(() => {
+    if (missed) alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [missed]);
   const [problem, setProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const msisdn = payingNumber(number);
@@ -63,7 +68,7 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
 
   // What is missing is said under the box, scrolled into view and ready for the keyboard.
   const toConsent = () => {
-    setMissed(true);
+    setMissed((tries) => tries + 1);
     document.getElementById(`${id}-consent`)?.focus();
   };
 
@@ -164,6 +169,7 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
               onChange={(event) => {
                 setNumber(event.target.value);
                 setProblem(false);
+                setMissed(0);
                 // The box names the number: another one is accepted anew.
                 if (payingNumber(event.target.value) !== msisdn) setConsent(false);
               }}
@@ -190,7 +196,7 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
                 <span className="text-[14px] leading-[1.45] text-ink">{msisdn ? t("consentNumber", { number: unbroken(msisdn) }) : t("consent")}</span>
               </Label>
               {missed && !consent ? (
-                <p role="alert" ref={(node) => node?.scrollIntoView?.({ block: "nearest" })} className="mt-1 text-[13px] text-destructive">
+                <p role="alert" ref={alert} className="mt-1 text-[13px] text-destructive">
                   {tOrders("refused.PAYMENT_CONSENT_REQUIRED")}
                 </p>
               ) : null}
