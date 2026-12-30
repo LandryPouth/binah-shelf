@@ -1,14 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppLogger } from '../src/common/logging/app-logger.js';
+import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { DatabaseProbe } from '../src/health/database-probe.js';
 
-async function start(probe?: DatabaseProbe, lines: string[] = []): Promise<INestApplication> {
+async function start(probe?: DatabaseProbe, lines: string[] = [], reporter?: ErrorReporter): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (probe) builder = builder.overrideProvider(DatabaseProbe).useValue(probe);
+  if (reporter) builder = builder.overrideProvider(ErrorReporter).useValue(reporter);
   const app = configureApp((await builder.compile()).createNestApplication());
   app.useLogger(new AppLogger((line) => lines.push(line)));
   await app.init();
@@ -33,8 +36,11 @@ describe('GET /v1/health', () => {
   });
 
   it('database down: deep answers 503 within 1.5 s and says nothing of why, shallow stays 200', async () => {
-    const app = await start(unreachable());
+    const lines: string[] = [];
+    const reporter = { capture: vi.fn() };
+    const app = await start(unreachable(), lines, reporter);
     try {
+      lines.length = 0;
       const started = performance.now();
       const res = await request(app.getHttpServer()).get('/v1/health?deep=1').expect(503);
       expect(performance.now() - started).toBeLessThan(1500);
@@ -42,6 +48,10 @@ describe('GET /v1/health', () => {
       expect(res.body.error.requestId).toBe(res.headers['x-request-id']);
       expect(JSON.stringify(res.body)).not.toMatch(/127\.0\.0\.1|ECONNREFUSED|stack/);
       await request(app.getHttpServer()).get('/v1/health').expect(200);
+      const access = lines.map((line) => JSON.parse(line)).filter((line) => line.msg === 'request completed');
+      expect(access).toEqual([expect.objectContaining({ path: '/v1/health', status: 503 })]);
+      // UptimeRobot covers an outage: a public route never spends the error quota on it.
+      expect(reporter.capture).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

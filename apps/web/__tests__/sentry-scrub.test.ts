@@ -47,6 +47,21 @@ describe("sentry options", () => {
     expect(sentryOptions("sha")?.environment).toBe("staging");
   });
 
+  it("without a named environment, a Vercel deployment is not called production when it is a preview", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o0.ingest.sentry.io/0");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
+    // The server and the edge read VERCEL_ENV; the browser only has its NEXT_PUBLIC_ copy.
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    expect(sentryOptions("sha")?.environment).toBe("preview");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "preview");
+    expect(sentryOptions("sha")?.environment).toBe("preview");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
+    expect(sentryOptions("sha")?.environment).toBe("production");
+  });
+
   it("with a DSN in production: no personal data by default, the scrubbers wired, tracing off", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o0.ingest.sentry.io/0");
     vi.stubEnv("NODE_ENV", "production");

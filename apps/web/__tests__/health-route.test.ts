@@ -14,12 +14,28 @@ describe("web health (story 13-05)", () => {
   });
 
   it("the Sentry probe is a 404 unless the environment is the preview", () => {
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "");
     for (const environment of ["", "production"]) {
       vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", environment);
       expect(probe().status).toBe(404);
     }
     vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "preview");
     expect(() => probe()).toThrow("Sentry probe");
+    vi.unstubAllEnvs();
+  });
+
+  it("a Vercel preview opens the probe even without the Sentry variable", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(() => probe()).toThrow("Sentry probe");
+    vi.unstubAllEnvs();
+  });
+
+  it("a Vercel production deployment keeps the probe shut, whatever the hand-typed variable says", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "preview");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(probe().status).toBe(404);
     vi.unstubAllEnvs();
   });
 });

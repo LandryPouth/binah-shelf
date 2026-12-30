@@ -18,7 +18,8 @@ services:
     # Migrations only roll forward, before the new build takes traffic; never `migrate dev` or `reset`.
     preDeployCommand: node apps/api/dist/common/config/startup-check.js && pnpm --filter @binah/api exec prisma migrate deploy
     startCommand: pnpm --filter @binah/api start:prod
-    # The paid database does not sleep for long: the host's check asks it too (story 13-05).
+    # The host's check asks the database too (story 13-05). Asked this often, the database never
+    # goes to sleep, and its compute time is billed (docs/ops/alerts.md).
     healthCheckPath: /v1/health?deep=1
     envVars:
       - key: NODE_ENV

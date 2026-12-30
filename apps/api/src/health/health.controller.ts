@@ -1,4 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiQuery,
@@ -12,6 +17,7 @@ import {
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ApiErrorDto } from '../common/errors/api-error.js';
+import { ExpectedOutage } from '../common/errors/expected-outage.js';
 import { DatabaseProbe } from './database-probe.js';
 
 /**
@@ -37,7 +43,14 @@ export class HealthController {
     type: ApiErrorDto,
   })
   check(@Query('deep') deep?: string) {
-    return this.health.check(deep === '1' ? [() => this.databaseStatus()] : []);
+    return this.health
+      .check(deep === '1' ? [() => this.databaseStatus()] : [])
+      .catch((error: unknown) => {
+        // Terminus says « down » with this one; anything else is a fault and is reported.
+        if (error instanceof ServiceUnavailableException)
+          throw new ExpectedOutage(error.getResponse());
+        throw error;
+      });
   }
 
   private async databaseStatus() {
