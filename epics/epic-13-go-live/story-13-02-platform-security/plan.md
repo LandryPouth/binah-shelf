@@ -53,3 +53,21 @@ pnpm run test
 ## Rollback
 
 Revert; or set `CSP_ENFORCE=false` to fall back to report-only without a deploy of code.
+
+## Review findings
+
+### Round 1 — FAIL (security and bypass) — 1 P1, 3 P2, 9 P3
+
+- [ ] P1 apps/web/lib/security-headers.ts:88-117 — `Permissions-Policy` is fixed when the document loads: a seller who enters at `/fr` (`camera=()`) and reaches the studio by client-side links keeps no camera, so « Scanner » fails or disappears (breaks 15-10, report-only mode and dev included) — fix: `camera=(self)` on every page, third parties still refused; browser test from `/fr` by clicks to the studio, checking the camera is allowed; docs/security/platform-security.md updated.
+- [ ] P2 apps/web/lib/env.ts:98-107, turbo.json, ci/production.example.env — production can run report-only in silence: `CSP_ENFORCE` missing or mistyped (`True`, `1`) builds green — fix: `requiredOn: "vercel-production"` (explicit `false` stays valid for a rollback), turbo env list, example env, test; the curl check of the guide tells the enforced header from the report-only one.
+- [ ] P2 packages/e2e-tests/tests/csp.spec.ts:122-168 — criterion 3's photo upload is not proven: no file goes through the form — fix: `setInputFiles` on the real input, ticket/Cloudinary/confirm intercepted, preview and ready state asserted.
+- [ ] P2 .github/workflows/e2e.yml — the CSP run clears the report and traces of a failed journey, and adds a build and a 7.5 min suite under the same 40 min limit — fix: its own output and report folders, both uploaded, limit reviewed (or a separate job).
+- [ ] P3 plan.md Acceptance Traceability — use the `| # | Criterion | Proof |` table of the epic 14 plans, exact test names, so the proof scan binds them.
+- [ ] P3 apps/web/proxy.ts:103 — dotted paths (`/foo.bar`, `/%66r/books/a.b`) skip the matcher and get no CSP — fix: static fallback CSP (`frame-ancestors 'none'; object-src 'none'; base-uri 'self'`) for them, or exclude only the known public files.
+- [ ] P3 `_global-error.html` is prerendered without a nonce: under the enforced CSP « Réessayer » may do nothing — fix: establish when it is served, test it in the production suite, fix if real.
+- [ ] P3 scripts/check-pinned-actions.mjs:12 — misses `- { uses: … }`, `"uses": …`, `uses : …`, composite actions — fix: parse the YAML and walk every `uses`.
+- [ ] P3 `FALLBACK_SECURITY_CONTACT` points to GitHub private reporting, which is disabled on the repository — fix: a Human to-do line (before: deploy).
+- [ ] P3 security.txt expiry always renews and `SECURITY_CONTACT` accepts the `example.invalid` placeholder — fix: refuse the placeholder in production; expiry fixed or the choice noted in Decisions.
+- [ ] P3 HSTS `includeSubDomains` for a year from the first answer — fix: a Human to-do line (before: deploy): every subdomain answers over HTTPS first; or a short max-age to start, noted in Decisions.
+- [ ] P3 CORS tests — add case, port and trailing-dot variants.
+- [ ] P3 csp.spec.ts — the checkout test does not go through `openPage`: broken images and failed scripts are not examined.
