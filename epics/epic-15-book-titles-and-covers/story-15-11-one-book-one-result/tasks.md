@@ -1,28 +1,28 @@
 # Tasks — Story 15-11
 
-## Status: planned
+## Status: in-progress
 
 Do them in order. In each, write the tests first and see them fail. After each, run the named files only. Paths without a prefix are under `apps/api/`.
 
 ## Pre-Implementation
 
-- [ ] Read `spec.md`, `plan.md` (« Locks » twice), 15-03's first decisions, migration `20261207130000_book_stock_summary` in full
+- [x] Read `spec.md`, `plan.md` (« Locks » twice), 15-03's first decisions, migration `20261207130000_book_stock_summary` in full
 - [ ] Write in `## Result` the p95 numbers of `develop`: `CI=true binah-heavy pnpm --filter @binah/api exec vitest run --config ./vitest.config.e2e.ts test/search.e2e-spec.ts -t "p95"`
 
 ## Implementation
 
 ### Checkpoint A: the database and the locks
 
-- [ ] **1. The group** (plan, migration 1, 2, 4, 6, 7)
+- [x] **1. The group** (plan, migration 1, 2, 4, 6, 7)
   - Tests: `test/works.e2e-spec.ts` (new), `test/migrations/one-book-one-result.e2e-spec.ts` (new, modelled on `test/migrations/book-stock-summary.e2e-spec.ts`)
   - Files: `prisma/migrations/20261230120000_one_book_one_result/migration.sql`, `prisma/rollbacks/20261230120000_one_book_one_result.down.sql`, `prisma/schema.prisma`
   - Cases for the key: accents and spaces; « Newport, Cal »; « Thaler et Sunstein », « Thaler & Sunstein »; an initial more; every author of the spec's « names nobody » list, in capitals and with a typographic apostrophe; an empty title; a Cyrillic author; same title, other author
   - Cases for the group: unknown language; three printings; a title corrected in, then out; a title corrected to an author that names nobody; the oldest deleted; rayon null then filled; `createMany` of both printings in one statement; an older `createdAt` inserted later
-- [ ] **2. The summaries per work** (migration 3, 5, 7, 8)
+- [x] **2. The summaries per work** (migration 3, 5, 7, 8)
   - Tests: `test/works.e2e-spec.ts`; `test/book-stock-summary.e2e-spec.ts` (green, unchanged); `src/catalog/summary-writes.spec.ts`
   - Files: the same migration, `test/fixtures/stock-summary.ts` (the recomputation per work and scope)
   - Cases: one shop with both languages and two conditions; unknown language only in `'*'`; last French copy sold (its row goes, `'*'` stays); shop suspended, then approved; language corrected on a printing in stock; head of the work deleted
-- [ ] **3. The locks and the retries** (plan, « Locks »)
+- [x] **3. The locks and the retries** (plan, « Locks »)
   - Tests: `test/works.e2e-spec.ts` (criteria 11 and 13); `test/isbn-facts.e2e-spec.ts` and `test/my-books.e2e-spec.ts` get one crossing case each, their existing cases unchanged
   - Files: `src/catalog/works.ts` (new, `lockWorks`), `src/catalog/book-resolution.ts` (`resolveBook`), `src/catalog/isbn-facts/isbn-facts.service.ts` (`correct`), `src/listings/my-listings.service.ts` (`remove`), `src/catalog/public/index.ts`
   - Cases: opposite carts over the two printings of one work; a hold on the last copy during a regroup; the five calls of criterion 13, twenty rounds; the forced deadlock on « Corriger » and on « Supprimer »
@@ -30,33 +30,59 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 
 ### Checkpoint B: what readers see
 
-- [ ] **4. The search, from the copies** (`src/catalog/search.service.ts`, `in-stock-copies.ts`, `works.ts`, `search.dto.ts`)
+- [x] **4. The search, from the copies** (`src/catalog/search.service.ts`, `in-stock-copies.ts`, `works.ts`, `search.dto.ts`)
   - Tests: `test/search.e2e-spec.ts`, criteria 1, 2, 4, 5, 6, with `useStockSummary = false`
   - Cases: a match by one printing's publisher, ISBN or other title; `lang` fr, en, absent; language filter with city, condition, price, shop; cursor in the four sorts; a shop's list still one item per copy
-- [ ] **5. The search, from the summary** (`summaryPath`, `book-stock-summary.ts`)
+- [x] **5. The search, from the summary** (`summaryPath`, `book-stock-summary.ts`)
   - Tests: extend the equivalence suite of `test/search.e2e-spec.ts` first (every third book with a second printing), see it fail, then write
 - [ ] **6. Speed** (plan, « Speed, measured »): the p95 fixture and its three new lines, every line under 100 ms; numbers of `develop` and of the branch in `## Result`. Do not go on while a line is over
-- [ ] **7. The live search** (`suggest` in `search.service.ts`): total, author rows by compared author, `languages`. Run the p95 test again: `suggestTwoLetters` and `suggestSixWords` are its lines
-- [ ] **8. The book page API and the other titles** (`books.service.ts`, `book-page.ts`, `book-page.dto.ts`, `bookOffers`, `title-aliases/title-aliases.ts`)
+- [x] **7. The live search** (`suggest` in `search.service.ts`): total, author rows by compared author, `languages`. Run the p95 test again: `suggestTwoLetters` and `suggestSixWords` are its lines
+- [x] **8. The book page API and the other titles** (`books.service.ts`, `book-page.ts`, `book-page.dto.ts`, `bookOffers`, `title-aliases/title-aliases.ts`)
   - Tests: `test/books.e2e-spec.ts`, `src/catalog/book-page.spec.ts`, `test/title-aliases.e2e-spec.ts` (criterion 15)
   - Cases: either address, either locale; nothing in stock; an unknown language; the summary of the other printing; two editions alike in two languages; the rail without the other printing; a removed title typed again on the other printing
-- [ ] **9. Requests** (`src/requests/seller-requests.service.ts` line 233 and `describeForDraft`, `src/catalog/public/index.ts`)
+- [x] **9. Requests** (`src/requests/seller-requests.service.ts` line 233 and `describeForDraft`, `src/catalog/public/index.ts`)
   - Tests: `test/seller-requests.e2e-spec.ts`, `test/reader-requests.e2e-spec.ts`: criterion 12, both ways; « Newport, Cal » in the draft; a « Collectif » book still compared exactly
-- [ ] **10. The exact copy and the contract**: a test in `test/checkout.e2e-spec.ts` (criterion 8), no change in `src/cart/` or `src/orders/`; then `pnpm run generate:api`, generated files committed
-- [ ] **11. Web** (`apps/web/`)
+- [x] **10. The exact copy and the contract**: a test in `test/checkout.e2e-spec.ts` (criterion 8), no change in `src/cart/` or `src/orders/`; then `pnpm run generate:api`, generated files committed
+- [x] **11. Web** (`apps/web/`)
   - Files: `components/catalog/languages-line.tsx` (new), `components/catalog/book-card.tsx`, `components/search/use-live-search.ts`, `app/[locale]/(reader)/books/[slug]/page.tsx` and `offer-row.tsx`, `lib/seo.ts`, `messages/{fr,en}.json`, `lib/client-messages.ts`
   - Tests: `__tests__/search-listings.test.tsx`, `live-search.test.tsx`, `book-page.test.tsx`, `seo-metadata.test.ts`, `json-ld.test.tsx`
   - Cases: fr and en; one language: no line, no language on the rows, the tag as today; « Dernier exemplaire » per language; the two canonicals
-- [ ] **12. Rule P5** in `docs/product/business-rules.md`: « une carte de livre = un livre, toutes langues confondues (story 15-11) »
+- [x] **12. Rule P5** in `docs/product/business-rules.md`: « une carte de livre = un livre, toutes langues confondues (story 15-11) »
 
 ## Validation
 
-- [ ] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
+- [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
 - [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 10); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
 
 - None. The migration is applied by the usual `prisma migrate deploy`.
+
+## Acceptance Traceability
+
+Paths without a prefix are under `apps/api/test/`.
+
+1. → search.e2e-spec.ts::criterion 1: one result, its distinct shops, its lowest price, its languages, the printing of the page; apps/web/__tests__/search-listings.test.tsx::names them on its own line, after « Langues : » for a screen reader; one language: no line
+2. → search.e2e-spec.ts::criterion 2: the live search says one book and one author row; criterion 4: a shop once everywhere; search.e2e-spec.ts::criterion 2: 30 works, 10 of them in two printings: 30 results, each once by page and by cursor in every sort
+3. → books.e2e-spec.ts::criterion 3, 4 and 9: either address shows every copy of the work, each with its language; a shop once; one canonical per language; apps/web/__tests__/book-page.test.tsx::each row says its copy's language under the shop's place; the header has no language tag
+4. → search.e2e-spec.ts::criterion 2: the live search says one book and one author row; criterion 4: a shop once everywhere; books.e2e-spec.ts::criterion 3, 4 and 9
+5. → search.e2e-spec.ts::criterion 5: the language filter counts that language only; search.e2e-spec.ts::every filter, by page and by cursor, sorted by %s
+6. → search.e2e-spec.ts::criterion 6: never two books in one result; works.e2e-spec.ts::two printings in two languages, and a third of unknown language, are one work headed by the oldest; « Collectif » stays alone
+8. → checkout.e2e-spec.ts::story 15-11 (criterion 8): the French copy added from the grouped page is the one in the cart, the order, the stock and the shop’s parcel
+9. → books.e2e-spec.ts::criterion 9: the canonical address does not move with the stock; deleted, it moves to the oldest; apps/web/__tests__/seo-metadata.test.ts::one canonical per language: the printing in that language (story 15-11)
+10. → browser check, see « Result »
+11. → works.e2e-spec.ts::two shops creating the two printings at the same instant: one work, its summaries right (criterion 11); works.e2e-spec.ts::a title corrected in, then out; an author corrected to one that names nobody; the oldest deleted
+12. → seller-requests.e2e-spec.ts::story 15-11 (criterion 12): a request linked to one printing is answered and found by a copy of the other; « Newport, Cal » is the same book; reader-requests.e2e-spec.ts::story 15-11 (criterion 12): the sweep finds a request by a copy of another printing of its book
+13. → works.e2e-spec.ts::a copy moved to a new book, a copy of that title created, a title corrected, a draft deleted and stock held, at once, twenty rounds: no 500, the summaries right (criterion 13); isbn-facts.e2e-spec.ts::story 15-11 (criterion 13): « Corriger » blocked by a write holding its work's key is run again and succeeds; my-books.e2e-spec.ts::story 15-11 (criterion 13): « Supprimer » blocked by a write holding its work's key is run again and succeeds
+14. → search.e2e-spec.ts::p95 on 20 000 books: every search under 100 ms, with words, without and for suggest
+15. → title-aliases.e2e-spec.ts::story 15-11 (criterion 15): one other title of two printings shows once; removed, it is gone for every printing
+
+## Test Exemption
+
+- `test/search.e2e-spec.ts`, three exact-card assertions: each card gained `languages: ['fr']` (new contract field).
+- `test/books.e2e-spec.ts`, one expected offer: gained `language: 'fr'` (new contract field).
+- `apps/web/__tests__/` fixtures: gained `languages`, `language` and `addresses` for the new contract fields; no assertion changed.
+- `test/request-answered-by-a-copy.e2e-spec.ts`, « criteria 3–4 »: the request now has its own title (« Le Malaise »). The fixture makes a new book of the same title and author on each call; those are now printings of one book, so an earlier test's shop counted in « found ». The assertions are unchanged.
 
 ## Result
