@@ -1,0 +1,88 @@
+name: Backup restore test
+
+# Story 13-04: every month, the latest backup is downloaded, decrypted, restored into this job's own
+# PostgreSQL and checked. The plain data never leaves that container, which dies with the job.
+on:
+  schedule:
+    # The 2nd of each month, 04:00 UTC.
+    - cron: "0 4 2 * *"
+  workflow_dispatch:
+    inputs:
+      object_key:
+        description: "Object to restore (empty: the latest nightly backup)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore the latest backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+    services:
+      postgres:
+        image: postgres:${{ vars.PG_MAJOR || '17' }}-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: restore
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The migrations of the branch that database is deployed from (develop: the preview; set the
+      # repository variable BACKUP_DEPLOYED_REF to main once production is backed up).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ vars.BACKUP_DEPLOYED_REF || 'develop' }}
+          path: deployed
+          sparse-checkout: apps/api/prisma/migrations
+          persist-credentials: false
+      - name: Install pg_restore and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}" age
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+      - name: Restore and check
+        env:
+          RESTORE_DATABASE_URL: postgresql://postgres:password@localhost:5432/restore
+          MIGRATIONS_DIR: deployed/apps/api/prisma/migrations
+          BACKUP_OBJECT_KEY: ${{ inputs.object_key }}
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/backup/restore-check.sh
+
+  report:
+    name: Open an issue on failure
+    needs: restore
+    if: ${{ always() && needs.restore.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_TITLE: "Backup restore test failed"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/backup/report-failure.sh
