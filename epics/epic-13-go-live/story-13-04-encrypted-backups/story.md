@@ -108,3 +108,19 @@ shellcheck scripts/backup/*.sh
   - Fixed: the password goes through `PGPASSWORD`.
 - [x] P3 docs — `PG_MAJOR` must be the database's own major version; the R2 token must also be kept in the password manager; the role's limits (temporary tables) said in the SQL comment; 30 days of backups to be said in 13-03's privacy text (a line in that story).
   - Fixed: runbook, SQL comment and one line in 13-03's spec.md (its privacy retention already listed the 30 days).
+
+### Round 2 — FAIL (independent reviewer, whole diff) — 0 P1, 4 P2, 8 P3
+
+- [ ] P2 scripts/backup/report-failure.sh:12 — `gh issue list --app github-actions` finds nothing (checked on three public repositories): a new issue every failing night — fix: `--json number,title,author`, filtered on the author `app/github-actions` and the title; the stub returns several authors and applies the filter.
+- [ ] P2 .github/workflows/backup.yml:20-30, backup-restore-test.yml:25-35, docs/ops/backups.md:97-114 — `BACKUP_ENABLED` set in the wrong place or with another value skips every night in green while the manual runs pass — fix: a visible warning on dispatch when it is not `true`; the gate fails when it is set to anything else; the runbook says « variable du dépôt, pas de l'environnement » and has the owner check the next day that a *scheduled* run did the job.
+- [ ] P2 docs/ops/backups.md:66-67,89, scripts/backup/lib.sh `split_password` — a password with `/`, `@`, `?` or `%` breaks the connection string and stays in the arguments — fix: the runbook asks for a long password of letters and digits; the script stops with a fixed message on a URL it cannot split.
+- [ ] P2 backup.yml:32, backup-restore-test.yml:37, docs/ops/backups.md:83 — environments and their secrets stop on a private repository of a free plan, and this one goes private after the epics — fix: a runbook paragraph and a `(before: deploy)` to-do (GitHub Pro, or the secrets moved to the repository, then both workflows run again).
+- [ ] P3 lib.sh:54 — `printf '%b'` reads a raw backslash of the password — fix: doubled first; test.
+- [ ] P3 apps/api/prisma/sql/backup-role.sql:19-24 — an existing role with write grants or tables of its own is accepted — fix: refused, or revoked before the `GRANT SELECT`.
+- [ ] P3 docs/ops/backups.md:71,75,148 — the owner role's password goes in the arguments — fix: through the environment, or the limit said.
+- [ ] P3 docs/ops/backups.md:70-77,130-137 — pasted as a block, `read` swallows the next line — fix: « dans bash, ligne par ligne ».
+- [ ] P3 docs/ops/backups.md:42-43,162-163, story 13-03 spec.md — deletion can take a day more than 30 — fix: « environ 31 jours ».
+- [ ] P3 docs/ops/backups.md:146 — `prisma migrate deploy` without its command nor its variable could migrate the old base — fix: the full command with the restored database's URL.
+- [ ] P3 scripts/backup.test.mjs:195-208,302-323 — gate, environment and role are only matched as text — fix: the gate's step is run by the test with several values.
+- [ ] P3 Round 1's « outsider's issue » is ticked with a fix that does not work — fix: corrected with the first line above.
+
