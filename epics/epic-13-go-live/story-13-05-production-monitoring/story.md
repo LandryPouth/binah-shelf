@@ -1,6 +1,6 @@
 # Story 13-05 — On voit les pannes en production
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (configuration of 14-01's code, health endpoints, docs). Scout: no. Starts once **13-01** has landed.
 
