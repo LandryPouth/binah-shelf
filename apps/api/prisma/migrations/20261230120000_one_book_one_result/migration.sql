@@ -87,6 +87,8 @@ WHERE x."id" = b."id";
 ALTER TABLE "Book" ADD CONSTRAINT "Book_workId_set" CHECK ("workId" IS NOT NULL);
 CREATE INDEX "Book_workKey_idx" ON "Book"("workKey");
 CREATE INDEX "Book_workId_idx" ON "Book"("workId");
+-- The works of several printings, read by every search with words (few rows).
+CREATE INDEX "Book_work_several_idx" ON "Book"("workId") WHERE "workId" <> "id";
 
 -- A new book is its own work until the statement's trigger groups it.
 CREATE FUNCTION public.binah_book_work_default()

@@ -980,46 +980,59 @@ export class SearchService {
         ? Prisma.sql`${aliasCtes(normalised)}
         ranked AS (
           -- Books first, so the text is matched once per book, not once per copy.
-          SELECT ${columns}, ${rank(query, normalised)} AS "ownTier", ${aliasColumns}
+          SELECT ${columns}, ${rank(query, normalised)} AS "ownTier", ${aliasColumns}${author}
           FROM "Book" b LEFT JOIN alias_best ab ON ab."bookId" = b."id"
           WHERE ${matches(query, normalised)}
           UNION ALL
-          SELECT ${columns}, 4 AS "ownTier", ${aliasColumns}
+          SELECT ${columns}, 4 AS "ownTier", ${aliasColumns}${author}
           FROM alias_best ab JOIN "Book" b ON b."id" = ab."bookId"
           WHERE NOT COALESCE(${matches(query, normalised)}, FALSE)
         )`
         : Prisma.sql`ranked AS (
           SELECT ${columns}, ${rank(query, normalised)} AS "ownTier", NULL::int AS "aliasTier", FALSE AS "aliasWeak",
-            NULL::text AS "aliasTitle", NULL::text AS "aliasLanguage", NULL::text AS "aliasText"
+            NULL::text AS "aliasTitle", NULL::text AS "aliasLanguage", NULL::text AS "aliasText"${author}
           FROM "Book" b
           WHERE ${matches(query, normalised)}
         )`;
       // One result per work (story 15-11): the work's best printing decides its rank and its
       // closeness (then a match by its own text before one by another title), then every printing
-      // of the work is read for its copies, matched or not. Without a query every printing is
-      // already in `ranked`, all of one rank.
-      const printings =
-        query === null
-          ? Prisma.sql`printings AS (SELECT r."id", r."workId", 0 AS "rank", 0::float8 AS "score", r."rayon", r."language" FROM ranked r)`
-          : Prisma.sql`scored AS (
-          SELECT r."id", r."workId", r."rayon", r."language", r."ownTier", r."aliasTier", r."aliasTitle", r."aliasLanguage",
-            ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", ${score(query, normalised)} AS "score",
-            -- The best match any printing of the work has by its own text.
-            min(r."ownTier") OVER (PARTITION BY r."workId") AS "workTier"
-          FROM ranked r
-        ),
-        found AS (
-          SELECT DISTINCT ON (s."workId") s."workId", s."rank", s."score", s."rayon",
+      // of the work is read for its copies, matched or not. Only a work of several printings (`several`,
+      // few) has one to choose and others to read: the rest pass through as they are (the p95,
+      // measured: a sort and a join over every matched book otherwise). Without a query every printing
+      // is already in `ranked`, all of one rank.
+      const matched = Prisma.sql`
             -- The other title it was found by, shown on the card when no printing matched as well
             -- by its own text, and its language is not that printing's.
             CASE WHEN s."aliasTier" < s."workTier" AND s."aliasLanguage" IS DISTINCT FROM s."language" THEN s."aliasTitle" END AS "matchedTitle",
-            CASE WHEN s."aliasTier" < s."workTier" AND s."aliasLanguage" IS DISTINCT FROM s."language" THEN s."aliasLanguage" END AS "matchedLanguage"
-          FROM scored s
-          ORDER BY s."workId", s."rank", s."score" DESC, COALESCE(s."aliasTier" < s."ownTier", FALSE), s."id"
+            CASE WHEN s."aliasTier" < s."workTier" AND s."aliasLanguage" IS DISTINCT FROM s."language" THEN s."aliasLanguage" END AS "matchedLanguage"`;
+      const chosen = authorMatch ? Prisma.sql`, s."authorMatch"` : Prisma.empty;
+      const printings =
+        query === null
+          ? Prisma.sql`printings AS (SELECT r."id", r."workId", 0 AS "rank", 0::float8 AS "score", r."rayon", r."language" FROM ranked r)`
+          : Prisma.sql`several AS (SELECT DISTINCT "workId" FROM "Book" WHERE "workId" <> "id"),
+        scored AS (
+          SELECT r.*, ${words ? compositeRank(lang) : Prisma.sql`r."ownTier"`} AS "rank", ${score(query, normalised)} AS "score",
+            w."workId" IS NOT NULL AS "several"
+          FROM ranked r LEFT JOIN several w ON w."workId" = r."workId"
+        ),
+        found AS (
+          -- A work of one printing: that printing is the work (its id), nothing to choose.
+          SELECT s."workId", s."rank", s."score", s."rayon", s."language", FALSE AS "several"${chosen}, ${matched}
+          FROM (SELECT scored.*, "ownTier" AS "workTier" FROM scored WHERE NOT "several") s
+          UNION ALL
+          (SELECT DISTINCT ON (s."workId") s."workId", s."rank", s."score", s."rayon", s."language", TRUE AS "several"${chosen}, ${matched}
+          FROM (
+            -- "workTier": the best match any printing of the work has by its own text.
+            SELECT scored.*, min("ownTier") OVER (PARTITION BY "workId") AS "workTier" FROM scored WHERE "several"
+          ) s
+          ORDER BY s."workId", s."rank", s."score" DESC, COALESCE(s."aliasTier" < s."ownTier", FALSE), s."id")
         ),
         printings AS (
+          SELECT f."workId" AS "id", f."workId", f."rank", f."score", f."rayon", f."language"${authorMatch ? Prisma.sql`, f."authorMatch"` : Prisma.empty}
+          FROM found f WHERE NOT f."several"
+          UNION ALL
           SELECT b."id", f."workId", f."rank", f."score", f."rayon", b."language"${author}
-          FROM found f JOIN "Book" b ON b."workId" = f."workId"
+          FROM found f JOIN "Book" b ON b."workId" = f."workId" WHERE f."several"
         )`;
       const found = Prisma.sql`
         WITH ${ranked}, ${printings},
