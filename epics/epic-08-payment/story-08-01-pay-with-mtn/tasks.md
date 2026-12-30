@@ -19,6 +19,7 @@
 
 ## Human to-do
 
+- [ ] (before: deploy) Do not open payment to readers in production before refunds (08-07) and the review queue of unknown operations (08-09) are live: until then, money received for an ended order, or an operation nobody can read, is only settled by hand.
 - [ ] (before: deploy) `MMGATE_API_TOKEN` of the « binah-api » user and `PAYMENT_PROVIDER=mmgate` on the API host; `MMGATE_BASE_URL` if MMGate changes it.
 - [ ] (before: deploy) One real payment with real money through MMGate (small amount, MTN): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
 - [ ] (before: later) Drop the story's throwaway databases `binah_s0801_test` and `binah_s0801_browser`.
@@ -32,7 +33,12 @@
   - 390 px `/fr`: order page, « Payer avec » drawer, « Confirmez sur votre téléphone », « C'est payé » confirmed by the job; « Vérification en cours », no horizontal overflow;
   - 1440 px `/en`: dialog, waiting page with the phone, refusal (…3) and its « Try again », timeout (…9) → « Checking your payment », « Follow the payment » back on the order page;
   - unknown order → 404; order never asked to pay → back to its page; no console error.
-  - Not looked at: `/en` at 390 px and `/fr` at 1440 px; the 3-minute limit (tested with a fake clock only).
+  - Not looked at: the 3-minute limit (tested with a fake clock only).
+- Review round 1 fixed (5 P2, 12 P3). Targeted runs: API unit (`payments`, `common`, `orders`, `admin`) 892 passed; the web files touched and typecheck, lint, `lint:deps`, `api:check` green; e2e `payments` 29 passed.
+- Browser check of round 1 (same setup, new schema):
+  - 390 px `/en`: order page, « Pay with » drawer, waiting page, refusal (…3), « Try again », then « It's paid »; the ended order with money owed back;
+  - 1440 px `/fr`: dialog, waiting page, « C'est payé »; timeout (…9) → order page with « Suivre le paiement », no cancel (the cancel route answers 409); once the hold ended, « Ne validez plus la demande »; once the job read the money (the operation given a simulated reference by hand), « Paiement reçu, à vous rembourser »;
+  - no horizontal overflow, no console error.
 - Found, not caused here: `seed:demo` stops at its book requests (`prisma.bookRequest.create()` is refused, `prisma/seed-demo.ts:1325`); the readers' requests are not seeded on a new database. Not fixed.
 
 ### Rollback Notes

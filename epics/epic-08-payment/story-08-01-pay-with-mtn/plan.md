@@ -38,12 +38,23 @@ Taken during the implementation — Assumption (owner absent):
 - Settlement is split out: `PaymentSettlement` (held by the job only) pays through `markPaidIn`; the controllers' `OperationBook` cannot reach `OrderPayments`. `mark-paid.e2e-spec.ts` walks the graph and stays as it was.
 - `orderOutcome` is `EXPIRED` when the hold ended and the sweep has not run, `PAYMENT_EXPIRED` once it has.
 - The job runs every 5 s: 5 readers, 60 s of work, a lease on `nextPollAt` so that a crash frees the row by itself.
-- A payment taken for an order that could not be paid (`PAYMENT_UNMATCHED`) reads « Vérification en cours », never « Réessayer »: the reader's money is out, 08-07 refunds it.
-- Money rows keep the paying number when an account is deleted, as the order keeps its own copy. The epic's Boundaries mention a deletion hook: none is written here.
-- The intent's `EXPIRED` status exists and nothing writes it yet.
 - Web messages live in `orders.payment` (both client segments that render the order already carry `orders`).
 - A failed read of the provider goes to Sentry once per change of kind, not at every poll.
 - The help page's « Comment payer ma commande ? » says how to pay with MTN, and Orange « bientôt »; its test follows.
+
+Taken while fixing review round 1 — Assumption (owner absent):
+
+- Money received for an order that ended, or that something else had paid, reads `REFUND_DUE`: « Paiement reçu, à vous rembourser », with no date (08-07 sends it). While the operation of an ended order is still open, the state is `CHECKING` and `orderEnded` is true: « Ne validez plus la demande ».
+- The buyer cannot cancel while an operation is open, unknown or received. `orders` never imports `payments`: `payments` registers a guard in `OrderCancelGuards`. The cancel and « Payer » both take the order's lock, so one of them sees the other.
+- « Remettre dans le panier » is held back on the web only: the API route puts books in a cart and moves no money.
+- At least 2 minutes of hold left to start a payment.
+- The provider's answer is written again after 0.2, 1 and 3 s. After that the operation id and the IDOPER are reported, for the owner to settle.
+- The paying number of a deleted account keeps its last 2 digits once nothing is open or owed. For a paid order that is 30 days after an undisputed handover. The job masks what could not be masked at the deletion. 08-07 must add its refunds to `closedWhere` (`payer-number.ts`).
+- The limit per paying number (5 an hour) counts in the process's memory, as every limit of 14-03 does.
+- The intent's `EXPIRED` status is removed: the order carries the expiry. The migration was changed in place, as it is not merged.
+- `ETAT 201` with an IDOPER is followed until a status read says how it ended.
+- `PAYMENT_EXPIRED` reads « Non payée à temps · livres remis en rayon »: « Paiement non reçu » was false when the money came late.
+- API contract: `PaymentDto.state` gains `REFUND_DUE` and `orderEnded` is new. The web app is updated in the same change.
 
 ## Security Questions (for the STRICT review)
 
@@ -64,11 +75,11 @@ Taken during the implementation — Assumption (owner absent):
 2. `apps/api/test/payments.e2e-spec.ts::« Payer » again, replayed or at the same time: the same payment, one collection sent`; `apps/web/__tests__/payment.test.tsx::a payment under way is followed, never asked again`
 3. `apps/api/test/payments.e2e-spec.ts::…3: refused on the phone: failed, the order still awaits payment, and a new try is a second operation of the same payment`; `apps/web/__tests__/payment.test.tsx::refused on the phone: why, and « Réessayer » asks again then waits`
 4. `apps/api/test/payments.e2e-spec.ts::…9: a timed-out collection is unknown, never resent nor read as paid or failed`; `apps/web/__tests__/payment.test.tsx::a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing`
-5. `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`
+5. `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`; `apps/web/__tests__/order-page-payment.test.tsx::PAYMENT_EXPIRED, money received: said received and owed back, no books back in the cart`
 6. `apps/api/src/payments/provider/normalise.spec.ts` (the `it.each` table, one row per body of the study; the names are the rows'); `apps/api/src/payments/payments-writes.spec.ts::only normalise reads a raw ETAT`
 7. `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`
 8. `apps/api/test/payments.e2e-spec.ts::another reader, the shop’s side or the owner: 404, signed out: 401, nothing written nor sent`
-9. `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved **outside verify**, by the browser check (tasks.md Result): phone in `/fr`, desktop in `/en`
+9. `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved **outside verify**, by the browser check (tasks.md Result): 390 px and 1440 px, each in `/fr` and `/en`
 
 ## Commands
 
@@ -86,20 +97,20 @@ Revert; the migration only adds tables and enums (`.down.sql` drops them). `orde
 
 ### Round 1 — FAIL (security, money, concurrency; two independent reviewers) — 0 P1, 5 P2, 12 P3
 
-- [ ] P2 apps/web/app/[locale]/(reader)/orders/[ref]/page.tsx:32, components/cart/order-view.tsx:55, components/orders/order-actions.tsx:80, apps/api/src/payments/payment-state.ts:39 — a payment in flight or received is hidden once the order is `PAYMENT_EXPIRED` or `CANCELLED` (« Paiement non reçu », « Remettre dans le panier »): the reader pays twice; `/pay` says « L'opérateur ne nous a pas encore répondu » for money received — fix: read the payment on those statuses too, show its link and « ne payez pas de nouveau », hold back « Remettre dans le panier »; no cancelling while an operation is open (web and API); a state and a sentence of its own for money received on an ended order; web tests for each, e2e through the real cancel route.
-- [ ] P2 apps/web/components/payments/pay-order.tsx:63, lib/payments.ts:45-48 — a lost or slow answer to « Payer » says nothing was requested although the phone may show the request (Next's proxy also cuts at 30 s, like the provider timeout) — fix: on failure read `payments/current` and follow the payment if there is one, else words that claim nothing; proxy timeout above the provider's; test a 500 and a network error followed by `WAITING_PHONE`.
-- [ ] P2 apps/api/src/payments/payments.service.ts:111, operation-book.ts:54-67 — a database failure after `collect` loses the IDOPER with no trace — fix: retry the write with a short backoff; on final failure log and report the operation id and the IDOPER; test with a first write that throws.
-- [ ] P2 epics/epic-08-payment/index.md:106, payments.module.ts — no `AccountDeletionHooks` hook: the paying number (maybe a relative's) stays in clear for ever — fix: register the hook, money rows kept, the number masked once nothing is open or owed; what 08-07 must keep for a refund is said in Decisions and in 08-07.
-- [ ] P2 spec.md criterion 9 — ticked, but `/en` at 390 px and `/fr` at 1440 px were not looked at — fix: look at both.
-- [ ] P3 provider/normalise.ts:82-91 — the answer's IDOPER is not compared with the one asked, and `'0x190'` reads as 400 (paid) — fix: another IDOPER is `unknown`; decimal digits only.
-- [ ] P3 mmgate.provider.ts:48 — redirects are followed with `X-Partner-Token` — fix: `redirect: 'error'`.
-- [ ] P3 normalise.ts:99 — `ETAT 201` with an IDOPER is final `CANCELLED`, « Rien n'a été débité » and a retry — fix: follow the IDOPER or go `UNKNOWN`; without one, a sentence that does not blame the phone; question added to the MMGate list.
-- [ ] P3 payments.service.ts:37,51,64,93 — the latest operation is chosen on an app clock read before the lock; a skewed instance gives 500 on `ProviderOperation_one_open` — fix: database time under the lock, or the open operation first; that conflict answers the existing payment.
-- [ ] P3 operation-step.ts:26, payment-poller.service.ts:59, payment-settlement.service.ts:72 — a timed-out collect, a stale `SENDING` and `REQUIRES_REVIEW` alert nobody — fix: one error-reporter code each.
-- [ ] P3 payment-settlement.service.ts:55-59 — `markPaidIn` on an order already paid records a normal success — fix: expose `moved`, record it as unmatched.
-- [ ] P3 payments.service.ts:48 — a collection can start with one second of hold left — fix: a minimum remaining time (2 min), said to the reader.
-- [ ] P3 the 5 s job runs in every e2e app — fix: not scheduled under `NODE_ENV=test`.
-- [ ] P3 intent status `EXPIRED` never written, `paymentOrderById` unused by the job — fix: write or remove the first, delete the second.
-- [ ] P3 no limit per paying number: any account can send prompts to a stranger's phone — fix: a limit per number too.
-- [ ] P3 orders/[ref]/page.tsx — a failing `payments/current` breaks the whole order page — fix: the page renders, without claiming anything about the payment.
-- [ ] P3 tasks.md — nothing says production must not open payment to readers before refunds (08-07) and the review queue (08-09) — fix: a `## Human to-do` line (before: deploy).
+- [x] P2 apps/web/app/[locale]/(reader)/orders/[ref]/page.tsx:32, components/cart/order-view.tsx:55, components/orders/order-actions.tsx:80, apps/api/src/payments/payment-state.ts:39 — a payment in flight or received is hidden once the order is `PAYMENT_EXPIRED` or `CANCELLED` (« Paiement non reçu », « Remettre dans le panier »): the reader pays twice; `/pay` says « L'opérateur ne nous a pas encore répondu » for money received — fix: read the payment on those statuses too, show its link and « ne payez pas de nouveau », hold back « Remettre dans le panier »; no cancelling while an operation is open (web and API); a state and a sentence of its own for money received on an ended order; web tests for each, e2e through the real cancel route. Done: `REFUND_DUE` and `orderEnded` in the API; the order page reads the payment of an ended order; `ORDER_PAYMENT_UNDER_WAY` on cancel.
+- [x] P2 apps/web/components/payments/pay-order.tsx:63, lib/payments.ts:45-48 — a lost or slow answer to « Payer » says nothing was requested although the phone may show the request (Next's proxy also cuts at 30 s, like the provider timeout) — fix: on failure read `payments/current` and follow the payment if there is one, else words that claim nothing; proxy timeout above the provider's; test a 500 and a network error followed by `WAITING_PHONE`. Done: `paymentAfterLostAnswer`; `proxyTimeout` 45 s.
+- [x] P2 apps/api/src/payments/payments.service.ts:111, operation-book.ts:54-67 — a database failure after `collect` loses the IDOPER with no trace — fix: retry the write with a short backoff; on final failure log and report the operation id and the IDOPER; test with a first write that throws. Done: written again after 0.2, 1 and 3 s, then `PAYMENT_ANSWER_LOST` with operation and IDOPER.
+- [x] P2 epics/epic-08-payment/index.md:106, payments.module.ts — no `AccountDeletionHooks` hook: the paying number (maybe a relative's) stays in clear for ever — fix: register the hook, money rows kept, the number masked once nothing is open or owed; what 08-07 must keep for a refund is said in Decisions and in 08-07. Done: `payer-number.ts`; 08-07 updated.
+- [x] P2 spec.md criterion 9 — ticked, but `/en` at 390 px and `/fr` at 1440 px were not looked at — fix: look at both. Done: both looked at (tasks.md Result).
+- [x] P3 provider/normalise.ts:82-91 — the answer's IDOPER is not compared with the one asked, and `'0x190'` reads as 400 (paid) — fix: another IDOPER is `unknown`; decimal digits only. Done.
+- [x] P3 mmgate.provider.ts:48 — redirects are followed with `X-Partner-Token` — fix: `redirect: 'error'`. Done.
+- [x] P3 normalise.ts:99 — `ETAT 201` with an IDOPER is final `CANCELLED`, « Rien n'a été débité » and a retry — fix: follow the IDOPER or go `UNKNOWN`; without one, a sentence that does not blame the phone; question added to the MMGate list. Done: followed with an IDOPER; without one, `not_sent`; MMGate question 11.
+- [x] P3 payments.service.ts:37,51,64,93 — the latest operation is chosen on an app clock read before the lock; a skewed instance gives 500 on `ProviderOperation_one_open` — fix: database time under the lock, or the open operation first; that conflict answers the existing payment. Done: database clock and the open operation first; the conflict answers the existing payment.
+- [x] P3 operation-step.ts:26, payment-poller.service.ts:59, payment-settlement.service.ts:72 — a timed-out collect, a stale `SENDING` and `REQUIRES_REVIEW` alert nobody — fix: one error-reporter code each. Done: `PROVIDER_UNREACHABLE`, `PAYMENT_SENDING_STALE`, `PAYMENT_REQUIRES_REVIEW`.
+- [x] P3 payment-settlement.service.ts:55-59 — `markPaidIn` on an order already paid records a normal success — fix: expose `moved`, record it as unmatched. Done: `orderOutcome = ALREADY_PAID`, `PAYMENT_UNMATCHED`.
+- [x] P3 payments.service.ts:48 — a collection can start with one second of hold left — fix: a minimum remaining time (2 min), said to the reader. Done: 409 `PAYMENT_TOO_LATE`.
+- [x] P3 the 5 s job runs in every e2e app — fix: not scheduled under `NODE_ENV=test`. Done.
+- [x] P3 intent status `EXPIRED` never written, `paymentOrderById` unused by the job — fix: write or remove the first, delete the second. Done: both removed.
+- [x] P3 no limit per paying number: any account can send prompts to a stranger's phone — fix: a limit per number too. Done: 5 an hour per number, `PAYMENT_NUMBER_LIMIT`.
+- [x] P3 orders/[ref]/page.tsx — a failing `payments/current` breaks the whole order page — fix: the page renders, without claiming anything about the payment. Done.
+- [x] P3 tasks.md — nothing says production must not open payment to readers before refunds (08-07) and the review queue (08-09) — fix: a `## Human to-do` line (before: deploy). Done.
