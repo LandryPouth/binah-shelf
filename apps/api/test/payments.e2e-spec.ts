@@ -1,12 +1,13 @@
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
+import { inspect } from 'node:util';
 import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ErrorReporter } from '../src/common/reporting/error-reporter.js';
 import { OrderPayments } from '../src/orders/public/index.js';
-import { PAYMENT_POLL_JOB, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
+import { databaseNow, MmgateProvider, PAYMENT_POLL_JOB, PAYMENT_PROVIDER, type PaymentProvider, PaymentPoller } from '../src/payments/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartWorld, READER_PASS } from './fixtures/cart-world.js';
 
@@ -251,8 +252,10 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     await pollIn(6_000);
     await pollIn(12_000);
     expect((await operations(order.id))[0]).toMatchObject({ state: 'ACCEPTED', attempts: 2, raw: { kind: 'unknown', etat: 777 } });
-    const mine = captured.mock.calls.filter(([, context]) => context.source === 'payment');
-    expect(mine).toEqual([[expect.objectContaining({ name: 'ProviderAnswerProblem' }), { source: 'payment', errorCode: 'PROVIDER_UNKNOWN', operationId: (await operations(order.id))[0]!.id }]]);
+    // Of this operation: the job also reads those other tests left open.
+    const operationId = (await operations(order.id))[0]!.id;
+    const mine = captured.mock.calls.filter(([, context]) => context.operationId === operationId);
+    expect(mine).toEqual([[expect.objectContaining({ name: 'ProviderAnswerProblem' }), { source: 'payment', errorCode: 'PROVIDER_UNKNOWN', operationId }]]);
     expect(String(mine[0]![0])).not.toContain(PAYS);
     await pollIn(25 * HOUR);
     expect((await operations(order.id))[0]).toMatchObject({ state: 'REQUIRES_REVIEW', nextPollAt: null });
@@ -398,6 +401,7 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const lines = await journal(order.id);
     expect(lines.map((l) => l.action)).toEqual(['PAYMENT_UNMATCHED']);
     expect(lines[0]!.after).toMatchObject({ orderOutcome: 'ALREADY_PAID' });
+    expect((await current(order.cookie, order.ref).expect(200)).body).toMatchObject({ state: 'REFUND_DUE', failure: null });
     await app.get(OrderPayments).settled();
   });
 
@@ -421,6 +425,173 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     } finally {
       process.env.PAYMENT_NUMBER_LIMIT = before;
     }
+  });
+
+  // Review round 2.
+
+  it('one account asks a number 3 times an hour; its owner still may', async () => {
+    const number = '671731416';
+    const stranger = await pending('number-stranger');
+    const owner = await pending('number-owner');
+    const sent = vi.spyOn(provider, 'collect');
+    // …6 is refused at once: each try is a new request.
+    for (let i = 0; i < 3; i++) await pay(stranger.cookie, stranger.ref, number).expect(202);
+    expect((await pay(stranger.cookie, stranger.ref, number).expect(429)).body.error.details).toEqual({ limit: 'payingNumber' });
+    await pay(owner.cookie, owner.ref, number).expect(202);
+    expect(sent).toHaveBeenCalledTimes(4);
+  });
+
+  it('a « Payer » rolled back before anything is sent does not count for the number', async () => {
+    const order = await pending('number-rollback');
+    const sent = vi.spyOn(provider, 'collect');
+    const real = prisma.$transaction.bind(prisma) as unknown as (work: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
+    const failing = vi.spyOn(prisma, '$transaction').mockImplementation(((work: (tx: unknown) => Promise<unknown>) =>
+      real(async (tx) => {
+        await work(tx);
+        throw new Error('the commit failed');
+      })) as never);
+    for (let i = 0; i < 3; i++) await pay(order.cookie, order.ref, '671731410').expect(500);
+    failing.mockRestore();
+    expect(sent).not.toHaveBeenCalled();
+    await pay(order.cookie, order.ref, '671731410').expect(202);
+  });
+
+  it('a shop suspended before « Payer »: refused with why, nothing written nor sent; the order can still be cancelled', async () => {
+    const store = await world.shop('Feuillets fermés');
+    const order = await pending('shop-gone', store);
+    await prisma.store.update({ where: { id: store.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } });
+    const sent = vi.spyOn(provider, 'collect');
+    expect((await pay(order.cookie, order.ref, PAYS).expect(409)).body.error.code).toBe('ORDER_SHOP_UNAVAILABLE');
+    expect(sent).not.toHaveBeenCalled();
+    expect(await prisma.paymentIntent.count({ where: { orderId: order.id } })).toBe(0);
+    await cancel(order.cookie, order.ref).expect(200);
+  });
+
+  /** What `work` (a transaction not committed yet) does while « Payer » is asked: the answer, once it committed. */
+  async function payDuring(order: { cookie: string; ref: string }, work: (tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0]) => Promise<unknown>) {
+    let answer: Promise<{ status: number; code: string | undefined }> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await work(tx);
+      answer = pay(order.cookie, order.ref, PAYS).then((res) => ({ status: res.status, code: res.body.error?.code }));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    return answer;
+  }
+
+  it('a suspension not committed yet is waited for: nothing sent', async () => {
+    const store = await world.shop('Feuillets en course');
+    const order = await pending('shop-race', store);
+    const sent = vi.spyOn(provider, 'collect');
+    expect(await payDuring(order, (tx) => tx.store.update({ where: { id: store.id }, data: { status: 'SUSPENDED', suspendedAt: new Date() } }))).toEqual({ status: 409, code: 'ORDER_SHOP_UNAVAILABLE' });
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('an account deletion not committed yet is waited for: no number written after it, nothing sent', async () => {
+    const order = await pending('gone-race');
+    const sent = vi.spyOn(provider, 'collect');
+    expect(await payDuring(order, (tx) => tx.user.update({ where: { id: order.readerId }, data: { deletedAt: new Date() } }))).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(sent).not.toHaveBeenCalled();
+    expect(await prisma.paymentIntent.count({ where: { orderId: order.id } })).toBe(0);
+  });
+
+  it('the database’s clock reads the same from a session in another time zone', async () => {
+    const now = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL TIME ZONE 'Asia/Tokyo'`;
+      return databaseNow(tx);
+    });
+    expect(Math.abs(now.getTime() - Date.now())).toBeLessThan(MINUTE);
+  });
+
+  it('an IDOPER beside an error code is followed, never a failure to retry; an error without one is unknown', async () => {
+    const answers: unknown[] = [{ ETAT: 500, IDOPER: 'SIM-pays-odd-code' }, { ETAT: 500 }];
+    const mmgate = new MmgateProvider('fake-partner-tok-7q', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify(answers.shift()) }));
+    vi.spyOn(provider, 'collect').mockImplementation((request) => mmgate.collect(request));
+    const named = await pending('odd-code');
+    expect((await pay(named.cookie, named.ref, PAYS).expect(202)).body.state).toBe('WAITING_PHONE');
+    const nameless = await pending('error-code');
+    expect((await pay(nameless.cookie, nameless.ref, PAYS).expect(202)).body.state).toBe('CHECKING');
+    const [followed] = await operations(named.id);
+    expect(followed).toMatchObject({ state: 'ACCEPTED', idoper: 'SIM-pays-odd-code', raw: { kind: 'accepted', etat: 500 } });
+    const [lost] = await operations(nameless.id);
+    expect(lost).toMatchObject({ state: 'UNKNOWN', idoper: null });
+    expect(paymentReports()).toEqual([
+      { source: 'payment', errorCode: 'PROVIDER_ACCEPTED_UNEXPECTED', operationId: followed!.id },
+      { source: 'payment', errorCode: 'PROVIDER_UNKNOWN', operationId: lost!.id },
+    ]);
+  });
+
+  /** The job's settlement fails `times` times for this operation: its transactions roll back whole. */
+  function failSettling(orderId: string, times: number) {
+    const orders = app.get(OrderPayments);
+    const real = orders.markPaidIn.bind(orders);
+    let left = times;
+    vi.spyOn(orders, 'markPaidIn').mockImplementation(async (tx, id, now) => {
+      if (id === orderId && left-- > 0) throw new Error('the database is away');
+      return real(tx, id, now);
+    });
+  }
+
+  it('a settlement that fails once is written again in the same run: paid, nothing reported', async () => {
+    const order = await pending('settle-once');
+    await pay(order.cookie, order.ref, PAYS).expect(202);
+    await pollIn(6_000);
+    failSettling(order.id, 1);
+    await pollIn(12_000);
+    const [operation] = await operations(order.id);
+    expect(operation).toMatchObject({ state: 'SUCCEEDED', orderOutcome: 'PAID', attempts: 2 });
+    expect((await journal(order.id)).map((l) => l.action)).toEqual(['PAYMENT_SUCCEEDED']);
+    expect(paymentReports().filter((r) => r.operationId === operation!.id)).toEqual([]);
+    await app.get(OrderPayments).settled();
+  });
+
+  it('a settlement that keeps failing is reported with its operation, and read again 5 s later', async () => {
+    const order = await pending('settle-fails');
+    await pay(order.cookie, order.ref, PAYS).expect(202);
+    await pollIn(6_000);
+    failSettling(order.id, 3);
+    await pollIn(12_000);
+    const [operation] = await operations(order.id);
+    expect(operation).toMatchObject({ state: 'PENDING', orderOutcome: null });
+    expect(operation!.nextPollAt!.getTime() - Date.now()).toBeLessThan(20_000);
+    expect(paymentReports().filter((r) => r.errorCode === 'PAYMENT_POLL_FAILED')).toEqual([{ source: 'payment', errorCode: 'PAYMENT_POLL_FAILED', operationId: operation!.id }]);
+    await pollIn(25_000);
+    expect(await statusOf(order.id)).toBe('PAID');
+    await app.get(OrderPayments).settled();
+  });
+
+  it('the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)', async () => {
+    const token = 'fake-partner-tok-7q';
+    const quoting = `failed https://mmgate.example/v2/collections X-Partner-Token: ${token}`;
+    const failures: Array<() => Promise<{ text(): Promise<string> }>> = [
+      () => Promise.reject(Object.assign(new TypeError(quoting), { cause: new Error(quoting) })),
+      () => Promise.reject(Object.assign(new Error(quoting), { name: 'TimeoutError' })),
+      async () => ({ text: async () => `<html>${quoting}</html>` }),
+      async () => ({ text: () => Promise.reject(new Error(quoting)) }),
+      async () => ({ text: async () => JSON.stringify({ ETAT: 309, codeInterpretation: 'V2_TOKEN_INVALID', message: quoting, token }) }),
+      async () => ({ text: async () => JSON.stringify({ ETAT: 777, codeInterpretation: token, message: quoting }) }),
+    ];
+    let failure = failures[0]!;
+    const mmgate = new MmgateProvider(token, 'https://mmgate.example', () => failure());
+    const said: unknown[] = [];
+    for (const level of ['log', 'warn', 'error', 'debug', 'verbose', 'fatal'] as const) vi.spyOn(Logger.prototype, level).mockImplementation((...line: unknown[]) => void said.push(line));
+    for (const [i, next] of failures.entries()) {
+      const read = await pending(`token-read-${i}`);
+      await pay(read.cookie, read.ref, PAYS).expect(202);
+      const asked = await pending(`token-ask-${i}`);
+      failure = next;
+      const collect = vi.spyOn(provider, 'collect').mockImplementation((request) => mmgate.collect(request));
+      const status = vi.spyOn(provider, 'status').mockImplementation((idoper) => mmgate.status(idoper));
+      said.push((await pay(asked.cookie, asked.ref, PAYS).expect(202)).body);
+      await pollIn(6_000);
+      said.push(await operations(asked.id), await operations(read.id));
+      collect.mockRestore();
+      status.mockRestore();
+    }
+    // Something was said each way: the test does not pass on silence.
+    expect(paymentReports().length).toBeGreaterThanOrEqual(failures.length);
+    const everything = inspect([said, captured.mock.calls], { depth: null, maxArrayLength: null, maxStringLength: null, showHidden: true });
+    expect(everything).toContain('Payment operation');
+    expect(everything).not.toContain(token);
   });
 
   describe('the paying number of a deleted account', () => {

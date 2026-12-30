@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { PaymentOrderOutcome } from '../generated/prisma/enums.js';
 import { OrderPayments } from '../orders/public/index.js';
@@ -9,12 +9,17 @@ import { answerKindOf, POLLED_OPERATION_STATES } from './payment-state.js';
 import { nextPollAt } from './poll-schedule.js';
 import type { ProviderAnswer } from './provider/normalise.js';
 
+/** Waits before a status read's answer is written again: a passing failure must not cost a paid order its reservation. */
+export const SETTLE_RETRY_MS = [200, 1_000] as const;
+
 /**
  * What a status read changes (story 08-01): the one place of `payments` that pays an order, held by
  * the polling job alone (rule A4: no controller reaches it, `mark-paid.e2e-spec.ts`).
  */
 @Injectable()
 export class PaymentSettlement {
+  private readonly logger = new Logger(PaymentSettlement.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrderPayments,
@@ -26,15 +31,28 @@ export class PaymentSettlement {
    * journal line are one unit of work; an order that can no longer be paid keeps why
    * (`orderOutcome`) and gets a `PAYMENT_UNMATCHED` line, for 08-04 / 08-07 to book and refund. So
    * does an order something else had already paid (`ALREADY_PAID`): this money bought nothing.
-   * Not final: read again later (`poll-schedule.ts`), past 24 h the owner's review (08-09).
+   * Not final: read again later (`poll-schedule.ts`), past 24 h the owner's review (08-09). A
+   * transaction that fails changed nothing: it is tried again, then its error is the caller's.
    */
   async afterStatus(operationId: string, answer: ProviderAnswer | 'unreachable', now: Date): Promise<void> {
     const step = stepAfterStatus(answer);
-    const { tell, repeated, review } = await this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now));
+    const { tell, repeated, review } = await this.written(operationId, () => this.prisma.$transaction((tx) => this.settle(tx, operationId, answer, step, now)));
     tell();
     // Said once per answer, not at every read of the same operation.
     if (step.report && !repeated) this.book.report(operationId, answer);
     if (review) this.book.alert(operationId, 'PAYMENT_REQUIRES_REVIEW');
+  }
+
+  private async written<T>(operationId: string, write: () => Promise<T>): Promise<T> {
+    for (const wait of SETTLE_RETRY_MS) {
+      try {
+        return await write();
+      } catch (error) {
+        this.logger.warn(`Payment operation ${operationId}: its status could not be written, trying again (${error instanceof Error ? error.name : typeof error})`);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+    return write();
   }
 
   private async settle(

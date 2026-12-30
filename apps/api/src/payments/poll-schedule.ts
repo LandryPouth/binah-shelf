@@ -14,5 +14,13 @@ export function nextPollAt(createdAt: Date, now: Date): Date | null {
   return new Date(now.getTime() + step);
 }
 
+/**
+ * The next read after one that could not be written: 5 s later while the books may still be held (its
+ * first 15 minutes: the answer may be « paid »), then as usual; null past 24 hours (its claim holds).
+ */
+export function nextPollAfterFailure(createdAt: Date, now: Date): Date | null {
+  return now.getTime() - createdAt.getTime() < POLL_EVERY_30_S_UNTIL_MS ? new Date(now.getTime() + 5_000) : nextPollAt(createdAt, now);
+}
+
 /** A `SENDING` operation older than this was never answered (a crash between the commit and the call): `UNKNOWN`. */
 export const SENDING_STALE_AFTER_MS = 2 * 60_000;

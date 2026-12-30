@@ -11404,7 +11404,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left. Nothing sent */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left; ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11422,7 +11422,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number, whatever the account */
+            /** @description RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number whatever the account, or 3 from this one */
             429: {
                 headers: {
                     [name: string]: unknown;

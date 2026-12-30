@@ -1,4 +1,4 @@
-import { nextPollAt } from './poll-schedule.js';
+import { nextPollAfterFailure, nextPollAt } from './poll-schedule.js';
 
 const created = new Date('2026-12-18T10:00:00Z');
 const at = (ms: number) => new Date(created.getTime() + ms);
@@ -13,6 +13,13 @@ describe('nextPollAt (G1): 5 s for 2 min, 30 s to 15 min, 5 min to 24 h, then th
     ['at 23 h 59', 86_340_000, 300_000],
   ])('%s', (_name, age, step) => {
     expect(nextPollAt(created, at(age))).toEqual(at(age + step));
+  });
+
+  it('after a read that could not be written: 5 s while the books may be held, then as usual (review 2)', () => {
+    expect(nextPollAfterFailure(created, at(0))).toEqual(at(5_000));
+    expect(nextPollAfterFailure(created, at(899_999))).toEqual(at(904_999));
+    expect(nextPollAfterFailure(created, at(900_000))).toEqual(at(1_200_000));
+    expect(nextPollAfterFailure(created, at(86_400_000))).toBeNull();
   });
 
   it('gives up at 24 h', () => {

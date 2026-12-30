@@ -5,6 +5,12 @@ describe('stepAfterCollect (story 08-01): what « Payer »’s call does to its 
     expect(stepAfterCollect({ kind: 'accepted', idoper: 'OP1' })).toEqual({ to: 'ACCEPTED', idoper: 'OP1', report: false });
   });
 
+  it('follows it too under a code that is not « inserted », and reports it (review 2)', () => {
+    const answer = { kind: 'accepted', idoper: 'OP1', unexpected: { route: 'collect', etat: 500, codeInterpretation: null } } as const;
+    expect(stepAfterCollect(answer)).toEqual({ to: 'ACCEPTED', idoper: 'OP1', report: true });
+    expect(storedAnswer(answer)).toEqual({ kind: 'accepted', etat: 500, codeInterpretation: null });
+  });
+
   it('never resends a timeout: UNKNOWN (G9)', () => {
     expect(stepAfterCollect('unreachable')).toEqual({ to: 'UNKNOWN', report: true });
   });

@@ -30,7 +30,7 @@ export function answerKindOf(raw: unknown): string | null {
  * The reader's view of their payment (story 08-01): `PAID` once the order is paid; `WAITING_PHONE`
  * while the operator waits for their code; `CHECKING` when nobody knows yet (a timeout, a check past
  * 24 h) or when the order `ended` meanwhile (they must no longer confirm); `REFUND_DUE` when the money
- * came for an order that could no longer be paid (08-07 refunds it); `FAILED` once refused or never
+ * came for an order that could no longer be paid, or already was (08-07 refunds it); `FAILED` once refused or never
  * sent, with why.
  */
 export function readerState(
@@ -38,8 +38,9 @@ export function readerState(
   operation: { state: ProviderOperationState; orderOutcome: PaymentOrderOutcome | null; raw: unknown } | null,
   ended: boolean = ENDED.includes(orderStatus),
 ): { state: ReaderPaymentState; failure: PaymentFailure | null } {
-  // Paid through this operation: paid, whatever the order became since (a shop's refusal is a refund, 08-07).
-  if (operation?.state === 'SUCCEEDED' && operation.orderOutcome === 'PAID') return { state: 'PAID', failure: null };
+  // Its money came. It paid the order: paid, whatever the order became since (a shop's refusal is a
+  // refund, 08-07). It did not, the order ended or paid by something else: owed back.
+  if (operation?.state === 'SUCCEEDED') return { state: operation.orderOutcome === 'PAID' ? 'PAID' : 'REFUND_DUE', failure: null };
   if (!UNPAID.includes(orderStatus)) return { state: 'PAID', failure: null };
   if (!operation) return { state: 'FAILED', failure: 'UNAVAILABLE' };
   switch (operation.state) {
@@ -50,8 +51,6 @@ export function readerState(
     case 'UNKNOWN':
     case 'REQUIRES_REVIEW':
       return { state: 'CHECKING', failure: null };
-    case 'SUCCEEDED':
-      return { state: 'REFUND_DUE', failure: null };
     case 'CANCELLED':
       return { state: 'FAILED', failure: failureOf(answerKindOf(operation.raw)) };
   }

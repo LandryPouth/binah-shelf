@@ -3,6 +3,7 @@ import { AuditModule } from '../audit/public/index.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
 import { OrderCancelGuards, OrdersModule } from '../orders/public/index.js';
 import { OperationBook } from './operation-book.js';
+import { PayingNumberLimit } from './paying-number-limit.js';
 import { forgetPayer } from './payer-number.js';
 import { PaymentPoller } from './payment-poller.service.js';
 import { PaymentSettlement } from './payment-settlement.service.js';
@@ -23,7 +24,7 @@ import { createPaymentProvider } from './provider/provider.config.js';
 @Module({
   imports: [AuditModule, OrdersModule, AccountDeletionHooksModule],
   controllers: [PaymentsController],
-  providers: [PaymentsService, OperationBook, PaymentSettlement, PaymentPoller, { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() }],
+  providers: [PaymentsService, PayingNumberLimit, OperationBook, PaymentSettlement, PaymentPoller, { provide: PAYMENT_PROVIDER, useFactory: () => createPaymentProvider() }],
 })
 export class PaymentsModule implements OnModuleInit {
   constructor(

@@ -153,8 +153,9 @@ export class OperationBook {
 
   /** An answer that is ours to fix or unreadable: logged and sent to Sentry, by its kind. */
   report(operationId: string, answer: ProviderAnswer | 'unreachable'): void {
-    const { kind } = storedAnswer(answer);
-    const etat = answer !== 'unreachable' && answer.kind === 'unknown' ? ` (route ${answer.raw.route}, ETAT ${answer.raw.etat ?? 'none'}, ${answer.raw.codeInterpretation ?? 'no interpretation'})` : '';
+    const odd = answer === 'unreachable' ? undefined : answer.kind === 'unknown' ? answer.raw : answer.kind === 'accepted' ? answer.unexpected : undefined;
+    const kind = answer !== 'unreachable' && answer.kind === 'accepted' ? 'accepted_unexpected' : storedAnswer(answer).kind;
+    const etat = odd ? ` (route ${odd.route}, ETAT ${odd.etat ?? 'none'}, ${odd.codeInterpretation ?? 'no interpretation'})` : '';
     this.logger.error(`Payment operation ${operationId}: the provider answered ${kind}${etat}`);
     // Sentry keeps an error's type and code only (`reportableError`): the kind travels as the code.
     this.reporter.capture(new ProviderAnswerProblem(kind), { source: 'payment', errorCode: `PROVIDER_${kind.toUpperCase()}`, operationId });

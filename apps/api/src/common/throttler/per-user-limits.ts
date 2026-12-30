@@ -117,9 +117,11 @@ export const PER_USER_LIMITS = {
 /**
  * Payment requests to one number, whatever the account (story 08-01): 5 an hour, retries included.
  * The number is typed by the reader and may be anybody's: several accounts must not ring a
- * stranger's phone in a loop. Counted by `PaymentsService` when it is about to ask, never on a replay.
+ * stranger's phone in a loop. Counted by `PayingNumberLimit` when a request leaves, never on a replay.
  */
 export const PAYING_NUMBER_LIMIT = { ttl: 3_600_000, limit: () => limitFrom('PAYMENT_NUMBER_LIMIT', 5) } as const;
+/** Of those, how many from one account: below the number's own, so one account never uses them all. */
+export const PAYING_NUMBER_ACCOUNT_LIMIT = 3;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
 

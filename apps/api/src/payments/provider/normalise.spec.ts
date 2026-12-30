@@ -16,8 +16,14 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['collection: send failure 201 with an IDOPER is followed', 'collect', { ETAT: 201, IDOPER: 'OP125' }, { kind: 'accepted', idoper: 'OP125' }],
   ['collection: identification 202', 'collect', { ETAT: 202 }, { kind: 'bad_number' }],
   ['collection: identification 205', 'collect', { ETAT: '205' }, { kind: 'bad_number' }],
-  ['collection: partner 500', 'collect', { ETAT: 500 }, { kind: 'auth' }],
-  ['collection: partner 501', 'collect', { ETAT: 501 }, { kind: 'auth' }],
+  ['collection: partner 500, no IDOPER: nobody says whether the phone was asked', 'collect', { ETAT: 500 }, { kind: 'unknown', raw: { route: 'collect', etat: 500, codeInterpretation: null } }],
+  ['collection: partner 501, the same', 'collect', { ETAT: 501 }, { kind: 'unknown', raw: { route: 'collect', etat: 501, codeInterpretation: null } }],
+  // Review 2: an IDOPER is an operation, whatever the code beside it: followed, and reported
+  ['collection: 500 with an IDOPER', 'collect', { ETAT: 500, IDOPER: 'OP126' }, { kind: 'accepted', idoper: 'OP126', unexpected: { route: 'collect', etat: 500, codeInterpretation: null } }],
+  ['collection: 203 with an IDOPER', 'collect', { ETAT: 203, IDOPER: 'OP127' }, { kind: 'accepted', idoper: 'OP127', unexpected: { route: 'collect', etat: 203, codeInterpretation: null } }],
+  ['collection: 600 with an IDOPER', 'collect', { ETAT: 600, IDOPER: 'OP128', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'accepted', idoper: 'OP128', unexpected: { route: 'collect', etat: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' } }],
+  ['collection: a code nobody knows with an IDOPER', 'collect', { ETAT: 777, IDOPER: 98766 }, { kind: 'accepted', idoper: '98766', unexpected: { route: 'collect', etat: 777, codeInterpretation: null } }],
+  ['collection: no code with an IDOPER', 'collect', { IDOPER: 'OP129' }, { kind: 'accepted', idoper: 'OP129', unexpected: { route: 'collect', etat: null, codeInterpretation: null } }],
   ['collection: zero amount 900 (documented)', 'collect', { ETAT: 900 }, { kind: 'invalid' }],
   ['collection: probable duplicate 600', 'collect', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true }, { kind: 'duplicate' }],
   ['collection: duplicate named only by its interpretation', 'collect', { ETAT: '600', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
@@ -73,12 +79,13 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
 
   // Decimal digits only: `Number` reads each of these as 400 or 200
   ...['0x190', '4e2', '0b110010000', '400.0', '+400'].map((code): (typeof cases)[number] => [`status: ${code} is not 400`, 'status', { IDOPER: 'OP123', ETATO: code }, { kind: 'unknown', raw: { route: 'status', etat: null, codeInterpretation: null } }]),
-  ['collection: 0xc8 is not 200', 'collect', { IDOPER: 'OP1', ETAT: '0xc8' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+  ['collection: 0xc8 is not 200', 'collect', { ETAT: '0xc8' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+  ['collection: 0xc8 with an IDOPER is no expected code', 'collect', { IDOPER: 'OP1', ETAT: '0xc8' }, { kind: 'accepted', idoper: 'OP1', unexpected: { route: 'collect', etat: null, codeInterpretation: null } }],
 
   // Whatever else: unknown, never success
   ['not an object', 'status', 'OK', { kind: 'unknown', raw: { route: 'status', etat: null, codeInterpretation: null } }],
   ['null', 'collect', null, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
-  ['ETAT not a number', 'collect', { ETAT: 'deux cents', IDOPER: 'x' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+  ['ETAT not a number', 'collect', { ETAT: 'deux cents' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
   ['an unknown collection code', 'collect', { ETAT: 777 }, { kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: null } }],
   ['an empty IDOPER is no IDOPER', 'collect', { ETAT: 200, IDOPER: '  ' }, { kind: 'unknown', raw: { route: 'collect', etat: 200, codeInterpretation: null } }],
 ];
@@ -99,9 +106,10 @@ describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
   });
 
   it('keeps nothing of an unknown body but the route, the code and its interpretation', () => {
-    const read = normalise('collect', { ETAT: 777, IDOPER: 'OP', EXPO: '671731432', token: 'never', codeInterpretation: 'SOMETHING_NEW' });
-    expect(read).toEqual({ kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: 'SOMETHING_NEW' } });
-    expect(JSON.stringify(read)).not.toMatch(/671731432|never/);
+    const body = { ETAT: 777, EXPO: '671731432', token: 'never', codeInterpretation: 'SOMETHING_NEW' };
+    const raw = { route: 'collect', etat: 777, codeInterpretation: 'SOMETHING_NEW' };
+    expect(normalise('collect', body)).toEqual({ kind: 'unknown', raw });
+    expect(normalise('collect', { ...body, IDOPER: 'OP' })).toEqual({ kind: 'accepted', idoper: 'OP', unexpected: raw });
   });
 
   it('never reads an interpretation that is not a code constant', () => {

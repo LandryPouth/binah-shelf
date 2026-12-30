@@ -14,8 +14,11 @@ export type ProviderRoute = 'collect' | 'disburse' | 'status' | 'balance';
 export type UnknownAnswer = { route: ProviderRoute; etat: number | null; codeInterpretation: string | null };
 
 export type ProviderAnswer =
-  /** Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. */
-  | { kind: 'accepted'; idoper: string }
+  /**
+   * Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. `unexpected`: a
+   * collection answered an IDOPER under another code; it is followed all the same, and reported.
+   */
+  | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer }
   /** Status 401 / 402: paying, or awaiting the payer's validation. */
   | { kind: 'pending' }
   /** Status 400: done. */
@@ -34,7 +37,7 @@ export type ProviderAnswer =
   | { kind: 'balance' }
   /** Identification (202–205, 302–304, 306) or an invalid number / unknown operator (310). */
   | { kind: 'bad_number' }
-  /** Token missing or wrong (308 / 309), or a partner problem (500 / 501): ours to fix. */
+  /** Token missing or wrong (308 / 309), or a payout's partner problem (500 / 501): ours to fix. */
   | { kind: 'auth' }
   /** Status 404: no such operation. */
   | { kind: 'not_found' }
@@ -78,6 +81,12 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
   const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
   const etat = codeOf(body.ETAT);
 
+  // An operation exists as soon as a collection names one, whatever its code: dropping it could charge twice.
+  if (route === 'collect') {
+    const idoper = idoperOf(body);
+    if (idoper) return etat === 200 || etat === 201 ? { kind: 'accepted', idoper } : { kind: 'accepted', idoper, unexpected: { route, etat, codeInterpretation: interpretation } };
+  }
+
   // The interpretations name their case whatever the number says.
   if (interpretation === 'DOUBLON_OPERATION_PROBABLE') return { kind: 'duplicate' };
   if (interpretation === 'V2_TOKEN_REQUIRED' || interpretation === 'V2_TOKEN_INVALID') return { kind: 'auth' };
@@ -104,8 +113,10 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
       return unknown(route, etat, interpretation);
     }
     case 'collect':
-      if (etat === 200) return accepted(body, route, etat, interpretation);
-      if (etat === 201) return sendFailed(body);
+      // No IDOPER from here on. « Échec d'envoi »: nothing exists, the phone was never asked.
+      if (etat === 201) return { kind: 'not_sent' };
+      // A partner problem: MMGate does not say whether the phone was asked (its question 12).
+      if (etat === 500 || etat === 501) return unknown(route, etat, interpretation);
       if (etat !== null && etat >= 202 && etat <= 205) return { kind: 'bad_number' };
       return common(route, etat, interpretation);
     case 'disburse':
@@ -130,7 +141,7 @@ function accepted(body: Record<string, unknown>, route: ProviderRoute, etat: num
 }
 
 /**
- * « Échec d'envoi » (201 / 301). With an IDOPER, MMGate inserted an operation: it is followed like
+ * A payout's « échec d'envoi » (301). With an IDOPER, MMGate inserted an operation: it is followed like
  * any other, its status says how it ended. Without one, nothing exists.
  */
 function sendFailed(body: Record<string, unknown>): ProviderAnswer {

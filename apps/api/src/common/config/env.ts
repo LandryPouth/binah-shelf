@@ -81,7 +81,6 @@ const PER_ACCOUNT_LIMITS = [
   'FACTS_REPORT_ACCOUNT_LIMIT',
   'DISPUTE_ACCOUNT_LIMIT',
   'PAYMENT_ACCOUNT_LIMIT',
-  'PAYMENT_NUMBER_LIMIT',
 ];
 
 const WHATSAPP_TEMPLATES = [
@@ -207,6 +206,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'COMMISSION_RATE_BPS', requiredInProduction: false, secret: false, description: 'Platform commission in basis points (0–10 000).', developmentDefault: '1000 (10 %)', checkedBy: 'orders/payment.config.ts' }),
   operator({ name: 'STOCK_HOLD_MINUTES', requiredInProduction: false, secret: false, description: 'Minutes a stock hold lasts during a payment (1–60).', developmentDefault: '15', checkedBy: 'inventory/stock-holds.config.ts' }),
   ...PER_ACCOUNT_LIMITS.map((name) => limit(name, 'A per-account limit.', PER_ACCOUNT)),
+  limit('PAYMENT_NUMBER_LIMIT', 'Payment requests an hour to one paying number, whatever the account.', PER_ACCOUNT),
 
   // Catalogue and translation
   operator({ name: 'OPEN_LIBRARY_CONTACT', requiredInProduction: true, secret: false, description: "The contact Open Library asks of identified clients (in the User-Agent); unset, no cover or fact is looked up.", developmentDefault: 'contact@example.org (apps/api/.env.example)', checkedBy: 'common/open-library/open-library-identity.ts' }),

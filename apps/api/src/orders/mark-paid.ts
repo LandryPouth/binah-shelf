@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { newOrderMail } from './new-order-mail.js';
 import { transition } from './order-transitions.js';
 import { SOLD_STATUSES } from './sold-statuses.js';
+import { shopCanTakeOrder } from './payment-facts.js';
 import { commissionRateBps, orderAcceptHours } from './payment.config.js';
 
 /**
@@ -105,17 +106,13 @@ export class OrderPayments {
   }
 
   private async payIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean }> {
-    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus; storeId: string }>>(Prisma.sql`
-      SELECT "id", "ref", "status"::text AS "status", "storeId" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
+    const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus }>>(Prisma.sql`
+      SELECT "id", "ref", "status"::text AS "status" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);
     if (!order) return { result: { ok: false, reason: 'NOT_FOUND' }, moved: false };
     if (SOLD_STATUSES.includes(order.status)) return { result: await this.paid(tx, order.id), moved: false };
     if (order.status !== 'PENDING_PAYMENT') return { result: { ok: false, reason: order.status as 'PAYMENT_EXPIRED' | 'CANCELLED' }, moved: false };
-    // A shop suspended since the order was placed cannot take it (story 10-03, review P2): not paid,
-    // nothing sold, its holds left to expire. The row is held (`FOR SHARE`): a suspension in flight
-    // waits for this payment, or this payment sees it.
-    const [shop] = await tx.$queryRaw<Array<{ status: string }>>(Prisma.sql`
-      SELECT "status"::text AS "status" FROM "Store" WHERE "id" = ${order.storeId}::uuid FOR SHARE`);
-    if (shop?.status === 'SUSPENDED') return { result: { ok: false, reason: 'SHOP_SUSPENDED' }, moved: false };
+    // Not paid, nothing sold, its holds left to expire.
+    if (!(await shopCanTakeOrder(tx, order.id))) return { result: { ok: false, reason: 'SHOP_SUSPENDED' }, moved: false };
 
     // All the copies, then their stock summary, are locked up front, as a cart's `reserve` does (review P2).
     const sales = await this.holds.convertHolderToSaleIn(tx, order.id, now);

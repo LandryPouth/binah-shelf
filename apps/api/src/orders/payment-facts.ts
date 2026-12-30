@@ -38,6 +38,18 @@ export async function lockPaymentOrder(tx: Prisma.TransactionClient, ref: string
 }
 
 /**
+ * Whether the order's shop can still take it, its order's row already locked by the caller. A shop
+ * suspended since the order was placed cannot (story 10-03, review P2). The shop's row is held (`FOR
+ * SHARE`) until `tx` ends: a suspension in flight waits for the caller, or the caller sees it.
+ */
+export async function shopCanTakeOrder(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+  const [shop] = await tx.$queryRaw<Array<{ status: string }>>`
+    SELECT s."status"::text AS "status" FROM "Store" s JOIN "Order" o ON o."storeId" = s."id"
+    WHERE o."id" = ${orderId}::uuid FOR SHARE OF s`;
+  return shop?.status !== 'SUSPENDED';
+}
+
+/**
  * The orders whose payment can no longer be refunded, as far as an order says: handed over before
  * `before`, and never disputed (a dispute's refund is 08-07's to close).
  */

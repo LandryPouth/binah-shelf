@@ -1,7 +1,7 @@
 import type { ProviderOperationState } from '../generated/prisma/enums.js';
 import { orderEnded, readerState, tellingOperation } from './payment-state.js';
 
-const op = (state: ProviderOperationState, extra: { orderOutcome?: 'PAID' | 'EXPIRED' | null; raw?: unknown } = {}) => ({
+const op = (state: ProviderOperationState, extra: { orderOutcome?: 'PAID' | 'EXPIRED' | 'ALREADY_PAID' | null; raw?: unknown } = {}) => ({
   state,
   orderOutcome: extra.orderOutcome ?? null,
   raw: extra.raw ?? null,
@@ -19,6 +19,10 @@ describe('readerState (story 08-01): what the reader’s page reads', () => {
 
   it('says the money is owed back when the order could no longer be paid, swept or not', () => {
     for (const status of ['PAYMENT_EXPIRED', 'CANCELLED', 'PENDING_PAYMENT'] as const) expect(readerState(status, op('SUCCEEDED', { orderOutcome: 'EXPIRED' }))).toEqual({ state: 'REFUND_DUE', failure: null });
+  });
+
+  it('says the money is owed back when something else had paid the order (review 2)', () => {
+    for (const status of ['PAID', 'HANDED_OVER'] as const) expect(readerState(status, op('SUCCEEDED', { orderOutcome: 'ALREADY_PAID' }))).toEqual({ state: 'REFUND_DUE', failure: null });
   });
 
   it('never asks to confirm on the phone once the order ended', () => {

@@ -5,7 +5,9 @@ import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OperationBook } from './operation-book.js';
 import { maskClosedNumbers } from './payer-number.js';
+import { POLLED_OPERATION_STATES } from './payment-state.js';
 import { PaymentSettlement } from './payment-settlement.service.js';
+import { nextPollAfterFailure } from './poll-schedule.js';
 import { PAYMENT_PROVIDER, type PaymentProvider, ProviderUnreachable } from './provider/payment-provider.js';
 
 /** The job's name in the scheduler, so a test can see it (and stop it). */
@@ -20,7 +22,7 @@ const RUN_BUDGET_MS = 60_000;
 const LOCK_TIMEOUT_MS = 120_000;
 const MIN_HOLD_MS = 2_000;
 
-type Claimed = { id: string; idoper: string };
+type Claimed = { id: string; idoper: string; createdAt: Date };
 
 /**
  * The provider's answers, read by us (gap G1: MMGate has no webhook): the only place an order is
@@ -81,11 +83,11 @@ export class PaymentPoller {
         SELECT "id" FROM "ProviderOperation"
         WHERE "nextPollAt" <= ${due} AND "state" IN ('ACCEPTED', 'PENDING') AND "idoper" IS NOT NULL
         ORDER BY "nextPollAt" FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING "id", "idoper"`;
+      RETURNING "id", "idoper", "createdAt"`;
     return row ?? null;
   }
 
-  /** One operation read and written. A failure of ours is reported and leaves the others alone: it is due again after its lease. */
+  /** One operation read and written. A failure of ours is reported and leaves the others alone: it is due again within seconds. */
   private async read(operation: Claimed, clock: () => Date): Promise<void> {
     try {
       let answer;
@@ -97,8 +99,20 @@ export class PaymentPoller {
       }
       await this.settlement.afterStatus(operation.id, answer, clock());
     } catch (error) {
-      this.reporter.capture(error, { source: 'payment', errorCode: 'PAYMENT_POLL_FAILED' });
+      this.reporter.capture(error, { source: 'payment', errorCode: 'PAYMENT_POLL_FAILED', operationId: operation.id });
       this.logger.error(`Payment operation ${operation.id} could not be read: ${error instanceof Error ? error.name : typeof error}`);
+      await this.readSoon(operation, clock());
+    }
+  }
+
+  /** Brings the next read forward from the claim's lease. Should this fail too, the lease still holds. */
+  private async readSoon({ id, createdAt }: Claimed, now: Date): Promise<void> {
+    const next = nextPollAfterFailure(createdAt, now);
+    if (!next) return;
+    try {
+      await this.prisma.providerOperation.updateMany({ where: { id, state: { in: [...POLLED_OPERATION_STATES] } }, data: { nextPollAt: next } });
+    } catch (error) {
+      this.logger.warn(`Payment operation ${id}: read again after its lease only (${error instanceof Error ? error.name : typeof error})`);
     }
   }
 }

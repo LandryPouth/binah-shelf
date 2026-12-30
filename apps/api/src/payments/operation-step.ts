@@ -27,7 +27,7 @@ export function stepAfterCollect(answer: ProviderAnswer | 'unreachable'): Operat
   if (answer === 'unreachable') return { to: 'UNKNOWN', report: true };
   switch (answer.kind) {
     case 'accepted':
-      return { to: 'ACCEPTED', idoper: answer.idoper, report: false };
+      return { to: 'ACCEPTED', idoper: answer.idoper, report: answer.unexpected !== undefined };
     case 'cancelled':
     case 'duplicate':
     case 'bad_number':
@@ -88,7 +88,7 @@ export function storedAnswer(answer: ProviderAnswer | 'unreachable'): StoredAnsw
     case 'solde':
       return { kind: 'solde' };
     case 'accepted':
-      return { kind: 'accepted' };
+      return answer.unexpected ? { kind: 'accepted', etat: answer.unexpected.etat, codeInterpretation: answer.unexpected.codeInterpretation } : { kind: 'accepted' };
     default:
       return { kind: answer.kind };
   }

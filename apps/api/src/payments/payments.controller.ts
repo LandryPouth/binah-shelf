@@ -34,9 +34,9 @@ export class PaymentsController {
   @PerUserLimit('perUserPayment')
   @ApiAcceptedResponse({ type: PaymentDto, description: 'The payer is asked on their phone; while a payment is open, unknown or done, the same payment and nothing sent' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: "ORDER_NOT_FOUND: unknown, or another reader's" })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left. Nothing sent' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left; ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent' })
   @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'PAYMENT_OPERATOR_UNAVAILABLE: Orange, until story 08-02' })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number, whatever the account' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number whatever the account, or 3 from this one' })
   pay(@CurrentUser() user: SessionUser, @Param('ref') ref: string, @Query() _query: PaymentQueryDto, @Body() body: PayOrderDto): Promise<PaymentDto> {
     return this.payments.pay(user.id, ref.toUpperCase(), body);
   }

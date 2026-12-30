@@ -35,6 +35,13 @@ describe('OperationBook.afterCollect (story 08-01, review 1): the answer to a re
     expect(capture).not.toHaveBeenCalled();
   });
 
+  it('an IDOPER under an unexpected code is reported by a code of its own (review 2)', async () => {
+    const { book: b, capture, logged } = book(0);
+    await b.afterCollect(ID, { kind: 'accepted', idoper: IDOPER, unexpected: { route: 'collect', etat: 500, codeInterpretation: null } }, new Date());
+    expect(capture.mock.calls).toEqual([[expect.objectContaining({ name: 'ProviderAnswerProblem' }), { source: 'payment', errorCode: 'PROVIDER_ACCEPTED_UNEXPECTED', operationId: ID }]]);
+    expect(logged.join()).toContain('ETAT 500');
+  });
+
   it('past the last try: the operation and its IDOPER are logged and reported, readable once scrubbed, and it does not throw', async () => {
     const { book: b, transaction, capture, logged } = book(WRITE_RETRY_MS.length + 1);
     const written = b.afterCollect(ID, { kind: 'accepted', idoper: IDOPER }, new Date());
