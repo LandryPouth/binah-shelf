@@ -124,6 +124,8 @@ export async function requireAdmin(section: string): Promise<AdminAccess> {
   if (!user) return { kind: "hidden" };
   // As `@Roles('ADMIN')` on the API: an ADMIN whose address is not confirmed holds no role power (story 02-04).
   if (user.role !== "ADMIN" || !user.emailVerified) return { kind: "hidden" };
+  // The terms not accepted (story 13-03): the API would refuse the next read; the acceptance step shows over the 404.
+  if (user.termsAccepted === false) return { kind: "hidden" };
   const { data, response } = await (await visitorApi()).GET("/v1/me/second-factor", { cache: "no-store" });
   if (!data) {
     // The session ended between the two reads: as signed out without a hint.
