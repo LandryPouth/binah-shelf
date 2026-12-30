@@ -8,6 +8,12 @@ export interface MoneyRequest {
   partnerRef: string;
 }
 
+/** A collection (story 08-11). */
+export interface CollectRequest extends MoneyRequest {
+  /** « Ask this payer again all the same »: MMGate's duplicate check (600) is off for this one request. */
+  confirmDuplicate?: boolean;
+}
+
 /**
  * The provider could not be read: a timeout (30 s, G9) or the network. Whether the operation was
  * inserted is unknown: a collection is then `UNKNOWN`, never resent.
@@ -28,7 +34,7 @@ export interface PaymentProvider {
   /** `simulated` or `mmgate`, for logs and the start-up line. */
   readonly name: 'simulated' | 'mmgate';
   /** `POST /v2/collections`: asks the payer to pay. */
-  collect(request: MoneyRequest): Promise<ProviderAnswer>;
+  collect(request: CollectRequest): Promise<ProviderAnswer>;
   /** `POST /v2/disbursements`: pays a number (08-06, 08-07). */
   disburse(request: MoneyRequest): Promise<ProviderAnswer>;
   /** `GET /v2/transactions/{IDOPER}`: where an operation stands. */
