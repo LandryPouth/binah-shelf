@@ -89,7 +89,9 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     expect(radio(dialog, /MTN Mobile Money/)).toBeDisabled();
     expect(dialog.getByText("L’opérateur suit le numéro.")).toBeInTheDocument();
     expect(dialog.getByText(/Préparez le téléphone du numéro qui paie\. Vous aurez 3 minutes pour composer un code et valider\. Passé ce délai, vous devrez peut-être commander de nouveau\./)).toBeInTheDocument();
-    const box = dialog.getByRole("checkbox", { name: "J’ai lu et j’accepte : je compose le code sur mon téléphone dans les 3 minutes." });
+    const box = dialog.getByRole("checkbox");
+    // Review P3-13: the phone that must dial is named, it may not be this one.
+    expect(box).toHaveAccessibleName(/^J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du \+237\s6\s90\s00\s00\s00\.$/);
     expect(box).not.toBeChecked();
     expect(payButton(dialog)).toBeDisabled();
     fireEvent.submit(document.querySelector("form[data-slot=pay-order]")!);
@@ -131,6 +133,70 @@ describe("« Payer avec » when the number is Orange’s (story 08-02)", () => {
     expect(radio(dialog, /MTN Mobile Money/)).toBeChecked();
     type(dialog, "690 00 00 00");
     expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  });
+
+  it("the box names the number that must dial, and is unticked when the number changes", async () => {
+    const dialog = await openSheet("");
+    fireEvent.click(radio(dialog, /Orange Money/));
+    const box = () => dialog.getByRole("checkbox");
+    expect(box()).toHaveAccessibleName("J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du numéro qui paie.");
+    type(dialog, "690 00 00 00");
+    fireEvent.click(box());
+    // The same number written otherwise is the same number.
+    type(dialog, "+237 690000000");
+    expect(box()).toBeChecked();
+    type(dialog, "699 00 00 00");
+    expect(box()).not.toBeChecked();
+    expect(box()).toHaveAccessibleName(/6\s99\s00\s00\s00\.$/);
+  });
+
+  it("« Payer » without the box: what is missing is said beside it, and it leads to the box, as « Aller » on the keyboard does", async () => {
+    const dialog = await openSheet();
+    const box = dialog.getByRole("checkbox");
+    const missing = dialog.getByRole("button", { name: "Cochez la case pour payer avec Orange Money." });
+    expect(payButton(dialog)).toBeDisabled();
+    fireEvent.click(missing);
+    expect(box).toHaveFocus();
+    const field = dialog.getByLabelText("Numéro qui paie");
+    field.focus();
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(box).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(box);
+    expect(dialog.queryByRole("button", { name: /Cochez la case/ })).toBeNull();
+  });
+
+  it("an unknown number asks to choose the operator: nothing follows it", async () => {
+    const dialog = await openSheet("");
+    expect(dialog.getByText("L’opérateur suit le numéro.")).toBeInTheDocument();
+    type(dialog, "620 12 34 56");
+    expect(dialog.queryByText("L’opérateur suit le numéro.")).toBeNull();
+    expect(dialog.getByText("Choisissez l’opérateur de ce numéro.")).toBeInTheDocument();
+    type(dialog, "671 73 14 30");
+    expect(dialog.getByText("L’opérateur suit le numéro.")).toBeInTheDocument();
+  });
+
+  it("retyping the number clears the field’s error", async () => {
+    const dialog = await openSheet("");
+    type(dialog, "222 12 34 56");
+    fireEvent.click(payButton(dialog));
+    expect(dialog.getByRole("alert")).toHaveTextContent("Numéro mobile camerounais attendu");
+    type(dialog, "222 12 34 5");
+    expect(dialog.queryByRole("alert")).toBeNull();
+  });
+
+  it.each(["fr", "en"] as const)("criterion 10: the sheet and its refusals say nothing of *126#, of a request received or of « soon » to an Orange payer (/%s)", async (locale) => {
+    const all = locale === "fr" ? messages : (english as unknown as typeof messages);
+    const forbidden = /126|reçu une demande|vous envoie une demande|sending a request|bientôt|coming soon/i;
+    const dialog = await openSheet("+237690000000", locale);
+    const sheet = screen.getByRole("dialog");
+    expect(sheet.textContent).not.toMatch(forbidden);
+    expect(Object.values(all.orders.refused).join(" ")).not.toMatch(forbidden);
+    if (locale === "fr") return;
+    expect(text(sheet)).not.toMatch(/votre|paiement|téléphone/i);
+    expect(dialog.getByRole("checkbox")).toHaveAccessibleName(/^I have read and accept: I dial the code within 3 minutes on the phone of \+237\s6\s90\s00\s00\s00\.$/);
+    expect(dialog.getByRole("button", { name: "Tick the box to pay with Orange Money." })).toBeInTheDocument();
+    expect(dialog.getByText("The operator follows the number.")).toBeInTheDocument();
   });
 
   it("the consent refused by the API is said, in the reader’s words", async () => {
@@ -218,6 +284,8 @@ describe("the Orange screens (story 08-02)", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copier le code" })));
     expect(writeText).toHaveBeenCalledWith(CODE);
     expect(toast.success).toHaveBeenCalledWith("Code copié.");
+    // Review P3-13: the paying number may be another phone or SIM than the one in hand.
+    expect(screen.getByText(/« Composer » sert si le \+237\s6\s90\s00\s00\s00 est dans ce téléphone : choisissez sa SIM\./)).toBeInTheDocument();
   });
 
   it.each([
@@ -228,6 +296,7 @@ describe("the Orange screens (story 08-02)", () => {
     answers(payment());
     const { container } = await show(payment());
     expect(screen.queryByRole("link", { name: "Composer" })).toBeNull();
+    expect(container.textContent).not.toContain("« Composer »");
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
     expect(screen.getByRole("button", { name: "Copier le code" })).toBeInTheDocument();
     expect(container.querySelector("[data-slot=dial-code]")).toHaveTextContent(CODE);
@@ -252,8 +321,9 @@ describe("the Orange screens (story 08-02)", () => {
     await wait(5 * 60_000 + 3_000);
     const reads = fetchMock.mock.calls.length;
     expect(reads).toBeGreaterThan(95);
+    // Past 5 minutes it reads every 30 s only, until the order has ended.
     await wait(60_000);
-    expect(fetchMock.mock.calls.length).toBe(reads);
+    expect(fetchMock.mock.calls.length).toBe(reads + 2);
     expect(title()).toBe("Le temps pour composer le code est passé.");
     expect(text(container)).not.toContain("Vérification en cours");
     answers(payment({ state: "PAID", dial: null }));
@@ -271,6 +341,63 @@ describe("the Orange screens (story 08-02)", () => {
     expect(title()).toBe("Orange Money n’a pas donné de code utilisable.");
   });
 
+  it.each(["OVER", "NONE"] as const)("%s left open past 5 minutes: it says the order ended once it has, then stops reading", async (step) => {
+    answers(payment({ dial: dial(step) }));
+    const { container } = await show(payment({ dial: dial(step) }));
+    await wait(6 * 60_000);
+    answers(payment({ state: "CHECKING", orderEnded: true, dial: null }));
+    await wait(30_000);
+    expect(title()).toBe("Vérification en cours.");
+    expect(text(container)).toContain("Ne validez plus rien sur votre téléphone.");
+    expect(text(container)).not.toMatch(/vous pouvez la valider|votre commande se termine à/);
+    const reads = fetchMock.mock.calls.length;
+    await wait(5 * 60_000);
+    expect(fetchMock.mock.calls.length).toBe(reads);
+  });
+
+  it("asking past 5 minutes: « Vérification en cours », with a way to check", async () => {
+    answers(payment({ dial: dial("ASKING") }));
+    await show(payment({ dial: dial("ASKING") }));
+    await wait(5 * 60_000 + 3_000);
+    expect(title()).toBe("Vérification en cours.");
+    expect(screen.getByRole("button", { name: "Vérifier maintenant" })).toBeInTheDocument();
+  });
+
+  it("a reload while the code is open says it is reading, never that the code is being asked", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    const { container, onError } = await show(payment({ dial: { step: "OPEN", code: null, secondsLeft: null } }));
+    expect(title()).toBe("Nous lisons votre paiement Orange Money.");
+    expect(text(container)).not.toMatch(/Nous demandons votre code/);
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("the page shown again from the browser’s memory (pageshow) reads at once", async () => {
+    answers(payment());
+    await show(payment());
+    const reads = fetchMock.mock.calls.length;
+    await act(async () => void window.dispatchEvent(new Event("pageshow")));
+    expect(fetchMock.mock.calls.length).toBe(reads + 1);
+  });
+
+  it("no clipboard: « Copier le code » selects the code, to be copied by hand", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => Promise.reject(new Error("denied"))) }, configurable: true });
+    answers(payment());
+    await show(payment());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copier le code" })));
+    expect(window.getSelection()?.toString()).toBe(CODE);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("the code stays on one line, in a scroll area if it is longer than the screen", async () => {
+    answers(payment({ dial: { step: "OPEN", code: "#150*47*123456789012345678#", secondsLeft: 180 } }));
+    const { container } = await show(payment());
+    const code = container.querySelector("[data-slot=dial-code]")!;
+    expect(code).toHaveClass("whitespace-nowrap");
+    expect(code).not.toHaveClass("break-all");
+    expect(code.closest("[data-slot=scroll-area]")).not.toBeNull();
+  });
+
   it("criterion 6: the order ended: without the secret code nothing was charged, these books can be ordered again", async () => {
     const ended = payment({ state: "CHECKING", orderEnded: true, dial: null });
     const { container } = await show(ended);
@@ -284,6 +411,24 @@ describe("the Orange screens (story 08-02)", () => {
     await wait(3_000);
     await wait(0);
     expect(title()).toBe("Composez ce code.");
+  });
+
+  it("« Réessayer » counts the time from when it was sent, not from its late answer", async () => {
+    vi.useRealTimers();
+    let now = Date.parse("2026-12-15T10:00:00.000Z");
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    fetchMock.mockImplementation((_url, init) => {
+      if (init?.method !== "POST") return new Promise<Response>(() => {});
+      // The provider took 20 s to answer.
+      now += 20_000;
+      return Promise.resolve(json(payment(), 202));
+    });
+    renderPage(<PaymentView order={order} payment={payment({ state: "FAILED", failure: "REFUSED", dial: null })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("checkbox"));
+    fireEvent.click(dialog.getByRole("button", { name: /^Payer/ }));
+    expect(await screen.findByRole("timer")).toHaveTextContent("02:40");
   });
 
   it.each(["fr", "en"] as const)("criterion 10: no Orange screen speaks of a request received, of *126# or of « soon » (/%s)", async (locale) => {

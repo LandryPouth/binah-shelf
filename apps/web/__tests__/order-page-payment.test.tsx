@@ -180,4 +180,28 @@ describe("the payment's page once the order moved on (story 08-01, review 2)", (
     for (const status of ["PENDING_PAYMENT", "PAID", "ACCEPTED"] as const) await expect(open(status, "PAID")).resolves.toBeTruthy();
     for (const status of ["CANCELLED", "HANDED_OVER"] as const) await expect(open(status, "REFUND_DUE")).resolves.toBeTruthy();
   });
+
+  // Story 08-02: an Orange payment under way.
+  const CODE = "#150*47*000000#";
+  const orange = (): Payment => ({ ...payment("WAITING_PHONE", false), operator: "ORANGE", msisdn: "690000000", dial: { step: "OPEN", code: CODE, secondsLeft: 137 } });
+
+  it.each([
+    ["the payment’s page", PayPage],
+    ["the order’s page", OrderPage],
+  ])("%s: the code and its time are in nothing the server passes down", async (_page, Page) => {
+    current = order("PENDING_PAYMENT");
+    paid = { status: 200, body: orange() };
+    const tree = JSON.stringify(await Page({ params: Promise.resolve({ ref: REF, locale: "fr" }) }));
+    expect(tree).toContain('"msisdn":"690000000"');
+    expect(tree).not.toContain(CODE);
+    expect(tree).not.toContain("137");
+    if (Page === OrderPage) expect(tree).toContain('"dial":null');
+  });
+
+  it("Orange under way: a code may be waiting on the payment page", async () => {
+    const said = await show("PENDING_PAYMENT", { status: 200, body: orange() });
+    expect(said).toContain("Un code à composer vous attend peut-être : touchez « Suivre le paiement ».");
+    expect(said).not.toContain("ne payez pas de nouveau");
+    expect(follow()).not.toBeNull();
+  });
 });

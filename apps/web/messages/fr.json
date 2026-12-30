@@ -2634,6 +2634,7 @@
       "unsure": "Nous n’avons pas reçu la réponse. Rechargez cette page avant de réessayer : si un paiement est en cours, elle le montrera.",
       "numberLimited": "Trop de demandes de paiement pour ce numéro. Payez avec un autre numéro, ou repassez commande plus tard.",
       "notice": {
+        "underWayOrange": "Un paiement Orange Money est en cours pour cette commande. Un code à composer vous attend peut-être : touchez « Suivre le paiement ». S’il n’est pas confirmé avant la fin de la réservation, la commande se termine d’elle-même.",
         "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. S’il est refusé, vous pourrez réessayer avant la fin de la réservation. S’il n’est pas confirmé d’ici là, la commande se termine d’elle-même.",
         "unread": "Nous n’arrivons pas à lire le paiement de cette commande pour le moment. Rechargez la page avant de payer ou de commander de nouveau ces livres."
       },
@@ -2700,18 +2701,25 @@
       },
       "orangeHint": "code à composer, valable 3 minutes",
       "operatorFollows": "L’opérateur suit le numéro.",
+      "operatorChoose": "Choisissez l’opérateur de ce numéro.",
       "orangeNotice": "Préparez le téléphone du numéro qui paie. Vous aurez 3 minutes pour composer un code et valider. Passé ce délai, vous devrez peut-être commander de nouveau.",
-      "consent": "J’ai lu et j’accepte : je compose le code sur mon téléphone dans les 3 minutes.",
+      "consent": "J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du numéro qui paie.",
+      "consentNumber": "J’ai lu et j’accepte : je compose le code dans les 3 minutes sur le téléphone du {number}.",
       "dial": {
         "asking": {
           "title": "Nous demandons votre code à Orange Money.",
           "text": "Préparez le téléphone du {number}. Le code s’affichera ici."
+        },
+        "reading": {
+          "title": "Nous lisons votre paiement Orange Money.",
+          "text": "Un instant."
         },
         "open": {
           "title": "Composez ce code.",
           "text": "Composez-le depuis le téléphone du {number}, puis entrez votre code secret Orange Money.",
           "amount": "Si Orange Money vous demande le montant, entrez exactement {amount}.",
           "call": "Composer",
+          "callFrom": "« Composer » sert si le {number} est dans ce téléphone : choisissez sa SIM. Sinon, composez le code sur l’autre téléphone.",
           "copy": "Copier le code",
           "copied": "Code copié.",
           "left": "pour composer et valider"
@@ -4025,7 +4033,7 @@
         "ORANGE": "Orange Money"
       },
       "cause": {
-        "cancelled": "Refusé ou annulé par le payeur",
+        "cancelled": "Refusé, annulé par le payeur, ou pas validé à temps",
         "duplicate": "Doublon probable",
         "not_sent": "Demande non envoyée à l’opérateur",
         "bad_number": "Numéro non reconnu",

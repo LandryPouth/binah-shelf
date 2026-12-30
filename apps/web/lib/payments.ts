@@ -8,7 +8,15 @@ import { fetchWithSession } from "./session-client";
  * « Vérification en cours » (story 08-01); 5 with Orange, the 3 to dial and the job's read (08-02).
  */
 export const PAYMENT_POLL_MS = 3_000;
+/** Orange past its 5 minutes: read on, slowly, until the API says the wait is over (no phone clock in it). */
+export const PAYMENT_SLOW_POLL_MS = 30_000;
 export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3 * 60_000, ORANGE: 5 * 60_000 };
+
+/**
+ * The payment as a server page may pass it down: what a server renders is serialised in the page,
+ * and kept with it, so it never holds the code to dial nor its time. The browser reads them itself.
+ */
+export const withoutCode = (payment: Payment): Payment => (payment.dial ? { ...payment, dial: { ...payment.dial, code: null, secondsLeft: null } } : payment);
 
 /** `/orders/BNH-…/pay`: the payment under way. */
 export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;

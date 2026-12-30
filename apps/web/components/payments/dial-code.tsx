@@ -3,6 +3,8 @@
 import type { Order, Payment } from "@binah/openapi-client";
 import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
+import { ScrollArea } from "@binah/ui/components/scroll-area";
+import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -34,7 +36,7 @@ function useSecondsUntil(deadline: number | null): number | null {
  * The four screens of an Orange payment awaiting its payer (story 08-02; no board draws them): the
  * code is being asked, dial it, the time is over, no usable code. `readAt` is when the browser asked
  * for this answer, null while it is the server's render: that one may be minutes old (a page opened
- * again from history), so its code and time wait for a read. The countdown runs on the seconds the
+ * again from history), so it holds no code and, when a code is open, only says it is being read. The countdown runs on the seconds the
  * API gave, whatever the phone's clock says; at its end the code goes without waiting for the API.
  */
 export function DialScreen({ order, payment, readAt, onRead }: { order: Pick<Order, "ref" | "holdExpiresAt">; payment: Payment; readAt: number | null; onRead: () => Promise<void> }) {
@@ -43,24 +45,27 @@ export function DialScreen({ order, payment, readAt, onRead }: { order: Pick<Ord
   const dial = payment.dial;
   const given = dial?.step === "OPEN" && readAt !== null ? dial.secondsLeft : null;
   const left = useSecondsUntil(given === null ? null : (readAt as number) + given * 1000);
-  const step = !dial || (dial.step === "OPEN" && given === null) ? "ASKING" : dial.step === "OPEN" && left === 0 ? "OVER" : dial.step;
+  // `READING`: a code is open and not read yet. Never « we are asking » for a code that is there.
+  const step = !dial ? "ASKING" : dial.step !== "OPEN" ? dial.step : given === null ? "READING" : left === 0 ? "OVER" : "OPEN";
   const number = formatCameroonPhone(`+237${payment.msisdn}`);
   const amount = format.price(payment.amountXaf);
   const time = doualaTime(order.holdExpiresAt, format.locale);
 
   if (step === "OPEN" && dial?.code) return <Open code={dial.code} number={number} amount={amount} seconds={Math.min(left as number, given as number)} />;
-  const screen = step === "OVER" || step === "NONE" ? step : "ASKING";
+  const screen = step === "OPEN" ? "READING" : step;
   const words =
     screen === "OVER"
       ? { title: t("over.title"), text: t("over.text", { time }) }
       : screen === "NONE"
         ? { title: t("none.title"), text: t("none.text", { amount, number, time }) }
-        : { title: t("asking.title"), text: t("asking.text", { number }) };
+        : screen === "READING"
+          ? { title: t("reading.title"), text: t("reading.text") }
+          : { title: t("asking.title"), text: t("asking.text", { number }) };
   return (
     <div data-slot="dial" data-step={screen}>
       <h1 className={titleClass}>{words.title}</h1>
       <p className={textClass}>{words.text}</p>
-      {screen === "ASKING" ? null : <CheckAgain orderRef={order.ref} onRead={onRead} />}
+      {screen === "OVER" || screen === "NONE" ? <CheckAgain orderRef={order.ref} onRead={onRead} /> : null}
     </div>
   );
 }
@@ -90,9 +95,12 @@ function Open({ code, number, amount, seconds }: { code: string; number: string;
     <div data-slot="dial" data-step="OPEN">
       <h1 className={titleClass}>{t("dial.open.title")}</h1>
       <p className={textClass}>{t("dial.open.text", { number })}</p>
-      <p ref={shown} data-slot="dial-code" className="mt-6.5 max-w-[520px] rounded-field bg-mist px-4 py-5 text-center font-mono text-[32px] leading-tight break-all text-ink select-all desktop:text-[48px]">
-        {code}
-      </p>
+      {/* One line, never cut in two (misread, then misdialled): smaller when long, then it scrolls. */}
+      <ScrollArea orientation="horizontal" type="auto" className="mt-6.5 max-w-[520px] rounded-field bg-mist">
+        <p ref={shown} data-slot="dial-code" className={cn("px-4 py-5 text-center font-mono leading-tight whitespace-nowrap text-ink select-all", code.length > 16 ? "text-[22px] desktop:text-[32px]" : "text-[32px] desktop:text-[48px]")}>
+          {code}
+        </p>
+      </ScrollArea>
       <p className="mt-3 max-w-[520px] text-center font-mono text-[18px] text-ink">{amount}</p>
       <div className="mt-4 flex max-w-[520px] flex-wrap justify-center gap-3">
         {android ? (
@@ -104,6 +112,7 @@ function Open({ code, number, amount, seconds }: { code: string; number: string;
           {t("dial.open.copy")}
         </Button>
       </div>
+      {android ? <p className="mt-3 max-w-[520px] text-[14px] text-muted">{t("dial.open.callFrom", { number })}</p> : null}
       <Clock slot="dial-countdown" seconds={seconds} hint={t("dial.open.left")} />
       <p className="mt-4 max-w-[520px] text-[14px] text-muted">{t("dial.open.amount", { amount })}</p>
       <Steps steps={steps} label={t("steps.label")} className="mt-8 max-w-[480px]" />

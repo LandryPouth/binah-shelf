@@ -9,7 +9,7 @@ import { visitorApi } from "@/lib/api";
 import { type Locale, withLocale } from "@/lib/locale";
 import { routes } from "@/lib/navigation";
 import { orderRefOf, readOrder } from "@/lib/orders";
-import { paymentHref, readPayment } from "@/lib/payments";
+import { paymentHref, readPayment, withoutCode } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,7 +39,7 @@ export default async function OrderPaymentPage({ params }: { params: Promise<{ r
   if (payment.kind === "none" || (payment.payment.state === "PAID" && !PREPARING.has(order.order.status))) redirect(withLocale(`${routes.orders}/${ref}`, locale as Locale));
   return (
     <ClientMessages segment="orders">
-      <PaymentView order={order.order} payment={payment.payment} />
+      <PaymentView order={order.order} payment={withoutCode(payment.payment)} />
     </ClientMessages>
   );
 }

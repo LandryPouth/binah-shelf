@@ -73,7 +73,9 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
                 ? t("payment.refundDue.text", { amount: format.price(payment.amountXaf) })
                 : payment.orderEnded || !pending
                   ? t("payment.checking.ended")
-                  : t("payment.notice.underWay")}
+                  : payment.operator === "ORANGE" && payment.state === "WAITING_PHONE"
+                    ? t("payment.notice.underWayOrange")
+                    : t("payment.notice.underWay")}
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">

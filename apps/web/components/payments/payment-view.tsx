@@ -15,7 +15,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
-import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS } from "@/lib/payments";
+import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_MS } from "@/lib/payments";
 
 /**
  * `/orders/BNH-…/pay` (story 08-01, boards Paiement and Paiement-mobile): « Confirmez sur votre
@@ -26,7 +26,8 @@ import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS } from "@/lib/paymen
  * the payment is confirmed. Money received for an order
  * that could no longer be paid is said received and owed back, with no date (story 08-07 sends it).
  * Story 08-02: an Orange payment awaiting its payer shows its code's screens (`DialScreen`), reads for
- * 5 minutes, at once when the page is shown again, and never ends on « Vérification en cours ».
+ * 5 minutes then every 30 s, at once when the page is shown again, and never ends on « Vérification
+ * en cours ».
  */
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
   const t = useTranslations("orders.payment");
@@ -54,8 +55,12 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
       if (stopped || turn !== latest) return;
       // A lost answer changes nothing: the next one says.
       if (answer.ok) setRead({ payment: answer.payment, at: asked });
-      if (Date.now() >= until) return setOverdue(true);
-      timer = setTimeout(() => void read(), PAYMENT_POLL_MS);
+      const late = Date.now() >= until;
+      if (late) setOverdue(true);
+      // MTN stops here, checked by hand. An Orange screen stays and says what may still be done, so it
+      // reads on until the order ended and the words changed.
+      if (late && payment.operator !== "ORANGE") return;
+      timer = setTimeout(() => void read(), late ? PAYMENT_SLOW_POLL_MS : PAYMENT_POLL_MS);
     };
     // An Orange screen reads at once: its code shows only as the API says it now.
     timer = setTimeout(() => void read(), payment.operator === "ORANGE" ? 0 : PAYMENT_POLL_MS);
@@ -103,8 +108,8 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
           <Failed
             order={order}
             payment={payment}
-            onAsked={(next) => {
-              setRead({ payment: next, at: Date.now() });
+            onAsked={(next, askedAt) => {
+              setRead({ payment: next, at: askedAt });
               setOverdue(false);
               setWait((n) => n + 1);
             }}
@@ -231,7 +236,7 @@ function RefundDue({ order, payment }: { order: Pick<Order, "ref">; payment: Pay
   );
 }
 
-function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment) => void }) {
+function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void }) {
   const t = useTranslations("orders.payment");
   return (
     <div>
