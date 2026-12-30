@@ -17,7 +17,7 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 - `apps/web/lib/publisher.ts`: publisher name, address, publication director, contact — **placeholders** in development; production build refuses placeholders (13-01's check).
 - `apps/api/src/identity`: migration `User.termsAcceptedAt?`, `User.termsVersion?`; `TERMS_VERSION` in `packages/shared`.
   - Sign-up by email: a required checkbox « J'accepte les conditions d'utilisation et la politique de confidentialité » (links), sent with the form; the API refuses a sign-up without it (400 `TERMS_REQUIRED`).
-  - Sign-up by Google or Facebook: a new account is created with `termsAcceptedAt` null; until accepted, every route except the acceptance and sign-out answers 403 `TERMS_NOT_ACCEPTED`, and the web shows a blocking acceptance step (shadcn `Dialog`), never a native confirm.
+  - Sign-up by Google or Facebook: a new account is created with `termsAcceptedAt` null; until accepted, every route except the acceptance, sign-out and account deletion (with the read of the account deletion needs) answers 403 `TERMS_NOT_ACCEPTED`, and the web shows a blocking acceptance step (shadcn `Dialog`), never a native confirm.
   - Version bump: an account whose `termsVersion` is older is shown the same step on its next visit (reading public pages stays possible).
   - Shop application (03-xx): accepting the seller terms section is part of the same acceptance (one checkbox, the terms cover both).
 - `docs/legal/registre-des-traitements.md` (fr): one row per processing (accounts, phone verification, orders, handover, disputes, requests, notifications, ProductView, photos, translation by DeepL, error reporting, backups), with purpose, data, base, retention, recipients, transfer. `docs/legal/processors.md`: each provider, region, DPA link (to fill by the owner).
@@ -26,7 +26,7 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 
 - [ ] Given a visitor, When they open the four pages in `/fr` and `/en`, Then each renders its version, date and « Version provisoire » banner, with shadcn components only, at 390 px and 1440 px.
 - [ ] Given an email sign-up without the box ticked, When posted, Then 400 `TERMS_REQUIRED` and no account; ticked, Then `termsAcceptedAt` and `termsVersion` are stored.
-- [ ] Given a first Google (or Facebook) sign-in, When the account is created, Then any API route but acceptance and sign-out answers 403 `TERMS_NOT_ACCEPTED`, the web shows the acceptance step, and accepting stores the version and unlocks the account.
+- [ ] Given a first Google (or Facebook) sign-in, When the account is created, Then any API route but acceptance, sign-out and account deletion (`DELETE /v1/me`, with `GET /v1/me` for its proof of identity) answers 403 `TERMS_NOT_ACCEPTED`, the web shows the acceptance step, and accepting stores the version and unlocks the account.
 - [ ] Given `TERMS_VERSION` raised, When an existing user opens the app, Then they see the acceptance step once and their new acceptance is stored.
 - [ ] Given a production build with publisher placeholders, When built, Then it fails naming the fields.
 - [ ] Given the footer, When rendered in both languages, Then it links the four pages.
