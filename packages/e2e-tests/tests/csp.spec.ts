@@ -311,6 +311,14 @@ test("an address with a dot, its language written in percent or missing, is a pa
   await context.close();
 });
 
+// The deployment guide checks the live site with `curl -sI`, which asks with HEAD.
+test("a HEAD request shows the page's enforced policy, with a new nonce each time", async ({ request }) => {
+  const nonceOf = async () => /'nonce-([^']+)'/.exec((await request.head("/fr")).headers()["content-security-policy"] ?? "")?.[1] ?? "";
+  const first = await nonceOf();
+  expect(first).not.toBe("");
+  expect(await nonceOf()).not.toBe(first);
+});
+
 test("security.txt is served as text at its well-known address", async ({ request }) => {
   const response = await request.get("/.well-known/security.txt", { maxRedirects: 0 });
   expect(response.status()).toBe(200);
