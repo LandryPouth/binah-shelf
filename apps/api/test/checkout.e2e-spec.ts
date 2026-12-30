@@ -3,8 +3,10 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { OrderPayments } from '../src/orders/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cartKeyOfView, cartWorld, READER_PASS } from './fixtures/cart-world.js';
+import { createWork } from './fixtures/works.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'checkout-e2e-';
@@ -136,6 +138,38 @@ describe('/v1/checkout and POST /v1/orders with a handover (story 07-04)', () =>
     expect(row).toMatchObject({ mode: 'SELLER_DELIVERY', recipientPhoneVerified: false });
     expect(row).not.toHaveProperty('carrier');
     expect(row.termsAcceptedAt).toBeInstanceOf(Date);
+  });
+
+  it('story 15-11 (criterion 8): the French copy added from the grouped page is the one in the cart, the order, the stock and the shop’s parcel', async () => {
+    const shop = await page237();
+    const owner = await world.reader('works-owner');
+    await prisma.user.update({ where: { id: owner.id }, data: { role: 'SELLER', emailVerifiedAt: new Date() } });
+    await prisma.store.update({ where: { id: shop.id }, data: { ownerId: owner.id, reviewedAt: new Date(), reviewedById: owner.id } });
+    const printing = async (language: string, edition: { isbn: string; publisher: string; publishedYear: number }, priceXaf: number) => {
+      const book = await createWork(prisma, { slug: `${PREFIX}${randomUUID().slice(0, 8)}`, title: 'Profondeur commandée', author: 'Cal Témoin', language }, edition);
+      const listing = await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: shop.id, priceXaf, condition: 'VERY_GOOD', quantity: 2 } });
+      return { slug: book.slug, listingId: listing.id };
+    };
+    const en = await printing('en', { isbn: '9782379351150', publisher: 'Grand Central', publishedYear: 2016 }, 3000);
+    const fr = await printing('fr', { isbn: '9782379351167', publisher: 'Alisio', publishedYear: 2017 }, 6000);
+
+    // The page reached by the English address: the French copy is picked on it.
+    const page = (await http().get(`/v1/books/${en.slug}`).set('Accept-Language', 'fr').expect(200)).body as { offers: Array<{ listingId: string; language: string }> };
+    const picked = page.offers.find((offer) => offer.language === 'fr')!;
+    expect(picked.listingId).toBe(fr.listingId);
+    const reader = await readerWithCart('works', [[picked.listingId, 1]]);
+    const cart = (await http().get('/v1/cart').set('Cookie', reader.cookie).expect(200)).body as { booksXaf: number; items: Array<{ copy: { listingId: string } }> };
+    expect([cart.booksXaf, cart.items.map((item) => item.copy.listingId)]).toEqual([6000, [fr.listingId]]);
+
+    const ref = (await world.orderPickup(reader.cookie).expect(201)).body.ref as string;
+    const order = await prisma.order.findUniqueOrThrow({ where: { ref }, select: { id: true, items: true } });
+    expect(order.items).toMatchObject([{ listingId: fr.listingId, unitPriceXaf: 6000, isbn: '9782379351167', editionLabel: expect.stringContaining('Alisio') }]);
+    expect((await app.get(OrderPayments).markPaid(order.id)).ok).toBe(true);
+    // The stock taken is the French copy's; the English one keeps both.
+    const stock = await prisma.listing.findMany({ where: { id: { in: [fr.listingId, en.listingId] } }, select: { id: true, quantity: true } });
+    expect(Object.fromEntries(stock.map((row) => [row.id, row.quantity]))).toEqual({ [fr.listingId]: 1, [en.listingId]: 2 });
+    const parcel = (await http().get(`/v1/seller/orders/${ref}`).set('Cookie', owner.cookie).expect(200)).body as { items: Array<{ editionLabel: string; unitPriceXaf: number }> };
+    expect(parcel.items).toMatchObject([{ unitPriceXaf: 6000, editionLabel: expect.stringContaining('Alisio') }]);
   });
 
   it('delivery to a rest-of-city district: SELLER_DELIVERY, its fee and label; old mode 400; stale fee 409', async () => {
