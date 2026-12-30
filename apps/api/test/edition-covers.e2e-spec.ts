@@ -733,6 +733,33 @@ describe('edition covers by ISBN (story 15-01), fetched in the background (story
     await settled();
   });
 
+  it('a published copy of 6 photos and its kept cover (7 pictures), the cover not found: its draft lacks no picture and is published; a count that grows is still refused', async () => {
+    const me = await seller('sept');
+    const isbn = newIsbn();
+    await prisma.coverCandidate.create({ data: { isbn, status: 'FAILED', attempts: 2, nextAttemptAt: new Date(), checkedAt: new Date(), updatedAt: new Date() } });
+    const book = await work('sept-images', isbn);
+    const six = [];
+    for (let i = 0; i < 6; i++) six.push(await photo(me));
+    const made = (await http().post('/v1/seller/listings').set('Cookie', me.cookie).send(copy(book, { useEditionCover: false, photoUploadIds: six })).expect(201)).body;
+    const open = async () => (await http().post(`/v1/seller/listings/${made.id}/draft`).set('Cookie', me.cookie).expect(200)).body;
+    const save = (id: string, body: object) => http().patch(`/v1/seller/drafts/${id}`).set('Cookie', me.cookie).send(body).expect(200);
+    // The box kept on the 6 photos of a copy that had it unticked: a seventh picture, refused.
+    const growing = await open();
+    expect((await save(growing.id, { revision: growing.revision, useEditionCover: true })).body.missing).toEqual(['PICTURES']);
+    expect((await http().post(`/v1/seller/drafts/${growing.id}/publish`).set('Cookie', me.cookie).expect(409)).body.error.code).toBe('DRAFT_INCOMPLETE');
+    await http().delete(`/v1/seller/drafts/${growing.id}`).set('Cookie', me.cookie).expect(204);
+    // A copy that already counts 7 (kept in the past): its count does not grow.
+    await prisma.listing.update({ where: { id: made.id }, data: { useEditionCover: true } });
+    const draft = await open();
+    expect(draft).toMatchObject({ useEditionCover: true, missing: [] });
+    const list = (await http().get('/v1/seller/drafts').set('Cookie', me.cookie).expect(200)).body.items;
+    expect(list.find((item: { id: string }) => item.id === draft.id).missing).toEqual([]);
+    await save(draft.id, { revision: draft.revision, copy: { ...draft.copy, priceXaf: 3100 } });
+    await http().post(`/v1/seller/drafts/${draft.id}/publish`).set('Cookie', me.cookie).expect(200);
+    expect(await prisma.listing.findUniqueOrThrow({ where: { id: made.id } })).toMatchObject({ priceXaf: 3100, useEditionCover: true, status: 'PUBLISHED' });
+    expect(await prisma.listingPhoto.count({ where: { listingId: made.id } })).toBe(6);
+  });
+
   it('a draft read again once its cover arrived no longer lacks a picture, at the same revision; the box unticked, it still does', async () => {
     const me = await seller('arrivee');
     const isbn = newIsbn();
