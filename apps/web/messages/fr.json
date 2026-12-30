@@ -2569,6 +2569,7 @@
       "ORDER_NOT_FOUND": "Cette commande est introuvable.",
       "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
       "ORDER_PAYMENT_UNDER_WAY": "Un paiement est en cours pour cette commande : elle ne peut pas être annulée pour le moment.",
+      "ORDER_SHOP_UNAVAILABLE": "Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.",
       "PAYMENT_TOO_LATE": "La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.",
       "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
@@ -2632,8 +2633,9 @@
       "numberInvalid": "Numéro mobile camerounais attendu (6XX XX XX XX).",
       "failed": "Le paiement n’a pas pu être demandé. Réessayez.",
       "unsure": "Nous n’avons pas reçu la réponse. Regardez votre téléphone : une demande de paiement y est peut-être déjà. Sinon, réessayez dans un instant.",
+      "numberLimited": "Trop de demandes de paiement pour ce numéro. Réessayez dans une heure, ou payez avec un autre numéro.",
       "notice": {
-        "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. Vous pourrez l’annuler s’il n’aboutit pas.",
+        "underWay": "Un paiement est en cours pour cette commande : ne payez pas de nouveau. S’il n’aboutit pas, la commande se termine d’elle-même à la fin de la réservation.",
         "unread": "Nous n’arrivons pas à lire le paiement de cette commande pour le moment. Rechargez la page avant de payer ou de commander de nouveau ces livres."
       },
       "backToOrder": "Voir la commande",
@@ -2665,9 +2667,10 @@
       "checking": {
         "status": "Vérification en cours",
         "title": "Vérification en cours.",
-        "text": "L’opérateur ne nous a pas encore répondu. Ne payez pas une seconde fois : votre commande se met à jour dès que nous avons sa réponse. Vous pouvez fermer cette page.",
+        "text": "Nous ne savons pas encore si votre paiement est passé. Ne payez pas une seconde fois. S’il n’est pas confirmé avant {time}, votre commande se termine d’elle-même. Vous pouvez fermer cette page.",
         "ended": "Cette commande est terminée alors que son paiement est encore en vérification. Ne validez plus la demande sur votre téléphone et ne payez pas de nouveau. Si l’argent nous arrive quand même, il sera à vous rembourser.",
-        "again": "Vérifier maintenant"
+        "again": "Vérifier maintenant",
+        "unreadable": "Nous n’arrivons pas à vérifier le paiement pour le moment. Réessayez dans un instant."
       },
       "failure": {
         "status": "Paiement non abouti",
@@ -3018,6 +3021,7 @@
     "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
     "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
     "ORDER_PAYMENT_UNDER_WAY": "Un paiement est en cours pour cette commande : elle ne peut pas être annulée pour le moment.",
+    "ORDER_SHOP_UNAVAILABLE": "Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.",
     "PAYMENT_TOO_LATE": "La réservation de vos livres se termine dans moins de 2 minutes : c’est trop court pour payer. Repassez commande ensuite.",
     "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",

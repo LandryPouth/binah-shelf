@@ -7,10 +7,12 @@ import { cn } from "@binah/ui/lib/utils";
 import { CheckIcon, ChevronLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { PayOrder } from "@/components/payments/pay-order";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
+import { doualaTime } from "@/lib/orders";
 import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS } from "@/lib/payments";
 
 type StepState = "done" | "current" | "upcoming";
@@ -20,10 +22,13 @@ type StepState = "done" | "current" | "upcoming";
  * téléphone » while the operator waits for the reader's code, then « C'est payé ». Everything said
  * is the API's (`GET …/payments/current`, every 3 s): nothing here decides that an order is paid
  * (rule A4). After 3 minutes, or when the API does not know, « Vérification en cours »: the server
- * keeps reading the operator, and the reader is told not to pay twice. Money received for an order
+ * keeps reading the operator, and the reader is told not to pay twice and when the order ends unless
+ * the payment is confirmed. Money received for an order
  * that could no longer be paid is said received and owed back, with no date (story 08-07 sends it).
  */
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
+  const t = useTranslations("orders.payment");
+  const router = useRouter();
   const [payment, setPayment] = useState(first);
   // Each « Réessayer » is a new wait of 3 minutes.
   const [wait, setWait] = useState(0);
@@ -52,7 +57,11 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
 
   async function readAgain() {
     const answer = await fetchPayment(order.ref);
-    if (!answer.ok) return;
+    if (!answer.ok) {
+      if (answer.error === "signedOut") return router.refresh();
+      toast.error(t("checking.unreadable"));
+      return;
+    }
     setPayment(answer.payment);
     if (answer.payment.state === "WAITING_PHONE") {
       setOverdue(false);
@@ -185,14 +194,15 @@ function Countdown({ until }: { until: string }) {
 }
 
 /** `ended`: the order is over while the request may still be on the phone: it must not be confirmed. */
-function Checking({ order, ended, onRead }: { order: Pick<Order, "ref">; ended: boolean; onRead: () => Promise<void> }) {
+function Checking({ order, ended, onRead }: { order: Pick<Order, "ref" | "holdExpiresAt">; ended: boolean; onRead: () => Promise<void> }) {
   const t = useTranslations("orders.payment");
+  const format = useFormat();
   const [busy, setBusy] = useState(false);
   return (
     <div>
       <Pill tone="wait">{t("checking.status")}</Pill>
       <h1 className={titleClass}>{t("checking.title")}</h1>
-      <p className={textClass}>{ended ? t("checking.ended") : t("checking.text")}</p>
+      <p className={textClass}>{ended ? t("checking.ended") : t("checking.text", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
       <div className="mt-6.5 flex flex-wrap gap-3">
         <Button
           type="button"

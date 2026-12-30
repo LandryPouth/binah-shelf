@@ -45,15 +45,21 @@ export function payingNumber(typed: string): string | null {
 
 export type PaymentAnswer =
   | { ok: true; payment: Payment }
-  | { ok: false; error: "signedOut" | "rateLimited" | "failed" }
+  | { ok: false; error: "signedOut" | "rateLimited" | "numberLimited" | "failed" }
   /** A 4xx of ours, by its code (`ORDER_NOT_PAYABLE`…). */
   | { ok: false; error: "refused"; code: string };
+
+/** Whether a 429 is about the paying number (`details.limit`), not the reader's own tries: another number still works. */
+async function aboutNumber(res: Response): Promise<boolean> {
+  const body = (await res.json().catch(() => null)) as { error?: { details?: { limit?: unknown } } } | null;
+  return body?.error?.details?.limit === "payingNumber";
+}
 
 async function call(path: string, init: RequestInit, send: typeof fetch): Promise<PaymentAnswer> {
   try {
     const res = await fetchWithSession(path, { credentials: "same-origin", cache: "no-store", ...init }, send);
     if (res.status === 401) return { ok: false, error: "signedOut" };
-    if (res.status === 429) return { ok: false, error: "rateLimited" };
+    if (res.status === 429) return { ok: false, error: (await aboutNumber(res)) ? "numberLimited" : "rateLimited" };
     const body = (await res.json()) as Payment & { error?: { code?: unknown } };
     if (res.ok) return { ok: true, payment: body };
     return res.status < 500 && typeof body.error?.code === "string" ? { ok: false, error: "refused", code: body.error.code } : { ok: false, error: "failed" };

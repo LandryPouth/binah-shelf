@@ -64,6 +64,7 @@ export function PayOrder({ order, payment = null, label, onAsked }: { order: Pic
     setBusy(false);
     if (answer.ok) return;
     if (answer.error === "rateLimited") return toast.error(tStates("rateLimited"));
+    if (answer.error === "numberLimited") return toast.error(t("numberLimited"));
     if (answer.error === "failed") return toast.error(t("unsure"));
     if (answer.error === "refused") toast.error(tOrders.has(`refused.${answer.code}`) ? tOrders(`refused.${answer.code}`) : t("failed"));
     // Signed out, or no longer payable: the page shows where it stands now.

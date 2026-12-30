@@ -88,6 +88,8 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
   it.each([
     ["no longer payable", json({ error: { code: "ORDER_NOT_PAYABLE", message: "x" } }, 409), "Cette commande ne peut plus être payée.", true],
     ["too many tries", json({ error: { code: "RATE_LIMITED", message: "x" } }, 429), messages.states.rateLimited, false],
+    ["too many requests to this number", json({ error: { code: "RATE_LIMITED", message: "x", details: { limit: "payingNumber" } } }, 429), "Trop de demandes de paiement pour ce numéro. Réessayez dans une heure, ou payez avec un autre numéro.", false],
+    ["the shop suspended meanwhile", json({ error: { code: "ORDER_SHOP_UNAVAILABLE", message: "x" } }, 409), "Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.", true],
     ["cancelled or paid meanwhile", json({ error: { code: "ORDER_PAYMENT_UNDER_WAY", message: "x" } }, 409), messages.orders.refused.ORDER_PAYMENT_UNDER_WAY, true],
     ["too little of the hold left", json({ error: { code: "PAYMENT_TOO_LATE", message: "x" } }, 409), messages.orders.refused.PAYMENT_TOO_LATE, true],
   ])("%s: said, and the page never claims a payment", async (_case, answer, said, refreshed) => {
@@ -175,6 +177,9 @@ describe("the payment's page (story 08-01, boards Paiement)", () => {
     await act(() => vi.advanceTimersByTimeAsync(3 * 60_000 + 3_000));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification en cours.");
     expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
+    // When the order ends unless the payment is confirmed (Douala's time), and no answer promised.
+    expect(screen.getByText(/S’il n’est pas confirmé avant 11\sh\s15, votre commande se termine d’elle-même/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/dès que/);
     const reads = fetchMock.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(fetchMock).toHaveBeenCalledTimes(reads);
@@ -188,6 +193,17 @@ describe("the payment's page (story 08-01, boards Paiement)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification en cours.");
     expect(screen.getByText(/Ne payez pas une seconde fois/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
+  });
+
+  it.each([
+    ["a 500", async () => json({}, 500)],
+    ["the network cut", async () => Promise.reject(new TypeError("Failed to fetch"))],
+  ] as [string, () => Promise<Response>][])("« Vérifier maintenant » that fails (%s) says so and changes nothing", async (_case, answer) => {
+    fetchMock.mockImplementation(answer);
+    renderPage(<PaymentView order={order} payment={payment({ state: "CHECKING" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier maintenant" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nous n’arrivons pas à vérifier le paiement pour le moment. Réessayez dans un instant."));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification en cours.");
   });
 
   it("refused on the phone: why, and « Réessayer » asks again then waits", async () => {

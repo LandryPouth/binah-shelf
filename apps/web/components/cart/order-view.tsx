@@ -25,7 +25,8 @@ import { holdsMoney } from "@/lib/payments";
  * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
  * Story 08-01: « Payer 14 000 F » while it awaits payment; a payment under way, unknown or received is
- * said and followed, the order ended or not; one that cannot be read (`paymentUnread`) is said so.
+ * said and followed, the order ended or not; one that cannot be read (`paymentUnread`) is said so, with no « Payer ».
+ * Money received that did not pay it is said received: neither « En attente de paiement » nor a hold.
  * Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
@@ -36,6 +37,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
   const tBook = useTranslations("book");
   const pending = order.status === "PENDING_PAYMENT";
   const holding = holdsMoney(payment);
+  const awaiting = pending && payment?.state !== "REFUND_DUE";
   return (
     <article data-slot="order" className="pb-24">
       <header className="pb-5 desktop:pb-[30px]">
@@ -45,11 +47,11 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
         </Link>
         <p className={cn(eyebrowClass, "mt-4")}>{t("eyebrow")}</p>
         <h1 className="mt-3 font-serif text-[34px] leading-[1.02] text-ink desktop:text-[48px]">{t("title", { ref: order.ref })}</h1>
-        <OrderStatus order={order} className="mt-3" />
+        <OrderStatus order={order} label={pending && !awaiting ? t("payment.refundDue.status") : undefined} className="mt-3" />
         <HandedOverLine order={order} day={order.handedOverAt ? format.dayMonth(order.handedOverAt) : ""} time={order.handedOverAt ? doualaTime(order.handedOverAt, format.locale) : ""} />
         <ReaderWhatsApp order={order} readerName={order.handover?.recipientName || readerName} className="mt-3.5" />
         <HandoverCode order={order} />
-        {pending ? (
+        {awaiting ? (
           <div data-slot="order-hold" className="mt-3.5 max-w-[560px] text-base text-ink-2">
             {order.handover ? <p className="font-semibold text-ink">{t("created")}</p> : null}
             <p>{t("held", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
@@ -67,7 +69,7 @@ export function OrderView({ order, readerName, disputeEntry = null, payment = nu
           </p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
-          {pending || holding ? <PayOrder order={order} payment={payment} /> : null}
+          {(pending && !paymentUnread) || holding ? <PayOrder order={order} payment={payment} /> : null}
           <OrderActions order={order} paymentHolds={holding} paymentUnread={paymentUnread} />
           {disputeEntry ? (
             <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">

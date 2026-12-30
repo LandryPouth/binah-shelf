@@ -13,6 +13,9 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("notFound");
   },
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
 }));
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/lib/session", () => ({ requireSession: async () => ({ user: { name: "Aïcha N." } }) }));
@@ -51,6 +54,7 @@ const client = {
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 
+const { default: PayPage } = await import("@/app/[locale]/(reader)/orders/[ref]/pay/page");
 const { default: OrderPage } = await import("@/app/[locale]/(reader)/orders/[ref]/page");
 const show = async (status: Order["status"], answer: typeof paid) => {
   current = order(status);
@@ -90,10 +94,21 @@ describe("the order's page and its payment (story 08-01)", () => {
   });
 
   it("awaiting payment with one under way: followed, no cancel and no second « Payer »", async () => {
-    expect(await show("PENDING_PAYMENT", { status: 200, body: payment("WAITING_PHONE", false) })).toContain("Un paiement est en cours");
+    const said = await show("PENDING_PAYMENT", { status: 200, body: payment("WAITING_PHONE", false) });
+    expect(said).toContain("Un paiement est en cours");
+    // The cancel stays refused while nobody knows: none is promised.
+    expect(said).toContain("la commande se termine d’elle-même à la fin de la réservation");
+    expect(said).not.toMatch(/annuler/);
     expect(follow()).not.toBeNull();
     expect(button(CANCEL)).toBeNull();
     expect(button(/^Payer/)).toBeNull();
+  });
+
+  it("still awaiting payment, money received that could not pay it: said received, never « En attente de paiement » nor held", async () => {
+    expect(await show("PENDING_PAYMENT", { status: 200, body: payment("REFUND_DUE", true) })).toContain("Cette somme est à vous rembourser.");
+    expect(document.querySelector("[data-slot=order-status]")).toHaveTextContent("Paiement reçu");
+    expect(document.body.textContent).not.toContain("En attente de paiement");
+    expect(document.querySelector("[data-slot=order-hold]")).toBeNull();
   });
 
   it("awaiting payment, none under way: « Payer » and the cancel", async () => {
@@ -111,8 +126,30 @@ describe("the order's page and its payment (story 08-01)", () => {
     expect(button(BACK)).toBeNull();
   });
 
+  it("awaiting payment with one that cannot be read: « reload before paying », and no « Payer »", async () => {
+    expect(await show("PENDING_PAYMENT", { status: 500 })).toContain("Rechargez la page avant de payer");
+    expect(button(/^Payer/)).toBeNull();
+  });
+
   it("a paid order reads no payment", async () => {
-    await show("PREPARING" as Order["status"], { status: 500 });
+    await show("PAID", { status: 500 });
     expect(reads).not.toContain(PAYMENTS);
+  });
+});
+
+describe("the payment's page once the order moved on (story 08-01, review 2)", () => {
+  const open = (status: Order["status"], state: Payment["state"]) => {
+    current = order(status);
+    paid = { status: 200, body: payment(state, false) };
+    return PayPage({ params: Promise.resolve({ ref: REF, locale: "fr" }) });
+  };
+
+  it.each(["READY_FOR_HANDOVER", "HANDED_OVER", "CANCELLED"] as const)("%s: « prépare vos livres » is over, back to the order", async (status) => {
+    await expect(open(status, "PAID")).rejects.toThrow(new RegExp(`^redirect .*/orders/${REF}$`));
+  });
+
+  it("paid or being prepared: « C’est payé »; money owed back is said whatever the order became", async () => {
+    for (const status of ["PENDING_PAYMENT", "PAID", "ACCEPTED"] as const) await expect(open(status, "PAID")).resolves.toBeTruthy();
+    for (const status of ["CANCELLED", "HANDED_OVER"] as const) await expect(open(status, "REFUND_DUE")).resolves.toBeTruthy();
   });
 });

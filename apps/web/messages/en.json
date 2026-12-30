@@ -945,6 +945,7 @@
       "ORDER_NOT_READY": "This order no longer awaits its handover: no new code.",
       "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
       "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
+      "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
       "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards."
     },
     "handoverCode": {
@@ -1002,8 +1003,9 @@
       "numberInvalid": "Cameroon mobile number expected (6XX XX XX XX).",
       "failed": "The payment could not be requested. Try again.",
       "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
+      "numberLimited": "Too many payment requests for this number. Try again in an hour, or pay with another number.",
       "notice": {
-        "underWay": "A payment is under way for this order: do not pay again. You can cancel the order if it does not go through.",
+        "underWay": "A payment is under way for this order: do not pay again. If it does not go through, the order ends by itself when the reservation is over.",
         "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
       },
       "backToOrder": "See the order",
@@ -1035,9 +1037,10 @@
       "checking": {
         "status": "Checking",
         "title": "Checking your payment.",
-        "text": "The operator has not answered us yet. Do not pay a second time: your order updates as soon as we have the answer. You can close this page.",
+        "text": "We do not know yet whether your payment went through. Do not pay a second time. If it is not confirmed before {time}, your order ends by itself. You can close this page.",
         "ended": "This order is over while its payment is still being checked. Do not approve the request on your phone any more, and do not pay again. If the money still reaches us, it will be owed back to you.",
-        "again": "Check now"
+        "again": "Check now",
+        "unreadable": "We cannot check the payment right now. Try again in a moment."
       },
       "failure": {
         "status": "Payment not completed",
@@ -3048,6 +3051,7 @@
     "ORDER_NOT_FOUND": "This order cannot be found.",
     "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
     "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
+    "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
     "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards.",
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
