@@ -48,3 +48,25 @@ The run proves the workflows against the **preview** database (same secrets name
 | 3 | 30-day lifecycle rule on the bucket | Not proven: no bucket. Command in `docs/ops/backups.md` |
 | 4 | The role only reads | `scripts/backup.test.mjs::the backup role is granted reading only`; refusals on a real database (outside verify, Result) |
 | 5 | Manual restore on the preview following the runbook | Not proven on the preview. Local restore into a new database (outside verify, Result) |
+
+## Review findings
+
+### Round 1 — FAIL (two independent reviewers) — 1 P1, 4 P2, 12 P3
+
+- [ ] P1 .github/workflows/backup-restore-test.yml:36-45 — GitHub prints the service container's log when the job stops, and PostgreSQL logs `DETAIL`, `CONTEXT` and `STATEMENT` on any error: a failed restore of production puts emails, phones and hashes in a public log (seen with test data on CI run 50353528129) — fix: the server logs nothing of the data before the restore starts (`log_min_messages` and `log_min_error_statement` at `panic`, or a container whose log is never printed); a test that fails without it, proven on a local PostgreSQL container with a failing row.
+- [ ] P2 story.md:21 — a botched replacement lost the end of criterion 5, the `## Commands` and `## Human to-do` headings and two owner to-dos — fix: restore them from e5133164, put the three new to-dos under the heading.
+- [ ] P2 docs/ops/backups.md step 4, apps/api/prisma/sql/backup-role.sql:5 — `\password` sends a hashed password, which Neon is reported to refuse (one third-party report) — fix: a documented `ALTER ROLE` in plain text that keeps the password out of the command line and history; to-do: tried on the preview first.
+- [ ] P2 docs/ops/backups.md « Restaurer à la main » — a lost Neon project is not covered: no new project step, the recreated role has no password, `PRODUCTION_DB_HOST` keeps guarding the dead host — fix: the three added.
+- [ ] P2 scripts/backup/dump.sh:39 — a manual run after an accident overwrites the good copy of the same day — fix: never overwrite; a second run the same day gets the time in its name; restore-check reads both forms; test with two runs.
+- [ ] P3 one read-write token serves both workflows and can delete every backup — fix: a read-only token for the restore test, an R2 bucket lock, both in the runbook and the to-do.
+- [ ] P3 the age private key is a repository secret any pushed branch can read — fix: a GitHub `environment` limited to the deployed branches, declared in both workflows; to-do line.
+- [ ] P3 backup-role.sql:12-17 — an existing role with admin attributes or memberships is accepted — fix: raise an exception.
+- [ ] P3 restore-check.sh:67 — a migration merged after the dump fails a good backup — fix: the last migration recorded with the dump, or a known older one accepted and its lag reported.
+- [ ] P3 restore-check.sh:44 — « too old » blocks an emergency restore and says no way out — fix: name `BACKUP_OBJECT_KEY` in the message and the runbook.
+- [ ] P3 a disabled schedule is silent while the 30-day rule empties the bucket — fix: said in the runbook with its consequence; a heartbeat monitor as a to-do, with 13-05.
+- [ ] P3 the schedules run before anything is configured: a failure and a public issue every night — fix: the scheduled runs wait for a repository variable `BACKUP_ENABLED`, saying so in the job summary; dispatch stays open; to-do line.
+- [ ] P3 scripts/backup/lib.sh `s3()` — the AWS CLI's errors reach the public log unfiltered — fix: through `show_errors`.
+- [ ] P3 backup-restore-test.yml:32 — a mutable image tag receives the decrypted database — fix: pinned by digest.
+- [ ] P3 scripts/backup/report-failure.sh:11 — an outsider's issue with the same title swallows the alerts — fix: only issues opened by the workflow's own account.
+- [ ] P3 lib.sh:45, dump.sh:36 — connection URLs with the password are command arguments — fix: through the environment.
+- [ ] P3 docs — `PG_MAJOR` must be the database's own major version; the R2 token must also be kept in the password manager; the role's limits (temporary tables) said in the SQL comment; 30 days of backups to be said in 13-03's privacy text (a line in that story).
