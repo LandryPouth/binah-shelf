@@ -75,6 +75,15 @@ describe('the production start-up check (story 13-01)', () => {
     expect(ALL_OR_NONE.find((group) => group.includes('WHATSAPP_TEMPLATE_ORDER_READY'))).toHaveLength(9);
   });
 
+  // Story 08-01: production never pays through the simulated provider.
+  it('refuses PAYMENT_PROVIDER=simulated in production, naming it, and accepts mmgate', () => {
+    expect(productionProblems({ ...productionExample(), PAYMENT_PROVIDER: 'simulated' })).toEqual([
+      'PAYMENT_PROVIDER is refused (simulated is for development and tests only: production pays through MMGate)',
+    ]);
+    expect(productionProblems({ ...productionExample(), PAYMENT_PROVIDER: 'mmgate' })).toEqual([]);
+    expect(productionProblems({ NODE_ENV: 'test', PAYMENT_PROVIDER: 'simulated' })).toEqual([]);
+  });
+
   it('checks nothing conditional in development and tests', () => {
     expect(productionProblems({ NODE_ENV: 'development', TRANSLATION_PROVIDER: 'deepl', GOOGLE_CLIENT_ID: 'x' })).toEqual([]);
   });

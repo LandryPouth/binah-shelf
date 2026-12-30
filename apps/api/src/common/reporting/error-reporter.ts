@@ -6,8 +6,12 @@ import { scrubReportText } from './scrub.js';
 
 /** Where an unexpected error happened, joined to the logs by the request id. */
 export type ErrorContext = {
-  /** `notification`: a WhatsApp message the provider refused (story 11-01), never its number or parameters. */
-  source: 'http' | 'cron' | 'notification';
+  /**
+   * `notification`: a WhatsApp message the provider refused (story 11-01), never its number or parameters.
+   * `payment`: a payment provider's answer we cannot read or that is ours to fix (story 08-01): its
+   * normalised kind and code only, never the number, the URL or the token.
+   */
+  source: 'http' | 'cron' | 'notification' | 'payment';
   requestId?: string;
   /** Our API error code (`INTERNAL`, `SERVICE_UNAVAILABLE`…), a constant. */
   errorCode?: string;

@@ -6174,7 +6174,7 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "settings" | "security";
+        JournalKind: "shops" | "callbacks" | "moderation" | "orders" | "payments" | "settings" | "security";
         JournalActorDto: {
             /**
              * @description « Vous », « Système », a name, or « Compte supprimé »

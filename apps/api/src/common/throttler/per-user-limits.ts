@@ -106,6 +106,12 @@ export const PER_USER_LIMITS = {
    * the thread is a record, not a chat (WhatsApp stays the conversation).
    */
   perUserDispute: { ttl: 3_600_000, limit: () => limitFrom('DISPUTE_ACCOUNT_LIMIT', 20) },
+  /**
+   * « Payer » (`POST /v1/orders/{ref}/payments`, story 08-01): 10 an hour. A reader pays once, retries
+   * a refused payment a few times; each call may ask the operator to push a request to a phone, so a
+   * script must not ring a number in a loop.
+   */
+  perUserPayment: { ttl: 3_600_000, limit: () => limitFrom('PAYMENT_ACCOUNT_LIMIT', 10) },
 } as const;
 
 export type PerUserLimitName = keyof typeof PER_USER_LIMITS;
@@ -135,6 +141,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'ISBN_PREFIX_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
   'DISPUTE_ACCOUNT_LIMIT',
+  'PAYMENT_ACCOUNT_LIMIT',
 ] as const;
 
 /**

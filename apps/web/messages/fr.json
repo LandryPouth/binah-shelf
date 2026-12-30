@@ -2567,6 +2567,7 @@
     },
     "refused": {
       "ORDER_NOT_FOUND": "Cette commande est introuvable.",
+    "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
       "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
@@ -2877,6 +2878,8 @@
     "OWN_ORDER": "Vous êtes l’acheteur ou la boutique de cette commande : un autre administrateur la confirme.",
     "OWN_REQUEST": "C’est votre propre demande : elle compte déjà pour vous.",
     "PAYLOAD_TOO_LARGE": "La requête est trop volumineuse.",
+    "PAYMENT_NOT_FOUND": "Aucun paiement pour cette commande.",
+    "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money arrive bientôt : payez avec MTN MoMo.",
     "PHONE_IN_USE": "Ce numéro est déjà celui d’une autre boutique.",
     "PHONE_NOT_ON_WHATSAPP": "Ce numéro n’a pas WhatsApp.",
     "PHONE_NOT_VERIFIED": "Vérifiez d’abord ce numéro avec le code reçu sur WhatsApp.",
@@ -3708,6 +3711,7 @@
       "callbacks": "Rappels",
       "orders": "Commandes",
       "moderation": "Modération",
+      "payments": "Paiements",
       "settings": "Réglages",
       "security": "Sécurité"
     },
@@ -3716,6 +3720,7 @@
       "callbacks": "Rappel",
       "moderation": "Modération",
       "orders": "Commande",
+      "payments": "Paiement",
       "settings": "Réglage",
       "security": "Sécurité",
       "other": "Autre"
@@ -3745,6 +3750,9 @@
       "DISPUTE_REFUND_AGREED": "Remboursement accepté par la boutique",
       "DISPUTE_RESOLVED": "Litige résolu",
       "DISPUTE_ESCALATED": "Litige transmis à Binah Shelf",
+      "PAYMENT_SUCCEEDED": "Paiement confirmé par l’opérateur",
+      "PAYMENT_FAILED": "Paiement refusé ou annulé",
+      "PAYMENT_UNMATCHED": "Paiement reçu pour une commande qui ne pouvait plus être payée",
       "REQUEST_HIDDEN": "Demande masquée",
       "REQUEST_REPORTED": "Demande signalée par une boutique",
       "ISBN_FACTS_CORRECTED": "Fiche corrigée",

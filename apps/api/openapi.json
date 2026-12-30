@@ -21386,6 +21386,7 @@
           "callbacks",
           "moderation",
           "orders",
+          "payments",
           "settings",
           "security"
         ]
