@@ -107,6 +107,32 @@ describe('MmgateProvider (v2, never called for real here): what it sends and how
     }
   });
 
+  it('never follows a redirect: the token would go with it', async () => {
+    const { createServer } = await import('node:http');
+    const seen: Array<string | string[] | undefined> = [];
+    const elsewhere = createServer((req, res) => {
+      seen.push(req.headers['x-partner-token']);
+      res.end(JSON.stringify({ IDOPER: 'OP1', ETATO: 400 }));
+    });
+    await new Promise<void>((resolve) => elsewhere.listen(0, '127.0.0.1', resolve));
+    const to = `http://127.0.0.1:${(elsewhere.address() as { port: number }).port}`;
+    const moved = createServer((_req, res) => res.writeHead(302, { location: to }).end());
+    await new Promise<void>((resolve) => moved.listen(0, '127.0.0.1', resolve));
+    try {
+      const provider = new MmgateProvider(TOKEN, `http://127.0.0.1:${(moved.address() as { port: number }).port}`);
+      await expect(provider.status('OP1')).rejects.toEqual(new ProviderUnreachable('network'));
+      expect(seen).toEqual([]);
+    } finally {
+      moved.close();
+      elsewhere.close();
+    }
+  });
+
+  it('asks about one operation and refuses an answer about another', async () => {
+    const { fetcher } = recorder(JSON.stringify({ IDOPER: 'OP2', ETATO: 400 }));
+    expect(await new MmgateProvider(TOKEN, MMGATE_BASE_URL_DEFAULT, fetcher).status('OP1')).toMatchObject({ kind: 'unknown' });
+  });
+
   it('gives up after its timeout', async () => {
     const slow: Fetch = (_url, init) =>
       new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'TimeoutError' }))));

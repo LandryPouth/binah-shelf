@@ -49,7 +49,7 @@ export class SimulatedProvider implements PaymentProvider {
     const steps = STATUS_STEPS[script];
     const step = this.steps.get(idoper) ?? 0;
     this.steps.set(idoper, Math.min(step + 1, steps.length - 1));
-    return normalise('status', { IDOPER: idoper, ETATO: steps[Math.min(step, steps.length - 1)] });
+    return normalise('status', { IDOPER: idoper, ETATO: steps[Math.min(step, steps.length - 1)] }, idoper);
   }
 
   async balance(): Promise<ProviderAnswer> {

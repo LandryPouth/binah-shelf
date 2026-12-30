@@ -12,7 +12,8 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['collection inserted, ETAT as a string', 'collect', { IDOPER: 'OP124', ETAT: '200' }, { kind: 'accepted', idoper: 'OP124' }],
   ['collection inserted, numeric IDOPER', 'collect', { IDOPER: 98765, ETAT: 200 }, { kind: 'accepted', idoper: '98765' }],
   ['collection 200 without IDOPER', 'collect', { ETAT: 200 }, { kind: 'unknown', raw: { route: 'collect', etat: 200, codeInterpretation: null } }],
-  ['collection: send failure 201', 'collect', { ETAT: 201 }, { kind: 'cancelled' }],
+  ['collection: send failure 201, nothing inserted: the phone was never asked', 'collect', { ETAT: 201 }, { kind: 'not_sent' }],
+  ['collection: send failure 201 with an IDOPER is followed', 'collect', { ETAT: 201, IDOPER: 'OP125' }, { kind: 'accepted', idoper: 'OP125' }],
   ['collection: identification 202', 'collect', { ETAT: 202 }, { kind: 'bad_number' }],
   ['collection: identification 205', 'collect', { ETAT: '205' }, { kind: 'bad_number' }],
   ['collection: partner 500', 'collect', { ETAT: 500 }, { kind: 'auth' }],
@@ -26,7 +27,8 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
 
   // §4.1 POST /v2/disbursements
   ['payout inserted', 'disburse', { IDOPER: 'OP200', CDPRT: 'DND886', BENO: '699000000', MONT: 5000, ETAT: 300, api: 'v2' }, { kind: 'accepted', idoper: 'OP200' }],
-  ['payout: send failure 301', 'disburse', { ETAT: 301 }, { kind: 'cancelled' }],
+  ['payout: send failure 301', 'disburse', { ETAT: 301 }, { kind: 'not_sent' }],
+  ['payout: send failure 301 with an IDOPER is followed', 'disburse', { ETAT: 301, IDOPER: 'OP201' }, { kind: 'accepted', idoper: 'OP201' }],
   ['payout: identification 302', 'disburse', { ETAT: 302 }, { kind: 'bad_number' }],
   ['payout: identification 304', 'disburse', { ETAT: 304 }, { kind: 'bad_number' }],
   ['payout: identification 306', 'disburse', { ETAT: 306 }, { kind: 'bad_number' }],
@@ -69,6 +71,10 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
   ['wrong token on a status', 'status', { ETAT: 309, codeInterpretation: 'V2_TOKEN_INVALID' }, { kind: 'auth' }],
   ['unknown route (probed)', 'collect', { ETAT: 404, codeInterpretation: 'V2_ROUTE_UNKNOWN', routes: ['a'] }, { kind: 'unknown', raw: { route: 'collect', etat: 404, codeInterpretation: 'V2_ROUTE_UNKNOWN' } }],
 
+  // Decimal digits only: `Number` reads each of these as 400 or 200
+  ...['0x190', '4e2', '0b110010000', '400.0', '+400'].map((code): (typeof cases)[number] => [`status: ${code} is not 400`, 'status', { IDOPER: 'OP123', ETATO: code }, { kind: 'unknown', raw: { route: 'status', etat: null, codeInterpretation: null } }]),
+  ['collection: 0xc8 is not 200', 'collect', { IDOPER: 'OP1', ETAT: '0xc8' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+
   // Whatever else: unknown, never success
   ['not an object', 'status', 'OK', { kind: 'unknown', raw: { route: 'status', etat: null, codeInterpretation: null } }],
   ['null', 'collect', null, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
@@ -80,6 +86,16 @@ const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>
 describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
   it.each(cases)('%s', (_name, route, body, expected) => {
     expect(normalise(route, body)).toEqual(expected);
+  });
+
+  it('a status is read for the operation asked only: another IDOPER is unknown, « réussie » naming none too', () => {
+    const elsewhere = { kind: 'unknown', raw: { route: 'status', etat: 400, codeInterpretation: null } };
+    expect(normalise('status', { IDOPER: 'OP123', ETATO: 400 }, 'OP123')).toEqual({ kind: 'succeeded' });
+    expect(normalise('status', { IDOPER: 98765, ETATO: 400 }, '98765')).toEqual({ kind: 'succeeded' });
+    expect(normalise('status', { IDOPER: 'OP999', ETATO: 400 }, 'OP123')).toEqual(elsewhere);
+    expect(normalise('status', { ETATO: 400 }, 'OP123')).toEqual(elsewhere);
+    expect(normalise('status', { IDOPER: 'OP999', ETATO: 403 }, 'OP123')).toMatchObject({ kind: 'unknown' });
+    expect(normalise('status', { ETATO: 402 }, 'OP123')).toEqual({ kind: 'pending' });
   });
 
   it('keeps nothing of an unknown body but the route, the code and its interpretation', () => {

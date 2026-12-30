@@ -6,7 +6,7 @@ export const MMGATE_BASE_URL_DEFAULT = 'https://www.mmgate.org/mmgweb';
 /** The first call of the day took 8.8 s (probed 14/12): 30 s before giving up (G9). */
 export const MMGATE_TIMEOUT_MS = 30_000;
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<{ text(): Promise<string> }>;
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; redirect: 'error'; signal: AbortSignal }) => Promise<{ text(): Promise<string> }>;
 
 /**
  * MMGate's v2 API (study §3–4): `X-Partner-Token` from `MMGATE_API_TOKEN`, held here only and
@@ -35,20 +35,22 @@ export class MmgateProvider implements PaymentProvider {
   }
 
   status(idoper: string): Promise<ProviderAnswer> {
-    return this.call('status', 'GET', `/v2/transactions/${encodeURIComponent(idoper)}`);
+    return this.call('status', 'GET', `/v2/transactions/${encodeURIComponent(idoper)}`, undefined, idoper);
   }
 
   balance(): Promise<ProviderAnswer> {
     return this.call('balance', 'GET', '/v2/balance');
   }
 
-  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>): Promise<ProviderAnswer> {
+  private async call(route: ProviderRoute, method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, asked?: string): Promise<ProviderAnswer> {
     let text: string;
     try {
       const response = await this.fetcher(`${this.baseUrl.replace(/\/+$/, '')}${path}`, {
         method,
         headers: { 'X-Partner-Token': this.token, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
+        // Never followed: the token's header would go to wherever the redirect points.
+        redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       text = await response.text();
@@ -63,6 +65,6 @@ export class MmgateProvider implements PaymentProvider {
     } catch {
       json = null;
     }
-    return normalise(route, json);
+    return normalise(route, json, asked);
   }
 }

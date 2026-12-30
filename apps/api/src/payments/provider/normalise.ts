@@ -20,8 +20,10 @@ export type ProviderAnswer =
   | { kind: 'pending' }
   /** Status 400: done. */
   | { kind: 'succeeded' }
-  /** Status 403, or a send failure (201 / 301): final, nothing taken. */
+  /** Status 403: refused or cancelled on the phone. Final, nothing taken. */
   | { kind: 'cancelled' }
+  /** A send failure (201 / 301) with no IDOPER: nothing was inserted, the phone was never asked. */
+  | { kind: 'not_sent' }
   /** 600: same number, amount and operator within ~10 min; nothing created (G3, 08-02). */
   | { kind: 'duplicate' }
   /** 311: the modem lacks liquidity; nothing debited; `max` is one operation's capacity (G6, 08-06). */
@@ -48,14 +50,16 @@ const CONSTANT = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** A finite number from a number or a numeric string, else null. */
-function numeric(value: unknown): number | null {
+/** An amount: a finite number, or a string in decimal digits (`Number` alone also reads '0x190' and '4e2'). */
+function amountOf(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string' && value.trim() !== '') {
-    const read = Number(value.trim());
-    return Number.isFinite(read) ? read : null;
-  }
-  return null;
+  return typeof value === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(value) ? Number(value) : null;
+}
+
+/** A result code: a whole number, or a string of decimal digits only; anything else is no code. */
+function codeOf(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isInteger(value) ? value : null;
+  return typeof value === 'string' && /^\s*\d{1,6}\s*$/.test(value) ? Number(value) : null;
 }
 
 function idoperOf(body: Record<string, unknown>): string | null {
@@ -65,11 +69,14 @@ function idoperOf(body: Record<string, unknown>): string | null {
   return null;
 }
 
-/** The answer of `route` for the JSON `body` MMGate returned. */
-export function normalise(route: ProviderRoute, body: unknown): ProviderAnswer {
+/**
+ * The answer of `route` for the JSON `body` MMGate returned. `asked`: the IDOPER a status read asked
+ * about; an answer that names another operation, or says « réussie » naming none, is `unknown`.
+ */
+export function normalise(route: ProviderRoute, body: unknown, asked?: string): ProviderAnswer {
   if (!isRecord(body)) return unknown(route, null, null);
   const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
-  const etat = numeric(body.ETAT);
+  const etat = codeOf(body.ETAT);
 
   // The interpretations name their case whatever the number says.
   if (interpretation === 'DOUBLON_OPERATION_PROBABLE') return { kind: 'duplicate' };
@@ -82,7 +89,9 @@ export function normalise(route: ProviderRoute, body: unknown): ProviderAnswer {
     case 'status': {
       // The tracking code lives in ETATO; an unknown id answers ETAT 404 (probed 14/12).
       if ('ETATO' in body) {
-        const etato = numeric(body.ETATO);
+        const etato = codeOf(body.ETATO);
+        const named = idoperOf(body);
+        if (asked !== undefined && named !== asked && (named !== null || etato === 400)) return unknown(route, etato, interpretation);
         if (etato === 400) return { kind: 'succeeded' };
         if (etato === 401 || etato === 402) return { kind: 'pending' };
         if (etato === 403) return { kind: 'cancelled' };
@@ -96,20 +105,20 @@ export function normalise(route: ProviderRoute, body: unknown): ProviderAnswer {
     }
     case 'collect':
       if (etat === 200) return accepted(body, route, etat, interpretation);
-      if (etat === 201) return { kind: 'cancelled' };
+      if (etat === 201) return sendFailed(body);
       if (etat !== null && etat >= 202 && etat <= 205) return { kind: 'bad_number' };
       return common(route, etat, interpretation);
     case 'disburse':
       if (etat === 300) return accepted(body, route, etat, interpretation);
-      if (etat === 301) return { kind: 'cancelled' };
+      if (etat === 301) return sendFailed(body);
       if (etat === 302 || etat === 303 || etat === 304 || etat === 306 || etat === 310) return { kind: 'bad_number' };
       if (etat === 305) return { kind: 'ceiling' };
       if (etat === 307) return { kind: 'balance' };
-      if (etat === 311) return { kind: 'modem_liquidity', max: numeric(body.capaciteMaxUneOperation) };
+      if (etat === 311) return { kind: 'modem_liquidity', max: amountOf(body.capaciteMaxUneOperation) };
       return common(route, etat, interpretation);
     case 'balance': {
       if (etat !== 200) return common(route, etat, interpretation);
-      const amount = numeric(body.SOLDE);
+      const amount = amountOf(body.SOLDE);
       return amount === null ? unknown(route, etat, interpretation) : { kind: 'solde', amount };
     }
   }
@@ -118,6 +127,15 @@ export function normalise(route: ProviderRoute, body: unknown): ProviderAnswer {
 function accepted(body: Record<string, unknown>, route: ProviderRoute, etat: number, interpretation: string | null): ProviderAnswer {
   const idoper = idoperOf(body);
   return idoper ? { kind: 'accepted', idoper } : unknown(route, etat, interpretation);
+}
+
+/**
+ * « Échec d'envoi » (201 / 301). With an IDOPER, MMGate inserted an operation: it is followed like
+ * any other, its status says how it ended. Without one, nothing exists.
+ */
+function sendFailed(body: Record<string, unknown>): ProviderAnswer {
+  const idoper = idoperOf(body);
+  return idoper ? { kind: 'accepted', idoper } : { kind: 'not_sent' };
 }
 
 /** The codes collections and payouts share. */

@@ -10,7 +10,8 @@ import type { ProviderAnswer } from './provider/normalise.js';
  * - `UNKNOWN`: nobody knows whether money moved (a timeout, an answer we cannot read to a collect):
  *   never resent (G9), resolved by its IDOPER or by the owner (08-09);
  * - `WAIT`: no news (unreachable, unreadable): the operation keeps its state and is read again.
- * `report`: an answer that is ours to fix or that we cannot read, sent to Sentry by its kind only.
+ * `report`: an answer that is ours to fix, that we cannot read, or a collect nobody answered (money
+ * may move and only the owner can tell), sent to Sentry by its kind only.
  */
 export type OperationStep = {
   to: 'ACCEPTED' | 'PENDING' | 'SUCCEEDED' | 'CANCELLED' | 'UNKNOWN' | 'WAIT';
@@ -23,7 +24,7 @@ export type StoredAnswer = { kind: string } & Record<string, string | number | n
 
 /** `collect`'s answer, or `unreachable` when the call timed out or never left. */
 export function stepAfterCollect(answer: ProviderAnswer | 'unreachable'): OperationStep {
-  if (answer === 'unreachable') return { to: 'UNKNOWN', report: false };
+  if (answer === 'unreachable') return { to: 'UNKNOWN', report: true };
   switch (answer.kind) {
     case 'accepted':
       return { to: 'ACCEPTED', idoper: answer.idoper, report: false };
@@ -32,6 +33,7 @@ export function stepAfterCollect(answer: ProviderAnswer | 'unreachable'): Operat
     case 'bad_number':
       return { to: 'CANCELLED', report: false };
     // Nothing was created: final for this operation, and ours (or MMGate's) to fix.
+    case 'not_sent':
     case 'auth':
     case 'invalid':
     case 'ceiling':
@@ -64,6 +66,7 @@ export function stepAfterStatus(answer: ProviderAnswer | 'unreachable'): Operati
     case 'invalid':
     case 'unknown':
     case 'accepted':
+    case 'not_sent':
     case 'duplicate':
     case 'modem_liquidity':
     case 'ceiling':

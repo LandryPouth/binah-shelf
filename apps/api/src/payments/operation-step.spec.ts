@@ -6,7 +6,7 @@ describe('stepAfterCollect (story 08-01): what « Payer »’s call does to its 
   });
 
   it('never resends a timeout: UNKNOWN (G9)', () => {
-    expect(stepAfterCollect('unreachable')).toEqual({ to: 'UNKNOWN', report: false });
+    expect(stepAfterCollect('unreachable')).toEqual({ to: 'UNKNOWN', report: true });
   });
 
   it('ends a refusal, a duplicate, a bad number: nothing was created', () => {
@@ -14,7 +14,7 @@ describe('stepAfterCollect (story 08-01): what « Payer »’s call does to its 
   });
 
   it('ends and reports what is ours to fix', () => {
-    for (const kind of ['auth', 'invalid', 'ceiling', 'balance'] as const) expect(stepAfterCollect({ kind })).toEqual({ to: 'CANCELLED', report: true });
+    for (const kind of ['not_sent', 'auth', 'invalid', 'ceiling', 'balance'] as const) expect(stepAfterCollect({ kind })).toEqual({ to: 'CANCELLED', report: true });
     expect(stepAfterCollect({ kind: 'modem_liquidity', max: 5000 })).toEqual({ to: 'CANCELLED', report: true });
   });
 
