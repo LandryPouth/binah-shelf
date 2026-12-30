@@ -17,12 +17,12 @@ Exposed on the internet, the app must not be framed, sniffed, downgraded to HTTP
 
 ## Acceptance Criteria
 
-- [ ] Given any API response in production mode, When inspected, Then it carries HSTS, nosniff, `frame-ancestors 'none'` and the referrer policy, and no `X-Powered-By`.
-- [ ] Given a request from an origin not in the list with credentials, When it calls the API, Then the CORS preflight refuses it; from the web origin, Then it passes.
-- [ ] Given the web in production mode, When a page renders, Then its CSP has a per-request nonce, the page works (home, search, book page, sell form with photo upload, checkout, admin), and the browser console shows no CSP violation on these pages.
-- [ ] Given the session cookie in production mode, When set, Then `HttpOnly`, `Secure` and `SameSite` are as specified (test).
-- [ ] Given a workflow using `actions/checkout@v4`, When the tests run, Then they fail asking for a SHA.
-- [ ] Given `/.well-known/security.txt`, When fetched, Then it is valid (contact, expires) and served as text.
+- [x] Given any API response in production mode, When inspected, Then it carries HSTS, nosniff, `frame-ancestors 'none'` and the referrer policy, and no `X-Powered-By`.
+- [x] Given a request from an origin not in the list with credentials, When it calls the API, Then the CORS preflight refuses it; from the web origin, Then it passes.
+- [x] Given the web in production mode, When a page renders, Then its CSP has a per-request nonce, the page works (home, search, book page, sell form with photo upload, checkout, admin), and the browser console shows no CSP violation on these pages.
+- [x] Given the session cookie in production mode, When set, Then `HttpOnly`, `Secure` and `SameSite` are as specified (test).
+- [x] Given a workflow using `actions/checkout@v4`, When the tests run, Then they fail asking for a SHA.
+- [x] Given `/.well-known/security.txt`, When fetched, Then it is valid (contact, expires) and served as text.
 - [ ] Given the pages above at 390 px and 1440 px in `/fr` and `/en` under the enforced CSP, When opened with `cdt`, Then no violation and no broken image or script.
 
 ## Edge Cases
