@@ -22,6 +22,26 @@ BEGIN
        OR EXISTS (SELECT FROM pg_auth_members m WHERE m.member = r.oid))) THEN
     RAISE EXCEPTION 'binah_backup already exists with admin rights or memberships: drop it or strip them, then run this file again';
   END IF;
+  -- Nor may it own anything, or write here: directly, through PUBLIC, or on the tables to come.
+  IF EXISTS (SELECT FROM pg_roles r WHERE r.rolname = 'binah_backup' AND (
+       EXISTS (SELECT FROM pg_shdepend d
+         WHERE d.refclassid = 'pg_authid'::regclass AND d.refobjid = r.oid AND d.deptype = 'o')
+       OR has_database_privilege(r.oid, current_database(), 'CREATE')
+       OR EXISTS (SELECT FROM pg_namespace n
+         WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+           AND has_schema_privilege(r.oid, n.oid, 'CREATE'))
+       OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+           AND CASE
+             WHEN c.relkind = 'S' THEN has_sequence_privilege(r.oid, c.oid, 'USAGE, UPDATE')
+             WHEN c.relkind IN ('r', 'p', 'v', 'm', 'f') THEN
+               has_table_privilege(r.oid, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+               OR has_any_column_privilege(r.oid, c.oid, 'INSERT, UPDATE, REFERENCES')
+           END)
+       OR EXISTS (SELECT FROM pg_default_acl d, aclexplode(d.defaclacl) a
+         WHERE a.grantee = r.oid AND d.defaclobjtype IN ('r', 'S') AND a.privilege_type <> 'SELECT'))) THEN
+    RAISE EXCEPTION 'binah_backup already exists and owns objects or can write: drop it or revoke those rights, then run this file again';
+  END IF;
 END
 $$;
 

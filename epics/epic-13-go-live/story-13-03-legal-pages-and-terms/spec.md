@@ -10,7 +10,7 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 
 - Pages (public, indexed, in the footer), each in fr and en as next-intl messages or MDX per locale, never machine-translated:
   - `/fr|en/legal/terms` (CGU / CGV marketplace: roles of Binah Shelf, shops and readers; listing rules P1–P5; orders, the two handover modes, the 4-digit code; disputes as in epic 09; « paiement : à venir » until epic 08; suspension and withdrawal of epic 10; liability; applicable law: Cameroon);
-  - `/…/legal/privacy` (data collected per feature, purposes, legal bases, retention — sessions, ProductView 90 days, dispute photos 1 year, backups 30 days —, recipients and processors with their regions, transfers outside Cameroon, rights and how to exercise them, contact);
+  - `/…/legal/privacy` (data collected per feature, purposes, legal bases, retention — sessions, ProductView 90 days, dispute photos 1 year, backups about 31 days —, recipients and processors with their regions, transfers outside Cameroon, rights and how to exercise them, contact);
   - `/…/legal/notice` (publisher identity from `apps/web/lib/publisher.ts`, host details);
   - `/…/legal/cookies` (only necessary cookies today; Sentry and analytics if any).
   - Every page shows its version and date. Text marked « Version provisoire, en cours de relecture » until the owner records the lawyer's review (a flag in `publisher.ts`).
@@ -35,7 +35,7 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 ## Edge Cases
 
 - Existing development accounts (no acceptance): they get the acceptance step; the seed accepts the current version for its accounts.
-- Backups are kept 30 days (story 13-04, `docs/ops/backups.md`): the privacy page says erased data stays in them, encrypted, up to 30 days, and that erasures are redone after a restore.
+- Backups are kept 30 days, deletion can take a day more (story 13-04, `docs/ops/backups.md`): the privacy page says erased data stays in them, encrypted, about 31 days, and that erasures are redone after a restore.
 - A user deleting their account: acceptance dates go with the account (anonymised).
 - Admin accounts accept like everyone.
 

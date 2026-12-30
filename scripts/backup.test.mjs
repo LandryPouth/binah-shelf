@@ -60,11 +60,15 @@ case "$cmd" in
     esac ;;
   's3api list-objects-v2') (cd "$STUB_DIR/bucket" && find . -type f -printf '%P\\t'); echo ;;
 esac`,
+  // Like the real one: only the --json fields come out, then the --jq filter applies; --app
+  // github-actions finds no issue the workflows open (seen on public repositories).
   gh: `echo "$*" >> "$STUB_DIR/gh.log"
-if [ "$2" = list ]; then
-  if [[ "$*" == *'--app github-actions'* ]]; then echo "\${STUB_ISSUE:-}"; else echo "\${STUB_OUTSIDER_ISSUE:-\${STUB_ISSUE:-}}"; fi
-fi
-exit 0`,
+[ "$2" = list ] || exit 0
+app= fields= filter=.
+while [ $# -gt 0 ]; do case $1 in --app) app=1 ;; --json) fields=$2 ;; --jq) filter=$2 ;; esac; shift; done
+issues='[]'
+[ -n "$app" ] || [ ! -f "$STUB_DIR/issues.json" ] || issues=$(cat "$STUB_DIR/issues.json")
+jq --arg f "$fields" 'map(. as $i | reduce ($f | split(","))[] as $k ({}; .[$k] = $i[$k]))' <<< "$issues" | jq -r "$filter"`,
 };
 
 function sandbox() {
@@ -182,14 +186,25 @@ test('restore: fails on a corrupted or empty object, an empty bucket and a stale
   refused(restore(stale), /too old/);
 });
 
+const REPORT = { GH_TOKEN: 't', GH_REPO: 'o/r', ISSUE_TITLE: 'Nightly backup failed', RUN_URL: 'https://example.invalid/1' };
+const issue = (number, login, title = REPORT.ISSUE_TITLE) => ({ number, title, author: { login } });
+function report(issues) {
+  const dir = sandbox();
+  writeFileSync(join(dir, 'issues.json'), JSON.stringify(issues));
+  const r = run('report-failure.sh', dir, REPORT);
+  assert.equal(r.status, 0, r.out);
+  return readFileSync(join(dir, 'gh.log'), 'utf8');
+}
+
 test('a failed run opens one issue, then comments on it', () => {
-  const env = { GH_TOKEN: 't', GH_REPO: 'o/r', ISSUE_TITLE: 'Nightly backup failed', RUN_URL: 'https://example.invalid/1' };
-  const first = sandbox();
-  assert.equal(run('report-failure.sh', first, env).status, 0);
-  assert.match(readFileSync(join(first, 'gh.log'), 'utf8'), /issue create --title Nightly backup failed/);
-  const again = sandbox();
-  assert.equal(run('report-failure.sh', again, { ...env, STUB_ISSUE: '7' }).status, 0);
-  assert.match(readFileSync(join(again, 'gh.log'), 'utf8'), /issue comment 7/);
+  assert.match(report([]), /issue create --title Nightly backup failed/);
+  const log = report([
+    issue(9, 'outsider'),
+    issue(8, 'app/github-actions', 'Backup restore test failed'),
+    issue(7, 'app/github-actions'),
+  ]);
+  assert.match(log, /issue comment 7 /);
+  assert.doesNotMatch(log, /issue create/);
 });
 
 test('the backup workflows pin their actions, run the scripts and report a failure', () => {
@@ -293,20 +308,85 @@ test('connection passwords reach the tools by the environment, never as argument
 });
 
 test("an outsider's issue with the same title does not swallow the alert", () => {
-  const dir = sandbox();
-  const env = { GH_TOKEN: 't', GH_REPO: 'o/r', ISSUE_TITLE: 'Nightly backup failed', RUN_URL: 'https://example.invalid/1' };
-  assert.equal(run('report-failure.sh', dir, { ...env, STUB_OUTSIDER_ISSUE: '9' }).status, 0);
-  assert.match(readFileSync(join(dir, 'gh.log'), 'utf8'), /issue create/);
+  assert.match(report([issue(9, 'outsider')]), /issue create/);
 });
 
 test('scheduled runs wait for BACKUP_ENABLED, both workflows read their secrets from the environment', () => {
   for (const file of ['backup.yml', 'backup-restore-test.yml']) {
     const text = workflow(file);
     assert.match(text, /if: github\.event_name == 'workflow_dispatch' \|\| vars\.BACKUP_ENABLED == 'true'/);
-    assert.match(text, /vars\.BACKUP_ENABLED != 'true'[\s\S]*GITHUB_STEP_SUMMARY/);
     assert.match(text, /result != 'skipped'/);
+    assert.match(text, /needs\.gate\.result == 'failure'/);
     assert.match(text, /\n    environment: backup\n/);
   }
+});
+
+// The gate job's own script, taken from the workflow and run as GitHub runs it.
+function gate(file, value, event) {
+  const job = workflow(file).match(/\n  gate:\n([\s\S]*?)\n\n  [\w-]+:\n/)?.[1];
+  assert.ok(job, `${file} has no gate job`);
+  assert.match(job, /BACKUP_ENABLED: \$\{\{ vars\.BACKUP_ENABLED \}\}\n {10}EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.doesNotMatch(job, /\n    if:/);
+  const script = job.match(/\n {8}run: \|\n((?: {10}.*(?:\n|$))+)/)[1].replace(/^ {10}/gm, '');
+  const summary = join(sandbox(), 'summary');
+  writeFileSync(summary, '');
+  const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, BACKUP_ENABLED: value, EVENT: event, GITHUB_STEP_SUMMARY: summary },
+  });
+  return { status: r.status, out: r.stdout + r.stderr, summary: readFileSync(summary, 'utf8') };
+}
+
+test('the gate says when the schedules are off and fails on a value that is not true', () => {
+  for (const file of ['backup.yml', 'backup-restore-test.yml']) {
+    for (const value of ['true', 'TRUE']) { // GitHub compares strings without case
+      const on = gate(file, value, 'schedule');
+      assert.equal(on.status, 0, on.out);
+      assert.doesNotMatch(on.out + on.summary, /::warning|::error|BACKUP_ENABLED/);
+    }
+    for (const event of ['schedule', 'workflow_dispatch']) {
+      const unset = gate(file, '', event);
+      assert.equal(unset.status, 0, unset.out);
+      assert.match(unset.out, /::warning::.*BACKUP_ENABLED/);
+      assert.match(unset.summary, /BACKUP_ENABLED/);
+      for (const value of ['1', 'yes', 'false', 'true ', ' true']) {
+        const wrong = gate(file, value, event);
+        assert.equal(wrong.status, 1, `${file} ${event} '${value}': ${wrong.out}`);
+        assert.match(wrong.out, /::error::.*BACKUP_ENABLED/);
+      }
+    }
+  }
+});
+
+test('a connection URL that cannot be split stops the script before any tool sees it', () => {
+  for (const url of [
+    'postgresql://backup:ab/s3cretpw@db.example.invalid/binah',
+    'postgresql://backup:ab?s3cretpw@db.example.invalid/binah',
+    'postgresql://backup:ab@s3cretpw@db.example.invalid/binah',
+    'postgresql://backup:s3cretpw%zz@db.example.invalid/binah',
+    'postgresql://backup:s3cretpw%@db.example.invalid/binah',
+    'host=db.example.invalid password=s3cretpw',
+  ]) {
+    const dir = sandbox();
+    refused(dump(dir, { BACKUP_DATABASE_URL: url }), /connection URL cannot be split/);
+    assert.equal(existsSync(join(dir, 'calls.log')), false, url);
+  }
+});
+
+test('a password keeps its backslashes, and one given by the environment is left alone', () => {
+  const dir = sandbox();
+  const r = dump(dir, { BACKUP_DATABASE_URL: String.raw`postgresql://backup:a\tb%41\\@db.example.invalid/binah` });
+  assert.equal(r.status, 0, r.out);
+  assert.ok(calls(dir).includes(String.raw`[pw=a\tbA\\]`), calls(dir));
+  const other = sandbox();
+  stored(other);
+  const checked = restore(other, { RESTORE_DATABASE_URL: 'postgresql://owner@localhost/target', PGPASSWORD: 'fromenv' });
+  assert.equal(checked.status, 0, checked.out);
+  assert.match(calls(other), /pg_restore .*owner@localhost\/target \[pw=fromenv\]/);
+});
+
+test("the runbook never puts the owner's password in a command's arguments", () => {
+  assert.doesNotMatch(runbook(), /(psql|migrate).*"\$DATABASE_URL"/);
 });
 
 test('the restore test has its own read-only token and a database image pinned by digest', () => {
@@ -320,6 +400,14 @@ test('the restore test has its own read-only token and a database image pinned b
 test('the backup role refuses an existing role with rights of its own', () => {
   const sql = readFileSync(join(ROOT, 'apps/api/prisma/sql/backup-role.sql'), 'utf8').replace(/--.*$/gm, '');
   assert.match(sql, /r\.rolsuper OR r\.rolcreatedb OR r\.rolcreaterole OR r\.rolreplication OR r\.rolbypassrls[\s\S]*pg_auth_members[\s\S]*RAISE EXCEPTION/);
+});
+
+test('the backup role refuses an existing role that owns objects or can write', () => {
+  const sql = readFileSync(join(ROOT, 'apps/api/prisma/sql/backup-role.sql'), 'utf8').replace(/--.*$/gm, '');
+  const before = sql.slice(0, sql.indexOf('GRANT'));
+  for (const check of ['pg_shdepend', 'has_table_privilege', 'has_any_column_privilege', 'has_sequence_privilege', 'has_schema_privilege', 'pg_default_acl']) {
+    assert.ok(before.includes(check), check);
+  }
 });
 
 test('the backup role is granted reading only', () => {

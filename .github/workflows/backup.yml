@@ -16,14 +16,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A scheduled run waits until the owner has set the secrets up (docs/ops/backups.md).
-  not-configured:
-    name: Not configured yet
-    if: github.event_name == 'schedule' && vars.BACKUP_ENABLED != 'true'
+  # A scheduled run waits until the owner has set the secrets up (docs/ops/backups.md). A skipped
+  # run is green: this job says so, and fails on a value that is neither unset nor true.
+  gate:
+    name: Check BACKUP_ENABLED
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: echo "Skipped, the repository variable BACKUP_ENABLED is not true (docs/ops/backups.md)." >> "$GITHUB_STEP_SUMMARY"
+      - env:
+          BACKUP_ENABLED: ${{ vars.BACKUP_ENABLED }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "${BACKUP_ENABLED,,}" in
+            true) ;;
+            '')
+              message="The repository variable BACKUP_ENABLED is not set: the scheduled runs do nothing (docs/ops/backups.md)."
+              echo "::warning::${message}"
+              echo "${message} This run: ${EVENT}." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::The repository variable BACKUP_ENABLED must be exactly true (docs/ops/backups.md)."
+              exit 1
+              ;;
+          esac
 
   backup:
     name: Dump, encrypt, upload
@@ -56,8 +71,8 @@ jobs:
 
   report:
     name: Open an issue on failure
-    needs: backup
-    if: ${{ always() && needs.backup.result != 'success' && needs.backup.result != 'skipped' }}
+    needs: [gate, backup]
+    if: ${{ always() && (needs.gate.result == 'failure' || (needs.backup.result != 'success' && needs.backup.result != 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

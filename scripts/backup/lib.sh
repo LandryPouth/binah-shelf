@@ -42,18 +42,26 @@ show_errors() { # show_errors <file>
 }
 
 # A command line is readable by every process of the machine: the password of a connection URL goes
-# to libpq through the environment. Sets DB_URL (the URL without it) and PGPASSWORD.
+# to libpq through the environment. Sets DB_URL (the URL without it) and PGPASSWORD. A URL it cannot
+# split for sure (a « / », « ? » or « @ » in the password, a « % » that encodes nothing) is refused:
+# part of the password would stay in the arguments.
 split_password() { # split_password <url>
   local password
   [[ $1 != *[?\&]password=* ]] || fail "put the password before the @ of the connection URL, not in a parameter"
   DB_URL=$1
-  if [[ $1 =~ ^(postgres(ql)?://[^:/@?]*):([^@/?]*)@(.*)$ ]]; then
-    # shellcheck disable=SC2034
-    DB_URL="${BASH_REMATCH[1]}@${BASH_REMATCH[4]}"
-    password=${BASH_REMATCH[3]}
-    printf -v PGPASSWORD '%b' "${password//%/\\x}" # percent-decoded
-    export PGPASSWORD
-  fi
+  local unsplit="the connection URL cannot be split: postgresql://user:password@host/database, a password of letters and digits"
+  [[ $1 =~ ^postgres(ql)?:// ]] || fail "$unsplit"
+  [[ $1 == *@* ]] || return 0
+  [[ $1 =~ ^(postgres(ql)?://[^:/@?]*)(:([^@/?]*))?@([^@]*)$ ]] || fail "$unsplit"
+  # shellcheck disable=SC2034
+  DB_URL="${BASH_REMATCH[1]}@${BASH_REMATCH[5]}"
+  password=${BASH_REMATCH[4]}
+  [ -n "$password" ] || return 0 # none in the URL: PGPASSWORD may already hold it
+  [[ ! $password =~ %($|[^0-9A-Fa-f]|[0-9A-Fa-f]($|[^0-9A-Fa-f])) ]] ||
+    fail "the connection URL cannot be split: a « % » of the password encodes nothing"
+  password=${password//\\/\\\\} # printf %b must give a backslash back
+  printf -v PGPASSWORD '%b' "${password//%/\\x}" # percent-decoded
+  export PGPASSWORD
 }
 
 sql() { # sql <url> <query>
