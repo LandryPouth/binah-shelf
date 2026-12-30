@@ -46,6 +46,17 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run lint:deps
       - run: pnpm run test
+      # Prisma's generics let a column the schema no longer has pass the typecheck: only a run on a
+      # fresh database catches it in the demo seed. The second run takes its « already there » paths.
+      - name: Seed the demo data on a fresh database, twice
+        env:
+          DATABASE_URL: postgresql://postgres:password@localhost:5432/binah_demo
+          DEMO_SEED_PASSWORD: ci-demo-password
+          NODE_ENV: development
+        run: |
+          pnpm --filter @binah/api exec prisma migrate deploy
+          pnpm db:seed:demo
+          pnpm db:seed:demo
       - run: pnpm run build
 
   production-build:
@@ -89,3 +100,11 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit the production dependencies
         run: pnpm audit --prod --audit-level high || echo "::warning title=Dependency audit::pnpm audit found a high or critical advisory in production dependencies (or could not run). Read this step's log."
+
+  shellcheck:
+    name: Shellcheck the backup scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck scripts/backup/*.sh
