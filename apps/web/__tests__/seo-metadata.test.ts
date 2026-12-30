@@ -29,12 +29,14 @@ const offer = (priceXaf: number, photos: string[] = []): Offer => ({
   photos,
   coverIncluded: false,
   tableOfContentsUrl: null,
+  language: "fr",
   description: null,
   handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
 });
 const PHOTO = "https://res.cloudinary.com/binah/image/upload/v1/couverture.jpg";
 const BOOK: BookPage = {
   slug: "ville-cruelle",
+  addresses: { fr: "ville-cruelle", en: "ville-cruelle" },
   title: "Ville cruelle",
   author: "Eza Boto",
   isbn: null,

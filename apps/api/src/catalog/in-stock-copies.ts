@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client.js';
 import { approvedShop, inApprovedShop, offerHandovers, type OfferHandover, ordersPausedUntil } from '../shops/public/index.js';
+import { booksOfWork } from './works.js';
 
 /*
  * The one place the catalog (the search, the public home and the book page) reads copies and
@@ -356,26 +357,29 @@ export type BookOffer = CopyDetails & {
   description: string | null;
   /** The language the description is written in (story 12-04); null: unknown (written before). */
   descriptionLang: 'fr' | 'en' | null;
+  /** The language of the copy's printing (story 15-11); null: not given. */
+  language: string | null;
   createdAt: Date;
   /** Its edition's FOUND cover when its seller kept it (story 15-01), shown after its own photos; null otherwise. */
   keptCoverUrl: string | null;
 };
 
 /**
- * The offers of the book `bookId` (the work: every edition, story 04-01), for its page (story
- * 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`: published, available stock
- * above zero) of an approved shop, cheapest first, then the oldest, then by
- * id (two offers never tie). The columns of `BookOffer`, `description` the shop's own words on
- * the copy. Not paged: a book has a handful of offers at pilot scale. The value is a bound parameter.
+ * The offers of the book `bookId` (the work: every printing, story 15-11, and every edition, story
+ * 04-01), for its page (story 04-09, rule P5 rewritten): every public copy in stock (`IN_STOCK`:
+ * published, available stock above zero) of an approved shop, cheapest first, then the oldest, then
+ * by id (two offers never tie). The columns of `BookOffer`, `description` the shop's own words on
+ * the copy, `language` its printing's. Not paged: a book has a handful of offers at pilot scale. The
+ * value is a bound parameter.
  */
 export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", ${COPY_PICTURE},
            l."description", l."descriptionLang"::text AS "descriptionLang", l."createdAt", ${KEPT_COVER} AS "keptCoverUrl",
-           ${STORE_COLUMNS}, s."city"::text AS "city"
+           ${STORE_COLUMNS}, s."city"::text AS "city", (SELECT b."language" FROM "Book" b WHERE b."id" = l."bookId") AS "language"
     FROM "Listing" l
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}
-    WHERE l."bookId" = ${bookId}::uuid AND ${IN_STOCK}
+    WHERE l."bookId" IN (${booksOfWork(bookId)}) AND ${IN_STOCK}
     ORDER BY l."priceXaf", l."createdAt", l."id"`;
 }
 

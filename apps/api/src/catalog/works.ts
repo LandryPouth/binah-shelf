@@ -1,4 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
+import type { Locale, Rayon } from '../generated/prisma/enums.js';
 
 /*
  * Story 15-11: one book, one result. A `Book` is a printing (a work as printed in one language); the
@@ -30,6 +31,25 @@ export function headOrder(languages: ReadonlyArray<string | null>): Prisma.Sql {
 /** The printing of the work `workId` (an SQL expression) a reader is shown, in the order of `headOrder`. One row. */
 export function workHead(workId: Prisma.Sql, languages: ReadonlyArray<string | null>): Prisma.Sql {
   return Prisma.sql`SELECT "id", "slug", "title", "author", "language" FROM "Book" WHERE "workId" = ${workId} ORDER BY ${headOrder(languages)} LIMIT 1`;
+}
+
+/** A printing as the book page reads it: its own fields, and its work's rayon. */
+export type Printing = {
+  id: string;
+  slug: string;
+  title: string;
+  author: string;
+  language: string | null;
+  rayon: Rayon | null;
+  summary: string | null;
+  summaryLang: Locale | null;
+};
+
+/** Every printing of the work of the book at `/books/{slug}`, the oldest first; none for an unknown address. */
+export function printingsOfSlug(slug: string): Prisma.Sql {
+  return Prisma.sql`SELECT p."id", p."slug", p."title", p."author", p."language", p."workRayon" AS "rayon", p."summary", p."summaryLang"
+    FROM "Book" b JOIN "Book" p ON p."workId" = b."workId" WHERE b."slug" = ${slug}
+    ORDER BY p."createdAt", p."id"`;
 }
 
 /** Whether the books `a` and `b` are printings of one work. */

@@ -16,6 +16,7 @@ function clientAnswering(status: number, body: unknown, seen: string[] = []) {
 // Typed as the API contract, so typecheck catches a fixture drifting from the DTO.
 const page: BookPage = {
   slug: "les-impatientes",
+  addresses: { fr: "les-impatientes", en: "les-impatientes" },
   title: "Les Impatientes",
   author: "Djaïli Amadou Amal",
   isbn: null,
@@ -38,6 +39,7 @@ const page: BookPage = {
       photos: [],
       coverIncluded: false,
       tableOfContentsUrl: null,
+      language: "fr",
       description: null,
       handover: { deliveryFromXaf: null, pickup: true, zones: [], grid: { districts: [], rests: [] }, pickupAddress: null, pickupNote: null, pausedUntil: null },
     },

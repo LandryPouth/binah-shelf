@@ -77,6 +77,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   photos: [],
   coverIncluded: false,
   tableOfContentsUrl: null,
+  language: "fr",
   description: null,
   handover: PICKUP_ONLY,
   ...over,
@@ -92,6 +93,7 @@ const PAGE = offer(3, "Page 237", 7500, { condition: "NEW", quantity: 3, store: 
 
 const book: BookPageData = {
   slug: "les-impatientes",
+  addresses: { fr: "les-impatientes", en: "les-impatientes" },
   title: "Les Impatientes",
   author: "Djaïli Amadou Amal",
   isbn: "9782490155111",

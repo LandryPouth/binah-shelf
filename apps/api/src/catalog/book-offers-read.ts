@@ -6,7 +6,7 @@ import { type BookOffer, bookOffers } from './in-stock-copies.js';
 export type InStockOffer = { storeId: string; storeName: string; city: City; condition: BookCondition; priceXaf: number };
 
 /**
- * The public offers in stock of the book `bookId` (every edition), cheapest first: the book page's
+ * The public offers in stock of the book `bookId` (every printing of its work, story 15-11, and every edition), cheapest first: the book page's
  * own rule (`bookOffers`: published, available stock above zero, approved shop), for the requests'
  * « found » sweep (story 11-04), which never reads `Listing` itself.
  */

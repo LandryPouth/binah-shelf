@@ -9142,7 +9142,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line"
+            "description": "Removed from every printing of the book, with the linked books' reverse titles; one `TITLE_ALIAS_REMOVED` journal line"
           },
           "403": {
             "description": "SECOND_FACTOR_REQUIRED",
@@ -11181,6 +11181,25 @@
         ],
         "description": "null: not given (story 04-07): no tag, no « Du même rayon »"
       },
+      "BookAddressesDto": {
+        "type": "object",
+        "properties": {
+          "fr": {
+            "type": "string",
+            "example": "deep-work-newport-fr",
+            "description": "The slug of the canonical address of the French page"
+          },
+          "en": {
+            "type": "string",
+            "example": "deep-work-newport-en",
+            "description": "The slug of the canonical address of the English page"
+          }
+        },
+        "required": [
+          "fr",
+          "en"
+        ]
+      },
       "BookFormat": {
         "type": "string",
         "enum": [
@@ -11607,6 +11626,12 @@
           "handover": {
             "$ref": "#/components/schemas/OfferHandoverDto"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "The language (ISO 639-1) of the copy's printing (story 15-11); null: not given"
+          },
           "edition": {
             "description": "Only when the offers are of more than one edition: this copy's edition, to label it",
             "allOf": [
@@ -11626,7 +11651,8 @@
           "coverIncluded",
           "tableOfContentsUrl",
           "description",
-          "handover"
+          "handover",
+          "language"
         ]
       },
       "MatchedAliasDto": {
@@ -11787,8 +11813,16 @@
           "language": {
             "type": "string",
             "nullable": true,
-            "description": "ISO 639-1; null: not given (story 04-07), no row",
+            "description": "ISO 639-1, the language of every offer (with none, of the printing shown); null: they differ, or it is not given: no tag",
             "example": "fr"
+          },
+          "addresses": {
+            "description": "The canonical address per interface language: it moves only when a printing in that language appears or is deleted, never with the stock",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookAddressesDto"
+              }
+            ]
           },
           "publisher": {
             "type": "string",
@@ -11885,6 +11919,7 @@
           "isbn",
           "rayon",
           "language",
+          "addresses",
           "publisher",
           "publishedYear",
           "format",

@@ -83,6 +83,8 @@ export class OfferDto {
   })
   description: LocalizedDto | null;
   @ApiProperty({ type: OfferHandoverDto }) handover: OfferHandoverDto;
+  @ApiProperty({ type: String, nullable: true, example: 'fr', description: "The language (ISO 639-1) of the copy's printing (story 15-11); null: not given" })
+  language: string | null;
   @ApiPropertyOptional({
     type: EditionLabelDto,
     description: "Only when the offers are of more than one edition: this copy's edition, to label it",
@@ -96,11 +98,19 @@ export class CoverCreditDto {
   @ApiProperty({ example: 'https://openlibrary.org/isbn/9782266261548', description: 'The edition on openlibrary.org' }) openLibraryUrl: string;
 }
 
+/** The page's canonical address per interface language (story 15-11): the printing in that language, else the oldest. */
+export class BookAddressesDto {
+  @ApiProperty({ example: 'deep-work-newport-fr', description: 'The slug of the canonical address of the French page' }) fr: string;
+  @ApiProperty({ example: 'deep-work-newport-en', description: 'The slug of the canonical address of the English page' }) en: string;
+}
+
 /**
- * The book page (story 04-09, rule P5 rewritten): the work, the details of its edition (`isbn`,
- * `publisher`, `publishedYear`, `format`, `pages`: the one edition of every offer; with no offer,
- * the work's only edition; all null when the offers are of several, each then labelled), and
- * every offer in stock of the book, every shop, cheapest first.
+ * The book page (story 04-09, rule P5 rewritten; story 15-11: one page per book, whichever of its
+ * printings the address names): the work, the details of its edition (`isbn`, `publisher`,
+ * `publishedYear`, `format`, `pages`: the one edition of every offer; with no offer, the work's
+ * only edition; all null when the offers are of several, each then labelled), and every offer in
+ * stock of the book, every printing and shop, cheapest first. `slug`, `title`, `author` and
+ * `summary` are of the printing in the page's language (`Accept-Language`), else the oldest.
  */
 /** A title of the book in another language (story 15-03). */
 export class BookPageTitleDto extends BookTitleAliasDto {
@@ -113,7 +123,15 @@ export class BookPageDto {
   @ApiProperty({ example: 'Djaïli Amadou Amal' }) author: string;
   @ApiProperty({ type: String, nullable: true, description: "The edition's ISBN-13, 13 digits", example: '9782708701231' }) isbn: string | null;
   @ApiProperty({ enum: Rayon, enumName: 'Rayon', nullable: true, description: 'null: not given (story 04-07): no tag, no « Du même rayon »' }) rayon: Rayon | null;
-  @ApiProperty({ type: String, nullable: true, description: 'ISO 639-1; null: not given (story 04-07), no row', example: 'fr' }) language: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'ISO 639-1, the language of every offer (with none, of the printing shown); null: they differ, or it is not given: no tag',
+    example: 'fr',
+  })
+  language: string | null;
+  @ApiProperty({ type: BookAddressesDto, description: 'The canonical address per interface language: it moves only when a printing in that language appears or is deleted, never with the stock' })
+  addresses: BookAddressesDto;
   @ApiProperty({ type: String, nullable: true, example: 'Emmanuelle Collas' }) publisher: string | null;
   @ApiProperty({ type: Number, nullable: true, example: 2020 }) publishedYear: number | null;
   @ApiProperty({ enum: BookFormat, enumName: 'BookFormat', nullable: true }) format: BookFormat | null;
