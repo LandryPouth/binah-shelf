@@ -121,7 +121,7 @@ describe("/admin/journal (story 10-02)", () => {
   it("chips: Tout is on; « Boutiques » asks for ?kind=shops, and the API is asked for that kind", async () => {
     await show();
     const chips = within(screen.getByRole("radiogroup", { name: "Filtrer le journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Réglages", "Sécurité"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Tout", "Boutiques", "Rappels", "Modération", "Commandes", "Paiements", "Réglages", "Sécurité"]);
     expect(chips[0]).toHaveAttribute("aria-checked", "true");
     fireEvent.click(chips[1]!);
     expect(replace).toHaveBeenCalledWith("/admin/journal?kind=shops", { scroll: false });
@@ -257,7 +257,7 @@ describe("/en/admin/journal (story 10-02)", () => {
       </NextIntlClientProvider>,
     );
     const chips = within(screen.getByRole("radiogroup", { name: "Filter the journal" })).getAllByRole("radio");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Settings", "Security"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["All", "Shops", "Callbacks", "Moderation", "Orders", "Payments", "Settings", "Security"]);
     const rows = within(screen.getByRole("list", { name: "Journal lines" })).getAllByRole("listitem");
     expect(rows[2]).toHaveTextContent("Shop approved · Librairie Le Baobab");
     expect(rows[2]).toHaveTextContent("By You");

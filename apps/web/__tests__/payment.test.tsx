@@ -1,0 +1,180 @@
+import type { Order, Payment } from "@binah/openapi-client";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
+import messages from "../messages/fr.json";
+
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn(), refresh }),
+  usePathname: () => "/orders",
+  useSearchParams: () => new URLSearchParams(),
+}));
+const toast = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
+vi.mock("sonner", () => ({ toast }));
+
+const { PayOrder } = await import("@/components/payments/pay-order");
+const { PaymentView } = await import("@/components/payments/payment-view");
+const { payingNumber } = await import("@/lib/payments");
+const { CLIENT_NAMESPACES, pickMessages } = await import("@/lib/client-messages");
+
+const REF = "BNH-1512-0001";
+const order = {
+  ref: REF,
+  status: "PENDING_PAYMENT",
+  mode: "CUSTOMER_PICKUP",
+  totalXaf: 14_000,
+  handover: { recipientPhone: "+237671731430" },
+  store: { slug: "page-237", name: "Page 237", district: "Bastos", address: null },
+  holdExpiresAt: "2026-12-15T10:15:00.000Z",
+} as unknown as Order;
+const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, ...over });
+
+const fetchMock = vi.fn<typeof fetch>();
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const text = (node: Element | null) => (node?.textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
+
+/** As the browser gets it: only the order pages' message groups, so a missing one shows. */
+function renderPage(ui: ReactElement, locale: "fr" | "en" = "fr") {
+  const onError = vi.fn();
+  const all = locale === "fr" ? messages : (english as unknown as typeof messages);
+  const result = render(
+    <NextIntlClientProvider locale={locale} messages={pickMessages(all, CLIENT_NAMESPACES.orders)} onError={onError} timeZone="Africa/Douala">
+      {ui}
+    </NextIntlClientProvider>,
+  );
+  return { ...result, onError };
+}
+
+beforeEach(() => {
+  for (const mock of [push, refresh, toast.error, fetchMock]) mock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => vi.useRealTimers());
+
+describe("« Payer » on an order awaiting payment (story 08-01)", () => {
+  it("opens « Payer avec »: MTN chosen, Orange « bientôt », the order's number; sends no amount, then the payment's page", async () => {
+    fetchMock.mockResolvedValue(json(payment(), 202));
+    const { onError } = renderPage(<PayOrder order={order} />);
+    const open = screen.getByRole("button", { name: /^Payer/ });
+    expect(text(open)).toBe("Payer 14 000 F");
+    fireEvent.click(open);
+    const dialog = await screen.findByRole("dialog", { name: "Payer avec" });
+    expect(within(dialog).getByRole("radio", { name: /MTN Mobile Money/ })).toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: /Orange Money.*bientôt/ })).toBeDisabled();
+    expect(within(dialog).getByLabelText("Numéro qui paie")).toHaveValue("+237 6 71 73 14 30");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/orders/${REF}/payments`);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ operator: "MTN", msisdn: "671731430" });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("a number that cannot pay is said under the field, nothing sent", async () => {
+    renderPage(<PayOrder order={order} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Payer/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Numéro qui paie"), { target: { value: "222 12 34 56" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Numéro mobile camerounais attendu");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(payingNumber("6 71 73 14 30")).toBe("671731430");
+  });
+
+  it.each([
+    ["no longer payable", json({ error: { code: "ORDER_NOT_PAYABLE", message: "x" } }, 409), "Cette commande ne peut plus être payée.", true],
+    ["too many tries", json({ error: { code: "RATE_LIMITED", message: "x" } }, 429), messages.states.rateLimited, false],
+    ["the API down", json({}, 503), "Le paiement n’a pas pu être demandé. Réessayez.", false],
+  ])("%s: said, and the page never claims a payment", async (_case, answer, said, refreshed) => {
+    fetchMock.mockResolvedValue(answer);
+    renderPage(<PayOrder order={order} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Payer/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Payer/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said));
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(refreshed ? 1 : 0);
+  });
+
+  it("a payment under way is followed, never asked again", () => {
+    for (const state of ["WAITING_PHONE", "CHECKING"] as const) {
+      const { unmount } = renderPage(<PayOrder order={order} payment={payment({ state })} />);
+      expect(screen.getByRole("link", { name: "Suivre le paiement" })).toHaveAttribute("href", expect.stringContaining(`/orders/${REF}/pay`));
+      expect(screen.queryByRole("button")).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe("the payment's page (story 08-01, boards Paiement)", () => {
+  it("waits with the amount and the number, reads every 3 s, and says « C’est payé » only when the API does", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-15T10:02:19.000Z") });
+    fetchMock.mockResolvedValueOnce(json(payment())).mockResolvedValueOnce(json(payment({ state: "PAID" })));
+    const { onError, container } = renderPage(<PaymentView order={order} payment={payment()} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirmez sur votre téléphone.");
+    expect(text(container)).toContain("MTN Mobile Money vous envoie une demande de 14 000 F au +237 6 71 73 14 30");
+    expect(screen.getByRole("timer")).toHaveTextContent("12:41");
+    expect(screen.getByRole("timer")).toHaveAccessibleName("12 minutes et 41 secondes restantes");
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/orders/${REF}/payments/current`);
+    expect(container.querySelector("[data-slot=payment]")).toHaveAttribute("data-state", "WAITING_PHONE");
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("C’est payé.Page 237 prépare vos livres.");
+    expect(screen.getByRole("link", { name: "Suivre ma commande" })).toHaveAttribute("href", expect.stringContaining(`/orders/${REF}`));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("after 3 minutes without an answer: « Vérification en cours », no « Payer » nor « Réessayer »; « Vérifier maintenant » reads again", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-15T10:00:00.000Z") });
+    fetchMock.mockImplementation(async () => json(payment()));
+    renderPage(<PaymentView order={order} payment={payment()} />);
+    await act(() => vi.advanceTimersByTimeAsync(3 * 60_000 + 3_000));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification en cours.");
+    expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
+    const reads = fetchMock.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).toHaveBeenCalledTimes(reads);
+    fetchMock.mockImplementation(async () => json(payment({ state: "PAID" })));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Vérifier maintenant" })));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("C’est payé.");
+  });
+
+  it("a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing", () => {
+    renderPage(<PaymentView order={order} payment={payment({ state: "CHECKING" })} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vérification en cours.");
+    expect(screen.getByText(/Ne payez pas une seconde fois/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
+  });
+
+  it("refused on the phone: why, and « Réessayer » asks again then waits", async () => {
+    fetchMock.mockResolvedValue(json(payment(), 202));
+    renderPage(<PaymentView order={order} payment={payment({ state: "FAILED", failure: "REFUSED" })} />);
+    expect(screen.getByText(/refusée ou annulée sur le téléphone/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Payer/ }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirmez sur votre téléphone."));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("a failed payment of an order that ended offers no retry", () => {
+    renderPage(<PaymentView order={{ ...order, status: "PAYMENT_EXPIRED" }} payment={payment({ state: "FAILED", failure: "UNAVAILABLE" })} />);
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Voir la commande" })).toBeInTheDocument();
+  });
+
+  it("every state speaks English on /en, no message missing", () => {
+    for (const state of ["WAITING_PHONE", "PAID", "FAILED", "CHECKING"] as const) {
+      const { onError, unmount, container } = renderPage(<PaymentView order={order} payment={payment({ state })} />, "en");
+      expect(onError).not.toHaveBeenCalled();
+      expect(text(container)).not.toMatch(/votre|paiement/i);
+      unmount();
+    }
+  });
+});

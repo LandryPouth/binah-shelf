@@ -1,4 +1,4 @@
-import type { Order } from "@binah/openapi-client";
+import type { Order, Payment } from "@binah/openapi-client";
 import { BookCover } from "@binah/ui/components/book-cover";
 import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
@@ -10,6 +10,7 @@ import { OrderActions } from "@/components/orders/order-actions";
 import { OrderStatus } from "@/components/orders/order-status";
 import { OrderTimeline } from "@/components/orders/order-timeline";
 import { ReaderWhatsApp } from "@/components/orders/whatsapp-contact";
+import { PayOrder } from "@/components/payments/pay-order";
 import { Link } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { useHandoverWords } from "@/components/orders/handover-words";
@@ -22,11 +23,11 @@ import { doualaTime } from "@/lib/orders";
  * it is handed over as frozen at the checkout (story 07-04: delivery or pickup, never who delivers
  * (owner's decision of 12/12/2026), its fee, the address or the pickup slot). While it awaits
  * payment, « Annuler la commande »; once ended unpaid, « Remettre dans le panier » (`OrderActions`).
- * Payment is epic 08. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
+ * Story 08-01: « Payer 14 000 F » while it awaits payment. Story 09-01: « Votre code de remise » while ready, « Remise le … » after.
  * Story 09-02: « Où en est la commande » (`OrderTimeline`, board Suivi) in place of 07-05's history.
  * Story 09-04: « Un souci avec cette commande ? » while a dispute may be opened, « Voir le litige » once one exists.
  */
-export function OrderView({ order, readerName, disputeEntry = null }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null }) {
+export function OrderView({ order, readerName, disputeEntry = null, payment = null }: { order: Order; readerName: string; disputeEntry?: "open" | "see" | null; payment?: Payment | null }) {
   const format = useFormat();
   const t = useTranslations("orders");
   const tBook = useTranslations("book");
@@ -51,6 +52,7 @@ export function OrderView({ order, readerName, disputeEntry = null }: { order: O
           </div>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2.5 empty:hidden">
+          {pending ? <PayOrder order={order} payment={payment} /> : null}
           <OrderActions order={order} />
           {disputeEntry ? (
             <Button asChild variant="outline" className="h-11.5 rounded-full px-5.5">

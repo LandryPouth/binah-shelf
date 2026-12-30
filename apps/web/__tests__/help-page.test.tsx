@@ -192,8 +192,10 @@ describe("help messages (story 10-01)", () => {
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
   });
 
-  it("the FAQ says « bientôt » for what a later epic brings: payment; the 4-digit code (story 09-01) and the dispute (story 09-04) are here", () => {
-    expect(fr.help.faq.items.pay.a).toMatch(/^Bientôt/);
+  it("the FAQ says « bientôt » for what a later story brings: Orange Money; paying with MTN (story 08-01), the 4-digit code (09-01) and the dispute (09-04) are here", () => {
+    expect(fr.help.faq.items.pay.a).toMatch(/^Sur la page de votre commande, touchez « Payer », choisissez MTN MoMo/);
+    expect(fr.help.faq.items.pay.a).toContain("Orange Money arrive bientôt");
+    expect(en.help.faq.items.pay.a).toContain("Orange Money is coming soon");
     for (const item of ["code", "problem"] as const) {
       expect(fr.help.faq.items[item].a).not.toMatch(/bientôt/i);
       expect(en.help.faq.items[item].a).not.toMatch(/soon/i);

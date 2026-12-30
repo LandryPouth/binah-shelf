@@ -2567,7 +2567,7 @@
     },
     "refused": {
       "ORDER_NOT_FOUND": "Cette commande est introuvable.",
-    "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
+      "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
       "ORDER_NOT_CANCELLABLE": "Cette commande ne peut plus être annulée.",
       "ORDER_NOT_RESTORABLE": "Seule une commande annulée ou dont le paiement n’est pas arrivé peut revenir dans le panier.",
       "CART_OTHER_SHOP": "Votre panier contient déjà les livres d’une autre boutique : videz-le d’abord.",
@@ -2610,6 +2610,79 @@
     "dispute": {
       "open": "Un souci avec cette commande ?",
       "see": "Voir le litige"
+    },
+    "payment": {
+      "metaTitle": "Paiement",
+      "pay": "Payer {total}",
+      "follow": "Suivre le paiement",
+      "retry": "Réessayer",
+      "close": "Fermer",
+      "with": "Payer avec",
+      "withText": "Vous validez sur votre téléphone. Binah Shelf ne voit jamais votre code secret.",
+      "method": "Moyen de paiement",
+      "operators": {
+        "MTN": "MTN Mobile Money",
+        "ORANGE": "Orange Money"
+      },
+      "mtnHint": "validation avec *126#",
+      "soon": "bientôt",
+      "number": "Numéro qui paie",
+      "numberInvalid": "Numéro mobile camerounais attendu (6XX XX XX XX).",
+      "failed": "Le paiement n’a pas pu être demandé. Réessayez.",
+      "backToOrder": "Voir la commande",
+      "waiting": {
+        "status": "Paiement en attente",
+        "title": "Confirmez sur votre téléphone.",
+        "text": "{operator} vous envoie une demande de <b>{amount}</b> au <b>{number}</b>. Entrez votre code secret pour confirmer.",
+        "nothing": "Rien reçu ? Composez <code>*126#</code> pour voir la demande."
+      },
+      "steps": {
+        "label": "Étapes du paiement",
+        "sent": "Demande envoyée à {operator}",
+        "code": "En attente de votre code secret",
+        "codeHint": "La page se met à jour toute seule.",
+        "confirmed": "Paiement confirmé par {operator}"
+      },
+      "countdown": "{minutes, plural, one {# minute} other {# minutes}} et {seconds, plural, one {# seconde} other {# secondes}} restantes",
+      "countdownHint": "avant que vos livres soient remis en rayon",
+      "phone": {
+        "text": "Confirmez le paiement de {amount}, réf. {ref}. Entrez votre code secret :",
+        "cancel": "Annuler",
+        "send": "Envoyer"
+      },
+      "checking": {
+        "status": "Vérification en cours",
+        "title": "Vérification en cours.",
+        "text": "L’opérateur ne nous a pas encore répondu. Ne payez pas une seconde fois : votre commande se met à jour dès que nous avons sa réponse. Vous pouvez fermer cette page.",
+        "again": "Vérifier maintenant"
+      },
+      "failure": {
+        "status": "Paiement non abouti",
+        "title": "Le paiement n’est pas passé.",
+        "reasons": {
+          "REFUSED": "La demande a été refusée ou annulée sur le téléphone. Rien n’a été débité.",
+          "DUPLICATE": "Un paiement identique vient d’être demandé avec ce numéro. Attendez quelques minutes avant de réessayer.",
+          "BAD_NUMBER": "L’opérateur ne reconnaît pas ce numéro. Vérifiez-le ou payez avec un autre.",
+          "UNAVAILABLE": "Le paiement mobile n’est pas disponible pour le moment. Rien n’a été débité."
+        }
+      },
+      "paid": {
+        "title": "C’est payé.",
+        "shop": "{shop} prépare vos livres.",
+        "text": "Commande <code>{ref}</code>. Votre argent reste de côté jusqu’à la remise.",
+        "follow": "Suivre ma commande",
+        "search": "Continuer mes recherches"
+      },
+      "next": {
+        "title": "Ce qui va se passer",
+        "paid": "Paiement confirmé",
+        "accepts": "{shop} accepte et prépare",
+        "code": "Votre code à 4 chiffres apparaît",
+        "codeHint": "quand le colis est prêt à être remis",
+        "delivery": "Livraison à votre adresse",
+        "pickup": "Retrait chez {shop}",
+        "handoverHint": "vous vérifiez les livres, puis vous donnez le code"
+      }
     }
   },
   "orderTimeline": {
@@ -2930,6 +3003,7 @@
     "HANDOVER_CODE_RENEW_LIMIT": "Vous avez déjà demandé 3 nouveaux codes pour cette commande.",
     "HANDOVER_CODE_WRONG": "Ce n’est pas le bon code.",
     "ORDER_ALREADY_HANDED_OVER": "Ce colis est déjà remis.",
+    "ORDER_NOT_PAYABLE": "Cette commande ne peut plus être payée.",
     "ORDER_NOT_READY": "Ce colis n’est pas encore prêt.",
     "ITEMS_NOT_PICKED": "Cochez chaque livre avant de dire le colis prêt.",
     "ORDER_ITEM_NOT_FOUND": "Ce livre ne fait pas partie de la commande.",
@@ -3471,7 +3545,7 @@
         },
         "pay": {
           "q": "Comment payer ma commande ?",
-          "a": "Bientôt : le paiement par Orange Money et MTN MoMo arrive dans l’application. Un paiement n’est confirmé que par l’opérateur, jamais par l’application seule."
+          "a": "Sur la page de votre commande, touchez « Payer », choisissez MTN MoMo et le numéro qui paie, puis confirmez avec votre code secret sur votre téléphone. Orange Money arrive bientôt. Un paiement n’est confirmé que par l’opérateur, jamais par l’application seule."
         },
         "delivery": {
           "q": "Combien coûte la livraison ?",
@@ -3821,7 +3895,11 @@
       "rayon": "Rayon",
       "workStatus": "Statut de l’œuvre",
       "refusedIsbn": "ISBN refusé",
-      "handedOverAt": "Remis le"
+      "handedOverAt": "Remis le",
+      "amountXaf": "Montant (F)",
+      "operator": "Opérateur",
+      "cause": "Cause",
+      "orderOutcome": "Commande"
     },
     "values": {
       "status": {
@@ -3893,6 +3971,28 @@
         "BD_MANGAS": "BD & mangas",
         "RELIGION": "Religion",
         "ESSAIS": "Essais & documents"
+      },
+      "operator": {
+        "MTN": "MTN MoMo",
+        "ORANGE": "Orange Money"
+      },
+      "cause": {
+        "cancelled": "Refusé ou annulé par le payeur",
+        "duplicate": "Doublon probable",
+        "bad_number": "Numéro non reconnu",
+        "auth": "Accès au fournisseur refusé",
+        "invalid": "Demande refusée par le fournisseur",
+        "ceiling": "Plafond du compte atteint",
+        "balance": "Solde insuffisant",
+        "modem_liquidity": "Liquidité de l’opérateur insuffisante"
+      },
+      "orderOutcome": {
+        "EXPIRED": "Réservation terminée",
+        "RELEASED": "Livres remis en rayon",
+        "PAYMENT_EXPIRED": "Commande expirée",
+        "CANCELLED": "Commande annulée",
+        "SHOP_SUSPENDED": "Boutique suspendue",
+        "NOT_FOUND": "Commande introuvable"
       }
     },
     "older": "Plus ancien",

@@ -1,0 +1,63 @@
+import type { ApiClient, Payment } from "@binah/openapi-client";
+import { normalizeCameroonPhone } from "@binah/shared";
+import { routes } from "./navigation";
+import { fetchWithSession } from "./session-client";
+
+/** The page asks where the payment stands every 3 s, 3 minutes at most, then says « Vérification en cours » (story 08-01). */
+export const PAYMENT_POLL_MS = 3_000;
+export const PAYMENT_POLL_FOR_MS = 3 * 60_000;
+
+/** `/orders/BNH-…/pay`: the payment under way. */
+export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;
+
+/** The payment as its page reads it: none asked yet (or not the visitor's order), or signed out meanwhile. */
+export type PaymentRead = { kind: "payment"; payment: Payment } | { kind: "none" } | { kind: "signedOut" };
+
+/** `GET /v1/orders/{ref}/payments/current` through a client that speaks for the visitor. Throws when the API fails. */
+export async function readPayment(client: ApiClient, ref: string): Promise<PaymentRead> {
+  const { data, response } = await client.GET("/v1/orders/{ref}/payments/current", { params: { path: { ref } }, cache: "no-store" });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 404 || response.status === 400) return { kind: "none" };
+  if (!data) throw new Error(`GET /v1/orders/{ref}/payments/current failed with status ${response.status}`);
+  return { kind: "payment", payment: data };
+}
+
+/** The paying number as the API takes it (9 digits from 6), or null: a landline cannot pay. */
+export function payingNumber(typed: string): string | null {
+  const phone = normalizeCameroonPhone(typed)?.slice(4);
+  return phone?.startsWith("6") ? phone : null;
+}
+
+export type PaymentAnswer =
+  | { ok: true; payment: Payment }
+  | { ok: false; error: "signedOut" | "rateLimited" | "failed" }
+  /** A 4xx of ours, by its code (`ORDER_NOT_PAYABLE`…). */
+  | { ok: false; error: "refused"; code: string };
+
+async function call(path: string, init: RequestInit, send: typeof fetch): Promise<PaymentAnswer> {
+  try {
+    const res = await fetchWithSession(path, { credentials: "same-origin", cache: "no-store", ...init }, send);
+    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (res.status === 429) return { ok: false, error: "rateLimited" };
+    const body = (await res.json()) as Payment & { error?: { code?: unknown } };
+    if (res.ok) return { ok: true, payment: body };
+    return res.status < 500 && typeof body.error?.code === "string" ? { ok: false, error: "refused", code: body.error.code } : { ok: false, error: "failed" };
+  } catch {
+    // The network, or an answer that is not JSON.
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** « Payer »: `POST /v1/orders/{ref}/payments`. Sent twice, the API answers the same payment and asks once. */
+export function payOrder(ref: string, msisdn: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(
+    `/api/v1/orders/${encodeURIComponent(ref)}/payments`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ operator: "MTN", msisdn }) },
+    send,
+  );
+}
+
+/** Where the payment stands now, from the browser. */
+export function fetchPayment(ref: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(`/api/v1/orders/${encodeURIComponent(ref)}/payments/current`, {}, send);
+}
