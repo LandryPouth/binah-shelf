@@ -1,14 +1,14 @@
 import { Controller, Get, type INestApplication, Res } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { configureApp } from '../app.setup.js';
-import { ACCESS_COOKIE, REFRESH_COOKIE, REFRESH_COOKIE_PATH, SESSION_HINT_COOKIE } from './auth-cookies.js';
-import type { SignedIn } from './auth.service.js';
-import { readIdentityConfig } from './identity.config.js';
-import { IDENTITY_CONFIG } from './identity.tokens.js';
-import { SessionResponses } from './session-responses.js';
+import { configureApp } from '../../src/app.setup.js';
+import { ACCESS_COOKIE, REFRESH_COOKIE, REFRESH_COOKIE_PATH, SESSION_HINT_COOKIE } from '../../src/identity/auth-cookies.js';
+import type { SignedIn } from '../../src/identity/auth.service.js';
+import { readIdentityConfig } from '../../src/identity/identity.config.js';
+import { IDENTITY_CONFIG } from '../../src/identity/identity.tokens.js';
+import { SessionResponses } from '../../src/identity/session-responses.js';
 
-/** The unit config's test-only signing secret (vitest.config.ts), never a literal here. */
+/** The e2e config's test-only signing secret, never a literal here. */
 const SECRET = process.env.JWT_SECRET;
 
 /** Signs a fixed user in through the one writer of session cookies (every sign-in path uses it). */

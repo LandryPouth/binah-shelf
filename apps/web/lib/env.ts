@@ -6,6 +6,7 @@
  *
  * `NEXT_PUBLIC_*` values are written into the browser bundle at build: a change needs a rebuild.
  */
+import { securityContactProblem } from "./security-txt";
 
 /** Who sets a variable: the operator (`.env.local`, Vercel's settings), the platform itself, or a tool. */
 export type SetBy = "operator" | "platform" | "tooling";
@@ -26,8 +27,6 @@ export interface WebEnvVariable {
   /** Why a present value is refused, or null. Never echoes the value. */
   malformed?: (value: string) => string | null;
 }
-
-import { securityContactProblem } from "./security-txt";
 
 const httpsUrl = (value: string): string | null => {
   try {
