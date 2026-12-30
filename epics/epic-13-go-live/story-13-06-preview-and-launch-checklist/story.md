@@ -97,3 +97,22 @@ To confirm on the accounts: whether creating the Blueprint starts a first deploy
 ### Rollback Notes
 
 - Docs and a script only: revert the commits.
+
+## Review findings
+
+### Round 1 — FAIL (Sonnet, independent) — 1 P1, 5 P2, 8 P3
+
+- [ ] P1 scripts/launch-checklist.test.mjs (last test) — a PR whose CI ran before another landed turns develop red (seen with 08-01) — fix: no repo-wide equality test in `pnpm test`; `--check` runs in CI only for the release to main, and is a step of « Mise en production »; criterion 1 and the Decisions reworded
+- [ ] P2 docs/launch-checklist.md:75,122 — obsolete lines still open (Render Postgres, 09-03 to land) — fix: tick them in their story with a note, only when the code or the story's status proves it, then regenerate
+- [ ] P2 missing `## Human to-do` lines — choose and buy the domain; Meta business verification, dedicated number, display name, payment method (epic 03 index, « Human prerequisites ») — fix: add `(before: deploy)` lines
+- [ ] P2 scripts/launch-checklist.mjs `UNTICKED` — bullets without a checkbox are dropped in silence (07-07 tasks.md:23-24, 02-03 tasks.md:25-38) — fix: `--check` and the generator name them; add the checkboxes to those that are actions
+- [ ] P2 docs/launch-checklist.md « Mise en production » — points to steps absent from deployment.md (domain, Resend DNS, monitors, alerts, backups) — fix: add them or link the right guide
+- [ ] P2 docs/launch-checklist.md — accounts open before backups are active — fix: backups before the domain and the first promotion
+- [ ] P3 deployment.md step 8 — `admin:grant` may target the local database: say to export the production `DATABASE_URL`
+- [ ] P3 deployment.md step 3 — order of Vercel settings and project import; first deploy at import « à vérifier »
+- [ ] P3 deployment.md — no restore point before a migration that removes data
+- [ ] P3 to-dos that do not apply to an empty first database (04-08, 02-04) — tick with a note or say so
+- [ ] P3 phone mask misses the `00237…` form
+- [ ] P3 theme grouping and « who acts » dropped: keep the assumption, already recorded
+- [ ] P3 13-07 — « monitors created » does not prove an alert fires; « fresh preview » not observable
+- [ ] P3 epic-13 index, Dependencies — still says s6 runs the journeys on the preview
