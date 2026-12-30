@@ -54,11 +54,14 @@ Browser check after the corrections (outside verify, `cdt`, isolated context, `b
 - The step at 360x640, private and public page: every button inside the screen, no horizontal scroll.
 - The four legal pages, fr at 390 px and en at 1440 px: title, draft line, no horizontal scroll, taller than the screen, no step over them, no console error.
 
-Found, not changed:
+Review round 2 corrections (all five findings answered; the deletion one `[~]`, see plan.md):
 
-- `pnpm seed:demo` on an empty database fails at `seed-demo.ts` (`bookRequest.create` passes `budgetXaf`, which the schema no longer has since 11-09). It fails after shops, accounts, books and orders, so this check still had its accounts.
-
-- By reading the code, not seen in the browser: the tastes dialog of the signed-in home (`saveTastes`, `lib/connected-home.ts`) shows its generic failure, not the terms sentence, when a reader declines the step it opened.
+- Seller and guichet pages: each of the 19 pages asks `awaitsTerms` (`apps/web/lib/terms-page.ts`) before any read, and renders `TermsPending`. The guichet's layout does the same for a confirmed admin in place of the 404; `requireAdmin` is unchanged, and anyone else gets what they got before.
+- A request's cover and « Vos goûts » refused after declining the step say the terms sentence (fr, en); signing out or deleting from a reopened step gives the waiting call its refusal back, never resent.
+- Red first: 30 failures in `terms-private-pages.test.tsx`, 4 in `terms-reopen.test.tsx`. 14 page test files gained a stub of `awaitsTerms` (no assertion changed).
+- After merging develop (13-02, seed fix; one conflict in `next.config.ts`, both imports kept): web 46 files, 685 tests with `CI=true`; `pnpm typecheck`, web lint, `lint:deps` and the `check-*` scripts clean. No API code changed; no API test run.
+- `seed:demo` is no longer an open point: exit 0 on `binah_s1303_demo`, which had no book request, so the line that failed ran (3 requests created). It needs `DEMO_SEED_PASSWORD`, which this worktree's environment does not set. A run on an empty database was not done here.
+- Browser (`cdt`, isolated context, `binah_s1303_demo`, `binah-serve`, stopped after), acceptance made outdated in the database, no reload: bookseller, « Mes livres » then « Colis » showed the step, accepted, « Vos colis » showed; admin, « Catalogue » inside the desk, then a route pushed into `/admin` from `/help` (no link leads there), showed the step, accepted, the page showed. Both rows restored.
 
 Left behind: databases `binah_s1303_test` and `binah_s1303_demo` (not dropped).
 
