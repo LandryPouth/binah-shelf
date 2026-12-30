@@ -20,7 +20,7 @@
 ## Validation
 
 - [ ] Commands green via `heavy` (one verify at close)
-- [ ] Browser 390/1440, fr/en, through `binah-heavy binah-serve` and `cdt`: the sheet, …0 to « C'est payé », …4 past the 3 minutes, …5, an order that ended
+- [x] Browser 390/1440, fr/en, through `binah-heavy binah-serve` and `cdt`: the sheet, …0 to « C'est payé », …4 past the 3 minutes, …5, an order that ended (evidence under criterion 11 of spec.md)
 
 ## Human to-do
 
@@ -43,6 +43,19 @@ Targeted runs, on `binah_s0802_test` for the e2e:
 - API unit, `src/payments`: 179 passed. Web: 17 files, 227 passed.
 - Seen failing first: 10 unit tests (`dial-code`, `normalise`), 23 of 23 e2e (`payments-orange` and its migration spec), 17 of 19 (`payment-orange.test.tsx`).
 - API and web typecheck, lint (only warnings that were already there), `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check` (no breaking change): green.
+
+Review round 1 (1 P2, 17 P3): all fixed, none refused. Targeted runs after it:
+- API unit, `src/payments`: 191 passed. API e2e on `binah_s0802_test` (`payments-orange`, `payments`, `migrations/payments-orange`, `mark-paid`): 75 passed.
+- Web: 60 test files, 902 passed.
+- Seen failing first: 13 unit rows (P2-1, P3-2 to P3-4), 16 web tests (P3-1, P3-5, P3-7 among them).
+- API and web typecheck, lint of the touched files, `check-messages`, `check-tokens`, `check-native-elements`, `lint:deps`, `api:check`: green.
+
+Browser check, beyond criterion 11:
+- Same code and the right time after a reload and in a second tab; no code in the HTML nor the RSC payload of the order and payment pages; « Composer » only with an Android user agent, `tel:%23150*47*000000%23`.
+- …3: refused, « Réessayer », the box unticked, a new code. …4: the code gone at 0:00, no retry, right words after 5 minutes, the open page switched by itself once the reservation ended.
+- Offline on the code screen: code and countdown stay. 3 min 30 s of reservation left: « La réservation de vos livres se termine trop tôt pour payer. »
+- The API log holds neither a code nor a paying number; the two `PROVIDER_DIAL_CODE_UNUSABLE` alerts are the …5 payments.
+- Not seen in a real browser: the 30 s reads after 5 minutes (the switch came before the slow ones began; `payment-orange.test.tsx` covers them), « Copier le code » itself (tests only), a real phone.
 
 ### Rollback Notes
 

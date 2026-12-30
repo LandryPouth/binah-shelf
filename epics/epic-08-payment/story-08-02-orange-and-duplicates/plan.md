@@ -59,7 +59,8 @@ Taken after review round 1 — Assumption (owner absent):
 - Past 5 minutes an Orange page reads every 30 s until the API says the wait is over, rather than once at `holdExpiresAt`: the phone's clock decides nothing.
 - The code's time counts from when its answer was asked for, never from when a late one arrived.
 - The box names the paying number, and is unticked when the number changes, not only the operator.
-- « Payer » stays disabled without the box (criterion 1). Beside it, the missing thing is said and leads to the box; so does « Aller » on the keyboard.
+- « Payer » stays disabled without the box (criterion 1). A tap on it, or « Aller » on the keyboard, says under the box what is missing and brings it into view. Not a standing line beside « Payer »: in the browser it left the sheet 28 px to scroll at 200 % zoom.
+- A paying number is written with unbreakable spaces: cut over two lines, it is misread.
 - The order page says « Un code à composer vous attend peut-être » for an Orange payment under way, never « ne payez pas de nouveau » alone: she must still dial.
 - « Composer » names the number whose SIM must dial; no way to know it from the page.
 - The owner's journal reads « Refusé, annulé par le payeur, ou pas validé à temps » for every 403.
@@ -103,7 +104,7 @@ Texts are final. `{number}` is the paying number, `{time}` the reservation's end
 
 | Screen | Must show |
 |---|---|
-| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`, or `operatorChoose` for a whole number neither operator is known to own. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked, with `refused.PAYMENT_CONSENT_REQUIRED` beside it leading to the box. The box names the number once it is whole (`consentNumber`), and is unticked when the number changes. |
+| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`, or `operatorChoose` for a whole number neither operator is known to own. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked; trying it, or « Aller », says `refused.PAYMENT_CONSENT_REQUIRED` under the box. The box names the number once it is whole (`consentNumber`), and is unticked when the number changes. |
 | `ASKING` | `asking.title`, `asking.text`. No code, no countdown. |
 | `OPEN` | `open.title`, `open.text`; the code in large mono type, selectable; the amount; « Composer » (Android) then « Copier le code »; the countdown with `open.left`; `open.amount`; the steps, « Code reçu » done. Not the reservation's countdown: one clock at a time. |
 | Server render, code open | `reading.title`, `reading.text`. No code, no countdown, no button; the first read leaves at once. |
@@ -248,4 +249,4 @@ Revert, then `<timestamp>_orange_dial_code.down.sql` (two nullable columns). Pay
 - [x] P3-15 dial-code.tsx:93 `break-all` — a longer code breaks in the middle and is misread — fix: one line that shrinks or scrolls (ScrollArea).
 - [x] P3-16 untested: `ASKING` past 5 minutes, the copy fallback, the `pageshow` re-read, an order ended before `collect` answers, retyping a number clears the field's error (`setProblem(false)`, pay-order.tsx:152), the sheet in `/en`.
 - [x] P3-17 tasks.md:47 `## Test Exemption` — name the eight tests of the proof scan, each with its reason (reviewer: six kept or renamed, `payment.test` :88 and :104 void in part).
-- [ ] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief.
+- [x] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief. Two defects found and fixed (015491d9): the sheet at 200 % zoom, the paying number cut over two lines.
