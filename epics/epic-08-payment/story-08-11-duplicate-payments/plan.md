@@ -331,3 +331,18 @@ Revert; no migration, no configuration. A `600` reads again « attendez quelques
 - [x] P3 `payment-duplicate.test.tsx` — tests stay green when: `aria-live` becomes `assertive`; « Payer quand même » is offered on the server render; the Orange box stays ticked from a previous opening; the English words change (criteria 1, 13, 14) — fix: assertions that fail for each.
   Fixed: one assertion each (polite region, server's render, box unticked on reopening, exact English words), each seen failing with the code broken.
 - [~] P3 `settledAt` of money received uses the job's clock — kept: deliberate (P2-3 above); it can shorten a warning about another order, never charge one order twice.
+
+### Round 2 — PASS (money and state, Opus; contract and proof, Sonnet)
+
+- [ ] P2 `operation-book.ts:123`, `payments.service.ts:152` — the database's time of a `600` has no test: with the app clock in its place, 91 e2e stay green — fix: fake `Date` at +10 min around the first `600`, expect `secondsLeft` 290..300; at −10 min the confirmed call is still 409 `…_WAIT`.
+- [ ] P3 `duplicate-screen.tsx` CLOSED — "not possible before then" is false when it comes from another order still OPEN (that one refused, the number works again) — fix: conditional words in that case.
+- [ ] P3 `heldLate`, `closedOther`, `orOther` — « un autre numéro » is refused (`PAYMENT_TOO_LATE`) for an Orange number when 2 to 4 minutes are left — fix: say an MTN number then.
+- [ ] P3 `pay-order.tsx` `held()` — when the read after a CONFIRM 409 fails, nothing reads again and the named order is never shown — fix: open the overlay from the 409's own `other`, or read again until one succeeds.
+- [ ] P3 `pay-order.tsx` `send()` — the wait counts from before the POST, so it is short by the time the POST took — fix: for `duplicate`, count from the answer (Orange's code keeps the early start).
+- [ ] P3 `payments.service.ts` `begin`, `payAnyway` — an own refusal ignores the amount (same request = same number AND amount); unreachable until 08-03 changes totals — fix: compare the intent's amount with `current.totalXaf`, show the order's total.
+- [ ] P3 `payments.service.ts:130`, `:223` — no test that the journal line is in the same transaction, nor that an odd `600` keeps its number place — fix: a failing journal write leaves no operation; a limit test with an odd `600`.
+- [ ] P3 web tests stay green without the stale-answer guard (`payment-view.tsx:129`, `:144`), the `Math.min(left, given)` cap (`duplicate-screen.tsx:57`), `withoutCode` for `duplicate` (`orders/[ref]/page.tsx:43`).
+- [ ] P3 `duplicate-screen.tsx:85` — a READY page left open still offers « Payer quand même » under the operator's minimum (criterion 9) — fix: also read at the end of the reservation minus that minimum.
+- [ ] P3 `en.json:1112`, `:1136`, criterion 1 of spec.md — "within N minutes" reads as a deadline — fix: "in N minutes at most".
+- [ ] P3 `fr.json`, `en.json:3918` — « Paiement confirmé par le lecteur » can read as money received — fix: « Nouvelle demande confirmée par le lecteur ».
+- [ ] P3 `spec.md` « The API » — add `payableAfterWait` and `holdSecondsLeft`.
