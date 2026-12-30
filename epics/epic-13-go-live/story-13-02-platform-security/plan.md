@@ -82,3 +82,19 @@ Revert; or set `CSP_ENFORCE=false` to fall back to report-only without a deploy 
 - [x] P3 HSTS `includeSubDomains` for a year from the first answer — fix: a Human to-do line (before: deploy): every subdomain answers over HTTPS first; or a short max-age to start, noted in Decisions. Done: Human to-do.
 - [x] P3 CORS tests — add case, port and trailing-dot variants. Done (also a trailing slash and an explicit `:443`).
 - [x] P3 csp.spec.ts — the checkout test does not go through `openPage`: broken images and failed scripts are not examined. Done: book, cart, checkout and order pages examined on the way; failed scripts watched on the whole context.
+
+### Round 2 — PASS (security and bypass: 6 P3) / FAIL (spec, tests, situations: 2 P2, 6 P3) — 0 P1
+
+- [ ] P2 .github/workflows/ci.yml:77-90 — `pnpm audit` fails today (1 critical, 4 high: `cross-spawn`, `effect` through prisma, `mysql2` through `@nestjs/webhooks`); job-level `continue-on-error` still shows a red check on every PR, and a merge that waits for green never happens — fix: the tolerance in the step, with a `::warning`; then see which advisories a patch or minor version already closes, and take it when it is only that.
+- [ ] P2 docs/deployment.md:187,200,204,242 — the guide forgets the new steps: `CSP_ENFORCE` and `SECURITY_CONTACT` in step 3, the preview pages to open with the console before enforcing, the header checks in « Vérifier », `CSP_ENFORCE=false` then a new deployment in « Revenir en arrière » — fix: added, and the nonce `curl` check on the deployed site as a `(before: deploy)` to-do.
+- [ ] P3 apps/web/lib/security-headers.ts — on Vercel the minimal CSP of next.config and the page's could compete; the winner is unproven — fix: the minimal one only on paths the proxy skips.
+- [ ] P3 apps/web/proxy.ts matcher — « any dot » lets `/%66r/books/a.b` skip the page's policy — fix: only the known public files and folders are excluded; test.
+- [ ] P3 security-headers.ts:73 — `upgrade-insecure-requests` prints a console error on each page in report-only mode — fix: only when enforced; test.
+- [ ] P3 `contentSecurityPolicy()` — Cloudinary allowed for every account — fix: limited to our cloud's paths where the web knows its name, else the risk accepted in Decisions.
+- [ ] P3 apps/api/src/app.setup.ts `frontendOrigins`, common/config/env.ts:43-47 — CORS compares raw text where CSRF normalises; `http://` accepted in production — fix: `new URL(o).origin`, `https:` required in production; tests.
+- [ ] P3 scripts/check-pinned-actions.mjs — an aliased key is missed — fix: resolved; container images by tag noted as out of the criterion.
+- [ ] P3 docs/security/platform-security.md — Vercel's preview toolbar would appear as violations — fix: said, turned off for the check.
+- [ ] P3 apps/web/lib/security-txt.ts:26 — the preview's canonical address is localhost — fix: the preview's address, or no `Canonical` there.
+- [ ] P3 spec.md — still says the camera is allowed only where the photo picker needs it — fix: as decided.
+- [ ] P3 __tests__/security-headers.test.ts:249-277 — the storage test allows whole files and skips packages/ui — fix: by key, packages/ui included.
+- [ ] P3 criteria 3 and 7 — proven in a browser at night only — fix: accepted in Decisions with its reason, or one short page check in the PR's CI if it stays under a minute.
