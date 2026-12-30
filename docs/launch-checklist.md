@@ -12,8 +12,11 @@ main :
 
 - une action est faite, ou périmée : la cocher **dans sa story** (périmée : avec une note qui dit
   pourquoi), puis `node scripts/launch-checklist.mjs` ;
-- une story ajoute, change ou retire une ligne : la même commande, dans la même PR. Sinon
-  `pnpm test` échoue en nommant les lignes ;
+- une story ajoute, change ou retire une ligne : la même commande, dans la même PR. La CI ne
+  compare la liste avec les stories que pour une publication vers `main` (`--check`), qui échoue
+  alors en nommant les lignes ;
+- sous `## Human to-do`, chaque puce a sa case (`- [ ]`) : la commande nomme celles qui n'en ont
+  pas ;
 - un conflit Git dans cette partie : résoudre d'abord les stories, puis relancer la commande, qui
   réécrit tout ce qui est entre les deux repères.
 
@@ -72,21 +75,16 @@ main :
 
 #### 06-01 · Chercher un livre ([story](../epics/epic-06-discovery/story-06-01-search-a-book/))
 
-- [ ] (before: deploy) Confirm that Render's managed Postgres lets the app's database user run `CREATE EXTENSION IF NOT EXISTS "unaccent"` and `"pg_trgm"` (migration `20261129120000_book_search`); otherwise enable both extensions from the Render dashboard before `prisma migrate deploy` (epic 12).
 - [ ] (before: deploy) Confirm the platform's Cloudinary cloud name and set `CLOUDINARY_CLOUD_NAME` in the API's environment (a value exists in your local `.env`, none in the repository): unset, no seller photo is shown. Optionally pin it in the CHECK `Listing_photoUrl_allowed` with a one-line migration (epic 04).
-
-#### 07-03 · Où la boutique livre, quand on vient chercher ([story](../epics/epic-07-cart-and-order/story-07-03-delivery-and-pickup-settings/))
-
-- [ ] (before: deploy) Ne pas déployer develop en production entre la fusion de 07-03 et celle de 07-04 : la commande (`POST /v1/orders`) ne lit pas encore la pause des commandes, 07-04 critère 7 l'ajoute.
-
-#### 07-04 · Choisir comment recevoir, commander ([story](../epics/epic-07-cart-and-order/story-07-04-checkout/))
-
-- [ ] (before: deploy) Deploy 07-04 together with (or right after) 07-03: it is 07-04 that makes `POST /v1/orders` refuse a paused shop (`SHOP_PAUSED`); the 07-03 line « pas de prod entre 07-03 et 07-04 » closes once both are deployed.
 
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
 - [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–10000, default 1000 = 10 %) in the API's environment; the API refuses to start on a bad value.
+
+#### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
+
+- [ ] (before: deploy) `prisma migrate deploy` applies `20261212230000_parcel_picking` (`OrderItem.pickedAt`, `Order.readyAt`); rollback: `apps/api/prisma/rollbacks/20261212230000_parcel_picking.down.sql` with `psql -1`.
 
 #### 07-08 · Deux modes de remise et prix de livraison par quartier ([story](../epics/epic-07-cart-and-order/story-07-08-two-handover-modes-and-district-prices/))
 
@@ -119,7 +117,6 @@ main :
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
 - [ ] (before: deploy) Set `HANDOVER_CODE_SECRET` (random, 32+ bytes) in each environment's API variables; never rotate it while orders are ready (live codes change).
-- [ ] (before: deploy) Story 09-03 (lock escalation: blocked after 3 locks) has landed. 09-01 alone only slides a 15-minute window, so a shop could keep guessing while an order stays ready (review 1, P2).
 
 #### 09-02 · Suivre sa commande ([story](../epics/epic-09-handover-and-disputes/story-09-02-order-tracking/))
 
@@ -157,7 +154,6 @@ main :
 #### 11-01 · Demander un livre, une boutique répond, le lecteur est prévenu ([story](../epics/epic-11-connected-home-and-requests/story-11-01-ask-answer-notify/))
 
 - [ ] (before: deploy) Compte WhatsApp Business (Meta) : faire approuver le modèle `request_answered` en français et en anglais (mêmes 3 paramètres, dans l'ordre : nom de la boutique, prix, titre), puis renseigner `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` (nom du modèle) sur Render, avec `WHATSAPP_ACCESS_TOKEN` et `WHATSAPP_PHONE_NUMBER_ID`. Sans modèle, la production n'envoie rien (`SKIPPED · NOT_CONFIGURED`, un avertissement au démarrage) ; un réglage à moitié fait empêche l'API de démarrer.
-- [ ] (before: deploy) Ne pas mettre 11-01 en production sans 11-04 : le plafond de 10 demandes ouvertes par lecteur arrive avec 11-04 ; d'ici là, seule la limite de 10 demandes par minute protège la liste d'une ville (une ville affiche au plus 100 demandes).
 - [ ] (before: deploy) Render : `REQUEST_ACCOUNT_LIMIT` est facultatif (10 par minute par défaut). `REQUEST_ANSWER_ACCOUNT_LIMIT` n'existe plus depuis 11-09 (la réponse passe par la publication d'un exemplaire) : ne pas le renseigner.
 
 #### 11-02 · Un webhook Meta partagé : statuts, « STOP », boîte simulée ([story](../epics/epic-11-connected-home-and-requests/story-11-02-shared-meta-webhook/))
@@ -276,6 +272,8 @@ main :
 #### 13-06 · Checklist de lancement et répétition locale ([story](../epics/epic-13-go-live/story-13-06-preview-and-launch-checklist/))
 
 - [ ] (before: deploy) Read `docs/launch-checklist.md` and give the go for each production step.
+- [ ] (before: deploy) Choose and buy the domain.
+- [ ] (before: deploy) Meta, for WhatsApp in production (epic 03 index, « Human prerequisites »): business verification, a dedicated phone number not used by the WhatsApp app, a display name approved by Meta, a payment method on the WhatsApp account.
 
 #### 13-07 · La préview en ligne, de bout en bout ([story](../epics/epic-13-go-live/story-13-07-preview-deployment/))
 
@@ -286,10 +284,6 @@ main :
 
 - [ ] (before: deploy) Render (API): set `SENTRY_DSN`; Sentry starts only with `NODE_ENV=production` or a named `SENTRY_ENVIRONMENT`, so set `SENTRY_ENVIRONMENT=production` there too; optional `SENTRY_TRACES_SAMPLE_RATE` (0 by default).
 - [ ] (before: deploy) Vercel (web): set `NEXT_PUBLIC_SENTRY_DSN` (read at build time, so redeploy after setting it) and `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` on Production, `preview` on Preview, otherwise previews report as production); for source maps `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web`. The old web name `SENTRY_DSN` is ignored now.
-
-#### 14-05 · Le libraire reçoit un email à chaque commande payée ([story](../epics/epic-14-mvp-foundation/story-14-05-new-order-email/))
-
-- [ ] (before: deploy) Deploy 14-05 together with or after 07-07: the email's « Voir le colis » button opens `/<locale>/seller/orders/<ref>`, the parcel page story 07-07 builds (before it, the link reaches the not-found page).
 
 #### 14-06 · Les livres et les boutiques se trouvent sur Google ([story](../epics/epic-14-mvp-foundation/story-14-06-seo-basics/))
 
@@ -328,6 +322,10 @@ main :
 - [ ] (before: later) The 06-01 migration was edited in place after review round 1 (never deployed). If you applied it to your own dev database before, drop and recreate that database (`pnpm run db:reset`) before migrating; edited again in round 3 (CHECK and `public.` functions): recreate it once more. The old test databases `binah_e06_test`, `binah_e06b_test`, `binah_e06c_test` and the preview database `binah_e06_preview` can be dropped (tests now use `binah_e06d_test`, set in your local `apps/api/.env`).
 - [ ] (before: later) Run `pnpm run db:migrate && pnpm run db:seed` on your own dev database to see the mockup's catalogue at `/search?q=oyono` (the seed upserts; Les Impatientes keeps its single copy).
 - [ ] (before: later) Seeding a production database now needs `SEED_ALLOW_PRODUCTION=1`, separate from `SEED_ALLOW=1`.
+
+#### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
+
+- [ ] (before: close) the `cdt` check at 390 and 1440 px needs an existing seller test account whose password is known; none was findable outside the repo.
 
 #### Epic 08 — Paiement & argent ([index](../epics/epic-08-payment/index.md))
 
@@ -378,7 +376,6 @@ main :
 
 #### 12-04 · A copy's description, translated on the book page ([story](../epics/epic-12-bilingual-fr-en/story-12-04-copy-description-translated-on-the-book-page/))
 
-- [ ] (before: merge) Land 12-04 before another story adds a Prisma migration, and let no other worktree `prisma migrate reset` the shared dev database or `binah2_test` meanwhile: both already carry `20261212200000_translation_memory` (see Rollback Notes)
 - [ ] (before: later) Before any private content is translated: a DeepL API Pro key with a signed DPA, DeepL named as processor in the privacy policy, and « seule la version du libraire fait foi » in the terms
 
 #### 13-01 · L'application se déploie ([story](../epics/epic-13-go-live/story-13-01-deployable/))
@@ -414,13 +411,14 @@ main :
 - [ ] (before: later) Drop the private browser database `binah8_browser` (a copy of the dev DB with this story's migration, used only for the browser check; the guard refuses `DROP DATABASE` from the run). Undo: none needed, it is a throwaway copy.
 - [ ] (before: later) Three real test photos uploaded to the dev Cloudinary during the browser check are attached only to that throwaway copy: `binah-shelf/listings/26c19f8e-a6df-4ec2-a205-f3df01f71e7c`, `…/e173803d-6a95-4a42-93ea-51a0bbd261fa`, `…/7fa75eb4-fcc2-48fb-81ad-db15d1c44d02`. Delete them with `cld` if wanted (dev account only).
 
-#### 15-05 · Les titres trouvés dans les sources ouvertes ([story](../epics/epic-15-book-titles-and-covers/story-15-05-titles-from-open-data/))
-
-- [ ] (later) open this story's PR once 15-01 (#111) and 15-03 (#114) have landed and `develop` is merged into this branch: the branch carries both, unmerged (the run does it, not the owner).
-
 #### 15-06 · Un seul studio, et un brouillon qui s'enregistre tout seul ([story](../epics/epic-15-book-titles-and-covers/story-15-06-one-studio-with-autosaved-draft/))
 
+- [ ] (later) None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
 - [ ] (later) DROP DATABASE binah11_browser (private copy of the dev DB migrated with this branch, for the browser check only; the run does not drop databases).
+
+#### 15-07 · L'ISBN d'abord ([story](../epics/epic-15-book-titles-and-covers/story-15-07-isbn-first/))
+
+- [ ] (later) Optional cleanup: drop the scratch databases `binah18_test`, `binah18_browser` and `binah35_test` once the story has landed.
 
 #### 15-08 · Les couvertures en arrière-plan, gardées à la publication ([story](../epics/epic-15-book-titles-and-covers/story-15-08-background-covers/))
 
@@ -432,9 +430,33 @@ main :
 
 - [ ] (later) Try « Scanner » once on a real Android phone (Chrome) on a book's back, before telling the shops about it: the check above used a mocked detector and camera.
 
-#### 16-02 · La barre de chargement en haut de l'app ([story](../epics/epic-16-feels-fast-and-full/story-16-02-top-loading-bar/))
+#### 16-03 · « Livres » jamais vide : des rayons et des badges ([story](../epics/epic-16-feels-fast-and-full/story-16-03-books-page-never-blank/))
 
-- [ ] (before: merging 15-06 or 16-02, whichever lands second) The studio that replaces `components/seller/listing-form.tsx` must send « Publier » / « Enregistrer » through `useTrackLoading` and navigate with the app router (lint refuses the raw one). The run does this at merge if it holds the second branch.
+- [ ] (later) `DROP DATABASE binah14_browser` (copy of the dev database for this story's browser check).
+- [ ] (later) `DROP DATABASE binah14_test` (this worktree's private test database) once the story has landed.
+
+### Sans échéance
+
+#### 01-03 · L'overlay unique et les composants partagés ([story](../epics/epic-01-foundations/story-01-03-overlay-and-shared-components/))
+
+- [ ] Confirm the two token choices that differ from the mockup: buttons at 16 px radius (mockup: pill) and the `ink`/`sky` tile colours.
+- [ ] Update the board `Compte-deconnexion-mobile` in the mockup if it should show the confirmation as a drawer, as the new rule says.
+
+#### 02-03 · Rôles : lecteur, vendeur, admin ([story](../epics/epic-02-accounts/story-02-03-roles/))
+
+- [ ] First admin, once the API runs against the target database: sign up first, then `pnpm --filter @binah/api run admin:grant <your email>`. Since 02-04 the script refuses an unconfirmed account for ADMIN and has no `--unverified` override (a bad call, exit 2): confirm your address first with the link of the sign-up email (or « Renvoyer le lien » while signed in), then run `admin:grant` again; see the Human to-do of story 02-04. If the refusal line (`Refused: account <id>, created <date>, email NOT verified, current role READER. ADMIN needs a verified email.`) shows a creation date that is not the minute you signed up, someone registered your address first: do not grant, delete that account. There is no deletion tool before 02-06; with `psql` on the target database, replacing `<id>` by the printed account id:
+
+  ```sql
+  BEGIN;
+  -- The columns are TIMESTAMP(3) in UTC (as Prisma writes them): a bare now() would be read in the session's time zone.
+  UPDATE "Session" SET "revokedAt" = now() AT TIME ZONE 'UTC' WHERE "userId" = '<id>' AND "revokedAt" IS NULL;
+  -- `email` stays unique on deleted rows: free the address so you can sign up with it.
+  UPDATE "User" SET "deletedAt" = now() AT TIME ZONE 'UTC', "updatedAt" = now() AT TIME ZONE 'UTC', email = 'deleted+' || id || '@binah.invalid' WHERE id = '<id>' AND "deletedAt" IS NULL;
+  COMMIT;
+  ```
+
+  Every guard refuses the account from the next request (`deletedAt`). Then sign up yourself and run `admin:grant` again. On production this waits for the explicit go of epic 12.
+  - The grant CLI needs `DATABASE_URL` (from `apps/api/.env`) and the dev dependencies (`tsx`): run it from a checkout with dev dependencies installed, pointed at the target database, never from the pruned production image.
 
 <!-- launch-checklist:end -->
 
@@ -451,20 +473,31 @@ main :
 
 ## Mise en production
 
-Par vous, ou par le run sur votre accord, dans cet ordre. Chaque étape est détaillée dans
+Par vous, ou par le run sur votre accord, dans cet ordre. Le détail est dans
 [deployment.md](deployment.md), « Premier déploiement ».
 
+**La première base de production est vide** : ses migrations passent toutes au premier
+déploiement de l'API. Les lignes de la liste qui demandent d'en appliquer une sont alors faites par
+ce déploiement, et celles qui protègent des données existantes (copie avant
+`20261206110000_no_reference_moderation` de 04-08, administrateurs non confirmés de 02-04) sont
+sans objet pour elle. Elles restent valables pour une base qui a déjà des données.
+
 1. Remplir l'identité de l'éditeur dans `apps/web/lib/publisher.ts` (par une PR) : sans elle, le
-   build de production du site s'arrête.
-2. Publier `develop` vers `main` : Render et Vercel mettent en production `main`.
+   build de production du site s'arrête. Choisir et acheter le domaine.
+2. Sur `develop`, lancer `node scripts/launch-checklist.mjs`, fusionner le résultat, puis publier
+   `develop` vers `main` : la CI de cette PR vérifie la liste, et Render et Vercel prennent `main`.
 3. Créer la base, l'API (Render) et le site (Vercel) ; couper la mise en production automatique
    de Vercel ; poser les variables de production.
-4. Brancher le domaine (HTTPS) et vérifier le domaine d'envoi chez Resend (DNS).
-5. Déployer l'API (les migrations passent avant qu'elle serve), puis promouvoir le site.
-6. Vérifier la santé et les en-têtes de sécurité, ouvrir votre compte, le passer admin et
-   enrôler aussitôt le second facteur. Jamais `seed:demo` ni ses comptes.
-7. Créer les moniteurs UptimeRobot et les alertes Sentry ; activer les sauvegardes et vérifier le
-   passage programmé du lendemain.
-8. Essai rapide, à 390 px et sur ordinateur, en français et en anglais : créer un compte (email
-   reçu), chercher un livre, ouvrir sa fiche, mettre au panier, ouvrir une page légale, recevoir
-   un code WhatsApp.
+4. Déployer l'API (les migrations passent avant qu'elle serve). N'ouvrir aucun compte.
+5. **Activer les sauvegardes** ([ops/backups.md](ops/backups.md)) et vérifier qu'un passage
+   réussit, avant le domaine et avant tout compte.
+6. Brancher le domaine sur Vercel (HTTPS) et vérifier le domaine d'envoi chez Resend (DNS).
+7. Promouvoir le site.
+8. Vérifier la santé et les en-têtes de sécurité, ouvrir votre compte, le passer admin (avec le
+   `DATABASE_URL` de production) et enrôler aussitôt le second facteur. Jamais `seed:demo` ni ses
+   comptes.
+9. Créer les moniteurs UptimeRobot et les alertes Sentry ([ops/alerts.md](ops/alerts.md)) ;
+   vérifier le passage programmé de la sauvegarde le lendemain.
+10. Essai rapide, à 390 px et sur ordinateur, en français et en anglais : créer un compte (email
+    reçu), chercher un livre, ouvrir sa fiche, mettre au panier, ouvrir une page légale, recevoir
+    un code WhatsApp.

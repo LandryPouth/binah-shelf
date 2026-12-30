@@ -199,8 +199,12 @@ Dans cet ordre, une seule fois (le propriétaire) :
    WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
    main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
-   `vercel.json`). Deux réglages tout de suite, avant de relier quoi que ce soit à `main` :
-   - *Settings* → *Environments* → *Production* → *Branch Tracking* : la branche est `main` ;
+   `vercel.json`). **L'import déploie aussitôt, et ce premier déploiement est toujours en
+   production**, même s'il échoue (documentation Vercel, *Environments*) : publier `develop` vers
+   `main` avant, et ne brancher aucun domaine maintenant. Sans ses variables, le build échoue ;
+   c'est normal. Puis deux réglages du projet, avant toute nouvelle fusion dans `main` :
+   - *Settings* → *Environments* → *Production* → *Branch Tracking* : la branche est `main`
+     (Vercel la choisit à l'import si elle existe) ;
    - au même endroit, couper **Auto-assign Custom Production Domains**. Sinon chaque fusion dans
      `main` met le site en production toute seule, peut-être avant l'API et ses migrations. Coupé,
      Vercel construit le déploiement et attend *Promote*. Ce réglage retient le **domaine
@@ -243,15 +247,27 @@ Dans cet ordre, une seule fois (le propriétaire) :
       Variables* → `CSP_ENFORCE` = `true`, **Production** seulement. S'il y en a une : mettre
       `false`, et envoyer la ligne à la personne qui maintient le code.
 
-   Avant l'étape 7 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
+   Avant l'étape 9 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
    retiennent l'en-tête HSTS du site pendant un an (`includeSubDomains`).
-7. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
+7. **Premier déploiement de l'API** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
-   toutes et aucune migration n'est appliquée. Ensuite seulement, quand l'API répond, Vercel →
-   *Deployments* → le build de `main` → `⋯` → *Promote* (un build fait avant que les variables
-   soient posées se refait d'abord : *Redeploy*).
-8. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
+   toutes et aucune migration n'est appliquée. N'ouvrir encore aucun compte.
+8. **Sauvegardes, avant le domaine et avant tout compte** : mettre en place
+   [ops/backups.md](ops/backups.md) avec les valeurs de production (`BACKUP_DEPLOYED_REF=main`),
+   puis *Actions → Backup → Run workflow* : le journal finit par `backup: uploaded …`. La
+   vérification mensuelle (*Backup restore test*) échoue tant que `User`, `Order` ou `Listing` est
+   vide, c'est voulu : la relancer après la première commande. Le lendemain, vérifier le passage
+   programmé.
+9. **Domaine** (acheté avant l'étape 3, son adresse est dans `FRONTEND_URL` et
+   `NEXT_PUBLIC_SITE_URL`) :
+   - Vercel → le projet → *Settings* → *Domains* → ajouter le domaine, puis poser chez le
+     bureau d'enregistrement les enregistrements DNS que Vercel affiche ;
+   - Resend → *Domains* → ajouter le domaine de `EMAIL_FROM`, poser ses enregistrements DNS (DKIM,
+     SPF) puis lancer la vérification : sans elle, les emails de confirmation ne partent pas.
+10. **Site** : quand l'API répond, Vercel → *Deployments* → le build de `main` → `⋯` → *Promote*
+    (un build fait avant que les variables soient posées se refait d'abord : *Redeploy*).
+11. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
    le site s'ouvre en HTTPS.
    Puis les protections, dans un terminal (remplacer `<site>` et `<API>`) :
 
@@ -271,10 +287,22 @@ Dans cet ordre, une seule fois (le propriétaire) :
    - 3e : `strict-transport-security` et `x-content-type-options: nosniff`. Jamais `x-powered-by`.
    - 4e : une ligne `Contact:` avec votre adresse.
 
-   Puis un compte admin : créer son compte sur le site et confirmer l'email, puis
-   `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une machine avec le
-   `DATABASE_URL` de production (jamais un seed), et ouvrir `/admin` aussitôt pour enrôler le
-   second facteur (le premier enrôlement fait confiance à qui l'ouvre le premier).
+   Puis un compte admin : créer son compte sur le site et confirmer l'email, puis donner le rôle
+   depuis une machine à jour. Sans `DATABASE_URL` exporté, la commande prend celui de
+   `apps/api/.env`, c'est-à-dire la base locale : exporter d'abord la chaîne **directe de
+   production** (lue sans écho) :
+
+   ```
+   read -rsp 'URL directe de la base de production : ' DATABASE_URL; echo
+   export DATABASE_URL
+   pnpm --filter @binah/api run admin:grant <email>
+   unset DATABASE_URL
+   ```
+
+   Jamais un seed. Ouvrir `/admin` aussitôt pour enrôler le second facteur (le premier enrôlement
+   fait confiance à qui l'ouvre le premier).
+12. **Surveillance** : créer les alertes Sentry et les moniteurs UptimeRobot de
+    [ops/alerts.md](ops/alerts.md).
 
 ## Préview
 
@@ -347,10 +375,14 @@ Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/op
    (`apps/api/prisma/rollbacks/<migration>.down.sql`).
 2. PR vers `develop` : la CI la joue sur sa base de test ; à la fusion, la préview l'applique à
    son démarrage.
-3. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* contrôle
+3. **Point de retour, si la migration supprime ou réécrit des données** (lire son SQL) : avant
+   le déploiement, *Actions → Backup → Run workflow* et attendre `backup: uploaded …`. Noter
+   l'heure : l'historique de Neon permet aussi d'y revenir, sur la durée de l'offre
+   ([ops/backups.md](ops/backups.md), « L'historique du fournisseur »).
+4. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* contrôle
    les variables puis lance `prisma migrate deploy` avant que la nouvelle version reçoive du trafic. Si elle échoue, le
    déploiement s'arrête et l'ancienne version continue de servir.
-4. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
+5. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
 
 ### Si une migration échoue
 

@@ -23,8 +23,8 @@ Avoid: any production action; a secret, a database URL or an account's password 
 - [ ] Given the remote mode, When the database host is not in its allow-list, or is `PRODUCTION_DB_HOST` in either spelling, Then the suite refuses before writing anything (proven by tests); without the remote mode, a non-local database is still refused.
 - [ ] Given the preview, When 14-07's journeys run against it, Then they pass (proof: run link in `## Result`).
 - [ ] Given the preview at 390 px and 1440 px in `/fr` and `/en`, When the run walks the flows with `cdt`, Then no console error, no CSP violation, and each flow ends as expected (findings listed with their fix PRs).
-- [ ] Given `docs/deployment.md` after the dry run, When followed on a fresh preview, Then no step is missing (the run's notes in `## Result`).
-- [ ] Given the preview, When a monitored address stops answering, Then its UptimeRobot monitor alerts the owner (three monitors created, proof in `## Result`).
+- [ ] Given `docs/deployment.md` after the dry run, When `## Result` is read, Then each preview step of the guide is listed with what was done and its outcome, and every step that had to be added or changed is in the guide.
+- [ ] Given the preview, When a monitored address stops answering, Then its UptimeRobot monitor alerts the owner (three monitors created, and one made to fail on purpose: the alert received, proof in `## Result`).
 
 ## Commands
 

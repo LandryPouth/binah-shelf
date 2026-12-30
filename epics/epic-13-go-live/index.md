@@ -72,7 +72,7 @@ All `before: deploy`, gathered by s6 in `docs/launch-checklist.md`: the accounts
 
 ## Dependencies on other epics
 
-- Epic 14 (landed but 14-07): 14-01's Sentry code, 14-06's SEO, 14-07's browser journeys (s6 runs them against the preview; 14-07 must have landed).
+- Epic 14 (landed but 14-07): 14-01's Sentry code, 14-06's SEO, 14-07's browser journeys (13-06 runs them locally, 13-07 against the preview; 14-07 must have landed).
 - Epics 09, 10, 11, 15: their human to-dos are gathered by s6. Epic 13 runs last, before 15-04.
 - Epic 08 (Monday): the payment provider's variables and webhooks join the guide when 08 lands; s6's checklist keeps a « Paiement » section open until then.
 
