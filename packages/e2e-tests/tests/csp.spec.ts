@@ -1,9 +1,9 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { API_DIR } from "../fixtures/e2e-env";
 import { isPhone, localeOf, type Locale, markPaid, message, placePickupOrder } from "../fixtures/journeys";
-import { type AccountName, authState, BOOK } from "../fixtures/test-data";
+import { type AccountName, authState, BOOK, urls } from "../fixtures/test-data";
 
 /**
  * The production site under its enforced Content-Security-Policy (story 13-02), run by
@@ -35,6 +35,20 @@ async function watch(context: BrowserContext): Promise<Watch> {
   return seen;
 }
 
+/**
+ * A context signed in as `as`, or a visitor's, in the project's language. The accounts are registered in
+ * French and the first page of a visit turns into the account's language (story 12-01): the account
+ * takes the project's first, or `/en` would be examined in French.
+ */
+async function contextOf(browser: Browser, info: TestInfo, as: AccountName | null): Promise<BrowserContext> {
+  const context = await browser.newContext({ ...info.project.use, storageState: as ? authState(as) : undefined });
+  if (as) {
+    const saved = await context.request.patch("/api/v1/me", { data: { locale: localeOf(info) }, headers: { Origin: urls.web } });
+    expect(saved.ok(), `${as}: language saved`).toBe(true);
+  }
+  return context;
+}
+
 /** Opens a page and checks its policy, its nonce, its scripts and its images. Returns the nonce. */
 async function openPage(page: Page, path: string): Promise<string> {
   const response = await page.goto(path);
@@ -48,6 +62,7 @@ async function openPage(page: Page, path: string): Promise<string> {
   expect(policy.match(/frame-ancestors/g), path).toHaveLength(1);
 
   await inspect(page);
+  expect(new URL(page.url()).pathname.split("/")[1], `${path}: still in its language`).toBe(path.split("/")[1]);
   // The browser hides `nonce` from the attribute, never from the property.
   const parsed = await page.evaluate(() =>
     [...document.querySelectorAll("script")].filter((script) => script.type !== "application/ld+json").map((script) => script.nonce),
@@ -90,7 +105,7 @@ const PAGES: { as: AccountName | null; paths: (locale: Locale) => string[] }[] =
 
 for (const { as, paths } of PAGES) {
   test(`pages of ${as ?? "a visitor"} work under the enforced policy`, async ({ browser }, info) => {
-    const context = await browser.newContext({ ...info.project.use, storageState: as ? authState(as) : undefined });
+    const context = await contextOf(browser, info, as);
     const seen = await watch(context);
     const page = await context.newPage();
     const nonces: string[] = [];
@@ -102,7 +117,7 @@ for (const { as, paths } of PAGES) {
 }
 
 test("a reader checks out under the enforced policy", async ({ browser }, info) => {
-  const context = await browser.newContext({ ...info.project.use, storageState: authState("reader") });
+  const context = await contextOf(browser, info, "reader");
   const seen = await watch(context);
   const page = await context.newPage();
   const visited: string[] = [];
@@ -123,7 +138,7 @@ const CORS = { "access-control-allow-origin": "*" };
 
 test("a seller adds a photo in the form under the enforced policy: sent to Cloudinary, previewed, ready", async ({ browser }, info) => {
   const locale = localeOf(info);
-  const context = await browser.newContext({ ...info.project.use, storageState: authState("seller") });
+  const context = await contextOf(browser, info, "seller");
   const seen = await watch(context);
   // The ticket, Cloudinary and the confirmation answer here: nothing leaves the machine, no upload is
   // left in the database. The browser still builds and sends each request, which is what the policy judges.
@@ -175,7 +190,7 @@ test("a seller adds a photo in the form under the enforced policy: sent to Cloud
 
 test("a seller who enters by the home page and clicks through to the studio keeps the camera", async ({ browser }, info) => {
   const locale = localeOf(info);
-  const context = await browser.newContext({ ...info.project.use, storageState: authState("seller") });
+  const context = await contextOf(browser, info, "seller");
   const seen = await watch(context);
   const page = await context.newPage();
   await openPage(page, `/${locale}`);
@@ -203,7 +218,7 @@ test("a seller who enters by the home page and clicks through to the studio keep
 });
 
 test("the seller's form reaches Cloudinary only: another origin and an inline handler are refused", async ({ browser }, info) => {
-  const context = await browser.newContext({ ...info.project.use, storageState: authState("seller") });
+  const context = await contextOf(browser, info, "seller");
   const seen = await watch(context);
   // Nothing leaves the machine: the policy decides before the request is answered here.
   await context.route("https://api.cloudinary.com/**", (route) => route.fulfill({ json: { ok: true }, headers: CORS }));
@@ -246,7 +261,7 @@ test("the seller's form reaches Cloudinary only: another origin and an inline ha
  */
 test("the static 500 page, whose scripts the policy blocks, still reloads", async ({ browser }, info) => {
   const locale = localeOf(info);
-  const context = await browser.newContext(info.project.use);
+  const context = await contextOf(browser, info, null);
   const seen = await watch(context);
   const page = await context.newPage();
   const address = `/${locale}/help`;
