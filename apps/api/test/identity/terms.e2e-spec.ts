@@ -41,10 +41,21 @@ const fakeProviders: SocialFetch = (input, init) => {
 };
 
 /**
- * The routes a signed-in account reaches before accepting: what the session needs and the
- * acceptance itself. Sign-out and renewal read the refresh cookie, not the session.
+ * The routes a signed-in account reaches before accepting: what the session needs, the acceptance
+ * itself, and leaving instead (its own profile, which says how it proves who it is, and deletion).
+ * Sign-out and renewal read the refresh cookie, not the session.
  */
-const OPEN_BEFORE_ACCEPTING = ['GET /v1/auth/me', 'POST /v1/me/terms'];
+const OPEN_BEFORE_ACCEPTING = ['DELETE /v1/me', 'GET /v1/auth/me', 'GET /v1/me', 'POST /v1/me/terms'];
+
+/** The box ticked on the version shown, as the web sends it. */
+const TICKED = { acceptTerms: true, termsVersion: TERMS_VERSION };
+/** Versions the server does not serve: an older page, a newer one, a page that sends none. */
+const OTHER_VERSIONS: [string, Record<string, unknown>][] = [
+  ['an older version', { acceptTerms: true, termsVersion: '0' }],
+  ['an unknown version', { acceptTerms: true, termsVersion: '99' }],
+  ['no version (a page from before)', { acceptTerms: true }],
+  ['a number instead of the version', { acceptTerms: true, termsVersion: Number(TERMS_VERSION) }],
+];
 
 describe('terms accepted at sign-up (story 13-03)', () => {
   let app: INestApplication;
@@ -82,8 +93,9 @@ describe('terms accepted at sign-up (story 13-03)', () => {
   const stored = (address: string) =>
     prisma.user.findUnique({ where: { email: address }, select: { termsAcceptedAt: true, termsVersion: true } });
   const me = (cookie: string) => http().get('/v1/auth/me').set('Cookie', cookie);
-  const account = (cookie: string) => http().get('/v1/me').set('Cookie', cookie);
-  const accept = (cookie: string, body: Record<string, unknown> = { acceptTerms: true }) =>
+  // A private route like any other: the cart stays closed until the terms are accepted.
+  const account = (cookie: string) => http().get('/v1/cart').set('Cookie', cookie);
+  const accept = (cookie: string, body: Record<string, unknown> = TICKED) =>
     http().post('/v1/me/terms').set('Cookie', cookie).send(body);
 
   /** The whole Google or Facebook round trip; the callback's answer. */
@@ -123,7 +135,7 @@ describe('terms accepted at sign-up (story 13-03)', () => {
     it('ticked: the version and its date are stored, and the session opens at once', async () => {
       const address = email('ticked');
       const before = Date.now();
-      const res = await register({ email: address, acceptTerms: true }).expect(201);
+      const res = await register({ email: address, ...TICKED }).expect(201);
       expect(res.body.termsAccepted).toBe(true);
       const row = (await stored(address))!;
       expect(row.termsVersion).toBe(TERMS_VERSION);
@@ -131,12 +143,20 @@ describe('terms accepted at sign-up (story 13-03)', () => {
       await account(cookieHeader(res)).expect(200);
     });
 
-    it('the client names no version of its own', async () => {
-      const address = email('own-version');
-      const res = await register({ email: address, acceptTerms: true, termsVersion: '99' }).expect(400);
-      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    it.each(OTHER_VERSIONS)('%s: 409 TERMS_VERSION_CHANGED, no account, no session', async (_label, body) => {
+      const address = email('other-version');
+      const res = await register({ email: address, ...body }).expect(409);
+      expect(res.body.error.code).toBe('TERMS_VERSION_CHANGED');
+      expect(setCookies(res)).toEqual([]);
       expect(await stored(address)).toBeNull();
     });
+  });
+
+  it.each(OTHER_VERSIONS)('accepting %s: 409 TERMS_VERSION_CHANGED, nothing stored, still refused', async (_label, body) => {
+    const { address, cookie } = await firstGoogle('other-accept');
+    expect((await accept(cookie, body).expect(409)).body.error.code).toBe('TERMS_VERSION_CHANGED');
+    expect(await stored(address)).toEqual({ termsAcceptedAt: null, termsVersion: null });
+    refused(await account(cookie));
   });
 
   describe('sign-up by Google or Facebook', () => {
@@ -148,7 +168,6 @@ describe('terms accepted at sign-up (story 13-03)', () => {
       refused(await http().put(`/v1/cart/items/${randomUUID()}`).set('Cookie', cookie));
       expect((await accept(cookie, {}).expect(400)).body.error.code).toBe('TERMS_REQUIRED');
       expect((await accept(cookie, { acceptTerms: false }).expect(400)).body.error.code).toBe('TERMS_REQUIRED');
-      expect((await accept(cookie, { acceptTerms: true, termsVersion: '99' }).expect(400)).body.error.code).toBe('VALIDATION_FAILED');
       refused(await account(cookie));
 
       await accept(cookie).expect(204);
@@ -159,7 +178,7 @@ describe('terms accepted at sign-up (story 13-03)', () => {
 
     it('Facebook (its address proven by email link): the same refusal, the same acceptance', async () => {
       const address = email('facebook');
-      const back = await comeBack('facebook', { id: `f-${address}`, name: 'Paul Biya' });
+      const back = await comeBack('facebook', { id: `f-${address}`, name: 'Paul Essomba' });
       const asked = await http().post('/v1/auth/social/email').set('Cookie', cookieHeader(back)).send({ email: address }).expect(202);
       // The mail leaves after the answer.
       await app.get(AccountEmails).idle();
@@ -176,7 +195,7 @@ describe('terms accepted at sign-up (story 13-03)', () => {
   describe('a new version of the terms', () => {
     it('an account that accepted an older one is asked again, and its new acceptance is stored', async () => {
       const address = email('bump');
-      const cookie = cookieHeader(await register({ email: address, acceptTerms: true }).expect(201));
+      const cookie = cookieHeader(await register({ email: address, ...TICKED }).expect(201));
       const old = new Date('2026-01-01T00:00:00Z');
       await prisma.user.update({ where: { email: address }, data: { termsVersion: '0', termsAcceptedAt: old } });
       expect((await me(cookie).expect(200)).body.termsAccepted).toBe(false);
@@ -190,10 +209,21 @@ describe('terms accepted at sign-up (story 13-03)', () => {
 
     it('accepting again keeps the date of the first acceptance of this version', async () => {
       const address = email('twice');
-      const cookie = cookieHeader(await register({ email: address, acceptTerms: true }).expect(201));
+      const cookie = cookieHeader(await register({ email: address, ...TICKED }).expect(201));
       const first = (await stored(address))!.termsAcceptedAt;
       await accept(cookie).expect(204);
       expect((await stored(address))!.termsAcceptedAt).toEqual(first);
+    });
+
+    it('a newer acceptance (the version lowered again) still counts, and is never overwritten', async () => {
+      const address = email('newer');
+      const cookie = cookieHeader(await register({ email: address, ...TICKED }).expect(201));
+      const newer = { termsVersion: String(Number(TERMS_VERSION) + 1), termsAcceptedAt: new Date('2026-02-02T00:00:00Z') };
+      await prisma.user.update({ where: { email: address }, data: newer });
+      expect((await me(cookie).expect(200)).body.termsAccepted).toBe(true);
+      await account(cookie).expect(200);
+      await accept(cookie).expect(204);
+      expect(await stored(address)).toEqual(newer);
     });
 
     it('an ADMIN accepts like everyone: the guichet stays hidden until then', async () => {
@@ -217,22 +247,41 @@ describe('terms accepted at sign-up (story 13-03)', () => {
       await http().post('/v1/auth/logout').set('Cookie', cookieHeader(renewed)).expect(204);
     });
 
-    it('deleting the account is refused before accepting, and erases the acceptance after', async () => {
+    it('deleting the account is open before accepting, after the same proof of identity, and erases the acceptance', async () => {
       const address = email('delete');
-      const res = await register({ email: address, acceptTerms: true }).expect(201);
+      const res = await register({ email: address, ...TICKED }).expect(201);
       const id = res.body.id as string;
       await prisma.user.update({ where: { id }, data: { termsVersion: '0' } });
       const cookie = cookieHeader(res);
-      refused(await http().delete('/v1/me').set('Cookie', cookie).send({ confirmation: 'SUPPRIMER', current: PASS }));
-      await accept(cookie).expect(204);
+      expect((await http().get('/v1/me').set('Cookie', cookie).expect(200)).body).toMatchObject({ hasPassword: true, providers: [] });
+      const wrong = await http().delete('/v1/me').set('Cookie', cookie).send({ confirmation: 'SUPPRIMER', current: 'pas-le-bon' }).expect(400);
+      expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
       await http().delete('/v1/me').set('Cookie', cookie).send({ confirmation: 'SUPPRIMER', current: PASS }).expect(204);
-      const row = await prisma.user.findUniqueOrThrow({ where: { id }, select: { termsAcceptedAt: true, termsVersion: true } });
-      expect(row).toEqual({ termsAcceptedAt: null, termsVersion: null });
+      const row = await prisma.user.findUniqueOrThrow({ where: { id }, select: { termsAcceptedAt: true, termsVersion: true, deletedAt: true } });
+      expect(row).toEqual({ termsAcceptedAt: null, termsVersion: null, deletedAt: expect.any(Date) });
+      await prisma.user.delete({ where: { id } });
+    });
+
+    it('a Google account that refuses is forgotten: name, email and provider id go, without ever accepting', async () => {
+      const { address, cookie } = await firstGoogle('forget');
+      const { id } = await prisma.user.findUniqueOrThrow({ where: { email: address }, select: { id: true } });
+      expect((await http().get('/v1/me').set('Cookie', cookie).expect(200)).body).toMatchObject({ hasPassword: false, providers: ['google'] });
+      // A sign-in of less than 10 minutes is the proof (as for any account without a password).
+      await prisma.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+      const stale = await http().delete('/v1/me').set('Cookie', cookie).send({ confirmation: 'SUPPRIMER' }).expect(403);
+      expect(stale.body.error.code).toBe('REAUTH_REQUIRED');
+      const again = cookieHeader(await comeBack('google', { sub: `g-${address}`, email: address, email_verified: true, name: 'Aïcha Ngono' }));
+      await http().delete('/v1/me').set('Cookie', again).send({ confirmation: 'SUPPRIMER' }).expect(204);
+      const row = await prisma.user.findUniqueOrThrow({
+        where: { id },
+        select: { name: true, email: true, termsVersion: true, socialAccounts: { select: { id: true } } },
+      });
+      expect(row).toEqual({ name: 'Compte supprimé', email: `deleted-${id}@deleted.invalid`, termsVersion: null, socialAccounts: [] });
       await prisma.user.delete({ where: { id } });
     });
   });
 
-  it('every served route that needs a session refuses an account that has not accepted, but the two that open it', async () => {
+  it('every served route that needs a session refuses an account that has not accepted, but the four open before it', async () => {
     const { cookie } = await firstGoogle('sweep');
     const open: string[] = [];
     let behindSession = 0;

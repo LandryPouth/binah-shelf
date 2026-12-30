@@ -9,6 +9,7 @@ import type { Prisma } from '../src/generated/prisma/client.js';
 import type { ListingStatus, Role as UserRole, StoreStatus } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-stock-';
@@ -69,7 +70,7 @@ describe('« Corriger un stock »: POST /v1/seller/listings/{id}/stock-movements
 
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

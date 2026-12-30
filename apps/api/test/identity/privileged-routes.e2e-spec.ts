@@ -5,6 +5,7 @@ import request from 'supertest';
 import { API_PREFIX, configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { concrete, routerStack, type ServedRoute, servedRoutes } from '../fixtures/served-routes.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 // The sweep calls every privileged route twice, and more each epic: the global throttler
 // (120 a minute per client) would answer 429 halfway. Raised for this file only, before
@@ -123,7 +124,7 @@ describe('every served /v1/admin and /v1/seller route refuses the signed-out and
     const email = `${PREFIX}${randomUUID().slice(0, 8)}@example.com`;
     const register = await request(app.getHttpServer())
       .post(`/${API_PREFIX}/auth/register`)
-      .send({ name: 'reader', email, password: 'lecture8', acceptTerms: true })
+      .send({ name: 'reader', email, password: 'lecture8', acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     // The role is read from the account on every request: no new sign-in needed.
     await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: verified ? new Date() : null } });

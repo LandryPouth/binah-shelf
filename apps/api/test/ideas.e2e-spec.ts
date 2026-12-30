@@ -7,6 +7,7 @@ import { configureApp } from '../src/app.setup.js';
 import { type MailMessage, MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'ideas-e2e-';
@@ -38,7 +39,7 @@ describe('/v1/ideas and /v1/admin/ideas (story 10-01): an account sends an idea,
 
   async function account(label: string, role: 'READER' | 'SELLER' | 'ADMIN' = 'READER', name = `Aïcha Ndongo ${label}`): Promise<Account> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     return { id: user.id, cookie: cookieHeader(res) };

@@ -11,6 +11,7 @@ import { SecondFactorAttempts } from '../../src/identity/second-factor/second-fa
 import { openSecret, readSecondFactorKey } from '../../src/identity/second-factor/second-factor-secrets.js';
 import { base32Decode, stepAt, TOTP_STEP_SECONDS, totpAt } from '../../src/identity/second-factor/totp.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'second-factor-e2e-';
@@ -53,7 +54,7 @@ describe('the admin second factor (story 10-07)', () => {
 
   async function admin(label: string): Promise<Admin> {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Guichet ${label}`, email, password: PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Guichet ${label}`, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role: 'ADMIN', emailVerifiedAt: new Date() } });
     return { id: user.id, email, device: new Device().take(res) };
   }

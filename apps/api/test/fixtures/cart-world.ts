@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { createWork } from './works.js';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 /*
  * What the cart and order e2e files share (story 07-01): signed-in readers, shops and copies, all
@@ -24,7 +25,7 @@ export function cartWorld(prefix: string, app: () => INestApplication, prisma: (
   /** A new reader, signed in: their id and session cookie. */
   async function reader(label: string) {
     const email = `${prefix}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma().user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

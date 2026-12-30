@@ -8,6 +8,7 @@ import { BookFactsSource, type FoundFacts } from '../src/catalog/public/index.js
 import type { ListingStatus, Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix, or carries one of its ISBNs, and is deleted by it. */
 const PREFIX = 'e2e-isbn-prefix-';
@@ -103,7 +104,7 @@ describe('the ISBN completes as you type (story 15-09)', () => {
       .post('/v1/auth/register')
       .set('x-binah-client-ip', ip)
       .set('x-binah-edge', PROOF)
-      .send({ name: label, email, password: PASS, acceptTerms: true })
+      .send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };

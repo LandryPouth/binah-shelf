@@ -54,12 +54,16 @@ export class RegisterDto extends EmailDto {
 
   /**
    * « J’accepte les conditions d’utilisation et la politique de confidentialité » (story 13-03).
-   * Anything but `true` is 400 `TERMS_REQUIRED`, said by the service: not a validation rule. The
-   * version accepted is the server's, never sent.
+   * Anything but `true` is 400 `TERMS_REQUIRED`, said by the service: not a validation rule.
    */
   @ApiProperty({ type: Boolean, description: 'The box is ticked; anything but true is 400 TERMS_REQUIRED' })
   @Allow()
   acceptTerms: boolean;
+
+  /** The version the page showed: another than the server's is 409 `TERMS_VERSION_CHANGED`. */
+  @ApiProperty({ type: String, description: 'The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED' })
+  @Allow()
+  termsVersion: string;
 }
 
 /** `POST /v1/me/terms`: the same box, on the acceptance step (story 13-03). */
@@ -67,6 +71,11 @@ export class AcceptTermsDto {
   @ApiProperty({ type: Boolean, description: 'The box is ticked; anything but true is 400 TERMS_REQUIRED' })
   @Allow()
   acceptTerms: boolean;
+
+  /** The version the step showed: another than the server's is 409 `TERMS_VERSION_CHANGED`. */
+  @ApiProperty({ type: String, description: 'The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED' })
+  @Allow()
+  termsVersion: string;
 }
 
 export enum UserRoleDto {

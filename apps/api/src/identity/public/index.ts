@@ -25,6 +25,8 @@ export { ADMIN_GUARDS, isAdminOnly, Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY, S
 export { RolePingDto } from './role-ping.dto.js';
 // The mark of a route open before the terms are accepted (story 13-03), for the test that lists them; the decorator stays internal.
 export { ALLOW_WITHOUT_TERMS_KEY } from '../terms.js';
+// The version a sign-up sends, for the tests of other modules that register accounts.
+export { TERMS_VERSION } from '../terms.js';
 export {
   type AccountDeletionHook,
   AccountDeletionHooks,

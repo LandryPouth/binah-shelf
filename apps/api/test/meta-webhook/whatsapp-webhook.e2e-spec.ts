@@ -14,6 +14,7 @@ import { DEV_PHONE_NUMBER_ID } from '../../src/meta-webhook/config.js';
 import { META_WEBHOOK_CLEANUP_JOB, MetaWebhookCleanup, WHATSAPP_EVENTS_KEPT_MS } from '../../src/meta-webhook/meta-webhook-cleanup.service.js';
 import { signMetaBody } from '../../src/meta-webhook/signature.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 const PREFIX = 'e2e-wa-hook-';
 const PASS = 'lecture8';
@@ -94,7 +95,7 @@ describe('WhatsApp webhook (story 03-06)', () => {
 
   async function account(label: string) {
     const address = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `${PREFIX}${label}`, email: address, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email: address }, data: { emailVerifiedAt: new Date() } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

@@ -655,7 +655,7 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN",
+            "description": "TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN",
             "content": {
               "application/json": {
                 "schema": {
@@ -1186,6 +1186,16 @@
           },
           "401": {
             "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TERMS_VERSION_CHANGED: another version than the current one was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -12622,13 +12632,18 @@
           "acceptTerms": {
             "type": "boolean",
             "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
           }
         },
         "required": [
           "email",
           "password",
           "name",
-          "acceptTerms"
+          "acceptTerms",
+          "termsVersion"
         ]
       },
       "UserRole": {
@@ -12885,10 +12900,15 @@
           "acceptTerms": {
             "type": "boolean",
             "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
           }
         },
         "required": [
-          "acceptTerms"
+          "acceptTerms",
+          "termsVersion"
         ]
       },
       "DeleteAccountDto": {

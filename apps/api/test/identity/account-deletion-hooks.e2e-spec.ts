@@ -10,6 +10,7 @@ import { AccountDeletionHooks } from '../../src/identity/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { FakeMailSender, setCookies } from './account-email-helpers.js';
 import { createWork } from '../fixtures/works.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const PREFIX = 'deletion-hooks-';
 const READER_PASS = 'lecture8';
@@ -64,7 +65,7 @@ describe('DELETE /v1/me with AccountDeletionHooks', () => {
 
   it('a failing hook rolls the whole deletion back: account, sessions and kept copies unchanged', async () => {
     const email = `${PREFIX}${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: 'Aïcha Ngono', email, password: READER_PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: 'Aïcha Ngono', email, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const cookie = setCookies(res).map((c) => c.split(';')[0]).join('; ');
     const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     await http().put(`/v1/shelf/${listingId}`).set('Cookie', cookie).expect(201);

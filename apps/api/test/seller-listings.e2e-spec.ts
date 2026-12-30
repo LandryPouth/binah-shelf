@@ -11,6 +11,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { ownApprovedShop } from '../src/shops/public/index.js';
 import { createWork } from './fixtures/works.js';
 import { testDatabaseUrl } from './test-database-url.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-listings-';
@@ -85,7 +86,7 @@ describe('a seller lists a copy: /v1/seller/listings, /v1/seller/editions (story
   /** A signed-in account with `role`, and its session's cookies. */
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

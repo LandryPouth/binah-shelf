@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { type APIRequestContext, request } from "@playwright/test";
 import { accountRoleSql, ownedShopSql, topUpStockSql, withE2eDb } from "./db-sql";
 import { assertE2eDatabase } from "./e2e-env";
+import { TERMS_VERSION } from "../../shared/src/terms";
 import { base32Decode, totpCode } from "./totp";
 import { accountEmail, accounts, authState, BOOK, type AccountName, urls } from "./test-data";
 
@@ -27,7 +28,7 @@ export default async function globalSetup(): Promise<void> {
   try {
     for (const name of names) {
       const response = await api.post("/v1/auth/register", {
-        data: { email: email(name), password, name: accounts[name].name, locale: "fr", acceptTerms: true },
+        data: { email: email(name), password, name: accounts[name].name, locale: "fr", acceptTerms: true, termsVersion: TERMS_VERSION },
       });
       if (!response.ok()) throw new Error(`e2e: inscription de ${name} refusée (${response.status()}) : ${await response.text()}`);
     }

@@ -16,6 +16,7 @@ import { SOCIAL_FETCH, type SocialFetch } from '../../src/identity/social/social
 import { SessionStore } from '../../src/identity/session.store.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { cookieHeader, emailWith, FakeMailSender, nextIp, setCookies, tokenOf } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const PREFIX = 'social-';
 const email = emailWith(PREFIX);
@@ -130,7 +131,7 @@ describe('sign in with Google or Facebook (story 02-05)', () => {
   }
 
   const register = (address: string) =>
-    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true }).expect(201);
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
   const login = (address: string, password = PASS) => http().post('/v1/auth/login').send({ email: address, password });
   const me = (cookie: string) => http().get('/v1/auth/me').set('Cookie', cookie);
   const googleProfile = (address: string, extra: Profile = {}) => ({

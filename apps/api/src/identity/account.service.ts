@@ -84,14 +84,17 @@ export class AccountService {
 
   /**
    * Records the current terms as accepted (story 13-03). Asked twice, the first date of this
-   * version stays: it is the proof.
+   * version stays: it is the proof. An acceptance of a newer version is never overwritten.
    */
   async acceptTerms(userId: string): Promise<void> {
-    await this.prisma.user.updateMany({
-      // `not` alone would leave out the rows with no version at all (SQL's null).
-      where: { id: userId, deletedAt: null, OR: [{ termsVersion: null }, { termsVersion: { not: TERMS_VERSION } }] },
-      data: { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION },
-    });
+    // Raw: versions are text compared as numbers. The columns hold UTC without a zone.
+    const now = new Date().toISOString();
+    await this.prisma.$executeRaw`
+      UPDATE "User"
+      SET "termsAcceptedAt" = (${now}::timestamptz AT TIME ZONE 'UTC'), "termsVersion" = ${TERMS_VERSION},
+          "updatedAt" = (${now}::timestamptz AT TIME ZONE 'UTC')
+      WHERE "id" = ${userId}::uuid AND "deletedAt" IS NULL
+        AND ("termsVersion" IS NULL OR "termsVersion"::int < ${Number(TERMS_VERSION)})`;
   }
 
   /**

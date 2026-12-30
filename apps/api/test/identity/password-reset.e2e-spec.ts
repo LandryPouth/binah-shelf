@@ -17,6 +17,7 @@ import {
   refreshCookie,
   tokenOf,
 } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const OLD_PASS = 'lecture8';
 const NEW_PASS = 'nouveau8';
@@ -32,7 +33,7 @@ describe('password reset: POST /v1/auth/password/forgot and /reset', () => {
   const http = () => request(app.getHttpServer());
 
   const register = async (address: string) =>
-    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: OLD_PASS, acceptTerms: true }).expect(201);
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: OLD_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
   const login = (address: string, password: string) =>
     http().post('/v1/auth/login').send({ email: address, password });
   const forgot = (address: string, ip = nextIp()) =>

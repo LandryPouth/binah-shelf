@@ -16,6 +16,7 @@ import {
   TOKEN_ISSUER,
 } from '../../src/identity/identity.config.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const READER_PASS = 'lecture8';
 const DAY = 24 * 60 * 60 * 1000;
@@ -104,7 +105,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
     const address = email(label);
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Aïcha Bello', email: address, password: READER_PASS, acceptTerms: true })
+      .send({ name: 'Aïcha Bello', email: address, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     return { device: new Device().take(res), address };
   }
@@ -140,7 +141,7 @@ describe('/v1/auth sessions: refresh, sign-out, expiry', () => {
   it('signing in also sets the signed_in hint: httpOnly, on the whole site, no secret in it', async () => {
     const res = await http()
       .post('/v1/auth/register')
-      .send({ name: 'Aïcha', email: email('hint'), password: READER_PASS, acceptTerms: true })
+      .send({ name: 'Aïcha', email: email('hint'), password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION })
       .expect(201);
     const hint = setCookies(res).find((c) => c.startsWith('signed_in='))!;
     expect(hint).toMatch(/^signed_in=1;/);

@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SHELF_MAX } from '../src/shelf/shelf.dto.js';
 import { ShelfService } from '../src/shelf/shelf.service.js';
 import { createWork } from './fixtures/works.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** This file's own prefix: test files sharing the database clean up only their own rows. */
 const PREFIX = 'shelf-';
@@ -48,7 +49,7 @@ describe('/v1/shelf (story 06-06): a reader keeps copies aside, their own only',
 
   async function signedIn(label: string) {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }

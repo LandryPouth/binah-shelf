@@ -7,6 +7,7 @@ import { MailSender } from '../../src/common/mail/mail-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { cookieHeader, emailWith, FakeMailSender, nextIp, tokenOf } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const PASS = 'lecture8';
 const PREFIX = 'confirm-';
@@ -21,7 +22,7 @@ describe('email confirmation: sent at sign-up, resent on request, confirmed by l
   const http = () => request(app.getHttpServer());
 
   const register = (address: string) =>
-    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true }).expect(201);
+    http().post('/v1/auth/register').send({ name: 'Lectrice', email: address, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
   const me = (cookie: string) => http().get('/v1/auth/me').set('Cookie', cookie).expect(200);
   const confirm = (token: string) => http().post('/v1/auth/email/confirm').send({ token });
   const resend = (cookie: string, ip = nextIp()) =>

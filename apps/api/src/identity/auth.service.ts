@@ -17,7 +17,7 @@ import { LOCALE_CLAIM, type UserLocale } from './locale.js';
 import { LoginFailures } from './login-failures.js';
 import type { SessionUser } from './public/session-user.js';
 import { refreshTokenId, SessionStore } from './session.store.js';
-import { TERMS_VERSION, termsRequired } from './terms.js';
+import { checkAcceptance, TERMS_VERSION } from './terms.js';
 
 /** How a session was opened, kept in its claims. */
 export type SignInMethod = 'password' | 'google' | 'facebook';
@@ -91,12 +91,12 @@ export class AuthService {
   private readonly rotations = new Map<string, Rotation>();
 
   async register(
-    { name, email, password, acceptTerms }: RegisterDto,
+    { name, email, password, acceptTerms, termsVersion }: RegisterDto,
     userAgent?: string,
     locale: UserLocale = 'fr',
   ): Promise<SignedIn> {
-    // Story 13-03: no account without the box ticked.
-    if (acceptTerms !== true) throw termsRequired();
+    // Story 13-03: no account without the box ticked, on the version the server serves.
+    checkAcceptance({ acceptTerms, termsVersion });
     const taken = () =>
       new ApiError(
         HttpStatus.CONFLICT,

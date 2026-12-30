@@ -11,6 +11,7 @@ import type { ListingStatus, StoreStatus } from '../src/generated/prisma/enums.j
 import { STOCK_HOLD_SWEEP_JOB, StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-holds-';
@@ -79,7 +80,7 @@ describe('holds for a checkout: inventory/public StockHolds (story 05-02)', () =
   /** A SELLER account owning a shop in `status`, signed in. */
   async function seller(label: string, status: StoreStatus = 'APPROVED') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role: 'SELLER' }, select: { id: true } });
     owners.push(user.id);
     const store = await prisma.store.create({

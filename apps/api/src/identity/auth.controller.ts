@@ -63,7 +63,7 @@ export class AuthController {
     type: ApiErrorDto,
     description: 'TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED',
   })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'EMAIL_TAKEN' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN' })
   async register(
     @Body() dto: RegisterDto,
     @Headers('user-agent') userAgent: string | undefined,

@@ -12,6 +12,7 @@ import type { UserRole } from '../src/identity/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createWork } from './fixtures/works.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** This file's own prefix: users, shops and books it creates start with it and are deleted by it. */
 const PREFIX = 'e2e-shops-';
@@ -40,7 +41,7 @@ describe('shops (story 03-01): apply, approve, publish', () => {
   async function account(label: string, { role = 'READER', confirmed = true }: { role?: UserRole; confirmed?: boolean } = {}) {
     const address = email(label);
     const name = `${PREFIX}${label}`;
-    const res = await http().post('/v1/auth/register').send({ name, email: address, password: READER_PASS, acceptTerms: true }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name, email: address, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({
       where: { email: address },
       data: { role, ...(confirmed && { emailVerifiedAt: new Date() }) },

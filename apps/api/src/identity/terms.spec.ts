@@ -8,8 +8,12 @@ describe('the terms version (story 13-03)', () => {
     expect(TERMS_VERSION).toBe(shared.TERMS_VERSION);
   }, 20_000);
 
-  it('only the current version counts as accepted', () => {
+  it('the current version or a newer one counts as accepted, never an older one or none', () => {
     expect(termsAccepted({ termsVersion: TERMS_VERSION })).toBe(true);
+    // The version lowered again after a rollback: what was accepted is more recent.
+    expect(termsAccepted({ termsVersion: String(Number(TERMS_VERSION) + 1) })).toBe(true);
+    // Ordered as numbers, never as text.
+    expect(termsAccepted({ termsVersion: '10' })).toBe(true);
     expect(termsAccepted({ termsVersion: null })).toBe(false);
     expect(termsAccepted({ termsVersion: '0' })).toBe(false);
   });

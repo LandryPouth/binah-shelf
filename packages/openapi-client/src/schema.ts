@@ -3074,6 +3074,8 @@ export interface components {
             locale?: components["schemas"]["Locale"];
             /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
             acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
@@ -3143,6 +3145,8 @@ export interface components {
         AcceptTermsDto: {
             /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
             acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         DeleteAccountDto: {
             /**
@@ -6861,7 +6865,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EMAIL_TAKEN */
+            /** @description TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7340,6 +7344,15 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TERMS_VERSION_CHANGED: another version than the current one was shown */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

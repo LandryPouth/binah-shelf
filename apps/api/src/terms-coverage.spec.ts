@@ -35,10 +35,15 @@ async function handlers() {
 }
 
 describe('the exceptions to TERMS_NOT_ACCEPTED (story 13-03)', () => {
-  it('are these two handlers and no other; a new route is refused unless it is added here', async () => {
+  it('are these four handlers and no other; a new route is refused unless it is added here', async () => {
     const all = await handlers();
     expect(all.filter((h) => h.signsIn).length).toBeGreaterThan(50);
-    expect(all.filter((h) => h.allowed).map((h) => h.label).sort()).toEqual(['AuthController.me', 'MeController.acceptTerms']);
+    expect(all.filter((h) => h.allowed).map((h) => h.label).sort()).toEqual([
+      'AuthController.me',
+      'MeController.acceptTerms',
+      'MeController.me',
+      'MeController.remove',
+    ]);
     // Never a whole controller.
     expect(all.filter((h) => h.onClass)).toEqual([]);
   }, 30_000);
