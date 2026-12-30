@@ -14,11 +14,11 @@ The run proves the workflows against the **preview** database (same secrets name
 
 ## Acceptance Criteria
 
-- [ ] Given the preview database and preview secrets, When `backup.yml` runs (dispatch), Then one encrypted object lands in the preview bucket, and the job log shows no connection string, no data and no key.
-- [ ] Given that object, When `backup-restore-test.yml` runs, Then it restores into a service container and the checks pass; Given a corrupted object, Then the job fails and opens an issue.
-- [ ] Given the bucket, When inspected, Then a 30-day lifecycle rule exists (documented command in the runbook).
+- [~] Given the preview database and preview secrets, When `backup.yml` runs (dispatch), Then one encrypted object lands in the preview bucket, and the job log shows no connection string, no data and no key. — Not proven: no preview bucket nor secrets (owner's accounts); Human to-do « Preview first ».
+- [~] Given that object, When `backup-restore-test.yml` runs, Then it restores into a service container and the checks pass; Given a corrupted object, Then the job fails and opens an issue. — Not proven on GitHub: needs the preview bucket and secrets; same to-do.
+- [~] Given the bucket, When inspected, Then a 30-day lifecycle rule exists (documented command in the runbook). — Not proven: no bucket (owner's Cloudflare account); command in the runbook, same to-do.
 - [x] Given `backup-role.sql`, When reviewed, Then the role can only `SELECT` (and `USAGE` on schemas), never write.
-- [ ] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `## Result`).
+- [~] Given `docs/ops/backups.md`, When followed on the preview, Then a manual restore to a new database works (run's proof in `## Result`). — Not proven on the preview: needs the owner's preview bucket and database; local restore only (Result), same to-do.
 
 ## Commands
 
@@ -54,7 +54,8 @@ shellcheck scripts/backup/*.sh
   - `backup-role.sql` twice passes; refused after `CREATEDB` or a membership; the runbook's `ALTER ROLE` commands set a password holding a quote and a backslash, and the role signs in;
   - round trip through `binah-heavy`, throwaway key, local stand-in for `aws`: two runs the same day gave `2026-12-30.dump.age` (unchanged after the second) and `2026-12-30T055843Z.dump.age`, 361 352 bytes, 58 tables, migration recorded; each restored (the later one taken by default): `User` 12, `Order` 15, `Listing` 445, `Book` 233, equal to the source;
   - databases of that container, now stopped, not removed (`binah-1304-fix-pg`): `postgres`, `restore`, `restore_after`, `restore_before`, `rt_dst1`, `rt_dst2`, `rt_src`, `rt2_dst1`, `rt2_dst2`, `rt2_src`, `src`.
-- Checks: `node --test scripts/backup.test.mjs` 32/32; `node --test "scripts/*.test.mjs"` 153/153; `shellcheck scripts/backup/*.sh` (0.11.0) clean; `heavy pnpm run lint` exit 0. No package's TypeScript touched: no typecheck.
+- After review round 2 (30/12), outside verify: `node --test scripts/backup.test.mjs` 37/37, `node --test "scripts/*.test.mjs"` 158/158, shellcheck clean, lint exit 0. On a throwaway `postgres:17-alpine` (`binah-1304-r2-pg`, removed on stop), after `prisma migrate deploy` with the runbook's `DATABASE_URL=…` form: `backup-role.sql` passes fresh and rerun, refuses an existing role with a table, column or sequence write right, a write through PUBLIC, schema `CREATE`, a default write privilege or an owned table; the runbook's `ALTER ROLE` with `PGPASSWORD` works and the role signs in. The gate step was run by the test, not by GitHub.
+- Checks after round 1: `node --test scripts/backup.test.mjs` 32/32; `node --test "scripts/*.test.mjs"` 153/153; `shellcheck scripts/backup/*.sh` (0.11.0) clean; `heavy pnpm run lint` exit 0. No package's TypeScript touched: no typecheck.
 - Not proven: nothing ran on GitHub Actions (workflows, service container, PGDG install, issue creation) nor against R2 or any preview; `pg_restore` 17 on a GitHub runner, the `backup` environment, the bucket lock, R2's `AccessDenied`-style labels and `ALTER ROLE` on Neon were not run; the lifecycle command comes from Cloudflare's documentation.
 - Found, not fixed (outside the story): `pnpm --filter @binah/api seed:demo` stops at `bookRequest.create()` on `budgetXaf`, a field the schema no longer has.
 
