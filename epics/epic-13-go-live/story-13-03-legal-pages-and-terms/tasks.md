@@ -1,6 +1,6 @@
 # Tasks — Story 13-03
 
-## Status: in-progress
+## Status: done
 
 ## Pre-Implementation
 
@@ -13,7 +13,7 @@
 
 ## Validation
 
-- [ ] Commands green via `heavy` (one verify at close): targeted tests, typecheck of the touched packages, lint checks and `api:check` are green (see Result); verify is left to closure
+- [x] Commands green via `heavy` (one verify at close): see Result, « Closure »
 - [x] Browser 390/1440 fr/en (email sign-up box, the acceptance step on a demo account; the Google path itself was not driven in a browser)
 
 ## Human to-do
@@ -32,18 +32,25 @@
 
 ## Result
 
-Done, not yet verified or reviewed (verify, review and evidence come at closure).
+Done, verified and reviewed.
+
+Closure:
+
+- A first verify on 30/12 was cut by the 1800 s limit, before develop's two-group API e2e (PR #167) was merged. After merging `ec9e1a1b`, the single verify passed in 1163 s with the limit unchanged: typecheck, test, lint, `lint:deps`. API: 149 files and 1405 unit tests, 125 files and 1074 e2e tests, then the search file alone (43 passed, 1 skipped).
+- Review: round 1 FAIL, round 2 PASS (plan.md, « Review findings »).
+- Browser, the two widths not seen before (`cdt`, web server alone, no API): the four legal pages, fr at 1440 px and en at 390 px: title, version and date, draft line, no horizontal scroll, taller than the screen, no step over them. The one console error is the 502 of the absent API.
+- Not proven: a real Google or Facebook sign-in in a browser.
 
 - API: `User.termsAcceptedAt` and `termsVersion` (migration `20261230000000_terms_acceptance`, rollback in `apps/api/prisma/rollbacks/`). Every route that signs in answers 403 `TERMS_NOT_ACCEPTED` until the current version is accepted, but `GET /v1/auth/me`, `POST /v1/me/terms`, `GET /v1/me` and `DELETE /v1/me`. Sign-up by email and the acceptance need `acceptTerms: true` (400 `TERMS_REQUIRED`) and the version shown (another or none: 409 `TERMS_VERSION_CHANGED`). A newer acceptance counts and is never overwritten.
 - Web: `/legal/{terms,privacy,notice,cookies}` in fr and en, footer links, sitemap, the box at sign-up, the blocking acceptance step (dialog, full-height drawer on a phone, with account deletion), reopened by `fetchWithSession` on a 403 `TERMS_NOT_ACCEPTED`, `checkout.terms` rewritten with a link to the terms, placeholders in `publisher.ts` refused by a Vercel production build.
 - Docs: `docs/legal/registre-des-traitements.md`, `docs/legal/processors.md`, models marked `/// @personal`.
 
-Tests after the review round 1 corrections (targeted):
+Tests after the review round 1 corrections (targeted, before the full verify):
 
 - API e2e, named files, green: the 26 files using the `cart-world` or `request-world` fixtures and `terms.e2e-spec.ts` (27 files, 300 tests, `binah_s1303_test`); the other files whose sign-up calls changed, with `terms` and the migration (45 files, 632 tests); `account`, `account-deletion-hooks` and the migration again (3 files, 28 tests). API unit and coverage specs of the story: 6/6.
 - Web: 10 files of the story and around it, 150/150. The deletion from the step, the step's 409 and the sign-up's 409 message were each seen failing with the code broken, then restored.
 - `pnpm typecheck`, `pnpm lint` (0 errors, the four `scripts/check-*` included), `lint:deps`, `api:check`: clean.
-- Not run: the full suite; verify.
+- Not run at that point: the full suite; verify.
 
 Browser check after the corrections (outside verify, `cdt`, isolated context, `binah_s1303_demo` migrated, servers through `binah-serve` and stopped after):
 
