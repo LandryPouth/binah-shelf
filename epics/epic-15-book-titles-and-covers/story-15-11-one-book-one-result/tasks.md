@@ -81,6 +81,7 @@ Paths without a prefix are under `apps/api/test/`.
 ## Test Exemption
 
 - `test/search.e2e-spec.ts`, three exact-card assertions: each card gained `languages: ['fr']` (new contract field).
+- `test/home.e2e-spec.ts`, two exact-card assertions: each card gained `languages: []` (new contract field, empty until 15-12).
 - `test/books.e2e-spec.ts`, one expected offer: gained `language: 'fr'` (new contract field).
 - `apps/web/__tests__/` fixtures: gained `languages`, `language` and `addresses` for the new contract fields; no assertion changed.
 - `test/request-answered-by-a-copy.e2e-spec.ts`, « criteria 3–4 »: the request now has its own title (« Le Malaise »). The fixture makes a new book of the same title and author on each call; those are now printings of one book, so an earlier test's shop counted in « found ». The assertions are unchanged.

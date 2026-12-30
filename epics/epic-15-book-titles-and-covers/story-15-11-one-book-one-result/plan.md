@@ -140,6 +140,9 @@ Requests are here, not with the sellers: the live search now offers one printing
 - Assumption (owner absent): any language answers a request. The reader picks a book in the live search and has no way to name a language.
 - Assumption (owner absent): « collectif », « anonyme » and the like never group; « et », « and » and « & » between authors do not count.
 - Assumption (owner absent): order 15-11, 15-13, 15-12, then 15-04 last.
+- Assumption (owner absent), while coding: in the live search the languages have their own line under the author, since the author line is cut at 390 px.
+- Assumption (owner absent), while coding: « Retirer ce titre » removes that title, in that language, from every printing; one journal line, the other printings' rows listed in `otherPrintingsRemoved`. The same title in another language stays.
+- Assumption (owner absent), while coding: for a « Collectif » book the studio compares title and author exactly, as before. A same-titled « Collectif » printing in another language therefore shows no warning, and its copy still does not answer the request.
 
 ## Targets
 
