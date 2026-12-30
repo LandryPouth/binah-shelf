@@ -120,14 +120,17 @@ export function ListingStudio({
   const [step, setStep] = useState<StudioStep>("book");
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved", at: null });
   const [photosBusy, setPhotosBusy] = useState(false);
-  const photosBusyRef = useRef(false);
+  // On its way or failed (with its « Réessayer »): only on screen, a remount would drop it.
+  const photosHeldRef = useRef(false);
   const [photosFailed, setPhotosFailed] = useState(false);
   // Story 11-05: « Table des matières (si possible) », on its way or failed (both stop « Publier »).
   const [tocBusy, setTocBusy] = useState(false);
   const [tocFailed, setTocFailed] = useState(false);
+  const tocHeldRef = useRef(false);
   const [mainUrl, setMainUrl] = useState<string | null>(null);
-  // A conflict re-reads the photos from the other device's draft.
+  // A conflict re-reads the photos, and the table of contents, from the other device's draft.
   const [photosRound, setPhotosRound] = useState(0);
+  const [tocRound, setTocRound] = useState(0);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -151,9 +154,10 @@ export function ListingStudio({
     valuesRef.current = next;
     setDraft(current);
     setValues(next);
-    // The photos start again from the current draft's only when the seller has no photo change
-    // of their own waiting and nothing is uploading: a remount would drop both.
-    if (!unsent.photos && !photosBusyRef.current) setPhotosRound((n) => n + 1);
+    // Each starts again from the current draft's only when the seller has no change of their own
+    // waiting and nothing is uploading or failed: a remount would drop both.
+    if (!unsent.photos && !photosHeldRef.current) setPhotosRound((n) => n + 1);
+    if (unsent.tableOfContents === undefined && !tocHeldRef.current) setTocRound((n) => n + 1);
   }
 
   const [saver] = useState(
@@ -331,7 +335,7 @@ export function ListingStudio({
   const photosChanged = useCallback(
     (state: PhotosState) => {
       setPhotosBusy(state.busy);
-      photosBusyRef.current = state.busy;
+      photosHeldRef.current = state.busy || state.failed;
       setPhotosFailed(state.failed);
       setMainUrl(state.main);
       const saved = valuesRef.current.photos;
@@ -343,6 +347,7 @@ export function ListingStudio({
     (state: TableOfContentsState) => {
       setTocBusy(state.busy);
       setTocFailed(state.failed);
+      tocHeldRef.current = state.busy || state.failed;
       // On its way or failed: nothing to save yet; ready or removed: saved when it differs.
       if (state.busy || state.failed) return;
       if (valuesRef.current.tableOfContents !== state.uploadId) update({ tableOfContents: state.uploadId });
@@ -386,10 +391,14 @@ export function ListingStudio({
     if (!coverFoundFor || !settled || !lacksPicture || missingReadFor.current === coverFoundFor) return;
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const until = Date.now() + COVER_POLL_MS.for;
+    let until = 0;
+    let reading = false;
     const read = async () => {
+      reading = true;
       const fresh = await readDraft(initial.id);
-      if (!current || fresh === "refused") return;
+      reading = false;
+      if (!current) return;
+      if (fresh === "refused") return window.removeEventListener("online", again);
       if (!fresh) {
         if (Date.now() < until) timer = setTimeout(() => void read(), COVER_POLL_MS.open);
         return;
@@ -402,10 +411,20 @@ export function ListingStudio({
         toast.info(t("conflict"));
       }
     };
-    void read();
+    // At once, and again when the connection returns, even once given up.
+    function again() {
+      if (missingReadFor.current === coverFoundFor) return;
+      until = Date.now() + COVER_POLL_MS.for;
+      if (reading) return;
+      clearTimeout(timer);
+      void read();
+    }
+    window.addEventListener("online", again);
+    again();
     return () => {
       current = false;
       clearTimeout(timer);
+      window.removeEventListener("online", again);
     };
     // `showCurrent` and `t` are new on each render and read only when the answer comes.
   }, [coverFoundFor, settled, lacksPicture, initial.id, shownRevision, saver]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -699,7 +718,7 @@ export function ListingStudio({
               {/* Story 11-05 (owner decision 5): a new copy's; a change keeps or drops the copy's own, never adds one. */}
               {photosAvailable && (!isChange || values.tableOfContents) ? (
                 <TableOfContentsPhoto
-                  key={`toc-${photosRound}`}
+                  key={`toc-${tocRound}`}
                   id={`${id}-toc`}
                   initial={draft.tableOfContents}
                   room={PHOTO_RULES.max - values.photos.ids.length - (coverKept ? 1 : 0)}
