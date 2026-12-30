@@ -37,14 +37,16 @@ export function localeUrl(path: string, locale: Locale, env?: SeoEnv): string {
 
 /**
  * The page's canonical address and its other language (hreflang): `fr`, `en`, and `x-default`
- * the French one, the site's default.
+ * the French one, the site's default. `paths`: one path for every language, or each language's own
+ * (story 15-11: a book's page, at the address of its printing in that language).
  */
-export function localeAlternates(path: string, locale: Locale, env?: SeoEnv): NonNullable<Metadata["alternates"]> {
+export function localeAlternates(paths: string | Record<Locale, string>, locale: Locale, env?: SeoEnv): NonNullable<Metadata["alternates"]> {
+  const url = (l: Locale) => localeUrl(typeof paths === "string" ? paths : paths[l], l, env);
   return {
-    canonical: localeUrl(path, locale, env),
+    canonical: url(locale),
     languages: {
-      ...Object.fromEntries(LOCALES.map((l) => [l, localeUrl(path, l, env)])),
-      "x-default": localeUrl(path, DEFAULT_LOCALE, env),
+      ...Object.fromEntries(LOCALES.map((l) => [l, url(l)])),
+      "x-default": url(DEFAULT_LOCALE),
     },
   };
 }

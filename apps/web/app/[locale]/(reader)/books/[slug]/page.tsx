@@ -63,13 +63,15 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   const description = plainDescription(
     book.summary?.value.trim() || t("bookDescription", { title: book.title, author: book.author, count: book.shopsCount, price: book.minPriceXaf === null ? "" : formatPrice(locale, book.minPriceXaf) }),
   );
+  // Story 15-11: whichever printing the address names, one canonical per language (`??`: an answer of before the story).
+  const paths = { fr: bookHref(book.addresses?.fr ?? book.slug), en: bookHref(book.addresses?.en ?? book.slug) };
   // The header picture (story 15-01: the edition cover first, else the cheapest offer's main photo).
   const image = book.picture ?? book.offers[0]?.photos[0];
   return {
     title: t("bookTitle", { title: book.title, author: book.author }),
     description,
-    alternates: localeAlternates(bookHref(book.slug), locale),
-    openGraph: { type: "book", title: book.title, description, url: localeUrl(bookHref(book.slug), locale), ...(image ? { images: [{ url: image, alt: book.title }] } : {}) },
+    alternates: localeAlternates(paths, locale),
+    openGraph: { type: "book", title: book.title, description, url: localeUrl(paths[locale], locale), ...(image ? { images: [{ url: image, alt: book.title }] } : {}) },
   };
 }
 
@@ -235,9 +237,13 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
   const t = useTranslations("book");
   const tFilters = useTranslations("search.filters");
   const cityNames = Object.fromEntries(SHOP_RULES.cities.map((city) => [city, tFilters(`cities.${city}`)]));
-  // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book on the page.
+  const languageName = useLanguageName();
+  // Story 15-11: the copies' languages differ (an unknown one counts): each row says its own.
+  const mixed = new Set(book.offers.map((offer) => offer.language)).size > 1;
+  // « Dernier exemplaire » keeps its per-shop meaning: the shop's one copy of this book, in that language, on the page.
+  const shopAndLanguage = (offer: BookPageData["offers"][number]) => `${offer.store.slug} ${offer.language}`;
   const perShop = new Map<string, number>();
-  for (const offer of book.offers) perShop.set(offer.store.slug, (perShop.get(offer.store.slug) ?? 0) + 1);
+  for (const offer of book.offers) perShop.set(shopAndLanguage(offer), (perShop.get(shopAndLanguage(offer)) ?? 0) + 1);
   return (
     <section id={OFFERS_ID} aria-labelledby="h-offres" className="mt-8 scroll-mt-20 desktop:mt-11">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -258,6 +264,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                 shopHref={storeHref(offer.store.slug)}
                 where={t("where", { district: offer.store.district, city: tFilters(`cities.${offer.store.city}`) })}
                 cityNames={cityNames}
+                language={mixed ? (offer.language ? languageName(offer.language) : t("offers.languageUnknown")) : null}
                 edition={offer.edition ? <EditionLabel edition={offer.edition} /> : null}
                 heart={
                   <ClientMessages segment="keepHeart">
@@ -289,7 +296,7 @@ function Offers({ book, marked, hearts }: { book: BookPageData; marked: string |
                   />
                 }
                 marked={offer.listingId === marked}
-                lastCopy={offer.quantity === 1 && perShop.get(offer.store.slug) === 1}
+                lastCopy={offer.quantity === 1 && perShop.get(shopAndLanguage(offer)) === 1}
               />
             ))}
           </ol>

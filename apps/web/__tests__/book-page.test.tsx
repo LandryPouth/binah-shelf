@@ -349,6 +349,47 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     });
   });
 
+  describe("a book in several languages (story 15-11)", () => {
+    const ENGLISH = offer(4, "Page 237", 3000, { language: "en", quantity: 1, store: PAGE.store });
+    const FRENCH = offer(5, "Page 237", 6000, { language: "fr", quantity: 1, store: PAGE.store });
+    const UNKNOWN = offer(6, "Feuillets", 8000, { language: null });
+    const mixed: BookPageData = { ...book, language: null, offers: [ENGLISH, FRENCH, UNKNOWN], shopsCount: 2 };
+    const where = (row: HTMLElement) => row.querySelector("[data-slot=offer-language]")?.textContent ?? null;
+
+    it("each row says its copy's language under the shop's place; the header has no language tag", async () => {
+      await renderPage(mixed);
+      expect(rows().map(where)).toEqual(["Anglais", "Français", "Langue non précisée"]);
+      expect(screen.queryByText("Français", { selector: "p span.rounded-full" })).toBeNull();
+    });
+
+    it("in English", async () => {
+      await renderPage(mixed, null, "en");
+      expect(rows().map(where)).toEqual(["English", "French", "Language not given"]);
+    });
+
+    it("« Dernier exemplaire » per shop and language: one of each language is the last of both", async () => {
+      await renderPage(mixed);
+      expect(rows().map((row) => within(row).queryAllByText("Dernier exemplaire").length > 0)).toEqual([true, true, false]);
+    });
+
+    it("« L'exemplaire » names the language", async () => {
+      await renderPage(mixed);
+      await userEvent.setup().click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire de Page 237|^Voir les photos/ }));
+      const copy = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>("[data-slot=offer-copy]");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(within(copy).getByText("Langue").parentElement).toHaveTextContent("LangueAnglais");
+    });
+
+    it("one language: no language on the rows, the header's tag as before", async () => {
+      await renderPage({ ...book, language: "fr" });
+      expect(rows().map(where)).toEqual([null, null, null]);
+      expect(screen.getByText("Français")).toBeInTheDocument();
+    });
+  });
+
   it("no offer shows the empty state", async () => {
     await renderPage({ ...book, offers: [], shopsCount: 0, minPriceXaf: null, maxPriceXaf: null });
     expect(screen.getByText("Plus aucune boutique ne l'a pour l'instant.")).toBeInTheDocument();
