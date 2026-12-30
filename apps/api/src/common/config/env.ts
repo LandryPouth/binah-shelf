@@ -43,7 +43,8 @@ const base64Bytes = (bytes: number) => (value: string) =>
 const origins = (value: string) => {
   const list = value.split(',').map((origin) => origin.trim()).filter(Boolean);
   if (!list.length) return 'must name at least one origin';
-  return list.map(isUrl(['https:', 'http:'])).find(Boolean) ?? null;
+  // Production and the preview are public: cookies and CORS over https only (story 13-02).
+  return list.map(isUrl(['https:'])).find(Boolean) ?? null;
 };
 
 const operator = (variable: Omit<EnvVariable, 'setBy'>): EnvVariable => ({ setBy: 'operator', ...variable });

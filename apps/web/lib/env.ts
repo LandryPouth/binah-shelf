@@ -6,6 +6,7 @@
  *
  * `NEXT_PUBLIC_*` values are written into the browser bundle at build: a change needs a rebuild.
  */
+import { securityContactProblem } from "./security-contact.ts";
 
 /** Who sets a variable: the operator (`.env.local`, Vercel's settings), the platform itself, or a tool. */
 export type SetBy = "operator" | "platform" | "tooling";
@@ -95,6 +96,28 @@ export const WEB_ENV: readonly WebEnvVariable[] = [
   { name: "SENTRY_PROJECT", setBy: "operator", secret: false, atBuild: true, description: "Sentry project of the source maps (binah-web).", checkedBy: "next.config.ts" },
   { name: "SUPPORT_WHATSAPP", setBy: "operator", secret: false, atBuild: false, developmentDefault: "« Contact bientôt disponible »", description: "Support WhatsApp number on /help, international format.", checkedBy: "lib/support-contact.ts" },
   { name: "SUPPORT_PHONE", setBy: "operator", secret: false, atBuild: false, description: "Support phone number on /help.", checkedBy: "lib/support-contact.ts" },
+  {
+    name: "CSP_ENFORCE",
+    setBy: "operator",
+    requiredOn: "vercel-production",
+    secret: false,
+    atBuild: false,
+    developmentDefault: "unset: report-only (development sends no CSP)",
+    description: "true enforces the pages' Content-Security-Policy, false sends it report-only (a rollback); a production build refuses anything else. Production: true once the preview shows no violation.",
+    checkedBy: "lib/security-headers.ts",
+    malformed: (value) => (value === "true" || value === "false" ? null : "must be true or false"),
+  },
+  {
+    name: "SECURITY_CONTACT",
+    setBy: "operator",
+    requiredOn: "vercel-production",
+    secret: false,
+    atBuild: true,
+    developmentDefault: "the repository's vulnerability report form",
+    description: "Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>), never a placeholder address.",
+    checkedBy: "lib/security-txt.ts",
+    malformed: securityContactProblem,
+  },
   { name: "SUPPORT_HOURS", setBy: "operator", secret: false, atBuild: false, description: "Support hours on /help, as 8-20.", checkedBy: "lib/support-contact.ts" },
 ];
 
