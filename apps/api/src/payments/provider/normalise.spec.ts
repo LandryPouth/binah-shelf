@@ -1,0 +1,95 @@
+import { normalise, type ProviderRoute } from './normalise.js';
+
+/*
+ * Gap G8 (epic 08): MMGate answers HTTP 200 for everything, its codes overlap from one route to the
+ * next (`ETAT 400` is « corps invalide » on a collection, `ETATO 400` is « réussie » on a status), and
+ * `ETAT` may come as a string. Every body of `docs/plans/payment-mmgate.md` §4.1 (documented) and
+ * §4.2 (probed on 14/12/2026, no money moved) is read here, by route.
+ */
+const cases: Array<[string, ProviderRoute, unknown, ReturnType<typeof normalise>]> = [
+  // §4.1 POST /v2/collections
+  ['collection inserted', 'collect', { IDOPER: 'OP123', CDPRT: 'DND886', EXPO: '671731432', MONT: 14000, ETAT: 200, partner_ref: 'x', api: 'v2' }, { kind: 'accepted', idoper: 'OP123' }],
+  ['collection inserted, ETAT as a string', 'collect', { IDOPER: 'OP124', ETAT: '200' }, { kind: 'accepted', idoper: 'OP124' }],
+  ['collection inserted, numeric IDOPER', 'collect', { IDOPER: 98765, ETAT: 200 }, { kind: 'accepted', idoper: '98765' }],
+  ['collection 200 without IDOPER', 'collect', { ETAT: 200 }, { kind: 'unknown', raw: { route: 'collect', etat: 200, codeInterpretation: null } }],
+  ['collection: send failure 201', 'collect', { ETAT: 201 }, { kind: 'cancelled' }],
+  ['collection: identification 202', 'collect', { ETAT: 202 }, { kind: 'bad_number' }],
+  ['collection: identification 205', 'collect', { ETAT: '205' }, { kind: 'bad_number' }],
+  ['collection: partner 500', 'collect', { ETAT: 500 }, { kind: 'auth' }],
+  ['collection: partner 501', 'collect', { ETAT: 501 }, { kind: 'auth' }],
+  ['collection: zero amount 900 (documented)', 'collect', { ETAT: 900 }, { kind: 'invalid' }],
+  ['collection: probable duplicate 600', 'collect', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE', requiresConfirmDuplicate: true }, { kind: 'duplicate' }],
+  ['collection: duplicate named only by its interpretation', 'collect', { ETAT: '600', codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
+  ['collection: Orange passive mode is still inserted', 'collect', { IDOPER: 'OP9', ETAT: 200, MODE_ORANGE: 'CLIENT_INITIE', USSD_CLIENT: '#150*50#', TEL_URI: 'tel:%23150*50%23', MONTANT_A_COMPOSER: 14000, CLIENT_VALIDATION_SEC: 180 }, { kind: 'accepted', idoper: 'OP9' }],
+  // §4.2: zero amount probed: ETAT 400 V2_BODY_INVALID, not the documented 900
+  ['collection: body invalid (probed)', 'collect', { ETAT: 400, codeInterpretation: 'V2_BODY_INVALID', message: 'Champs requis : msisdn (ou expo) et amount' }, { kind: 'invalid' }],
+
+  // §4.1 POST /v2/disbursements
+  ['payout inserted', 'disburse', { IDOPER: 'OP200', CDPRT: 'DND886', BENO: '699000000', MONT: 5000, ETAT: 300, api: 'v2' }, { kind: 'accepted', idoper: 'OP200' }],
+  ['payout: send failure 301', 'disburse', { ETAT: 301 }, { kind: 'cancelled' }],
+  ['payout: identification 302', 'disburse', { ETAT: 302 }, { kind: 'bad_number' }],
+  ['payout: identification 304', 'disburse', { ETAT: 304 }, { kind: 'bad_number' }],
+  ['payout: identification 306', 'disburse', { ETAT: 306 }, { kind: 'bad_number' }],
+  ['payout: user ceiling 305', 'disburse', { ETAT: 305 }, { kind: 'ceiling' }],
+  ['payout: partner balance 307', 'disburse', { ETAT: 307 }, { kind: 'balance' }],
+  ['payout: invalid number 310', 'disburse', { ETAT: 310 }, { kind: 'bad_number' }],
+  ['payout: modem liquidity 311', 'disburse', { ETAT: 311, capaciteMaxUneOperation: 25000 }, { kind: 'modem_liquidity', max: 25000 }],
+  ['payout: modem liquidity 311, capacity as a string', 'disburse', { ETAT: '311', capaciteMaxUneOperation: '12500' }, { kind: 'modem_liquidity', max: 12500 }],
+  ['payout: modem liquidity 311 without capacity', 'disburse', { ETAT: 311 }, { kind: 'modem_liquidity', max: null }],
+  ['payout: duplicate 600', 'disburse', { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' }, { kind: 'duplicate' }],
+  ['payout: partner 500', 'disburse', { ETAT: 500 }, { kind: 'auth' }],
+  ['payout: zero amount 900', 'disburse', { ETAT: 900 }, { kind: 'invalid' }],
+  ['payout: body invalid (probed)', 'disburse', { ETAT: 400, codeInterpretation: 'V2_BODY_INVALID' }, { kind: 'invalid' }],
+  ['payout 300 without IDOPER', 'disburse', { ETAT: 300 }, { kind: 'unknown', raw: { route: 'disburse', etat: 300, codeInterpretation: null } }],
+
+  // §4.1 GET /v2/transactions/{IDOPER}: the code is in ETATO
+  ['status: paid 400', 'status', { IDOPER: 'OP123', ETATO: 400 }, { kind: 'succeeded' }],
+  ['status: paid, ETATO as a string', 'status', { IDOPER: 'OP123', ETATO: '400' }, { kind: 'succeeded' }],
+  ['status: paying 401', 'status', { IDOPER: 'OP123', ETATO: 401 }, { kind: 'pending' }],
+  ['status: awaiting validation 402', 'status', { IDOPER: 'OP123', ETATO: 402 }, { kind: 'pending' }],
+  ['status: cancelled 403', 'status', { IDOPER: 'OP123', ETATO: 403 }, { kind: 'cancelled' }],
+  ['status: does not exist 404 (ETATO)', 'status', { IDOPER: 'OP123', ETATO: 404 }, { kind: 'not_found' }],
+  // §4.2 probed: an unknown id answers in ETAT, not ETATO
+  ['status: unknown id (probed, ETAT)', 'status', { ETAT: 404, message: 'Transaction inexistante' }, { kind: 'not_found' }],
+  ['status: no id (probed)', 'status', { ETAT: 400, codeInterpretation: 'V2_IDOPER_REQUIRED' }, { kind: 'invalid' }],
+  // ETAT 400 on a status route is never « paid »: only ETATO 400 is
+  ['status: a bare ETAT 400 is not success', 'status', { ETAT: 400 }, { kind: 'invalid' }],
+  ['status: unknown ETATO', 'status', { ETATO: 499 }, { kind: 'unknown', raw: { route: 'status', etat: 499, codeInterpretation: null } }],
+
+  // §4.1 GET /v2/balance (probed: SOLDE 0)
+  ['balance read (probed)', 'balance', { ETAT: 200, CDPRT: 'DND886', SOLDE: 0, api: 'v2' }, { kind: 'solde', amount: 0 }],
+  ['balance read with decimals (documented)', 'balance', { ETAT: 200, SOLDE: 125000.5 }, { kind: 'solde', amount: 125000.5 }],
+  ['balance read, SOLDE as a string', 'balance', { ETAT: '200', SOLDE: '3000' }, { kind: 'solde', amount: 3000 }],
+  ['balance without SOLDE', 'balance', { ETAT: 200 }, { kind: 'unknown', raw: { route: 'balance', etat: 200, codeInterpretation: null } }],
+
+  // §4.2 probed, every route: token missing or wrong
+  ['no token (probed)', 'balance', { ETAT: 308, codeInterpretation: 'V2_TOKEN_REQUIRED' }, { kind: 'auth' }],
+  ['wrong token (probed)', 'balance', { ETAT: 309, codeInterpretation: 'V2_TOKEN_INVALID' }, { kind: 'auth' }],
+  ['wrong token on a collection', 'collect', { ETAT: 309 }, { kind: 'auth' }],
+  ['wrong token on a status', 'status', { ETAT: 309, codeInterpretation: 'V2_TOKEN_INVALID' }, { kind: 'auth' }],
+  ['unknown route (probed)', 'collect', { ETAT: 404, codeInterpretation: 'V2_ROUTE_UNKNOWN', routes: ['a'] }, { kind: 'unknown', raw: { route: 'collect', etat: 404, codeInterpretation: 'V2_ROUTE_UNKNOWN' } }],
+
+  // Whatever else: unknown, never success
+  ['not an object', 'status', 'OK', { kind: 'unknown', raw: { route: 'status', etat: null, codeInterpretation: null } }],
+  ['null', 'collect', null, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+  ['ETAT not a number', 'collect', { ETAT: 'deux cents', IDOPER: 'x' }, { kind: 'unknown', raw: { route: 'collect', etat: null, codeInterpretation: null } }],
+  ['an unknown collection code', 'collect', { ETAT: 777 }, { kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: null } }],
+  ['an empty IDOPER is no IDOPER', 'collect', { ETAT: 200, IDOPER: '  ' }, { kind: 'unknown', raw: { route: 'collect', etat: 200, codeInterpretation: null } }],
+];
+
+describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
+  it.each(cases)('%s', (_name, route, body, expected) => {
+    expect(normalise(route, body)).toEqual(expected);
+  });
+
+  it('keeps nothing of an unknown body but the route, the code and its interpretation', () => {
+    const read = normalise('collect', { ETAT: 777, IDOPER: 'OP', EXPO: '671731432', token: 'never', codeInterpretation: 'SOMETHING_NEW' });
+    expect(read).toEqual({ kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: 'SOMETHING_NEW' } });
+    expect(JSON.stringify(read)).not.toMatch(/671731432|never/);
+  });
+
+  it('never reads an interpretation that is not a code constant', () => {
+    const read = normalise('collect', { ETAT: 777, codeInterpretation: 'Aïcha 671731432' });
+    expect(read).toEqual({ kind: 'unknown', raw: { route: 'collect', etat: 777, codeInterpretation: null } });
+  });
+});

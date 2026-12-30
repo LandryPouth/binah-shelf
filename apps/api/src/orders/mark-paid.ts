@@ -80,6 +80,29 @@ export class OrderPayments {
     return paid.result;
   }
 
+  /**
+   * `markPaid` inside the caller's transaction `tx` (story 08-01: the payment's polling job writes
+   * its operation `SUCCEEDED` in the same unit of work as the order's payment). Same rules, same
+   * answers; a hold that cannot be sold rolls back only this call's own writes (a savepoint), so the
+   * caller still records what it learnt. The shop's new-order email waits for the commit: call
+   * `tell()` once `tx` committed (it does nothing when this call did not move the order).
+   */
+  async markPaidIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; tell: () => void }> {
+    if (typeof orderId !== 'string' || !UUID.test(orderId)) return { result: { ok: false, reason: 'NOT_FOUND' }, tell: () => undefined };
+    await tx.$executeRaw`SAVEPOINT mark_paid`;
+    let paid: { result: MarkPaidResult; moved: boolean };
+    try {
+      paid = await this.payIn(tx, orderId, now);
+    } catch (error) {
+      if (!(error instanceof HoldNotSold)) throw error;
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT mark_paid`;
+      return { result: { ok: false, reason: error.reason }, tell: () => undefined };
+    }
+    await tx.$executeRaw`RELEASE SAVEPOINT mark_paid`;
+    const { result, moved } = paid;
+    return { result, tell: () => (moved && result.ok ? this.tellShop(result.orderId, result.ref) : undefined) };
+  }
+
   private async payIn(tx: Prisma.TransactionClient, orderId: string, now: Date): Promise<{ result: MarkPaidResult; moved: boolean }> {
     const [order] = await tx.$queryRaw<Array<{ id: string; ref: string; status: OrderStatus; storeId: string }>>(Prisma.sql`
       SELECT "id", "ref", "status"::text AS "status", "storeId" FROM "Order" WHERE "id" = ${orderId}::uuid FOR UPDATE`);

@@ -1,0 +1,55 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsIn, IsString, Matches } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+export const PAYMENT_OPERATORS = ['MTN', 'ORANGE'] as const;
+export type PaymentOperatorName = (typeof PAYMENT_OPERATORS)[number];
+
+/** What the reader's page reads (story 08-01): it polls every 3 s, 3 min at most, then says « Vérification en cours ». */
+export const READER_PAYMENT_STATES = ['WAITING_PHONE', 'PAID', 'FAILED', 'CHECKING'] as const;
+export type ReaderPaymentState = (typeof READER_PAYMENT_STATES)[number];
+
+/** Why a payment failed, for the page's sentence; null otherwise. */
+export const PAYMENT_FAILURES = ['REFUSED', 'DUPLICATE', 'BAD_NUMBER', 'UNAVAILABLE'] as const;
+export type PaymentFailure = (typeof PAYMENT_FAILURES)[number];
+
+/** A Cameroon mobile number without its prefix: 9 digits from 6. Spaces, dots and a +237 / 237 / 00237 prefix are dropped first. */
+export const MSISDN = /^6\d{8}$/;
+
+export function msisdnOf(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const digits = value.replace(/[\s.\-()]/g, '');
+  return digits.replace(/^(?:\+|00)?237(?=6\d{8}$)/, '');
+}
+
+export class PayOrderDto {
+  @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'MTN only until story 08-02 (Orange answers 422 PAYMENT_OPERATOR_UNAVAILABLE).' })
+  @IsIn(PAYMENT_OPERATORS)
+  operator!: PaymentOperatorName;
+
+  @ApiProperty({ example: '671731430', description: 'The paying number, 9 digits from 6 (spaces and a +237 prefix are dropped).' })
+  @Transform(({ value }) => msisdnOf(value))
+  @IsString()
+  @Matches(MSISDN, { message: 'msisdn must be a Cameroon mobile number (9 digits from 6)' })
+  msisdn!: string;
+}
+
+export class PaymentDto {
+  @ApiProperty({ format: 'uuid', description: 'The order’s payment: the same one answers a replay.' })
+  paymentId!: string;
+
+  @ApiProperty({ enum: READER_PAYMENT_STATES })
+  state!: ReaderPaymentState;
+
+  @ApiProperty({ enum: PAYMENT_FAILURES, nullable: true, type: String, description: 'Why it failed (state FAILED), else null.' })
+  failure!: PaymentFailure | null;
+
+  @ApiProperty({ enum: PAYMENT_OPERATORS })
+  operator!: PaymentOperatorName;
+
+  @ApiProperty({ example: '671731430', description: 'The paying number (the reader’s own).' })
+  msisdn!: string;
+
+  @ApiProperty({ description: 'Whole CFA francs asked.' })
+  amountXaf!: number;
+}

@@ -1,0 +1,22 @@
+import { nextPollAt } from './poll-schedule.js';
+
+const created = new Date('2026-12-18T10:00:00Z');
+const at = (ms: number) => new Date(created.getTime() + ms);
+
+describe('nextPollAt (G1): 5 s for 2 min, 30 s to 15 min, 5 min to 24 h, then the owner', () => {
+  it.each([
+    ['at once', 0, 5_000],
+    ['just under 2 min', 119_999, 5_000],
+    ['at 2 min', 120_000, 30_000],
+    ['just under 15 min', 899_999, 30_000],
+    ['at 15 min', 900_000, 300_000],
+    ['at 23 h 59', 86_340_000, 300_000],
+  ])('%s', (_name, age, step) => {
+    expect(nextPollAt(created, at(age))).toEqual(at(age + step));
+  });
+
+  it('gives up at 24 h', () => {
+    expect(nextPollAt(created, at(86_400_000))).toBeNull();
+    expect(nextPollAt(created, at(90_000_000))).toBeNull();
+  });
+});

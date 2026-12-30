@@ -1,0 +1,133 @@
+/**
+ * The one reading of MMGate's answers (gap G8, `docs/plans/payment-mmgate.md` §4): HTTP is always
+ * 200, the result is in the JSON, and its codes overlap from one route to the next (`ETAT 400` is
+ * « corps invalide » on a collection while `ETATO 400` is « réussie » on a status; `ETAT 309` is a
+ * bad token). So the route, the field (`ETAT` or `ETATO`) and `codeInterpretation` are read
+ * together, `ETAT` through `Number()` (the doc warns it may come as a string). Nothing else in the
+ * API reads a raw ETAT: `payments-writes.spec.ts` fails on any other file that does.
+ */
+
+/** The four v2 routes Binah calls (study §4.3). */
+export type ProviderRoute = 'collect' | 'disburse' | 'status' | 'balance';
+
+/** What an unknown answer keeps: never the body, which may hold a number or a name. */
+export type UnknownAnswer = { route: ProviderRoute; etat: number | null; codeInterpretation: string | null };
+
+export type ProviderAnswer =
+  /** Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. */
+  | { kind: 'accepted'; idoper: string }
+  /** Status 401 / 402: paying, or awaiting the payer's validation. */
+  | { kind: 'pending' }
+  /** Status 400: done. */
+  | { kind: 'succeeded' }
+  /** Status 403, or a send failure (201 / 301): final, nothing taken. */
+  | { kind: 'cancelled' }
+  /** 600: same number, amount and operator within ~10 min; nothing created (G3, 08-02). */
+  | { kind: 'duplicate' }
+  /** 311: the modem lacks liquidity; nothing debited; `max` is one operation's capacity (G6, 08-06). */
+  | { kind: 'modem_liquidity'; max: number | null }
+  /** 305: the API user's ceiling. */
+  | { kind: 'ceiling' }
+  /** 307: our partner balance is short. */
+  | { kind: 'balance' }
+  /** Identification (202–205, 302–304, 306) or an invalid number / unknown operator (310). */
+  | { kind: 'bad_number' }
+  /** Token missing or wrong (308 / 309), or a partner problem (500 / 501): ours to fix. */
+  | { kind: 'auth' }
+  /** Status 404: no such operation. */
+  | { kind: 'not_found' }
+  /** A body MMGate refused (400 `V2_BODY_INVALID`, 900 zero amount, no IDOPER): our bug, nothing created. */
+  | { kind: 'invalid' }
+  /** The balance read: `SOLDE`, in francs (it may hold decimals). */
+  | { kind: 'solde'; amount: number }
+  /** Anything else: never read as success; alerts through Sentry. */
+  | { kind: 'unknown'; raw: UnknownAnswer };
+
+/** A code constant (`DOUBLON_OPERATION_PROBABLE`): anything else is not kept. */
+const CONSTANT = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A finite number from a number or a numeric string, else null. */
+function numeric(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const read = Number(value.trim());
+    return Number.isFinite(read) ? read : null;
+  }
+  return null;
+}
+
+function idoperOf(body: Record<string, unknown>): string | null {
+  const raw = body.IDOPER;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === 'string' && raw.trim() !== '') return raw.trim();
+  return null;
+}
+
+/** The answer of `route` for the JSON `body` MMGate returned. */
+export function normalise(route: ProviderRoute, body: unknown): ProviderAnswer {
+  if (!isRecord(body)) return unknown(route, null, null);
+  const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
+  const etat = numeric(body.ETAT);
+
+  // The interpretations name their case whatever the number says.
+  if (interpretation === 'DOUBLON_OPERATION_PROBABLE') return { kind: 'duplicate' };
+  if (interpretation === 'V2_TOKEN_REQUIRED' || interpretation === 'V2_TOKEN_INVALID') return { kind: 'auth' };
+  if (interpretation === 'V2_BODY_INVALID' || interpretation === 'V2_IDOPER_REQUIRED') return { kind: 'invalid' };
+  if (interpretation === 'V2_ROUTE_UNKNOWN') return unknown(route, etat, interpretation);
+  if (etat === 308 || etat === 309) return { kind: 'auth' };
+
+  switch (route) {
+    case 'status': {
+      // The tracking code lives in ETATO; an unknown id answers ETAT 404 (probed 14/12).
+      if ('ETATO' in body) {
+        const etato = numeric(body.ETATO);
+        if (etato === 400) return { kind: 'succeeded' };
+        if (etato === 401 || etato === 402) return { kind: 'pending' };
+        if (etato === 403) return { kind: 'cancelled' };
+        if (etato === 404) return { kind: 'not_found' };
+        return unknown(route, etato, interpretation);
+      }
+      if (etat === 404) return { kind: 'not_found' };
+      // A bare ETAT 400 here is a refused request, never « réussie ».
+      if (etat === 400) return { kind: 'invalid' };
+      return unknown(route, etat, interpretation);
+    }
+    case 'collect':
+      if (etat === 200) return accepted(body, route, etat, interpretation);
+      if (etat === 201) return { kind: 'cancelled' };
+      if (etat !== null && etat >= 202 && etat <= 205) return { kind: 'bad_number' };
+      return common(route, etat, interpretation);
+    case 'disburse':
+      if (etat === 300) return accepted(body, route, etat, interpretation);
+      if (etat === 301) return { kind: 'cancelled' };
+      if (etat === 302 || etat === 303 || etat === 304 || etat === 306 || etat === 310) return { kind: 'bad_number' };
+      if (etat === 305) return { kind: 'ceiling' };
+      if (etat === 307) return { kind: 'balance' };
+      if (etat === 311) return { kind: 'modem_liquidity', max: numeric(body.capaciteMaxUneOperation) };
+      return common(route, etat, interpretation);
+    case 'balance': {
+      if (etat !== 200) return common(route, etat, interpretation);
+      const amount = numeric(body.SOLDE);
+      return amount === null ? unknown(route, etat, interpretation) : { kind: 'solde', amount };
+    }
+  }
+}
+
+function accepted(body: Record<string, unknown>, route: ProviderRoute, etat: number, interpretation: string | null): ProviderAnswer {
+  const idoper = idoperOf(body);
+  return idoper ? { kind: 'accepted', idoper } : unknown(route, etat, interpretation);
+}
+
+/** The codes collections and payouts share. */
+function common(route: ProviderRoute, etat: number | null, interpretation: string | null): ProviderAnswer {
+  if (etat === 600) return { kind: 'duplicate' };
+  if (etat === 500 || etat === 501) return { kind: 'auth' };
+  if (etat === 900 || (etat === 400 && route !== 'balance')) return { kind: 'invalid' };
+  return unknown(route, etat, interpretation);
+}
+
+function unknown(route: ProviderRoute, etat: number | null, codeInterpretation: string | null): ProviderAnswer {
+  return { kind: 'unknown', raw: { route, etat, codeInterpretation } };
+}
