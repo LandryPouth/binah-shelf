@@ -46,7 +46,9 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
-  sourcemaps: { upload: uploadSourceMaps, injectDebugIds: uploadSourceMaps },
+  // The maps are for Sentry only: none is left in what Vercel serves (story 13-05). `delete`, never
+  // the deprecated `deleteSourcemapsAfterUpload`, for the same reason as above.
+  sourcemaps: { upload: uploadSourceMaps, injectDebugIds: uploadSourceMaps, delete: true },
   telemetry: false,
   silent: !process.env.CI,
 });
