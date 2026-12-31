@@ -10,7 +10,8 @@ import { pgRun, recomputedSummary, recomputedWorks, storedSummary, storedWorks }
  * every state, the group and the summaries equal their recomputation once applied; writes of the
  * previous code (which names none of the new columns) keep working; the rollback gives back 05-06's
  * functions word for word and leaves the app's tables as they were; the migration applies again.
- * On a scratch database of its own (`<test db>_works_migration_test`).
+ * Applied or rolled back under writes, both wait
+ * their turn. On a scratch database of its own (`<test db>_works_migration_test`), a fresh one per test.
  */
 const MIGRATION = '20261230120000_one_book_one_result';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
@@ -112,7 +113,7 @@ describe(`migration ${MIGRATION}`, () => {
     indexes: (await db.query(`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations') ORDER BY 1`)).rows,
   });
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
     await asAdmin(`CREATE DATABASE "${scratch.name}"`);
     db = new pg.Client({ connectionString: scratch.url });
@@ -139,7 +140,7 @@ describe(`migration ${MIGRATION}`, () => {
     await copy(BOOK_IDS[8]!, SHOP_YAOUNDE);
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await db?.end();
     await asAdmin(`DROP DATABASE IF EXISTS "${scratch.name}"`);
   });
@@ -209,5 +210,96 @@ describe(`migration ${MIGRATION}`, () => {
     // And it applies again, from the data as it is.
     await db.query(migrationSql(MIGRATION));
     expect(await storedWorks(run, BOOK_IDS)).toEqual(applied);
+  });
+
+  /** A session of its own on the scratch database, and its backend. */
+  async function session(): Promise<{ client: pg.Client; pid: number }> {
+    const client = new pg.Client({ connectionString: scratch.url });
+    await client.connect();
+    const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS "pid"');
+    return { client, pid: rows[0]!.pid };
+  }
+
+  /** Until the backend `pid` waits for a lock, read from pg_locks (10 s at most). */
+  async function waiting(observer: pg.Client, pid: number): Promise<void> {
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const { rows } = await observer.query('SELECT 1 FROM pg_locks WHERE "pid" = $1 AND NOT "granted"', [pid]);
+      if (rows.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error(`backend ${pid} never waited for a lock`);
+  }
+
+  /** Settles to 'done' or to the error's message: never an unhandled rejection while others are awaited. */
+  const outcome = (query: Promise<unknown>) =>
+    query.then(
+      () => 'done',
+      (error: unknown) => (error as Error).message,
+    );
+
+  /**
+   * A write under way when `script` starts, its locks taken and its write not yet made (`first`),
+   * then the write. Answers how both ended: neither is cancelled when the script waits for the write
+   * while it holds nothing the write needs.
+   */
+  async function writeUnderWay(first: string[], script: string): Promise<{ script: string; write: string }> {
+    const writer = await session();
+    const observer = await session();
+    const running = await db.query<{ pid: number }>('SELECT pg_backend_pid() AS "pid"');
+    try {
+      await writer.client.query('BEGIN');
+      for (const statement of first) await writer.client.query(statement);
+      const ran = outcome(db.query(script));
+      await waiting(observer.client, running.rows[0]!.pid);
+      const write = await outcome(writer.client.query(`UPDATE "Listing" SET "priceXaf" = 1000 WHERE "bookId" = '${BOOK_IDS[0]}' AND "storeId" = '${SHOP_DOUALA}'`));
+      await writer.client.query(write === 'done' ? 'COMMIT' : 'ROLLBACK');
+      return { script: await ran, write };
+    } finally {
+      await Promise.all([writer, observer].map((s) => s.client.end()));
+    }
+  }
+
+  const lockedCopy = `SELECT 1 FROM "Listing" WHERE "bookId" = '${BOOK_IDS[0]}' AND "storeId" = '${SHOP_DOUALA}' FOR UPDATE`;
+
+  it('a copy written while it runs is in the works’ summaries: the write waits for it, then runs the new refresh', async () => {
+    const run = pgRun(db);
+    const holder = await session();
+    const writer = await session();
+    const observer = await session();
+    const running = await db.query<{ pid: number }>('SELECT pg_backend_pid() AS "pid"');
+    try {
+      // A shop's uncommitted update holds the migration up part way (the foreign key it adds to "Store").
+      await holder.client.query('BEGIN');
+      await holder.client.query('UPDATE "Store" SET "name" = "name" WHERE "id" = $1', [SHOP_SUSPENDED]);
+      const ran = outcome(db.query(migrationSql(MIGRATION)));
+      await waiting(observer.client, running.rows[0]!.pid);
+      const written = outcome(writer.client.query('UPDATE "Listing" SET "priceXaf" = 1000 WHERE "bookId" = $1 AND "storeId" = $2', [BOOK_IDS[0], SHOP_DOUALA]));
+      await waiting(observer.client, writer.pid);
+      await holder.client.query('COMMIT');
+      expect({ script: await ran, write: await written }).toEqual({ script: 'done', write: 'done' });
+    } finally {
+      await Promise.all([holder, writer, observer].map((s) => s.client.end()));
+    }
+    const works = await storedWorks(run, BOOK_IDS);
+    expect(works).toEqual(await recomputedWorks(run, BOOK_IDS));
+    const all = (works.works as Array<{ workId: string; scope: string; minPriceXaf: number }>).find((w) => w.workId === BOOK_IDS[0] && w.scope === '*');
+    expect(all!.minPriceXaf).toBe(1000);
+  });
+
+  it('a write that has read its book and locked its copy is waited for, never deadlocked with', async () => {
+    const run = pgRun(db);
+    const first = [`SELECT 1 FROM "Book" WHERE "id" = '${BOOK_IDS[0]}'`, lockedCopy];
+    expect(await writeUnderWay(first, migrationSql(MIGRATION))).toEqual({ script: 'done', write: 'done' });
+    expect(await storedWorks(run, BOOK_IDS)).toEqual(await recomputedWorks(run, BOOK_IDS));
+  });
+
+  it('the rollback waits for a hold that has locked its copy and its shop, never deadlocked with it', async () => {
+    const run = pgRun(db);
+    await db.query(migrationSql(MIGRATION));
+    await db.query(PRISMA_MIGRATIONS_TABLE);
+    const rollback = readFileSync(`${PRISMA_DIR}rollbacks/${MIGRATION}.down.sql`, 'utf8');
+    const first = [lockedCopy, `SELECT 1 FROM "Store" WHERE "id" = '${SHOP_DOUALA}' FOR SHARE`];
+    expect(await writeUnderWay(first, `BEGIN;\n${rollback}\nCOMMIT;`)).toEqual({ script: 'done', write: 'done' });
+    expect(await storedSummary(run, BOOK_IDS)).toEqual(await recomputedSummary(run, BOOK_IDS));
   });
 });

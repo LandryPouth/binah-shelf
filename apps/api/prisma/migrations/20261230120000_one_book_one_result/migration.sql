@@ -28,6 +28,16 @@
 
 BEGIN;
 
+-- No write while this runs: one still in flight at COMMIT would finish with the previous refresh,
+-- which knows no work table, and leave them wrong. "Listing" first, in EXCLUSIVE mode (row locks
+-- wait too, so a write that has locked its copies is waited for while nothing else is held), then
+-- the shops, then "Book" in the mode ALTER TABLE takes anyway. "Listing" and "Store" stay readable;
+-- reads of "Book" wait until COMMIT. A write that still crosses these (one that wrote "Book" before
+-- its copy) is a deadlock: Postgres cancels it or this whole transaction, never a part of it.
+LOCK TABLE "Listing" IN EXCLUSIVE MODE;
+LOCK TABLE "Store" IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE "Book" IN ACCESS EXCLUSIVE MODE;
+
 -- The compared author: binah_normalise, then `.` `,` `;` `/` `-` `&` and spaces read as one space,
 -- the words « et » and « and » left out, the rest in alphabetical order; null when nothing is left,
 -- or when what is left names nobody (the list, in its compared form: « plusieurs auteurs » reads
