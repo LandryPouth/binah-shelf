@@ -359,6 +359,33 @@ describe('the printings of one work (story 15-11)', () => {
       }
     });
 
+    it('two shop-made printings of a pair: the emptied one stays while the other has a copy, and both go with the last one', async () => {
+      const [one, two] = [await shop('orphan-one'), await shop('orphan-two')];
+      const [frTitle, enTitle, author] = [name('Une vie de boy'), name('Houseboy'), `Oyono ${TOKEN} ${letters(8)}`];
+      const draft = async (by: typeof one, title: string, language: string, other: { title: string; language: string }) => {
+        ip = nextIp();
+        const res = await http()
+          .post('/v1/seller/listings')
+          .set('Cookie', by.cookie)
+          .send({ book: { title, author, language }, condition: 'GOOD', priceXaf: 900, publish: false, otherTitle: other })
+          .expect(201);
+        return res.body.id as string;
+      };
+      const french = await draft(one, frTitle, 'fr', { title: enTitle, language: 'en' });
+      const english = await draft(two, enTitle, 'en', { title: frTitle, language: 'fr' });
+      const [frBook, enBook] = [await bookOfListing(french), await bookOfListing(english)];
+      expect(new Set(await worksOf(frBook, enBook)).size).toBe(1);
+
+      ip = nextIp();
+      await http().delete(`/v1/seller/listings/${english}`).set('Cookie', two.cookie).expect(204);
+      expect(await prisma.book.count({ where: { id: { in: [frBook, enBook] } } })).toBe(2);
+      expect(new Set(await worksOf(frBook, enBook)).size).toBe(1);
+
+      ip = nextIp();
+      await http().delete(`/v1/seller/listings/${french}`).set('Cookie', one.cookie).expect(204);
+      expect(await prisma.book.count({ where: { id: { in: [frBook, enBook] } } })).toBe(0);
+    });
+
     it('a sure link in one direction only joins, from either side; an open source alone is enough', async () => {
       const f = await fr(name('Le Vieux Nègre'));
       const e = await en(name('The Old Man'));

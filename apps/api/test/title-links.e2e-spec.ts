@@ -14,6 +14,7 @@ import { WikidataTitleLinks } from '../src/catalog/title-links/wikidata-title-li
 import type { Role as UserRole } from '../src/generated/prisma/enums.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
 import { TERMS_VERSION } from '../src/identity/public/index.js';
 
@@ -545,5 +546,18 @@ describe('titles from open data (story 15-05)', () => {
       await run();
       expect((await aliasesOf(book.id)).map((a) => a.title)).toEqual([`Things Fall Apart ${TOKEN}`, `Things Fall Apart (AWS) ${TOKEN}`]);
     });
+  });
+
+  it('story 15-12: the job takes the work’s key before it writes a title or holds the book’s row (the one lock order)', async () => {
+    const isbn = newIsbn();
+    const author = `${AUTHOR} job`;
+    const book = await onSale('lock', `Une vie de boy lock ${TOKEN}`, 'fr', isbn, author);
+    const english = await createWork(prisma, { slug: `${PREFIX}lock-en-${randomUUID().slice(0, 8)}`, title: `Houseboy lock ${TOKEN}`, author, language: 'en' });
+    data.openLibraryHas(isbn, 'fre', [olEdition(`Houseboy lock ${TOKEN}`, 'eng', { translation_of: `Une vie de boy lock ${TOKEN}` })]);
+
+    const { bookRowFree } = await whileWorkKeyHeld(book.id, () => run());
+    expect(bookRowFree).toBe(true);
+    const works = await prisma.$queryRaw<Array<{ workId: string }>>`SELECT "workId" FROM "Book" WHERE "id" IN (${book.id}::uuid, ${english.id}::uuid)`;
+    expect(new Set(works.map((w) => w.workId)).size).toBe(1);
   });
 });

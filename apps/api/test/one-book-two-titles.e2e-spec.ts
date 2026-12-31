@@ -8,7 +8,7 @@ import { SearchService } from '../src/catalog/search.service.js';
 import { createAlias, setCopyOtherTitle } from '../src/catalog/title-aliases/title-aliases.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { RequestSweeps } from '../src/requests/request-sweeps.service.js';
+import { RequestSweeps } from '../src/requests/public/index.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
@@ -297,6 +297,9 @@ describe('one book, two titles (story 15-12)', () => {
       carts: await prisma.cartItem.findMany({ where: { listingId: { in: [copies.first.id, copies.english.id] } }, orderBy: { listingId: 'asc' } }),
       order: await prisma.order.findUniqueOrThrow({ where: { ref: ordered }, include: { items: true } }),
     });
+    // « Moi aussi », while the request is open.
+    const supporter = await world.reader(`too-${letters(4)}`);
+    await http().post(`/v1/requests/${withAnswer.id}/support`).set('Cookie', supporter.cookie).expect(200);
     const before = await world_();
     await found();
     expect((await stored(onlyEnglish.id)).status).toBe('OPEN');
@@ -319,6 +322,14 @@ describe('one book, two titles (story 15-12)', () => {
     await world.answerByCopy(answering, withAnswer.id, { book: { ...en, author: en.author }, priceXaf: 2500, byTitleOnly: false });
     expect((await mine(withAnswer.cookie)).items[0]!.answers).toHaveLength(1);
     await prisma.bookRequest.update({ where: { id: late.id }, data: { createdAt: new Date(Date.now() - 70 * 86_400_000), expiresAt: new Date(Date.now() - 10 * 86_400_000) } });
+    // What the « moi aussi » reader sees of the answered one; a request the owner hid before the removal.
+    const supported = async () =>
+      ((await http().get('/v1/requests/mine').set('Cookie', supporter.cookie).expect(200)).body as { supported: Array<{ id: string; status: string; answers: unknown[] }> }).supported;
+    expect(await supported()).toMatchObject([{ id: withAnswer.id, status: 'FOUND', answers: [{}] }]);
+    const hidden = await ask(fr, 'DOUALA');
+    await found();
+    await prisma.bookRequest.update({ where: { id: hidden.id }, data: { hiddenAt: new Date() } });
+    const hiddenBefore = await stored(hidden.id);
     const told = () => prisma.notification.count({ where: { userId: { in: [onlyEnglish.readerId, withAnswer.readerId, both.readerId, late.readerId, answering.owner.id] } } });
     const toldBefore = await told();
 
@@ -333,6 +344,9 @@ describe('one book, two titles (story 15-12)', () => {
       expect(read.ownOpenIds).toContain(request_.id);
     }
     expect(await sweeps.foundMessage(onlyEnglish.id, 'fr')).toBeNull();
+    expect(await supported()).toMatchObject([{ id: withAnswer.id, status: 'OPEN', answers: [] }]);
+    // A hidden request is left as it is.
+    expect(await stored(hidden.id)).toEqual(hiddenBefore);
     // The answering shop sees it as not answered.
     const seen = (await http().get('/v1/seller/requests').set('Cookie', answering.owner.cookie).expect(200)).body as { items: Array<{ id: string; answeredByMe: boolean; myAnswer: unknown }> };
     expect(seen.items.find((item) => item.id === withAnswer.id)).toMatchObject({ answeredByMe: false, myAnswer: null });
