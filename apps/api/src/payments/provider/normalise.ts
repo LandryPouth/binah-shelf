@@ -23,8 +23,8 @@ export type UnknownAnswer = { route: ProviderRoute; etat: number | null; codeInt
 
 export type ProviderAnswer =
   /**
-   * Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. `unexpected`: a
-   * collection answered an IDOPER under another code; it is followed all the same, and reported.
+   * Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. `unexpected`: an
+   * IDOPER came under another code; it is followed all the same, and reported.
    * `orange`: the answer is an Orange one (story 08-02), whatever the collection was sent as.
    */
   | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer; orange?: OrangeAnswer }
@@ -47,9 +47,11 @@ export type ProviderAnswer =
   | { kind: 'ceiling' }
   /** 307: our partner balance is short. */
   | { kind: 'balance' }
-  /** Identification (202–205, 302–304, 306) or an invalid number / unknown operator (310). */
+  /** A collection's identification (202–205), or an invalid number / unknown operator (310). */
   | { kind: 'bad_number' }
-  /** Token missing or wrong (308 / 309), or a payout's partner problem (500 / 501): ours to fix. */
+  /** A payout's identification (302–304, 306): the study does not say whose (ours, or the person paid). */
+  | { kind: 'identification' }
+  /** Token missing or wrong (308 / 309), or the balance read's partner problem (500 / 501): ours to fix. */
   | { kind: 'auth' }
   /** Status 404: no such operation. */
   | { kind: 'not_found' }
@@ -93,22 +95,27 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
   const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
   const etat = codeOf(body.ETAT);
 
-  const inserted = route === 'collect' && (etat === 200 || etat === 201);
+  const inserted = (route === 'collect' && (etat === 200 || etat === 201)) || (route === 'disburse' && (etat === 300 || etat === 301));
   const sending = route === 'collect' || route === 'disburse';
   const twice = interpretation === 'DOUBLON_OPERATION_PROBABLE';
   // Before any IDOPER is read: a duplicate creates nothing (study §4.1), the one beside it is not ours.
-  if ((sending && etat === 600) || (twice && !(inserted && body.IDOPER)))
+  if ((sending && etat === 600) || (twice && !(inserted && body.IDOPER))) {
+    // A payout's duplicate is a 600, or its name alone: named beside another code with no IDOPER,
+    // nobody knows whether the money left (story 08-14).
+    if (route === 'disburse' && !body.IDOPER && etat !== 600 && etat !== null) return unknown(route, etat, interpretation);
     return body.IDOPER ? { kind: 'duplicate', unexpected: { route, etat, codeInterpretation: interpretation } } : { kind: 'duplicate' };
+  }
   // Above 2^53 JSON already rounded it: it names an operation, we cannot say which.
   if (typeof body.IDOPER === 'number' && !Number.isSafeInteger(body.IDOPER)) return unknown(route, etat ?? codeOf(body.ETATO), interpretation);
 
-  // An operation exists as soon as a collection names one, whatever its other code: dropping it could charge twice.
-  if (route === 'collect') {
+  // An operation exists as soon as a collection or a payout names one, whatever its other code:
+  // dropping it could charge, or pay, twice.
+  if (sending) {
     const idoper = idoperOf(body);
     if (idoper) {
       const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
       // 200 only: a « send failed » (201) asks nobody to dial.
-      const orange = orangeOf(body, etat === 200 && !twice);
+      const orange = route === 'collect' ? orangeOf(body, etat === 200 && !twice) : null;
       return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}) };
     }
   }
@@ -145,9 +152,13 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
       if (etat !== null && etat >= 202 && etat <= 205) return { kind: 'bad_number' };
       return common(route, etat, interpretation);
     case 'disburse':
-      if (etat === 300) return accepted(body, route, etat, interpretation);
-      if (etat === 301) return sendFailed(body);
-      if (etat === 302 || etat === 303 || etat === 304 || etat === 306 || etat === 310) return { kind: 'bad_number' };
+      // No IDOPER from here on. 300 without one says nothing; 301 says « not sent », which a payout
+      // does not take at its word (`disbursement-rule.ts`).
+      if (etat === 301) return { kind: 'not_sent' };
+      // The money may have left (MMGate does not say): never « ours to fix », which would send it again.
+      if (etat === 500 || etat === 501) return unknown(route, etat, interpretation);
+      if (etat === 302 || etat === 303 || etat === 304 || etat === 306) return { kind: 'identification' };
+      if (etat === 310) return { kind: 'bad_number' };
       if (etat === 305) return { kind: 'ceiling' };
       if (etat === 307) return { kind: 'balance' };
       if (etat === 311) return { kind: 'modem_liquidity', max: amountOf(body.capaciteMaxUneOperation) };
@@ -178,20 +189,6 @@ function orangeOf(body: Record<string, unknown>, expected: boolean): OrangeAnswe
     amountXaf: amountOf(body.MONTANT_A_COMPOSER),
     validationSec: seconds > 0 ? Math.min(seconds, DIAL_SECONDS) : DIAL_SECONDS,
   };
-}
-
-function accepted(body: Record<string, unknown>, route: ProviderRoute, etat: number, interpretation: string | null): ProviderAnswer {
-  const idoper = idoperOf(body);
-  return idoper ? { kind: 'accepted', idoper } : unknown(route, etat, interpretation);
-}
-
-/**
- * A payout's « échec d'envoi » (301). With an IDOPER, MMGate inserted an operation: it is followed like
- * any other, its status says how it ended. Without one, nothing exists.
- */
-function sendFailed(body: Record<string, unknown>): ProviderAnswer {
-  const idoper = idoperOf(body);
-  return idoper ? { kind: 'accepted', idoper } : { kind: 'not_sent' };
 }
 
 /** The codes collections and payouts share. */

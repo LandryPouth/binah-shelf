@@ -42,6 +42,7 @@ export function stepAfterCollect(answer: ProviderAnswer | 'unreachable'): Operat
     case 'modem_liquidity':
       return { to: 'CANCELLED', report: true };
     // A collect never answers these: we cannot tell whether MMGate inserted it.
+    case 'identification':
     case 'pending':
     case 'succeeded':
     case 'not_found':
@@ -73,6 +74,7 @@ export function stepAfterStatus(answer: ProviderAnswer | 'unreachable'): Operati
     case 'ceiling':
     case 'balance':
     case 'bad_number':
+    case 'identification':
     case 'solde':
       return { to: 'WAIT', report: true };
   }

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { MMGATE_BASE_URL_DEFAULT, MmgateProvider, type Fetch } from './mmgate.provider.js';
 import { ProviderUnreachable } from './payment-provider.js';
 import { createPaymentProvider, mmgateBaseUrl } from './provider.config.js';
@@ -228,5 +229,69 @@ describe('SimulatedProvider (G11): the script picked by the last digit', () => {
     const provider = new SimulatedProvider();
     expect((await provider.disburse(request('699000000'))).kind).toBe('accepted');
     expect(await provider.balance()).toEqual({ kind: 'solde', amount: 0 });
+  });
+});
+
+describe('SimulatedProvider, payouts (story 08-14): the script picked by the last digit', () => {
+  const out = (provider: SimulatedProvider, digit: number, amountXaf = 14_000) => provider.disburse({ ...request(`67173140${digit}`), amountXaf });
+  const followed = async (provider: SimulatedProvider, answer: Awaited<ReturnType<SimulatedProvider['disburse']>>) => {
+    expect(answer.kind).toBe('accepted');
+    const { idoper } = answer as { idoper: string };
+    return [await provider.status(idoper), await provider.status(idoper), await provider.status(idoper)].map(({ kind }) => kind);
+  };
+
+  it('…0: inserted (300), awaiting, then paid', async () => {
+    const provider = new SimulatedProvider();
+    expect(await followed(provider, await out(provider, 0))).toEqual(['pending', 'succeeded', 'succeeded']);
+  });
+
+  it('…1: above 5 000 F a 311 with that capacity; else as …0', async () => {
+    const provider = new SimulatedProvider();
+    expect(await out(provider, 1)).toEqual({ kind: 'modem_liquidity', max: 5000 });
+    expect(await out(provider, 1, 5_001)).toEqual({ kind: 'modem_liquidity', max: 5000 });
+    expect(await followed(provider, await out(provider, 1, 5_000))).toEqual(['pending', 'succeeded', 'succeeded']);
+  });
+
+  it('…2: a 311 without a capacity', async () => {
+    expect(await out(new SimulatedProvider(), 2)).toEqual({ kind: 'modem_liquidity', max: null });
+  });
+
+  it('…3: inserted, then refused (403)', async () => {
+    const provider = new SimulatedProvider();
+    expect(await followed(provider, await out(provider, 3))).toEqual(['pending', 'cancelled', 'cancelled']);
+  });
+
+  it('…4: inserted, awaiting for ever', async () => {
+    const provider = new SimulatedProvider();
+    expect(await followed(provider, await out(provider, 4))).toEqual(['pending', 'pending', 'pending']);
+  });
+
+  it('…5: 305; …7: 307; …8: 310; …6: 600 whatever is sent; …9: times out', async () => {
+    const provider = new SimulatedProvider();
+    expect(await out(provider, 5)).toEqual({ kind: 'ceiling' });
+    expect(await out(provider, 7)).toEqual({ kind: 'balance' });
+    expect(await out(provider, 8)).toEqual({ kind: 'bad_number' });
+    for (const amount of [14_000, 500]) expect(await out(provider, 6, amount)).toEqual({ kind: 'duplicate' });
+    await expect(out(provider, 9)).rejects.toEqual(new ProviderUnreachable('timeout'));
+  });
+
+  it('a payout inserted less than 10 min ago with the same number and amount: 600, whatever the digit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const provider = new SimulatedProvider();
+      expect((await out(provider, 0)).kind).toBe('accepted');
+      expect(await out(provider, 0)).toEqual({ kind: 'duplicate' });
+      expect((await out(provider, 0, 13_999)).kind).toBe('accepted');
+      expect((await provider.disburse(request('671731410'))).kind).toBe('accepted');
+      vi.advanceTimersByTime(10 * 60_000 - 1);
+      expect(await out(provider, 0)).toEqual({ kind: 'duplicate' });
+      vi.advanceTimersByTime(1);
+      expect((await out(provider, 0)).kind).toBe('accepted');
+      // A refused one was never inserted: asked again, it is refused for the same reason.
+      expect(await out(provider, 5)).toEqual({ kind: 'ceiling' });
+      expect(await out(provider, 5)).toEqual({ kind: 'ceiling' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
