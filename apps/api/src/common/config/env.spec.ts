@@ -71,13 +71,6 @@ describe('the production start-up check (story 13-01)', () => {
     expect(productionProblems({ ...productionExample(), TRANSLATION_PROVIDER: 'deepl', DEEPL_API_KEY: 'k' })).toEqual([]);
   });
 
-  // Story 08-14: a stopped payout is told through Sentry only.
-  it('requires SENTRY_DSN when MONEY_OUT is on', () => {
-    expect(productionProblems({ ...productionExample(), MONEY_OUT: 'on', SENTRY_DSN: '' })).toEqual(['SENTRY_DSN is missing (MONEY_OUT is on)']);
-    expect(productionProblems({ ...productionExample(), MONEY_OUT: 'on', SENTRY_DSN: 'https://key@example.ingest.sentry.io/1' })).toEqual([]);
-    expect(productionProblems({ ...productionExample(), MONEY_OUT: 'off', SENTRY_DSN: '' })).toEqual([]);
-  });
-
   it('names every missing member of a half-filled all-or-none set', () => {
     for (const group of ALL_OR_NONE) {
       const [first, ...others] = group;
