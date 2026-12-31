@@ -1,12 +1,13 @@
 import type { Order } from "@binah/openapi-client";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { OrderView } from "@/components/cart/order-view";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { readDispute } from "@/lib/disputes";
 import { orderRefOf, readOrder } from "@/lib/orders";
-import { readPaymentOrUnread } from "@/lib/payments";
+import { readPaymentOrUnread, withoutCode } from "@/lib/payments";
 import { requireSession } from "@/lib/session";
 import { notFound } from "next/navigation";
 
@@ -30,6 +31,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   // `requireSession` keeps the page asked for under /orders: signing in returns to this order.
   const access = await requireSession(routes.orders);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const client = await visitorApi();
   const [read, dispute] = await Promise.all([readOrder(client, ref), readDispute(client, ref, "reader")]);
   if (read.kind === "signedOut") return <SessionRefresh next={here} />;
@@ -40,7 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   const disputeEntry = view?.dispute ? ("see" as const) : view && view.openable.length > 0 ? ("open" as const) : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? { ...payment.payment, dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? { ...withoutCode(payment.payment), dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
     </ClientMessages>
   );
 }

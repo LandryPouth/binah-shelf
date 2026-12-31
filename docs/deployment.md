@@ -8,7 +8,7 @@ propriétaire : le run ne prépare que la préview.
 
 | Pièce | Où | Région | Offre |
 |---|---|---|---|
-| API (NestJS, `apps/api`) | Render, service web `binah-api` (`render.yaml`) | Frankfurt | Starter (pas de mise en veille : les webhooks WhatsApp arrivent à toute heure) |
+| API (NestJS, `apps/api`) | Render, service web `binah-api` (`render.yaml`) | Frankfurt | payante, jamais en veille (les webhooks WhatsApp arrivent à toute heure). **À choisir avant le premier déploiement** : voir « Mémoire de l'API » |
 | Site (Next.js, `apps/web`) | Vercel, racine du projet `apps/web` (`apps/web/vercel.json`) | fonctions à Frankfurt (`fra1`) | selon le trafic |
 | Base PostgreSQL | Neon, projet UE (Frankfurt) | Frankfurt | « Launch » en production ; branche gratuite pour la préview |
 | Photos et couvertures | Cloudinary | — | compte existant |
@@ -18,6 +18,26 @@ propriétaire : le run ne prépare que la préview.
 Le navigateur n'appelle jamais l'API directement : le site réécrit `/api/v1/*` vers `API_URL`
 (cookies de session sur le domaine du site). L'API n'est donc appelée que par le site et par les
 webhooks (Meta).
+
+### Mémoire de l'API : l'offre Render à choisir
+
+Les mots de passe sont hachés avec scrypt `logN` 17 (la valeur par défaut de
+`@nestjs/authentication`, le code ne la change pas) : environ 128 Mio par hachage, et jusqu'à
+quatre à la fois, soit environ 512 Mio en plus de l'application (story 02-01). `render.yaml` dit
+encore `plan: starter` (`0.5c-512mb`, 512 Mo, 7 $ par mois) : quelques connexions simultanées
+suffiraient à faire tomber l'API, faute de mémoire. Deux choix, avant de créer le Blueprint ; la
+dépense est la décision du propriétaire :
+
+- **Recommandé : une offre d'au moins 1 Go.** La première chez Render est `1c-2g` (ancien nom
+  `standard`, 2 Go, 25 $ par mois) : remplacer `plan: starter` par `plan: standard` pour
+  `binah-api` dans `render.yaml`, par une PR. Le coût du hachage reste celui d'aujourd'hui.
+- Rester à 512 Mo : passer d'abord à `logN` 16 dans le code (`password: { logN: 16 }` dans les
+  options d'`AuthenticationModule.forRootAsync`, `apps/api/src/identity/identity.module.ts`),
+  par une PR. Deux fois moins de mémoire (environ 256 Mio pour quatre), mais un mot de passe volé
+  coûte aussi deux fois moins à deviner, et la marge reste mince.
+
+Noms, mémoire et prix lus le 30/12/2026 sur render.com (*Pricing*, *Updates to Render Compute
+Plans*) : les revérifier avant de payer.
 
 Node vient de `.nvmrc` (22), pnpm de `packageManager` (`package.json`, via corepack).
 Le paquet `@binah/translation` est compilé avant l'API et le site : les deux builds passent par
@@ -30,15 +50,15 @@ Le paquet `@binah/translation` est compilé avant l'API et le site : les deux bu
   variable obligatoire manque ou est mal formée, et les nomme toutes d'un coup (jamais leur
   valeur). Les modules gardent leurs propres contrôles (colonne « Rôle » : celui qui la lit).
   Il nomme aussi les variables qui dépendent d'une autre : `DEEPL_API_KEY` quand
-  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les neuf modèles WhatsApp,
+  `TRANSLATION_PROVIDER=deepl`, et les ensembles « tous ou aucun » (les dix modèles WhatsApp,
   la paire Google, la paire Facebook). Il refuse `PAYMENT_PROVIDER=simulated` : la production
   paie toujours par MMGate, avec `MMGATE_API_TOKEN` (story 08-01).
 - **Préview** (`SENTRY_ENVIRONMENT=preview`, quel que soit `NODE_ENV`) : le même contrôle exige
   `FRONTEND_URL` et `PRODUCTION_DB_HOST`, refuse un `DATABASE_URL` sur l'hôte de production
   (direct ou `-pooler`) et refuse `BINAH_DEV_ROUTES`. Il passe avant les migrations de la préview.
 - **Site** : `apps/web/lib/env.ts`. Sur Vercel, le build s'arrête si `API_URL` ou
-  `EDGE_PROXY_SECRET` manque (toute préview comprise), et `NEXT_PUBLIC_SITE_URL` en
-  production. Les `NEXT_PUBLIC_*` sont écrites dans le code du navigateur au build : les changer
+  `EDGE_PROXY_SECRET` manque (toute préview comprise), et en production `NEXT_PUBLIC_SITE_URL`,
+  `CSP_ENFORCE` ou `SECURITY_CONTACT`. Les `NEXT_PUBLIC_*` sont écrites dans le code du navigateur au build : les changer
   demande un nouveau build.
 - Un test échoue quand le code lit une variable absente des listes, quand un `.env.example`
   ou ce tableau les contredit.
@@ -75,15 +95,16 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `WHATSAPP_ACCESS_TOKEN` | API | oui | oui | vous | codes and messages printed in the API terminal | Permanent token of a Meta system user. |
 | `WHATSAPP_PHONE_NUMBER_ID` | API | oui | — | vous | — | The WhatsApp Business number id. |
 | `WHATSAPP_TEMPLATE_NAME` | API | oui | — | vous | — | Approved authentication template of the phone codes. |
-| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
-| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all nine or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_REQUEST_FOUND` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_SHELF_PRICE_DROP` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_SHELF_BACK_IN_STOCK` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_ACCEPTED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_READY` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_ORDER_HANDED_OVER` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_OPENED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_ANSWERED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
+| `WHATSAPP_TEMPLATE_DISPUTE_DECIDED` | API | — | — | vous | messages printed in the API terminal | Approved Meta template of a WhatsApp message: all ten or none. |
 | `WHATSAPP_APP_SECRET` | API | oui | oui | vous | — | Meta app secret: the signature key of the WhatsApp webhook. |
 | `WHATSAPP_VERIFY_TOKEN` | API | oui | oui | vous | — | Verify token of the WhatsApp webhook, the same in the Meta app. |
 | `PHONE_CODE_PEPPER` | API | oui | oui | vous | a fixed development pepper | Pepper of the phone-code hashes, 32+ characters. Rotating it voids the codes in flight. |
@@ -143,7 +164,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `BINAH_DEV_ROUTES` | API | — | — | outil/test | off (tests open them on their own) | Set to 1 on a developer machine to open the dev pages' API routes (/v1/dev/whatsapp). Off unless set; never set on Render. |
 | `NEXT_RUNTIME` | Web | — | — | plateforme | — | nodejs or edge, set by Next per runtime. |
 | `VERCEL` | Web | — | — | plateforme | — | Set to 1 by Vercel: its headers name the visitor. (lu au build) |
-| `VERCEL_ENV` | Web | — | — | plateforme | — | production, preview or development, set by Vercel: only production is indexed. (lu au build) |
+| `VERCEL_ENV` | Web | — | — | plateforme | — | production, preview or development, set by Vercel: only production is indexed; Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset. (lu au build) |
+| `NEXT_PUBLIC_VERCEL_ENV` | Web | — | — | plateforme | — | VERCEL_ENV in the browser (Vercel): Sentry's environment when NEXT_PUBLIC_SENTRY_ENVIRONMENT is unset. (lu au build) |
 | `VERCEL_GIT_COMMIT_SHA` | Web | — | — | plateforme | — | The deployed commit (Vercel): Sentry's release on the server and the edge. (lu au build) |
 | `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` | Web | — | — | plateforme | — | The deployed commit in the browser (Vercel): Sentry's release. (lu au build) |
 | `CI` | Web | — | — | outil/test | — | Set by CI: Sentry's build output and the test workers. (lu au build) |
@@ -151,7 +173,7 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `PRODUCTION_API_URL` | Web | — | — | vous | — | The production API's address, set on Vercel Preview: a preview build whose API_URL reaches it is refused. (lu au build) |
 | `NEXT_PUBLIC_SITE_URL` | Web | oui (Vercel prod.) | — | vous | http://localhost:3000 | Public address of the site, without a final « / »: canonical, sitemap, hreflang. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Web | — | — | vous | — | Sentry project of the web (browser, server, edge); unset, nothing is sent. (lu au build) |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Web | — | — | vous | NODE_ENV | Sentry's environment name. (lu au build) |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Web | — | — | vous | NODE_ENV | Sentry's environment name; unset on Vercel: VERCEL_ENV. (lu au build) |
 | `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Web | — | — | vous | 0 | Share of traced navigations, 0 to 1. (lu au build) |
 | `SENTRY_AUTH_TOKEN` | Web | — | oui | vous | — | Uploads source maps to Sentry at build; never needed for a build. (lu au build) |
 | `SENTRY_ORG` | Web | — | — | vous | — | Sentry organisation of the source maps. (lu au build) |
@@ -159,6 +181,8 @@ Une ligne par variable, tirée des deux listes (le rôle est celui écrit dans l
 | `SUPPORT_WHATSAPP` | Web | — | — | vous | « Contact bientôt disponible » | Support WhatsApp number on /help, international format. |
 | `SUPPORT_PHONE` | Web | — | — | vous | — | Support phone number on /help. |
 | `SUPPORT_HOURS` | Web | — | — | vous | — | Support hours on /help, as 8-20. |
+| `CSP_ENFORCE` | Web | oui (Vercel prod.) | — | vous | non défini : report-only | true enforces the pages' Content-Security-Policy, false sends it report-only (a rollback); a production build refuses anything else. Production: true once the preview shows no violation. |
+| `SECURITY_CONTACT` | Web | oui (Vercel prod.) | — | vous | formulaire de signalement du dépôt | Contact of /.well-known/security.txt: a mailto:, tel: or https: URI (security@<domain>), never a placeholder address. |
 
 Production : chaque variable « oui » de l'API va dans le service `binah-api` de Render, chaque
 variable du site dans Vercel, environnement **Production** seulement. Les secrets se génèrent au
@@ -167,6 +191,16 @@ le gestionnaire de mots de passe avant d'être collés. `EDGE_PROXY_SECRET` a la
 deux côtés.
 
 ## Premier déploiement
+
+### Avant de commencer
+
+- **Publier `develop` vers `main`** par une PR. Render (`binah-api`) et Vercel mettent `main` en
+  production, et au 30/12/2026 `main` ne contient encore que le commit initial : ni `render.yaml`,
+  ni l'application.
+- **Identité de l'éditeur** : remplir `name`, `address`, `publicationDirector` et `contact` dans
+  `apps/web/lib/publisher.ts`, par une PR, avant cette publication. Tant qu'un champ manque, le
+  build de **production** de Vercel s'arrête en le nommant.
+- **Paiement** : voir « Paiement (epic 08) » avant de viser la production.
 
 Dans cet ordre, une seule fois (le propriétaire) :
 
@@ -179,30 +213,132 @@ Dans cet ordre, une seule fois (le propriétaire) :
    Neon (*Connection pooling* décoché, hôte sans `-pooler`), jamais celle par défaut : les
    migrations passent par cette URL et Prisma Migrate a besoin d'un verrou de session que le
    pooler de Neon (PgBouncer en mode transaction) ne garde pas (erreur P1002).
-2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et demande chaque variable
+2. **Render** : New → Blueprint → ce dépôt. Render lit `render.yaml` et crée les deux services
+   d'un coup : même pour la seule préview, il demande les valeurs de production, et une carte de
+   paiement pour l'offre de `binah-api` (la choisir avant : « Mémoire de l'API »). Il peut lancer un premier déploiement dès la
+   création (à vérifier) ; un échec faute de variables n'abîme rien. Il demande chaque variable
    `sync: false` des deux services (`binah-api`, `binah-api-preview`). Production : les valeurs
    de production ; préview : l'URL directe de la branche Neon `preview` (sans `-pooler`), `PRODUCTION_DB_HOST`, et rien
    de Meta ni de Resend (ses clés `SECOND_FACTOR_KEY`, `PHONE_CODE_PEPPER`,
-   `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les neuf
+   `HANDOVER_CODE_SECRET` et `JWT_SECRET` sont générées par Render). Les dix
    `WHATSAPP_TEMPLATE_*` ne sont pas dans `render.yaml` : tant qu'ils manquent, chaque message
-   WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les neuf à la
-   main dans `binah-api` quand Meta a approuvé les modèles (étape 5), jamais une partie.
+   WhatsApp (hors codes) est noté « SKIPPED · NOT_CONFIGURED ». Les ajouter tous les dix à la
+   main dans `binah-api` quand Meta a approuvé les modèles (étape 7), jamais une partie.
 3. **Vercel** : New Project → ce dépôt, *Root Directory* `apps/web` (le reste vient de
-   `vercel.json`). Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
+   `vercel.json`). **L'import déploie aussitôt, et ce premier déploiement est toujours en
+   production**, même s'il échoue (documentation Vercel, *Environments*) : publier `develop` vers
+   `main` avant, et ne brancher aucun domaine maintenant. Sans ses variables, le build échoue ;
+   c'est normal. Puis deux réglages du projet, avant toute nouvelle fusion dans `main` :
+   - *Settings* → *Environments* → *Production* → *Branch Tracking* : la branche est `main`
+     (Vercel la choisit à l'import si elle existe) ;
+   - au même endroit, couper **Auto-assign Custom Production Domains**. Sinon chaque fusion dans
+     `main` met le site en production toute seule, peut-être avant l'API et ses migrations. Coupé,
+     Vercel construit le déploiement et attend *Promote*. Ce réglage retient le **domaine
+     personnalisé** seulement : l'adresse `<projet>.vercel.app` suit le dernier build de `main`.
+
+   Variables : `API_URL` = URL Render de `binah-api` en **Production**, de
    `binah-api-preview` en **Preview** ; `EDGE_PROXY_SECRET` pareil ; `NEXT_PUBLIC_SITE_URL` en
    Production seulement ; `PRODUCTION_API_URL` = URL de `binah-api` en **Preview** seulement : le
    build d'une préview dont `API_URL` y mène s'arrête. Une préview ne pointe jamais vers l'API de production.
-4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle (le domaine de
-   production ; l'URL Vercel de la branche `develop` pour la préview).
-5. **Webhooks Meta** : URL `https://<API de production>/webhooks/whatsapp`, jeton =
-   `WHATSAPP_VERIFY_TOKEN`.
-6. **Premier déploiement de production** : Render → `binah-api` → *Manual Deploy* (aucun
+   Pour Sentry (DSN, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, source maps) : voir « Surveillance ».
+   Deux variables de plus, en **Production** seulement (sans elles, le build de production
+   s'arrête) ; ne les poser ni l'une ni l'autre en Preview :
+   - `SECURITY_CONTACT` : là où une personne signale une faille de sécurité. Le site la publie à
+     `https://<site>/.well-known/security.txt`, tout le monde peut la lire. Écrire
+     `mailto:security@<votre domaine>`, une boîte que quelqu'un lit. Une adresse d'exemple est
+     refusée.
+   - `CSP_ENFORCE` : avec `true`, le navigateur bloque tout ce que les pages n'ont pas prévu ; avec
+     `false`, il le signale seulement. La valeur se choisit à l'étape 5.
+
+   Tant que `CSP_ENFORCE` n'est pas posé, le premier build de production est rouge : c'est normal
+   jusqu'à l'étape 5.
+4. **Origines** : `FRONTEND_URL` de chaque API = l'adresse du site qui l'appelle, en `https://` (le
+   domaine de production ; l'URL Vercel de la branche `develop` pour la préview). Le site a besoin
+   de l'adresse de l'API (`API_URL`) et l'API de celle du site : créer d'abord le service Render
+   (son adresse existe même si son premier démarrage échoue), puis le projet Vercel, puis poser
+   `FRONTEND_URL`. Jusque-là l'API refuse de démarrer, c'est normal. Ensuite :
+   - **préview** : redéployer `binah-api-preview` ;
+   - **production** : enregistrer la variable sans déployer ; le premier déploiement de l'API est
+     l'étape 6.
+5. **Contrôler la préview, puis choisir `CSP_ENFORCE`** : la préview est vide à ce stade, la
+   remplir d'abord avec le seed (voir « Préview »), qui ne crée aucun compte : ouvrir les
+   siens sur le site (codes et liens dans les journaux Render), puis les passer vendeur ou admin
+   (`seller:grant`, `admin:grant`, avec le `DATABASE_URL` de la préview).
+   1. Vercel → le projet → *Settings* → *General* → *Vercel Toolbar* → *Pre-Production
+      Deployments* : **Off**, *Save*, puis redéployer la préview. La barre d'outils de Vercel est
+      refusée par la CSP : allumée, elle remplit la console de fausses alertes.
+   2. Ouvrir le site de préview dans Chrome, touche F12, onglet *Console*.
+   3. En français puis en anglais, ouvrir l'accueil, une recherche, la fiche d'un livre, le panier,
+      la commande, la connexion, l'espace vendeur et l'admin. Regarder la console sur chaque page.
+   4. Aucune ligne avec « Content Security Policy » : Vercel → *Settings* → *Environment
+      Variables* → `CSP_ENFORCE` = `true`, **Production** seulement. S'il y en a une : mettre
+      `false`, et envoyer la ligne à la personne qui maintient le code.
+
+   Avant l'étape 9 : chaque sous-domaine du domaine doit répondre en HTTPS, car les navigateurs
+   retiennent l'en-tête HSTS du site pendant un an (`includeSubDomains`).
+6. **Premier déploiement de l'API** : Render → `binah-api` → *Manual Deploy* (aucun
    déploiement automatique). Le *pre-deploy* lance d'abord le contrôle des variables, puis les
    migrations, puis l'API démarre ; si une variable manque, les journaux du déploiement les nomment
-   toutes et aucune migration n'est appliquée. Ensuite Vercel → *Promote to Production*.
-7. **Vérifier** : `https://<API>/v1/health` répond `ok` (API et base) ; le site s'ouvre en HTTPS.
-   Puis un compte admin : `pnpm --filter @binah/api run admin:grant <email>` lancé depuis une
-   machine avec le `DATABASE_URL` de production (jamais un seed).
+   toutes et aucune migration n'est appliquée. N'ouvrir encore aucun compte.
+7. **Webhook Meta, sur l'API de production** (l'API doit tourner : Meta appelle l'adresse au moment
+   où on l'enregistre). Dans l'app Meta, produit WhatsApp, configuration du webhook :
+   - adresse de rappel `https://<API de production>/webhooks/whatsapp` (sans `/v1`), jeton de
+     vérification = la valeur de `WHATSAPP_VERIFY_TOKEN` sur `binah-api` ; enregistrer : Meta doit
+     l'accepter (refus : jeton différent, ou API arrêtée) ;
+   - s'abonner au champ **`messages`** : sans lui, ni statut des messages ni réponse « STOP »
+     n'arrive.
+
+   La préview n'a pas de webhook : sans variable WhatsApp, la route y répond 404.
+8. **Sauvegardes, avant le domaine et avant tout compte** : mettre en place
+   [ops/backups.md](ops/backups.md) avec les valeurs de production (`BACKUP_DEPLOYED_REF=main`),
+   puis *Actions → Backup → Run workflow* : le journal finit par `backup: uploaded …`. La
+   vérification mensuelle (*Backup restore test*) échoue tant que `User`, `Order` ou `Listing` est
+   vide, c'est voulu : la relancer après la première commande. Le lendemain, vérifier le passage
+   programmé.
+9. **Domaine** (acheté avant l'étape 3, son adresse est dans `FRONTEND_URL` et
+   `NEXT_PUBLIC_SITE_URL`) :
+   - Vercel → le projet → *Settings* → *Domains* → ajouter le domaine, puis poser chez le
+     bureau d'enregistrement les enregistrements DNS que Vercel affiche ;
+   - Resend → *Domains* → ajouter le domaine de `EMAIL_FROM`, poser ses enregistrements DNS (DKIM,
+     SPF) puis lancer la vérification : sans elle, les emails de confirmation ne partent pas.
+10. **Site** : quand l'API répond, Vercel → *Deployments* → le build de `main` → `⋯` → *Promote*
+    (un build fait avant que les variables soient posées se refait d'abord : *Redeploy*).
+11. **Vérifier** : `https://<API>/v1/health?deep=1` répond `ok` (API et base), `https://<site>/api/health` aussi ;
+   le site s'ouvre en HTTPS.
+   Puis les protections, dans un terminal (remplacer `<site>` et `<API>`) :
+
+   ```
+   curl -sI https://<site>/fr | grep -i '^content-security-policy:.*nonce-' || echo 'CSP NON APPLIQUÉE'
+   curl -sI https://<site>/fr | grep -iE '^(strict-transport|x-frame|permissions-policy|x-powered)'
+   curl -sI https://<API>/v1/health | grep -iE 'strict-transport|nosniff|x-powered'
+   curl -s https://<site>/.well-known/security.txt
+   ```
+
+   Ce qu'il faut lire :
+   - 1re commande : une ligne `content-security-policy:` avec `'nonce-…'`. La lancer deux fois : le
+     code après `nonce-` doit changer. « CSP NON APPLIQUÉE » alors que `CSP_ENFORCE=true` :
+     redéployer le site.
+   - 2e : `strict-transport-security`, `x-frame-options: DENY` et `permissions-policy`. Jamais
+     `x-powered-by`.
+   - 3e : `strict-transport-security` et `x-content-type-options: nosniff`. Jamais `x-powered-by`.
+   - 4e : une ligne `Contact:` avec votre adresse.
+
+   Puis un compte admin : créer son compte sur le site et confirmer l'email, puis donner le rôle
+   depuis une machine à jour. Sans `DATABASE_URL` exporté, la commande prend celui de
+   `apps/api/.env`, c'est-à-dire la base locale : exporter d'abord la chaîne **directe de
+   production** (lue sans écho) :
+
+   ```
+   read -rsp 'URL directe de la base de production : ' DATABASE_URL; echo
+   export DATABASE_URL
+   pnpm --filter @binah/api run admin:grant <email>
+   unset DATABASE_URL
+   ```
+
+   Jamais un seed. Ouvrir `/admin` aussitôt pour enrôler le second facteur (le premier enrôlement
+   fait confiance à qui l'ouvre le premier).
+12. **Surveillance** : créer les alertes Sentry et les moniteurs UptimeRobot de
+    [ops/alerts.md](ops/alerts.md).
 
 ## Préview
 
@@ -214,12 +350,26 @@ Dans cet ordre, une seule fois (le propriétaire) :
   par Render (jamais les clés de développement du dépôt), les cookies sont `Secure` (site en
   HTTPS), les traductions sont factices. Elle n'a donc besoin d'aucun compte Meta ni Resend, et
   ne garde que des données de démonstration.
+- **Jamais `seed:demo` ni ses comptes** sur un site public, préview ou production : le secret du
+  second facteur et les codes de secours de son admin se calculent depuis ce dépôt public. Le
+  script accepte pourtant une base distante avec `SEED_ALLOW=1`.
+- **Jamais de copie des données de production** dans la préview, qui tourne en mode
+  développement : une branche Neon copie sa base mère, ne pas recréer `preview` depuis la
+  production une fois qu'elle a des données.
+- Ne poser ni `RESEND_API_KEY` ni variable WhatsApp sur la préview : rien ne les refuse, et des
+  messages partiraient vraiment.
+- Elle n'a que `CLOUDINARY_CLOUD_NAME` : l'envoi de photos y répond « indisponible ».
+- Vercel protège les adresses de préview par sa connexion (*Deployment Protection*, réglage par
+  défaut d'un nouveau projet) : un testeur extérieur, les parcours automatiques et les moniteurs
+  n'y accèdent pas sans un contournement (*Protection Bypass for Automation*) ou sans couper la
+  protection. Décision du propriétaire (story 13-07).
 - Les routes de développement (`/v1/dev/whatsapp`) y restent fermées : elles ne s'ouvrent qu'avec
   `BINAH_DEV_ROUTES=1` sur une machine de développeur, jamais posé sur Render (le contrôle au
   démarrage de la préview le refuse).
 - Offre gratuite : pas de *pre-deploy*, les migrations passent au démarrage, juste après le
   contrôle de la préview (qui refuse l'hôte de production) ; l'API s'endort après 15 min sans
-  requête (premier appel lent).
+  requête (premier appel lent), et ses tâches planifiées (expiration des commandes, rappels) ne
+  tournent alors pas.
 - Seed, depuis une machine qui connaît l'hôte de production :
 
   ```
@@ -230,6 +380,30 @@ Dans cet ordre, une seule fois (le propriétaire) :
   soient les autres drapeaux, toute base distante tant que `PRODUCTION_DB_HOST` n'est pas posé,
   et `NODE_ENV=production` sans `SEED_ALLOW_PRODUCTION=1`.
 
+## Surveillance
+
+Story 13-05. Alertes et moniteurs : `docs/ops/alerts.md` ; quoi faire : `docs/ops/runbook.md`.
+
+| Où | Préview | Production |
+|---|---|---|
+| Render, API | `SENTRY_DSN` : la clé « préview » du projet `binah-api` (`SENTRY_ENVIRONMENT=preview` est dans `render.yaml`) | la clé par défaut de `binah-api` (`production` est dans `render.yaml`) |
+| Vercel, site | `NEXT_PUBLIC_SENTRY_DSN` : la clé « préview » de `binah-web`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=preview` | la clé par défaut de `binah-web`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=production` |
+| Vercel, source maps | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT=binah-web` | pareil |
+
+- La `release` est le SHA du commit : `RENDER_GIT_COMMIT` sur Render, les variables `VERCEL_GIT_*`
+  sur Vercel (laisser *Automatically expose System Environment Variables* coché).
+- Sans `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, le site prend `VERCEL_ENV` (que Vercel expose avec la
+  même case). La sonde du site répond toujours 404 sur le déploiement de production.
+- La préview a sa propre clé DSN dans chaque projet, avec une limite de débit (Sentry → projet →
+  *Settings* → *Client Keys (DSN)* → *Configure*) : la préview et la production partagent un
+  quota, et la sonde du site, publique sur la préview, n'a pas de limite de requêtes.
+- Source maps : le site les envoie à Sentry au build et n'en garde aucune en ligne. L'API n'envoie
+  rien : elle lit les siennes au démarrage (`--enable-source-maps`), ses piles nomment déjà les
+  fichiers TypeScript. `SENTRY_AUTH_TOKEN` n'est donc pas à poser sur Render.
+- Vérifier sur la préview : ouvrir `<API de préview>/v1/health/sentry-probe` et
+  `<site de préview>/api/sentry-probe` (erreur voulue ; 404 ailleurs), puis lire dans Sentry
+  l'environnement `preview`, la `release` et la pile.
+
 ## Une migration
 
 1. Elle naît dans une story : `prisma migrate dev` sur une base de test privée, jamais sur la
@@ -237,21 +411,87 @@ Dans cet ordre, une seule fois (le propriétaire) :
    (`apps/api/prisma/rollbacks/<migration>.down.sql`).
 2. PR vers `develop` : la CI la joue sur sa base de test ; à la fusion, la préview l'applique à
    son démarrage.
-3. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* contrôle
+3. **Point de retour, si la migration supprime ou réécrit des données** (lire son SQL) : avant
+   le déploiement, *Actions → Backup → Run workflow* et attendre `backup: uploaded …`. Noter
+   l'heure : l'historique de Neon permet aussi d'y revenir, sur la durée de l'offre
+   ([ops/backups.md](ops/backups.md), « L'historique du fournisseur »).
+4. Release `develop` → `main`, puis *Manual Deploy* de `binah-api` : le *pre-deploy* contrôle
    les variables puis lance `prisma migrate deploy` avant que la nouvelle version reçoive du trafic. Si elle échoue, le
    déploiement s'arrête et l'ancienne version continue de servir.
-4. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
+5. Jamais `migrate dev`, `migrate reset` ni `db push` sur la production.
+
+### Si une migration échoue
+
+Prisma la note comme échouée et refuse ensuite toute migration (erreur `P3009`) : les
+déploiements suivants s'arrêtent, et la préview, qui migre au démarrage, ne démarre plus. Lire
+l'erreur dans les journaux et regarder ce qui a été appliqué dans la base, corriger, puis le dire
+à Prisma (en production : sur l'accord du propriétaire) :
+
+```
+pnpm --filter @binah/api exec prisma migrate resolve --rolled-back <migration>   # rien n'en reste dans la base : elle sera rejouée
+pnpm --filter @binah/api exec prisma migrate resolve --applied <migration>       # elle a été finie à la main
+```
+
+`DATABASE_URL` doit être exporté dans le terminal (lu sans écho), sinon Prisma prend celui du
+`.env`. Puis redéployer.
+
+## Publier une nouvelle version
+
+1. PR `develop` → `main`, fusionnée par le propriétaire.
+2. **L'API d'abord** : *Manual Deploy* de `binah-api`, attendre qu'elle réponde.
+3. **Puis le site** : *Promote* du build Vercel de `main`.
+
+L'ancien site parle un moment à la nouvelle API : elle doit l'accepter. Seule exception, un
+changement des conditions : le web d'abord (voir ci-dessous).
+
+## Paiement (epic 08)
+
+Dès que l'epic 08 est fusionnée, un démarrage de l'API en production exige `MMGATE_API_TOKEN` et
+refuse `PAYMENT_PROVIDER=simulated`. Aucun interrupteur « paiement fermé » n'existe : lancer sans
+MMGate demande d'abord de le coder. En préview (mode développement), le fournisseur par défaut est
+le simulé : toute personne qui y accède peut « payer » sans argent. Les conditions publiées disent
+que le paiement n'est pas ouvert : l'ouvrir est un changement de conditions.
+
+## Changer les conditions (nouvelle version)
+
+Les quatre pages légales et la case portent un numéro de version (story 13-03). Un changement de
+leur texte demande à tous les comptes de l'accepter de nouveau.
+
+1. Dans la même PR : les textes (`legal.*` dans `apps/web/messages/fr.json` et `en.json`),
+   `TERMS_VERSION` (le nombre suivant, jamais un numéro déjà servi) et `TERMS_DATE`
+   (`packages/shared/src/terms.ts`), la copie de `TERMS_VERSION` dans
+   `apps/api/src/identity/terms.ts`, puis l'empreinte de `apps/web/__tests__/legal-version.test.ts`
+   (le test donne la valeur).
+2. Déployer le **web d'abord, puis l'API**, à quelques minutes l'un de l'autre. Entre les deux,
+   une inscription est refusée (« les conditions ont changé, rechargez la page ») : rien de faux
+   n'est enregistré, et les comptes existants ne voient rien. L'API d'abord, ils verraient en plus
+   l'ancien texte sans pouvoir l'accepter.
+3. Une page restée ouverte pendant le changement demande à être rechargée : ce qui y était tapé
+   et non envoyé est perdu. Tant qu'il n'a pas accepté, un compte ne peut ni commander, ni voir ou
+   saisir un code de remise, ni ouvrir un litige : publier un changement loin des heures de remise.
+
+Revenir en arrière après une nouvelle version : les comptes qui l'ont acceptée restent acceptés
+(une version plus récente compte), et leur acceptation n'est jamais écrasée par une plus ancienne.
 
 ## Revenir en arrière
 
 - **Code** : Render → `binah-api` → *Rollback* vers le déploiement précédent ; Vercel →
-  *Instant Rollback*. Aucun build n'est refait.
+  *Instant Rollback*. Aucun build n'est refait. Si les deux reculent, **le site d'abord, puis
+  l'API** (l'ordre inverse d'une publication) : le nouveau site peut appeler des routes que
+  l'ancienne API n'a pas. Après un *Instant Rollback*, Vercel ne met plus rien en production tout
+  seul : le prochain *Promote* le rétablit, et rebrancherait la mise en production automatique
+  (la recouper, voir « Premier déploiement »).
+- **CSP** (une page ne marche plus et la console dit « Content Security Policy ») : Vercel →
+  *Settings* → *Environment Variables* → `CSP_ENFORCE` = `false` (**Production**), puis
+  *Deployments* → le déploiement en ligne → `⋯` → *Redeploy*. La nouvelle valeur ne prend effet
+  qu'avec ce nouveau déploiement (*Instant Rollback* garde l'ancienne). La CSP signale alors sans
+  bloquer.
 - **Migration** : on n'annule pas en supprimant des tables. Soit une nouvelle migration corrige
   (en avant, par une PR), soit, si la précédente version du code ne tourne pas sur le nouveau
   schéma, on applique son `.down.sql` à la main (`psql "$DATABASE_URL" -f …down.sql`) puis on
   revient au déploiement précédent. Jamais `migrate reset`.
 - **Données** : Neon garde l'historique (restauration à un instant, offre « Launch ») ; la
-  sauvegarde chiffrée est l'objet de la story 13-04.
+  sauvegarde chiffrée de chaque nuit et sa restauration : [ops/backups.md](ops/backups.md).
 
 ## Changer un secret
 

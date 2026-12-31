@@ -57,7 +57,7 @@ Known for 02-02: the refresh cookie is scoped to `/api/v1/auth`, so a server ren
 - [ ] (before: deploy) `FRONTEND_URL` lists every web origin; `NODE_ENV=production` and `API_URL` set before `next build`.
 - [ ] (before: next-story) In the main checkout, `apps/api/.env`: `JWT_SECRET` of at least 32 bytes (`openssl rand -base64 48`), or the API refuses to start.
 
-### Rollback Notes
+## Rollback Notes
 
 - Code: revert the merge commit.
 - Data: the migrations only add objects. Down script (dev or test database only):

@@ -304,6 +304,22 @@ export interface paths {
         patch: operations["MeController_update"];
         trace?: never;
     };
+    "/v1/me/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MeController_acceptTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/sessions": {
         parameters: {
             query?: never;
@@ -2448,6 +2464,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminDisputesController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/disputes/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminDisputesController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3024,6 +3104,10 @@ export interface components {
             /** @example Aïcha Bello */
             name: string;
             locale?: components["schemas"]["Locale"];
+            /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
+            acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         /** @enum {string} */
         UserRole: "READER" | "SELLER" | "ADMIN";
@@ -3037,6 +3121,7 @@ export interface components {
             role: components["schemas"]["UserRole"];
             emailVerified: boolean;
             locale: components["schemas"]["Locale"] | null;
+            termsAccepted: boolean;
         };
         LoginDto: {
             /** @example aicha@example.com */
@@ -3088,6 +3173,12 @@ export interface components {
             /** @example Aïcha Ngono */
             name?: string;
             locale?: components["schemas"]["Locale"];
+        };
+        AcceptTermsDto: {
+            /** @description The box is ticked; anything but true is 400 TERMS_REQUIRED */
+            acceptTerms: boolean;
+            /** @description The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED */
+            termsVersion: string;
         };
         DeleteAccountDto: {
             /**
@@ -4003,7 +4094,7 @@ export interface components {
         /** @enum {string} */
         DisputeSide: "READER" | "SHOP" | "OWNER" | "SYSTEM";
         /** @enum {string} */
-        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED";
+        DisputeEntryKind: "OPENED" | "MESSAGE" | "DISAGREE" | "REFUND_AGREED" | "PROPOSED_RESOLVED" | "RESOLVED" | "ESCALATED" | "DECIDED";
         /** @enum {string} */
         DisputeDisagreeReason: "BOOK_AS_DESCRIBED" | "CHECKED_AT_HANDOVER" | "NOT_THIS_SHOP_BOOK" | "OTHER";
         DisputeEntryDto: {
@@ -4048,6 +4139,13 @@ export interface components {
             resolvedAt: string | null;
             /** Format: date-time */
             escalatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The owner’s decision (story 09-05)
+             */
+            decidedAt: string | null;
+            /** @description The owner’s reason, as written (story 09-05) */
+            decisionReason: string | null;
             /**
              * Format: date-time
              * @description From when a party may ask for Binah Shelf’s help
@@ -4937,6 +5035,15 @@ export interface components {
             /** @description LOW « Stock bas »; SOLD_OUT « Épuisé »; IN_STOCK; OFF_SALE (a draft or a withdrawn copy) */
             stockState: components["schemas"]["StockState"];
         };
+        OtherRequestDto: {
+            /** @example BNH-1512-0001 */
+            orderRef: string;
+            /**
+             * @description OPEN: its request may still go through. RECEIVED: its money came.
+             * @enum {string}
+             */
+            state: "OPEN" | "RECEIVED";
+        };
         PayOrderDto: {
             /**
              * @description Read only for a number neither MTN nor Orange is known to own: any other number says its operator.
@@ -4950,6 +5057,10 @@ export interface components {
             msisdn: string;
             /** @description Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes. */
             consent?: boolean;
+            /** @description « Payer quand même » (story 08-11): a request identical to an earlier one is meant. Ignored when nothing asks for it. */
+            confirmDuplicate?: boolean;
+            /** @description With `confirmDuplicate`: the other order’s request exactly as the reader was shown it. */
+            confirmOther?: components["schemas"]["OtherRequestDto"];
         };
         PaymentDialDto: {
             /**
@@ -4961,6 +5072,25 @@ export interface components {
             code: string | null;
             /** @description Whole seconds left to dial, on the server’s clock; set in OPEN only. */
             secondsLeft: number | null;
+        };
+        PaymentDuplicateDto: {
+            /**
+             * @description WAIT: this number may be tried again in `secondsLeft`. READY: it may be, once confirmed. CLOSED: the reservation ends too soon for that.
+             * @enum {string}
+             */
+            step: "WAIT" | "READY" | "CLOSED";
+            /** @description Whole seconds left of the wait, on the server’s clock; set in WAIT only. */
+            secondsLeft: number | null;
+            /** @description The reservation still leaves time to pay with another number. */
+            canPayOther: boolean;
+            /** @description Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date. */
+            holdSecondsLeft: number | null;
+            /** @description Whole seconds during which this payment’s number can still be asked (the reservation less its operator’s minimum): when the page reads again. */
+            askSecondsLeft: number | null;
+            /** @description Whole seconds during which an Orange number can still be asked; 0: « another number » can only be an MTN one. */
+            orangeSecondsLeft: number | null;
+            /** @description Another order of the reader’s with the same request, else null. */
+            other: components["schemas"]["OtherRequestDto"] | null;
         };
         PaymentDto: {
             /**
@@ -4991,6 +5121,8 @@ export interface components {
             orderEnded: boolean;
             /** @description An Orange payment awaiting its payer (WAITING_PHONE): what to show of the code; else null. */
             dial: components["schemas"]["PaymentDialDto"] | null;
+            /** @description A payment refused as a probable duplicate (failure DUPLICATE), its order not ended: when the same number may be tried again; else null. */
+            duplicate: components["schemas"]["PaymentDuplicateDto"] | null;
         };
         VerifiedPhoneDto: {
             /**
@@ -6286,6 +6418,11 @@ export interface components {
             name: string | null;
             /** @description A shop whose application waits in the guichet's queue: its name opens the detail */
             openable: boolean;
+            /**
+             * Format: uuid
+             * @description An order line about a dispute (`DISPUTE_*`, story 09-05): the dispute the line opens in « Litiges »
+             */
+            disputeId?: string;
         };
         JournalChangeDto: {
             /** @example status */
@@ -6397,6 +6534,105 @@ export interface components {
             /** @example Client sans téléphone, remise vue en boutique */
             reason: string;
         };
+        OwnerDisputeLastMessageDto: {
+            side: components["schemas"]["DisputeSide"];
+            kind: components["schemas"]["DisputeEntryKind"];
+            /** @description Its first 140 characters, if it is a text */
+            text: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OwnerDisputeRowDto: {
+            /** Format: uuid */
+            id: string;
+            orderRef: string;
+            storeName: string;
+            reason: components["schemas"]["DisputeReason"];
+            escalatedBy: components["schemas"]["DisputeEscalatedBy"];
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            escalatedAt: string;
+            lastMessage: components["schemas"]["OwnerDisputeLastMessageDto"] | null;
+        };
+        OwnerDisputeListDto: {
+            /** @description Oldest escalation first, at most 200 */
+            items: components["schemas"]["OwnerDisputeRowDto"][];
+            /** @description Every escalated dispute, past the 200 rows */
+            total: number;
+        };
+        OwnerDisputeCountDto: {
+            /** @description Every escalated dispute */
+            total: number;
+        };
+        OwnerOrderStepsDto: {
+            status: components["schemas"]["OrderStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** Format: date-time */
+            readyAt: string | null;
+            /** Format: date-time */
+            handedOverAt: string | null;
+            /** @description Confirmed by hand by Binah Shelf (story 09-03) */
+            handedOverByAdmin: boolean;
+        };
+        /** @enum {string} */
+        DisputeDecidedAgainst: "SHOP" | "READER" | "NONE";
+        ReaderHistoryDto: {
+            opened: number;
+            refunded: number;
+            decidedAgainst: number;
+        };
+        ShopHistoryDto: {
+            received: number;
+            refunded: number;
+            decidedAgainst: number;
+        };
+        DisputeHistoryDto: {
+            reader: components["schemas"]["ReaderHistoryDto"];
+            shop: components["schemas"]["ShopHistoryDto"];
+        };
+        OwnerDisputeDto: {
+            /** Format: uuid */
+            id: string;
+            orderRef: string;
+            storeName: string;
+            /** @description Null once the reader’s account is deleted */
+            readerName: string | null;
+            order: components["schemas"]["OwnerOrderStepsDto"];
+            reason: components["schemas"]["DisputeReason"];
+            status: components["schemas"]["DisputeStatus"];
+            itemIds: string[];
+            outcome: components["schemas"]["DisputeOutcome"] | null;
+            refundItemIds: string[];
+            escalatedBy: components["schemas"]["DisputeEscalatedBy"] | null;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            escalatedAt: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionReason: string | null;
+            decidedAgainst: components["schemas"]["DisputeDecidedAgainst"] | null;
+            /** @description Every line of the order, with the listing’s photo and the copy’s photos today */
+            items: components["schemas"]["DisputeItemDto"][];
+            entries: components["schemas"]["DisputeEntryDto"][];
+            history: components["schemas"]["DisputeHistoryDto"];
+        };
+        DecideDisputeDto: {
+            /** @description REFUND_ALL, REFUND_ITEMS (books among the dispute’s) or NO_REFUND */
+            outcome: components["schemas"]["DisputeOutcome"];
+            /** @description REFUND_ITEMS: the books refunded, among the dispute’s; every line of the order is REFUND_ALL. None for NO_REFUND. */
+            itemIds?: string[];
+            /** @description A refund: SHOP or NONE; no refund: READER (« en faveur de la boutique ») or NONE (« sans suite ») */
+            decidedAgainst: components["schemas"]["DisputeDecidedAgainst"];
+            /** @example Les photos montrent des pages manquantes que l’annonce ne disait pas. */
+            reason: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -6408,21 +6644,24 @@ export type $defs = Record<string, never>;
 export interface operations {
     HealthController_check: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1: check the database too (1 s at most) */
+                deep?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The API and its database answer */
+            /** @description The API answers (and its database, with deep=1) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The database does not answer */
+            /** @description With deep=1: the database does not answer */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6738,7 +6977,7 @@ export interface operations {
                     "application/json": components["schemas"]["SessionUserDto"];
                 };
             };
-            /** @description VALIDATION_FAILED */
+            /** @description TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6747,7 +6986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description EMAIL_TAKEN */
+            /** @description TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7186,6 +7425,55 @@ export interface operations {
             };
             /** @description UNAUTHENTICATED */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    MeController_acceptTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptTermsDto"];
+            };
+        };
+        responses: {
+            /** @description The current terms are recorded as accepted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description TERMS_VERSION_CHANGED: another version than the current one was shown */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11419,7 +11707,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal; …_WAIT also carries `payableAfterWait`: the reservation still leaves time to pay once the wait is over, and `orangeSecondsLeft`: how long an Orange number can still be asked. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15334,6 +15622,183 @@ export interface operations {
                 };
             };
             /** @description ORDER_NOT_READY: not « Colis prêt » yet; ORDER_ALREADY_HANDED_OVER; OWN_ORDER: the admin is the buyer or owns the shop */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escalated disputes, oldest escalation first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeListDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The escalated disputes, counted: the desk's « N litiges à trancher » */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeCountDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminDisputesController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideDisputeDto"];
+            };
+        };
+        responses: {
+            /** @description DECIDED: the outcome for epic 08, journaled with the reason; both parties told */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerDisputeDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: the reason not 10 to 500 characters, an unknown outcome or side; DISPUTE_DECISION_INVALID: a book outside the dispute, a book twice, an outcome and a side that do not go together */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description DISPUTE_ALREADY_DECIDED; DISPUTE_NOT_ESCALATED: the parties are still settling it, or settled it; OWN_ORDER: the admin is the buyer or owns the shop */
             409: {
                 headers: {
                     [name: string]: unknown;

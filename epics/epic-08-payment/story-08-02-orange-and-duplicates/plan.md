@@ -59,7 +59,8 @@ Taken after review round 1 — Assumption (owner absent):
 - Past 5 minutes an Orange page reads every 30 s until the API says the wait is over, rather than once at `holdExpiresAt`: the phone's clock decides nothing.
 - The code's time counts from when its answer was asked for, never from when a late one arrived.
 - The box names the paying number, and is unticked when the number changes, not only the operator.
-- « Payer » stays disabled without the box (criterion 1). Beside it, the missing thing is said and leads to the box; so does « Aller » on the keyboard.
+- « Payer » stays disabled without the box (criterion 1). A tap on it, or « Aller » on the keyboard, says under the box what is missing and brings it into view. Not a standing line beside « Payer »: in the browser it left the sheet 28 px to scroll at 200 % zoom.
+- A paying number is written with unbreakable spaces: cut over two lines, it is misread.
 - The order page says « Un code à composer vous attend peut-être » for an Orange payment under way, never « ne payez pas de nouveau » alone: she must still dial.
 - « Composer » names the number whose SIM must dial; no way to know it from the page.
 - The owner's journal reads « Refusé, annulé par le payeur, ou pas validé à temps » for every 403.
@@ -103,7 +104,7 @@ Texts are final. `{number}` is the paying number, `{time}` the reservation's end
 
 | Screen | Must show |
 |---|---|
-| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`, or `operatorChoose` for a whole number neither operator is known to own. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked, with `refused.PAYMENT_CONSENT_REQUIRED` beside it leading to the box. The box names the number once it is whole (`consentNumber`), and is unticked when the number changes. |
+| « Payer avec » sheet | Both operators. The one of a known number is selected and the other disabled; both free while the number is empty or unknown. Under the field: `operatorFollows`, or `operatorChoose` for a whole number neither operator is known to own. An Orange number is prefilled like any other. For Orange: `orangeNotice`, then the checkbox `consent` (unticked again when the operator changes), « Payer » disabled until ticked; trying it, or « Aller », says `refused.PAYMENT_CONSENT_REQUIRED` under the box. The box names the number once it is whole (`consentNumber`), and is unticked when the number changes. |
 | `ASKING` | `asking.title`, `asking.text`. No code, no countdown. |
 | `OPEN` | `open.title`, `open.text`; the code in large mono type, selectable; the amount; « Composer » (Android) then « Copier le code »; the countdown with `open.left`; `open.amount`; the steps, « Code reçu » done. Not the reservation's countdown: one clock at a time. |
 | Server render, code open | `reading.title`, `reading.text`. No code, no countdown, no button; the first read leaves at once. |
@@ -201,17 +202,17 @@ Tests to change, with a line in `## Test Exemption`: the ones of 08-01 that say 
 
 ## Acceptance Traceability
 
-1. `apps/web/__tests__/payment-orange.test.tsx::criterion 1: Orange prefilled and selected, the notice and the box; « Payer » disabled until ticked, then sends the consent`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 1: without the box ticked: 422, no row, nothing sent, whatever the operator is called`
-2. `apps/api/test/payments-orange.e2e-spec.ts::criterion 2: …0: the code and at most 180 s, then paid by the job, the code erased`; `apps/web/__tests__/payment-orange.test.tsx::criterion 2: paid once the job read it: « C’est payé. »`
-3. `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: %s: the intent’s operator`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: an unknown number sent as MTN, answered with an Orange code: the Orange screen`
-4. `apps/api/test/payments-orange.e2e-spec.ts::criterion 4: 100 seconds later, a reload or « Payer » again: the same code, about 80 seconds, one collection; another reader: 404`; `apps/web/__tests__/payment-orange.test.tsx::OPEN: the code, the amount, one countdown from the server’s seconds whatever the phone’s clock, the steps`
-5. `apps/api/test/payments-orange.e2e-spec.ts::criterion 5: the time over: no code, no second one; paid if the job then reads 400`; `apps/web/__tests__/payment-orange.test.tsx::criterion 5: OVER says not to dial and what to do in each case, offers no second code, and stays past 5 minutes`
-6. `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …4, nobody dials: the reservation ends, the payment is still checked, the order ended`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …3, refused: the code erased, and « Réessayer » starts a second operation`; `apps/web/__tests__/payment-orange.test.tsx::criterion 6: the order ended: without the secret code nothing was charged, these books can be ordered again`; `apps/web/__tests__/order-page-payment.test.tsx::%s, payment still unknown: do not confirm nor pay again, no books back in the cart`
-7. `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: …5, an amount to type that is not the order’s: no code, one alert with neither code nor number, still followed`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: %s: no code, one alert, followed`; `apps/api/src/payments/dial-code.spec.ts::%s: no code`; `apps/web/__tests__/payment-orange.test.tsx::criterion 7: NONE says there is no code, covers a request on the phone, and stays past 5 minutes`
-8. `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: 3 minutes of reservation left: Orange is too late and nothing is sent, MTN still goes`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: a code never stays open in the last minute of the reservation`; `apps/api/src/payments/dial-code.spec.ts::counts from the operation’s creation, and ends 1 minute before the reservation at the latest`
-9. `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on an Android phone, « Composer » dials the checked code; « Copier le code » copies it`; `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on %s, no « Composer »: the code is read and copied`
-10. `apps/web/__tests__/payment-orange.test.tsx::criterion 10: no Orange screen speaks of a request received, of *126# or of « soon » (/%s)`; `apps/web/__tests__/help-page.test.tsx::the FAQ says how to pay with MTN and with Orange (story 08-02); the 4-digit code (09-01) and the dispute (09-04) are here`
-11. **outside verify**: browser check with `cdt` (tasks.md Result), 390 px `/fr` and 1440 px `/en`
+1. → `apps/web/__tests__/payment-orange.test.tsx::criterion 1: Orange prefilled and selected, the notice and the box; « Payer » disabled until ticked, then sends the consent`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 1: without the box ticked: 422, no row, nothing sent, whatever the operator is called`
+2. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 2: …0: the code and at most 180 s, then paid by the job, the code erased`; `apps/web/__tests__/payment-orange.test.tsx::criterion 2: paid once the job read it: « C’est payé. »`
+3. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: %s: the intent’s operator`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 3: an unknown number sent as MTN, answered with an Orange code: the Orange screen`
+4. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 4: 100 seconds later, a reload or « Payer » again: the same code, about 80 seconds, one collection; another reader: 404`; `apps/web/__tests__/payment-orange.test.tsx::OPEN: the code, the amount, one countdown from the server’s seconds whatever the phone’s clock, the steps`
+5. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 5: the time over: no code, no second one; paid if the job then reads 400`; `apps/web/__tests__/payment-orange.test.tsx::criterion 5: OVER says not to dial and what to do in each case, offers no second code, and stays past 5 minutes`
+6. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …4, nobody dials: the reservation ends, the payment is still checked, the order ended`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 6: …3, refused: the code erased, and « Réessayer » starts a second operation`; `apps/web/__tests__/payment-orange.test.tsx::criterion 6: the order ended: without the secret code nothing was charged, these books can be ordered again`; `apps/web/__tests__/order-page-payment.test.tsx::%s, payment still unknown: do not confirm nor pay again, no books back in the cart`
+7. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: …5, an amount to type that is not the order’s: no code, one alert with neither code nor number, still followed`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 7: %s: no code, one alert, followed`; `apps/api/src/payments/dial-code.spec.ts::%s: no code`; `apps/web/__tests__/payment-orange.test.tsx::criterion 7: NONE says there is no code, covers a request on the phone, and stays past 5 minutes`
+8. → `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: 3 minutes of reservation left: Orange is too late and nothing is sent, MTN still goes`; `apps/api/test/payments-orange.e2e-spec.ts::criterion 8: a code never stays open in the last minute of the reservation`; `apps/api/src/payments/dial-code.spec.ts::counts from the operation’s creation, and ends 1 minute before the reservation at the latest`
+9. → `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on an Android phone, « Composer » dials the checked code; « Copier le code » copies it`; `apps/web/__tests__/payment-orange.test.tsx::criterion 9: on %s, no « Composer »: the code is read and copied`
+10. → `apps/web/__tests__/payment-orange.test.tsx::criterion 10: no Orange screen speaks of a request received, of *126# or of « soon » (/%s)`; `apps/web/__tests__/help-page.test.tsx::the FAQ says how to pay with MTN and with Orange (story 08-02); the 4-digit code (09-01) and the dispute (09-04) are here`
+11. → **outside verify**: no test proves it; it was a browser check with `cdt` (evidence under the criterion in spec.md), 390 px `/fr` and 1440 px `/en`
 
 ## Commands
 
@@ -248,4 +249,17 @@ Revert, then `<timestamp>_orange_dial_code.down.sql` (two nullable columns). Pay
 - [x] P3-15 dial-code.tsx:93 `break-all` — a longer code breaks in the middle and is misread — fix: one line that shrinks or scrolls (ScrollArea).
 - [x] P3-16 untested: `ASKING` past 5 minutes, the copy fallback, the `pageshow` re-read, an order ended before `collect` answers, retyping a number clears the field's error (`setProblem(false)`, pay-order.tsx:152), the sheet in `/en`.
 - [x] P3-17 tasks.md:47 `## Test Exemption` — name the eight tests of the proof scan, each with its reason (reviewer: six kept or renamed, `payment.test` :88 and :104 void in part).
-- [ ] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief.
+- [x] Browser check (criterion 11), lists of both reviewers merged in the fixer's brief. Two defects found and fixed (015491d9): the sheet at 200 % zoom, the paying number cut over two lines.
+
+### Round 2 — PASS (Opus, only the round 1 fixes, `d34ededd..9254e07a`)
+
+- [x] P3 `apps/web/components/payments/pay-order.tsx` (consent alert's `ref`) — it scrolls to the alert at every render: typing the number again pushes the field out of view — fix: scroll once per try; the alert goes when the number changes; a test on `scrollIntoView`.
+  - Done: scrolls once per try (state counter and effect), and the alert goes as the number is retyped.
+- [x] P3 `apps/web/components/cart/order-view.tsx:76` (`notice.underWayOrange`, fr and en) — a reader who already typed her secret code reads that a code may be waiting — fix: add « Vous avez déjà entré votre code secret ? Ne payez pas de nouveau. » and its English.
+  - Done: sentence added in fr and en.
+- [x] P3 `apps/web/components/payments/payment-view.tsx` `read()` — signed out or a 404 leaves a read every 30 s without end — fix: stop, and refresh as `readAgain` does; a test.
+  - Done: signed out or a refused read (4xx) stops the reading and the listeners, then refreshes.
+- [x] P3 `spec.md` Requirements, « The answer says what the screen shows » — two sentences older than the decisions (`MODE_ORANGE` alone counts only as `CLIENT_INITIE`; unreadable seconds give no code) — fix: update them.
+  - Done: both sentences of spec.md updated.
+- [x] P3 tasks.md / plan.md — the proof scan finds no traceability row for criterion 11, and three removed or renamed 08-01 titles (`help-page.test.tsx:205`, `payment.test.tsx:59`, `:152`) it does not see named — fix: a row for criterion 11 saying it was a browser check, and the exact old titles under `## Test Exemption`.
+  - Done: row for criterion 11 reworded, traceability rows marked `→` so the scan reads them all; exact old titles in tasks.md.

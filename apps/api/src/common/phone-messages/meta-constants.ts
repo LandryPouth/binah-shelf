@@ -54,4 +54,10 @@ export const WHATSAPP_MESSAGE_TEMPLATE_VARIABLES = {
    * Text for Meta: « {{1}} a répondu à votre signalement sur la commande {{2}} : {{3}} »
    */
   dispute_answered: 'WHATSAPP_TEMPLATE_DISPUTE_ANSWERED',
+  /**
+   * Story 09-05, to the reader and to the shop's owner, parameters in this order: ref, link (the
+   * reader's order page or the shop's parcel page). Never the owner's reason nor the outcome. Text for
+   * Meta (Utility, fr; en alike): « Binah Shelf a tranché le litige de la commande {{1}}. Le détail : {{2}} »
+   */
+  dispute_decided: 'WHATSAPP_TEMPLATE_DISPUTE_DECIDED',
 } as const;

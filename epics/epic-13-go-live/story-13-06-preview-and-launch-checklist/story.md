@@ -1,24 +1,27 @@
-# Story 13-06 — Preview de bout en bout et checklist de lancement
+# Story 13-06 — Checklist de lancement et répétition locale
 
-## Status: planned
+## Status: done
 
-Mode: **STANDARD** (docs, a seed for the preview, running existing journeys). Scout: no. Starts once **13-01 to 13-05** and **14-07** have landed.
+Mode: **STANDARD** (docs, a script and its test, the existing journeys run locally). Scout: no. Starts once **13-01 to 13-05** and **14-07** have landed.
 
-- **`docs/launch-checklist.md`** (fr), the single list the owner follows to launch: every open `## Human to-do` of every epic (read from the story files, not from memory), `before: deploy` first, grouped Juridique · Comptes et sécurité · Infrastructure · Emails · WhatsApp · Paiement (open until epic 08) · Données · Lancement, each line naming its story and who acts (« toi », « run sur ton accord »). A script `tools/launch-checklist.mjs` regenerates the « À faire » part from the stories so it never drifts; a test fails when a story's open to-do is missing from the checklist.
-- **Preview end to end**: the run deploys `develop` to the preview (13-01), seeds it, sets its DSN and monitors (13-05), and runs 14-07's browser journeys against the preview URL (variable `JOURNEYS_BASE_URL`); then checks by hand with `cdt` at 390 px and 1440 px in `/fr` and `/en`: sign-up with terms (13-03), search, book page, cart, checkout (payment step shows « bientôt » until epic 08), the shop's parcel and handover code (09-01), a dispute (09-04), the admin guichet. Findings become fixes in their own PRs, not in this story.
-- **Guide dry run**: the run follows `docs/deployment.md` step by step on the preview and corrects every step that was wrong or missing.
-- **Production**: not done by the run. The checklist ends with « Mise en production » steps for the owner (or the run on his explicit go): production variables, `migrate deploy`, first deploy, domain and TLS, Resend DNS, monitors, a smoke test list.
+The preview itself is story **13-07** (split of 30/12/2026): it waits for the owner's hosting accounts, this story does not.
 
-Files: `docs/launch-checklist.md`, `tools/launch-checklist.mjs` (+ test), the journeys' base-URL variable (14-07's config), preview seed adjustments.
-Anchors: `## Human to-do` in `epics/*/story-*/{tasks,story}.md`, 14-07's workflow.
-Avoid: any production action; secrets in the checklist.
+- **`docs/launch-checklist.md`** (fr), the single list the owner follows to launch. `scripts/launch-checklist.mjs` reads every unticked line under `## Human to-do` in `epics/*/index.md` and `epics/*/story-*/{story,spec,tasks}.md`; `before: deploy` first, then the other tags, untagged last; lines are quoted as written; obsolete ones are ticked with a note in their story. A « Paiement » part stays open until epic 08, and the checklist ends with the « Mise en production » steps, done by the owner or by the run on his explicit go.
+- **Guide against the code**: every step of `docs/deployment.md` is checked against the code and the configuration and corrected; a step that needs an account is marked not tried (13-07 tries it).
+- **Local rehearsal**: 14-07's journeys run locally, then a `cdt` walk on a local production build (`next build && next start`, the CSP proof) at 390 px and 1440 px in `/fr` and `/en`: sign-up with terms (13-03), search, book page, cart, checkout (payment shows « bientôt », or the simulated payment once 08-01 is on develop), the shop's parcel and handover code (09-01), a dispute (09-04), the admin guichet. Parcel, code and dispute need a paid order: without epic 08, a database fixture. Findings become fixes in their own PRs, not in this story.
+- **Production**: not done by the run.
+
+Files: `docs/launch-checklist.md`, `scripts/launch-checklist.mjs` (+ test), `docs/deployment.md`, `docs/ops/`.
+Anchors: `## Human to-do` in `epics/*/index.md` and `epics/*/story-*/{story,spec,tasks}.md`, 14-07's workflow.
+Avoid: any production action; any hosting account; secrets, email addresses or phone numbers in the checklist.
 
 ## Acceptance Criteria
 
-- [ ] Given every story file, When `tools/launch-checklist.mjs --check` runs in the tests, Then every open `## Human to-do` line appears in `docs/launch-checklist.md` with its story, `before: deploy` lines first.
-- [ ] Given the preview, When 14-07's journeys run against it, Then they pass (proof: run link in `## Result`).
-- [ ] Given the preview at 390 px and 1440 px in `/fr` and `/en`, When the run walks the listed flows with `cdt`, Then no console error, no CSP violation, and each flow ends as expected (findings listed in `## Result` with their fix PRs).
-- [ ] Given `docs/deployment.md` after the dry run, When followed on a fresh preview, Then no step is missing (the run's notes in `## Result`).
+- [x] Given every epic index and story file, When `scripts/launch-checklist.mjs --check` runs, in CI for a release to `main`, Then it fails unless every unticked `## Human to-do` line is in `docs/launch-checklist.md` with its story (`before: deploy` lines first, then the other tags, untagged last) and every bullet there has a checkbox.
+- [x] Given this repository, When 14-07's journeys run locally, Then they pass (proof: output in `## Result`).
+- [x] Given a local production build at 390 px and 1440 px in `/fr` and `/en`, When the run walks the listed flows with `cdt`, Then no console error, no CSP violation, and each flow ends as expected (findings listed in `## Result` with their fix PRs).
+- [x] Given `docs/deployment.md`, When each step is checked against the code and configuration, Then the wrong or missing ones are corrected and the steps needing an account are marked not tried (list in `## Result`).
+- [x] Given the guide and the checklist, When the owner reads them before a first launch, Then they cover: releasing `develop` to `main`, turning off Vercel's automatic production deploy, `prisma migrate resolve`, the publisher fields, MMGate as a production blocker once epic 08 is merged, and no demo seed or demo account on any public environment.
 
 ## Commands
 
@@ -27,12 +30,137 @@ pnpm run lint
 pnpm run test
 ```
 
+## Decisions
+
+- The comparison of the repository runs in CI only for a release (pull request to `main`, or push on `main`), and is a step of « Mise en production »; `pnpm test` runs the script's tests on synthetic trees only. Replaces a first choice (comparison in `pnpm test`), whose claim that branches touching different stories merge safely was false: each branch's CI passes against its own base, and the two merged can leave `develop` red (seen with 08-01). Between releases the list on `develop` may lag the stories. Rejected: failing only on missing lines (done actions would stay listed), and a checklist generated by CI on `develop` (a robot pushing to the base branch).
+- A bullet or numbered item without a checkbox under `## Human to-do` is reported by file and line; one nested under a checkbox item is a detail of it. A near-miss heading and a parenthesis that reads as a deadline and is none of the known ones are reported too.
+- The guide states the API memory choice and recommends a plan of 1 GB or more (`standard`, 2 GB, 25 $ a month, read on render.com on 30/12/2026) over scrypt `logN` 16: it keeps the hashing cost, needs one line of `render.yaml`, and leaves memory for the app. The expense is the owner's decision; neither `render.yaml` nor the code changes here.
+- Assumption (owner absent): email addresses and phone numbers in a quoted line are masked (two test addresses and one placeholder today). « Quoted as written » gives way to the public repository.
+- Assumption (owner absent): no grouping by theme and no « who acts » column: the split's wording orders by tag, then story.
+- Assumption (owner absent): the guide turns off Vercel's automatic production deploy in the dashboard (**Auto-assign Custom Production Domains**) rather than in `vercel.json`, which this story does not change.
+
+## Acceptance Traceability
+
+1. → `.github/workflows/ci.yml` (step « The launch checklist matches the stories »), `scripts/launch-checklist.test.mjs::the command exits 1 on a stale checklist with --check, 0 once it has written it`, `::a bullet without a checkbox under « ## Human to-do » is named by file and line, not dropped`, `::orders before: deploy, then other tags, then untagged, each with its story`, `::a missing line fails the check, naming the story, the line and the command`, `::a numbered item under « ## Human to-do » is named…`, `::a heading that nearly says…`, `::case and spacing do not misfile a deadline`, `::a deadline tag that is not understood…`, `::a checklist with CRLF line endings…`
+2. → `packages/e2e-tests/tests/{reader-orders,seller-accepts,admin-approves}.spec.ts` and `csp.spec.ts`, run locally (output in « Local rehearsal »).
+3. → no automated test (manual walk): the table in « Local rehearsal ».
+4. → no automated test (documentation): the step list in `## Result`.
+5. → no automated test (documentation): `docs/deployment.md` (« Avant de commencer », « Premier déploiement » 3 and 6 to 10, « Mémoire de l'API », « Préview », « Si une migration échoue », « Paiement (epic 08) ») and `docs/launch-checklist.md` (« Paiement », « Mise en production »).
+
 ## Human to-do
 
 - [ ] (before: deploy) Read `docs/launch-checklist.md` and give the go for each production step.
+- [ ] (before: deploy) Choose and buy the domain.
+- [ ] (before: deploy) Meta, for WhatsApp in production (epic 03 index, « Human prerequisites »): business verification, a dedicated phone number not used by the WhatsApp app, a display name approved by Meta, a payment method on the WhatsApp account.
 
 ## Result
 
+All five criteria done. The branch holds `develop` at `f3225d26` (13-03, no payment): 08-01 and 08-02 landed on `develop` during the rehearsal and are **not** rehearsed or listed here.
+
+### Local rehearsal (31/12/2026)
+
+14-07's journeys, as `e2e.yml` runs them, third-party keys blanked, with `E2E_CHROMIUM` set to a Chromium already on the machine:
+
+```
+pnpm --filter @binah/e2e-tests test:e2e       7 passed (8.4m)   fr-390, fr-1440, en-390
+pnpm --filter @binah/e2e-tests test:e2e:csp   52 passed (10.2m) production build, CSP enforced
+```
+
+Walk with `cdt` on `next build && next start` (`CSP_ENFORCE=true`, placeholder keys), API on a database of this story (`binah_s1306_demo`, demo seed). Each flow ran at 390 and 1440 px in `/fr` and `/en`; no CSP violation, no horizontal overflow.
+
+| Flow | 390 fr | 390 en | 1440 fr | 1440 en |
+|---|---|---|---|---|
+| Sign-up, refused without the terms box, then accepted | ok | ok | ok | ok |
+| Search, book page, add to cart, cart | ok | ok | ok | ok |
+| Checkout: order held, « paiement à venir » | ok | ok | ok | ok |
+| Shop's parcel, buyer's handover code (hidden from the shop), handover | ok | ok | ok | ok |
+| Dispute opened by the buyer, seen by the shop | ok | ok | ok | ok |
+| Admin: shop approved, dispute decided | ok | ok | ok | ok |
+| #168: published copy with 6 photos and a kept cover published again | ok | ok | ok | ok |
+| #168: « Adresses » text on /account | ok | ok | ok | ok |
+
+Fixtures: parcel, code and dispute use the demo seed's paid orders; by SQL, the six photos and the found cover of one copy, the dispute's escalation (24 h otherwise) and two shops put back to pending between walks.
+
+Closing checks: `binah-heavy ai-flow verify --story` passed (typecheck, test, lint, lint:deps; 23 min with the wait for the slot). The harness warns that the criteria differ from those first written (reworded in review round 1, see Decisions) and that no coverage report was produced.
+
+Findings, no fix PR (no flow affected):
+
+- Chrome issue (not an error) « A form field element should have an id or name attribute », seen on the checkout and the studio.
+- The only failed requests (404) were the fixture's made-up Cloudinary pictures.
+
+- `scripts/launch-checklist.mjs` (+ 20 tests) and `docs/launch-checklist.md`.
+- `docs/deployment.md`, `docs/ops/alerts.md`, `docs/ops/backups.md` corrected.
+- Checks: `node --test scripts/launch-checklist.test.mjs` (20 passed, also with `CI=true`), `node scripts/launch-checklist.mjs --check`, `scripts/backup.test.mjs` (37), API `env-list.spec.ts` (12), web `env-list.test.ts` and `legal-version.test.ts` (13), `check-project-name.mjs`. No full suite, `verify`, build, server or database.
+
+### The guide, step by step
+
+Read against the code and configuration. « Not tried » : needs an account, story 13-07.
+
+| `deployment.md` | Checked against | Tried |
+|---|---|---|
+| Variables and start-up checks | `env.ts` of both apps and their list tests | tests passed |
+| Mémoire de l'API | `identity.module.ts`, the library's `PasswordHasher` defaults, `render.yaml`, Render's pricing and docs | read only |
+| Premier déploiement 1 (Neon) | database guards (`seed.ts`, `dev-script-guard.ts`) | not tried |
+| 2 (Render Blueprint) | `render.yaml`, Render's Blueprint docs | not tried |
+| 3 (Vercel) | `vercel.json`, `apps/web/lib/env.ts`, `publisher.ts`, Vercel's docs | not tried |
+| 4 (origins) | `env.ts` (`FRONTEND_URL`), `API_URL` | not tried |
+| 5 (preview check, CSP) | `seed.ts` creates no account | not tried |
+| 7 (Meta webhook) | `meta-webhook.controller.ts` and its `config.ts` | not tried |
+| 6 and 8 to 12 (API, backups, domain, site, health, admin, monitoring) | `render.yaml`, health controller, `security-headers.ts`, `ops/backups.md`, `ops/alerts.md`, Vercel's and Resend's docs | not tried |
+| Préview, seed | `seed.ts`, `seed-demo.ts`, mail and WhatsApp senders, `images.config.ts` | not tried |
+| Surveillance | the probe routes exist | not tried |
+| Migrations, `migrate resolve` | Prisma's docs (`P3009`) | not tried |
+| Terms version, secrets | the scripts and files named exist | not tried |
+| Rollback | Render's and Vercel's docs | not tried |
+
+To confirm on the accounts: whether creating the Blueprint starts a first deploy; that Vercel picked `main` as the production branch.
+
+### Changes the configuration or code could take (not made)
+
+- `render.yaml`: `plan: starter` (512 MB) for `binah-api` → `standard`, or `password: { logN: 16 }` in `identity.module.ts` (the owner's decision, « Mémoire de l'API »).
+- A « payment closed » switch, if the owner launches before MMGate (13-07's decision).
+- `render.yaml`: production and preview come in one Blueprint, so a preview alone asks for production values and a card; two files, or accept it.
+- `vercel.json`: `git.deploymentEnabled: { "main": false }` would stop Git production deploys from the repository (production then deployed by hand).
+- The preview's start-up check could refuse `RESEND_API_KEY` and the WhatsApp variables.
+- `seed-demo.ts`: its comment says local only, `SEED_ALLOW=1` accepts a remote database; refuse it, since its admin's second factor is derivable from the public repository.
+- A heartbeat monitor for the nightly backup.
+
+### To-do lines that look obsolete or duplicated (not ticked: the maintainer's)
+
+- Review round 1: the lines the code or a story's status proves obsolete are ticked in their story, with a note.
+- `SECOND_FACTOR_KEY` and the first `/admin` enrolment appear in both `spec.md` and `tasks.md` of 10-07.
+- Several `(later)` and `(before: later)` lines are the run's own scratch databases, not launch actions.
+
 ### Rollback Notes
 
-- Docs and a script only.
+- Docs and a script only: revert the commits.
+
+## Review findings
+
+### Round 1 — FAIL (Sonnet, independent) — 1 P1, 5 P2, 8 P3
+
+- [x] P1 scripts/launch-checklist.test.mjs (last test) — a PR whose CI ran before another landed turns develop red (seen with 08-01) — fix: no repo-wide equality test in `pnpm test`; `--check` runs in CI only for the release to main, and is a step of « Mise en production »; criterion 1 and the Decisions reworded → done: repository test removed, `--check` step in CI for the release only and in « Mise en production »
+- [x] P2 docs/launch-checklist.md:75,122 — obsolete lines still open (Render Postgres, 09-03 to land) — fix: tick them in their story with a note, only when the code or the story's status proves it, then regenerate → done: nine lines ticked with a note
+- [x] P2 missing `## Human to-do` lines — choose and buy the domain; Meta business verification, dedicated number, display name, payment method (epic 03 index, « Human prerequisites ») — fix: add `(before: deploy)` lines → done: two lines added to this story's `## Human to-do`
+- [x] P2 scripts/launch-checklist.mjs `UNTICKED` — bullets without a checkbox are dropped in silence (07-07 tasks.md:23-24, 02-03 tasks.md:25-38) — fix: `--check` and the generator name them; add the checkboxes to those that are actions → done: named by file and line; every one of the 17 reported has a box, a tick or is now a sentence
+- [x] P2 docs/launch-checklist.md « Mise en production » — points to steps absent from deployment.md (domain, Resend DNS, monitors, alerts, backups) — fix: add them or link the right guide → done: steps 7 to 12 of the guide
+- [x] P2 docs/launch-checklist.md — accounts open before backups are active — fix: backups before the domain and the first promotion → done: backups before the domain and before any account
+- [x] P3 deployment.md step 8 — `admin:grant` may target the local database: say to export the production `DATABASE_URL` → done
+- [x] P3 deployment.md step 3 — order of Vercel settings and project import; first deploy at import « à vérifier » → done: the import deploys at once (Vercel docs)
+- [x] P3 deployment.md — no restore point before a migration that removes data → done: « Une migration », step 3
+- [x] P3 to-dos that do not apply to an empty first database (04-08, 02-04) — tick with a note or say so → done: said in « Mise en production »
+- [x] P3 phone mask misses the `00237…` form → done, with a test
+- [x] P3 theme grouping and « who acts » dropped: keep the assumption, already recorded → nothing to change
+- [x] P3 13-07 — « monitors created » does not prove an alert fires; « fresh preview » not observable → done: criteria 5 and 6 of 13-07 reworded
+- [x] P3 epic-13 index, Dependencies — still says s6 runs the journeys on the preview → done
+
+### Round 2 — FAIL (independent, whole diff, 0 P1)
+
+- [x] P2 `docs/deployment.md:234` — the Meta webhook (step 5) comes before the production API runs (step 7), so Meta cannot check the address; the `messages` subscription is missing, and « Mise en production » has no webhook step — fix: move it after step 7, add `messages`, add the step to « Mise en production ». → done: webhook is step 7 of the guide, after the production API (step 6), with `messages`; step 5 of « Mise en production »; CSP check and API deploy renumbered 5 and 6
+- [x] P2 `docs/deployment.md:12` — recommends Render « Starter » while 02-01 asks for at least 1 GB of memory (scrypt logN 17) or logN 16 — fix: state the choice in the architecture table and step 2, name the `render.yaml` change, list it under the changes the configuration or code could take; correct 13-01's to-do, which points the same way. → done: « Mémoire de l'API » in the guide, step 2, the list under `## Result`, 13-01's to-do; `render.yaml` and the hashing code unchanged
+- [x] P3 `scripts/launch-checklist.mjs:35-36,63,91` — a numbered item and a heading `## Human to-dos` are dropped in silence — fix: report both. → done, red test first; `### Human to-do` and other near spellings too (the existing test now expects its numbered line to be named)
+- [x] P3 `scripts/launch-checklist.mjs:28-29` — `(before: deploy, prod)`, `(Before: deploy)` or two spaces after the box are misfiled — fix: tolerate case and spaces, report an unknown tag. → done, red tests first; a parenthesis that does not read as a deadline stays prose
+- [x] P3 `scripts/launch-checklist.mjs:97-100` — phone mask misses `237` without `+` and a landline without prefix — fix: cover both. → done, red test first, with dates, story numbers, hashes, prices and migration names kept
+- [x] P3 `docs/deployment.md:229-233` — step 4 says to redeploy the API, which for production is the first deploy — fix: preview redeploys, production waits for step 7. → done (the production API deploy is now step 6)
+- [x] P3 02-03 — the « First admin » line has no tag, so it lands in the last section — fix: tag it with the moment the guide gives. → done: `(after: deploy)`
+- [x] P3 `scripts/launch-checklist.mjs` `split()` — with CRLF line endings `--check` fails on a right checklist — fix: normalise line endings. → done, red test first

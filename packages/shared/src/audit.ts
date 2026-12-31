@@ -40,11 +40,15 @@ export const AUDIT_KINDS = {
   DISPUTE_REFUND_AGREED: "orders",
   DISPUTE_RESOLVED: "orders",
   DISPUTE_ESCALATED: "orders",
+  // The owner's decision on an escalated dispute (story 09-05).
+  DISPUTE_DECIDED: "orders",
   // A reader's payment the provider confirmed, refused, or confirmed for an order that could no longer
   // be paid (late or suspended shop: booked and refunded by 08-04 / 08-07), story 08-01.
   PAYMENT_SUCCEEDED: "payments",
   PAYMENT_FAILED: "payments",
   PAYMENT_UNMATCHED: "payments",
+  // A reader who confirmed a request identical to an earlier one (story 08-11).
+  PAYMENT_DUPLICATE_CONFIRMED: "payments",
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: "moderation",
   REQUEST_REPORTED: "moderation",

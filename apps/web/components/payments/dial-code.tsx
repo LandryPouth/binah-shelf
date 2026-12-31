@@ -1,16 +1,17 @@
 "use client";
 
 import type { Order, Payment } from "@binah/openapi-client";
-import { formatCameroonPhone } from "@binah/shared";
 import { Button } from "@binah/ui/components/button";
 import { ScrollArea } from "@binah/ui/components/scroll-area";
 import { cn } from "@binah/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { CheckAgain, Clock, Steps, type StepState, textClass, titleClass } from "@/components/payments/payment-parts";
+import { useSecondsUntil } from "@/components/payments/use-seconds-until";
 import { useFormat } from "@/lib/format";
 import { doualaTime } from "@/lib/orders";
+import { unbroken } from "@/lib/payments";
 
 /** The `tel:` link of a code the API checked (digits, `*`, `#`): `#` would read as a fragment. */
 const dialHref = (code: string) => `tel:${code.replaceAll("#", "%23")}`;
@@ -18,19 +19,6 @@ const dialHref = (code: string) => `tel:${code.replaceAll("#", "%23")}`;
 const unchanging = () => () => {};
 /** An iPhone does not dial a link holding `*` or `#`. The server's render says no: nobody knows the phone there. */
 const useAndroid = () => useSyncExternalStore(unchanging, () => /Android/i.test(navigator.userAgent), () => false);
-
-/** Seconds left until `deadline`, ticking; null without one. */
-function useSecondsUntil(deadline: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (deadline === null) return;
-    const tick = () => setNow(Date.now());
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [deadline]);
-  return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
-}
 
 /**
  * The four screens of an Orange payment awaiting its payer (story 08-02; no board draws them): the
@@ -47,7 +35,7 @@ export function DialScreen({ order, payment, readAt, onRead }: { order: Pick<Ord
   const left = useSecondsUntil(given === null ? null : (readAt as number) + given * 1000);
   // `READING`: a code is open and not read yet. Never « we are asking » for a code that is there.
   const step = !dial ? "ASKING" : dial.step !== "OPEN" ? dial.step : given === null ? "READING" : left === 0 ? "OVER" : "OPEN";
-  const number = formatCameroonPhone(`+237${payment.msisdn}`);
+  const number = unbroken(payment.msisdn);
   const amount = format.price(payment.amountXaf);
   const time = doualaTime(order.holdExpiresAt, format.locale);
 

@@ -35,10 +35,14 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   DISPUTE_REFUND_AGREED: 'orders',
   DISPUTE_RESOLVED: 'orders',
   DISPUTE_ESCALATED: 'orders',
+  // The owner's decision on an escalated dispute (story 09-05).
+  DISPUTE_DECIDED: 'orders',
   // Story 08-01: the provider's answers to a reader's payment.
   PAYMENT_SUCCEEDED: 'payments',
   PAYMENT_FAILED: 'payments',
   PAYMENT_UNMATCHED: 'payments',
+  // Story 08-11: a reader confirmed a request identical to an earlier one.
+  PAYMENT_DUPLICATE_CONFIRMED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

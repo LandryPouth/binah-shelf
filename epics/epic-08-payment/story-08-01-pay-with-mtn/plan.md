@@ -66,10 +66,15 @@ Taken while fixing review round 2 — Assumption (owner absent):
 
 Taken while fixing review round 3 — Assumption (owner absent):
 
-- Orange's numbers are 69, 655 to 659, 686 to 689 and 640 (Google's libphonenumber, carrier data for 237, read on 30/12/2026: https://github.com/google/libphonenumber/blob/master/resources/carrier/en/237.txt). The MMGate study lists no prefix. 685 is not refused: sources disagree. A number unknown to that list still goes to MTN, so a wrong one still waits for the hold's end.
+- Orange's numbers are 69, 655 to 659, 686 to 689 and the whole of 64 (Google's libphonenumber, carrier data for 237, read on 30/12/2026: https://github.com/google/libphonenumber/blob/master/resources/carrier/en/237.txt). The MMGate study lists no prefix. 62 is Camtel; 66, 684 and 685 are Nexttel. Only Orange's are refused: any other number still goes to MTN, so a wrong one still waits for the hold's end.
 - Two accounts can still use up a number's allowance (3 + 2 an hour). Accepted: the limit exists to stop prompts on a stranger's phone, and the number's owner may pay with another one or order later. A tighter rule would refuse families who share a number.
 - An order that ended unpaid reads « Réservation terminée · livres remis en rayon » everywhere. « Non payée à temps » was false when money came or was being checked, and the list of orders does not read the payment.
-- A lost commit answer on the third and last try still sends no email: the order is paid and shows in the shop's parcels.
+- A lost commit answer on the third and last try still sends no email: the order is paid and shows in the shop's parcels. Nor does it alert, if that commit was the move to `REQUIRES_REVIEW`: the row still says so.
+
+Taken while fixing review round 4 — Assumption (owner absent):
+
+- Known limit: a run of the job holds the cron lock until its last status read answers, up to 30 s. A slow read of another order can then delay the last reads before a hold ends, and a payment confirmed in those seconds is read after it: owed back (`REFUND_DUE`), never lost. Not fixed here: a line is in 08-09's spec.
+- 09-05's two texts, merged from `develop`, said any refund « sera traité avec le paiement ». The payment is there now, so they say what is true without a date: « Tout remboursement décidé est dû au lecteur » (both parties) and, on the owner's desk, « Aucun argent ne part d’ici ». 09-05's test follows. 08-07 replaces them with the refund's state.
 
 ## Security Questions (for the STRICT review)
 
@@ -86,15 +91,17 @@ Taken while fixing review round 3 — Assumption (owner absent):
 
 ## Acceptance Traceability
 
-1. `apps/api/test/payments.e2e-spec.ts::…0: asked, then confirmed by the job alone: one intent, one operation, the order paid, one journal line`; `apps/web/__tests__/payment.test.tsx::waits with the amount and the number, reads every 3 s, and says « C’est payé » only when the API does`
-2. `apps/api/test/payments.e2e-spec.ts::« Payer » again, replayed or at the same time: the same payment, one collection sent`; `apps/web/__tests__/payment.test.tsx::a payment under way is followed, never asked again`
-3. `apps/api/test/payments.e2e-spec.ts::…3: refused on the phone: failed, the order still awaits payment, and a new try is a second operation of the same payment`; `apps/web/__tests__/payment.test.tsx::refused on the phone: why, and « Réessayer » asks again then waits`
-4. `apps/api/test/payments.e2e-spec.ts::…9: a timed-out collection is unknown, never resent nor read as paid or failed`; `apps/web/__tests__/payment.test.tsx::a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing`
-5. `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`; `apps/web/__tests__/order-page-payment.test.tsx::PAYMENT_EXPIRED, money received: said received and owed back, no books back in the cart`
-6. `apps/api/src/payments/provider/normalise.spec.ts` (the `it.each` table, one row per body of the study; the names are the rows'); `apps/api/src/payments/payments-writes.spec.ts::only normalise reads a raw ETAT`
-7. `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`; `apps/api/test/payments.e2e-spec.ts::the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)`
-8. `apps/api/test/payments.e2e-spec.ts::another reader, the shop’s side or the owner: 404, signed out: 401, nothing written nor sent`
-9. `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved **outside verify**, by the browser check (tasks.md Result): 390 px and 1440 px, each in `/fr` and `/en`
+| Criterion | Test |
+| --- | --- |
+| 1. …0: one intent, one operation, `ACCEPTED` → `SUCCEEDED`, the order paid, one journal line, « Payée » | `apps/api/test/payments.e2e-spec.ts::…0: asked, then confirmed by the job alone: one intent, one operation, the order paid, one journal line`; `apps/web/__tests__/payment.test.tsx::waits with the amount and the number, reads every 3 s, and says « C’est payé » only when the API does` |
+| 2. « Payer » again or replayed: no second collection, the same payment | `apps/api/test/payments.e2e-spec.ts::« Payer » again, replayed or at the same time: the same payment, one collection sent`; `apps/web/__tests__/payment.test.tsx::a payment under way is followed, never asked again` |
+| 3. …3 refused: `FAILED`, the order still awaits payment, « Réessayer » | `apps/api/test/payments.e2e-spec.ts::…3: refused on the phone: failed, the order still awaits payment, and a new try is a second operation of the same payment`; `apps/web/__tests__/payment.test.tsx::refused on the phone: why, and « Réessayer » asks again then waits` |
+| 4. …9 timeout: `UNKNOWN`, never resent, « Vérification en cours » | `apps/api/test/payments.e2e-spec.ts::…9: a timed-out collection is unknown, never resent nor read as paid or failed`; `apps/web/__tests__/payment.test.tsx::a timed-out payment (the API says CHECKING) reads « Vérification en cours » at once and asks nothing` |
+| 5. 400 after the hold ended: not paid, `orderOutcome = EXPIRED`, one `PAYMENT_UNMATCHED` line | `apps/api/test/payments.e2e-spec.ts::paid after the reservation ended: the order is not paid, the operation says why, one PAYMENT_UNMATCHED line`; `apps/web/__tests__/order-page-payment.test.tsx::%s, money received: said received and owed back, no books back in the cart` |
+| 6. every body of the study: the expected kind, and no other module reads a raw `ETAT` | `apps/api/src/payments/provider/normalise.spec.ts` (the `it.each` table, one row per body of the study); `apps/api/src/payments/payments-writes.spec.ts::only normalise reads a raw ETAT` |
+| 7. production refuses the simulated provider or a missing token; the token in no log nor Sentry event | `apps/api/src/payments/payments.boot.spec.ts::production with the simulated provider refuses to build, naming PAYMENT_PROVIDER`; `apps/api/src/payments/payments.boot.spec.ts::production without the token refuses to build, naming MMGATE_API_TOKEN`; `apps/api/src/payments/provider/providers.spec.ts::a timeout or a network error is ProviderUnreachable, naming neither the URL nor the token`; `apps/api/test/payments.e2e-spec.ts::the token is in nothing logged, reported, stored nor answered when the provider fails (criterion 7)` |
+| 8. another reader, the shop or the owner: 404 / 403, nothing sent | `apps/api/test/payments.e2e-spec.ts::another reader, the shop’s side or the owner: 404, signed out: 401, nothing written nor sent` |
+| 9. 390 and 1440 px, `/fr` and `/en`, the boards with shadcn components only | `apps/web/__tests__/payment.test.tsx::every state speaks English on /en, no message missing`; the match with the boards is proved outside verify, by the browser check (tasks.md Result), 390 px and 1440 px, each in `/fr` and `/en` |
 
 ## Commands
 
@@ -165,3 +172,11 @@ Revert; the migration only adds tables and enums (`.down.sql` drops them). `orde
 - [x] P3 fr.json:923,925,4275,4382, en.json:2372,2374,4275,4382 — account and dispute texts wait for a payment that is there — fix: reworded without a promise of refund date. Done: « Pour l’instant, indiquez votre numéro au moment de payer », « Ce remboursement vous est dû »; « paiement à venir » leaves the order page too, and an unused « arrive bientôt » text is deleted.
 - [x] P3 later stories — written in their specs: 08-02 (`ProviderOperation_one_open` forbids a second open operation), 08-06 (`claim` and `giveUpStaleSending` do not filter on `kind`, `intentId` not nullable, `disburse` drops an IDOPER beside an error code and reads 500/501 as final), 08-07 (`disburse` too), 08-09 (`SUCCEEDED` needs an IDOPER). Done: in the four specs.
 - [x] P3 proof scan — a test of help-page.test.tsx was renamed or removed without a line in `## Test Exemption` — fix: the line, with its reason. Done: in tasks.md, with the other test renamed here.
+
+### Round 4 — PASS (last fixes and money, independent reviewer) — 0 P0, 0 P1, 0 P2, 5 P3
+
+- [x] P3 apps/api/src/payments/payment-poller.service.ts:60-77, poll-schedule.ts:22 — a slow status read of another order can delay the last reads before the hold ends: a payment confirmed in the last seconds is missed (owed back, never lost) — fix: write the limit. Done: in Decisions, and in 08-09's spec.
+- [x] P3 apps/api/src/payments/payment-settlement.service.ts:73-75 — when the lost commit answer was the move to `REQUIRES_REVIEW`, the retry never sends `PAYMENT_REQUIRES_REVIEW` — fix: carry it across tries as the shop's email is; test. Done: e2e seen red first.
+- [x] P3 packages/shared/src/phone.ts:39, apps/api/src/common/phone/cameroon-phone.ts:28 — libphonenumber gives Orange the whole of 64, not only 640; 62 is Camtel; 66, 684 and 685 Nexttel — fix: `64\d`, comment and Decisions corrected. Done: the carrier file read again; 641123456 moved to Orange in both tests.
+- [x] P3 apps/web/components/orders/orders-list.tsx:203 — the list says « En attente de paiement » when the money was received or is being checked — fix: a line in 08-07's spec. Done.
+- [x] P3 messages `payment.notice.underWay` — « vous pourrez réessayer » : the same number and amount within about 10 minutes is refused as a duplicate — fix: another number, or a few minutes later; fr and en. Done.

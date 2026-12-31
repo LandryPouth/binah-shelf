@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { testDatabaseUrl } from './test-database-url.js';
+import type { TestProject } from 'vitest/node';
+import { groupDatabaseUrl, testDatabaseUrl } from './test-database-url.js';
 
 const API_DIR = fileURLToPath(new URL('..', import.meta.url));
 
@@ -10,9 +11,8 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv): void {
   if (r.status !== 0) throw new Error(`${command} ${args.join(' ')} failed (exit ${r.status})`);
 }
 
-/** Creates the local test database if needed, applies every migration and seeds it. */
-export default async function setup(): Promise<void> {
-  const url = testDatabaseUrl();
+/** Creates one local test database if needed, applies every migration and seeds it. */
+async function prepare(url: string): Promise<void> {
   const env = { ...process.env, DATABASE_URL: url };
   run(process.execPath, ['../../scripts/db-guard.mjs'], env);
 
@@ -31,5 +31,12 @@ export default async function setup(): Promise<void> {
 
   run('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], env);
   run('pnpm', ['exec', 'prisma', 'db', 'seed'], env);
+}
+
+/** One database per parallel group, and no more than the files of this run: a single file has one. */
+export default async function setup(project: TestProject): Promise<void> {
+  const url = testDatabaseUrl();
+  const groups = Math.min(project.config.maxWorkers, project.vitest.state.getPaths().length);
+  for (let group = 1; group <= groups; group++) await prepare(groupDatabaseUrl(url, group));
   process.env.DATABASE_URL = url;
 }

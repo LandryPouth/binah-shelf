@@ -8,7 +8,23 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer.tsx";
 import { ScrollArea } from "./scroll-area.tsx";
 
-export type OverlayProps = {
+/**
+ * How the overlay closes. By default it does, and `closeLabel` names its close button. With
+ * `dismissible={false}` (story 13-03, the terms to accept) nothing closes it but its own buttons:
+ * no Escape, backdrop, swipe or close button.
+ */
+type Closing =
+  | {
+      dismissible?: true;
+      /**
+       * Label of the close button. It is never drawn (Escape, the backdrop and the drawer's handle
+       * close) but stays reachable for keyboards and screen readers, and shows when focused.
+       */
+      closeLabel: string;
+    }
+  | { dismissible: false; closeLabel?: undefined };
+
+export type OverlayProps = Closing & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
@@ -16,11 +32,6 @@ export type OverlayProps = {
   /** Buttons. On mobile they stack full width, the last one (the main action) on top. */
   footer?: ReactNode;
   children?: ReactNode;
-  /**
-   * Label of the close button. It is never drawn (Escape, the backdrop and the drawer's handle
-   * close) but stays reachable for keyboards and screen readers, and shows when focused.
-   */
-  closeLabel: string;
   /** Wider dialog on desktop (680 px instead of 520 px). */
   wide?: boolean;
   /**
@@ -54,6 +65,9 @@ const descriptionClass = "mt-2.5 text-[14.5px] text-muted";
 const hiddenClose =
   "sr-only rounded-full bg-mist font-medium text-ink focus-visible:not-sr-only focus-visible:absolute focus-visible:top-3 focus-visible:right-3 focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:px-4 focus-visible:ring-2 focus-visible:ring-accent";
 
+/** Keeps an overlay that cannot be dismissed open: the event that would close it is refused. */
+const stayOpen = (event: Event) => event.preventDefault();
+
 /**
  * The one overlay of Binah Shelf (`.overlay` / `.dialog` / `.handle` of binah.css): a
  * centred Dialog above 700 px, a bottom Drawer with a handle at ≤ 700 px. Same API at
@@ -68,6 +82,7 @@ export function Overlay({
   footer,
   children,
   closeLabel,
+  dismissible = true,
   wide,
   placement = "center",
   className,
@@ -82,6 +97,7 @@ export function Overlay({
           data-overlay-mode={placement === "side" ? "panel" : "dialog"}
           onCloseAutoFocus={returnFocus}
           showCloseButton={false}
+          {...(dismissible ? {} : { onEscapeKeyDown: stayOpen, onInteractOutside: stayOpen })}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "flex w-full flex-col gap-0 bg-surface px-0 pt-10 pb-9 shadow-dialog ring-0",
@@ -114,9 +130,11 @@ export function Overlay({
               {footer}
             </div>
           ) : null}
-          <DialogClose data-slot="overlay-close" className={hiddenClose}>
-            {closeLabel}
-          </DialogClose>
+          {dismissible ? (
+            <DialogClose data-slot="overlay-close" className={hiddenClose}>
+              {closeLabel}
+            </DialogClose>
+          ) : null}
         </DialogContent>
       </Dialog>
     );
@@ -126,7 +144,7 @@ export function Overlay({
     <OverlayDrawer
       open={open}
       onOpenChange={onOpenChange}
-      closeLabel={closeLabel}
+      {...(dismissible ? { closeLabel: closeLabel ?? "" } : { dismissible: false as const })}
       title={title}
       titleClassName={cn(titleClass, "mt-3", drawerGutter)}
       className={cn(
@@ -135,7 +153,7 @@ export function Overlay({
       )}
     >
       {description ? <DrawerDescription className={cn(descriptionClass, drawerGutter)}>{description}</DrawerDescription> : null}
-      <ScrollArea data-slot="overlay-body" className={cn("mt-6", bodyClass)} viewportClassName={cn(bodyViewportClass, drawerGutter)}>
+      <ScrollArea data-slot="overlay-body" className={cn("mt-6", bodyClass, !dismissible && "flex-1")} viewportClassName={cn(bodyViewportClass, drawerGutter)}>
         {children}
       </ScrollArea>
       {footer ? (
@@ -147,14 +165,12 @@ export function Overlay({
   );
 }
 
-export type OverlayDrawerProps = {
+export type OverlayDrawerProps = Closing & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The drawer's name: drawn with `titleClassName`, or read only (`sr-only`). */
   title: ReactNode;
   titleClassName?: string;
-  /** Label of the close button, never drawn (see `OverlayProps.closeLabel`). */
-  closeLabel: string;
   className?: string;
   /** `data-slot` of the drawer's panel, for a drawer with a layout of its own. */
   slot?: string;
@@ -175,6 +191,7 @@ export function OverlayDrawer({
   title,
   titleClassName,
   closeLabel,
+  dismissible = true,
   className,
   slot,
   onOpenAutoFocus,
@@ -182,20 +199,23 @@ export function OverlayDrawer({
 }: OverlayDrawerProps) {
   const returnFocus = useReturnFocus(open);
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} autoFocus>
+    <Drawer open={open} onOpenChange={onOpenChange} dismissible={dismissible} autoFocus>
       <DrawerContent
         data-overlay-mode="drawer"
         {...(slot ? { "data-slot": slot } : {})}
         onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={returnFocus}
-        className={className}
+        // Nothing to drag: the handle is not drawn either.
+        className={cn(className, !dismissible && "[&>[data-slot=drawer-handle]]:hidden")}
       >
         <DrawerTitle className={titleClassName}>{title}</DrawerTitle>
         {children}
         {/* Last in the tab order: a screen reader on a phone cannot drag the handle or reach the backdrop. */}
-        <DrawerClose data-slot="overlay-drawer-close" className={hiddenClose}>
-          {closeLabel}
-        </DrawerClose>
+        {dismissible ? (
+          <DrawerClose data-slot="overlay-drawer-close" className={hiddenClose}>
+            {closeLabel}
+          </DrawerClose>
+        ) : null}
       </DrawerContent>
     </Drawer>
   );

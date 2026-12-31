@@ -22,7 +22,7 @@
 
 ## Human to-do
 
-- None for this story. The migration `book_title_alias` lands on the dev database with the PR's merge, through the usual `prisma migrate deploy`.
+None for this story. The migration `book_title_alias` lands on the dev database with the PR's merge, through the usual `prisma migrate deploy`.
 
 ## Result
 

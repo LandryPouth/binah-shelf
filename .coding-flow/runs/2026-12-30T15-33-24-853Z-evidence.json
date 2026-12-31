@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2026-12-30T15:33:21.918Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-02-platform-security",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-30T15:33:21.919Z",
+    "git": {
+      "commit": "134533382208ec9c86797ed177be41807e6c87cc",
+      "shortCommit": "1345333",
+      "branch": "story-13-02-platform-security",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "12511e38b265bc7cf9fa8b47b16464279eca2696"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-13-go-live/story-13-02-platform-security",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "c367a48c102f4a160b14a0d4efaf08bec217a218",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "admin",
+      "secret",
+      "upload",
+      "migration",
+      "database",
+      "sensitive"
+    ],
+    "matchedPaths": [
+      "apps/api/test/identity/session-cookies.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/test/identity/session-cookies.e2e-spec.ts."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts.map looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.d.ts.map"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js.map looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/dist-e2e/identity/second-factor/second-factor-secrets.js.map"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- CSP only: `CSP_ENFORCE=false` in Vercel, then redeploy: report-only again, no code change.\n- The rest: revert the story's commits; no migration, no data. A browser keeps HSTS for up to a year: the site must stay on HTTPS.",
+  "remainingRisks": []
+}

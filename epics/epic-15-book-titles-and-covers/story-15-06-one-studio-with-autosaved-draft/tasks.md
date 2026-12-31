@@ -42,7 +42,7 @@
 
 ## Human to-do
 
-- None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
+- [ ] (later) None required to ship. Optional: look at the studio on a real phone (keyboard over the step bar) once deployed.
 - [ ] (later) DROP DATABASE binah11_browser (private copy of the dev DB migrated with this branch, for the browser check only; the run does not drop databases).
 
 ## Result

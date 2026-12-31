@@ -114,6 +114,8 @@ export async function saveLocale(locale: Locale, send: typeof fetch = fetch): Pr
         body: JSON.stringify({ locale }),
       },
       send,
+      // Sent behind the reader's back: the acceptance step waits for something they do.
+      { background: true },
     );
     if (!res.ok) throw new Error(`PATCH /v1/me answered ${res.status}`);
     localeMemory.settle(locale);

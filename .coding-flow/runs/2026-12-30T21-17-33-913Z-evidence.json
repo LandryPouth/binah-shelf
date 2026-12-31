@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-30T21:17:31.116Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-13-03-legal-pages-and-terms",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-30T21:17:31.116Z",
+    "git": {
+      "commit": "e48a8b1909523445429c451711bff42f28d02309",
+      "shortCommit": "e48a8b1",
+      "branch": "story-13-03-legal-pages-and-terms",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "2f95c029089b8cd3a4a5806c7f44cd0ebf2bac13"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-13-go-live/story-13-03-legal-pages-and-terms",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "ec9e1a1bf70c5f46d87176498a4bb47c86c6c6d8",
+    "source": "fork-point",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "auth",
+      "admin",
+      "payment",
+      "token",
+      "upload",
+      "migration",
+      "database",
+      "sensitive"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261230000000_terms_acceptance/migration.sql",
+      "apps/api/prisma/rollbacks/20261230000000_terms_acceptance.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/identity/auth.controller.ts",
+      "apps/api/src/identity/auth.dto.ts",
+      "apps/api/src/identity/auth.service.ts",
+      "apps/api/src/identity/public/session-user.ts",
+      "apps/api/test/auth.e2e-spec.ts",
+      "apps/api/test/identity/sessions.e2e-spec.ts",
+      "apps/api/test/meta-webhook/whatsapp-webhook.e2e-spec.ts",
+      "apps/api/test/migrations/terms-acceptance.e2e-spec.ts",
+      "apps/web/__tests__/checkout.test.tsx",
+      "apps/web/__tests__/session.test.ts",
+      "apps/web/components/auth/auth-form.tsx",
+      "apps/web/components/checkout/checkout-view.tsx",
+      "apps/web/lib/session-client.ts",
+      "apps/web/lib/session.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261230000000_terms_acceptance/migration.sql, apps/api/prisma/rollbacks/20261230000000_terms_acceptance.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-13-go-live/story-13-03-legal-pages-and-terms/plan.md",
+    "epics/epic-13-go-live/story-13-03-legal-pages-and-terms/spec.md",
+    "epics/epic-13-go-live/story-13-03-legal-pages-and-terms/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "- Revert the story's commits. The two columns are nullable, so the previous code runs with them in place.\n- To remove them too, after the code is reverted: `psql --single-transaction -f apps/api/prisma/rollbacks/20261230000000_terms_acceptance.down.sql`. This destroys the recorded acceptances.\n- `render.yaml` applies the migration itself (`prisma migrate deploy`); no manual step on the way up.",
+  "remainingRisks": []
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { forgotPasswordSchema, loginSchema, signupSchema } from './accounts.ts';
 
 describe('account rules', () => {
@@ -19,5 +19,25 @@ describe('account rules', () => {
   it('« mot de passe oublié » wants a valid address, normalised like sign-in', () => {
     expect(forgotPasswordSchema.parse({ email: ' A@Example.com ' }).email).toBe('a@example.com');
     expect(forgotPasswordSchema.safeParse({ email: 'pas-un-email' }).success).toBe(false);
+  });
+});
+
+describe('under a strict Content-Security-Policy (story 13-02)', () => {
+  it('checks a form without ever compiling code (no `new Function`, which the policy refuses)', async () => {
+    const real = globalThis.Function;
+    let compiled = 0;
+    vi.resetModules();
+    globalThis.Function = new Proxy(real, {
+      construct: (target, args) => (compiled++, Reflect.construct(target, args) as object),
+      apply: (target, self, args) => (compiled++, Reflect.apply(target, self, args) as unknown),
+    });
+    try {
+      const fresh = await import('./accounts.ts');
+      expect(fresh.loginSchema.safeParse({ email: 'awa@example.cm', password: 'x' }).success).toBe(true);
+      expect(fresh.loginSchema.safeParse({ email: 'awa', password: '' }).success).toBe(false);
+    } finally {
+      globalThis.Function = real;
+    }
+    expect(compiled).toBe(0);
   });
 });

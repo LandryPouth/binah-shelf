@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-18T17:22:15.564Z",
+  "story": "epics/epic-09-handover-and-disputes/story-09-05-disputes-for-the-owner",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 6,
+    "p3": 13
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-18T17:22:05.654Z",
+    "git": {
+      "commit": "4876240742a904ea4de9351bdb35806221656fc2",
+      "shortCommit": "4876240",
+      "branch": "story-09-05-disputes-for-the-owner",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "da0dd429f89550e4a0bddba964d025b410b3a145"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

@@ -7,8 +7,10 @@ import { AppLogger } from '../../src/common/logging/app-logger.js';
 import { MailSender } from '../../src/common/mail/mail-sender.js';
 import { PhoneCodeSender } from '../../src/common/phone-messages/phone-code-sender.js';
 import { AccountEmails } from '../../src/identity/account-emails.service.js';
+import { PAYMENT_PROVIDER } from '../../src/payments/public/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { emailWith, FakeMailSender, nextIp, tokenOf } from './account-email-helpers.js';
+import { TERMS_VERSION } from '../../src/identity/terms.js';
 
 const PREFIX = 'mail-logs-';
 const email = emailWith(PREFIX);
@@ -44,6 +46,9 @@ describe('account emails in production mode', () => {
       // Production refuses to start without WhatsApp (story 03-02); this file only reads mail logs.
       .overrideProvider(PhoneCodeSender)
       .useValue({ sendCode: () => Promise.resolve({ providerMessageId: null }) })
+      // Production refuses the simulated provider (story 08-01); a test never reaches MMGate, and this file pays nothing.
+      .overrideProvider(PAYMENT_PROVIDER)
+      .useValue({})
       .compile();
     app = configureApp(moduleRef.createNestApplication());
     app.useLogger(new AppLogger((line) => lines.push(line), { format: 'json' }));
@@ -74,7 +79,7 @@ describe('account emails in production mode', () => {
         .set('x-binah-client-ip', nextIp())
         .set('x-binah-edge', PROOF)
         .send({ email: address });
-    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8' }).expect(201);
+    await http().post('/v1/auth/register').send({ name: 'Aïcha', email: address, password: 'lecture8', acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     await forgot().expect(202);
     await emails.idle();
     const confirmToken = tokenOf(mail.to(address)[0], '/confirm-email');

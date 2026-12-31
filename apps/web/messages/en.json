@@ -150,7 +150,8 @@
         "OWN_LISTING": "This copy is from your own shop: you cannot report it.",
         "LISTING_NOT_FOUND": "This copy is no longer on sale.",
         "invalid": "Choose a reason; for “Something else”, add a word (300 characters at most).",
-        "failed": "Sending did not go through. Try again in a moment."
+        "failed": "Sending did not go through. Try again in a moment.",
+        "terms": "Accept the terms of use to continue: open “My account”."
       }
     }
   },
@@ -197,7 +198,11 @@
     "about": {
       "title": "Binah Shelf",
       "help": "Help",
-      "disputes": "Disputes & returns"
+      "disputes": "Disputes & returns",
+      "terms": "Terms of use",
+      "privacy": "Privacy",
+      "notice": "Legal notice",
+      "cookies": "Cookies"
     },
     "colophon": "© {year} Binah Shelf · Made in Cameroon"
   },
@@ -265,9 +270,9 @@
       "submit": "Create my account",
       "swap": "Already have an account?",
       "swapAction": "Sign in",
-      "legal": "By continuing, you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>. Your phone number will be asked at your first order, for delivery.",
       "sell": "Do you sell books?",
-      "sellAction": "Open a shop"
+      "sellAction": "Open a shop",
+      "phoneLater": "We will ask for your number at your first order, for delivery."
     },
     "fields": {
       "name": "First and last name",
@@ -291,7 +296,9 @@
       "invalidCredentials": "Wrong email or password.",
       "emailTaken": "An account already exists with this email.",
       "rateLimited": "Too many tries. Try again in a minute.",
-      "failed": "Signing in did not go through. Check your network and try again."
+      "failed": "Signing in did not go through. Check your network and try again.",
+      "termsRequired": "Tick the box to create your account.",
+      "termsChanged": "The terms have changed. Reload the page to read the new version."
     },
     "pending": "One moment…",
     "session": {
@@ -946,7 +953,9 @@
       "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
       "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
       "PAYMENT_TOO_LATE": "Your books’ reservation ends too soon to pay. Order again afterwards.",
-      "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money."
+      "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money.",
+      "PAYMENT_DUPLICATE_WAIT": "Wait a few minutes before trying again with this number, or pay with another one.",
+      "PAYMENT_DUPLICATE_CONFIRM": "First confirm that you want to send a new request."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -1004,8 +1013,8 @@
       "unsure": "We did not get the answer. Reload this page before trying again: if a payment is under way, it will show it.",
       "numberLimited": "Too many payment requests for this number. Pay with another number, or order again later.",
       "notice": {
-        "underWayOrange": "An Orange Money payment is under way for this order. A code to dial may be waiting for you: tap “Follow the payment”. If it is not confirmed before the reservation ends, the order ends by itself.",
-        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends. If it is not confirmed by then, the order ends by itself.",
+        "underWayOrange": "An Orange Money payment is under way for this order. A code to dial may be waiting for you: tap “Follow the payment”. Already entered your secret code? Do not pay again. If it is not confirmed before the reservation ends, the order ends by itself.",
+        "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends, with another number, or with the same one a few minutes later. If it is not confirmed before the reservation ends, the order ends by itself.",
         "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
       },
       "backToOrder": "See the order",
@@ -1047,7 +1056,6 @@
         "title": "The payment did not go through.",
         "reasons": {
           "REFUSED": "The payment was declined, cancelled, or not approved in time. Nothing was charged.",
-          "DUPLICATE": "An identical payment was just requested with this number. Wait a few minutes before trying again.",
           "BAD_NUMBER": "The operator does not recognise this number. Check it or pay with another one.",
           "UNAVAILABLE": "Mobile payment is not available right now. Nothing was charged."
         }
@@ -1105,6 +1113,37 @@
           "title": "Orange Money gave no usable code.",
           "text": "If a request for {amount} arrives on the phone of {number}, you can approve it. If not, nothing will be charged: your order ends at {time}, and you can then order these books again."
         }
+      },
+      "duplicate": {
+        "title": "A request was just sent to this number.",
+        "wait": "A request for <b>{amount}</b> was already sent to <b>{number}</b> a short while ago. This time, nothing was charged. You can try again with this number in 5 minutes at most.",
+        "waitOther": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. For this order, nothing was charged.",
+        "orOther": "Or pay now with another number{network, select, mtn { (MTN only)} other {}}.",
+        "left": "before you can try again with this number",
+        "readyTitle": "You can try again.",
+        "ready": "The last request for <b>{amount}</b> to <b>{number}</b> for this order did not go through: nothing was charged for this order. You can send a new one.",
+        "alsoOpen": "Separately, we are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through.",
+        "alsoReceived": "Separately, we have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>.",
+        "unsaid": "Nothing was charged for this order. You can pay with another number.",
+        "closedTitle": "This number can no longer pay for this order.",
+        "closed": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible before then.",
+        "closedPendingTitle": "This number cannot pay for this order right now.",
+        "closedPending": "Your books are reserved until {time}, and a new request to <b>{number}</b> is not possible right now.",
+        "closedOther": "Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}.",
+        "closedOver": "You can order these books again after {time}.",
+        "endedTitle": "This order is over.",
+        "ended": "Nothing was charged for this request. You can order these books again.",
+        "anyway": "Pay anyway",
+        "other": "Pay with another number",
+        "follow": "Follow the other payment",
+        "cancel": "Cancel",
+        "confirmTitle": "Send a new request?",
+        "confirmHere": "A request for <b>{amount}</b> was sent to <b>{number}</b> a short while ago. If it was already approved on that phone for these books, do not confirm: they would be paid twice.",
+        "confirmOpen": "We are still checking a payment of <b>{amount}</b> requested from <b>{number}</b> for your order <b>{ref}</b>: it may still go through. Confirm only if you agree to pay for this order as well.",
+        "confirmReceived": "We have just received <b>{amount}</b> from <b>{number}</b> for your order <b>{ref}</b>. Confirm only if you want to pay for this order as well.",
+        "heldTitle": "An identical payment is under way.",
+        "held": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. If it does not go through, you can pay here with this number in {minutes, plural, one {# minute} other {# minutes}} at most.",
+        "heldLate": "<b>{amount}</b> is already being requested from <b>{number}</b> for your order <b>{ref}</b>. Follow that payment first. Here, your books are reserved until {time}: there is not enough time left to wait and then ask this number again. Pay with another number{network, select, mtn { (MTN only)} other {}}, or order these books again after {time}."
       }
     }
   },
@@ -1164,7 +1203,8 @@
     "ideas": "Ideas",
     "unread": "{count, plural, one {# idea to read} other {# ideas to read}}",
     "journal": "Journal",
-    "orders": "Orders"
+    "orders": "Orders",
+    "disputes": "Disputes"
   },
   "shelf": {
     "eyebrow": "{name} · {count, plural, =0 {no book kept} one {# book kept} other {# books kept}}",
@@ -1184,7 +1224,8 @@
       "signedOut": "Your session has expired: please sign in again.",
       "full": "Your shelf is full: 500 books at most. Remove one to keep this one.",
       "gone": "This copy is no longer offered by its bookshop.",
-      "failed": "Your shelf could not be updated. Please try again."
+      "failed": "Your shelf could not be updated. Please try again.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     }
   },
   "catalogEditions": {
@@ -1342,7 +1383,8 @@
       "unavailable": "Photos are unavailable for now.",
       "tooMany": "Too many photos sent for now: publish the books in progress, or try again later.",
       "failed": "The upload did not go through.",
-      "notApproved": "Your bookshop is not approved yet."
+      "notApproved": "Your bookshop is not approved yet.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     },
     "cover": {
       "title": "Edition cover",
@@ -1796,7 +1838,7 @@
     "total": "Total to pay",
     "totalShort": "Total",
     "pay": "Pay {total}",
-    "terms": "By paying, you accept {shop}’s terms and Binah Shelf’s handover and dispute policy. No fee added by Binah Shelf.",
+    "terms": "By placing the order, you accept Binah Shelf’s <terms>terms of use and sale</terms>.",
     "hold": "{count, plural, one {Your book is held} other {Your # books are held}} for 15 minutes from the moment you pay. After that, {count, plural, one {it becomes available} other {they become available}} to other readers again.",
     "holdMobile": "Your books are held for 15 min during payment. The money is paid to the bookshop only after the parcel is handed over.",
     "paused": "Orders paused until {date}",
@@ -2394,15 +2436,14 @@
       "stay": "Stay",
       "confirm": "Sign out"
     },
+    "addresses": {
+      "title": "Delivery addresses",
+      "tap": "Addresses",
+      "hint": "Saved when you order",
+      "description": "The address you enter for a delivery is saved and offered on your next order."
+    },
     "soon": {
       "label": "Coming soon",
-      "addresses": {
-        "title": "Delivery addresses",
-        "tap": "Addresses",
-        "hint": "Coming soon, with ordering",
-        "description": "Saved once, they will be offered at each purchase.",
-        "arrives": "They arrive with ordering."
-      },
       "payment": {
         "title": "Mobile Money numbers",
         "tap": "Mobile Money",
@@ -2440,7 +2481,8 @@
       "today": "Today: <link>{count, plural, =0 {no bookshop} one {# bookshop} other {# bookshops}}</link> {count, plural, =0 {is waiting for verification} one {is waiting for verification} other {are waiting for verification}}.",
       "callbacks": "{count, plural, one {# call back requested} other {# call backs requested}} by sellers WhatsApp could not reach.",
       "sheets": "{count, plural, one {# sheet} other {# sheets}} reported by shops.",
-      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers."
+      "reports": "{count, plural, one {# copy reported} other {# copies reported}} by readers.",
+      "disputes": "{count, plural, one {# dispute to decide} other {# disputes to decide}}."
     },
     "filters": {
       "label": "Filter the desk",
@@ -3175,7 +3217,15 @@
     "DISPUTE_REFUND_INVALID": "Choose the whole order, or books of the dispute.",
     "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
     "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed.",
-    "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money."
+    "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money.",
+    "PAYMENT_DUPLICATE_WAIT": "Wait a few minutes before trying again with this number, or pay with another one.",
+    "PAYMENT_DUPLICATE_CONFIRM": "First confirm that you want to send a new request.",
+    "DISPUTE_ALREADY_DECIDED": "This dispute has already been decided.",
+    "DISPUTE_DECISION_INVALID": "This decision does not hold: pick books of the dispute, and an outcome that goes with them.",
+    "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it.",
+    "TERMS_NOT_ACCEPTED": "Accept the terms of use to continue: open “My account”.",
+    "TERMS_REQUIRED": "Tick the box to accept the terms of use.",
+    "TERMS_VERSION_CHANGED": "The terms have changed. Reload the page to read the new version."
   },
   "validation": {
     "isNotEmpty": "Required.",
@@ -3356,7 +3406,7 @@
       "city": "City",
       "submit": "Post my request",
       "sending": "Posting…",
-      "privacy": "Your name is not shown. Booksellers only see the title, the city and the condition.",
+      "privacy": "Your name is not shown. Other readers and booksellers see the rest of the request: the book, the detail, the city, the condition and the photo.",
       "published": "Request posted. Shops in {city} can see it.",
       "tooShort": "Write at least {min} characters.",
       "tooLong": "{max} characters at most.",
@@ -3400,7 +3450,8 @@
           "unavailable": "Photos are unavailable for now.",
           "tooMany": "Too many photos sent for now: try again later.",
           "failed": "The upload did not go through.",
-          "notApproved": "The upload did not go through."
+          "notApproved": "The upload did not go through.",
+          "terms": "Accept the terms of use to continue: open “My account”."
         }
       }
     },
@@ -3673,7 +3724,8 @@
     "errors": {
       "IDEA_LIMIT": "You have already sent 5 ideas today. Come back tomorrow.",
       "invalid": "Your idea must hold between 10 and 1,000 characters.",
-      "failed": "It could not be sent. Try again in a moment."
+      "failed": "It could not be sent. Try again in a moment.",
+      "terms": "Accept the terms of use to continue: open “My account”."
     }
   },
   "adminIdeas": {
@@ -3881,8 +3933,9 @@
       "DISPUTE_RESOLVED": "Dispute settled",
       "DISPUTE_ESCALATED": "Dispute passed to Binah Shelf",
       "PAYMENT_SUCCEEDED": "Payment confirmed by the operator",
-      "PAYMENT_FAILED": "Payment refused or cancelled",
+      "PAYMENT_FAILED": "Payment not completed",
       "PAYMENT_UNMATCHED": "Payment received for an order that could no longer be paid",
+      "PAYMENT_DUPLICATE_CONFIRMED": "New request confirmed by the reader",
       "REQUEST_HIDDEN": "Request hidden",
       "REQUEST_REPORTED": "Request reported by a shop",
       "ISBN_FACTS_CORRECTED": "Book sheet corrected",
@@ -3898,7 +3951,8 @@
       "SECOND_FACTOR_VERIFIED": "Verification code given",
       "SECOND_FACTOR_FAILED": "Wrong verification code",
       "SECOND_FACTOR_RECOVERY_USED": "Recovery code used",
-      "SECOND_FACTOR_RESET": "Second factor reset"
+      "SECOND_FACTOR_RESET": "Second factor reset",
+      "DISPUTE_DECIDED": "Dispute decided by Binah Shelf"
     },
     "actors": {
       "you": "You",
@@ -3915,6 +3969,7 @@
     "byline": "By {actor} · {date}",
     "reason": "Reason: {reason}",
     "openShop": "Open the application of {name}",
+    "openDispute": "Open the dispute of order {ref}",
     "showChanges": "See what changed: {action}",
     "overlay": {
       "title": "What changed",
@@ -4231,7 +4286,8 @@
       "close": "Close",
       "errors": {
         "signedOut": "Your session expired: sign in again to save your tastes.",
-        "failed": "Your tastes could not be saved. Try again."
+        "failed": "Your tastes could not be saved. Try again.",
+        "terms": "Accept the terms of use to continue: open “My account”."
       },
       "names": {
         "ROMANS": "Novels",
@@ -4318,8 +4374,12 @@
         "PROPOSED_RESOLVED": "Offers to close: the problem is settled",
         "RESOLVED": "Confirmed: the problem is settled",
         "ESCALATED": "Asked for Binah Shelf's help",
-        "ESCALATED_SYSTEM": "Passed to the Binah Shelf team"
-      }
+        "ESCALATED_SYSTEM": "Passed to the Binah Shelf team",
+        "DECIDED_REFUND_ALL": "Decided: the whole order is refunded",
+        "DECIDED_REFUND_ITEMS": "Decided: refund of {titles}",
+        "DECIDED_NO_REFUND": "Decided: no refund"
+      },
+      "decidedRefundLater": "Any refund decided here is owed to the reader."
     },
     "status": {
       "OPEN_reader": "{shop} received your report and answers within 48 h.",
@@ -4394,7 +4454,8 @@
         "unavailable": "Unavailable",
         "tooMany": "Too many photos",
         "failed": "Upload failed",
-        "notApproved": "Unavailable"
+        "notApproved": "Unavailable",
+        "terms": "Accept the terms of use to continue: open “My account”."
       }
     },
     "banner": {
@@ -4428,5 +4489,500 @@
       "confirm": "Send",
       "done": "Answer sent."
     }
+  },
+  "adminDisputes": {
+    "eyebrow": "Desk · disputes",
+    "title": "Disputes to decide",
+    "lead": "The disputes the reader and the shop did not settle between them, sent by one of them or by the system. Oldest first.",
+    "more": "{shown} of {total} disputes shown: decide the first ones to see the next.",
+    "empty": {
+      "label": "Disputes",
+      "title": "No dispute to decide",
+      "description": "When a reader and a shop cannot agree, their dispute comes here."
+    },
+    "row": {
+      "open": "Open the dispute of order {ref}",
+      "escalatedBy": {
+        "READER": "Sent by the reader",
+        "SHOP": "Sent by the shop",
+        "SYSTEM": "Sent by the system"
+      },
+      "age": "Opened {day}",
+      "last": {
+        "READER": "The reader",
+        "SHOP": "The shop",
+        "SYSTEM": "System",
+        "OWNER": "Binah Shelf"
+      },
+      "noText": {
+        "OPENED": "reported the problem",
+        "DISAGREE": "disagrees",
+        "REFUND_AGREED": "offers a refund",
+        "PROPOSED_RESOLVED": "offers to close",
+        "RESOLVED": "confirmed",
+        "ESCALATED": "sent it to Binah Shelf",
+        "DECIDED": "decided",
+        "MESSAGE": "wrote"
+      },
+      "action": "Open"
+    },
+    "back": "All disputes",
+    "missing": "This dispute cannot be found.",
+    "detail": {
+      "order": "Order {ref}",
+      "parties": "{reader} · {shop}",
+      "deletedReader": "Deleted account",
+      "steps": {
+        "title": "The order",
+        "createdAt": "Placed",
+        "paidAt": "Paid",
+        "acceptedAt": "Accepted",
+        "readyAt": "Ready",
+        "handedOverAt": "Handed over",
+        "byAdmin": "confirmed by Binah Shelf",
+        "none": "—"
+      },
+      "stillReady": "The order still waits for its handover: you can confirm it from “Orders”.",
+      "openOrder": "Open in Orders",
+      "books": {
+        "title": "Listed, then received",
+        "listing": "Listing photo",
+        "reader": "Reader’s photos",
+        "concerned": "Concerned",
+        "noPhoto": "No photo"
+      },
+      "said": "What each side says",
+      "history": {
+        "title": "Over 12 months",
+        "reader": "The reader",
+        "shop": "The shop",
+        "opened": "{count, plural, =0 {no dispute opened} one {# dispute opened} other {# disputes opened}}",
+        "received": "{count, plural, =0 {no dispute received} one {# dispute received} other {# disputes received}}",
+        "refunded": "{count, plural, =0 {none refunded} one {# refunded} other {# refunded}}",
+        "against": "{count, plural, =0 {none decided against them} one {# decided against them} other {# decided against them}}",
+        "againstShop": "{count, plural, =0 {none decided against it} one {# decided against it} other {# decided against it}}"
+      },
+      "reason": "Reason: {reason}",
+      "decided": {
+        "title": "Decision",
+        "on": "Decided on {day} at {time}",
+        "against": {
+          "SHOP": "In the reader’s favour",
+          "READER": "In the shop’s favour",
+          "NONE": "No further action"
+        }
+      },
+      "notEscalated": "The reader and the shop are still settling this dispute: it is not yet to decide.",
+      "status": {
+        "PENDING_PAYMENT": "Awaiting payment",
+        "PAYMENT_EXPIRED": "Payment expired",
+        "CANCELLED": "Cancelled",
+        "PAID": "Paid",
+        "ACCEPTED": "Accepted",
+        "READY_FOR_HANDOVER": "Ready",
+        "HANDED_OVER": "Handed over"
+      }
+    },
+    "decision": {
+      "title": "Decision",
+      "outcome": "Outcome",
+      "outcomes": {
+        "REFUND_ALL": "Refund the whole order",
+        "REFUND_ITEMS": "Refund these books",
+        "NO_REFUND": "No refund"
+      },
+      "books": "Books refunded",
+      "booksNone": "Tick at least one book.",
+      "side": "In favour of",
+      "sides": {
+        "SHOP": "The reader",
+        "READER": "The shop",
+        "NONE": "No further action"
+      },
+      "sideHelp": "Counted in the losing side’s history; “No further action” counts against no one.",
+      "reason": "Reason",
+      "reasonHint": "{min} to {max} characters. The reader and the shop see it, and the journal keeps it.",
+      "reasonShort": "Write at least {min} characters.",
+      "submit": "Record the decision",
+      "confirm": {
+        "title": "Decide dispute {ref}?",
+        "choice": "{outcome}{count, plural, =0 {} one { (# book)} other { (# books)}} · {side}.",
+        "description": "The decision is final: the reader and the shop see it and are told. No money moves here.",
+        "cancel": "Go back",
+        "action": "Decide"
+      },
+      "done": "Dispute {ref} decided.",
+      "noMoney": "No money is sent from here: any refund decided is still owed to the reader.",
+      "outcomeNone": "Choose a decision.",
+      "sideNone": "Choose in whose favour."
+    },
+    "errors": {
+      "refused": "Your desk session has expired.",
+      "alreadyDecided": "This dispute has just been decided.",
+      "notEscalated": "This dispute is no longer to decide.",
+      "ownOrder": "You are a party to this order: another admin decides.",
+      "invalid": "This decision does not hold: check the outcome, the books and the reason.",
+      "missing": "This dispute cannot be found.",
+      "failed": "The decision could not be recorded. Try again."
+    },
+    "list": "Disputes to decide"
+  },
+  "legal": {
+    "version": "Version {version}, {date}",
+    "provisional": "Draft version, under review",
+    "placeholder": "To be completed",
+    "identity": {
+      "title": "Who publishes this site",
+      "name": "Publisher",
+      "address": "Address",
+      "publicationDirector": "Publication director",
+      "contact": "Contact"
+    },
+    "writeTitle": "Write to us",
+    "terms": {
+      "title": "Terms of use and sale",
+      "lead": "The rules between readers, bookshops and Binah Shelf.",
+      "sections": {
+        "roles": {
+          "title": "Who does what",
+          "text": {
+            "a": "Binah Shelf is an online marketplace for physical books, new or used, in Cameroon.",
+            "b": "Bookshops sell their own books. They set their prices, photos, stock and delivery fees.",
+            "c": "Binah Shelf owns no book and buys none. It connects readers with bookshops and runs the site."
+          }
+        },
+        "account": {
+          "title": "Your account",
+          "text": {
+            "a": "You need an account to order, keep books or open a shop. Browsing the site stays free.",
+            "b": "You give accurate details and keep your password to yourself. An account is personal.",
+            "c": "You can delete your account from “My account”, or from the acceptance screen if you do not accept these terms."
+          }
+        },
+        "listings": {
+          "title": "Books on sale",
+          "items": {
+            "a": "Only physical books are sold. No ebooks, no PDFs, no reading subscriptions.",
+            "b": "The shop owns the copies it lists. It answers for their condition and preparation.",
+            "c": "A book’s title and author are shared by every shop. Price, condition, photos and stock belong to the shop.",
+            "d": "Each shop publishes its photos. For a used book, they show the copy on sale. When the edition’s cover is known, the shop may use it.",
+            "e": "A book’s page shows every offer in stock, from the cheapest to the most expensive.",
+            "f": "No phone number, email or address in public texts."
+          }
+        },
+        "orders": {
+          "title": "Orders",
+          "text": {
+            "a": "A cart and an order hold one shop only.",
+            "b": "When you place an order, the books are held for 15 minutes. Without payment in that time, the order expires and the books are available again.",
+            "c": "You can cancel an order as long as it is not paid.",
+            "d": "The shop accepts a paid order, then prepares it. Once it has accepted, you can reach each other."
+          }
+        },
+        "handover": {
+          "title": "Handover",
+          "text": {
+            "a": "Two ways: the shop delivers to you itself, or you collect your books at the shop.",
+            "b": "The shop sets the delivery price for each neighbourhood in advance.",
+            "c": "A 4-digit code shows on your order when the parcel is ready. Check your books, then give the code. The shop never sees it before.",
+            "d": "If the code cannot be typed, the Binah Shelf team may confirm the handover and records why."
+          }
+        },
+        "payment": {
+          "title": "Payment and fees",
+          "text": {
+            "a": "Payment: coming soon. Online payment is not open yet.",
+            "b": "Binah Shelf takes a commission on the price of the books (10% at launch), never on delivery. The rate copied onto an order no longer changes.",
+            "c": "These terms will be updated before payment opens. Service fees will be shown before you pay."
+          }
+        },
+        "disputes": {
+          "title": "Disputes",
+          "text": {
+            "a": "After handover, you have 24 hours to report a problem from the order’s page.",
+            "b": "If you received nothing, you can report it 3 days after the shop accepted or prepared the order.",
+            "c": "As a rule, the shop answers first. The Binah Shelf team decides if it does not answer within 48 hours or if nothing is settled after 3 days, and either side may ask for its help 24 hours after the report. It takes the case at once, without waiting for the shop, when a typed code is contested or from a reader’s fourth report within 90 days.",
+            "d": "Changing your mind, having read the book already or finding it cheaper are not reasons.",
+            "e": "Accepted reasons:"
+          },
+          "items": {
+            "a": "You did not receive the order, or the code was typed without you getting your books.",
+            "b": "It is not the right book or edition.",
+            "c": "The condition is worse than described.",
+            "d": "A book is damaged, pages are missing or a book is missing."
+          }
+        },
+        "selling": {
+          "title": "Selling on Binah Shelf",
+          "text": {
+            "a": "A shop sends an application. The team checks it, with the WhatsApp number, before accepting or refusing it.",
+            "b": "The shop keeps its stock up to date, accepts and prepares its orders and honours the prices shown.",
+            "c": "It uses a reader’s contact details for that order only.",
+            "d": "By accepting these terms, a shop accepts this part too."
+          }
+        },
+        "suspension": {
+          "title": "Suspension and removal",
+          "text": {
+            "a": "The team may suspend a shop or remove a book that breaks these terms or the law. The reason is recorded and shown to the shop.",
+            "b": "A suspended shop is no longer visible and can publish nothing. The suspension can be lifted.",
+            "c": "A signed-in reader can report a copy from its page."
+          }
+        },
+        "liability": {
+          "title": "Liability",
+          "text": {
+            "a": "The shop answers for the books it sells: that they exist, their condition, price and handover.",
+            "b": "Binah Shelf runs the site with care, without promising access with no interruption.",
+            "c": "Nothing in these terms removes the rights the law gives you."
+          }
+        },
+        "changes": {
+          "title": "When these terms change",
+          "text": {
+            "a": "They get a new version number. Your account then asks you to accept them again. Public pages stay open to read.",
+            "b": "Until you have accepted them, your account only lets you accept them, sign out or delete it. Your orders under way stay blocked for you: no handover code to see or enter, no problem to report."
+          }
+        },
+        "law": {
+          "title": "Applicable law",
+          "text": {
+            "a": "These terms are governed by the law of Cameroon."
+          }
+        }
+      }
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "lead": "What data Binah Shelf uses, why, for how long and who receives it.",
+      "sections": {
+        "scope": {
+          "title": "What this page is about",
+          "text": {
+            "a": "In Cameroon, law no. 2024/017 of 23 December 2024 governs personal data.",
+            "b": "The publisher of the site, named in the legal notice, is responsible for this data.",
+            "c": "The law asks for your consent before your data is processed, except in a few cases it lists. You give it by ticking the box when you create your account. With Google or Facebook, your name, email and account identifier are recorded as soon as you sign in, before the box: until it is ticked, the account can do nothing else and you can delete it from that screen. You can also read the site without an account.",
+            "d": "Under 18, the consent of a parent or legal representative is also needed."
+          }
+        },
+        "account": {
+          "title": "Your account",
+          "items": {
+            "a": "Data: name, email, password (never kept readable), language, date you accepted the terms and, for each open session, the device name and its dates. With Google or Facebook: name, email and account identifier.",
+            "b": "Why: to create your account and sign you in.",
+            "c": "Basis: your consent.",
+            "d": "Kept: until the account is deleted. A session closes after 30 days unused, at the latest after 180 days, and is erased 30 days after it ends."
+          }
+        },
+        "phone": {
+          "title": "Your phone number",
+          "items": {
+            "a": "Data: the number and a verification code, kept in an unreadable form.",
+            "b": "Why: to check the number is yours and reach you about an order.",
+            "c": "Basis: your consent.",
+            "d": "Kept: an unused code is erased after 24 hours, a verification after 30 days. Of messages received on WhatsApp, we keep the date and status for 3 days, never the text."
+          }
+        },
+        "orders": {
+          "title": "Your orders and books",
+          "items": {
+            "a": "Data: cart, kept books, name and number of the person receiving, address, order history.",
+            "b": "Why: to prepare and hand over your orders.",
+            "c": "Basis: your consent.",
+            "d": "Kept: the cart, kept books and saved addresses are erased with the account. Past orders are kept. How long is not set yet."
+          }
+        },
+        "shops": {
+          "title": "If you open a shop",
+          "items": {
+            "a": "Data: shop name, city, district, address, verified WhatsApp number, description, opening hours, kind of business and specialities, delivery areas and fees, books, photos and stock, who made each stock change, the team’s decisions and their reasons.",
+            "b": "Why: to check the shop, publish its offers, prepare its orders and keep track of decisions.",
+            "c": "Basis: your consent.",
+            "d": "Public: the name, city, district, address, description, opening hours, kind of business, specialities, date of arrival, books, their photos and prices. The number is not shown: it lets the reader of an order write to you on WhatsApp between your acceptance and the handover.",
+            "e": "Kept: when the account is deleted, a shop already open stays on the site (write to us to have it taken off) and an application not accepted loses its number and address. Stock changes and decisions are kept; how long is not set yet."
+          }
+        },
+        "disputes": {
+          "title": "Disputes and reports",
+          "items": {
+            "a": "Data: reason, messages, photos, reports about books.",
+            "b": "Why: to settle a disagreement and remove what does not belong.",
+            "c": "Basis: your consent.",
+            "d": "Kept: a dispute’s photos are destroyed one year after it ends. Messages stay with the order, which keeps the name of the person receiving, even after the account is deleted."
+          }
+        },
+        "requests": {
+          "title": "Your book requests and ideas",
+          "items": {
+            "a": "Data: the book asked for, city, details, photo and ideas you send.",
+            "b": "Why: to help you find a book and improve the site.",
+            "c": "Basis: your consent.",
+            "d": "Kept: an open request is shown for 60 days, a found one for another 60 days. Once closed it is no longer shown, its photo is destroyed and it is kept until the account is deleted. An idea stays, no longer linked to your name once the account is deleted.",
+            "e": "What you write in a request is seen by others: do not put contact details in it."
+          }
+        },
+        "suggestions": {
+          "title": "Reading suggestions",
+          "items": {
+            "a": "Data: books you view while signed in and tastes you choose.",
+            "b": "Why: to suggest books.",
+            "c": "Basis: your consent.",
+            "d": "Kept: views are erased after 90 days. Tastes are erased with the account."
+          }
+        },
+        "messages": {
+          "title": "Messages we send",
+          "items": {
+            "a": "Data: email, WhatsApp number, your choices and a record of what was sent.",
+            "b": "Why: to tell you about an order or a book you are waiting for.",
+            "c": "Basis: your consent, asked separately for WhatsApp.",
+            "d": "Kept: until the account is deleted. If you reply “STOP”, your number is kept so we do not write to you again."
+          }
+        },
+        "security": {
+          "title": "Security and failures",
+          "items": {
+            "a": "Data: IP address, request logs, error reports, a journal of the team’s actions.",
+            "b": "Why: to limit abuse, fix failures and keep track of decisions.",
+            "c": "This data is used to protect the service. Its legal basis is being checked with a lawyer.",
+            "d": "The IP address is used to limit abuse. Our hosts may keep it in their technical logs, for their own periods.",
+            "e": "Emails, numbers, cookies, tokens and IP addresses are removed from an error report before it is sent."
+          }
+        },
+        "backups": {
+          "title": "Backups",
+          "text": {
+            "a": "The database is backed up every night. Backups are encrypted and kept for 30 days.",
+            "b": "Erased data may therefore stay in backups for up to about 31 days. If a backup is restored, the erasures made since are made again."
+          }
+        },
+        "recipients": {
+          "title": "Who receives your data",
+          "items": {
+            "a": "The shop of an order: the name of the person receiving and, between its acceptance of the order and the handover, their number and address. If you report a problem, it also receives the reason, your messages and your photos.",
+            "b": "The Binah Shelf team: to check shops, settle disputes and answer you.",
+            "c": "Our providers, listed below, to run the service."
+          }
+        },
+        "processors": {
+          "title": "Our providers",
+          "text": {
+            "a": "The site has no advertising and no audience measurement tool."
+          },
+          "items": {
+            "a": "Vercel hosts the site (Frankfurt, Germany).",
+            "b": "Render hosts the server (Frankfurt, Germany).",
+            "c": "Neon hosts the database (Frankfurt, Germany).",
+            "d": "Cloudflare keeps the encrypted backups (European Union).",
+            "e": "Cloudinary keeps the photos (region to be confirmed).",
+            "f": "Resend sends the emails (region to be confirmed).",
+            "g": "Meta carries the WhatsApp messages and sign-in with Facebook (region to be confirmed).",
+            "h": "Google provides sign-in with Google (region to be confirmed).",
+            "i": "DeepL translates the shops’ texts and book summaries (region to be confirmed).",
+            "j": "Sentry receives the error reports (European Union).",
+            "k": "GitHub (Microsoft) runs the nightly backup and, every month, the test that restores it (region to be confirmed)."
+          }
+        },
+        "transfers": {
+          "title": "Outside Cameroon",
+          "text": {
+            "a": "Your data is processed outside Cameroon, mostly in the European Union. Some providers may process it in other countries.",
+            "b": "The safeguards for these transfers are being checked with a lawyer."
+          }
+        },
+        "rights": {
+          "title": "Your rights",
+          "text": {
+            "a": "You may ask to see your data and get a copy, have it corrected or erased, or limit its use.",
+            "b": "You may also object to a use, have your data transferred, refuse that it be given to a third party and withdraw your consent.",
+            "c": "You may say what should become of your data after your death.",
+            "d": "You may take a complaint to the personal data protection authority provided for by the law.",
+            "e": "In “My account”, you change your name and message choices, and you can delete your account. Deletion is also offered on the screen where the terms are accepted.",
+            "f": "Deletion erases your account’s name and email, ways to sign in, sessions, saved addresses, cart, kept books, requests and notifications.",
+            "g": "It keeps past orders, with the name, number and address of the person receiving, dispute messages and a shop already open. The shop of an order still sees that name; it sees the number and address only between its acceptance and the handover.",
+            "h": "For anything else, write to us at the contact below."
+          }
+        }
+      }
+    },
+    "notice": {
+      "title": "Legal notice",
+      "lead": "Who publishes Binah Shelf and who hosts it.",
+      "sections": {
+        "hosting": {
+          "title": "Hosting",
+          "items": {
+            "a": "Site: Vercel, in Frankfurt (Germany).",
+            "b": "Server: Render, in Frankfurt (Germany).",
+            "c": "Database: Neon, in Frankfurt (Germany)."
+          }
+        },
+        "content": {
+          "title": "Content",
+          "text": {
+            "a": "The texts and photos of the offers are published by the shops, which answer for them.",
+            "b": "Some covers and book details come from Open Library."
+          }
+        },
+        "report": {
+          "title": "Reporting content",
+          "text": {
+            "a": "Once signed in, you can report a copy from its page. For anything else, write to us."
+          }
+        }
+      }
+    },
+    "cookies": {
+      "title": "Cookies",
+      "lead": "Only what the site needs to work.",
+      "sections": {
+        "necessary": {
+          "title": "Necessary cookies",
+          "text": {
+            "a": "Binah Shelf only uses cookies the site needs to work. There is no advertising and no audience measurement."
+          }
+        },
+        "list": {
+          "title": "The list",
+          "items": {
+            "a": "access_token: keeps you signed in, 15 minutes.",
+            "b": "refresh_token: renews the sign-in, 30 days.",
+            "c": "signed_in: tells the site a session exists, 30 days.",
+            "d": "social_state_…: protects a sign-in with Google or Facebook, 10 minutes.",
+            "e": "social_pending: finishes a sign-in when Facebook gives no email, 30 minutes.",
+            "f": "NEXT_LOCALE: remembers your language, 1 year."
+          }
+        },
+        "storage": {
+          "title": "In your browser",
+          "text": {
+            "a": "The browser also keeps your recent searches, your language choice, the fact that you closed a reminder and, while you are signed in, your account identifier, to apply your language. It is erased when you sign out or delete your account.",
+            "b": "Your recent searches stay on your device."
+          }
+        },
+        "errors": {
+          "title": "Error reports",
+          "text": {
+            "a": "When failure tracking is on, a failure sends a report to Sentry. This tool writes no cookie."
+          }
+        }
+      }
+    }
+  },
+  "terms": {
+    "title": "Before you continue",
+    "lead": "To use your account, accept the terms of use and the privacy policy.",
+    "accept": "I accept the <terms>terms of use</terms> and the <privacy>privacy policy</privacy>",
+    "required": "Tick the box to continue.",
+    "submit": "Accept and continue",
+    "pending": "One moment…",
+    "signOut": "Sign out",
+    "readOnly": "Keep reading without accepting",
+    "failed": "Your acceptance was not saved. Try again.",
+    "signOutFailed": "Sign-out failed. Try again.",
+    "blocked": "Until you accept, your orders under way stay blocked for you: no handover code to see or enter, no problem to report.",
+    "changed": "The terms have changed. Reload the page to read the new version.",
+    "reload": "Reload the page",
+    "deleteFailed": "Account deletion could not be opened. Try again."
   }
 }

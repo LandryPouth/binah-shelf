@@ -43,6 +43,8 @@ const client = {
   GET: async () => (server.status === 200 ? { data: { items: [VILLE, BOY], nextCursor: null }, response: new Response(null, { status: 200 }) } : { data: undefined, response: new Response(null, { status: server.status }) }),
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: CataloguePage } = await import("@/app/[locale]/(admin)/admin/catalogue/page");
 const { removalReasonFits } = await import("@/lib/admin-listings");

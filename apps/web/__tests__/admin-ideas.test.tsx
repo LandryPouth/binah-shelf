@@ -26,6 +26,8 @@ vi.mock("sonner", () => ({ toast }));
 const answer: { status: number; data?: unknown } = { status: 200 };
 const client = { GET: vi.fn(async () => ({ data: answer.data, response: new Response(null, { status: answer.status }) })) };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: IdeasPage } = await import("@/app/[locale]/(admin)/admin/ideas/page");
 const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");
@@ -54,10 +56,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the guichet's tabs (story 10-01)", () => {
-  it("lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
+  it("lists À traiter, Boutiques, Catalogue (story 10-04), Idées with its unread count, Commandes (story 09-03), Litiges (story 09-05), Traduction, Journal (story 10-02); « Idées » is current on /admin/ideas", () => {
     showNav(2);
     const tabs = within(screen.getByRole("navigation", { name: "Guichet, rubriques" })).getAllByRole("link");
-    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/translation", "/admin/journal"]);
+    expect(tabs.map((tab) => tab.getAttribute("href"))).toEqual(["/admin", "/admin?kind=shops", "/admin/catalogue", "/admin/ideas", "/admin/orders", "/admin/disputes", "/admin/translation", "/admin/journal"]);
     expect(tabs[3]).toHaveAccessibleName("Idées (2 idées à lire)");
     expect(tabs[3]).toHaveAttribute("aria-current", "page");
     expect(tabs.filter((tab) => tab.getAttribute("aria-current"))).toHaveLength(1);

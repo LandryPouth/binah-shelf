@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T03:02:07.788Z",
+  "story": "epics/epic-08-payment/story-08-02-orange-and-duplicates",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T03:02:05.400Z",
+    "git": {
+      "commit": "c19aa68b994ade6b3b59ff509e5ead90853d43d1",
+      "shortCommit": "c19aa68",
+      "branch": "story-08-02-orange-and-duplicates",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c24a0e48c23f2f4b91ca62db571b771efdb11ce4"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

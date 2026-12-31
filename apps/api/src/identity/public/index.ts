@@ -23,6 +23,10 @@ export type { SessionUser, UserRole } from './session-user.js';
 // `@Roles('ADMIN')` alone (story 10-07): its guards, and the exemption key the coverage test reads (the decorator stays internal).
 export { ADMIN_GUARDS, isAdminOnly, Roles, RolesGuard, ROLE_GUARDS, ROLES_KEY, SECOND_FACTOR_EXEMPT_KEY } from './roles.js';
 export { RolePingDto } from './role-ping.dto.js';
+// The mark of a route open before the terms are accepted (story 13-03), for the test that lists them; the decorator stays internal.
+export { ALLOW_WITHOUT_TERMS_KEY } from '../terms.js';
+// The version a sign-up sends, for the tests of other modules that register accounts.
+export { TERMS_VERSION } from '../terms.js';
 export {
   type AccountDeletionHook,
   AccountDeletionHooks,

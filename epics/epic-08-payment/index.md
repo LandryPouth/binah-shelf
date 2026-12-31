@@ -44,7 +44,7 @@ Each gap of MMGate and what we build (study §4). Story in the last column.
 |---|---|---|---|
 | G1 | **No webhook.** A 200 only means « inserted ». | A polling job (cron lock 14-04): every 5 s for 2 min, then 30 s, then 5 min, up to 24 h; final states 400 / 403. Only the server reading MMGate confirms (rule A4); the reader's page polls our API. | 08-01 |
 | G2 | **No idempotency.** `partner_ref` does not deduplicate. | `PaymentIntent` unique on `(orderId, purpose)`; every call is a `ProviderOperation` written `SENDING` **before** the HTTP call, then given its IDOPER. Never a second collection while one is open or unknown (Orange included, 08-02). | 08-01 |
-| G3 | **ETAT 600** (same number, amount, operator within ~10 min). | The reader waits 5 min or pays with another number, then is asked to confirm; only that confirmation resends with `X-MMGate-Confirm-Duplicate: 1`. A payout getting 600 is re-queued, never auto-confirmed. | 08-11, 08-06 |
+| G3 | **ETAT 600** (same number, amount, operator within ~10 min). | The reader waits 5 min or pays with another number, then is asked to confirm; only that confirmation resends with `X-MMGate-Confirm-Duplicate: 1`. A payout getting 600 is re-queued, never auto-confirmed. A same request (account, number, amount) on another order blocks for 10 min while open or unknown; after that, or when just received, she must confirm it by name. The header needs this order's own 600. | 08-11, 08-06 |
 | G4 | **No escrow**, one balance. | Our escrow, on our ledger (below). | 08-04 |
 | G5 | **No refund.** | A refund is a payout of type `REFUND` to the payer's number, with its ledger entries; its fee is ours. | 08-07 |
 | G6 | **311 modem liquidity, 305 ceiling, 307 balance.** | Payout outbox `QUEUED → SENDING → SENT → SUCCEEDED / FAILED`; 311 splits by `capaciteMaxUneOperation` or re-queues 30 min, capped per day; 305 / 307 stop the queue and alert the owner; the money stays *available*. | 08-06 |
@@ -121,7 +121,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 8. [story-08-08-trust-a-shop](story-08-08-trust-a-shop/spec.md) — « Confiance à la boutique »: eligibility, activation message, release at the code, suspension and loss, admin switch Off / Partenaires / Toutes *(STRICT)*
 9. [story-08-09-reconciliation-and-money-view](story-08-09-reconciliation-and-money-view/spec.md) — nightly reconciliation against MMGate's balance, review queue for unknown and orphan operations, the owner's « Argent » tab and alerts *(STRICT)*
 10. [story-08-10-shop-statements](story-08-10-shop-statements/spec.md) — the shop's « Relevés »: held, available, paid out, « à rembourser », next payout, per order *(STANDARD)*
-11. [story-08-11-duplicate-payments](story-08-11-duplicate-payments/spec.md) — ETAT 600: the 5-minute wait, another number, « Payer quand même » with confirmation; run right after 08-02 *(STRICT)*
+11. [story-08-11-duplicate-payments](story-08-11-duplicate-payments/spec.md) — ETAT 600: the 5-minute wait, another number, « Payer quand même » with confirmation, and the same payment on another of her orders; run right after 08-02 *(STRICT)*
 12. [story-08-12-adjust-rates](story-08-12-adjust-rates/spec.md) — « Réglages »: the commission, the provider's fee and the reader's share, with a reason and a history (folds 10-06); run right after 08-03 *(STRICT)*
 
 ## Context Strategy
@@ -157,6 +157,7 @@ approved by: Assumption (owner absent 14/12): approved as planned — same split
 - MMGate v2 for collections, payouts, tracking and balance; v1 `INSERIDENTITE` / `VERIFIDENTITE` only for the holder's name (decision 7); v1 SMS and the old v1 routes never.
 - Escrow is a state of our ledger (observed: MMGate has none).
 - Assumption (owner absent 30/12): 08-02 split into Orange (08-02) and the duplicate rule (08-11), each small enough for one reviewer; « Relancer » given up (08-02's Decisions).
+- Assumption (owner absent 30/12): the cross-order rule applies to the first « Payer » too (08-11).
 - Assumption (owner absent 30/12): 08-03 split into the fee on the order (08-03) and the rates in the guichet (08-12): the first is what readers and shops see and pay, the second a tool for the owner.
 - Assumption (owner absent 30/12): the provider's rate is one percentage on the books (dearer collection + dearer payout). What MMGate takes on the delivery and on the fee itself is ours. With 2 % and 1 % supposed: about 454 F of an order of 13 000 F + 1 000 F, whose fees are 1 690 F; about 11 F lost on 500 F of books delivered for 2 000 F; about 471 F lost on that first order if it is refunded in full. No minimum fee. To confirm with the owner.
 - Twelve stories in one epic: the money path is one bounded context with one invariant; split into two epics, the first would end with money held that nobody can pay out or refund. The doctor's size warning is accepted for this reason.

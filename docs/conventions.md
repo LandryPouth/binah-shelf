@@ -129,11 +129,13 @@ heavy pnpm --filter @binah/e2e-tests test:e2e
 E2E_API_PORT=8287 E2E_WEB_PORT=3287 heavy pnpm --filter @binah/e2e-tests test:e2e
 # local only, when Playwright's own Chromium build is not installed: use one already on the machine
 E2E_CHROMIUM=/path/to/chrome-headless-shell heavy pnpm --filter @binah/e2e-tests test:e2e
+# The production build under its enforced Content-Security-Policy (story 13-02):
+heavy pnpm --filter @binah/e2e-tests test:e2e:csp
 ```
 
 In CI the journeys run every night at 03:00 UTC and on demand (`.github/workflows/e2e.yml`,
-« Run workflow » on `develop`), never on a pull request. The HTML report is uploaded as the
-`playwright-report` artifact; reports and traces are never committed.
+« Run workflow » on `develop`), never on a pull request, each suite in its own job. The HTML reports
+are uploaded as the `playwright-report` and `playwright-report-csp` artifacts; reports and traces are never committed.
 
 ## Git Conventions
 

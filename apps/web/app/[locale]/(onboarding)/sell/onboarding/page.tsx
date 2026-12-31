@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { RefusedState } from "@/components/onboarding/refused-state";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -31,6 +32,7 @@ type Props = { searchParams?: Promise<Record<string, string | string[] | undefin
 export default async function ShopOnboardingPage({ searchParams }: Props = {}) {
   const access = await requireSession(routes.sellOnboarding);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
   const client = await visitorApi();
   const mine = await getMyApplication(client);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellOnboarding} />;

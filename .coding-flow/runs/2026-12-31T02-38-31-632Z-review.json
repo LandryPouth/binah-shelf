@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-31T02:38:31.632Z",
+  "story": "epics/epic-08-payment/story-08-01-pay-with-mtn",
+  "ok": true,
+  "verdict": "pass",
+  "round": 2,
+  "dimensions": {
+    "architecture": "deep",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "quick"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 5
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T02:38:28.673Z",
+    "git": {
+      "commit": "d11bc9fd036ae5906f2532b17a00d5309deed29b",
+      "shortCommit": "d11bc9f",
+      "branch": "story-08-01-pay-with-mtn",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c289afd99a4e28017aa096f3851718ddc714bf40"
+    },
+    "pr": {
+      "number": 171,
+      "url": "https://github.com/LandryPouth/binah-shelf/pull/171"
+    },
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

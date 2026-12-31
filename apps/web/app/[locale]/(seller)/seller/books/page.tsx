@@ -1,5 +1,6 @@
 import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
@@ -15,6 +16,7 @@ import { getListingShop, getMyListings } from "@/lib/seller-listings-server";
 import { getStockSummary } from "@/lib/seller-stock-server";
 import { getDrafts } from "@/lib/seller-drafts-server";
 import { getMySuspension } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("myBooks");
@@ -30,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * control (`readOnly`, outside the stock tools' providers).
  */
 export default async function MyBooksPage({ searchParams }: { searchParams: Promise<{ filtre?: string | string[] }> }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const api = await visitorApi();
   // The chips' stock counts (story 05-04) come with the list; without them the rows' own states count.
   const [mine, summary, drafts, suspension] = await Promise.all([getMyListings(api), getStockSummary(api), getDrafts(api), getMySuspension(api)]);
