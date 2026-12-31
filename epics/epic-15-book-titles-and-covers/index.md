@@ -19,7 +19,7 @@
   - « Houseboy » typed on `/fr` finds « Une vie de boy », shown under its French title with « Paru en anglais sous le titre *Houseboy* »;
   - the admin has no daily work: no queue, no validation; titles come from sellers and the system;
   - a seller who closes the page halfway finds the draft again, on any device, with what is missing; creating and changing a copy is one studio.
-- Appetite: 15 stories (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12, 15-11 on 30/12 and its follow-ups 15-13, 15-12, 15-14 and 15-15).
+- Appetite: 16 stories (15-07 and 15-08 added by the owner on 13/12, 15-09 and 15-10 on 14/12, 15-11 on 30/12 and its follow-ups 15-13, 15-12, 15-16, 15-14 and 15-15).
 - No-gos:
   - no machine-translated title, ever;
   - no source other than open ones: Open Library, Wikidata (CC0), BnF. Never ISBNdb (dropped by the owner on 12/12), Google Books, Amazon, WorldCat, Electre or Babelio;
@@ -66,7 +66,7 @@
    - « l'admin de la plateforme ne doit pas vraiment faire beaucoup de travail, ce sont les vendeurs qui doivent faire tout ça, comme les titres, ou le système qui doit être assez intelligent pour le faire ou le faciliter ».
    - Titles: the system publishes a sure link from an open source (two precise editions) by itself; the seller may give the other-language title in the listing form, with suggestions, published at once and guarded by 14-02; two catalogue books are linked when the other title and the author match. No `verified` flag: the source sets the weight; a title typed by one seller weighs less and leaves with their listing.
    - The admin only removes, after the fact, from the book page: a wrong title, or a cover on a publisher's request (rare). No `/admin/titles` page.
-   - **Amended — Decision (owner, 2026-12-31):** the owner may also **link** two titles, from the book page (story 15-12): a link given by the owner alone is sure. The other title is picked among the catalogue's books by the same author, never typed. Still no page, no queue and nothing to validate.
+   - **Amended — Decision (owner, 2026-12-31):** the owner may also **link** two titles, from the book page (story 15-16): a link given by the owner alone is sure. The other title is picked among the catalogue's books by the same author, never typed. Still no page, no queue and nothing to validate.
 7. **13/12/2026 — photos, covers, sources:**
    - A published copy has **between 1 and 6 pictures in all**, a kept edition cover counting as one: one photo or the kept cover at least; the cover + 5 photos, or 6 photos, at most. `PHOTOS_MAX = 6` stays.
    - No « Photo de l'édition » label: the seller vouches for the copy's condition.
@@ -96,11 +96,11 @@
    - « quand un user commence à rentrer un isbn, on peut comparer à la bd et commencer à faire une proposition de 3 max au fur à mesure qu'il tape […] tout ça part de la bd et des données déjà existantes, rien d'inventé ».
    - Decision (owner 14/12, on the proposal): the shop's own books first; nothing when the prefix is too vague (more than 50 matches); « Vouliez-vous dire… » for an ISBN one typo away; catalogue only, never `IsbnFacts`. The camera scan is a separate story, 15-10.
 
-14. **30/12/2026 — one book, one result (15-11, 15-13, 15-12, 15-14, in this order; 15-15 any time after 15-11):**
+14. **30/12/2026 — one book, one result (15-11, 15-13, 15-12, 15-16, 15-14, in this order; 15-15 any time after 15-11):**
    - Searching « deep work » shows two results with one title and one author; the owner wants one, with its three copies, the languages available, and a choice of language on the page.
    - Printings (`Book` rows) are grouped, never merged: « no merge of two `Book` rows on a title » still holds, and an author is always compared too.
    - Assumption (owner absent): split in three. 15-11 groups the same title and author and shows it (search, page, requests); 15-13 puts each copy on the printing of its own language and adds the choice of language on the page; 15-12 groups titles that change with the language and covers the other surfaces.
-   - Assumption (unconfirmed, 31/12): 15-12 is split in three when it is specified. 15-12 keeps the titles that change with the language (search, page, requests); **15-14** covers the home, the shelves and the sitemap; **15-15** writes the copy's language in the cart and the order. Where 15-11 and 15-13 say « until 15-12 » about the home, the rail, « Pour vous » or the sitemap, read 15-14.
+   - Assumption (unconfirmed, 31/12): 15-12 is split in three when it is specified. 15-12 keeps the titles that change with the language (search, page, requests); **15-14** covers the home, the shelves and the sitemap; **15-15** writes the copy's language in the cart and the order. The owner's own link (approved by the owner on 31/12) is cut out of 15-12 as **15-16**, with no migration (orchestrator's choice, for the size of the pull request). Where 15-11 and 15-13 say « until 15-12 » about the home, the rail, « Pour vous » or the sitemap, read 15-14.
 
 ## Backbone
 
@@ -111,11 +111,12 @@ s1 + s2 + s3 ──► s6   (the studio carries the cover box, the main photo, t
 s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN: s1's cover, s5's Open Library reader, s6's studio)
 s7 ──► s8            (s8 fetches covers in the background and copies them at s7's publish)
 s7 ──► s9 ──► s10    (s9 suggests catalogue ISBNs while typing; s10 scans the barcode; s9 may run beside s8)
-s3 + s5 ──► s11 ──► s13 ──► s12 ──► s14   (s11 groups the printings of one work; s13 puts each copy on its language; s12 adds the links s3 and s5 wrote; s14 shows works on the home and the shelves)
+s3 + s5 ──► s11 ──► s13 ──► s12 ──► s16   (s11 groups the printings of one work; s13 puts each copy on its language; s12 adds the links s3 and s5 wrote; s16 lets the owner add one)
+                            s12 ──► s14   (s14 shows works on the home and the shelves; run after s16)
             s11 ──► s15                  (the copy's language in the cart and the order; may run beside s12)
-s5 … s15 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all; its pairs then group by s12's rule)
+s5 … s16 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all; its pairs then group by s12's rule)
 
-Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (s15 beside it), s14, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (s15 beside it), s16, s14, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -159,15 +160,17 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (
   - A printing left without copies stays while the book lives through another one: its address keeps answering.
   - On the page, a choice of language (`?language=`), also opened from a filtered search.
 - **s12 — One book, two titles, one result** · `STRICT` · after s13
-  - Criterion 7 of 15-11's card: « Une vie de boy » / « Houseboy » is one result and one page, under the title of the site's language, when the link is sure: the owner, an open source, or two different shops; the same compared author; one French and one English title, one partner each.
+  - Criterion 7 of 15-11's card: « Une vie de boy » / « Houseboy » is one result and one page, under the title of the site's language, when the link is sure: an open source or two different shops; the same compared author; one French and one English title, one partner each.
   - The pairs are computed by the same triggers; `workId` keeps its meaning; nothing is merged. The lock of a work is keyed on its compared author.
-  - « Retirer ce titre » separates the two books again; only the owner can join them again (« Réunir avec un autre titre »). Copies, carts and orders never change; a request that only the other title answered opens again.
+  - « Retirer ce titre » separates the two books again, for good until s16. Copies, carts and orders never change; a request that only the other title answered opens again.
+- **s16 — The owner joins two titles** · `STRICT` · right after s12
+  - « Réunir avec un autre titre » on the book page, as admin: the other title is picked among the author's books, never typed. Sure alone, ranked before every other link, journaled; lifts an earlier removal.
+  - No migration: s12 brings the source `OWNER` and its rank.
 - **s14 — A book once on the home and the shelves** · `STANDARD` · after s12, to plan
   - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language), « Demandes » (the tab of the books the shop has had): one card per work, with the page's price and shops. Sitemap: canonical addresses only. The cover follows the language of the title shown.
   - Decided in s12's `plan.md`, « The split ».
-- **s15 — The copy's language in the cart and the order** · `STANDARD` · any time after s11, to plan
-  - Written in the cart, the kept books, the order and the seller's parcel; frozen on the order's lines (a new nullable column). Past orders are not filled in.
-  - Decided in s12's `plan.md`, « The split ».
+- **s15 — The copy's language in the cart and the order** · `STANDARD` · any time after s11, specified on its own branch
+  - Written wherever a chosen copy is named after the book page; frozen on the order's lines (a new nullable column). Its own `spec.md` decides.
 - **s4 — Seeded title pairs from open sources** · `STANDARD` · **last of all epics**
   - A committed file of 100–300 FR/EN pairs, each with its source and licence: Cameroonian and African literature, school set texts, classics.
   - An idempotent importer attaches them, live at once, to the books whose title and author match, and again when a matching book is created later. Nobody validates.
@@ -183,7 +186,7 @@ Migrations, all additive:
 - s11 adds `Book.workAuthor`, `workKey`, `workId`, `workRayon`, `WorkStockSummary`, `WorkOfferSummary` and their triggers;
 - s13 adds none;
 - s12 adds the source `OWNER` (a migration of its own), then functions, triggers and one index, no column; it queues the catalogue's editions once for s5's lookup;
-- s14 adds none;
+- s14 and s16 add none;
 - s15 adds `OrderItem.language`;
 - s4 adds none.
 
@@ -198,7 +201,7 @@ Shared files:
 
 ## Context Strategy
 
-- Default execution mode: `STANDARD` (s8 included). Only s7 (a server-held lock on shared facts, an admin write route, a report route), s11 and s12 (s12 also has an admin write route; triggers on `Book`, on its other titles and on the summaries behind every search) and s13 (which book a seller's copy is) are `STRICT`. The others are not:
+- Default execution mode: `STANDARD` (s8 included). Only s7 (a server-held lock on shared facts, an admin write route, a report route), s16 (an admin write route), s11 and s12 (triggers on `Book`, on its other titles and on the summaries behind every search) and s13 (which book a seller's copy is) are `STRICT`. The others are not:
   - no money, no access rule beyond the existing admin role, and no personal data;
   - s1's server-side fetch and s5's job go to fixed hosts with a validated ISBN, which the review checks;
   - s6's draft routes are checked for ownership like today's copy routes.

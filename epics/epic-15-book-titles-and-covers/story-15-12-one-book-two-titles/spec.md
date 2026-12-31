@@ -7,7 +7,8 @@ A reader who searches « Une vie de boy » or « Houseboy » sees one book, unde
 ## Source
 
 - Owner, 30/12/2026: one book, one result, « avec un titre qui change selon la langue » (15-11's card, criterion 7), when the link between the two titles is sure.
-- Epic index, decision 14, and decision 6 as amended on 31/12/2026: the owner may also link two titles. Coded on top of 15-13, itself on top of 15-11.
+- Epic index, decision 14. Coded on top of 15-13, itself on top of 15-11.
+- The owner's own link between two titles (decision 6, amended on 31/12/2026) is story **15-16**, right after this one.
 - Today *(repo-observed)*: 15-11 groups the printings with the same title and author. « Une vie de boy » and « Houseboy » stay two results; 15-03 only writes « Paru en anglais sous le titre *Houseboy* » and a link between the two pages.
 
 ### What the real data gives
@@ -16,7 +17,7 @@ Read on 31/12/2026: the dev database (read-only) and Open Library's public answe
 
 - The dev catalogue has 233 books and no other title yet. No edition was ever looked up: 15-05 only queues an edition when a seller writes a copy on it.
 - 27 French books of the catalogue have an ISBN and an English book by the same author under another title. Open Library was asked about each, with 15-05's rule: 13 get the title of an English book we have, and **all 13 are right**, although several of these authors have other books here (« Comment se faire des amis » gives « How to Win Friends and Influence People », not « How to Stop Worrying and Start Living »). 2 have the same title in both languages (15-11), 1 gets a title we do not have, 11 get nothing.
-- **The owner's own example gives nothing**: Open Library keeps « Une vie de boy » and « Houseboy » under separate records, or together with English editions that have no ISBN; Wikidata only knows the Swahili « Boi ». For that pair the link comes from two shops, from the owner, or from 15-04's list.
+- **The owner's own example gives nothing**: Open Library keeps « Une vie de boy » and « Houseboy » under separate records, or together with English editions that have no ISBN; Wikidata only knows the Swahili « Boi ». For that pair the link comes from two shops, from the owner (15-16), or from 15-04's list.
 
 ## Words used here
 
@@ -33,14 +34,13 @@ All of these must hold:
 1. One title is that of a French printing, the other that of an English printing. Both are in the catalogue.
 2. The compared author is the same, and names somebody (15-11's rule and list).
 3. A link says so (« Paru en … sous le titre … », 15-03), in either direction, and it is **sure**:
-   - the owner gave it, alone (« Réunir avec un autre titre », below); **or**
    - an open source gave it (Open Library, Wikidata, BnF: two precise editions, 15-05); **or**
    - **two different shops** typed it, each on its own copy, on either side of the link.
-4. The owner did not remove the link between these two titles, in either direction, since they last gave it.
+4. The owner did not remove the link between these two titles, in either direction.
 5. The volumes agree:
    - a number after « tome », « volume », « vol », « t. », « book » or « livre », in digits or Roman, must be in both titles and be the same: « Les Misérables, tome 2 » is never « Les Misérables »;
    - when both titles carry other numbers, these are the same too. « 1984 » and « Nineteen Eighty-Four » pass.
-6. Each title has **one** partner at most. The owner's link comes first, then an open source's, then two shops'. Between links of one kind, the one that became sure first: the day the source gave it, or the day the second shop typed it.
+6. Each title has **one** partner at most. An open source's link comes first, then two shops' (15-16 puts the owner's before both). Between links of one kind, the one that became sure first: the day the source gave it, or the day the second shop typed it.
    - So an open source replaces a pair made by two shops; otherwise a new link never changes a title's partner.
 
 Everything else stays two results, with today's line and link between the pages. A missed link is better than a wrong one:
@@ -86,26 +86,17 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 
 - **Who, how**: the owner, signed in as admin, on the book's page: « Retirer ce titre » (15-03), under the title. The confirmation says that the two books become separate again.
 - **At once**: two results, each with its own title, copies, price, address and canonical. The live search may show the old answer for 30 s (its cache).
-- **For good**: no source, no shop and no new printing joins these two titles again. The removal is written on both books, so it holds while either is here. Only the owner can join them again.
+- **For good**: nothing joins these two titles again: no source, no shop, no new printing. The removal is written on both books, so it holds while either is here. 15-16 lets the owner lift it.
 - **Only these two titles**: removing « Houseboy » wrongly labelled German does not forbid the English « Houseboy ».
 - **What does not change**: copies, carts, shelves, holds, orders.
 - Only an admin can do it, and it is journaled.
 
 **Requests**, at the same instant. Each stays on the printing it names.
 
-- « Mes demandes » lists only the answers whose copy is of the request's own book. The other answers are kept, unseen: they show again if the owner joins the titles again.
+- « Mes demandes » lists only the answers whose copy is of the request's own book. The other answers are kept, unseen (15-16 can bring them back).
 - A found request with no such answer, and no copy of its own book on sale that fits, opens again if its 60 days are not over. Past them, it stays found, with no shop listed.
 - One that stays found gives the shops and the price of its own book.
 - The removal sends no message. A request opened again and found later sends the usual one: it is about another copy.
-
-### The owner links two titles
-
-- On the book's page, as admin, under the title: « Réunir avec un autre titre ». It shows even when the book has no other title, and not while it has a partner: that one is removed first.
-- It opens the list of the catalogue's books by the same compared author in the other language (French or English). The owner picks one; nothing is typed. A book already joined to a third title is listed, says so, and cannot be picked.
-- The confirmation names both titles. Then the two are one book at once, for every reader.
-- Rules 1, 2 and 5 still hold: a title they refuse is not in the list.
-- It lifts an earlier removal between these two titles. It is journaled.
-- Nothing asks the owner to do it: no queue, no page, no reminder.
 
 ### Sellers and requests
 
@@ -124,15 +115,14 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 - [ ] 5. Given a sure link but another author, « F. Oyono », « Collectif », an unknown language, two titles in one language, « Tome 1 » and « Volume 2 », or « Les Misérables, tome 2 » and « Les Misérables », then two results; given « Oyono, Ferdinand », « 1984 » and « Nineteen Eighty-Four », or « Tome II » and « Volume 2 », then one. Given « Une vie de boy » paired with « Boy! » by two shops, when Open Library gives « Houseboy », then « Houseboy » takes the place and « Boy! » is a result apart; given « Houseboy » paired by Open Library, when a source or two shops then link « Boy! », then nothing changes.
 - [ ] 6. Given the pair, when the owner removes the title from either book's page, then two results at once, each with its own copies, price, address and canonical; when Open Library gives the link again, two shops type it, a new « Houseboy » printing is created, or one of the two books is deleted and made again, then still two; given only a « Houseboy » labelled German removed, then the French and the English ones can still be joined; given a reader or a seller, then 404, as on every admin route, and nothing changes.
 - [ ] 7. Given both books with copies, a cart, a held copy, a paid order and an open request for « Une vie de boy », when the link arrives, then cart, hold, stock and order are unchanged and a « Houseboy » copy that fits finds the request at the next sweep. When the title is then removed: a request answered or found only by « Houseboy » lists no « Houseboy » and is open again, or, past its 60 days, stays found with no shop; one that also has a fitting « Une vie de boy » stays found, with that shop and that price only; nobody gets a message from the removal.
-- [ ] 8. Given, at the same instant, the link written, the two printings created by two shops, a title corrected, an author corrected, a title removed, two titles linked by the owner and stock held on both, twenty rounds, then no 500, and pairs, groups and summaries equal their recomputation.
+- [ ] 8. Given, at the same instant, the link written, the two printings created by two shops, a title corrected, an author corrected, a title removed and stock held on both, twenty rounds, then no 500, and pairs, groups and summaries equal their recomputation.
 - [ ] 9. Given the pair with only the English copy in stock, then on `/fr` the card says « Une vie de boy », « Anglais », and the filter « Français » gives no result; the filter « Anglais » gives « Houseboy ». The answer is the same from the summaries and from the copies, for every filter and sort. On the page at 390 px, the bar says « Houseboy · Anglais » and its button's name « Houseboy ».
 - [ ] 10. Given the « Houseboy » copy added from the page « Une vie de boy », from its row or from the phone's bar, then the cart, the order's lines (title, ISBN, price), the stock taken and the seller's order are that copy's, under « Houseboy ».
 - [ ] 11. Given a shop that types « Houseboy » in the studio, then its copy is on « Houseboy »; opened for a request for « Une vie de boy », then no « un autre livre » warning and the publish answers it; given a title one shop alone typed, then the suggestions list it as `CATALOGUE`, never as `ALIAS`, also when that book's author is written « Oyono, Ferdinand ».
 - [ ] 12. Given a database with books, copies and links, when the migrations run, then the pairs already sure are joined, readers are never blocked, a stock write under way is not lost, and every French or English edition with an ISBN never looked up is queued; given the rollback, then 15-11's groups are back; up, down and up again gives the same.
 - [ ] 13. Given 20 000 books with 400 pairs, then every line of the p95 test, « the other title » included, stays under 100 ms on a quiet machine, and a rise of more than 10 ms over the same line before the story is explained. Given one author's name on 500 printings (a collection signing its textbooks), then publishing a new title under it takes under 200 ms (median of twenty), and ten holds at the same instant on ten of its books all succeed within 1 s.
-- [ ] 14. Browser check at 390 px and 1440 px, on `/fr` and `/en`: live search and results by either title, the page by either address, a « Houseboy » copy added to the cart, « Retirer ce titre » as admin, then two results, then « Réunir avec un autre titre », then one.
-- [ ] 15. Given « Une vie de boy » and « Houseboy » with no link, when the owner picks « Houseboy » in the list on the page of « Une vie de boy » and confirms, then one result and one journal line; when the owner removes the title, then two; when the owner links them again, then one, and Open Library's later links do not change it. Given a book by another author, in the same language, of another volume or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given a reader or a seller, then 404; an admin without the second factor, then 403.
-- [ ] 16. Given a request for « Une vie de boy » found by « Houseboy » at 2 500, then the message names « Une vie de boy », « Houseboy », « anglais » and 2 500, in the reader's language; given a « Une vie de boy » copy at the lowest price, then it names no other title.
+- [ ] 14. Browser check at 390 px and 1440 px, on `/fr` and `/en`: live search and results by either title, the page by either address, a « Houseboy » copy added to the cart, « Retirer ce titre » as admin, then two results.
+- [ ] 15. Given a request for « Une vie de boy » found by « Houseboy » at 2 500, then the message names « Une vie de boy », « Houseboy », « anglais » and 2 500, in the reader's language; given a « Une vie de boy » copy at the lowest price, then it names no other title.
 
 ## Edge Cases
 
@@ -147,9 +137,10 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 ## Known limits
 
 - **Until 15-14**: the home, the idle search shelves, « Du même rayon », « Pour vous » and the sitemap keep one entry per printing; the picture may be the other language's cover.
+- **Until 15-16**: the owner cannot join two titles, nor undo a removal made by mistake.
 - **Until 15-15**: the cart and the order show the copy's own title but not its language.
 - A second title in one language (« Boy! », « The Philosopher's Stone » / « The Sorcerer's Stone ») stays a second result.
-- An author whose name is translated or spelled otherwise in the other language (« Léon Tolstoï » / « Leo Tolstoy », « Platon » / « Plato ») stays two books, even with a sure link or for the owner.
+- An author whose name is translated or spelled otherwise in the other language (« Léon Tolstoï » / « Leo Tolstoy », « Platon » / « Plato ») stays two books, even with a sure link.
 - A removal no longer holds if **both** books are deleted and made again, or if a title is corrected to other words.
 - A title or a language corrected, or a title's oldest printing deleted, may change which link came first, so the partner of a title that several sure links name.
 - After an undo, the shop whose copy no longer answers finds the request under « Répondues » until it answers again.
@@ -157,7 +148,7 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 
 ## UX
 
-- Boards: `Recherche`, `Recherche-resultats-mobile`, `Livre`, `Livre-mobile`; the live search. No new page. The owner's list uses the site's drawer (phone) and window (computer), with its own scroll bar at the edge.
+- Boards: `Recherche`, `Recherche-resultats-mobile`, `Livre`, `Livre-mobile`; the live search. No new page.
 - The row's title uses the style of the row's language, the title in italics; it wraps at 390 px, nothing scrolls sideways. The buttons' accessible names carry the copy's own title.
 
 | Where | French | English |
@@ -167,21 +158,12 @@ The database keeps the pairs up to date in the transaction of every write, as 15
 | the phone's bar | *Houseboy* · Anglais | *Une vie de boy* · French |
 | the message, another title | Une vie de boy (exemplaire en anglais : Houseboy) | Houseboy (French copy: Une vie de boy) |
 | the message, another language only | Deep Work (exemplaire en anglais) | Deep Work (French copy) |
-| the admin's confirmation, removing | « Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Vous seul pourrez réunir ces deux titres. | “Houseboy” will be a separate book again, with its own copies. Only you can join these two titles again. |
-| the admin's button | Réunir avec un autre titre | Join with another title |
-| the list's title | Le même livre en anglais / en français | The same book in English / in French |
-| under it | Les livres de {author} au catalogue. | Books by {author} in the catalogue. |
-| a book already joined | Déjà réuni avec « {title} » | Already joined with “{title}” |
-| an empty list | Aucun autre livre de cet auteur dans cette langue. | No other book by this author in that language. |
-| the confirmation, joining | Réunir « Une vie de boy » et « Houseboy » ? Les lecteurs verront un seul livre, avec les exemplaires des deux. | Join “Une vie de boy” and “Houseboy”? Readers will see one book, with the copies of both. |
-| its button | Réunir | Join |
-| done | Les deux titres sont réunis. | The two titles are joined. |
-| refused, failed | Ces deux titres ne peuvent pas être réunis. / Les titres n’ont pas pu être réunis. Réessayez. | These two titles can't be joined. / The titles could not be joined. Try again. |
-| the journal | Titres réunis | Titles joined |
+| the admin's confirmation, removing | « Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis. | “Houseboy” will be a separate book again, with its own copies. These two titles will not be joined again. |
 
 ## Out of Scope
 
+- **15-16**: the owner's link (« Réunir avec un autre titre »), a removal lifted.
 - **15-14**: the home and the shelves (the card's criterion 2), « Pour vous », the sitemap, the cover in the title's language.
 - **15-15**: the language written in the cart and the order (the card's criterion 3).
 - **15-04**: the list of known pairs, last of all epics.
-- Merging printings, a page or a queue to manage links, a title typed by the owner, joining two authors written differently, machine-translated titles, grouping on a likeness, a pair in other languages than French and English.
+- Merging printings, a page or a queue to manage links, joining two authors written differently, machine-translated titles, grouping on a likeness, a pair in other languages than French and English.
