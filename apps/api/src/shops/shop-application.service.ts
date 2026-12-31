@@ -129,7 +129,9 @@ export class ShopApplicationService {
             city: input.city,
             district: input.district,
             status: 'DRAFT',
-            owner: { connect: { id: user.id } },
+            // Never `owner: { connect }`: on a one-to-one, Prisma takes the owner off the shop he
+            // already has instead of meeting the unique constraint.
+            ownerId: user.id,
           },
           select: APPLICATION_COLUMNS,
         });
