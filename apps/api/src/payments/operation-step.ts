@@ -92,7 +92,12 @@ export function storedAnswer(answer: ProviderAnswer | 'unreachable'): StoredAnsw
       return { kind: 'solde' };
     case 'accepted':
     case 'duplicate':
-      return answer.unexpected ? { kind: answer.kind, etat: answer.unexpected.etat, codeInterpretation: answer.unexpected.codeInterpretation } : { kind: answer.kind };
+      return {
+        kind: answer.kind,
+        ...(answer.unexpected ? { etat: answer.unexpected.etat, codeInterpretation: answer.unexpected.codeInterpretation } : {}),
+        // Which of the two differs, never the amount or the number answered (story 08-14).
+        ...(answer.kind === 'accepted' && answer.mismatch ? { mismatch: answer.mismatch } : {}),
+      };
     default:
       return { kind: answer.kind };
   }

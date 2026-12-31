@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
-import { DisbursementBook, type Turn } from '../src/payments/public/index.js';
+import { DisbursementBook, ProviderUnreachable, type Turn } from '../src/payments/public/index.js';
 import { DAY, disbursementWorld, HOUR, inserted, MINUTE } from './fixtures/disbursement-world.js';
 
 /**
@@ -23,6 +23,12 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
     await world.clear();
     await world.app.close();
   });
+
+  /** The next `times` writes of a call's answer fail, and no other transaction (the app's crons run beside). */
+  function answerWritesFail(times: number) {
+    const down = vi.spyOn(book as unknown as { answerIn: () => Promise<never> }, 'answerIn');
+    for (let tries = 0; tries < times; tries++) down.mockRejectedValueOnce(new Error('the database is down'));
+  }
 
   /** A queued row, then the run stopped right after its operation committed `SENDING`: the call is the caller's. */
   async function taken(digit = 0) {
@@ -79,8 +85,7 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       const send = world.sent.getMockImplementation()!;
       world.sent.mockImplementation(async (request) => {
         const answer = await send(request);
-        const down = vi.spyOn(world.prisma, '$transaction');
-        for (let tries = 0; tries < 4; tries++) down.mockRejectedValueOnce(new Error('the database is down'));
+        answerWritesFail(4);
         return answer;
       });
       await tick();
@@ -93,12 +98,32 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       await ends(id, 1);
     });
 
+    it('an answer that cannot be written stops the sends: nothing leaves beside an operation left SENDING', async () => {
+      const [{ id }, other] = [await queue(number(0)), await queue(number(0))];
+      const send = world.sent.getMockImplementation()!;
+      world.sent.mockImplementationOnce(async () => {
+        answerWritesFail(4);
+        throw new ProviderUnreachable('timeout');
+      });
+      world.sent.mockImplementation(send);
+      await tick();
+      expect(await operations(id)).toMatchObject([{ state: 'SENDING' }]);
+      expect(await operations(other.id)).toEqual([]);
+      await tick(15_000);
+      expect(await operations(other.id)).toEqual([]);
+      await tick(3 * MINUTE);
+      expect(await operations(id)).toMatchObject([{ state: 'UNKNOWN' }]);
+      expect(await gate()).toMatchObject({ stopCode: 'UNKNOWN_ANSWER' });
+      expect(await operations(other.id)).toEqual([]);
+      await ends(id, 1);
+    });
+
     it('a T2 that fails once is written at the next try, once', async () => {
       const { id } = await queue(number(0));
       const send = world.sent.getMockImplementation()!;
       world.sent.mockImplementation(async (request) => {
         const answer = await send(request);
-        vi.spyOn(world.prisma, '$transaction').mockRejectedValueOnce(new Error('the database blinked'));
+        answerWritesFail(1);
         return answer;
       });
       expect(await drive(id)).toBe('SUCCEEDED');
@@ -274,6 +299,27 @@ describe('the money going out, crashed or raced (story 08-14)', () => {
       door.release();
       expect([(await first).kind, (await second).kind]).toEqual(['send', 'done']);
       expect(await operations(id)).toHaveLength(1);
+    });
+
+    it('the 24 h limit holds when runs cross: the second waits for the gate, and sends nothing', async () => {
+      const ids = [(await queue(number(0), 300_000)).id, (await queue(number(0), 300_000)).id];
+      const door = held();
+      hooks.during = () => door.waiting;
+      const first = book.takeNext(clock, 500_000);
+      await soon();
+      const second = book.takeNext(clock, 500_000);
+      await soon();
+      door.release();
+      expect([(await first).kind, (await second).kind]).toEqual(['send', 'done']);
+      expect(await operations(ids[1]!)).toEqual([]);
+    });
+
+    it('four runs at once, six of 300 000 F: never above 1 000 000 F', async () => {
+      for (let asked = 0; asked < 6; asked++) await queue(number(0), 300_000);
+      await Promise.all([1, 2, 3, 4].map(() => world.job.tick(clock)));
+      await tick();
+      expect(world.amounts()).toEqual([300_000, 300_000, 300_000]);
+      expect(await gate()).toMatchObject({ stopCode: 'DAILY_LIMIT' });
     });
 
     it('cancel during T1: it waits, then is refused', async () => {

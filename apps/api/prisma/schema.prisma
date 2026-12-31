@@ -2285,6 +2285,8 @@ model Disbursement {
   nextStepAt  DateTime
   /// Refusals are counted from here: creation, then the last resume.
   triesFrom   DateTime
+  /// When the owner was last told it waits; null again at each new status.
+  alertedAt   DateTime?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
   settledAt   DateTime?

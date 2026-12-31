@@ -14,7 +14,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WRITE = 'create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany';
 const WRITES = new RegExp(`\\.(?:paymentIntent|providerOperation|disbursement|moneyOutGate)\\s*\\.\\s*(?:${WRITE})\\s*\\(|(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+"(?:PaymentIntent|ProviderOperation|Disbursement|MoneyOutGate)"`);
 /** A call that sends money (story 08-14): through the job alone. */
-const DISBURSE = /\.disburse\s*\(/;
+const DISBURSE = /\.disburse\s*\(|\[\s*['"`]disburse['"`]\s*\]/;
 /** A field access or a quoted key: `body.ETAT`, `['ETATO']`, `'ETATO' in body`. Comments and log words do not match. */
 const RAW_CODE = /\.ETATO?\b|['"`]ETATO?['"`]/;
 const MARK_PAID = /\.markPaid(?:In)?\s*\(/;
@@ -40,6 +40,10 @@ describe('who touches a payment (epic 08 boundaries)', () => {
     expect(WRITES.test('tx.disbursement.findMany({')).toBe(false);
     expect(DISBURSE.test('await this.provider.disburse({ msisdn })')).toBe(true);
     expect(DISBURSE.test('this.book.decide(disburseAnswer)')).toBe(false);
+    expect(DISBURSE.test("await this.provider['disburse']({ msisdn })")).toBe(true);
+    expect(DISBURSE.test('await provider[ "disburse" ](request)')).toBe(true);
+    expect(DISBURSE.test("route === 'disburse'")).toBe(false);
+    expect(DISBURSE.test("['collect', 'disburse']")).toBe(false);
     expect(RAW_CODE.test('numeric(body.ETATO)')).toBe(true);
     expect(RAW_CODE.test("body['ETAT']")).toBe(true);
     expect(RAW_CODE.test('// ETAT 400 is « réussie »')).toBe(false);

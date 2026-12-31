@@ -29,6 +29,7 @@ CREATE TABLE "Disbursement" (
     "pieceMaxXaf" INTEGER,
     "nextStepAt" TIMESTAMP(3) NOT NULL,
     "triesFrom" TIMESTAMP(3) NOT NULL,
+    "alertedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "settledAt" TIMESTAMP(3),

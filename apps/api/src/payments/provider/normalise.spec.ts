@@ -128,6 +128,29 @@ describe('normalise (gap G8): one typed reading of every MMGate answer', () => {
     expect(normalise('status', { ETATO: 402 }, 'OP123')).toEqual({ kind: 'pending' });
   });
 
+  it('a « refused » naming no operation says so: a payout does not take it as final (story 08-14)', () => {
+    expect(normalise('status', { ETATO: 403 }, 'OP123')).toEqual({ kind: 'cancelled', unnamed: true });
+    expect(normalise('status', { IDOPER: 'OP123', ETATO: 403 }, 'OP123')).toEqual({ kind: 'cancelled' });
+  });
+
+  it.each([305, 307, 310, 311, 302])('a payout’s %i beside an IDOPER nobody can read is not « nothing sent » (story 08-14)', (etat) => {
+    for (const IDOPER of [{ id: 'OP9' }, ['OP9'], true])
+      expect(normalise('disburse', { ETAT: etat, IDOPER })).toEqual({ kind: 'unknown', raw: { route: 'disburse', etat, codeInterpretation: null } });
+    // An absent one is still absent, and a collection reads as before.
+    expect(normalise('disburse', { ETAT: etat, IDOPER: null }).kind).not.toBe('unknown');
+    expect(normalise('collect', { ETAT: 203, IDOPER: { id: 'OP9' } })).toEqual({ kind: 'bad_number' });
+  });
+
+  it('a payout’s answer is compared with what was asked, and keeps neither (story 08-14)', () => {
+    const sent = { msisdn: '671731400', amountXaf: 14_000 };
+    const read = (more: Record<string, unknown>) => normalise('disburse', { ETAT: 300, IDOPER: 'OP9', ...more }, undefined, sent);
+    const same = { kind: 'accepted', idoper: 'OP9' };
+    for (const more of [{}, { MONT: 14_000, BENO: '671731400' }, { MONT: '14000', BENO: '237671731400' }, { MONT: '14000.00', BENO: '+237 671 73 14 00' }, { MONT: null, BENO: '' }, { BENO: 671731400 }]) expect(read(more), JSON.stringify(more)).toEqual(same);
+    for (const MONT of [13_999, 140_000, 'a lot', 0]) expect(read({ MONT }), String(MONT)).toEqual({ ...same, mismatch: 'amount' });
+    for (const BENO of ['671731401', '23767173140', '*****1400', 'x671731400']) expect(read({ BENO }), BENO).toEqual({ ...same, mismatch: 'recipient' });
+    expect(read({ MONT: 1, BENO: '699999999' })).toEqual({ ...same, mismatch: 'both' });
+  });
+
   it('keeps nothing of an unknown body but the route, the code and its interpretation', () => {
     const body = { ETAT: 777, EXPO: '671731432', token: 'never', codeInterpretation: 'SOMETHING_NEW' };
     const raw = { route: 'collect', etat: 777, codeInterpretation: 'SOMETHING_NEW' };

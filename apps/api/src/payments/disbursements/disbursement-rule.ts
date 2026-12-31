@@ -23,11 +23,11 @@ const REFUSALS_WINDOW_MS = 24 * HOUR;
 export const NO_PIECE_WAIT_MS = 30 * MINUTE;
 /** After a 600 we can explain: MMGate says « about 10 minutes ». */
 export const DUPLICATE_WAIT_MS = 15 * MINUTE;
-/** How old, at most, the request a 600 repeats may be. */
-export const TWIN_WINDOW_MS = HOUR;
+/** How old, at most, the request a 600 repeats may be: MMGate refuses one for « about 10 minutes ». */
+export const TWIN_WINDOW_MS = 15 * MINUTE;
 
 /** Why money stops leaving, for everyone, until the owner restarts it. */
-export type GateStopCode = 'CEILING' | 'BALANCE' | 'AUTH' | 'IDENTIFICATION' | 'UNKNOWN_ANSWER' | 'DAILY_LIMIT';
+export type GateStopCode = 'CEILING' | 'BALANCE' | 'AUTH' | 'IDENTIFICATION' | 'UNKNOWN_ANSWER' | 'DAILY_LIMIT' | 'MISMATCH';
 export type HeldReason = 'ORIGIN_REFUSED' | 'IDENTIFICATION' | 'INVALID_REQUEST' | 'TRIES_EXHAUSTED' | 'NOT_SENT';
 export type FailedReason = 'REFUSED' | 'BAD_NUMBER' | 'CANCELLED';
 
@@ -46,7 +46,7 @@ const nothingSent = (stop: GateStopCode | null, report = false): AnswerDecision 
 
 /**
  * What an answer to `disburse` does to its operation and to the gate. `twin`: we have another
- * operation with an IDOPER, the same number and amount, under 1 h old, which a plain 600 then
+ * operation with an IDOPER, the same number and amount, under 15 min old, which a plain 600 then
  * repeats. Without it, something outside our records sent that request: the money may have left.
  */
 export function decideAnswer(answer: DisburseAnswer, twin: boolean): AnswerDecision {
@@ -54,7 +54,8 @@ export function decideAnswer(answer: DisburseAnswer, twin: boolean): AnswerDecis
   if (answer === 'unreachable') return NOBODY_KNOWS;
   switch (answer.kind) {
     case 'accepted':
-      return { to: 'ACCEPTED', idoper: answer.idoper, stop: null, report: answer.unexpected !== undefined };
+      // Another amount or number than asked: the operation is followed, never sent again, and all else stops.
+      return { to: 'ACCEPTED', idoper: answer.idoper, stop: answer.mismatch ? 'MISMATCH' : null, report: answer.unexpected !== undefined };
     case 'modem_liquidity':
     case 'bad_number':
       return nothingSent(null);

@@ -21,19 +21,26 @@ export type ProviderRoute = 'collect' | 'disburse' | 'status' | 'balance';
 /** What an unknown answer keeps: never the body, which may hold a number or a name. */
 export type UnknownAnswer = { route: ProviderRoute; etat: number | null; codeInterpretation: string | null };
 
+/** What a payout's answer names that was not asked (story 08-14): the amount, the number, or both. */
+export type Mismatch = 'amount' | 'recipient' | 'both';
+
 export type ProviderAnswer =
   /**
    * Inserted (collection 200, payout 300), with its IDOPER: not paid yet, follow it. `unexpected`: an
    * IDOPER came under another code; it is followed all the same, and reported.
    * `orange`: the answer is an Orange one (story 08-02), whatever the collection was sent as.
+   * `mismatch`: a payout's `MONT` or `BENO` is not what was asked (story 08-14); neither is kept.
    */
-  | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer; orange?: OrangeAnswer }
+  | { kind: 'accepted'; idoper: string; unexpected?: UnknownAnswer; orange?: OrangeAnswer; mismatch?: Mismatch }
   /** Status 401 / 402: paying, or awaiting the payer's validation. */
   | { kind: 'pending' }
   /** Status 400: done. */
   | { kind: 'succeeded' }
-  /** Status 403: refused or cancelled on the phone. Final, nothing taken. */
-  | { kind: 'cancelled' }
+  /**
+   * Status 403: refused or cancelled on the phone. Final, nothing taken. `unnamed`: the answer names no
+   * operation; a collection takes it all the same (story 08-01), a payout does not (story 08-14).
+   */
+  | { kind: 'cancelled'; unnamed?: true }
   /** A send failure (201 / 301) with no IDOPER: nothing was inserted, the phone was never asked. */
   | { kind: 'not_sent' }
   /**
@@ -89,8 +96,9 @@ function idoperOf(body: Record<string, unknown>): string | null {
 /**
  * The answer of `route` for the JSON `body` MMGate returned. `asked`: the IDOPER a status read asked
  * about; an answer that names another operation, or says « réussie » naming none, is `unknown`.
+ * `sent`: what a payout asked, to compare its answer with.
  */
-export function normalise(route: ProviderRoute, body: unknown, asked?: string): ProviderAnswer {
+export function normalise(route: ProviderRoute, body: unknown, asked?: string, sent?: { msisdn: string; amountXaf: number }): ProviderAnswer {
   if (!isRecord(body)) return unknown(route, null, null);
   const interpretation = typeof body.codeInterpretation === 'string' && CONSTANT.test(body.codeInterpretation) ? body.codeInterpretation : null;
   const etat = codeOf(body.ETAT);
@@ -116,8 +124,11 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
       const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
       // 200 only: a « send failed » (201) asks nobody to dial.
       const orange = route === 'collect' ? orangeOf(body, etat === 200 && !twice) : null;
-      return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}) };
+      const mismatch = route === 'disburse' && sent ? mismatchOf(body, sent) : null;
+      return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}), ...(mismatch ? { mismatch } : {}) };
     }
+    // A payout naming an operation we cannot read: the money may have left, whatever its code.
+    if (route === 'disburse' && body.IDOPER != null && typeof body.IDOPER !== 'string') return unknown(route, etat, interpretation);
   }
 
   // The interpretations name their case whatever the number says.
@@ -135,7 +146,7 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string): 
         if (asked !== undefined && named !== asked && (named !== null || etato === 400)) return unknown(route, etato, interpretation);
         if (etato === 400) return { kind: 'succeeded' };
         if (etato === 401 || etato === 402) return { kind: 'pending' };
-        if (etato === 403) return { kind: 'cancelled' };
+        if (etato === 403) return asked !== undefined && named === null ? { kind: 'cancelled', unnamed: true } : { kind: 'cancelled' };
         if (etato === 404) return { kind: 'not_found' };
         return unknown(route, etato, interpretation);
       }
@@ -189,6 +200,25 @@ function orangeOf(body: Record<string, unknown>, expected: boolean): OrangeAnswe
     amountXaf: amountOf(body.MONTANT_A_COMPOSER),
     validationSec: seconds > 0 ? Math.min(seconds, DIAL_SECONDS) : DIAL_SECONDS,
   };
+}
+
+/** A number as MMGate may write it, without its prefix and its spacing; null when it is no text. */
+function nationalOf(value: unknown): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  return String(value)
+    .replace(/[\s().+-]/g, '')
+    .replace(/^(?:00)?237(?=\d{9}$)/, '');
+}
+
+/**
+ * A payout's `MONT` and `BENO` against what was asked (story 08-14). One that is absent says nothing;
+ * one we cannot read is not what was asked.
+ */
+function mismatchOf(body: Record<string, unknown>, sent: { msisdn: string; amountXaf: number }): Mismatch | null {
+  const amount = holds(body.MONT) && amountOf(body.MONT) !== sent.amountXaf;
+  const recipient = holds(body.BENO) && nationalOf(body.BENO) !== sent.msisdn;
+  if (amount && recipient) return 'both';
+  return amount ? 'amount' : recipient ? 'recipient' : null;
 }
 
 /** The codes collections and payouts share. */

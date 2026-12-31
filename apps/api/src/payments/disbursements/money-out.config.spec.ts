@@ -41,6 +41,12 @@ describe('MONEY_OUT and MONEY_OUT_DAILY_MAX_XAF', () => {
     for (const value of ['1.5', '-1', '1e6', 'a lot', '1 000']) expect(() => daily(value)).toThrow(/^MONEY_OUT_DAILY_MAX_XAF must be a whole number/);
   });
 
+  it('never above the 1 000 000 F written in the code: one zero too many is refused', () => {
+    const daily = (value: string) => () => moneyOutConfig('simulated', { NODE_ENV: 'test', MONEY_OUT_DAILY_MAX_XAF: value });
+    expect(daily('1000000')().dailyMaxXaf).toBe(1_000_000);
+    for (const value of ['1000001', '10000000', '999999999999']) expect(daily(value), value).toThrow(/^MONEY_OUT_DAILY_MAX_XAF must be at most 1000000$/);
+  });
+
   it('a production start with MONEY_OUT=on needs SENTRY_DSN: nobody would be told', () => {
     const named = (env: NodeJS.ProcessEnv) => productionProblems({ NODE_ENV: 'production', ...env }, []);
     expect(named({ MONEY_OUT: 'on' })).toEqual(['SENTRY_DSN is missing (MONEY_OUT is on)']);

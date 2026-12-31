@@ -94,7 +94,7 @@ export class SimulatedProvider implements PaymentProvider {
     const idoper = `SIM-${script}-${randomUUID()}`;
     this.steps.set(idoper, 0);
     this.paidOut.set(asked, Date.now());
-    return normalise('disburse', { IDOPER: idoper, ETAT: 300, MONT: request.amountXaf, partner_ref: request.partnerRef, api: 'v2' });
+    return normalise('disburse', { IDOPER: idoper, ETAT: 300, MONT: request.amountXaf, partner_ref: request.partnerRef, api: 'v2' }, undefined, request);
   }
 
   async status(idoper: string): Promise<ProviderAnswer> {

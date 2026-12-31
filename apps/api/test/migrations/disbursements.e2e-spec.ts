@@ -116,7 +116,7 @@ describe(`migration ${MIGRATION}`, () => {
     await db.query(`INSERT INTO "User" ("id", "name", "email", "updatedAt") VALUES ('${USER}', 'Aïcha', 'aicha@example.test', now())`);
     await db.query(`INSERT INTO "Store" ("id", "slug", "name", "district", "updatedAt") VALUES ('${STORE}', 'page-237', 'Page 237', 'Bastos', now())`);
     await db.query(
-      `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "holdExpiresAt", "idempotencyKey") VALUES ('${ORDER}', 'BNH-3112-0001', '${USER}', '${STORE}', 'CUSTOMER_PICKUP', 'PENDING_PAYMENT', 14000, 0, 14000, now(), gen_random_uuid())`,
+      `INSERT INTO "Order" ("id", "ref", "buyerId", "storeId", "mode", "status", "booksXaf", "deliveryFeeXaf", "totalXaf", "commissionRateBps", "providerFeeBps", "buyerShareBps", "buyerFeeXaf", "shopFeeXaf", "holdExpiresAt", "idempotencyKey") VALUES ('${ORDER}', 'BNH-3112-0001', '${USER}', '${STORE}', 'CUSTOMER_PICKUP', 'PENDING_PAYMENT', 14000, 0, 14000, 1000, 0, 0, 0, 1400, now(), gen_random_uuid())`,
     );
     await db.query(`INSERT INTO "PaymentIntent" ("id", "orderId", "purpose", "amountXaf", "operator", "msisdn", "updatedAt") VALUES ('${INTENT}', '${ORDER}', 'COLLECTION', 14000, 'MTN', '671731430', now())`);
     const collect = { intentId: `'${INTENT}'`, kind: `'COLLECT'` };

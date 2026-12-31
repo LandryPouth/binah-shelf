@@ -90,7 +90,7 @@ export class Disbursements {
     const row = await this.locked(tx, disbursementId);
     if (row.status !== 'HELD') throw new DisbursementRefused('NOT_HELD');
     const now = await databaseNow(tx);
-    await tx.disbursement.update({ where: { id: disbursementId }, data: { status: 'QUEUED', reason: null, nextStepAt: now, triesFrom: now } });
+    await tx.disbursement.update({ where: { id: disbursementId }, data: { status: 'QUEUED', reason: null, nextStepAt: now, triesFrom: now, alertedAt: null } });
   }
 
   /** A QUEUED or HELD one is given up, what was paid said to its origin. Refused once a call is under way or unknown. */

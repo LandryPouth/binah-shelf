@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { vi } from 'vitest';
 import { CRON_LOCK, withCronLock } from '../src/common/cron-lock.js';
-import { DISBURSEMENT_JOB, ProviderUnreachable } from '../src/payments/public/index.js';
+import { DisbursementBook, DISBURSEMENT_JOB, MmgateProvider, ProviderUnreachable } from '../src/payments/public/index.js';
 import { DAY, disbursementWorld, HOUR, inserted, MINUTE } from './fixtures/disbursement-world.js';
 
 /**
@@ -279,11 +279,11 @@ describe('the money going out (story 08-14)', () => {
       ['no request of ours that it could repeat', async () => queue(number(0)), DUPLICATE],
       ['an IDOPER beside it', async () => (await twins()).second, { ...DUPLICATE, IDOPER: 'SOMEBODY-ELSE' }],
       [
-        'a request of ours over 1 h old',
+        'a request of ours over 15 min old',
         async () => {
           const { first, second } = await twins();
           const [old] = await operations(first.id);
-          await world.prisma.providerOperation.update({ where: { id: old!.id }, data: { createdAt: new Date(old!.createdAt.getTime() - 61 * MINUTE) } });
+          await world.prisma.providerOperation.update({ where: { id: old!.id }, data: { createdAt: new Date(old!.createdAt.getTime() - 16 * MINUTE) } });
           return second;
         },
         DUPLICATE,
@@ -339,6 +339,69 @@ describe('the money going out (story 08-14)', () => {
     expect(await operations(second.id)).toMatchObject([{ state: 'UNKNOWN', idoper: null }]);
     expect(reports('PAYMENT_IDOPER_TAKEN')).toHaveLength(1);
     expect(await gate()).toMatchObject({ stopCode: 'UNKNOWN_ANSWER' });
+  });
+
+  it('a status 403 naming no operation is no refusal: read again, unknown after 24 h, never paid again', async () => {
+    const [msisdn, originId] = [number(0), randomUUID()];
+    const { id } = await queue(msisdn, 14_000, { originId });
+    await tick();
+    const unnamed = new MmgateProvider('fake-partner-token', 'https://mmgate.example', async () => ({ text: async () => JSON.stringify({ ETATO: 403 }) }));
+    vi.spyOn(world.provider, 'status').mockImplementation((idoper) => unnamed.status(idoper));
+    await tick(6_000);
+    expect(await operations(id)).toMatchObject([{ state: 'ACCEPTED', raw: { kind: 'unknown', etat: 403 } }]);
+    expect((await row(id)).status).toBe('IN_PROGRESS');
+    expect(hooks.told).toEqual([]);
+    await refusal(queue(msisdn, 14_000, { originId, retryOf: id }), 'BAD_RETRY');
+    expect(reports('PROVIDER_UNKNOWN')).toHaveLength(1);
+    await tick(DAY);
+    expect((await row(id)).status).toBe('UNKNOWN');
+    expect(world.sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a long stop of the API, one read without an answer gives nothing up: the answer that follows pays', async () => {
+    const { id } = await queue(number(0));
+    await tick();
+    const status = vi.spyOn(world.provider, 'status').mockRejectedValue(new ProviderUnreachable('network'));
+    await tick(25 * HOUR);
+    expect(await operations(id)).toMatchObject([{ state: 'ACCEPTED' }]);
+    expect((await row(id)).status).toBe('IN_PROGRESS');
+    status.mockResolvedValue({ kind: 'succeeded' });
+    await tick(5 * MINUTE + 1_000);
+    expect((await row(id)).status).toBe('SUCCEEDED');
+    expect(world.sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('past 24 h, an hour of reads without any answer goes to the owner', async () => {
+    const { id } = await queue(number(0));
+    await tick();
+    vi.spyOn(world.provider, 'status').mockRejectedValue(new ProviderUnreachable('network'));
+    await tick(25 * HOUR);
+    for (let read = 0; read < 11; read++) await tick(5 * MINUTE + 1_000);
+    expect((await row(id)).status).toBe('IN_PROGRESS');
+    await tick(5 * MINUTE + 1_000);
+    expect(await operations(id)).toMatchObject([{ state: 'REQUIRES_REVIEW', nextPollAt: null }]);
+    expect((await row(id)).status).toBe('UNKNOWN');
+    expect(world.sent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['another amount', 'amount', { MONT: 13_000 }],
+    ['another recipient', 'recipient', { BENO: '699999999' }],
+  ])('an answer naming %s: followed, reported, everything stopped, nothing sent again', async (_name, mismatch, answered) => {
+    const msisdn = number(0);
+    const [{ id }, next] = [await queue(msisdn), await queue(number(0))];
+    answers({ ETAT: 300, IDOPER: 'SIM-pays-', ...answered });
+    await tick();
+    expect(await operations(id)).toMatchObject([{ state: 'ACCEPTED', raw: { kind: 'accepted', mismatch } }]);
+    expect(await gate()).toMatchObject({ stopped: true, stopCode: 'MISMATCH' });
+    expect(reports('DISBURSEMENT_MISMATCH')).toHaveLength(1);
+    expect(reports('MONEY_OUT_STOPPED_MISMATCH')).toHaveLength(1);
+    expect(await journal('MONEY_OUT_STOPPED')).toMatchObject([{ after: { cause: 'MISMATCH' } }]);
+    expect(await drive(id)).toBe('SUCCEEDED');
+    await tick(DAY);
+    expect(world.sent).toHaveBeenCalledTimes(1);
+    expect(await operations(next.id)).toEqual([]);
+    expect(inspect(world.captured.mock.calls, { depth: 8 })).not.toContain(msisdn);
   });
 
   it('criterion 14: a settled that throws keeps the answer and moves nothing; 5 min later it commits once', async () => {
@@ -509,6 +572,62 @@ describe('the money going out (story 08-14)', () => {
       await tick();
       expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
       expect(reports('MONEY_OUT_STOPPED_BALANCE')).toHaveLength(1);
+    });
+
+    const crashed = (id: string) => world.prisma.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED' } });
+
+    it('one a dead process never reported is told at once, though another was told an hour before', async () => {
+      const first = await queue(number(0));
+      await crashed(first.id);
+      await tick();
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(1);
+      const second = await queue(number(0));
+      await crashed(second.id);
+      await tick(HOUR);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+      await tick(HOUR);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(2);
+    });
+
+    it('one already told as late is owed a new report as soon as it is held or unknown', async () => {
+      const [held, lost] = [await queue(number(0)), await queue(number(0))];
+      const balance = vi.spyOn(world.provider, 'balance').mockRejectedValue(new ProviderUnreachable('timeout'));
+      await tick();
+      await tick(2 * HOUR + MINUTE);
+      expect(reports('DISBURSEMENT_LATE')).toHaveLength(2);
+      for (const id of [held.id, lost.id]) expect((await row(id)).alertedAt).not.toBeNull();
+      balance.mockRestore();
+      // The book alone, as a process that dies before its reminders.
+      const book = world.app.get(DisbursementBook);
+      hooks.allow = (id) => id !== held.id;
+      expect((await book.takeNext(world.clock, 1_000_000)).kind).toBe('held');
+      expect((await row(held.id)).alertedAt).toBeNull();
+      const turn = await book.takeNext(world.clock, 1_000_000);
+      if (turn.kind !== 'send') throw new Error(`not sent: ${turn.kind}`);
+      await book.writeAnswer(turn.taken.operationId, lost.id, 'unreachable', world.clock);
+      await book.end(lost.id, world.clock);
+      expect((await row(lost.id)).status).toBe('UNKNOWN');
+      expect((await row(lost.id)).alertedAt).toBeNull();
+    });
+
+    it('more than 100 waiting: the oldest are named first, the rest counted and named at the next run', async () => {
+      const now = Date.now();
+      await world.prisma.disbursement.createMany({
+        data: Array.from({ length: 101 }, (_, index) => ({ kind: 'SHOP' as const, originId: randomUUID(), operator: 'MTN' as const, msisdn: '671731400', amountXaf: 1_000, status: 'HELD' as const, reason: 'ORIGIN_REFUSED', nextStepAt: new Date(now), triesFrom: new Date(now), createdAt: new Date(now - (101 - index) * 1_000) })),
+      });
+      const newest = await world.prisma.disbursement.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      const lines: string[] = [];
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation((...args: unknown[]) => {
+        lines.push(String(args[0]));
+      });
+      await tick();
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(100);
+      expect(reports('DISBURSEMENT_MORE_WAITING')).toHaveLength(1);
+      expect(lines.join('\n')).toMatch(/\b1 more\b/);
+      expect(lines.join('\n')).not.toContain(newest.id);
+      await tick(MINUTE);
+      expect(reports('DISBURSEMENT_HELD')).toHaveLength(101);
+      expect(lines.join('\n')).toContain(newest.id);
     });
 
     it('a missing gate reads as stopped, and is told', async () => {

@@ -46,6 +46,11 @@ describe('what each answer to `disburse` does (story 08-14, the spec’s table)'
     if ((body as { ETAT?: unknown }).ETAT !== 600) expect(decideAnswer(read(body), true)).toEqual(decideAnswer(read(body), false));
   });
 
+  it('another amount or number than asked: followed all the same, and everything stops', () => {
+    const answer = normalise('disburse', { ETAT: 300, IDOPER: 'OP1', MONT: 13_000 }, undefined, { msisdn: '671731400', amountXaf: 14_000 });
+    expect(decideAnswer(answer, false)).toEqual({ to: 'ACCEPTED', idoper: 'OP1', stop: 'MISMATCH', report: false });
+  });
+
   it('a timeout or the network: unknown; a call never made: cancelled', () => {
     expect(decideAnswer('unreachable', false)).toMatchObject(unknown);
     expect(decideAnswer('not_called', false)).toEqual({ to: 'CANCELLED', stop: null, report: false });

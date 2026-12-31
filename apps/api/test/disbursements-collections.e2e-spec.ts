@@ -42,7 +42,9 @@ describe('collections and payouts at the same time (story 08-14)', () => {
     const { id } = await world.prisma.order.findUniqueOrThrow({ where: { ref: body.ref }, select: { id: true } });
     const pay = (msisdn: string) => cart.http().post(`/v1/orders/${body.ref}/payments`).set('Cookie', account.cookie).send({ operator: 'MTN', msisdn }).expect(202);
     const collections = () => world.prisma.providerOperation.findMany({ where: { intent: { orderId: id } }, orderBy: { createdAt: 'asc' } });
-    return { pay, collections };
+    /** What the reader was asked for: the books and their fee (story 08-03). */
+    const asked = async () => (await world.prisma.paymentIntent.findFirstOrThrow({ where: { orderId: id }, select: { amountXaf: true } })).amountXaf;
+    return { pay, collections, asked };
   }
   const readPayments = (ms: number) => poller.poll(() => new Date(Date.now() + ms));
   const DUPLICATE = { ETAT: 600, codeInterpretation: 'DOUBLON_OPERATION_PROBABLE' };
@@ -86,13 +88,13 @@ describe('collections and payouts at the same time (story 08-14)', () => {
   });
 
   it('a refund equal to a collection just received: its 600 is explained, and it is sent 15 min later', async () => {
-    const { pay } = await reader('refunded');
+    const { pay, asked } = await reader('refunded');
     const msisdn = number(0);
     await pay(msisdn);
     await readPayments(6_000);
     await readPayments(12_000);
     world.answers(DUPLICATE);
-    const refund = await queue(msisdn, 14_000, { kind: 'REFUND' });
+    const refund = await queue(msisdn, await asked(), { kind: 'REFUND' });
     await tick();
     expect(await operations(refund.id)).toMatchObject([{ state: 'CANCELLED' }]);
     expect((await row(refund.id)).status).toBe('QUEUED');
@@ -102,7 +104,7 @@ describe('collections and payouts at the same time (story 08-14)', () => {
   });
 
   it('a collection asked since with no IDOPER explains nothing: an older try’s number is not known', async () => {
-    const { pay, collections } = await reader('older-try');
+    const { pay, collections, asked } = await reader('older-try');
     // Accepted then refused on the phone, then a second try on another number, refused without an IDOPER.
     await pay(number(3));
     await readPayments(6_000);
@@ -112,7 +114,7 @@ describe('collections and payouts at the same time (story 08-14)', () => {
     expect((await collections()).map(({ state, idoper }) => [state, idoper === null])).toEqual([['CANCELLED', false], ['CANCELLED', true]]);
 
     world.answers(DUPLICATE);
-    const refund = await queue(second, 14_000, { kind: 'REFUND' });
+    const refund = await queue(second, await asked(), { kind: 'REFUND' });
     await tick();
     expect((await row(refund.id)).status).toBe('UNKNOWN');
     expect(await world.gate()).toMatchObject({ stopped: true, stopCode: 'UNKNOWN_ANSWER' });
