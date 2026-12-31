@@ -38,6 +38,8 @@
       "shopWords": "Le mot de la boutique",
       "edition": "Édition",
       "language": "Langue",
+      "titleRow": "Titre",
+      "otherTitle": "<i>{title}</i> · {language}",
       "languageUnknown": "Langue non précisée",
       "languageChoice": {
         "name": "Langue des exemplaires",
@@ -3335,6 +3337,7 @@
     "remove": "Retirer ce titre",
     "removeTitle": "Retirer « {title} » ?",
     "removeDescription": "Ce titre ne sera plus cherché ni affiché, et personne ne pourra le recréer.",
+    "separatesDescription": "« {title} » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis.",
     "cancel": "Annuler",
     "removed": "Titre retiré.",
     "failed": "Le titre n’a pas pu être retiré. Réessayez.",

@@ -97,7 +97,7 @@ export function BookCard({ book, layout = "responsive", badge, language }: { boo
         </p>
         <p className={`mt-0.5 text-[13px] text-ink-2 ${l.rowOnly}`}>{shops}</p>
         {/* Story 15-11: one card per book, all languages together. */}
-        <LanguagesLine languages={book.languages} className="mt-0.5 block truncate text-[13px] text-muted" />
+        <LanguagesLine languages={book.languages} titleLanguage={book.titleLanguage} className="mt-0.5 block truncate text-[13px] text-muted" />
         {copyPhoto ? (
           <p className={`mt-1.5 ${l.rowOnly}`}>
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">

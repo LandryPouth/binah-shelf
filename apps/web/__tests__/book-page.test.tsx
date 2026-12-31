@@ -87,6 +87,7 @@ const offer = (n: number, name: string, priceXaf: number, over: Partial<Offer> =
   coverIncluded: false,
   tableOfContentsUrl: null,
   language: "fr",
+  title: null,
   description: null,
   handover: PICKUP_ONLY,
   ...over,
@@ -429,6 +430,48 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await renderPage({ ...book, language: "fr" });
       expect(rows().map(where)).toEqual([null, null, null]);
       expect(screen.getByText("Français")).toBeInTheDocument();
+    });
+  });
+
+  describe("a copy under the book's other title (story 15-12)", () => {
+    const ENGLISH = offer(4, "Page 237", 3000, { language: "en", title: "Houseboy", quantity: 1, store: PAGE.store });
+    const paired: BookPageData = { ...book, title: "Une vie de boy", offers: [ENGLISH, ESSOS], shopsCount: 2 };
+    const where = (row: HTMLElement) => row.querySelector("[data-slot=offer-language]")?.textContent ?? null;
+    const bar = () => document.querySelector<HTMLElement>("[data-slot=bar-title]");
+
+    it("its row says that title and its language, its buttons name it; the other rows say their language alone", async () => {
+      await renderPage(paired);
+      expect(rows().map(where)).toEqual(["Houseboy · Anglais", "Français"]);
+      const names = within(rows()[0]!)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "")
+        .filter((name) => name.includes("Page 237, "));
+      expect(names.length).toBeGreaterThanOrEqual(3);
+      for (const name of names) expect(name).toContain("Bon état, Houseboy, Anglais, ");
+      // Not every copy is under that title: the bar counts the shops.
+      expect(bar()).toBeNull();
+    });
+
+    it("one language among the offers: the other title is still said with its language", async () => {
+      await renderPage({ ...paired, offers: [ENGLISH], shopsCount: 1 }, null, "en");
+      expect(rows().map(where)).toEqual(["Houseboy · English"]);
+    });
+
+    it("every copy under it: the phone bar says the title and its language, and its cart button names it", async () => {
+      await renderPage({ ...paired, offers: [ENGLISH], shopsCount: 1, minPriceXaf: 3000, maxPriceXaf: 3000 });
+      expect(bar()).toHaveTextContent("Houseboy · Anglais");
+      expect(within(bar()!.parentElement!.parentElement!).getByRole("button", { name: /Houseboy/ })).toBeInTheDocument();
+    });
+
+    it("« L'exemplaire » has a « Titre » row", async () => {
+      await renderPage(paired);
+      await userEvent.setup().click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire de Page 237|^Voir les photos/ }));
+      const copy = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>("[data-slot=offer-copy]");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      expect(within(copy).getByText("Titre").parentElement).toHaveTextContent("TitreHouseboy");
     });
   });
 
@@ -863,7 +906,7 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
     unmount();
     await renderPage({
       ...book,
-      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 6000, matchedAlias: null, languages: ["fr"] }],
+      sameRayon: [{ slug: "munyal", title: "Munyal", author: "Djaïli Amadou Amal", photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 6000, matchedAlias: null, titleLanguage: null, languages: ["fr"] }],
     });
     const rail = screen.getByRole("list", { name: "Livres du même rayon" });
     const link = within(rail).getByRole("link");
@@ -1150,8 +1193,8 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
 
   describe("other titles (story 15-03)", () => {
     const titles = [
-      { id: id(901), title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true },
-      { id: id(902), title: "Der Boy", language: "de", linkedSlug: null, fullWeight: false },
+      { id: id(901), title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true, separates: false },
+      { id: id(902), title: "Der Boy", language: "de", linkedSlug: null, fullWeight: false, separates: false },
     ];
 
     it("lists each title in the reader's words, a link to the linked book on sale, nothing to remove for a reader", async () => {
@@ -1174,6 +1217,13 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       await userEvent.setup().click(within(dialog).getByRole("button", { name: "Retirer ce titre" }));
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Titre retiré."));
       expect(fetchMock).toHaveBeenCalledWith(`/api/v1/admin/title-aliases/${id(901)}`, expect.objectContaining({ method: "DELETE" }));
+    });
+
+    it("story 15-12: removing the book's own other title says it becomes a book of its own again", async () => {
+      getSessionUser.mockResolvedValue({ id: "a1", name: "Admin", email: "admin@example.com", role: "ADMIN", emailVerified: true, locale: null });
+      await renderPage({ ...book, otherTitles: [{ ...titles[0]!, separates: true }] });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Retirer ce titre" }));
+      expect(screen.getByRole("alertdialog")).toHaveTextContent("« Houseboy » redeviendra un livre à part, avec ses propres exemplaires. Ces deux titres ne seront plus réunis.");
     });
 
     it("an admin past the second factor's 12 hours is told to open the guichet, never « Titre retiré » (story 10-07, review 1)", async () => {

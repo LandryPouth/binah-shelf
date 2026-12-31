@@ -38,6 +38,8 @@
       "shopWords": "A word from the shop",
       "edition": "Edition",
       "language": "Language",
+      "titleRow": "Title",
+      "otherTitle": "<i>{title}</i> · {language}",
       "languageUnknown": "Language not given",
       "languageChoice": {
         "name": "Language of the copies",
@@ -3335,6 +3337,7 @@
     "remove": "Remove this title",
     "removeTitle": "Remove “{title}”?",
     "removeDescription": "This title will no longer be searched or shown, and nobody can create it again.",
+    "separatesDescription": "“{title}” will be a separate book again, with its own copies. These two titles will not be joined again.",
     "cancel": "Cancel",
     "removed": "Title removed.",
     "failed": "The title could not be removed. Try again.",

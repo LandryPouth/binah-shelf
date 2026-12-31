@@ -72,7 +72,8 @@ export function BookTitles({ titles, admin }: { titles: BookPageTitle[]; admin: 
           open={asking !== null}
           onOpenChange={(open) => !open && !busy && setAsking(null)}
           title={t("removeTitle", { title: asking?.title ?? "" })}
-          description={t("removeDescription")}
+          // The book's own other title (story 15-12): removing it makes two books of one.
+          description={asking?.separates ? t("separatesDescription", { title: asking.title }) : t("removeDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("remove")}
           destructive

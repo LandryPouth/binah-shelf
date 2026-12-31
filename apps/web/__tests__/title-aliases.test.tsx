@@ -44,7 +44,7 @@ const card = (over: Partial<Card> = {}): Card => ({
   photoIsCover: false,
   shopsCount: 1,
   minPriceXaf: 3000,
-  matchedAlias: null,
+  matchedAlias: null, titleLanguage: null,
   languages: ["fr"],
   ...over,
 });
@@ -88,8 +88,8 @@ describe("the book's JSON-LD (criterion 9)", () => {
   it("names the trusted titles (`alternateName`) and the linked book on sale (`workTranslation`)", () => {
     const data = bookJsonLd(
       page([
-        { id: "a", title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true },
-        { id: "b", title: "Boy du Roi", language: "en", linkedSlug: null, fullWeight: false },
+        { id: "a", title: "Houseboy", language: "en", linkedSlug: "houseboy", fullWeight: true, separates: false },
+        { id: "b", title: "Boy du Roi", language: "en", linkedSlug: null, fullWeight: false, separates: false },
       ]),
       "https://binah.cm/fr/books/une-vie-de-boy",
       (slug) => `https://binah.cm/fr/books/${slug}`,
@@ -102,7 +102,7 @@ describe("the book's JSON-LD (criterion 9)", () => {
 
   it("a page link the search does not trust fully names no translation (review round 4)", () => {
     const data = bookJsonLd(
-      page([{ id: "c", title: "Linked own sheet", language: "en", linkedSlug: "own-sheet", fullWeight: false }]),
+      page([{ id: "c", title: "Linked own sheet", language: "en", linkedSlug: "own-sheet", fullWeight: false, separates: false }]),
       "https://binah.cm/fr/books/une-vie-de-boy",
       (slug) => `https://binah.cm/fr/books/${slug}`,
     );
