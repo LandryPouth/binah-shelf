@@ -71,7 +71,7 @@ Not done here: a production build, a real phone, any real MMGate call.
 
 ### Rollback Notes
 
-Revert the story's commits, then `apps/api/prisma/rollbacks/20261231120000_order_service_fees.down.sql` (`psql -v ON_ERROR_STOP=1 -1 -f …`), API stopped. It refuses, changing nothing, if an order has a reader's fee or if a shop's kept share differs from the old commission formula. Once a fee has been charged, correct forward; to stop charging: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart. Proved by `test/migrations/order-service-fees.e2e-spec.ts`.
+Revert the story's commits, then `apps/api/prisma/rollbacks/20261231120000_order_service_fees.down.sql` (`psql -v ON_ERROR_STOP=1 -1 -f …`), API stopped. It refuses, changing nothing, if an order has a reader's fee or if a shop's kept share differs from the old commission formula. Once a fee has been charged, correct forward; to stop charging: `COMMISSION_RATE_BPS=0` and `PROVIDER_FEE_BPS=0`, restart (since story 08-12, once rates are saved in « Guichet · Réglages »: set both to 0 there instead). Proved by `test/migrations/order-service-fees.e2e-spec.ts`.
 
 ## Test Exemption
 

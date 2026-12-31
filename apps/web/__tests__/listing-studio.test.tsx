@@ -1642,3 +1642,12 @@ describe("« Scanner le code-barres » (story 15-10)", () => {
     }
   });
 });
+
+describe("what the seller receives (story 08-12)", () => {
+  it("AC 7: the studio passes the shop's share to its preview", () => {
+    server = draftOf();
+    api();
+    renderWithIntl(<ListingStudio draft={server} shopName="Page 237" shopRateBps={650} />);
+    expect(document.querySelector("[data-slot=preview-receive]")!.textContent!.replace(/\s/g, " ")).toBe("Votre prix moins 6,5 %");
+  });
+});

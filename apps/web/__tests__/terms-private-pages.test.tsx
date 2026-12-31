@@ -75,6 +75,7 @@ const adminPages = [
   ["/admin/journal", () => import("@/app/[locale]/(admin)/admin/journal/page")],
   ["/admin/orders", () => import("@/app/[locale]/(admin)/admin/orders/page")],
   ["/admin/orders/<ref>", () => import("@/app/[locale]/(admin)/admin/orders/[ref]/page")],
+  ["/admin/settings", () => import("@/app/[locale]/(admin)/admin/settings/page")],
   ["/admin/translation", () => import("@/app/[locale]/(admin)/admin/translation/page")],
 ] as const;
 

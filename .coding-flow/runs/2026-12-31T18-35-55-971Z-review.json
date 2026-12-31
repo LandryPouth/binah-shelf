@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T18:35:55.971Z",
+  "story": "epics/epic-08-payment/story-08-12-adjust-rates",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "quick",
+    "tests": "deep",
+    "security": "deep",
+    "quality": "quick",
+    "e2e": "deep"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 1
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T18:35:53.901Z",
+    "git": {
+      "commit": "d27dc3806774a9082f6243a052ab116d9b4c44f3",
+      "shortCommit": "d27dc38",
+      "branch": "story-08-12-rates-page",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "3e0e766e1fcc55dca9d1d4b3daa40f1dd68d15c1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}
