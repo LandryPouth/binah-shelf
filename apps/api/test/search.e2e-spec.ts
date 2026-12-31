@@ -991,6 +991,16 @@ describe('GET /v1/search', () => {
       ]);
     });
 
+    it('no « Paru en » either when the printing that matched by its own text is not the one shown', async () => {
+      // Only the English printing holds the words itself (its publisher); only the French one, shown on /fr, has them as another title.
+      const own = await printing('own-en', 'Calebasse Quinzaine', 'Ada Quinzaine', 'en', { publisher: 'Maison Tamtam Quinzaine' });
+      const shown = await printing('own-fr', 'Calebasse Quinzaine', 'Ada Quinzaine', 'fr');
+      await copy(own, third.id, 2200);
+      await copy(shown, third.id, 2300);
+      await prisma.bookTitleAlias.create({ data: { bookId: shown.id, title: 'Quinzaine Tamtam Maison', language: 'de', source: 'OPEN_LIBRARY', sourceRef: 'OL-tamtam' } });
+      expect((await find({ q: 'maison tamtam quinzaine', lang: 'fr' })).items).toEqual([expect.objectContaining({ slug: shown.slug, matchedAlias: null })]);
+    });
+
     it('a shop’s own list keeps one card per copy, each with its printing', async () => {
       const res = (await get('/v1/search/copies', { q: 'profondeur quinzaine', store: both.slug })).body as { items: unknown[] };
       const items = res.items as unknown as Array<{ priceXaf: number; book: { slug: string; author: string } }>;
