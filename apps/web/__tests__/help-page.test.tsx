@@ -8,11 +8,12 @@ import fr from "../messages/fr.json";
 import { leafKeys, messageAt, type MessageTree } from "./text-checks";
 
 /** Story 10-01: `/help` (boards Aide, Aide-mobile) and its « Une idée ? ». */
-const page = vi.hoisted(() => ({ locale: "fr" as "fr" | "en", user: null as null | { id: string } }));
+const page = vi.hoisted(() => ({ locale: "fr" as "fr" | "en", user: null as null | { id: string }, shopRateBps: 0 as number | null }));
+vi.mock("@/lib/pricing-server", () => ({ getShopRateBps: async () => page.shopRateBps }));
 vi.mock("next-intl/server", async () => {
   const { createTranslator: translator } = await import("next-intl");
   const all = { fr: (await import("../messages/fr.json")).default, en: (await import("../messages/en.json")).default };
-  return { getTranslations: async (namespace: string) => translator({ locale: page.locale, messages: all[page.locale], namespace: namespace as "help" }) };
+  return { getLocale: async () => page.locale, getTranslations: async (namespace: string) => translator({ locale: page.locale, messages: all[page.locale], namespace: namespace as "help" }) };
 });
 vi.mock("@/components/shell/client-messages", () => ({ ClientMessages: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/lib/session", () => ({ getSessionUser: async () => page.user }));
@@ -42,6 +43,7 @@ async function show({ locale = "fr", env = CONTACT, signedIn = false }: { locale
 
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
+  page.shopRateBps = 0;
   openModal.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
@@ -200,6 +202,25 @@ describe("help messages (story 10-01)", () => {
     }
   });
 
+  it.each<[number | null, "fr" | "en", RegExp]>([
+    [0, "fr", /^Rien : vous recevez le prix de vos livres et vos frais de livraison en entier\. S’il y a des frais de service, le lecteur les paie en plus\./],
+    [0, "en", /^Nothing: you receive the price of your books and your delivery fee in full\. If there is a service fee, the reader pays it on top\./],
+    [650, "fr", /^6,5\s% du prix de vos livres, jamais sur la livraison\./],
+    [650, "en", /^6\.5% of the price of your books, never on delivery\./],
+    [null, "fr", /^Votre part éventuelle des frais de service est écrite sur chaque commande\.$/],
+    [null, "en", /^Any part of the service fee that you pay is written on each order\.$/],
+  ])("story 08-12, AC 7: « Que me coûte une vente ? » with a shop share of %j in %s", async (shopRateBps, locale, answer) => {
+    page.shopRateBps = shopRateBps;
+    await show({ locale });
+    fireEvent.click(screen.getByRole("button", { name: (locale === "fr" ? fr : en).help.sellers.items.commission.q }));
+    expect(screen.getByText(answer)).toBeInTheDocument();
+  });
+
+  it("story 08-12: « Que sont les frais de service ? » promises no line to a reader who pays none", () => {
+    expect(fr.help.faq.items.fees.a).toContain("S’il y en a à votre charge, vous les voyez dans votre panier, puis avant de payer.");
+    expect(en.help.faq.items.fees.a).toContain("If any of it is yours to pay, you see it in your cart, then before you pay.");
+  });
+
   it("fr and en hold the same keys for help, ideas and adminIdeas", () => {
     for (const namespace of ["help", "ideas", "adminIdeas"] as const)
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
@@ -221,6 +242,6 @@ describe("help messages (story 10-01)", () => {
     // Story 09-04: the answer sends the reader to the order's « Un souci avec cette commande ? ».
     expect(fr.help.faq.items.problem.a).toContain("Un souci avec cette commande ?");
     const t = createTranslator({ locale: "fr", messages: fr, namespace: "help" });
-    expect(t("sellers.items.commission.a")).toContain("Le lecteur paie des frais de service en plus.");
+    expect(t("sellers.items.commission.a")).toContain("le lecteur les paie en plus.");
   });
 });

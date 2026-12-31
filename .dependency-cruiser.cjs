@@ -364,12 +364,12 @@ module.exports = {
     },
     {
       name: 'pricing-boundaries',
-      comment: 'Story 08-03 : pricing est une feuille (cart, orders et plus tard payments la lisent sans cycle) : prisma, common et, du client Prisma généré, client et enums seulement.',
+      comment: 'Story 08-03 : pricing est une feuille (cart, orders et plus tard payments la lisent sans cycle) : prisma, common et, du client Prisma généré, client et enums seulement. Story 08-12 : audit/public (la ligne PRICING_CHANGED du journal).',
       severity: 'error',
       from: { path: '^apps/api/src/pricing/' },
       to: {
         path: '^apps/api/src/',
-        pathNot: '^apps/api/src/(pricing/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
+        pathNot: '^apps/api/src/(pricing/|audit/public/|prisma/|common/|generated/prisma/(client|enums)\\.ts$)',
       },
     },
     {

@@ -94,12 +94,15 @@ export function ListingStudio({
   shopName,
   photosAvailable = true,
   suspension: suspendedAtOpening = null,
+  shopRateBps = null,
 }: {
   draft: ListingDraft;
   shopName: string;
   photosAvailable?: boolean;
   /** The shop's suspension when the page was read (story 10-03): the studio says so, as « Mes livres » does. */
   suspension?: MySuspension;
+  /** The shop's share of the service fee (story 08-12), for what the preview says the seller receives. */
+  shopRateBps?: number | null;
 }) {
   const t = useTranslations("studio");
   const tForm = useTranslations("listingForm");
@@ -584,6 +587,7 @@ export function ListingStudio({
       condition={values.copy.condition}
       priceXaf={readPrice(values.copy.price)}
       shopName={shopName}
+      shopRateBps={shopRateBps}
       photoUrl={mainUrl ?? (coverKept ? coverImage : null)}
       photoIsCover={!mainUrl && coverKept}
     />
