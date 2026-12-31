@@ -212,6 +212,20 @@ describe("disputes: each book's language (story 15-15)", () => {
     expect(said()).toEqual(["Langue : Anglais", "Langue : Français"]);
   });
 
+  it("a one-book order: the reader's page names the book and its language, in the form and once opened (criteria 5, 7)", () => {
+    const one = [items[0]!];
+    const form = renderWithIntl(<ReaderDispute view={{ ...VIEW, items: one }} />);
+    expect(document.querySelector("[data-slot=dispute-books]")?.textContent).toBe("Deep WorkLangue : Anglais");
+    form.unmount();
+    renderWithIntl(<ReaderDispute view={{ ...OPEN, items: one }} />);
+    expect(document.querySelector("[data-slot=dispute-books]")?.textContent).toBe("Deep WorkLangue : Anglais");
+  });
+
+  it("an open dispute names only the books it is about", () => {
+    renderWithIntl(<ReaderDispute view={{ ...OPEN, items }} />);
+    expect(said()).toEqual(["Langue : Anglais"]);
+  });
+
   it("the refunded titles name a language that is not the page's (criterion 8)", () => {
     renderWithIntl(<ReaderDispute view={refunded({ ...OPEN, items })} />);
     expect(document.body.textContent).toContain("Rembourse : Deep Work (anglais), Deep Work");

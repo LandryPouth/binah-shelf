@@ -52,6 +52,12 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
         ) : view.dispute ? (
           <DisputeStatusLine dispute={view.dispute} side="reader" storeName={view.storeName} className="mt-3 max-w-[620px] text-base" />
         ) : null}
+        {showForm ? (
+          // The form lists the books only when there are several: one book is named here (story 15-15).
+          view.items.length === 1 ? <BooksNamed items={view.items} /> : null
+        ) : view.dispute ? (
+          <BooksNamed items={disputedItems(view.items, view.dispute.itemIds)} />
+        ) : null}
       </header>
 
       <div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-11">
@@ -80,6 +86,25 @@ export function ReaderDispute({ view: initial }: { view: DisputeView }) {
         <HowItGoes shop={view.storeName} />
       </div>
     </article>
+  );
+}
+
+/** The books the dispute is about; all of them when it names none. */
+function disputedItems(items: DisputeView["items"], ids: string[]) {
+  return ids.length > 0 ? items.filter((item) => ids.includes(item.id)) : items;
+}
+
+/** A line per book: its title and the language ordered. */
+function BooksNamed({ items }: { items: DisputeView["items"] }) {
+  return (
+    <ul data-slot="dispute-books" className="mt-2 text-[14.5px] text-ink-2">
+      {items.map((item) => (
+        <li key={item.id} className="flex flex-wrap items-baseline gap-x-2.5">
+          <span className="font-serif text-[19px] text-ink">{item.title}</span>
+          <CopyLanguage language={item.language} className="text-muted" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
