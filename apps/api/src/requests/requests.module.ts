@@ -2,8 +2,9 @@ import { Module, type OnModuleInit } from '@nestjs/common';
 import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { AccountDeletionHooks, AccountDeletionHooksModule } from '../identity/public/index.js';
-import { CopyPublishedHooks, CopyPublishedHooksModule, RequestPhotosModule } from '../listings/public/index.js';
+import { CopyPublishedHooks, CopyPublishedHooksModule, RequestPhotosModule, TitlesSeparatedHooks, TitlesSeparatedHooksModule } from '../listings/public/index.js';
 import { NotificationsModule, NotificationsService } from '../notifications/public/index.js';
+import { afterTitlesSeparated } from './answers-of-book.js';
 import { ReaderRequestsController } from './reader-requests.controller.js';
 import { ReaderRequestsService } from './reader-requests.service.js';
 import { RequestSweeps } from './request-sweeps.service.js';
@@ -17,7 +18,7 @@ import { SellerRequestsService } from './seller-requests.service.js';
  * `REQUEST_ANSWERED` and `REQUEST_FOUND` messages say, its deletion hook, and (11-09) the studio's publish hook and what the studio shows of a request.
  */
 @Module({
-  imports: [NotificationsModule, AccountDeletionHooksModule, RequestPhotosModule, AuditModule, CatalogModule, CopyPublishedHooksModule],
+  imports: [NotificationsModule, AccountDeletionHooksModule, RequestPhotosModule, AuditModule, CatalogModule, CopyPublishedHooksModule, TitlesSeparatedHooksModule],
   controllers: [ReaderRequestsController, SellerRequestsController],
   providers: [ReaderRequestsService, SellerRequestsService, RequestSweeps],
 })
@@ -29,12 +30,15 @@ export class RequestsModule implements OnModuleInit {
     private readonly sellers: SellerRequestsService,
     private readonly sweeps: RequestSweeps,
     private readonly published: CopyPublishedHooks,
+    private readonly separated: TitlesSeparatedHooks,
   ) {}
 
   onModuleInit(): void {
     this.hooks.register((tx, userId) => this.readers.forgetReader(tx, userId));
     // Story 11-09: a copy published from a draft « Je l'ai » opened answers its request; the studio names that request.
     this.published.register((tx, copy) => this.sellers.answerWithCopy(tx, copy));
+    // Story 15-12: two titles the admin separates open again the requests only the other title's copies had found.
+    this.separated.register((tx, bookIds) => afterTitlesSeparated(tx, bookIds));
     this.published.describeWith((tx, requestId, storeId, draft) => this.sellers.describeForDraft(tx, requestId, storeId, draft));
     this.notifications.render('REQUEST_ANSWERED', (answerId, language) => this.sellers.answerMessage(answerId, language));
     this.notifications.render('REQUEST_FOUND', (requestId, language) => this.sweeps.foundMessage(requestId, language));

@@ -11,6 +11,7 @@ import { everListedBy } from '../listings/public/index.js';
 import { NotificationsService } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ownApprovedShop } from '../shops/public/index.js';
+import { answersOfAnotherBook } from './answers-of-book.js';
 import {
   type AcceptedCondition,
   ANSWER_WORDS,
@@ -109,11 +110,13 @@ export class SellerRequestsService {
           answers: {
             where: { storeId: shop.id },
             select: {
+              id: true,
+              bookId: true,
               priceXaf: true,
               condition: true,
               availability: true,
               copyId: true,
-              copy: { select: { priceXaf: true } },
+              copy: { select: { priceXaf: true, bookId: true } },
               createdAt: true,
               book: {
                 select: { id: true, slug: true, title: true, author: true },
@@ -137,8 +140,10 @@ export class SellerRequestsService {
       await Promise.all(bookIds.map(async (bookId) => [bookId, (await inStockOffersOf(this.prisma, bookId)).map((offer) => offer.priceXaf)] as const)),
     );
     await this.prisma.requestVisit.upsert({ where: { storeId: shop.id }, create: { storeId: shop.id, seenAt: now }, update: { seenAt: now } });
+    // Story 15-12: an answer that used a title separated since is not of the book asked for.
+    const other = await answersOfAnotherBook(this.prisma, rows.map((row) => ({ bookId: row.book?.id ?? null, answers: row.answers })));
     const items = rows.map((row): SellerRequestDto => {
-      const mine = row.answers[0] ?? null;
+      const mine = row.answers.find((answer) => !other.has(answer.id)) ?? null;
       const book = row.book ?? mine?.book ?? null;
       return {
         id: row.id,

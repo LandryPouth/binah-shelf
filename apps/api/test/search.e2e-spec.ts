@@ -124,7 +124,7 @@ describe('GET /v1/search', () => {
     const res = await search('La Pirogue Des Deux Rives');
     const mine = res.items.filter((i) => i.slug === book.slug);
     expect(mine).toEqual([
-      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, languages: ['fr'], matchedAlias: null },
+      { slug: book.slug, title: 'La Pirogue Des Deux Rives', author: 'Auteur Témoin', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 2500, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null },
     ]);
     expect(res.items.map((i) => i.slug)).toEqual([book.slug, other.slug]);
     expect(res.items[1]).toMatchObject({ shopsCount: 1, minPriceXaf: 4200 });
@@ -288,7 +288,7 @@ describe('GET /v1/search', () => {
           ...Array.from({ length: 10 }, (_, i) => ({ bookId: work.id, editionId: other.id, storeId: b.id, priceXaf: 1000 + i, condition: 'GOOD' as const, quantity: 1 })),
         ],
       });
-      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, languages: ['fr'], matchedAlias: null };
+      const card = { slug: work.slug, title: 'Kribi Des Isbn', author: 'Auteur Groupes', photoUrl: null, photoIsCover: false, shopsCount: 2, minPriceXaf: 1000, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null };
 
       // Either edition's ISBN, every order: one item, counting both editions' copies, no « other editions » split.
       for (const q of ['978-2-7087-0999-9', '9782708708886'])
@@ -1126,7 +1126,7 @@ describe('GET /v1/search', () => {
       expect(all.items.find((i) => i.slug === `${PREFIX}zephyrin-un`)).toMatchObject({ shopsCount: 2, minPriceXaf: 1500 });
       const fresh = await find({ q: 'zephyrin filtre', condition: 'NEW' });
       expect(fresh.items).toEqual([
-        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, languages: ['fr'], matchedAlias: null },
+        { slug: `${PREFIX}zephyrin-un`, title: 'Zéphyrin Filtré Un', author: 'Auteur Facette', photoUrl: null, photoIsCover: false, shopsCount: 1, minPriceXaf: 4000, languages: ['fr'], titleLanguage: 'fr', matchedAlias: null },
       ]);
       expect(fresh).toMatchObject({ total: 1, shops: 1 });
       // The condition facet counts books: the novel has a copy in four conditions, the school book in two;

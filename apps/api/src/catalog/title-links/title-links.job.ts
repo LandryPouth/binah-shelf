@@ -6,6 +6,7 @@ import { checkPlainText } from '../../common/text-guard/text-guard.js';
 import type { TitleLinksStatus } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { createAlias } from '../title-aliases/title-aliases.js';
+import { lockWorks } from '../works.js';
 import { capPerLanguage, type SureLink, TITLE_MAX } from './sure-links.js';
 import { InvalidIsbn, TITLE_LINK_SOURCES, type TitleLinkSource } from './title-link-source.js';
 
@@ -172,6 +173,8 @@ export class TitleLinksJob implements OnModuleInit {
       const [held] = await tx.$queryRaw<Array<{ isbn: string | null }>>`
         SELECT "isbn" FROM "BookEdition" WHERE "id" = ${edition.id}::uuid FOR NO KEY UPDATE`;
       if (!held || held.isbn !== edition.isbn) return null;
+      // The work's key before any title (the one lock order): a title written may pair two books.
+      await lockWorks(tx, [edition.bookId]);
       const titled = new Set(
         (
           await tx.bookTitleAlias.findMany({ where: { bookId: edition.bookId, removedAt: null }, select: { language: true }, distinct: ['language'] })

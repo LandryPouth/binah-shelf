@@ -227,7 +227,9 @@ type CardRow = {
   title: string;
   author: string;
   photoUrl: string | null;
-  /** The other title the book was found by, in another language than the book's (story 15-03); null otherwise. */
+  /** The language of the printing shown (story 15-12); null: not given. */
+  titleLanguage: string | null;
+  /** The other title the book was found by, in another language than the book's (story 15-03, or the book's other title, 15-12); null otherwise. */
   matchedAlias: { title: string; language: string } | null;
   photoIsCover: boolean;
   /** The languages of the counted copies (story 15-11), in no order. */
@@ -340,30 +342,68 @@ function pageLanguages(copies: CteName): Prisma.Sql {
  * work has, else its oldest (story 15-11, `workHead`). The picture is `cardPicture` (story 15-01):
  * the edition cover of the work's cheapest copy among `copies` that has one (`page_covers`), else
  * the own picture of its cheapest copy (then the oldest, then by id): only the page's works are
- * read for it.
+ * read for it. `query` (with its `normalised` words): what says why a work was found, when the title
+ * shown is not what was typed (`whyFound`, `found`'s "matchedTitle").
  */
-function pageItems(sort: SearchSort, headLanguages: ReadonlyArray<string | null>, withAlias: boolean): Prisma.Sql {
-  // The title the work was found by (story 15-03), from `found`; none without words.
-  const alias = withAlias
-    ? Prisma.sql`CASE WHEN f."matchedTitle" IS NULL THEN NULL ELSE json_build_object('title', f."matchedTitle", 'language', f."matchedLanguage") END`
-    : Prisma.sql`NULL`;
+function pageItems(sort: SearchSort, headLanguages: ReadonlyArray<string | null>, query: SearchQuery | null, normalised: Normalised): Prisma.Sql {
+  const words = hasWords(query);
+  // The title the work was found by (story 15-03), from `found`, for a work of one printing; of a
+  // work of several (story 15-12: perhaps two titles) from `why`; none without a query.
+  const json = (row: string) => Prisma.sql`json_build_object('title', ${Prisma.raw(row)}."matchedTitle", 'language', ${Prisma.raw(row)}."matchedLanguage")`;
+  const one = words ? Prisma.sql`WHEN NOT f."several" AND f."matchedTitle" IS NOT NULL THEN ${json('f')}` : Prisma.empty;
+  const alias = query === null ? Prisma.sql`NULL` : Prisma.sql`CASE WHEN why."matchedTitle" IS NOT NULL THEN ${json('why')} ${one} END`;
+  // The page's works of several printings, read once from `scored` (few).
+  const pageScored = query === null ? Prisma.empty : Prisma.sql`WITH page_scored AS MATERIALIZED (
+              SELECT s."id", s."workId", s."language", s."ownTier", s."aliasTier", s."aliasTitle", s."aliasLanguage", s."aliasText"
+              FROM scored s WHERE s."several" AND s."workId" IN (SELECT "workId" FROM page))`;
   return Prisma.sql`COALESCE((
+            ${pageScored}
             SELECT json_agg(json_build_object(
                 'workId', p."workId", 'rank', p."rank", 'score', p."score",
                 'minPriceXaf', p."minPriceXaf", 'shopsCount', ps."shopsCount",
                 'newestMs', (extract(epoch FROM p."newestAt") * 1000)::bigint,
                  'slug', b."slug", 'title', b."title", 'author', b."author", 'photoUrl', ${cardPicture('ec', 'd')}, 'photoIsCover', ${cardPictureIsCover('ec')},
-                 'languages', COALESCE(pl."languages", '{}'), 'matchedAlias', ${alias})
+                 'titleLanguage', b."language", 'languages', COALESCE(pl."languages", '{}'), 'matchedAlias', ${alias})
               ORDER BY ${pageOrder(sort, 'p.')})
             FROM page p
             CROSS JOIN LATERAL (${workHead(Prisma.sql`p."workId"`, headLanguages)}) b
-            JOIN page_shops ps ON ps."workId" = p."workId"${withAlias ? Prisma.sql`
-            LEFT JOIN found f ON f."workId" = p."workId"` : Prisma.empty}
+            JOIN page_shops ps ON ps."workId" = p."workId"${words ? Prisma.sql`
+            LEFT JOIN found f ON f."workId" = p."workId"` : Prisma.empty}${query === null ? Prisma.empty : Prisma.sql`
+            LEFT JOIN LATERAL (${whyFound(query, normalised)}) why ON TRUE`}
             LEFT JOIN cover cv ON cv."workId" = p."workId"
             LEFT JOIN cover_details d ON d."listingId" = cv."listingId"
             LEFT JOIN page_covers ec ON ec."workId" = p."workId"
             LEFT JOIN page_languages pl ON pl."workId" = p."workId"
           ), '[]'::json)`;
+}
+
+/**
+ * Why a work of several printings (read from `page_scored`, its page `p` and its shown printing `b`)
+ * was found, when the title shown is not what was typed (story 15-12): the other title of a printing
+ * whose own title matched (any, for an ISBN), else a matching alias in another language than its
+ * printing's, better than every match of the shown title's printings by their own text. No row: the
+ * title shown says it, or an author's or publisher's name did.
+ */
+function whyFound(query: SearchQuery, normalised: Normalised): Prisma.Sql {
+  const words = normalised.words.filter((word) => word.length > 0);
+  const title = Prisma.sql`q."searchTitle"`;
+  const titled =
+    query.kind === 'isbn' ? Prisma.sql`TRUE` : words.length === 0 ? Prisma.sql`FALSE` : Prisma.join(words.map((word) => wordMatches(word, title)), ' AND ');
+  return Prisma.sql`SELECT x."matchedTitle", x."matchedLanguage"
+              FROM (
+                SELECT q."title" AS "matchedTitle", q."language" AS "matchedLanguage", s."ownTier" AS "tier", 0 AS "kind", s."id"
+                FROM page_scored s JOIN "Book" q ON q."id" = s."id"
+                WHERE s."workId" = p."workId" AND q."workKey" IS DISTINCT FROM b."workKey" AND q."language" IS NOT NULL AND ${titled}
+                UNION ALL
+                SELECT s."aliasTitle", s."aliasLanguage", s."aliasTier", 1, s."id"
+                FROM page_scored s
+                WHERE s."workId" = p."workId" AND s."aliasTier" IS NOT NULL AND s."aliasLanguage" IS DISTINCT FROM s."language" AND s."aliasText" <> b."searchTitle"
+              ) x
+              WHERE x."tier" < COALESCE((
+                SELECT min(s."ownTier") FROM page_scored s JOIN "Book" q ON q."id" = s."id"
+                WHERE s."workId" = p."workId" AND q."workKey" IS NOT DISTINCT FROM b."workKey"), 4)
+              ORDER BY x."tier", x."kind", x."id"
+              LIMIT 1`;
 }
 
 /**
@@ -435,7 +475,7 @@ export function copyPicture(row: { photoUrl: string | null; photoIsCover: boolea
 }
 
 export function toCard(
-  row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'photoIsCover' | 'shopsCount' | 'minPriceXaf'> & Partial<Pick<CardRow, 'matchedAlias' | 'languages'>>,
+  row: Pick<CardRow, 'slug' | 'title' | 'author' | 'photoUrl' | 'photoIsCover' | 'shopsCount' | 'minPriceXaf'> & Partial<Pick<CardRow, 'matchedAlias' | 'languages' | 'titleLanguage'>>,
 ): BookCardDto {
   const photoUrl = allowedPhotoUrl(row.photoUrl);
   return {
@@ -447,6 +487,7 @@ export function toCard(
     shopsCount: row.shopsCount,
     minPriceXaf: row.minPriceXaf,
     languages: row.languages ?? [],
+    titleLanguage: row.titleLanguage ?? null,
     matchedAlias: row.matchedAlias ?? null,
   };
 }
@@ -808,7 +849,7 @@ export class SearchService {
         shops: shopsCount(conditions, withFacets),
       };
     };
-    const row = await this.inTimeLimit(query, (found) => {
+    const row = await this.inTimeLimit(query, (found, normalised) => {
       const { start, ctes, page: pageParts, shops, facets } = path(found);
       return this.prisma.$queryRaw<Row[]>(Prisma.sql`
         ${start}
@@ -822,7 +863,7 @@ export class SearchService {
           LIMIT ${SEARCH_PAGE_SIZE + 1} OFFSET ${offset}
         ),
         ${pageParts}${withFacets ? facetCtes(filters.store, facets) : Prisma.empty}
-        SELECT c."total", ${shops} AS "shops", ${pageItems(sort, [filters.language, lang], hasWords(query))} AS "items",
+        SELECT c."total", ${shops} AS "shops", ${pageItems(sort, [filters.language, lang], query, normalised)} AS "items",
                ${withFacets ? FACETS_JSON : Prisma.sql`NULL::json`} AS "facets"
         FROM counts c
       `);
@@ -928,7 +969,7 @@ export class SearchService {
    * its own short time limit (`suggestTimeoutMs`): asked at every pause in the typing.
    */
   async suggest(query: SearchQuery, lang: string | null = null): Promise<SuggestResultsDto> {
-    const statement = (found: Prisma.Sql) => this.prisma.$queryRaw<SuggestRow[]>(Prisma.sql`
+    const statement = (found: Prisma.Sql, normalised: Normalised) => this.prisma.$queryRaw<SuggestRow[]>(Prisma.sql`
         ${found},
         ${flagged([]).cte},
         ${bookCtes([], false, 'relevance')},
@@ -947,7 +988,7 @@ export class SearchService {
           ORDER BY "books" DESC, "shops" DESC, "name"
           LIMIT ${SUGGEST_AUTHORS}
         )
-        SELECT (SELECT count(*) FROM books)::int AS "total", ${pageItems('relevance', [lang], hasWords(query))} AS "items",
+        SELECT (SELECT count(*) FROM books)::int AS "total", ${pageItems('relevance', [lang], query, normalised)} AS "items",
           COALESCE((SELECT json_agg(a ORDER BY a."books" DESC, a."shops" DESC, a."name") FROM authors a), '[]'::json) AS "authors"
       `);
     const row = await this.inTimeLimit(query, statement, { timeoutMs: this.suggestTimeoutMs, authorMatch: true, lang });
@@ -964,7 +1005,7 @@ export class SearchService {
    */
   private async inTimeLimit<T>(
     query: SearchQuery | null,
-    statement: (found: Prisma.Sql) => Prisma.PrismaPromise<T[]>,
+    statement: (found: Prisma.Sql, normalised: Normalised) => Prisma.PrismaPromise<T[]>,
     options: { timeoutMs?: number; authorMatch?: boolean; lang?: string | null } = {},
   ): Promise<T> {
     const { timeoutMs = this.statementTimeoutMs, authorMatch = false, lang = null } = options;
@@ -1046,7 +1087,7 @@ export class SearchService {
       const [, rows] = await this.prisma.$transaction([
         this.prisma
           .$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true), set_config('work_mem', '32MB', true), set_config('jit', 'off', true)`,
-        statement(found),
+        statement(found, normalised),
       ]);
       return rows[0]!;
     } catch (error) {

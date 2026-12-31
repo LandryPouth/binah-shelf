@@ -249,7 +249,7 @@ describe('titles from open data (story 15-05)', () => {
     const fr = (await http().get('/v1/search').query({ q: `houseboy ${TOKEN}`, lang: 'fr' }).expect(200)).body as { items: Array<{ slug: string; matchedAlias: unknown }> };
     expect(fr.items.find((i) => i.slug === book.slug)?.matchedAlias).toEqual({ title: `Houseboy ${TOKEN}`, language: 'en' });
     const page = await http().get(`/v1/books/${book.slug}`).expect(200);
-    expect(page.body.otherTitles).toEqual([{ id: expect.any(String), title: `Houseboy ${TOKEN}`, language: 'en', linkedSlug: null, fullWeight: true }]);
+    expect(page.body.otherTitles).toEqual([{ id: expect.any(String), title: `Houseboy ${TOKEN}`, language: 'en', linkedSlug: null, fullWeight: true, separates: false }]);
 
     // FOUND: never looked up again, even years later.
     const asked = data.askedAbout(isbn);

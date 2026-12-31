@@ -8,7 +8,7 @@ import { toEditionOfWork, type EditionOfWork } from './seller-editions.service.j
 import type { SellerEditionDto } from './seller-editions.dto.js';
 import { linkNewBook } from './title-aliases/title-aliases.js';
 import { queueTitleLinks } from './title-links/title-links-queue.js';
-import { booksOfWork, isWork, lockWorks } from './works.js';
+import { booksOfWork, isTitle, lockWorks } from './works.js';
 
 /*
  * Which book a shop's copy is (story 04-07, decided by the owner on 05/12/2026: no review of book
@@ -231,7 +231,7 @@ async function namesHeld(tx: Tx, held: Prisma.BookEditionGetPayload<{ select: ty
   if (await typed(held.book.title, held.book.author)) return true;
   if (held.factsSource === 'SELLER') return false;
   const stored = await tx.isbnFacts.findUnique({ where: { isbn } });
-  return stored?.status === 'FOUND' && !!stored.title && !!stored.author && (await typed(stored.title, stored.author)) && (await isWork(tx, held.bookId, book.title, book.author));
+  return stored?.status === 'FOUND' && !!stored.title && !!stored.author && (await typed(stored.title, stored.author)) && (await isTitle(tx, held.bookId, book.title, book.author));
 }
 
 /**

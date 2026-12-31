@@ -91,9 +91,14 @@ export async function namedThenUnnamed<T>(bookId: string, names: { title: string
  * The one lock order (story 15-11), seen from the write: a session holds the key of the work of
  * `bookId`, `write` starts, and once it waits for that key the session asks for the work's "Book"
  * row (`FOR UPDATE NOWAIT`). Free: the write took the key before it locked or wrote that row. The
- * session then ends and the write goes on; answers its answer and `bookRowFree`.
+ * session then ends and the write goes on; answers its answer and `bookRowFree`. `probe`: another row
+ * to ask for in its place (a title, `NOWAIT`: story 15-12, the key before any alias).
  */
-export async function whileWorkKeyHeld<T>(bookId: string, write: () => Promise<T>): Promise<{ answer: T; bookRowFree: boolean }> {
+export async function whileWorkKeyHeld<T>(
+  bookId: string,
+  write: () => Promise<T>,
+  probe: { sql: string; params: unknown[] } = { sql: rowFree, params: [bookId] },
+): Promise<{ answer: T; bookRowFree: boolean }> {
   const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await session.connect();
   try {
@@ -101,7 +106,7 @@ export async function whileWorkKeyHeld<T>(bookId: string, write: () => Promise<T
     await session.query('SELECT public.binah_lock_works(ARRAY[$1]::uuid[], NULL, NULL)', [bookId]);
     const answering = write();
     await waiter(session);
-    const bookRowFree = await session.query(rowFree, [bookId]).then(
+    const bookRowFree = await session.query(probe.sql, probe.params).then(
       () => true,
       () => false,
     );

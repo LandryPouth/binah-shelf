@@ -11846,6 +11846,12 @@
             "example": "fr",
             "description": "The language (ISO 639-1) of the copy's printing (story 15-11); null: not given"
           },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "Houseboy",
+            "description": "The title of the copy's printing when it is the book's other title (story 15-12); null: the page's title"
+          },
           "edition": {
             "description": "Only when the offers are of more than one edition: this copy's edition, to label it",
             "allOf": [
@@ -11866,7 +11872,8 @@
           "tableOfContentsUrl",
           "description",
           "handover",
-          "language"
+          "language",
+          "title"
         ]
       },
       "MatchedAliasDto": {
@@ -11927,13 +11934,19 @@
           },
           "matchedAlias": {
             "nullable": true,
-            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MatchedAliasDto"
               }
             ]
+          },
+          "titleLanguage": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given",
+            "example": "fr"
           },
           "languages": {
             "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
@@ -11956,6 +11969,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "titleLanguage",
           "languages"
         ]
       },
@@ -11984,6 +11998,10 @@
           "fullWeight": {
             "type": "boolean",
             "description": "Trusted fully by the search (an open source, a catalogue match, or two shops): the JSON-LD names it"
+          },
+          "separates": {
+            "type": "boolean",
+            "description": "The other title of the book itself (story 15-12): removing it makes it a book of its own again"
           }
         },
         "required": [
@@ -11991,7 +12009,8 @@
           "title",
           "language",
           "linkedSlug",
-          "fullWeight"
+          "fullWeight",
+          "separates"
         ]
       },
       "BookPageDto": {
@@ -12691,13 +12710,19 @@
           },
           "matchedAlias": {
             "nullable": true,
-            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MatchedAliasDto"
               }
             ]
+          },
+          "titleLanguage": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given",
+            "example": "fr"
           },
           "languages": {
             "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
@@ -12729,6 +12754,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "titleLanguage",
           "languages",
           "badge"
         ]
@@ -14541,13 +14567,19 @@
           },
           "matchedAlias": {
             "nullable": true,
-            "description": "The book's other title the words matched, in another language than the book's (story 15-03); null when its own text matched",
+            "description": "The book's other title the words matched, in another language than the book's (story 15-03), or the other title of a book that has two (story 15-12); null when the title shown says why it was found",
             "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/MatchedAliasDto"
               }
             ]
+          },
+          "titleLanguage": {
+            "type": "string",
+            "nullable": true,
+            "description": "ISO 639-1, the language of the title shown (story 15-12): a card names its only language when it is another; null: not given",
+            "example": "fr"
           },
           "languages": {
             "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
@@ -14577,6 +14609,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "titleLanguage",
           "languages",
           "matchPercent"
         ]

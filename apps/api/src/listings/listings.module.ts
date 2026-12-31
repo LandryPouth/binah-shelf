@@ -4,6 +4,7 @@ import { AuditModule } from '../audit/public/index.js';
 import { CatalogModule } from '../catalog/public/index.js';
 import { ImagesModule } from '../common/images/images.module.js';
 import { CopyPublishedHooksModule } from './copy-published-hooks.js';
+import { TitlesSeparatedHooksModule } from './titles-separated-hooks.js';
 import { CoversModule } from './covers/covers.module.js';
 import { DraftsController } from './drafts/drafts.controller.js';
 import { DraftsService } from './drafts/drafts.service.js';
@@ -36,6 +37,7 @@ import { TitleAliasesController } from './title-alias-removal.controller.js';
     AuditModule,
     CoversModule,
     CopyPublishedHooksModule,
+    TitlesSeparatedHooksModule,
   ],
   // EditionCoversController: the admin's « Retirer cette couverture » (story 15-01).
   // IsbnFactsReportsController: « Signaler une erreur » on a book's facts (story 15-07).

@@ -30,7 +30,7 @@ export function headOrder(languages: ReadonlyArray<string | null>): Prisma.Sql {
 
 /** The printing of the work `workId` (an SQL expression) a reader is shown, in the order of `headOrder`. One row. */
 export function workHead(workId: Prisma.Sql, languages: ReadonlyArray<string | null>): Prisma.Sql {
-  return Prisma.sql`SELECT "id", "slug", "title", "author", "language" FROM "Book" WHERE "workId" = ${workId} ORDER BY ${headOrder(languages)} LIMIT 1`;
+  return Prisma.sql`SELECT "id", "slug", "title", "author", "language", "workKey", "searchTitle" FROM "Book" WHERE "workId" = ${workId} ORDER BY ${headOrder(languages)} LIMIT 1`;
 }
 
 /** A printing as the book page reads it: its own fields, and its work's rayon. */
@@ -41,13 +41,15 @@ export type Printing = {
   author: string;
   language: string | null;
   rayon: Rayon | null;
+  /** The key of its title and author (story 15-12: a work can hold two titles). */
+  workKey: string | null;
   summary: string | null;
   summaryLang: Locale | null;
 };
 
 /** Every printing of the work of the book at `/books/{slug}`, the oldest first; none for an unknown address. */
 export function printingsOfSlug(slug: string): Prisma.Sql {
-  return Prisma.sql`SELECT p."id", p."slug", p."title", p."author", p."language", p."workRayon" AS "rayon", p."summary", p."summaryLang"
+  return Prisma.sql`SELECT p."id", p."slug", p."title", p."author", p."language", p."workRayon" AS "rayon", p."workKey", p."summary", p."summaryLang"
     FROM "Book" b JOIN "Book" p ON p."workId" = b."workId" WHERE b."slug" = ${slug}
     ORDER BY p."createdAt", p."id"`;
 }
@@ -59,17 +61,26 @@ export async function sameWork(db: Db, a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Whether the title and author typed name the work of the book `bookId`, compared as the publish
- * groups printings (the work's key); a book that has none (its author names nobody) is compared on
- * its exact normalised title and author.
+ * Whether the title and author typed are those of the book `bookId`, compared as the publish groups
+ * printings (its key); a book that has none (its author names nobody) is compared on its exact
+ * normalised title and author.
  */
-export async function isWork(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
+export async function isTitle(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
   const [row] = await db.$queryRaw<Array<{ same: boolean | null }>>(Prisma.sql`
     SELECT CASE WHEN b."workKey" IS NULL
         THEN public.binah_normalise(${title}) = b."searchTitle" AND public.binah_normalise(${author}::text) IS NOT DISTINCT FROM b."searchAuthor"
         ELSE public.binah_work_key(${title}, ${author}::text) = b."workKey" END AS "same"
     FROM "Book" b WHERE b."id" = ${bookId}::uuid`);
   return row?.same === true;
+}
+
+/** Whether the title and author typed are the book `bookId`'s work's: of its own title, or (story 15-12) of its other one. */
+export async function isWork(db: Db, bookId: string, title: string, author: string | null): Promise<boolean> {
+  if (await isTitle(db, bookId, title, author)) return true;
+  const [row] = await db.$queryRaw<Array<{ other: boolean }>>(Prisma.sql`
+    SELECT EXISTS (SELECT 1 FROM "Book" b JOIN "Book" p ON p."workId" = b."workId"
+      WHERE b."id" = ${bookId}::uuid AND p."workKey" = public.binah_work_key(${title}, ${author}::text)) AS "other"`);
+  return row?.other === true;
 }
 
 /**
@@ -85,4 +96,12 @@ export async function lockWorks(
 ): Promise<void> {
   const ids = [...new Set(bookIds.filter((id): id is string => !!id))];
   await tx.$executeRaw`SELECT public.binah_lock_works(${ids}::uuid[], ${typed?.title ?? null}::text, ${typed?.author ?? null}::text)`;
+}
+
+/** The work of each of the books `bookIds` as it is now (story 15-12: two titles can stop being one book). Gone books are left out. */
+export async function worksOfBooks(db: Db, bookIds: string[]): Promise<Map<string, string>> {
+  if (bookIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<Array<{ id: string; workId: string }>>`
+    SELECT "id", "workId" FROM "Book" WHERE "id" = ANY (${bookIds}::uuid[])`;
+  return new Map(rows.map((row) => [row.id, row.workId]));
 }

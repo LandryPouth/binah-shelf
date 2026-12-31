@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { inStockOffersOf, type InStockOffer } from '../catalog/public/index.js';
+import { inStockOffersOf, type InStockOffer, lockWorks } from '../catalog/public/index.js';
 import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../common/cron-lock.js';
 import { formatPrice } from '../common/format.js';
 import { webLink } from '../common/mail/templates.js';
@@ -16,6 +16,22 @@ export const REQUEST_FOUND_JOB = 'request-found';
 export const FOUND_BATCH = 500;
 
 type Candidate = { id: string; userId: string; createdAt: Date; city: string; acceptedCondition: AcceptedCondition; bookId: string };
+
+/** A title as two printings are compared: without case, accents, apostrophes' shape or double spaces. */
+const comparedTitle = (title: string) => title.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * What says which copy an offer is, when it is not the book asked for as it is (story 15-12):
+ * « exemplaire en anglais : Houseboy », « exemplaire en anglais » (same title), « exemplaire : … »
+ * (same language or none given); null: nothing differs.
+ */
+function copyWords(language: 'fr' | 'en', asked: { title: string; language: string | null }, offer: InStockOffer): string | null {
+  const otherTitle = comparedTitle(offer.title) !== comparedTitle(asked.title);
+  const otherLanguage = offer.language !== null && offer.language !== asked.language ? new Intl.DisplayNames([language], { type: 'language' }).of(offer.language) : undefined;
+  if (!otherTitle && !otherLanguage) return null;
+  const copy = language === 'en' ? (otherLanguage ? `${otherLanguage} copy` : 'copy') : otherLanguage ? `exemplaire en ${otherLanguage}` : 'exemplaire';
+  return otherTitle ? `${copy}${language === 'en' ? ':' : ' :'} ${offer.title}` : copy;
+}
 
 /** What a found request snapshots of the offers that fit, for « Trouvé chez … »; read live by the lists too (story 11-09 review). */
 export function foundFacts(fitting: InStockOffer[]) {
@@ -127,7 +143,12 @@ export class RequestSweeps {
     if (!offersOf.has(request.bookId)) offersOf.set(request.bookId, await inStockOffersOf(this.prisma, request.bookId));
     const fitting = offersOf.get(request.bookId)!.filter((offer) => offerFits(request, offer));
     if (fitting.length === 0) return false;
-    const queued = await this.prisma.$transaction((tx) => turnFound(tx, this.notifications, request, fitting, now));
+    const queued = await this.prisma.$transaction(async (tx) => {
+      // Under the work's key, the offers read again: two titles may have been separated since (story 15-12).
+      await lockWorks(tx, [request.bookId]);
+      const still = (await inStockOffersOf(tx, request.bookId)).filter((offer) => offerFits(request, offer));
+      return still.length === 0 ? [] : turnFound(tx, this.notifications, request, still, now);
+    });
     // After the commit, without waiting: the sweep never waits on WhatsApp (the outbox sweep retries).
     for (const notification of queued) void notification.deliver();
     return queued.length > 0;
@@ -135,23 +156,43 @@ export class RequestSweeps {
 
   /**
    * What a `request_found` message says, in the reader's language: the title, where (the shop, or
-   * how many shops), the lowest price, and (story 11-09) the book's page, where every offer shows;
+   * how many shops), the lowest price, and (story 11-09) the book's page, where every offer shows.
+   * The title says which copy is at that price when it has another title or language than the book
+   * asked for (story 15-12: `copyWords`);
    * null once the request is gone or hidden. The Meta template takes the link as its 4th variable.
    */
   async foundMessage(requestId: string, language: 'fr' | 'en'): Promise<string[] | null> {
     const request = await this.prisma.bookRequest.findUnique({
       where: { id: requestId },
-      select: { title: true, status: true, hiddenAt: true, foundShops: true, foundPriceXaf: true, foundShopName: true, book: { select: { slug: true } } },
+      select: {
+        title: true,
+        status: true,
+        hiddenAt: true,
+        foundShops: true,
+        foundPriceXaf: true,
+        foundShopName: true,
+        city: true,
+        acceptedCondition: true,
+        book: { select: { id: true, slug: true, title: true, language: true } },
+      },
     });
     if (!request || request.status !== 'FOUND' || request.hiddenAt || request.foundShops === null || request.foundPriceXaf === null) return null;
     const price = formatPrice(language, request.foundPriceXaf);
     // The book's page (P5: every offer); a book gone since, « Mes demandes ».
     const link = webLink(request.book ? `/books/${encodeURIComponent(request.book.slug)}` : '/requests', language);
+    let title = request.title;
+    if (request.book) {
+      const asked = { city: request.city, acceptedCondition: request.acceptedCondition as AcceptedCondition };
+      const atThatPrice = (await inStockOffersOf(this.prisma, request.book.id)).filter((offer) => offerFits(asked, offer) && offer.priceXaf === request.foundPriceXaf);
+      // A copy of the very book asked for at that price: nothing to add.
+      const words = atThatPrice.map((offer) => copyWords(language, request.book!, offer));
+      if (words.length > 0 && words.every((word) => word !== null)) title = `${title} (${words[0]})`;
+    }
     // One shop: its price; several: the lowest, said as such (« dès 3 000 F », as the list says it).
-    if (request.foundShopName) return [request.title, request.foundShopName, price, link];
+    if (request.foundShopName) return [title, request.foundShopName, price, link];
     return language === 'en'
-      ? [request.title, `${request.foundShops} bookshops`, `from ${price}`, link]
-      : [request.title, `${request.foundShops} boutiques`, `dès ${price}`, link];
+      ? [title, `${request.foundShops} bookshops`, `from ${price}`, link]
+      : [title, `${request.foundShops} boutiques`, `dès ${price}`, link];
   }
 
   private async guarded(key: CronLockKey, run: () => Promise<CronRun<number>>): Promise<CronRun<number> | { status: 'failed' }> {
