@@ -25,6 +25,7 @@
 - [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
 - [ ] (before: deploy) Before opening, one real payment with real money through MMGate (small amount, MTN, the user ceiling raised first, study §8): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
 - [ ] (before: deploy) Confirm the assumptions of plan.md « Decisions », among them: Orange numbers refused until 08-02, 5 requests an hour to one number (3 from one account), no payment with less than 2 minutes of hold, no cancel while a payment is open.
+- [ ] (before: deploy) Before payment opens: update the published terms and privacy policy, fr and en (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider), have a lawyer read them, and raise `TERMS_VERSION`, which asks every account to accept again.
 - [ ] (before: later) Drop the story's throwaway databases `binah_s0801_test` and `binah_s0801_browser`.
 
 ## Result

@@ -2103,6 +2103,7 @@ enum PaymentOrderOutcome {
 /// (partial unique index PaymentIntent_collection_once); each try is a ProviderOperation. Written only
 /// by `payments` (payments-writes.spec.ts). Money record: kept when the account is deleted, its number
 /// masked once nothing is open or owed (`payer-number.ts`).
+/// @personal
 model PaymentIntent {
   id         String              @id @default(uuid()) @db.Uuid
   orderId    String              @db.Uuid
@@ -2129,6 +2130,7 @@ model PaymentIntent {
 /// One call to the provider (story 08-01, gaps G1, G2, G9): written SENDING before the HTTP call,
 /// then given its IDOPER. At most one open operation per intent (partial unique index
 /// ProviderOperation_one_open): never a second collection while one is open or unknown.
+/// @personal
 model ProviderOperation {
   id           String                 @id @default(uuid()) @db.Uuid
   intentId     String                 @db.Uuid
