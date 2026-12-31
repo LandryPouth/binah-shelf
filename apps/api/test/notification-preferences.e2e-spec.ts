@@ -179,7 +179,9 @@ describe('« Ce qu’on vous envoie » (story 11-03): nothing is sent without a 
     const reader = await readerWithNumber('new-number');
     await http().post('/v1/me/notifications/consent').set('Cookie', reader.cookie).send({}).expect(200);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    const numberB = newPhone();
+    // A mask shows the last two digits: B must not end as A does, or the two read the same.
+    let numberB = newPhone();
+    while (numberB.slice(-2) === reader.phone.slice(-2)) numberB = newPhone();
     phones.push(numberB);
     await world.verifiedNumber(reader.id, numberB);
 
