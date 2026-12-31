@@ -451,3 +451,16 @@ Checkpoint B:
 - [x] P3-5. One failing request does not stop the sweep. Test: `apps/api/test/one-book-two-titles.e2e-spec.ts::review P3-5` (seen failing).
 - [x] P3-6. The sweep runs every ten minutes, not hourly: the test's name and this plan's two lines.
 - [x] P3-7. A hidden request keeps its found facts: known limit unless a request can be unhidden. No route unhides one (`request-moderation.service.ts` only hides).
+
+### Round 2 — PASS (Opus, on the fixes, at 67b0cd12, 31/12/2026)
+
+- [ ] P2-1 `src/requests/answers-of-book.ts:36` — the owner's removal of a link reopens requests their own book had answered (copy sold since), and a second message goes out (reproduced) — fix: `AND (cardinality(r."foundBookIds") = 0 OR ${FOUND_WITH_ANOTHER_WORK})`; the spec's sentence changes with it; the scenario becomes a test.
+- [ ] P2-2 `prisma/rollbacks/20261231175000_*.down.sql` — run after `20261231180000`'s rollback was refused, it drops `publishedAt` while the pair functions still read it: no named book can be created (reproduced) — fix: a `DO` block that raises while `public.binah_title_pairs(text[])` exists, and a test.
+- [ ] P2-3 `src/catalog/title-aliases/title-aliases.ts:335` — removing `lockWorks` in `vouchPublished` keeps every test green — fix: a `whileWorkKeyHeld` test on a draft of quantity 0, probing the voucher row.
+- [ ] P3-1 a request found with both titles, the right copy sold, then the pair ends by itself: reopened — fix: reopen only when no found printing is still of the work.
+- [ ] P3-2 a pair that ends and comes back: a second message about the same copy — known limit, to write.
+- [ ] P3-3 `src/requests/home-read.ts:33` — the latest found request sold out hides an older one that still has a copy — fix: the latest one that still has an offer.
+- [ ] P3-4 volume words: « part » and the ordinals (« 1re partie » / « Part 1 ») misread, always on the side of a missed pair — known limit, to write beside « The Book I Read ».
+- [ ] P3-5 the deploy window: a draft published by the old code after the migration has no vote — fix: a one-off `UPDATE` in the deploy note (`## Human to-do`).
+- [ ] P3-6 breaks no test catches: `releaseClaims` counting draft votes (`title-aliases.ts:364`), a removal in a third language announcing a separation (`:453`), the sweep without its keys or its second check (`request-sweeps.service.ts:150`, `:152`) — fix: one test each.
+- [ ] Criterion 13: about 14 ms more on 126 (11 %), 38 ms under load; 200 ms fails on a busy machine without a regression — fix: the test runs alone, as the p95 test does, limit unchanged.
