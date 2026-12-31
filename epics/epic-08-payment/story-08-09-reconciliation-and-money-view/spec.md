@@ -31,6 +31,8 @@ The owner, alone, must know every night that the money is where the ledger says:
 - Left by 08-01: `ProviderOperation_idoper_when_inserted` (CHECK) refuses `SUCCEEDED` without an IDOPER: recording an `UNKNOWN` operation « réussie » must also take its IDOPER from MMGate's dashboard. `PAYMENT_IDOPER_TAKEN` operations (their IDOPER already followed by another) land in this queue too.
 - Left by 08-01: a run of the polling job holds the cron lock until its last status read answers (30 s at most), so a slow read of another order can delay the last reads before a hold ends; a payment confirmed in those seconds ends `REFUND_DUE`, never lost. The money view should show how often that happens (`orderOutcome` `EXPIRED` or `PAYMENT_EXPIRED`).
 
+- Left by 08-02: an Orange code nobody dialed may stay `402` for ever (MMGate question 14), then reaches `REQUIRES_REVIEW` after 24 h. These may be many: the queue sets them apart from payments that need a real check.
+
 ## UX
 
 Board Admin-guichet (tabs, rows). Amounts in tabular figures.

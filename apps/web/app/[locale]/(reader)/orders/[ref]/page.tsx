@@ -22,6 +22,7 @@ const UNPAID: ReadonlySet<Order["status"]> = new Set(["PENDING_PAYMENT", "PAYMEN
  * entry, from `/v1/orders/{ref}/dispute`. Story 08-01: « Payer » while it awaits payment, or the
  * way back to the payment under way, from `/v1/orders/{ref}/payments/current`; read once the order
  * ended unpaid too (the money may come after), and never needed to show the order.
+ * Story 08-02: this page shows no code, so none of an Orange payment's `dial` goes down with it.
  */
 export default async function OrderPage({ params }: { params: Promise<{ ref: string }> }) {
   const ref = orderRefOf((await params).ref);
@@ -41,7 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ ref: str
   const disputeEntry = view?.dispute ? ("see" as const) : view && view.openable.length > 0 ? ("open" as const) : null;
   return (
     <ClientMessages segment="orders">
-      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? payment.payment : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
+      <OrderView order={read.order} readerName={access.user.name} disputeEntry={disputeEntry} payment={payment?.kind === "payment" ? { ...payment.payment, dial: null } : null} paymentUnread={payment !== null && payment.kind !== "payment" && payment.kind !== "none"} />
     </ClientMessages>
   );
 }

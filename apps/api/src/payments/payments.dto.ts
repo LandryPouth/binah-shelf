@@ -1,11 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { DIAL_STEPS, type DialStep } from './dial-code.js';
 
 export const PAYMENT_OPERATORS = ['MTN', 'ORANGE'] as const;
 export type PaymentOperatorName = (typeof PAYMENT_OPERATORS)[number];
 
-/** What the reader's page reads (story 08-01): it polls every 3 s, 3 min at most, then says « Vérification en cours ». */
+/** What the reader's page reads (story 08-01): every 3 s, 3 min with MTN, then « Vérification en cours »; 5 with Orange (08-02). */
 export const READER_PAYMENT_STATES = ['WAITING_PHONE', 'PAID', 'FAILED', 'CHECKING', 'REFUND_DUE'] as const;
 export type ReaderPaymentState = (typeof READER_PAYMENT_STATES)[number];
 
@@ -26,7 +27,7 @@ export function msisdnOf(value: unknown): unknown {
 export class PaymentQueryDto {}
 
 export class PayOrderDto {
-  @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'MTN only until story 08-02 (Orange, or a number known to be Orange’s, answers 422 PAYMENT_OPERATOR_UNAVAILABLE).' })
+  @ApiProperty({ enum: PAYMENT_OPERATORS, description: 'Read only for a number neither MTN nor Orange is known to own: any other number says its operator.' })
   @IsIn(PAYMENT_OPERATORS)
   operator!: PaymentOperatorName;
 
@@ -35,6 +36,22 @@ export class PayOrderDto {
   @IsString()
   @Matches(MSISDN, { message: 'msisdn must be a Cameroon mobile number (9 digits from 6)' })
   msisdn!: string;
+
+  @ApiPropertyOptional({ description: 'Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes.' })
+  @IsOptional()
+  @IsBoolean()
+  consent?: boolean;
+}
+
+export class PaymentDialDto {
+  @ApiProperty({ enum: DIAL_STEPS, description: 'ASKING: the operator has not answered yet. OPEN: dial `code`. OVER: the time is over. NONE: no usable code was given.' })
+  step!: DialStep;
+
+  @ApiProperty({ nullable: true, type: String, description: 'The USSD code to dial, digits, `*` and `#` only; set in OPEN only.' })
+  code!: string | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Whole seconds left to dial, on the server’s clock; set in OPEN only.' })
+  secondsLeft!: number | null;
 }
 
 export class PaymentDto {
@@ -58,4 +75,7 @@ export class PaymentDto {
 
   @ApiProperty({ description: 'The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed.' })
   orderEnded!: boolean;
+
+  @ApiProperty({ type: () => PaymentDialDto, nullable: true, description: 'An Orange payment awaiting its payer (WAITING_PHONE): what to show of the code; else null.' })
+  dial!: PaymentDialDto | null;
 }

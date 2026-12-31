@@ -4,6 +4,7 @@ import { ErrorReporter } from '../common/reporting/error-reporter.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { PaymentOrderOutcome, ProviderOperationState } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { dialUntilOf } from './dial-code.js';
 import { type OperationStep, stepAfterCollect, storedAnswer } from './operation-step.js';
 import { nextPollAt, SENDING_STALE_AFTER_MS } from './poll-schedule.js';
 import type { ProviderAnswer } from './provider/normalise.js';
@@ -78,7 +79,8 @@ export class OperationBook {
     if (step.report) this.report(operationId, answer);
     for (let tried = 0; ; tried++) {
       try {
-        return await this.writeCollected(operationId, answer, step, now);
+        if (await this.writeCollected(operationId, answer, step, now)) this.alert(operationId, 'PROVIDER_DIAL_CODE_UNUSABLE', step.idoper);
+        return;
       } catch (error) {
         // The only unique value this write sets is the IDOPER.
         if (step.to === 'ACCEPTED' && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -100,18 +102,27 @@ export class OperationBook {
     this.reporter.capture(new PaymentOperationProblem('PAYMENT_ANSWER_LOST'), { source: 'payment', errorCode: 'PAYMENT_ANSWER_LOST', operationId, ...(providerRef ? { providerRef } : {}) });
   }
 
-  private async writeCollected(operationId: string, answer: ProviderAnswer | 'unreachable', step: OperationStep, now: Date): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  /** True when an Orange payment was inserted with no code its reader may dial: the owner is told. */
+  private async writeCollected(operationId: string, answer: ProviderAnswer | 'unreachable', step: OperationStep, now: Date): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
       const operation = await this.lock(tx, operationId);
-      if (!operation || (operation.state !== 'SENDING' && operation.state !== 'UNKNOWN')) return;
+      if (!operation || (operation.state !== 'SENDING' && operation.state !== 'UNKNOWN')) return false;
       const raw = storedAnswer(answer);
       if (step.to === 'ACCEPTED') {
-        await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'ACCEPTED', idoper: step.idoper, raw, nextPollAt: nextPollAt(operation.createdAt, now, operation.heldUntil) } });
+        const orange = answer !== 'unreachable' && answer.kind === 'accepted' ? answer.orange : undefined;
+        // An Orange answer is an Orange payment, whatever it was sent as; its code only for the amount asked.
+        const isOrange = orange !== undefined || operation.operator === 'ORANGE';
+        const code = orange && orange.amountXaf === operation.amountXaf ? orange.code : null;
+        const dial = orange && code && operation.heldUntil ? { dialCode: code, dialUntil: dialUntilOf(operation.createdAt, orange.validationSec, operation.heldUntil) } : {};
+        await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'ACCEPTED', idoper: step.idoper, raw, nextPollAt: nextPollAt(operation.createdAt, now, operation.heldUntil), ...dial } });
+        if (orange) await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { operator: 'ORANGE' } });
+        return isOrange && !code;
       } else if (step.to === 'CANCELLED') {
         await this.fail(tx, operation, raw, now);
       } else {
         await tx.providerOperation.update({ where: { id: operationId }, data: { state: 'UNKNOWN', raw, nextPollAt: null } });
       }
+      return false;
     });
   }
 
@@ -125,8 +136,8 @@ export class OperationBook {
     for (const { id } of stale) this.alert(id, 'PAYMENT_SENDING_STALE');
   }
 
-  /** An operation only the owner can settle: said once, when it becomes so. */
-  alert(operationId: string, errorCode: 'PAYMENT_SENDING_STALE' | 'PAYMENT_REQUIRES_REVIEW' | 'PAYMENT_IDOPER_TAKEN', idoper?: string): void {
+  /** What the owner must know of an operation: said once, when it becomes so. Never a number nor a code. */
+  alert(operationId: string, errorCode: 'PAYMENT_SENDING_STALE' | 'PAYMENT_REQUIRES_REVIEW' | 'PAYMENT_IDOPER_TAKEN' | 'PROVIDER_DIAL_CODE_UNUSABLE', idoper?: string): void {
     const providerRef = refOf(idoper);
     this.logger.warn(`Payment operation ${operationId}: ${errorCode}${providerRef ? ` (${providerRef})` : ''}`);
     this.reporter.capture(new PaymentOperationProblem(errorCode), { source: 'payment', errorCode, operationId, ...(providerRef ? { providerRef } : {}) });
@@ -134,7 +145,7 @@ export class OperationBook {
 
   /** Final, nothing taken: the reader may try again. */
   async fail(tx: Prisma.TransactionClient, operation: LockedOperation, raw: Prisma.InputJsonObject & { kind: string }, now: Date): Promise<void> {
-    await tx.providerOperation.update({ where: { id: operation.id }, data: { state: 'CANCELLED', raw, settledAt: now, nextPollAt: null } });
+    await tx.providerOperation.update({ where: { id: operation.id }, data: { state: 'CANCELLED', raw, settledAt: now, nextPollAt: null, dialCode: null } });
     await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { status: 'FAILED' } });
     await this.journal(tx, operation, 'PAYMENT_FAILED', { cause: raw.kind });
   }

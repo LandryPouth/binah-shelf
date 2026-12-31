@@ -1,11 +1,25 @@
 import type { ApiClient, Payment } from "@binah/openapi-client";
-import { normalizeCameroonPhone } from "@binah/shared";
+import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
 import { routes } from "./navigation";
 import { fetchWithSession } from "./session-client";
 
-/** The page asks where the payment stands every 3 s, 3 minutes at most, then says « Vérification en cours » (story 08-01). */
+/**
+ * The page asks where the payment stands every 3 s: 3 minutes at most with MTN, then says
+ * « Vérification en cours » (story 08-01); 5 with Orange, the 3 to dial and the job's read (08-02).
+ */
 export const PAYMENT_POLL_MS = 3_000;
-export const PAYMENT_POLL_FOR_MS = 3 * 60_000;
+/** Orange past its 5 minutes: read on, slowly, until the API says the wait is over (no phone clock in it). */
+export const PAYMENT_SLOW_POLL_MS = 30_000;
+export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3 * 60_000, ORANGE: 5 * 60_000 };
+
+/**
+ * The payment as a server page may pass it down: what a server renders is serialised in the page,
+ * and kept with it, so it never holds the code to dial nor its time. The browser reads them itself.
+ */
+export const withoutCode = (payment: Payment): Payment => (payment.dial ? { ...payment, dial: { ...payment.dial, code: null, secondsLeft: null } } : payment);
+
+/** A paying number as the screens write it, never cut across two lines: a half number is misread. */
+export const unbroken = (msisdn: string) => formatCameroonPhone(`+237${msisdn}`).replaceAll(" ", "\u00a0");
 
 /** `/orders/BNH-…/pay`: the payment under way. */
 export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;
@@ -69,11 +83,14 @@ async function call(path: string, init: RequestInit, send: typeof fetch): Promis
   }
 }
 
+/** `consent`: the box ticked by an Orange payer (story 08-02); not sent for MTN. */
+export type PayBy = { operator: Payment["operator"]; msisdn: string; consent?: boolean };
+
 /** « Payer »: `POST /v1/orders/{ref}/payments`. Sent twice, the API answers the same payment and asks once. */
-export function payOrder(ref: string, msisdn: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+export function payOrder(ref: string, by: PayBy, send: typeof fetch = fetch): Promise<PaymentAnswer> {
   return call(
     `/api/v1/orders/${encodeURIComponent(ref)}/payments`,
-    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ operator: "MTN", msisdn }) },
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(by) },
     send,
   );
 }

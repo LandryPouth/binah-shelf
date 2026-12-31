@@ -6,16 +6,16 @@ import { Button } from "@binah/ui/components/button";
 import { cn } from "@binah/ui/lib/utils";
 import { CheckIcon, ChevronLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DialScreen } from "@/components/payments/dial-code";
 import { PayOrder } from "@/components/payments/pay-order";
+import { CheckAgain, Clock, Steps, type StepState, textClass, titleClass } from "@/components/payments/payment-parts";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
-import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS } from "@/lib/payments";
-
-type StepState = "done" | "current" | "upcoming";
+import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_MS } from "@/lib/payments";
 
 /**
  * `/orders/BNH-…/pay` (story 08-01, boards Paiement and Paiement-mobile): « Confirmez sur votre
@@ -25,51 +25,84 @@ type StepState = "done" | "current" | "upcoming";
  * keeps reading the operator, and the reader is told not to pay twice and when the order ends unless
  * the payment is confirmed. Money received for an order
  * that could no longer be paid is said received and owed back, with no date (story 08-07 sends it).
+ * Story 08-02: an Orange payment awaiting its payer shows its code's screens (`DialScreen`), reads for
+ * 5 minutes then every 30 s, at once when the page is shown again, and never ends on « Vérification
+ * en cours ».
  */
 export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref" | "status" | "mode" | "totalXaf" | "handover" | "holdExpiresAt" | "store">; payment: Payment }) {
   const t = useTranslations("orders.payment");
   const router = useRouter();
-  const [payment, setPayment] = useState(first);
-  // Each « Réessayer » is a new wait of 3 minutes.
+  // For the polling effect, which a new `router` object must not restart (it would reset the wait).
+  const routerRef = useRef(router);
+  // `at`: when the browser asked for this answer; null for the server's render.
+  const [{ payment, at }, setRead] = useState<{ payment: Payment; at: number | null }>({ payment: first, at: null });
+  // Each « Réessayer » is a new wait.
   const [wait, setWait] = useState(0);
   const [overdue, setOverdue] = useState(false);
   const waiting = payment.state === "WAITING_PHONE";
+  const dialling = waiting && payment.operator === "ORANGE";
 
   useEffect(() => {
     if (!waiting) return;
-    const until = Date.now() + PAYMENT_POLL_FOR_MS;
+    const until = Date.now() + PAYMENT_POLL_FOR_MS[payment.operator];
     let stopped = false;
+    let latest = 0;
     let timer: ReturnType<typeof setTimeout>;
     const read = async () => {
-      const answer = await fetchPayment(order.ref);
       if (stopped) return;
+      clearTimeout(timer);
+      const turn = ++latest;
+      const asked = Date.now();
+      const answer = await fetchPayment(order.ref);
+      // A read started since answers instead.
+      if (stopped || turn !== latest) return;
+      // Signed out, or no payment of theirs to read: asking again would say the same for ever.
+      if (!answer.ok && (answer.error === "signedOut" || answer.error === "refused")) {
+        stopped = true;
+        return routerRef.current.refresh();
+      }
       // A lost answer changes nothing: the next one says.
-      if (answer.ok) setPayment(answer.payment);
-      if (Date.now() >= until) return setOverdue(true);
-      timer = setTimeout(() => void read(), PAYMENT_POLL_MS);
+      if (answer.ok) setRead({ payment: answer.payment, at: asked });
+      const late = Date.now() >= until;
+      if (late) setOverdue(true);
+      // MTN stops here, checked by hand. An Orange screen stays and says what may still be done, so it
+      // reads on until the order ended and the words changed.
+      if (late && payment.operator !== "ORANGE") return;
+      timer = setTimeout(() => void read(), late ? PAYMENT_SLOW_POLL_MS : PAYMENT_POLL_MS);
     };
-    timer = setTimeout(() => void read(), PAYMENT_POLL_MS);
+    // An Orange screen reads at once: its code shows only as the API says it now.
+    timer = setTimeout(() => void read(), payment.operator === "ORANGE" ? 0 : PAYMENT_POLL_MS);
+    // Back from the dialer, or the page shown again.
+    const back = () => {
+      if (document.visibilityState === "visible") void read();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("pageshow", back);
     };
-  }, [waiting, wait, order.ref]);
+  }, [waiting, wait, order.ref, payment.operator]);
 
   async function readAgain() {
+    const asked = Date.now();
     const answer = await fetchPayment(order.ref);
     if (!answer.ok) {
       if (answer.error === "signedOut") return router.refresh();
       toast.error(t("checking.unreadable"));
       return;
     }
-    setPayment(answer.payment);
+    setRead({ payment: answer.payment, at: asked });
     if (answer.payment.state === "WAITING_PHONE") {
       setOverdue(false);
       setWait((n) => n + 1);
     }
   }
 
-  const shown = waiting && overdue ? "CHECKING" : payment.state;
+  // Past the wait, MTN is being checked. An Orange screen stays, unless the API never said what to show.
+  const shown = waiting && overdue && (!dialling || payment.dial?.step === "ASKING" || at === null) ? "CHECKING" : payment.state;
   return (
     <article data-slot="payment" data-state={shown} className="pb-24">
       <Link href={`${routes.orders}/${order.ref}`} className="inline-flex items-center gap-1 text-[13.5px] text-muted no-underline hover:text-ink">
@@ -83,8 +116,8 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
           <Failed
             order={order}
             payment={payment}
-            onAsked={(next) => {
-              setPayment(next);
+            onAsked={(next, askedAt) => {
+              setRead({ payment: next, at: askedAt });
               setOverdue(false);
               setWait((n) => n + 1);
             }}
@@ -93,6 +126,8 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
           <Checking order={order} ended={payment.orderEnded} onRead={readAgain} />
         ) : shown === "REFUND_DUE" ? (
           <RefundDue order={order} payment={payment} />
+        ) : dialling ? (
+          <DialScreen order={order} payment={payment} readAt={at} onRead={readAgain} />
         ) : (
           <Waiting order={order} payment={payment} />
         )}
@@ -105,9 +140,6 @@ function OrderRef({ order }: { order: Pick<Order, "ref"> }) {
   const t = useTranslations("orders");
   return <>{t("title", { ref: order.ref })}</>;
 }
-
-const titleClass = "mt-4.5 font-serif text-[40px] leading-[1.02] text-balance text-ink desktop:text-[56px]";
-const textClass = "mt-4 max-w-[520px] text-[16px] text-ink-2 desktop:text-[17px]";
 
 /** The pill above the title (`.status` of the board). */
 function Pill({ children, tone }: { children: string; tone: "wait" | "plain" }) {
@@ -180,46 +212,19 @@ function Countdown({ until }: { until: string }) {
     return () => clearInterval(timer);
   }, [until]);
   if (!left) return null;
-  const minutes = Math.floor(left / 60);
-  const seconds = left % 60;
-  return (
-    <p data-slot="hold-countdown" className="mt-4.5 flex max-w-[480px] items-baseline gap-3.5 border-t border-line pt-4.5">
-      {/* Off for a screen reader's live region: said when read, not every second. */}
-      <span role="timer" aria-live="off" aria-label={t("countdown", { minutes, seconds })} className="font-mono text-[44px] leading-none tracking-[-0.03em] text-ink">
-        {`${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`}
-      </span>
-      <span className="text-[13.5px] text-muted">{t("countdownHint")}</span>
-    </p>
-  );
+  return <Clock slot="hold-countdown" seconds={left} hint={t("countdownHint")} />;
 }
 
 /** `ended`: the order is over while the request may still be on the phone: it must not be confirmed. */
 function Checking({ order, ended, onRead }: { order: Pick<Order, "ref" | "holdExpiresAt">; ended: boolean; onRead: () => Promise<void> }) {
   const t = useTranslations("orders.payment");
   const format = useFormat();
-  const [busy, setBusy] = useState(false);
   return (
     <div>
       <Pill tone="wait">{t("checking.status")}</Pill>
       <h1 className={titleClass}>{t("checking.title")}</h1>
       <p className={textClass}>{ended ? t("checking.ended") : t("checking.text", { time: doualaTime(order.holdExpiresAt, format.locale) })}</p>
-      <div className="mt-6.5 flex flex-wrap gap-3">
-        <Button
-          type="button"
-          variant="ink"
-          className="h-11.5 px-5.5"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void onRead().finally(() => setBusy(false));
-          }}
-        >
-          {t("checking.again")}
-        </Button>
-        <Button asChild variant="outline" className="h-11.5 px-5.5">
-          <Link href={`${routes.orders}/${order.ref}`}>{t("backToOrder")}</Link>
-        </Button>
-      </div>
+      <CheckAgain orderRef={order.ref} onRead={onRead} />
     </div>
   );
 }
@@ -239,7 +244,7 @@ function RefundDue({ order, payment }: { order: Pick<Order, "ref">; payment: Pay
   );
 }
 
-function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment) => void }) {
+function Failed({ order, payment, onAsked }: { order: Pick<Order, "ref" | "status" | "totalXaf" | "handover">; payment: Payment; onAsked: (payment: Payment, askedAt: number) => void }) {
   const t = useTranslations("orders.payment");
   return (
     <div>
@@ -293,29 +298,5 @@ function Paid({ order }: { order: Pick<Order, "ref" | "mode" | "store"> }) {
         <Steps steps={steps} className="mt-4" />
       </section>
     </div>
-  );
-}
-
-/** The board's `.tl`: the same vertical line as the order's timeline (`OrderTimeline`), over the payment's steps. */
-function Steps({ steps, label, className }: { steps: Array<{ key: string; state: StepState; label: string; hint?: string }>; label?: string; className?: string }) {
-  const t = useTranslations("orderTimeline");
-  return (
-    <ol aria-label={label} className={className}>
-      {steps.map((step, index) => (
-        <li key={step.key} data-state={step.state} aria-current={step.state === "current" ? "step" : undefined} className="relative pb-5.5 pl-8.5 last:pb-0">
-          {index === steps.length - 1 ? null : <span aria-hidden="true" className={cn("absolute top-5 -bottom-0.5 left-2 w-0.5", step.state === "done" ? "bg-ink" : "bg-line")} />}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute top-0.5 left-0 size-4.5 rounded-full",
-              step.state === "done" ? "bg-ink" : step.state === "current" ? "bg-accent ring-5 ring-accent-soft motion-safe:animate-pulse" : "bg-surface ring-2 ring-line-strong ring-inset",
-            )}
-          />
-          <span className={cn("block text-[15px]", step.state === "upcoming" ? "text-muted" : "font-semibold text-ink")}>{step.label}</span>
-          <span className="sr-only">{t(`states.${step.state}`)}</span>
-          {step.hint ? <span className="block text-[13.5px] text-muted">{step.hint}</span> : null}
-        </li>
-      ))}
-    </ol>
   );
 }

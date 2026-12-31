@@ -31,7 +31,7 @@ const order = {
   store: { slug: "page-237", name: "Page 237", district: "Bastos", address: null },
   holdExpiresAt: "2026-12-15T10:15:00.000Z",
 } as unknown as Order;
-const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, ...over });
+const payment = (over: Partial<Payment> = {}): Payment => ({ paymentId: "p1", state: "WAITING_PHONE", failure: null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded: false, dial: null, ...over });
 
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("« Payer » on an order awaiting payment (story 08-01)", () => {
-  it("opens « Payer avec »: MTN chosen, Orange « bientôt », the order's number; sends no amount, then the payment's page", async () => {
+  it("opens « Payer avec »: MTN chosen for an MTN number, the order's number; sends no amount, then the payment's page", async () => {
     fetchMock.mockResolvedValue(json(payment(), 202));
     const { onError } = renderPage(<PayOrder order={order} />);
     const open = screen.getByRole("button", { name: /^Payer/ });
@@ -64,7 +64,7 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
     fireEvent.click(open);
     const dialog = await screen.findByRole("dialog", { name: "Payer avec" });
     expect(within(dialog).getByRole("radio", { name: /MTN Mobile Money/ })).toBeChecked();
-    expect(within(dialog).getByRole("radio", { name: /Orange Money.*bientôt/ })).toBeDisabled();
+    expect(within(dialog).getByRole("radio", { name: /Orange Money/ })).toBeDisabled();
     expect(within(dialog).getByLabelText("Numéro qui paie")).toHaveValue("+237 6 71 73 14 30");
     fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/orders/${REF}/pay`));
@@ -85,34 +85,19 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
     expect(payingNumber("6 71 73 14 30")).toBe("671731430");
   });
 
-  it.each(["6 90 12 34 56", "655 12 34 56"])("%s, an Orange number: said under the field, nothing sent; an unknown one still goes", async (typed) => {
+  it("an unknown number goes as the radio says", async () => {
     fetchMock.mockResolvedValue(json(payment(), 202));
     renderPage(<PayOrder order={order} />);
     fireEvent.click(screen.getByRole("button", { name: /^Payer/ }));
     const dialog = await screen.findByRole("dialog");
-    const field = within(dialog).getByLabelText("Numéro qui paie");
-    fireEvent.change(field, { target: { value: typed } });
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("C’est un numéro Orange. Orange Money arrive bientôt : payez avec un numéro MTN.");
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.change(field, { target: { value: "620 12 34 56" } });
-    expect(within(dialog).queryByRole("alert")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Numéro qui paie"), { target: { value: "620 12 34 56" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /^Payer/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  });
-
-  it("an Orange number on the order is not proposed for MTN, and says so in English on /en", async () => {
-    renderPage(<PayOrder order={{ ...order, handover: { recipientPhone: "+237699124021" } } as unknown as Order} />, "en");
-    fireEvent.click(screen.getByRole("button", { name: /^Pay/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText("Paying number")).toHaveValue("");
-    fireEvent.change(within(dialog).getByLabelText("Paying number"), { target: { value: "699 12 40 21" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Pay/ }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("This is an Orange number. Orange Money is coming soon: pay with an MTN number.");
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ operator: "MTN", msisdn: "620123456" });
   });
 
   it.each([
-    ["an Orange number the API knew first", json({ error: { code: "PAYMENT_OPERATOR_UNAVAILABLE", message: "x" } }, 422), "Orange Money arrive bientôt : payez avec un numéro MTN.", true],
+    ["an Orange number the API knew first", json({ error: { code: "PAYMENT_CONSENT_REQUIRED", message: "x" } }, 422), "Cochez la case pour payer avec Orange Money.", true],
     ["no longer payable", json({ error: { code: "ORDER_NOT_PAYABLE", message: "x" } }, 409), "Cette commande ne peut plus être payée.", true],
     ["too many tries", json({ error: { code: "RATE_LIMITED", message: "x" } }, 429), messages.states.rateLimited, false],
     ["too many requests to this number", json({ error: { code: "RATE_LIMITED", message: "x", details: { limit: "payingNumber" } } }, 429), "Trop de demandes de paiement pour ce numéro. Payez avec un autre numéro, ou repassez commande plus tard.", false],
@@ -149,11 +134,11 @@ describe("« Payer » on an order awaiting payment (story 08-01)", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it.each(lost)("%s and no payment to read: it says the answer is missing and to look at the phone, never that nothing was asked", async (_case, answer) => {
+  it.each(lost)("%s and no payment to read: it says the answer is missing and to reload before trying, never that nothing was asked", async (_case, answer) => {
     fetchMock.mockImplementationOnce(answer).mockImplementation(async () => none());
     await pressPay();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(messages.orders.payment.unsure));
-    expect(messages.orders.payment.unsure).toMatch(/Regardez votre téléphone/);
+    expect(messages.orders.payment.unsure).toMatch(/Rechargez cette page avant de réessayer/);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -236,7 +221,7 @@ describe("the payment's page (story 08-01, boards Paiement)", () => {
   it("refused on the phone: why, and « Réessayer » asks again then waits", async () => {
     fetchMock.mockResolvedValue(json(payment(), 202));
     renderPage(<PaymentView order={order} payment={payment({ state: "FAILED", failure: "REFUSED" })} />);
-    expect(screen.getByText(/refusée ou annulée sur le téléphone/)).toBeInTheDocument();
+    expect(screen.getByText("Le paiement a été refusé, annulé, ou n’a pas été validé à temps. Rien n’a été débité.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Payer/ }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirmez sur votre téléphone."));
@@ -261,7 +246,7 @@ describe("the payment's page (story 08-01, boards Paiement)", () => {
 
   it("an order that ended while the phone may still ring: do not confirm any more, nor pay again", () => {
     renderPage(<PaymentView order={{ ...order, status: "CANCELLED" }} payment={payment({ state: "CHECKING", orderEnded: true })} />);
-    expect(screen.getByText(/Ne validez plus la demande sur votre téléphone et ne payez pas de nouveau/)).toBeInTheDocument();
+    expect(screen.getByText(/Ne validez plus rien sur votre téléphone\..*Ne payez pas de nouveau.*Sinon, rien n’a été débité : vous pouvez commander de nouveau ces livres\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Payer|Réessayer/ })).toBeNull();
   });
 

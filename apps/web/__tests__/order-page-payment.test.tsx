@@ -2,6 +2,7 @@ import type { Order, Payment } from "@binah/openapi-client";
 import { screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import english from "../messages/en.json";
 import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
@@ -37,7 +38,7 @@ const order = (status: Order["status"]) =>
     createdAt: "2026-12-15T10:00:00.000Z",
     handover: null,
   }) as unknown as Order;
-const payment = (state: Payment["state"], orderEnded: boolean): Payment => ({ paymentId: "p1", state, failure: state === "FAILED" ? "REFUSED" : null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded });
+const payment = (state: Payment["state"], orderEnded: boolean): Payment => ({ paymentId: "p1", state, failure: state === "FAILED" ? "REFUSED" : null, operator: "MTN", msisdn: "671731430", amountXaf: 14_000, orderEnded, dial: null });
 
 let current: Order;
 let paid: { status: number; body?: Payment } | "network";
@@ -103,7 +104,10 @@ describe("the order's page and its payment (story 08-01)", () => {
   });
 
   it.each(["PAYMENT_EXPIRED", "CANCELLED"] as const)("%s, payment still unknown: do not confirm nor pay again, no books back in the cart", async (status) => {
-    expect(await show(status, { status: 200, body: payment("CHECKING", true) })).toContain("ne payez pas de nouveau");
+    const said = await show(status, { status: 200, body: payment("CHECKING", true) });
+    expect(said).toContain("Ne payez pas de nouveau");
+    // Story 08-02, criterion 6: what to do for someone who never gave their PIN.
+    expect(said).toContain("Sinon, rien n’a été débité : vous pouvez commander de nouveau ces livres.");
     expect(follow()).not.toBeNull();
     expect(button(BACK)).toBeNull();
   });
@@ -176,5 +180,32 @@ describe("the payment's page once the order moved on (story 08-01, review 2)", (
   it("paid or being prepared: « C’est payé »; money owed back is said whatever the order became", async () => {
     for (const status of ["PENDING_PAYMENT", "PAID", "ACCEPTED"] as const) await expect(open(status, "PAID")).resolves.toBeTruthy();
     for (const status of ["CANCELLED", "HANDED_OVER"] as const) await expect(open(status, "REFUND_DUE")).resolves.toBeTruthy();
+  });
+
+  // Story 08-02: an Orange payment under way.
+  const CODE = "#150*47*000000#";
+  const orange = (): Payment => ({ ...payment("WAITING_PHONE", false), operator: "ORANGE", msisdn: "690000000", dial: { step: "OPEN", code: CODE, secondsLeft: 137 } });
+
+  it.each([
+    ["the payment’s page", PayPage],
+    ["the order’s page", OrderPage],
+  ])("%s: the code and its time are in nothing the server passes down", async (_page, Page) => {
+    current = order("PENDING_PAYMENT");
+    paid = { status: 200, body: orange() };
+    const tree = JSON.stringify(await Page({ params: Promise.resolve({ ref: REF, locale: "fr" }) }));
+    expect(tree).toContain('"msisdn":"690000000"');
+    expect(tree).not.toContain(CODE);
+    expect(tree).not.toContain("137");
+    if (Page === OrderPage) expect(tree).toContain('"dial":null');
+  });
+
+  it("Orange under way: a code may be waiting on the payment page", async () => {
+    const said = await show("PENDING_PAYMENT", { status: 200, body: orange() });
+    expect(said).toContain("Un code à composer vous attend peut-être : touchez « Suivre le paiement ».");
+    expect(said).not.toContain("ne payez pas de nouveau");
+    // The code may already be typed: the notice covers that reader too, in both languages.
+    expect(said).toContain("Vous avez déjà entré votre code secret ? Ne payez pas de nouveau.");
+    expect(english.orders.payment.notice.underWayOrange).toContain("Already entered your secret code? Do not pay again.");
+    expect(follow()).not.toBeNull();
   });
 });

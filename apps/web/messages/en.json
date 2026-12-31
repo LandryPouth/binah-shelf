@@ -943,7 +943,6 @@
     },
     "refused": {
       "ORDER_NOT_FOUND": "This order cannot be found.",
-      "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
       "ORDER_NOT_CANCELLABLE": "This order can no longer be cancelled.",
       "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
       "CART_OTHER_SHOP": "Your cart already holds another shop’s books: empty it first.",
@@ -953,7 +952,8 @@
       "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
       "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
       "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
-      "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards."
+      "PAYMENT_TOO_LATE": "Your books’ reservation ends too soon to pay. Order again afterwards.",
+      "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money."
     },
     "handoverCode": {
       "title": "Your handover code",
@@ -1005,14 +1005,13 @@
         "ORANGE": "Orange Money"
       },
       "mtnHint": "approve with *126#",
-      "soon": "coming soon",
       "number": "Paying number",
       "numberInvalid": "Cameroon mobile number expected (6XX XX XX XX).",
-      "numberOrange": "This is an Orange number. Orange Money is coming soon: pay with an MTN number.",
       "failed": "The payment could not be requested. Try again.",
-      "unsure": "We did not get the answer. Look at your phone: a payment request may already be there. If not, try again in a moment.",
+      "unsure": "We did not get the answer. Reload this page before trying again: if a payment is under way, it will show it.",
       "numberLimited": "Too many payment requests for this number. Pay with another number, or order again later.",
       "notice": {
+        "underWayOrange": "An Orange Money payment is under way for this order. A code to dial may be waiting for you: tap “Follow the payment”. Already entered your secret code? Do not pay again. If it is not confirmed before the reservation ends, the order ends by itself.",
         "underWay": "A payment is under way for this order: do not pay again. If it is declined, you can try again before the reservation ends, with another number, or with the same one a few minutes later. If it is not confirmed before the reservation ends, the order ends by itself.",
         "unread": "We cannot read this order’s payment right now. Reload the page before paying or ordering these books again."
       },
@@ -1046,7 +1045,7 @@
         "status": "Checking",
         "title": "Checking your payment.",
         "text": "We do not know yet whether your payment went through. Do not pay a second time. If it is not confirmed before {time}, your order ends by itself. You can close this page.",
-        "ended": "This order is over while its payment is still being checked. Do not approve the request on your phone any more, and do not pay again. If the money still reaches us, it will be owed back to you.",
+        "ended": "This order is over and we are still checking its payment. Do not approve anything more on your phone. Did you already enter your PIN? Do not pay again: if the money reaches us, it will be owed back to you. If not, nothing was charged: you can order these books again.",
         "again": "Check now",
         "unreadable": "We cannot check the payment right now. Try again in a moment."
       },
@@ -1054,7 +1053,7 @@
         "status": "Payment not completed",
         "title": "The payment did not go through.",
         "reasons": {
-          "REFUSED": "The request was declined or cancelled on the phone. Nothing was charged.",
+          "REFUSED": "The payment was declined, cancelled, or not approved in time. Nothing was charged.",
           "DUPLICATE": "An identical payment was just requested with this number. Wait a few minutes before trying again.",
           "BAD_NUMBER": "The operator does not recognise this number. Check it or pay with another one.",
           "UNAVAILABLE": "Mobile payment is not available right now. Nothing was charged."
@@ -1076,6 +1075,43 @@
         "delivery": "Delivery to your address",
         "pickup": "Pickup at {shop}",
         "handoverHint": "you check the books, then give the code"
+      },
+      "orangeHint": "a code to dial, valid for 3 minutes",
+      "operatorFollows": "The operator follows the number.",
+      "operatorChoose": "Choose this number’s operator.",
+      "orangeNotice": "Have the paying number’s phone ready. You will have 3 minutes to dial a code and approve. After that, you may have to order again.",
+      "consent": "I have read and accept: I dial the code within 3 minutes on the paying number’s phone.",
+      "consentNumber": "I have read and accept: I dial the code within 3 minutes on the phone of {number}.",
+      "dial": {
+        "asking": {
+          "title": "We are asking Orange Money for your code.",
+          "text": "Have the phone of {number} ready. The code will show here."
+        },
+        "reading": {
+          "title": "We are reading your Orange Money payment.",
+          "text": "One moment."
+        },
+        "open": {
+          "title": "Dial this code.",
+          "text": "Dial it from the phone of {number}, then enter your Orange Money PIN.",
+          "amount": "If Orange Money asks for the amount, enter exactly {amount}.",
+          "call": "Dial",
+          "callFrom": "“Dial” works if {number} is in this phone: choose its SIM. If not, dial the code on the other phone.",
+          "copy": "Copy the code",
+          "copied": "Code copied.",
+          "left": "to dial and approve"
+        },
+        "steps": {
+          "received": "Code received from Orange Money"
+        },
+        "over": {
+          "title": "The time to dial the code is over.",
+          "text": "Do not dial this code any more. Did you enter your PIN? Do not pay again, we are checking. If not, nothing was charged: your order ends at {time}, and you can then order these books again."
+        },
+        "none": {
+          "title": "Orange Money gave no usable code.",
+          "text": "If a request for {amount} arrives on the phone of {number}, you can approve it. If not, nothing will be charged: your order ends at {time}, and you can then order these books again."
+        }
       }
     }
   },
@@ -3063,7 +3099,7 @@
     "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
     "ORDER_PAYMENT_UNDER_WAY": "A payment is under way for this order: it cannot be cancelled for now.",
     "ORDER_SHOP_UNAVAILABLE": "This shop no longer takes orders: you cannot pay for this one. You can cancel it.",
-    "PAYMENT_TOO_LATE": "Your books are held for less than 2 more minutes: too short to pay. Order again afterwards.",
+    "PAYMENT_TOO_LATE": "Your books’ reservation ends too soon to pay. Order again afterwards.",
     "ORDER_NOT_RESTORABLE": "Only a cancelled order, or one whose payment never came, can go back to the cart.",
     "OWNER_GONE": "The account that asked for this shop no longer exists.",
     "OWN_APPLICATION": "Your own request: another admin must handle it.",
@@ -3071,7 +3107,6 @@
     "OWN_REQUEST": "This is your own request: it already counts for you.",
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "PAYMENT_NOT_FOUND": "No payment for this order.",
-    "PAYMENT_OPERATOR_UNAVAILABLE": "Orange Money is coming soon: pay with an MTN number.",
     "PHONE_IN_USE": "This number already belongs to another shop.",
     "PHONE_NOT_ON_WHATSAPP": "This number has no WhatsApp.",
     "PHONE_NOT_VERIFIED": "First verify this number with the code received on WhatsApp.",
@@ -3150,6 +3185,7 @@
     "DISPUTE_REFUND_INVALID": "Choose the whole order, or books of the dispute.",
     "DISPUTE_TOO_EARLY": "You can ask Binah Shelf for help 24 hours after the dispute was opened.",
     "DISPUTE_WINDOW_CLOSED": "The time to report a problem with this order has passed.",
+    "PAYMENT_CONSENT_REQUIRED": "Tick the box to pay with Orange Money.",
     "DISPUTE_ALREADY_DECIDED": "This dispute has already been decided.",
     "DISPUTE_DECISION_INVALID": "This decision does not hold: pick books of the dispute, and an outcome that goes with them.",
     "DISPUTE_NOT_ESCALATED": "This dispute was not sent to Binah Shelf: the reader and the shop are still settling it.",
@@ -3554,7 +3590,7 @@
       },
       "pay": {
         "title": "Paying",
-        "hint": "MTN MoMo, on your phone"
+        "hint": "MTN MoMo or Orange Money"
       },
       "receive": {
         "title": "Receiving",
@@ -3582,7 +3618,7 @@
         },
         "pay": {
           "q": "How do I pay for my order?",
-          "a": "On your order’s page, tap “Pay”, choose MTN MoMo and the paying number, then confirm with your PIN on your phone. Orange Money is coming soon. A payment is confirmed only by the operator, never by the app alone."
+          "a": "On your order’s page, tap “Pay” and give the paying number. With MTN MoMo, you confirm the request received on your phone. With Orange Money, you dial the code shown within 3 minutes. You type your PIN on your phone, never on Binah Shelf. Only the operator confirms a payment."
         },
         "delivery": {
           "q": "How much does delivery cost?",
@@ -4017,7 +4053,7 @@
         "ORANGE": "Orange Money"
       },
       "cause": {
-        "cancelled": "Declined or cancelled by the payer",
+        "cancelled": "Declined, cancelled by the payer, or not approved in time",
         "duplicate": "Probable duplicate",
         "not_sent": "Request not sent to the operator",
         "bad_number": "Number not recognised",

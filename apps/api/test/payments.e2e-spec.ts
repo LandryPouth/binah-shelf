@@ -91,7 +91,7 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     const sent = vi.spyOn(provider, 'collect');
 
     const asked = await pay(order.cookie, order.ref, '+237 6 71 73 14 30').expect(202);
-    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 14_000, orderEnded: false });
+    expect(asked.body).toEqual({ paymentId: expect.any(String), state: 'WAITING_PHONE', failure: null, operator: 'MTN', msisdn: PAYS, amountXaf: 14_000, orderEnded: false, dial: null });
     const [accepted] = await operations(order.id);
     expect(accepted).toMatchObject({ kind: 'COLLECT', state: 'ACCEPTED', idoper: expect.any(String), raw: { kind: 'accepted' }, settledAt: null });
     // Our operation's id goes with the call, the order's total and nothing the client chose.
@@ -565,10 +565,10 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
 
   // Review round 3.
 
-  it('a number known to be Orange’s: 422 before anything is written or sent; one we do not know still goes', async () => {
+  it('a number known to be Orange’s, sent as MTN with no consent: 422 before anything is written or sent; one we do not know still goes', async () => {
     const order = await pending('orange-number');
     const sent = vi.spyOn(provider, 'collect');
-    for (const number of ['690123450', '655123450', '+237 6 59 12 34 50']) expect((await pay(order.cookie, order.ref, number).expect(422)).body.error.code).toBe('PAYMENT_OPERATOR_UNAVAILABLE');
+    for (const number of ['690123450', '655123450', '+237 6 59 12 34 50']) expect((await pay(order.cookie, order.ref, number).expect(422)).body.error.code).toBe('PAYMENT_CONSENT_REQUIRED');
     expect(sent).not.toHaveBeenCalled();
     expect(await prisma.paymentIntent.count({ where: { orderId: order.id } })).toBe(0);
     await pay(order.cookie, order.ref, '620123450').expect(202);
@@ -777,11 +777,11 @@ describe('a reader pays with MTN (story 08-01), through the simulated provider',
     await prisma.store.update({ where: { id: shop.id }, data: { ownerId: null, reviewedAt: null, reviewedById: null } });
   });
 
-  it('refused before anything is sent: Orange, a bad number, an amount or a status from the client, an ended order', async () => {
+  it('refused before anything is sent: Orange without consent, a bad number, an amount or a status from the client, an ended order', async () => {
     const order = await pending('refusals');
     const sent = vi.spyOn(provider, 'collect');
     expect((await current(order.cookie, order.ref).expect(404)).body.error.code).toBe('PAYMENT_NOT_FOUND');
-    expect((await pay(order.cookie, order.ref, '690123456', 'ORANGE').expect(422)).body.error.code).toBe('PAYMENT_OPERATOR_UNAVAILABLE');
+    expect((await pay(order.cookie, order.ref, '690123456', 'ORANGE').expect(422)).body.error.code).toBe('PAYMENT_CONSENT_REQUIRED');
     await pay(order.cookie, order.ref, '222123456').expect(400);
     await http().post(`/v1/orders/${order.ref}/payments`).set('Cookie', order.cookie).send({ operator: 'MTN', msisdn: PAYS, amountXaf: 1 }).expect(400);
     await http().post(`/v1/orders/${order.ref}/payments`).set('Cookie', order.cookie).send({ operator: 'MTN', msisdn: PAYS, status: 'PAID' }).expect(400);

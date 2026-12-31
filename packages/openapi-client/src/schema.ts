@@ -5037,7 +5037,7 @@ export interface components {
         };
         PayOrderDto: {
             /**
-             * @description MTN only until story 08-02 (Orange, or a number known to be Orange’s, answers 422 PAYMENT_OPERATOR_UNAVAILABLE).
+             * @description Read only for a number neither MTN nor Orange is known to own: any other number says its operator.
              * @enum {string}
              */
             operator: "MTN" | "ORANGE";
@@ -5046,6 +5046,19 @@ export interface components {
              * @example 671731430
              */
             msisdn: string;
+            /** @description Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes. */
+            consent?: boolean;
+        };
+        PaymentDialDto: {
+            /**
+             * @description ASKING: the operator has not answered yet. OPEN: dial `code`. OVER: the time is over. NONE: no usable code was given.
+             * @enum {string}
+             */
+            step: "ASKING" | "OPEN" | "OVER" | "NONE";
+            /** @description The USSD code to dial, digits, `*` and `#` only; set in OPEN only. */
+            code: string | null;
+            /** @description Whole seconds left to dial, on the server’s clock; set in OPEN only. */
+            secondsLeft: number | null;
         };
         PaymentDto: {
             /**
@@ -5074,6 +5087,8 @@ export interface components {
             amountXaf: number;
             /** @description The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed. */
             orderEnded: boolean;
+            /** @description An Orange payment awaiting its payer (WAITING_PHONE): what to show of the code; else null. */
+            dial: components["schemas"]["PaymentDialDto"] | null;
         };
         VerifiedPhoneDto: {
             /**
@@ -11622,7 +11637,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The payer is asked on their phone; while a payment is open, unknown or done, the same payment and nothing sent */
+            /** @description The payer is asked: a request on their phone (MTN), a code to dial (Orange, `dial`); while a payment is open, unknown or done, the same payment and nothing sent */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -11658,7 +11673,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left; ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent */
+            /** @description ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order. Nothing sent */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11667,7 +11682,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description PAYMENT_OPERATOR_UNAVAILABLE: Orange, until story 08-02 */
+            /** @description PAYMENT_CONSENT_REQUIRED: an Orange payment without `consent: true`. Nothing written nor sent */
             422: {
                 headers: {
                     [name: string]: unknown;

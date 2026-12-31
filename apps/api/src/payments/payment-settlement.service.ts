@@ -80,7 +80,7 @@ export class PaymentSettlement {
       const { result, moved, tell } = await this.orders.markPaidIn(tx, operation.orderId, now);
       left.tell = tell;
       const orderOutcome: PaymentOrderOutcome = !result.ok ? result.reason : moved ? 'PAID' : 'ALREADY_PAID';
-      await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: 'SUCCEEDED', orderOutcome, settledAt: now, nextPollAt: null } });
+      await tx.providerOperation.update({ where: { id: operationId }, data: { ...read, state: 'SUCCEEDED', orderOutcome, settledAt: now, nextPollAt: null, dialCode: null } });
       await tx.paymentIntent.update({ where: { id: operation.intentId }, data: { status: 'SUCCEEDED' } });
       await this.book.journal(tx, operation, orderOutcome === 'PAID' ? 'PAYMENT_SUCCEEDED' : 'PAYMENT_UNMATCHED', orderOutcome === 'PAID' ? {} : { orderOutcome });
       return { tell, repeated, review: false };
@@ -94,7 +94,8 @@ export class PaymentSettlement {
     left.review = next === null;
     await tx.providerOperation.update({
       where: { id: operationId },
-      data: { ...read, state: next === null ? 'REQUIRES_REVIEW' : step.to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next },
+      // Under review, nobody is waiting to dial: the code goes.
+      data: { ...read, state: next === null ? 'REQUIRES_REVIEW' : step.to === 'PENDING' ? 'PENDING' : operation.state, nextPollAt: next, ...(next === null ? { dialCode: null } : {}) },
     });
     return { tell: () => undefined, repeated, review: left.review };
   }
