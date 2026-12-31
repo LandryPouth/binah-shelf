@@ -6,13 +6,15 @@ import { testDatabaseUrl } from '../test-database-url.js';
 import { pgRun, recomputedSummary, recomputedWorks, storedSummary, storedWorks } from '../fixtures/stock-summary.js';
 
 /**
- * Migrations 20261231170000_title_alias_source_owner and 20261231180000_one_book_two_titles (story
- * 15-12): the titles a sure link already pairs are joined, the editions never looked up are queued,
+ * Migrations 20261231170000_title_alias_source_owner, 20261231175000_title_vouchers_and_found_books
+ * and 20261231180000_one_book_two_titles (story 15-12): the titles a sure link already pairs are
+ * joined (a draft's title is no vote), the editions never looked up are queued,
  * the rollback gives back 15-11's functions word for word (an `OWNER` title becomes a catalogue
  * match), and they apply again. Under writes they wait their turn; a reader is never blocked. On a
  * scratch database of its own (`<test db>_pairs_migration_test`), a fresh one per test.
  */
 const ENUM = '20261231170000_title_alias_source_owner';
+const COLUMNS = '20261231175000_title_vouchers_and_found_books';
 const MIGRATION = '20261231180000_one_book_two_titles';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
@@ -61,6 +63,7 @@ const ISBNS: Record<number, { isbn: string; status?: 'FOUND' | 'NONE' }> = {
   2: { isbn: '9780000000026' },
   5: { isbn: '9780000000057', status: 'FOUND' },
   6: { isbn: '9780000000064', status: 'NONE' },
+  8: { isbn: '9780000000088', status: 'FOUND' },
   9: { isbn: '9780000000095' },
 };
 
@@ -125,8 +128,13 @@ describe(`migration ${MIGRATION}`, () => {
 
   const up = async () => {
     await db.query(migrationSql(ENUM));
+    await db.query(migrationSql(COLUMNS));
     await db.query(migrationSql(MIGRATION));
   };
+  const columns = async () =>
+    (await db.query(`SELECT "column_name" AS "name" FROM information_schema.columns WHERE "column_name" IN ('publishedAt', 'foundBookIds') AND "table_name" IN ('BookTitleAliasVoucher', 'BookRequest') ORDER BY 1`)).rows.map(
+      (row) => (row as { name: string }).name,
+    );
 
   beforeEach(async () => {
     alias = 0;
@@ -161,6 +169,8 @@ describe(`migration ${MIGRATION}`, () => {
     await giveTitle(5, 'Ambiguous Adventure', 'en', 'SELLER', [SHOP_DOUALA]);
     await giveTitle(7, 'Cruel Town', 'en', 'OPEN_LIBRARY');
     await giveTitle(8, 'Ville cruelle', 'fr', 'SELLER', [], true);
+    // Found by the previous code beside a catalogue match (8): perhaps an answer it dropped.
+    await giveTitle(8, 'Grausame Stadt', 'de', 'CATALOGUE_MATCH');
     await copy(1, SHOP_DOUALA, 3500, 1);
     await copy(2, SHOP_YAOUNDE, 2500);
     await copy(3, SHOP_DOUALA);
@@ -192,15 +202,16 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await books()).toEqual(booksBefore);
     expect(await storedSummary(run, BOOK_IDS)).toEqual(offersBefore);
     // Queued: the French and English editions with an ISBN never looked up; the German one and the looked-up ones not.
-    expect((await editions()).filter((e) => e.status === 'UNKNOWN' && e.undated).map((e) => e.id)).toEqual([EDITION(1), EDITION(2)]);
-    expect((await editions()).filter((e) => e.id !== EDITION(1) && e.id !== EDITION(2)).map((e) => e.status)).toEqual([null, null, 'FOUND', 'NONE', null, null, null]);
+    // Queued again: the found one beside a catalogue match (8), not the one found without (5).
+    expect((await editions()).filter((e) => e.status === 'UNKNOWN' && e.undated).map((e) => e.id)).toEqual([EDITION(1), EDITION(2), EDITION(8)]);
+    expect((await editions()).filter((e) => e.status !== 'UNKNOWN').map((e) => e.status)).toEqual([null, null, 'FOUND', 'NONE', null, null]);
 
     // The rollback, with an OWNER title written by hand (15-16's).
     await db.query(PRISMA_MIGRATIONS_TABLE);
     await db.query(
       `INSERT INTO "_prisma_migrations" ("id", "checksum", "finished_at", "migration_name", "applied_steps_count") VALUES
-        (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1)`,
-      [ENUM, MIGRATION],
+        (gen_random_uuid()::text, 'stub', now(), $1, 1), (gen_random_uuid()::text, 'stub', now(), $2, 1), (gen_random_uuid()::text, 'stub', now(), $3, 1)`,
+      [ENUM, MIGRATION, COLUMNS],
     );
     // The one shop's title of book 5 is now the owner's: paired.
     await db.query(`DELETE FROM "BookTitleAlias" WHERE "bookId" = $1 AND "source" = 'SELLER'`, [BOOK_IDS[4]]);
@@ -210,7 +221,9 @@ describe(`migration ${MIGRATION}`, () => {
     );
     expect((await worksOf(5, 6))[1]).toBe(five);
     await db.query(readFileSync(rollbackFile(MIGRATION), 'utf8'));
+    await db.query(readFileSync(rollbackFile(COLUMNS), 'utf8'));
     await db.query(readFileSync(rollbackFile(ENUM), 'utf8'));
+    expect(await columns()).toEqual([]);
     expect(await code()).toEqual(codeBefore);
     expect(await storedWorks(run, BOOK_IDS)).toEqual(worksBefore);
     expect(await books()).toEqual(booksBefore);
@@ -223,6 +236,25 @@ describe(`migration ${MIGRATION}`, () => {
     // And it applies again, from the data as it is.
     await up();
     expect(await storedWorks(run, BOOK_IDS)).toEqual(applied);
+  });
+
+  it('a title a shop typed on a draft only is no vote; one on a published copy, or whose copy is gone, is', async () => {
+    const run = pgRun(db);
+    // A second shop's claim of 5 and 6's link, carried by a draft: the first shop's claim has no copy any more.
+    await db.query(
+      `INSERT INTO "Listing" ("id", "bookId", "editionId", "storeId", "priceXaf", "condition", "quantity", "status", "updatedAt")
+       VALUES ($1, $2, $3, $4, 1000, 'GOOD', 1, 'DRAFT', now())`,
+      [id(4, 90), BOOK_IDS[5], EDITION(6), SHOP_YAOUNDE],
+    );
+    await giveTitle(6, 'L’Aventure ambiguë', 'fr', 'SELLER', [SHOP_YAOUNDE]);
+    await db.query(`INSERT INTO "BookTitleAliasClaim" ("aliasId", "listingId", "storeId") VALUES ($1, $2, $3)`, [id(6, alias), id(4, 90), SHOP_YAOUNDE]);
+    await up();
+    expect((await worksOf(5, 6))[1]).not.toBe((await worksOf(5))[0]);
+    expect(await columns()).toEqual(['foundBookIds', 'publishedAt']);
+    const votes = await db.query(`SELECT "storeId", "publishedAt" IS NOT NULL AS "vote" FROM "BookTitleAliasVoucher" WHERE "aliasId" = $1`, [id(6, alias)]);
+    expect(votes.rows).toEqual([{ storeId: SHOP_YAOUNDE, vote: false }]);
+    expect((await db.query(`SELECT count(*)::int AS "n" FROM "BookTitleAliasVoucher" WHERE "publishedAt" = "createdAt"`)).rows[0]).toEqual({ n: 3 });
+    expect(await storedWorks(run, BOOK_IDS)).toEqual(await recomputedWorks(run, BOOK_IDS));
   });
 
   it('the code of 15-13 writes on the migrated database: a new printing, a corrected title, a title typed join and part', async () => {
@@ -308,6 +340,7 @@ describe(`migration ${MIGRATION}`, () => {
   ])('%s under way is waited for and not lost; readers are not blocked', async (_, first, last) => {
     const run = pgRun(db);
     await db.query(migrationSql(ENUM));
+    await db.query(migrationSql(COLUMNS));
     expect(await writeUnderWay(first, last, () => migrationSql(MIGRATION))).toEqual({ script: 'done', write: 'done' });
     expect(await storedWorks(run, BOOK_IDS)).toEqual(await recomputedWorks(run, BOOK_IDS));
     expect(await storedSummary(run, BOOK_IDS)).toEqual(await recomputedSummary(run, BOOK_IDS));

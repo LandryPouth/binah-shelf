@@ -202,7 +202,7 @@ async function tombstoned(tx: Tx, bookId: string, title: string, language: strin
 /**
  * Writes the alias `input` of the book `bookId`, with the claim `claim` when a seller typed it.
  * - Its normalised title equal to the book's own: 400 `ALIAS_SAME_AS_TITLE`.
- * - Already there and live: kept; an open source or a catalogue match lifts a `SELLER` one to its
+ * - Already there and live: kept; an open source lifts a `SELLER` or a `CATALOGUE_MATCH` one to its
  *   source (the claims stay, so a withdrawal never deletes what a source holds); the claim is added.
  * - Removed once by the admin: a tombstone; nothing is written (`tombstoned`).
  * - Then the catalogue match (`linkByCatalogue`): a book in the alias's language with that title
@@ -236,7 +236,8 @@ export async function createAlias(tx: Tx, bookId: string, input: AliasInput, cla
       if (!alias || alias.removedAt) return { aliasId: null, outcome: 'tombstoned' };
     }
   }
-  if (outcome === 'kept' && alias.source === 'SELLER' && OPEN_SOURCES.includes(input.source)) {
+  // A catalogue match too: the reverse of a title a shop typed first is one, and an open source's answer for it must count (story 15-12).
+  if (outcome === 'kept' && (alias.source === 'SELLER' || alias.source === 'CATALOGUE_MATCH') && OPEN_SOURCES.includes(input.source)) {
     // Its date is the day the source made it sure (story 15-12: between two links, the one sure first).
     await tx.bookTitleAlias.update({ where: { id: alias.id }, data: { source: input.source, sourceRef: input.sourceRef ?? null, createdAt: new Date() } });
   }
@@ -246,10 +247,14 @@ export async function createAlias(tx: Tx, bookId: string, input: AliasInput, cla
       create: { aliasId: alias.id, listingId: claim.listingId, storeId: claim.storeId },
       update: {},
     });
-    // For good: the shop took part in this title, whatever becomes of its claim (`standsApart`).
+    // For good: the shop took part in this title, whatever becomes of its claim (`standsApart`). Its vote
+    // for a pair (`publishedAt`) only once a published copy carries it (story 15-12, `vouchPublished`).
     await tx.$executeRaw`
-      INSERT INTO "BookTitleAliasVoucher" ("aliasId", "storeId") VALUES (${alias.id}::uuid, ${claim.storeId}::uuid)
-      ON CONFLICT DO NOTHING`;
+      INSERT INTO "BookTitleAliasVoucher" ("aliasId", "storeId", "publishedAt")
+      SELECT ${alias.id}::uuid, ${claim.storeId}::uuid, CASE WHEN "status" = 'PUBLISHED' THEN CURRENT_TIMESTAMP END
+      FROM "Listing" WHERE "id" = ${claim.listingId}::uuid
+      ON CONFLICT ("aliasId", "storeId") DO UPDATE SET "publishedAt" = EXCLUDED."publishedAt"
+      WHERE "BookTitleAliasVoucher"."publishedAt" IS NULL AND EXCLUDED."publishedAt" IS NOT NULL`;
   }
   if (alias.linkedBookId === null) await linkByCatalogue(tx, book, { id: alias.id, language: input.language, searchTitle: normalised });
   return { aliasId: alias.id, outcome };
@@ -317,9 +322,24 @@ export async function linkNewBook(tx: Tx, bookId: string): Promise<void> {
 }
 
 /**
+ * The copy `listingId` of the book `bookId` has just been published (story 15-12): the titles typed
+ * on it while it was a draft now have its shop's vote, which may make a pair. Every path that
+ * publishes a copy already written calls this; a title typed on a published copy votes at once.
+ */
+export async function vouchPublished(tx: Tx, listingId: string, bookId: string): Promise<void> {
+  const unvoted = Prisma.sql`c."listingId" = ${listingId}::uuid AND v."aliasId" = c."aliasId" AND v."storeId" = c."storeId" AND v."publishedAt" IS NULL`;
+  const [waiting] = await tx.$queryRaw<Array<{ found: number }>>`
+    SELECT 1 AS "found" FROM "BookTitleAliasClaim" c, "BookTitleAliasVoucher" v WHERE ${unvoted} LIMIT 1`;
+  if (!waiting) return;
+  // The work's key before any voucher (the one lock order): the vote may pair two titles.
+  await lockWorks(tx, [bookId]);
+  await tx.$executeRaw`UPDATE "BookTitleAliasVoucher" v SET "publishedAt" = CURRENT_TIMESTAMP FROM "BookTitleAliasClaim" c WHERE ${unvoted}`;
+}
+
+/**
  * A copy leaves (withdrawn or deleted, never sold out): its claims go, and a `SELLER` alias left
  * with no claim and no link is deleted with them, unless it may hold a pair (story 15-12: two shops
- * typed its link, counted over both directions, or it names the other title of its own work). An alias another source holds (an open source, a
+ * voted for its link, counted over both directions, or it names the other title of its own work). An alias another source holds (an open source, a
  * catalogue match) has another source than `SELLER`, and a linked one is held by its link: they stay.
  * Each alias is locked before its claims are counted, in a statement of its own: a shop claiming it
  * at that instant (which locks it first, `aliasAt`) is then seen, never deleted under it.
@@ -341,9 +361,9 @@ export async function releaseClaims(tx: Tx, listingId: string): Promise<void> {
         JOIN "Book" named ON named."workKey" = public.binah_work_key(a."title", b."author") AND named."workKey" <> b."workKey"
         WHERE b."id" = a."bookId" AND (named."workId" = b."workId" OR (
           SELECT count(DISTINCT v."storeId") FROM "BookTitleAliasVoucher" v
-          WHERE v."aliasId" = a."id" OR v."aliasId" IN (
+          WHERE v."publishedAt" IS NOT NULL AND (v."aliasId" = a."id" OR v."aliasId" IN (
             SELECT r."id" FROM "Book" o JOIN "BookTitleAlias" r ON r."bookId" = o."id"
-            WHERE o."workKey" = named."workKey" AND r."removedAt" IS NULL AND public.binah_work_key(r."title", o."author") = b."workKey")) >= 2))`;
+            WHERE o."workKey" = named."workKey" AND r."removedAt" IS NULL AND public.binah_work_key(r."title", o."author") = b."workKey"))) >= 2))`;
 }
 
 /** The other title each copy of `listingIds` carries (one per copy): its live alias claimed by it. */
@@ -429,7 +449,9 @@ export async function removeAlias(
     else others.push(reverse.id);
   }
   await separateTitles(tx, alias, now, adminId);
-  return { before: alias, reverseId, others, separated: titles.oneBook ? titles.ids : [], removedAt: now };
+  // Only a French or English title ends a pair: one removed in another language leaves it (`separateTitles`).
+  const separates = titles.oneBook && (alias.language === 'fr' || alias.language === 'en');
+  return { before: alias, reverseId, others, separated: separates ? titles.ids : [], removedAt: now };
 }
 
 /**
@@ -502,7 +524,7 @@ export async function titleSuggestions(tx: Tx, bookId: string, language: string)
       FROM "BookTitleAlias" a JOIN me ON a."bookId" = me."id"
       WHERE ${aliasIsLive('a')} AND a."language" = ${language}
         AND (a."source" IN ${SURE_SOURCE_SQL}
-          OR (SELECT count(*) FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id") >= 2
+          OR (SELECT count(*) FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id" AND v."publishedAt" IS NOT NULL) >= 2
           OR NOT EXISTS (SELECT 1 FROM theirs t WHERE t."searchTitle" = a."searchTitle"))
     ),
     catalogue AS (

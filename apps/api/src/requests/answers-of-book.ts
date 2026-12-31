@@ -2,8 +2,7 @@ import type { InStockOffer } from '../catalog/public/index.js';
 import { inStockOffersOf, worksOfBooks } from '../catalog/public/index.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { BookCondition, City } from '../generated/prisma/enums.js';
-import { type AcceptedCondition, offerFits } from './request-rules.js';
-import { foundFacts } from './request-sweeps.service.js';
+import { type AcceptedCondition, foundFacts, offerFits } from './request-rules.js';
 
 /** What the rule reads of an answer: its copy's book now, and the book recorded (kept once the copy is gone). */
 export type AnsweredWith = { id: string; bookId: string | null; copy: { bookId: string } | null };
@@ -31,19 +30,32 @@ export async function answersOfAnotherBook(
 
 /**
  * What a separation of two titles changes for the requests (`TitlesSeparatedHooks`, inside the
- * removal's transaction, after the works' keys), `bookIds` being the printings of both titles. Each
- * found, not hidden request of them, locked in id order:
- * - a shop still sells its book as asked: found stays, its recorded facts rewritten from those offers
- *   (the home's « Demande exaucée » reads them);
- * - else a copy put on sale for it is of its book: found stays, the facts from those answers;
- * - else it is still within its 60 days: open again, with no found facts;
- * - else unchanged (« Trouvés » already lists no shop).
+ * removal's transaction, after the works' keys), `bookIds` being the printings of both titles.
  */
 export async function afterTitlesSeparated(tx: Prisma.TransactionClient, bookIds: string[], now = new Date()): Promise<void> {
+  await recheckFound(tx, Prisma.sql`r."bookId" = ANY (${bookIds}::uuid[])`, now);
+}
+
+/**
+ * SQL over the request `r`: one of the printings it was found with is no longer of the work of the book
+ * it asks for (story 15-12: a pair ended, whatever ended it). A copy sold leaves its printing in the work.
+ */
+export const FOUND_WITH_ANOTHER_WORK = Prisma.sql`EXISTS (SELECT 1 FROM "Book" asked JOIN "Book" given ON given."workId" <> asked."workId"
+  WHERE asked."id" = r."bookId" AND given."id" = ANY (r."foundBookIds"))`;
+
+/**
+ * Looks again at the found, not hidden requests of `which` (SQL over `r`), locked in id order, after
+ * the works' keys:
+ * - a shop still sells its book as asked: found stays, its recorded facts rewritten from those offers;
+ * - else a copy put on sale for it is of its book: found stays, the facts from those answers;
+ * - else it is still within its 60 days: open again, with no found facts;
+ * - else its facts are left (« Trouvés » already lists no shop), and it is not looked at again.
+ */
+export async function recheckFound(tx: Prisma.TransactionClient, which: Prisma.Sql, now: Date): Promise<void> {
   const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT "id" FROM "BookRequest"
-    WHERE "bookId" = ANY (${bookIds}::uuid[]) AND "status" = 'FOUND' AND "hiddenAt" IS NULL
-    ORDER BY "id"
+    SELECT r."id" FROM "BookRequest" r
+    WHERE ${which} AND r."status" = 'FOUND' AND r."hiddenAt" IS NULL
+    ORDER BY r."id"
     FOR NO KEY UPDATE`);
   if (locked.length === 0) return;
   const requests = await tx.bookRequest.findMany({
@@ -89,13 +101,16 @@ export async function afterTitlesSeparated(tx: Prisma.TransactionClient, bookIds
           priceXaf: answer.priceXaf,
           title: '',
           language: null,
+          // With neither a copy nor a book recorded, the answer is listed as of the book asked for.
+          bookId: answer.copy?.bookId ?? answer.bookId ?? bookId,
         }));
     }
     if (fitting.length > 0) await tx.bookRequest.update({ where: { id: request.id }, data: foundFacts(fitting) });
     else if (request.expiresAt > now)
       await tx.bookRequest.update({
         where: { id: request.id },
-        data: { status: 'OPEN', foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null },
+        data: { status: 'OPEN', foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null, foundBookIds: [] },
       });
+    else await tx.bookRequest.update({ where: { id: request.id }, data: { foundBookIds: [] } });
   }
 }

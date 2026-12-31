@@ -7,12 +7,13 @@ import { configureApp } from '../src/app.setup.js';
 import { SearchService } from '../src/catalog/search.service.js';
 import { createAlias, setCopyOtherTitle } from '../src/catalog/title-aliases/title-aliases.js';
 import { MailSender } from '../src/common/mail/mail-sender.js';
+import { NotificationsService } from '../src/notifications/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RequestSweeps } from '../src/requests/public/index.js';
 import { cartWorld } from './fixtures/cart-world.js';
 import { requestWorld } from './fixtures/request-world.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
-import { changedWhileKeyHeld } from './fixtures/forced-deadlock.js';
+import { changedWhileKeyHeld, deadlockedOnRow } from './fixtures/forced-deadlock.js';
 import { createWork } from './fixtures/works.js';
 
 /*
@@ -333,6 +334,12 @@ describe('one book, two titles (story 15-12)', () => {
     const told = () => prisma.notification.count({ where: { userId: { in: [onlyEnglish.readerId, withAnswer.readerId, both.readerId, late.readerId, answering.owner.id] } } });
     const toldBefore = await told();
 
+    const lateTile = async () => ((await http().get('/v1/me/home').set('Cookie', late.cookie).expect(200)).body as { tiles: { foundRequest: { shops: number; priceXaf: number } | null } }).tiles.foundRequest;
+    // Two shops of Douala now (the answering one too): the tile says what « Mes demandes » says, not the facts recorded at 1.
+    expect(await lateTile()).toMatchObject({ shops: 2, priceXaf: 2500 });
+    expect((await mine(late.cookie)).items[0]!.found).toMatchObject({ shops: 2, priceXaf: 2500 });
+    expect((await stored(late.id)).foundShops).toBe(1);
+
     await separate(fr.slug);
     expect(await told()).toBe(toldBefore);
 
@@ -357,9 +364,11 @@ describe('one book, two titles (story 15-12)', () => {
     // Past its 60 days: stays found, with no shop.
     expect((await stored(late.id)).status).toBe('FOUND');
     expect((await mine(late.cookie)).items[0]!.found).toBeNull();
+    // Nor does the home still say « Demande exaucée » of it.
+    expect(await lateTile()).toBeNull();
   });
 
-  it('the hourly sweep reads the copies again under the work’s key: two titles separated meanwhile find nothing', async () => {
+  it('the sweep reads the copies again under the work’s key: two titles separated meanwhile find nothing', async () => {
     const { fr, en, author } = await pair({ linked: false });
     const douala = await shop('DOUALA');
     await copy(en, douala.id, 2500);
@@ -396,5 +405,160 @@ describe('one book, two titles (story 15-12)', () => {
       };
     await prisma.$transaction((tx) => setCopyOtherTitle(tx, fr.id, { listingId: typed.id, storeId: seller.shop.id }, { title: en.title, language: 'en' }));
     expect((await suggestions()).items).toEqual([{ title: en.title, language: 'en', kind: 'CATALOGUE' }]);
+  });
+
+  it('review P1-2: removing a title labelled German, on a book that also has a German printing, refuses no French and English pair', async () => {
+    const german = async (from: Made, title: string) => {
+      await prisma.$transaction((tx) => createAlias(tx, from.id, { title, language: 'de', source: 'OPEN_LIBRARY', sourceRef: '/books/OL4M' }));
+      const line = (await page(from.slug, 'fr')).otherTitles.find((t) => t.language === 'de')!;
+      await removeTitle(line.id, (await admin()).cookie).expect(204);
+    };
+    for (const linked of [true, false]) {
+      const made = await pair({ linked });
+      const printing = await book(made.en.title, 'de', made.author);
+      await copy(printing, made.shops.one.id, 7000);
+      await german(made.fr, made.en.title);
+      // The German side of the link was really removed, on both books.
+      expect(await prisma.bookTitleAlias.count({ where: { bookId: { in: [made.fr.id, printing.id] }, removedAt: { not: null } } }), `${linked}`).toBe(2);
+      if (!linked) await source(made.fr, made.en, 'en');
+      // The German printing has the English title: it is in that book (15-11), and the pair holds all three.
+      const found = await search(`ferdinand oyono ${made.tag}`, 'fr');
+      expect(found.items.map((i) => [i.slug, i.shopsCount]), linked ? 'the pair stays' : 'a later link joins').toEqual([[made.fr.slug, 3]]);
+      expect((await page(made.fr.slug, 'fr')).offers).toHaveLength(4);
+    }
+  });
+
+  it('review P2-5: a removal holds with « Oyono, Ferdinand » on one side and the French book deleted and made again', async () => {
+    const tag = letters();
+    const fr = await book(`Une vie de boy ${tag}`, 'fr', `Ferdinand Oyono ${tag}`);
+    const en = await book(`Houseboy ${tag}`, 'en', `Oyono, Ferdinand ${tag}`);
+    const [one, two] = [await shop(), await shop()];
+    await copy(fr, one.id, 3000);
+    await copy(en, two.id, 2500);
+    await source(fr, en, 'en');
+    await separate(fr.slug);
+    await prisma.listing.deleteMany({ where: { bookId: fr.id } });
+    await prisma.book.delete({ where: { id: fr.id } });
+    const remade = await book(fr.title, 'fr', `Ferdinand Oyono ${tag}`);
+    await copy(remade, one.id, 3000);
+    expect((await source(remade, en, 'en')).outcome).toBe('tombstoned');
+    expect((await source(en, remade, 'fr')).outcome).toBe('tombstoned');
+    expect((await search(`ferdinand oyono ${tag}`, 'fr')).total).toBe(2);
+  });
+
+  it('review P2-3: a pair ended without the admin opens again what was found through it, never for a copy sold, never past 60 days', async () => {
+    const made = await pair({ linked: false });
+    const douala = await shop('DOUALA');
+    const english = await copy(made.en, douala.id, 2500);
+    const [moved, sold, late] = [await ask(made.fr, 'DOUALA'), await ask(made.fr, 'DOUALA'), await ask(made.fr, 'DOUALA')];
+    await source(made.fr, made.en, 'en');
+    await found();
+    for (const id of [moved.id, sold.id, late.id]) expect((await stored(id)).status).toBe('FOUND');
+
+    // The copy is sold: the pair holds, the requests stay found.
+    await prisma.listing.update({ where: { id: english.id }, data: { quantity: 0 } });
+    await found();
+    for (const id of [moved.id, sold.id, late.id]) expect((await stored(id)).status, 'sold').toBe('FOUND');
+    await prisma.bookRequest.update({ where: { id: sold.id }, data: { hiddenAt: new Date() } });
+    await prisma.listing.update({ where: { id: english.id }, data: { quantity: 1 } });
+    await prisma.bookRequest.update({ where: { id: late.id }, data: { createdAt: new Date(Date.now() - 70 * 86_400_000), expiresAt: new Date(Date.now() - 10 * 86_400_000) } });
+
+    // The English title corrected: the pair ends, without the admin.
+    await prisma.book.update({ where: { id: made.en.id }, data: { title: `Another ${made.tag}` } });
+    await found();
+    expect(await stored(moved.id)).toEqual({ status: 'OPEN', foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null, foundAt: null });
+    expect((await stored(late.id)).status).toBe('FOUND');
+    expect((await stored(sold.id)).status, 'hidden').toBe('FOUND');
+    // Found again by its own book, then sold: found it stays.
+    const french = await copy(made.fr, douala.id, 3000);
+    await found();
+    expect(await stored(moved.id)).toMatchObject({ status: 'FOUND', foundShops: 1, foundPriceXaf: 3000 });
+    await prisma.listing.update({ where: { id: french.id }, data: { quantity: 0 } });
+    await found();
+    expect((await stored(moved.id)).status).toBe('FOUND');
+  });
+
+  it('review P2-3: an open source taking a title’s place keeps the found request whose own book still has a copy, with its shops only', async () => {
+    const made = await pair({ linked: false });
+    const boy = await book(`Boy ${made.tag}`, 'en', made.author);
+    const [one, two] = [await shop('DOUALA'), await shop('DOUALA')];
+    await copy(boy, one.id, 1500);
+    await copy(made.fr, two.id, 3000);
+    // Two shops pair « Boy », then a source gives « Houseboy », which takes its place.
+    for (const store of [made.shops.one, made.shops.two]) {
+      const typed = await copy(made.fr, store.id, 9000);
+      await prisma.$transaction((tx) => setCopyOtherTitle(tx, made.fr.id, { listingId: typed.id, storeId: store.id }, { title: boy.title, language: 'en' }));
+    }
+    const request_ = await ask(made.fr, 'DOUALA');
+    await found();
+    expect(await stored(request_.id)).toMatchObject({ status: 'FOUND', foundShops: 2, foundPriceXaf: 1500 });
+    await source(made.fr, made.en, 'en');
+    await found();
+    expect(await stored(request_.id)).toMatchObject({ status: 'FOUND', foundShops: 1, foundPriceXaf: 3000 });
+  });
+
+  it('review P2-5: after a removal, a request whose own answer is sold out stays found, with that answer’s price', async () => {
+    const made = await pair({ linked: false });
+    const douala = await shop('DOUALA');
+    await copy(made.en, douala.id, 2500);
+    const answering = await world.sellerShop(`own-${made.tag}`, 'Feuillets', 'DOUALA');
+    const request_ = await ask(made.fr, 'DOUALA');
+    await source(made.fr, made.en, 'en');
+    await found();
+    await world.answerByCopy(answering, request_.id, { book: { ...made.fr, author: made.author }, priceXaf: 4000, byTitleOnly: false });
+    await prisma.listing.updateMany({ where: { storeId: answering.shop.id }, data: { quantity: 0 } });
+    await separate(made.fr.slug);
+    expect(await stored(request_.id)).toMatchObject({ status: 'FOUND', foundShops: 1, foundPriceXaf: 4000 });
+  });
+
+  it('review P2-5: the admin’s removal that loses a deadlock against a request is run again', async () => {
+    const made = await pair({ linked: false });
+    const douala = await shop('DOUALA');
+    await copy(made.en, douala.id, 2500);
+    const request_ = await ask(made.fr, 'DOUALA');
+    await source(made.fr, made.en, 'en');
+    await found();
+    const line = (await page(made.fr.slug, 'fr')).otherTitles.find((t) => t.separates)!;
+    const who = await admin();
+    const held = { sql: 'SELECT 1 FROM "BookRequest" WHERE "id" = $1 FOR UPDATE', params: [request_.id] };
+    const res = await deadlockedOnRow(made.fr.id, held, () => removeTitle(line.id, who.cookie).then((answer) => answer));
+    expect(res.status).toBe(204);
+    expect((await stored(request_.id)).status).toBe('OPEN');
+  });
+
+  it('review P2-5: every open request of the reader is listed, however many a removal opened again', async () => {
+    const reader = await world.reader(`many-${letters(4)}`);
+    await prisma.bookRequest.createMany({
+      data: Array.from({ length: 12 }, (_, i) => ({ userId: reader.id, title: `Livre ${i}`, city: 'DOUALA' as const, expiresAt: new Date(Date.now() + 86_400_000) })),
+    });
+    expect((await mine(reader.cookie)).ownOpenIds).toHaveLength(12);
+  });
+
+  it('review P3-2: the words the author matches leave the « why » line: « houseboy oyono » says it', async () => {
+    const { tag, en } = await pair();
+    // The tag in both: other tests' pairs have these words too.
+    for (const q of [`houseboy oyono ${tag}`, `houseboy ferdinand ${tag}`]) {
+      for (const ask_ of [search, suggest]) {
+        const item = (await ask_(q, 'fr')).items.find((i) => i.title.endsWith(tag))!;
+        expect(item.matchedAlias, q).toEqual({ title: en.title, language: 'en' });
+      }
+    }
+    expect((await search(`oyono ${tag}`, 'fr')).items[0]!.matchedAlias).toBeNull();
+    expect((await search(`vie oyono ${tag}`, 'fr')).items[0]!.matchedAlias).toBeNull();
+  });
+
+  it('review P3-5: one request that cannot be turned found does not stop the sweep', async () => {
+    const made = await pair();
+    const [first, second] = [await ask(made.fr, 'YAOUNDE'), await ask(made.fr, 'YAOUNDE')];
+    const notifications = app.get(NotificationsService);
+    const notify = notifications.notify.bind(notifications);
+    const spy = vi.spyOn(notifications, 'notify').mockImplementation((tx, what) => (what.userId === first.readerId ? Promise.reject(new Error('refused')) : notify(tx, what)));
+    try {
+      await found();
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await stored(first.id)).status).toBe('OPEN');
+    expect((await stored(second.id)).status).toBe('FOUND');
   });
 });

@@ -12,6 +12,7 @@ export type InStockOffer = {
   /** The printing's title and language (story 15-12): the copy may be the book's other title. */
   title: string;
   language: string | null;
+  bookId: string;
 };
 
 /**
@@ -29,6 +30,7 @@ export async function inStockOffersOf(db: Pick<Prisma.TransactionClient, '$query
     priceXaf: row.priceXaf,
     title: row.title,
     language: row.language,
+    bookId: row.bookId,
   }));
 }
 

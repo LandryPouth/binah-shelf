@@ -362,6 +362,8 @@ export type BookOffer = CopyDetails & {
   /** The title of the copy's printing and its title-and-author key (story 15-12): one work can hold two titles. */
   title: string;
   workKey: string | null;
+  /** The copy's printing (story 15-12: what a request was found with). */
+  bookId: string;
   createdAt: Date;
   /** Its edition's FOUND cover when its seller kept it (story 15-01), shown after its own photos; null otherwise. */
   keptCoverUrl: string | null;
@@ -379,7 +381,7 @@ export function bookOffers(bookId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT l."id" AS "listingId", l."editionId", l."storeId", l."priceXaf", ${AVAILABLE}::int AS "quantity", l."condition", ${COPY_PICTURE},
            l."description", l."descriptionLang"::text AS "descriptionLang", l."createdAt", ${KEPT_COVER} AS "keptCoverUrl",
-           ${STORE_COLUMNS}, s."city"::text AS "city", printing."language", printing."title", printing."workKey"
+           ${STORE_COLUMNS}, s."city"::text AS "city", printing."language", printing."title", printing."workKey", l."bookId"
     FROM "Listing" l
     JOIN "Book" printing ON printing."id" = l."bookId"
     JOIN "Store" s ON s."id" = l."storeId" AND ${approvedShop()}

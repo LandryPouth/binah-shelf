@@ -7,9 +7,8 @@ import { RequestPhotos } from '../listings/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { answersOfAnotherBook } from './answers-of-book.js';
 import { decodeRequestCursor, encodeRequestCursor } from './request-cursor.js';
-import { expiryOf, foundShownSince, offerFits, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
+import { expiryOf, foundFacts, foundShownSince, offerFits, OPEN_MAX, REQUEST_PAGE_MAX } from './request-rules.js';
 import type { CreateRequestDto, MyRequestDto, PublicRequestDto, PublicRequestsDto, RequestSupportDto, RequestTab, SupportedRequestDto } from './requests.dto.js';
-import { foundFacts } from './request-sweeps.service.js';
 
 /** The most requests « Mes demandes » lists (newest first). */
 const MINE_MAX = 100;

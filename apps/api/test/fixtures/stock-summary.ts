@@ -131,18 +131,26 @@ export async function familyOf(run: Run, bookIds: string[]): Promise<string[]> {
  * source's, then two shops'; then the one sure first).
  */
 
-/** The number of a volume in a normalised title (« tome ii » is 2), or null. */
-function volumeOf(title: string): number | null {
-  const found = /(?:^|[^a-z0-9])(?:(?:tome|volume|vol|book|livre)(?:[.\s]*(?=[0-9])|[.\s]+)|t\.\s*)([0-9]+|x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|vi{0,3}|i{1,3})(?![a-z0-9])/.exec(title)?.[1];
-  if (found === undefined) return null;
-  if (/^[0-9]+$/.test(found)) return Number(found);
+/** The volume numbers of a normalised title, sorted (« tome ii » is 2); a first word « vol » is none. */
+function volumesOf(title: string): number[] {
+  const pattern = /(?:^|[^a-z0-9])(?:(?:tome|volume|vol|book|livre|partie|part)(?:[.\s]*(?=[0-9])|[.\s]+)|t\.\s*)([0-9]+|x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|vi{0,3}|i{1,3})(?![a-z0-9])/g;
   const value: Record<string, number> = { i: 1, v: 5, x: 10 };
-  return [...found].reduce((total, letter, i) => total + (value[letter]! < (value[found[i + 1] ?? ''] ?? 0) ? -value[letter]! : value[letter]!), 0);
+  return [...title.replace(/^[^a-z0-9]*vol(?![a-z0-9])/, '').matchAll(pattern)]
+    .map(([, found]) =>
+      /^[0-9]+$/.test(found!)
+        ? Number(found)
+        : [...found!].reduce((total, letter, i) => total + (value[letter]! < (value[found![i + 1] ?? ''] ?? 0) ? -value[letter]! : value[letter]!), 0),
+    )
+    .sort((a, b) => a - b);
 }
 
 function volumesAgree(a: string, b: string): boolean {
-  const digits = (title: string) => title.replace(/[^0-9]+/g, ' ').trim();
-  return volumeOf(a) === volumeOf(b) && !(digits(a) && digits(b) && digits(a) !== digits(b));
+  const digits = (title: string) =>
+    title
+      .replace(/\b([0-9]{1,3})[\s\u00a0\u202f.,](?=[0-9]{3}\b)/g, '$1')
+      .replace(/[^0-9]+/g, ' ')
+      .trim();
+  return volumesOf(a).join() === volumesOf(b).join() && !(digits(a) && digits(b) && digits(a) !== digits(b));
 }
 
 type PairPrinting = { id: string; key: string; language: string | null; title: string; createdAt: string };
@@ -159,7 +167,7 @@ export async function recomputedPairs(run: Run, family: string[]): Promise<Array
   const aliases = (await run(
     `SELECT a."id"::text AS "id", a."bookId"::text AS "bookId", a."language", public.binah_work_key(a."title", b."author") AS "named",
        a."source"::text AS "source", a."kind"::text AS "kind", a."removedAt" IS NOT NULL AS "removed", ${at('a."createdAt"')} AS "createdAt",
-       COALESCE((SELECT json_agg(json_build_array(v."storeId", ${at('v."createdAt"')})) FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id"), '[]'::json) AS "vouchers"
+       COALESCE((SELECT json_agg(json_build_array(v."storeId", ${at('v."publishedAt"')})) FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id" AND v."publishedAt" IS NOT NULL), '[]'::json) AS "vouchers"
      FROM "BookTitleAlias" a JOIN "Book" b ON b."id" = a."bookId" WHERE a."bookId" = ANY($1::uuid[])`,
     [family],
   )) as PairAlias[];
@@ -173,8 +181,9 @@ export async function recomputedPairs(run: Run, family: string[]): Promise<Array
     const from = byId.get(alias.bookId);
     if (!from || !alias.named || alias.named === from.key || !two(alias.language) || !spoken.has(`${alias.named}|${alias.language}`)) continue;
     const pair = both(from.key, alias.named);
+    if (!two(from.language) || from.language === alias.language) continue;
     if (alias.removed) refused.add(pair);
-    else if (two(from.language) && from.language !== alias.language) links.set(pair, [...(links.get(pair) ?? []), alias]);
+    else links.set(pair, [...(links.get(pair) ?? []), alias]);
   }
   const born = (key: string) => printings.find((p) => p.key === key)!.createdAt;
   const titleOf = (key: string) => printings.find((p) => p.key === key)!.title;

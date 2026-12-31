@@ -463,6 +463,37 @@ describe("/books/[slug] (story 04-09: every shop's offer)", () => {
       expect(within(bar()!.parentElement!.parentElement!).getByRole("button", { name: /Houseboy/ })).toBeInTheDocument();
     });
 
+    // Review round 1, P2-5: the title the reader is told, where the copy leaves the page's own words.
+    const READER = { id: "u1", name: "Aïcha Ngono", email: "aicha@example.com", roles: ["READER"] };
+    const otherShop = () =>
+      new Response(JSON.stringify({ error: { code: "CART_OTHER_SHOP", message: "…", details: { store: { name: "Le Comptoir" } }, requestId: "r" } }), {
+        status: 409,
+        headers: { "content-type": "application/json" },
+      });
+    const drawerSays = async (button: HTMLElement) => {
+      fetchMock.mockResolvedValueOnce(otherShop());
+      fireEvent.click(button);
+      return (await screen.findByRole("dialog")).textContent;
+    };
+
+    it("its row's cart names that title in the drawer of another shop's cart; so does the generated cover", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      await renderPage({ ...paired, offers: [{ ...ENGLISH, photos: [] }, ESSOS] });
+      expect(rows()[0]!.querySelector("[data-slot=book-cover]")).toHaveTextContent("Houseboy");
+      expect(rows()[0]!.querySelector("[data-slot=book-cover]")).not.toHaveTextContent("Une vie de boy");
+      const said = await drawerSays(within(rows()[0]!).getByRole("button", { name: /^Ajouter au panier/ }));
+      expect(said).toContain("Houseboy");
+      expect(said).not.toContain("Une vie de boy");
+    });
+
+    it("the phone bar's cart names it in that drawer too", async () => {
+      getSessionUser.mockResolvedValue(READER);
+      await renderPage({ ...paired, offers: [ENGLISH], shopsCount: 1, minPriceXaf: 3000, maxPriceXaf: 3000 });
+      const said = await drawerSays(within(bar()!.parentElement!.parentElement!).getByRole("button", { name: /Houseboy/ }));
+      expect(said).toContain("Houseboy");
+      expect(said).not.toContain("Une vie de boy");
+    });
+
     it("« L'exemplaire » has a « Titre » row", async () => {
       await renderPage(paired);
       await userEvent.setup().click(within(rows()[0]!).getByRole("button", { name: /^L’exemplaire de Page 237|^Voir les photos/ }));

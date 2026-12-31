@@ -22,6 +22,7 @@ DROP TRIGGER "BookTitleAlias_pairs_insert" ON "BookTitleAlias";
 DROP TRIGGER "BookTitleAlias_pairs_update" ON "BookTitleAlias";
 DROP TRIGGER "BookTitleAlias_pairs_delete" ON "BookTitleAlias";
 DROP TRIGGER "BookTitleAliasVoucher_pairs_insert" ON "BookTitleAliasVoucher";
+DROP TRIGGER "BookTitleAliasVoucher_pairs_update" ON "BookTitleAliasVoucher";
 DROP TRIGGER "BookTitleAliasVoucher_pairs_delete" ON "BookTitleAliasVoucher";
 
 CREATE OR REPLACE FUNCTION public.binah_lock_book_keys(book_ids uuid[])
@@ -161,6 +162,7 @@ DROP FUNCTION public.binah_title_links_changed();
 DROP FUNCTION public.binah_regroup_authors(text[], uuid[]);
 DROP FUNCTION public.binah_title_pairs(text[]);
 DROP FUNCTION public.binah_title_volume(text);
+DROP FUNCTION public.binah_title_digits(text);
 DROP INDEX "Book_workAuthor_idx";
 
 UPDATE "BookTitleAlias" SET "source" = 'CATALOGUE_MATCH' WHERE "source"::text = 'OWNER';

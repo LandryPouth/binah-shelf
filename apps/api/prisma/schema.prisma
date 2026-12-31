@@ -1339,11 +1339,14 @@ model BookTitleAliasClaim {
 /// Every shop that ever vouched for an alias (review round 3 of 15-03): written with each claim, kept
 /// when the claim goes. A shop that took part in a link never makes it hold on its own.
 model BookTitleAliasVoucher {
-  aliasId   String         @db.Uuid
-  alias     BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
-  storeId   String         @db.Uuid
-  store     Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  createdAt DateTime       @default(now())
+  aliasId     String         @db.Uuid
+  alias       BookTitleAlias @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  storeId     String         @db.Uuid
+  store       Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime       @default(now())
+  /// Story 15-12: the day a published copy of the shop first carried the title, its vote for a pair;
+  /// null while the shop typed it on drafts only.
+  publishedAt DateTime?      @default(now())
 
   @@id([aliasId, storeId])
   @@index([storeId])
@@ -1395,6 +1398,9 @@ model BookRequest {
   foundPriceXaf     Int?
   foundShopName     String?
   foundCondition    BookCondition?
+  /// Story 15-12: the printings of the copies it was found with; the sweep opens it again once one
+  /// left the work of the book asked for.
+  foundBookIds      String[]          @default([]) @db.Uuid
   /// Hidden by the owner after the fact (audited): out of every list, its answers stay.
   hiddenAt          DateTime?
   /// « Une photo de la couverture ? » (story 11-04): the reader's upload, one per request, and its

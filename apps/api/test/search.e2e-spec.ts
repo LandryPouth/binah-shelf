@@ -819,6 +819,27 @@ describe('GET /v1/search', () => {
           });
       }
       await prisma.store.update({ where: { id: moved.id }, data: { city: 'LIMBE' } });
+      // Story 15-12: three pairs, a French and an English title joined by an open source: in two
+      // cities, one with its English copy only, one with the two copies in one shop.
+      for (const [n, pair] of ['alpha', 'beta', 'gamma'].entries()) {
+        const sides = [
+          { side: 'fr', title: `Pareil jumeau ${pair}`, rayon: RAYONS[n]! },
+          { side: 'en', title: `Pareil twin ${pair}`, rayon: RAYONS[n + 1]! },
+        ];
+        const made = [];
+        for (const { side, title, rayon } of sides)
+          made.push(await createWork(prisma, { slug: `${PREFIX}same-pair-${pair}-${side}-bis`, title, author: 'Auteur Pareil', rayon, language: side }));
+        const [fr, en] = made as [(typeof made)[number], (typeof made)[number]];
+        await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: `Pareil twin ${pair}`, language: 'en', source: 'OPEN_LIBRARY', sourceRef: '/books/OL1M' } });
+        const works = await prisma.$queryRaw<Array<{ workId: string }>>`SELECT DISTINCT "workId" FROM "Book" WHERE "id" IN (${fr.id}::uuid, ${en.id}::uuid)`;
+        expect(works, pair).toHaveLength(1);
+        const copies = [
+          { book: fr, store: shops[n]!, priceXaf: 1200 + n * 500, condition: CONDITIONS[n]!, quantity: n === 1 ? 0 : 1 },
+          { book: en, store: shops[n === 2 ? n : n + 1]!, priceXaf: 1100 + n * 500, condition: CONDITIONS[n + 2]!, quantity: 1 },
+        ];
+        for (const { book, store: of, ...copy } of copies)
+          await prisma.listing.create({ data: { bookId: book.id, editionId: book.editionId, storeId: of.id, createdAt: new Date(Date.UTC(2026, 10, 2 + n)), ...copy } });
+      }
       await prisma.$executeRaw`ANALYZE "Listing"`;
     });
 

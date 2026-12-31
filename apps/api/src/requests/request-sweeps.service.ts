@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { inStockOffersOf, type InStockOffer, lockWorks } from '../catalog/public/index.js';
-import { CRON_LOCK, type CronLockKey, type CronRun, withCronLock } from '../common/cron-lock.js';
+import { CRON_LOCK, type CronLockKey, type CronRun, reportCronError, withCronLock } from '../common/cron-lock.js';
 import { formatPrice } from '../common/format.js';
 import { webLink } from '../common/mail/templates.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { NotificationsService, type QueuedNotification } from '../notifications/public/index.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { type AcceptedCondition, foundShownSince, offerFits, REQUEST_REF } from './request-rules.js';
+import { FOUND_WITH_ANOTHER_WORK, recheckFound } from './answers-of-book.js';
+import { type AcceptedCondition, foundFacts, foundShownSince, offerFits, REQUEST_REF } from './request-rules.js';
 
 export const REQUEST_EXPIRY_JOB = 'request-expiry';
 export const REQUEST_FOUND_JOB = 'request-found';
@@ -31,13 +32,6 @@ function copyWords(language: 'fr' | 'en', asked: { title: string; language: stri
   if (!otherTitle && !otherLanguage) return null;
   const copy = language === 'en' ? (otherLanguage ? `${otherLanguage} copy` : 'copy') : otherLanguage ? `exemplaire en ${otherLanguage}` : 'exemplaire';
   return otherTitle ? `${copy}${language === 'en' ? ':' : ' :'} ${offer.title}` : copy;
-}
-
-/** What a found request snapshots of the offers that fit, for « Trouvé chez … »; read live by the lists too (story 11-09 review). */
-export function foundFacts(fitting: InStockOffer[]) {
-  const cheapest = fitting.reduce((low, offer) => (offer.priceXaf < low.priceXaf ? offer : low));
-  const shops = new Set(fitting.map((offer) => offer.storeId)).size;
-  return { foundShops: shops, foundPriceXaf: cheapest.priceXaf, foundShopName: shops === 1 ? cheapest.storeName : null, foundCondition: shops === 1 ? cheapest.condition : null };
 }
 
 /**
@@ -105,7 +99,7 @@ export class RequestSweeps {
     const open = await this.prisma.bookRequest.updateMany({ where: { status: 'OPEN', expiresAt: { lte: now } }, data: letGo });
     const found = await this.prisma.bookRequest.updateMany({
       where: { status: 'FOUND', foundAt: { lte: foundShownSince(now) } },
-      data: { ...letGo, foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null },
+      data: { ...letGo, foundAt: null, foundShops: null, foundPriceXaf: null, foundShopName: null, foundCondition: null, foundBookIds: [] },
     });
     const count = open.count + found.count;
     if (count > 0) this.logger.log(`Requests closed: ${open.count} open past 60 days, ${found.count} found more than 60 days ago`);
@@ -115,9 +109,11 @@ export class RequestSweeps {
   /**
    * The open requests linked to a book that a shop of their city now sells as they asked → FOUND.
    * Every such request is checked each run: the run pages through them by `(createdAt, id)`, so
-   * many requests no shop answers yet never keep a later one from being found.
+   * many requests no shop answers yet never keep a later one from being found. First, the found ones
+   * whose book was found under a title that is no longer of it (`recheckFound`).
    */
   async markFound(now = new Date()): Promise<number> {
+    await this.recheckEndedPairs(now);
     const offersOf = new Map<string, InStockOffer[]>();
     let found = 0;
     let after: { createdAt: Date; id: string } | null = null;
@@ -129,13 +125,44 @@ export class RequestSweeps {
         take: FOUND_BATCH,
         select: { id: true, userId: true, createdAt: true, city: true, acceptedCondition: true, bookId: true },
       })) as Candidate[];
-      for (const request of candidates) if (await this.foundOne(request, offersOf, now)) found++;
+      // One request that fails is reported and left for the next run: the others are still found.
+      for (const request of candidates) if (await this.guardedOne(request.id, () => this.foundOne(request, offersOf, now))) found++;
       const last = candidates.at(-1);
       if (candidates.length < FOUND_BATCH || !last) break;
       after = { createdAt: last.createdAt, id: last.id };
     }
     if (found > 0) this.logger.log(`Requests found: ${found}`);
     return found;
+  }
+
+  /**
+   * Story 15-12: a pair can end without the admin (an open source takes the place, a title, a language
+   * or an author corrected): the requests found through the title that left are looked at again.
+   */
+  private async recheckEndedPairs(now: Date): Promise<void> {
+    const ended = await this.prisma.$queryRaw<Array<{ id: string; bookId: string; foundBookIds: string[] }>>`
+      SELECT r."id", r."bookId", r."foundBookIds"::text[] AS "foundBookIds" FROM "BookRequest" r
+      WHERE r."status" = 'FOUND' AND r."hiddenAt" IS NULL AND ${FOUND_WITH_ANOTHER_WORK}
+      ORDER BY r."createdAt", r."id"`;
+    for (const request of ended)
+      await this.guardedOne(request.id, () =>
+        this.prisma.$transaction(async (tx) => {
+          await lockWorks(tx, [request.bookId, ...request.foundBookIds]);
+          // Asked again under the keys: the pair may be back.
+          await recheckFound(tx, Prisma.sql`r."id" = ${request.id}::uuid AND ${FOUND_WITH_ANOTHER_WORK}`, now);
+        }),
+      );
+  }
+
+  /** `work` on the request `id`; a failure is reported and answers undefined, so the sweep goes on. */
+  private async guardedOne<T>(id: string, work: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await work();
+    } catch (error) {
+      reportCronError(error, CRON_LOCK.REQUEST_FOUND_SWEEP);
+      this.logger.error(`Request sweep: request ${id} set aside: ${error instanceof Error ? error.name : 'error'}`);
+      return undefined;
+    }
   }
 
   /** One request: FOUND (and its people told) when an offer of the book fits it; true if it turned. */

@@ -387,8 +387,15 @@ function pageItems(sort: SearchSort, headLanguages: ReadonlyArray<string | null>
 function whyFound(query: SearchQuery, normalised: Normalised): Prisma.Sql {
   const words = normalised.words.filter((word) => word.length > 0);
   const title = Prisma.sql`q."searchTitle"`;
+  // The words the author matches are left aside (« houseboy oyono » says why); the others, one at least, are the title's.
+  const byAuthor = words.map((word) => wordMatches(word, Prisma.sql`q."searchAuthor"`));
   const titled =
-    query.kind === 'isbn' ? Prisma.sql`TRUE` : words.length === 0 ? Prisma.sql`FALSE` : Prisma.join(words.map((word) => wordMatches(word, title)), ' AND ');
+    query.kind === 'isbn'
+      ? Prisma.sql`TRUE`
+      : words.length === 0
+        ? Prisma.sql`FALSE`
+        : Prisma.sql`${Prisma.join(words.map((word, i) => Prisma.sql`(${byAuthor[i]!} OR ${wordMatches(word, title)})`), ' AND ')}
+            AND NOT (${Prisma.join(byAuthor, ' AND ')})`;
   return Prisma.sql`SELECT x."matchedTitle", x."matchedLanguage"
               FROM (
                 SELECT q."title" AS "matchedTitle", q."language" AS "matchedLanguage", s."ownTier" AS "tier", 0 AS "kind", s."id"

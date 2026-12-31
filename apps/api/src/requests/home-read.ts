@@ -1,5 +1,7 @@
+import { inStockOffersOf } from '../catalog/public/index.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { City } from '../generated/prisma/enums.js';
+import { type AcceptedCondition, foundFacts, offerFits } from './request-rules.js';
 
 /**
  * What the connected home (story 11-07, module `home`) reads of a reader's requests, through
@@ -7,20 +9,30 @@ import type { City } from '../generated/prisma/enums.js';
  * their last request (owner decision 6). The reader's own requests only; a request the owner hid
  * is never shown.
  */
-type Db = Pick<Prisma.TransactionClient, 'bookRequest'>;
+type Db = Pick<Prisma.TransactionClient, 'bookRequest' | '$queryRaw'>;
 
 /** « 2 boutiques ont Le Monde s'effondre · dès 5 500 F ». */
 export type FoundRequest = { requestId: string; title: string; bookId: string | null; shops: number; priceXaf: number };
 
-/** The reader's latest found request (11-04), not hidden; null when none. */
+/**
+ * The reader's latest found request (11-04), not hidden; null when none. Of a request with a book, the
+ * shops and price are those of the offers that still fit, read now, as « Mes demandes » says them
+ * (story 15-12): none left, no tile.
+ */
 export async function latestFoundRequest(db: Db, userId: string): Promise<FoundRequest | null> {
   const row = await db.bookRequest.findFirst({
     where: { userId, status: 'FOUND', hiddenAt: null, foundAt: { not: null } },
     orderBy: [{ foundAt: 'desc' }, { id: 'desc' }],
-    select: { id: true, title: true, bookId: true, foundShops: true, foundPriceXaf: true },
+    select: { id: true, title: true, bookId: true, city: true, acceptedCondition: true, foundShops: true, foundPriceXaf: true },
   });
   if (!row || row.foundShops === null || row.foundPriceXaf === null) return null;
-  return { requestId: row.id, title: row.title, bookId: row.bookId, shops: row.foundShops, priceXaf: row.foundPriceXaf };
+  const found = { requestId: row.id, title: row.title, bookId: row.bookId };
+  if (!row.bookId) return { ...found, shops: row.foundShops, priceXaf: row.foundPriceXaf };
+  const asked = { city: row.city, acceptedCondition: row.acceptedCondition as AcceptedCondition };
+  const fitting = (await inStockOffersOf(db, row.bookId)).filter((offer) => offerFits(asked, offer));
+  if (fitting.length === 0) return null;
+  const facts = foundFacts(fitting);
+  return { ...found, shops: facts.foundShops, priceXaf: facts.foundPriceXaf };
 }
 
 /** The city of the reader's latest request, whatever its status; null when they never asked. */

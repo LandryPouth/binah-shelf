@@ -4,10 +4,10 @@
 -- The pair rule (binah_title_pairs, computed from "Book", "BookTitleAlias" and its vouchers):
 --   a link is an alias of a French or English printing that names, in the other language, the title
 --   of another printing of the same compared author ("workKey"). It is sure when the owner gave it
---   (source OWNER), an open source gave it, or two different shops typed it, counted over both
---   directions. It is refused when a removed alias on a printing of one title names the other in the
---   language of one of its printings, or when the volumes differ (binah_title_volume, or both titles
---   have digits and these differ). Each title has one partner at most: the owner's link first, then
+--   (source OWNER), an open source gave it, or two different shops typed it on a published copy
+--   (a voucher's "publishedAt"), counted over both directions. It is refused when a removed alias on
+--   a French or English printing of one title names the other, in the other language, or when the
+--   volumes differ (binah_title_volume, or binah_title_digits where both titles have digits). Each title has one partner at most: the owner's link first, then
 --   a source's, then two shops'; then the one sure first (never before both titles were listed), a
 --   translation before a variant, then the alias's id.
 --
@@ -43,24 +43,43 @@ LOCK TABLE "BookTitleAliasVoucher" IN EXCLUSIVE MODE;
 
 CREATE INDEX "Book_workAuthor_idx" ON "Book"("workAuthor");
 
--- The number of a volume in a title: the one after « tome », « volume », « vol », « book », « livre »
--- or « t. », in digits or in Roman numerals from 1 to 39; null when none.
+-- The volume numbers of a title, in order of value: those after « tome », « volume », « vol »,
+-- « book », « livre », « partie », « part » or « t. », in digits or in Roman numerals from 1 to 39;
+-- null when none. A title's first word « vol » is a flight (« Vol 714 »), no volume.
 CREATE FUNCTION public.binah_title_volume(title text)
-RETURNS integer
+RETURNS integer[]
 LANGUAGE sql
 IMMUTABLE PARALLEL SAFE STRICT
 SET search_path = pg_catalog, public
 AS $$
-  SELECT CASE
-      WHEN m[1] ~ '^[0-9]+$' THEN CASE WHEN pg_catalog.length(m[1]) <= 9 THEN m[1]::integer END
-      ELSE pg_catalog.array_position(ARRAY[
-        'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x',
-        'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx',
-        'xxi', 'xxii', 'xxiii', 'xxiv', 'xxv', 'xxvi', 'xxvii', 'xxviii', 'xxix', 'xxx',
-        'xxxi', 'xxxii', 'xxxiii', 'xxxiv', 'xxxv', 'xxxvi', 'xxxvii', 'xxxviii', 'xxxix'], m[1])
-    END
-  FROM pg_catalog.regexp_match(public.binah_normalise(title),
-    '(?:^|[^a-z0-9])(?:(?:tome|volume|vol|book|livre)(?:[.[:space:]]*(?=[0-9])|[.[:space:]]+)|t\.[[:space:]]*)([0-9]+|x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|vi{0,3}|i{1,3})(?![a-z0-9])') m
+  SELECT pg_catalog.array_agg(x.n ORDER BY x.n)
+  FROM (
+    SELECT CASE
+        WHEN m[1] ~ '^[0-9]+$' THEN CASE WHEN pg_catalog.length(m[1]) <= 9 THEN m[1]::integer END
+        ELSE pg_catalog.array_position(ARRAY[
+          'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x',
+          'xi', 'xii', 'xiii', 'xiv', 'xv', 'xvi', 'xvii', 'xviii', 'xix', 'xx',
+          'xxi', 'xxii', 'xxiii', 'xxiv', 'xxv', 'xxvi', 'xxvii', 'xxviii', 'xxix', 'xxx',
+          'xxxi', 'xxxii', 'xxxiii', 'xxxiv', 'xxxv', 'xxxvi', 'xxxvii', 'xxxviii', 'xxxix'], m[1])
+      END AS n
+    FROM pg_catalog.regexp_matches(
+      pg_catalog.regexp_replace(public.binah_normalise(title), '^[^a-z0-9]*vol(?![a-z0-9])', ''),
+      '(?:^|[^a-z0-9])(?:(?:tome|volume|vol|book|livre|partie|part)(?:[.[:space:]]*(?=[0-9])|[.[:space:]]+)|t\.[[:space:]]*)([0-9]+|x{1,3}(?:ix|iv|v?i{0,3})|ix|iv|vi{0,3}|i{1,3})(?![a-z0-9])',
+      'g') m
+  ) x
+  WHERE x.n IS NOT NULL
+$$;
+
+-- A title's numbers, in order, a thousands separator read through (« 20 000 » is « 20000 »); null when none.
+CREATE FUNCTION public.binah_title_digits(title text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE PARALLEL SAFE STRICT
+SET search_path = pg_catalog, public
+AS $$
+  SELECT NULLIF(pg_catalog.btrim(pg_catalog.regexp_replace(
+    pg_catalog.regexp_replace(public.binah_normalise(title), '\y([0-9]{1,3})[\s\u00a0\u202f.,](?=[0-9]{3}\y)', '\1', 'g'),
+    '[^0-9]+', ' ', 'g')), '')
 $$;
 
 -- The pairs among the printings of the compared authors `authors`: two "workKey"s, the French side first.
@@ -92,7 +111,7 @@ BEGIN
       JOIN public."BookTitleAlias" t ON t."bookId" = p."id"
       WHERE t."language" IN ('fr', 'en')
         AND (t."source"::text IN ('OWNER', 'OPEN_LIBRARY', 'WIKIDATA', 'BNF') OR t."removedAt" IS NOT NULL
-          OR EXISTS (SELECT 1 FROM public."BookTitleAliasVoucher" v WHERE v."aliasId" = t."id"))
+          OR EXISTS (SELECT 1 FROM public."BookTitleAliasVoucher" v WHERE v."aliasId" = t."id" AND v."publishedAt" IS NOT NULL))
     ),
     -- A link names a printing of the other language under another title; the two keys unordered, both directions together.
     links AS (
@@ -107,14 +126,14 @@ BEGIN
       SELECT LEAST(a."key", a."named") AS "one", GREATEST(a."key", a."named") AS "two"
       FROM aliases a
       JOIN spoken s ON s."key" = a."named" AND s."language" = a."other"
-      WHERE a."removed" AND a."named" <> a."key"
+      WHERE a."removed" AND a."named" <> a."key" AND a."language" IN ('fr', 'en') AND a."language" <> a."other"
     ),
-    -- Two shops: the day the second one typed it.
+    -- Two shops: the day the second one typed it on a published copy.
     vouched AS (
       SELECT x."one", x."two", (array_agg(x."at" ORDER BY x."at"))[2] AS "second"
       FROM (
-        SELECT l."one", l."two", v."storeId", min(v."createdAt") AS "at"
-        FROM links l JOIN public."BookTitleAliasVoucher" v ON v."aliasId" = l."id"
+        SELECT l."one", l."two", v."storeId", min(v."publishedAt") AS "at"
+        FROM links l JOIN public."BookTitleAliasVoucher" v ON v."aliasId" = l."id" AND v."publishedAt" IS NOT NULL
         GROUP BY l."one", l."two", v."storeId"
       ) x
       GROUP BY x."one", x."two"
@@ -139,9 +158,7 @@ BEGIN
     WHERE (p."rank" < 2 OR v."second" IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM refused x WHERE x."one" = p."one" AND x."two" = p."two")
       AND public.binah_title_volume(a."title") IS NOT DISTINCT FROM public.binah_title_volume(b."title")
-      AND NOT COALESCE(
-        NULLIF(btrim(regexp_replace(public.binah_normalise(a."title"), '[^0-9]+', ' ', 'g')), '')
-          <> NULLIF(btrim(regexp_replace(public.binah_normalise(b."title"), '[^0-9]+', ' ', 'g')), ''), FALSE)
+      AND NOT COALESCE(public.binah_title_digits(a."title") <> public.binah_title_digits(b."title"), FALSE)
     -- A book listed after its link never takes a title's partner: the date is never before both titles exist.
     ORDER BY p."rank", GREATEST(CASE WHEN p."rank" = 2 THEN v."second" ELSE p."given" END, a."born", b."born"), p."variant", p."first"
   LOOP
@@ -312,7 +329,7 @@ END;
 $$;
 
 -- After each statement that may make or end a pair: titles of the owner, of an open source or
--- removed, and the shops' vouchers. Their authors are regrouped. A title deleted with its book (the
+-- removed, and the shops' vouchers once a published copy wrote them. Their authors are regrouped. A title deleted with its book (the
 -- cascade) finds no book: that book's own trigger regroups its author.
 CREATE FUNCTION public.binah_title_links_changed()
 RETURNS trigger
@@ -324,8 +341,9 @@ DECLARE
   authors text[];
 BEGIN
   IF TG_TABLE_NAME = 'BookTitleAliasVoucher' THEN
-    IF TG_OP = 'INSERT' THEN
-      SELECT array_agg(DISTINCT a."bookId") INTO books FROM new_rows v JOIN public."BookTitleAlias" a ON a."id" = v."aliasId";
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+      SELECT array_agg(DISTINCT a."bookId") INTO books FROM new_rows v JOIN public."BookTitleAlias" a ON a."id" = v."aliasId"
+      WHERE v."publishedAt" IS NOT NULL;
     ELSE
       SELECT array_agg(DISTINCT a."bookId") INTO books FROM old_rows v JOIN public."BookTitleAlias" a ON a."id" = v."aliasId";
     END IF;
@@ -370,6 +388,9 @@ CREATE TRIGGER "BookTitleAlias_pairs_delete" AFTER DELETE ON "BookTitleAlias"
 CREATE TRIGGER "BookTitleAliasVoucher_pairs_insert" AFTER INSERT ON "BookTitleAliasVoucher"
   REFERENCING NEW TABLE AS new_rows
   FOR EACH STATEMENT EXECUTE FUNCTION public.binah_title_links_changed();
+CREATE TRIGGER "BookTitleAliasVoucher_pairs_update" AFTER UPDATE ON "BookTitleAliasVoucher"
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION public.binah_title_links_changed();
 CREATE TRIGGER "BookTitleAliasVoucher_pairs_delete" AFTER DELETE ON "BookTitleAliasVoucher"
   REFERENCING OLD TABLE AS old_rows
   FOR EACH STATEMENT EXECUTE FUNCTION public.binah_title_links_changed();
@@ -379,12 +400,17 @@ SELECT public.binah_refresh_work_stock(public.binah_regroup_authors(ARRAY(
   SELECT DISTINCT b."workAuthor" FROM "BookTitleAlias" a JOIN "Book" b ON b."id" = a."bookId"
   WHERE b."workAuthor" IS NOT NULL AND a."removedAt" IS NULL
     AND (a."source"::text IN ('OWNER', 'OPEN_LIBRARY', 'WIKIDATA', 'BNF')
-      OR EXISTS (SELECT 1 FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id"))), '{}'));
+      OR EXISTS (SELECT 1 FROM "BookTitleAliasVoucher" v WHERE v."aliasId" = a."id" AND v."publishedAt" IS NOT NULL))), '{}'));
 
 -- Once: every French or English edition with an ISBN never looked up is queued for 15-05's job, so
--- that a title listed later finds its link waiting. It fires no trigger.
+-- that a title listed later finds its link waiting. Queued again: one looked up and found beside a
+-- catalogue match, whose answer the previous code dropped when a shop had typed the title first
+-- (a found edition is never asked again otherwise). It fires no trigger.
 UPDATE "BookEdition" e SET "titleLinksStatus" = 'UNKNOWN', "titleLinksCheckedAt" = NULL, "titleLinksAttempts" = 0
 FROM "Book" b
-WHERE b."id" = e."bookId" AND e."isbn" IS NOT NULL AND e."titleLinksStatus" IS NULL AND b."language" IN ('fr', 'en');
+WHERE b."id" = e."bookId" AND e."isbn" IS NOT NULL AND b."language" IN ('fr', 'en')
+  AND (e."titleLinksStatus" IS NULL
+    OR (e."titleLinksStatus" = 'FOUND' AND EXISTS (SELECT 1 FROM "BookTitleAlias" a
+      WHERE a."bookId" = e."bookId" AND a."source" = 'CATALOGUE_MATCH' AND a."removedAt" IS NULL)));
 
 COMMIT;

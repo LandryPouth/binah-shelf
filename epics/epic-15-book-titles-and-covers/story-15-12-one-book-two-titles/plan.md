@@ -414,3 +414,28 @@ Checkpoint B:
 - [x] A. Requests opened again; the message's words.
 - [x] B. The owner's link: decision 6 amended in the epic's index; moved to 15-16 on 31/12.
 - [~] B, « a seller gets 403 ». An admin route answers **404** to anyone but a confirmed admin (`RolesGuard`, story 10-07; `title-aliases.e2e-spec.ts` checks it for a seller on the removal). 403 is for an admin without the second factor. Criterion 6 says so, and 15-16's.
+
+### Round 1 — FAIL (Opus)
+
+**P1**
+
+- [ ] P1-1. `createAlias` lifts only a `SELLER` row: a shop's title first, the reverse is `CATALOGUE_MATCH` and an open source's answer is lost. Lift `CATALOGUE_MATCH` too, one test per side; queue again the editions already `FOUND` beside such a row.
+- [ ] P1-2. A removed title on a German printing refuses the French/English pair for ever (`refused`). Only a French or English printing, naming the other language, refuses; same in `recomputedPairs`; both effects tested.
+
+**P2**
+
+- [ ] P2-1. A withdrawn sold-out copy releases its claims without the author's key.
+- [ ] P2-2. After a removal the home still says « Demande exaucée » for a request past 60 days: the home applies the live rule of « Mes demandes ».
+- [ ] P2-3. A pair ended without the admin leaves its requests found with nothing to show: the sweep reopens a found request only when the book it was found with left its work, never for a copy sold.
+- [ ] P2-4. A draft counts as a shop's vote: it vouches for nothing, the vote is written at publication, on every path.
+- [ ] P2-5. Tests that redden when the code breaks: `separateTitles`; `releaseClaims` « same work » and « two shops »; the hook's fallback to the request's own answers; the retry around the removal; every open request listed; web: the cart title on the row and in the phone bar, the cover title, the live search's `titleLanguage`.
+
+**P3**
+
+- [ ] P3-1. Three pairs in the search equivalence suite.
+- [ ] P3-2. « houseboy oyono » says why (the words the author matches are left aside).
+- [ ] P3-3. Volumes: a thousands separator; « vol » as the first word is no volume. The owner's link skipping the volume rule: 15-16's spec.
+- [ ] P3-4. Volumes: « partie » / « part »; every volume number compared.
+- [ ] P3-5. One failing request does not stop the sweep.
+- [ ] P3-6. The sweep runs every ten minutes, not hourly: texts and names.
+- [ ] P3-7. A hidden request keeps its found facts: known limit unless a request can be unhidden.

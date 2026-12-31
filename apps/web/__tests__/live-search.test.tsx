@@ -76,6 +76,21 @@ describe("the live search in the bar at 1440 px", () => {
     expect(books[1]).not.toHaveTextContent("Langues");
   });
 
+  it("story 15-12: one language that is not the title's is said; the title's own is not", async () => {
+    suggestListings.mockImplementation(async (q) => ({
+      ...suggestion(q),
+      items: [{ ...items[0]!, titleLanguage: "fr", languages: ["en"] }, { ...items[1]!, titleLanguage: "fr", languages: ["fr"] }],
+    }));
+    location.pathname = "/books/une-vie-de-boy";
+    const user = userEvent.setup();
+    render(withIntl(<ReaderTopNav />));
+    await user.type(screen.getByRole("combobox", { name: "Rechercher un livre, un auteur, un ISBN" }), "mongo");
+    const list = await screen.findByRole("listbox", { name: "Résultats pour « mongo »" });
+    const books = within(within(list).getByRole("group", { name: "Livres" })).getAllByRole("option");
+    expect(books[0]).toHaveTextContent("Langues : Anglais");
+    expect(books[1]).not.toHaveTextContent("Langues");
+  });
+
   it("dropdown rows and count match the full search: one row per book", async () => {
     location.pathname = "/books/une-vie-de-boy";
     const user = userEvent.setup();
