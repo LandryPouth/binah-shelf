@@ -61,9 +61,9 @@ export const AUDIT_KINDS = {
   // A book's facts the owner corrects, or whose reports they set aside (story 15-07).
   ISBN_FACTS_CORRECTED: "moderation",
   ISBN_FACTS_REPORT_DISMISSED: "moderation",
-  // The owner's settings (story 12-05's translation switch, story 10-06's rate).
+  // The owner's settings (story 12-05's translation switch, story 08-12's rates).
   TRANSLATION_SWITCHED: "settings",
-  COMMISSION_RATE_CHANGED: "settings",
+  PRICING_CHANGED: "settings",
   // The guichet's second factor (story 10-07): set up, a code given, a wrong code, a recovery code used, the reset script.
   SECOND_FACTOR_ENROLLED: "security",
   SECOND_FACTOR_VERIFIED: "security",

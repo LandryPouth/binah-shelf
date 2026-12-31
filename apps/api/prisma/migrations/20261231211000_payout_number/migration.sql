@@ -1,6 +1,6 @@
 -- Story 08-05: a shop's verified Mobile Money payout number (gap G14), and the `context` of a code
 -- asked for something else than the account's own phone. A new table, two enums and one nullable
--- column: `prisma/rollbacks/20261231140000_payout_number.down.sql` drops them.
+-- column: `prisma/rollbacks/20261231211000_payout_number.down.sql` drops them.
 
 -- CreateEnum
 CREATE TYPE "PayoutNumberStatus" AS ENUM ('CODE_SENT', 'HOLDER_PENDING', 'AWAITING_SHOP', 'NEEDS_OWNER', 'SCHEDULED', 'ACTIVE', 'REPLACED', 'CANCELLED', 'REFUSED');

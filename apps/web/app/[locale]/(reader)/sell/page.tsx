@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SellPage } from "@/components/sell/sell-page";
+import { getShopRateBps } from "@/lib/pricing-server";
 import { pageAlternates } from "@/lib/seo";
 import { routes } from "@/lib/navigation";
 
@@ -10,6 +11,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** « Vendre » (story 03-05): public, for anyone wondering whether to open a shop. */
-export default function SellRoute() {
-  return <SellPage />;
+export default async function SellRoute() {
+  return <SellPage shopRateBps={await getShopRateBps()} />;
 }

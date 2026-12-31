@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HelpPage } from "@/components/help/help-page";
 import { routes } from "@/lib/navigation";
+import { getShopRateBps } from "@/lib/pricing-server";
 import { pageAlternates } from "@/lib/seo";
 import { getSessionUser } from "@/lib/session";
 import { readSupportContact } from "@/lib/support-contact";
@@ -15,6 +16,6 @@ export function generateMetadata(): Promise<Metadata> {
  * whether « Envoyer » sends the idea or opens the sign-in modal first.
  */
 export default async function Help() {
-  const user = await getSessionUser();
-  return <HelpPage contact={readSupportContact()} signedIn={user !== null} />;
+  const [user, shopRateBps] = await Promise.all([getSessionUser(), getShopRateBps()]);
+  return <HelpPage contact={readSupportContact()} signedIn={user !== null} shopRateBps={shopRateBps} />;
 }

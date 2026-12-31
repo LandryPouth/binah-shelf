@@ -80,7 +80,7 @@ main :
 #### 07-06 · Vos colis ([story](../epics/epic-07-cart-and-order/story-07-06-seller-parcels/))
 
 - [ ] (before: deploy) Apply migration `20261212160000_seller_parcels` on production (`prisma migrate deploy`); rollback: `prisma/rollbacks/20261212160000_seller_parcels.down.sql` (refuses while an order has `paidAt`, unless `SET LOCAL binah.confirm_payment_facts_loss = 'yes'`).
-- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value.
+- [ ] (before: deploy) Only if the defaults do not suit: set `ORDER_ACCEPT_HOURS` (1–48, default 2) and `COMMISSION_RATE_BPS` (0–3000 in steps of 50, default 1000 = 10 %; bounds of story 08-03) in the API's environment; the API refuses to start on a bad value. Once rates are saved in « Guichet · Réglages » (story 08-12), the commission set there applies and `COMMISSION_RATE_BPS` no longer does.
 
 #### 07-07 · Préparer un colis ([story](../epics/epic-07-cart-and-order/story-07-07-prepare-a-parcel/))
 
@@ -146,6 +146,7 @@ main :
 #### 08-12 · Régler les taux dans le guichet ([story](../epics/epic-08-payment/story-08-12-adjust-rates/))
 
 - [ ] (before: deploy) After the real-money tests, set « Frais du prestataire de paiement » in « Réglages »: the dearer collection fee plus the dearer payout fee, read in MMGate's dashboard.
+- [ ] (before: deploy) The legal terms say the commission is « 10 % au lancement »: decide whether they stay true once you change it in « Réglages » (changing the terms asks every account to accept again).
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
@@ -404,6 +405,7 @@ main :
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 
 - [ ] (before: next-story) Decide whether a shop's first payout number should wait 72 h like a change does: today it is paid at once, so a thief with the password and a SIM in the owner's recorded name is paid on a first number before anyone can react.
+- [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
 
 #### 08-11 · Un paiement identique : attendre, puis confirmer ([story](../epics/epic-08-payment/story-08-11-duplicate-payments/))
 

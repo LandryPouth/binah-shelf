@@ -121,7 +121,7 @@ Review round 1 (31/12, theft and money):
   deletion: without a password, a Google or Facebook sign-in of less than 10 minutes). The other
   writes do not: none can bring a number in (a code goes to the number typed with the password).
 - The holder is compared with `Store.ownerNameAtApproval`, written by the approval and, for the
-  shops already approved or suspended, by migration 20261231140200 with that day's name. The
+  shops already approved or suspended, by migration 20261231211200 with that day's name. The
   account's name must still be that one (words, case and accents aside); else, or with none
   recorded, the admin decides and sees both names.
 - The recorded name never moves when the admin confirms a number: they approve a number, not a new
@@ -198,9 +198,9 @@ pnpm run test
 ## Rollback
 
 Revert the merge, then, right before the reverted code starts, run in this order
-`prisma/rollbacks/20261231140200_payout_number_review.down.sql`,
-`prisma/rollbacks/20261231140100_payout_number_notification.down.sql` and
-`prisma/rollbacks/20261231140000_payout_number.down.sql` (each one `DO` block). Lossy: every payout
+`prisma/rollbacks/20261231211200_payout_number_review.down.sql`,
+`prisma/rollbacks/20261231211100_payout_number_notification.down.sql` and
+`prisma/rollbacks/20261231211000_payout_number.down.sql` (each one `DO` block). Lossy: every payout
 number and every name recorded at approval goes; export `"PayoutNumber"` first once money was paid
 to one. Nothing else reads the table until 08-06.
 
@@ -233,7 +233,7 @@ the seller's pages do not depend on it.
 - [x] P2-5 `soon.payouts.lead` fr/en — « Rien à faire pour l'instant » is false — fix: point to « Réglages › Versements » after approval.
   Fixed: the step points to « Réglages › Versements » after approval, badge « Après validation ». Test: web `onboarding.test.tsx`.
 - [x] P3-1 plain SQL can change the number or the dates of an `ACTIVE` row — fix: a trigger freezing `msisdn`, `operator`, `storeId`, `confirmedAt`, `activeFrom` once set; masking at account deletion stays allowed.
-  Fixed: trigger `PayoutNumber_frozen` (migration 20261231140200), masking allowed. Tests: `test/payout-number.e2e-spec.ts::P3-1`, migration e2e.
+  Fixed: trigger `PayoutNumber_frozen` (migration 20261231211200), masking allowed. Tests: `test/payout-number.e2e-spec.ts::P3-1`, migration e2e.
 - [x] P3-2 `payoutNumberReady` under `REPEATABLE READ` answers an outdated number — fix: refuse it, or write « READ COMMITTED only ».
   Fixed: `payoutNumberReady` throws outside READ COMMITTED. Test: `test/payout-number.e2e-spec.ts::P3-2`.
 - [x] P3-3 no test proves the seller-side lock — fix: one for `cancel`.

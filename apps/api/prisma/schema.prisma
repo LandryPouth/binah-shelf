@@ -1293,6 +1293,22 @@ model TranslationSwitch {
   changedById String?   @db.Uuid
 }
 
+/// The rates of « Frais de service » the owner sets (story 08-12): one row per change, never updated
+/// nor deleted. The current rates are the row with the highest `position`; with no row, the env values.
+/// CHECKs hold the bounds and steps. Written by `pricing` only.
+/// @personal
+model PricingSetting {
+  id                String   @id @default(uuid()) @db.Uuid
+  position          Int      @unique
+  commissionRateBps Int
+  providerFeeBps    Int
+  buyerShareBps     Int
+  reason            String
+  /// The admin who made the change (no foreign key: the line stays after the account is gone).
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now())
+}
+
 /// What a title alias is to its book (story 15-03).
 enum BookTitleAliasKind {
   ORIGINAL
@@ -2270,7 +2286,7 @@ enum PayoutNumberReview {
 
 /// A shop's Mobile Money payout number (story 08-05, gap G14): one row per number typed, one
 /// `ACTIVE` per shop. Written by `payments` only (`payments-writes.spec.ts`), read by 08-06 through
-/// `payoutNumberReady` of `payments/public` only. CHECKs (migration 20261231140000_payout_number):
+/// `payoutNumberReady` of `payments/public` only. CHECKs (migration 20261231211000_payout_number):
 /// no row is payable without its code, the holder check and a confirmation, and a change waits 72 h.
 /// @personal
 model PayoutNumber {

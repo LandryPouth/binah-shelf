@@ -4,16 +4,16 @@ import pg from 'pg';
 import { testDatabaseUrl } from '../test-database-url.js';
 
 /**
- * Migrations 20261231140000_payout_number, 20261231140100_payout_number_notification and
- * 20261231140200_payout_number_review (story 08-05): a new table, two enums,
+ * Migrations 20261231211000_payout_number, 20261231211100_payout_number_notification and
+ * 20261231211200_payout_number_review (story 08-05): a new table, two enums,
  * `PhoneVerification.context`, a notification kind, then the name recorded at a shop's approval
  * and the guard on an approved number. Their rollbacks, one `DO` block each run as a plain script, keep the account's own phone codes, drop the
  * payout codes and the rest, and the migrations apply again. On a scratch database of its own
  * (`<test db>_payout_migration_test`), built by replaying every migration before them.
  */
-const TABLE = '20261231140000_payout_number';
-const KIND = '20261231140100_payout_number_notification';
-const REVIEW = '20261231140200_payout_number_review';
+const TABLE = '20261231211000_payout_number';
+const KIND = '20261231211100_payout_number_notification';
+const REVIEW = '20261231211200_payout_number_review';
 const PRISMA_DIR = fileURLToPath(new URL('../../prisma/', import.meta.url));
 const migrationSql = (name: string) => readFileSync(`${PRISMA_DIR}migrations/${name}/migration.sql`, 'utf8');
 const rollbackSql = (name: string) => readFileSync(`${PRISMA_DIR}rollbacks/${name}.down.sql`, 'utf8');

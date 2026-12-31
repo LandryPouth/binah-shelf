@@ -1,7 +1,7 @@
 -- Story 08-05, review round 1. The holder of a payout number is compared with the owner's name
 -- recorded when their shop was approved, never with one a session can edit; a number once sent to
 -- the admin stays theirs to decide; and an approved number never moves. Reverse:
--- `prisma/rollbacks/20261231140200_payout_number_review.down.sql`.
+-- `prisma/rollbacks/20261231211200_payout_number_review.down.sql`.
 
 -- The two new reasons a number waits for the admin (added, never used in this transaction).
 ALTER TYPE "PayoutNumberReview" ADD VALUE IF NOT EXISTS 'FLAGGED_BEFORE';

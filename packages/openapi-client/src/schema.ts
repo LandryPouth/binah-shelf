@@ -1632,6 +1632,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PricingController_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop-application": {
         parameters: {
             query?: never;
@@ -2666,6 +2682,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AdminPayoutNumbersController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/settings/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminPricingController_read"];
+        put: operations["AdminPricingController_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5573,6 +5605,13 @@ export interface components {
             /** @description true when it replaced the account’s open request for another number */
             replaced: boolean;
         };
+        PublicPricingDto: {
+            /**
+             * @description The shop’s part of the total rate on its books, in basis points (650 = 6.5 %); 0: the reader pays the whole fee
+             * @example 650
+             */
+            shopRateBps: number;
+        };
         /** @enum {string} */
         StoreSpeciality: "LITTERATURE_AFRICAINE" | "JEUNESSE" | "NEUF" | "OCCASION" | "SCOLAIRE" | "BD_MANGAS" | "UNIVERSITAIRE" | "ANGLAIS";
         /** @enum {string} */
@@ -7062,6 +7101,65 @@ export interface components {
             confirm: boolean;
             /** @example Appel à la boutique : le numéro est bien celui de la propriétaire. */
             reason: string;
+        };
+        PricingExampleDto: {
+            /** @example 10000 */
+            booksXaf: number;
+            /** @example 11300 */
+            readerPaysXaf: number;
+            /** @example 10000 */
+            shopReceivesXaf: number;
+            /**
+             * @description Our commission
+             * @example 1000
+             */
+            commissionXaf: number;
+            /**
+             * @description The provider’s fee expected
+             * @example 300
+             */
+            providerFeeXaf: number;
+        };
+        PricingHistoryLineDto: {
+            id: string;
+            commissionRateBps: number;
+            providerFeeBps: number;
+            buyerShareBps: number;
+            reason: string;
+            actor: components["schemas"]["JournalActorDto"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PricingSettingsDto: {
+            /** @description The current setting; null while the env values apply. Sent back as `basedOnId` */
+            id: string | null;
+            /** @enum {string} */
+            source: "SETTING" | "DEFAULT";
+            /** Format: date-time */
+            changedAt: string | null;
+            /** @description Basis points (1 000 = 10 %) */
+            commissionRateBps: number;
+            providerFeeBps: number;
+            /** @description The reader’s part of the total fee (10 000 = all of it) */
+            buyerShareBps: number;
+            example: components["schemas"]["PricingExampleDto"];
+            /** @description The last 20 changes, newest first */
+            history: components["schemas"]["PricingHistoryLineDto"][];
+        };
+        PutPricingDto: {
+            /** @example 800 */
+            commissionRateBps: number;
+            /** @example 300 */
+            providerFeeBps: number;
+            /** @example 5000 */
+            buyerShareBps: number;
+            /** @example Tarif pilote. */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description The `id` the form read; null while the env values apply
+             */
+            basedOnId: string | null;
         };
     };
     responses: never;
@@ -12919,6 +13017,25 @@ export interface operations {
             };
         };
     };
+    PricingController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPricingDto"];
+                };
+            };
+        };
+    };
     ShopApplicationController_find: {
         parameters: {
             query?: never;
@@ -16859,6 +16976,103 @@ export interface operations {
                 };
             };
             /** @description PAYOUT_NUMBER_ALREADY_DECIDED; PAYOUT_NUMBER_STALE: the shop has not answered, or cancelled it; OWN_SHOP: the admin owns the shop; SHOP_NOT_APPROVED: no confirmation for a shop suspended since */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPricingController_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingSettingsDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    AdminPricingController_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutPricingDto"];
+            };
+        };
+        responses: {
+            /** @description Saved and journaled (`PRICING_CHANGED`) with the reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingSettingsDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED: a rate out of its bounds or off its step, or a reason not of 10 to 300 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SECOND_FACTOR_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description NOT_FOUND: not a confirmed ADMIN, signed out included (story 10-07) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PRICING_STALE: the rates changed since `basedOnId` was read (`details`: as the GET, the rates of now); PRICING_UNCHANGED: these are the current rates. Nothing written */
             409: {
                 headers: {
                     [name: string]: unknown;

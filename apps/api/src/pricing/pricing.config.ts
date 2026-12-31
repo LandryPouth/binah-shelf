@@ -1,8 +1,8 @@
 /*
- * The rates of « Frais de service » (story 08-03), in basis points, from the API's env until the
- * owner sets them himself (story 08-12): `COMMISSION_RATE_BPS` (our commission, rule A1) and
+ * The default rates of « Frais de service » (story 08-03), in basis points, from the API's env: they
+ * apply while the owner has saved none in the guichet (story 08-12): `COMMISSION_RATE_BPS` (our commission, rule A1) and
  * `PROVIDER_FEE_BPS` (MMGate's fee, 0 until its real fees are read). A value out of its range or
- * off its step is refused when the API starts, never read as the default silently. At launch the
+ * off its step is refused when the API starts, never read as the default silently. By default the
  * reader pays the whole fee (rule A3).
  */
 export const COMMISSION_RATE_BPS_DEFAULT = 1000;

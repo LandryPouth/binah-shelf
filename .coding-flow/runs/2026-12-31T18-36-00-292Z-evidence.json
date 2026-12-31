@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-31T18:35:58.391Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-12-adjust-rates",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-31T18:35:58.391Z",
+    "git": {
+      "commit": "d27dc3806774a9082f6243a052ab116d9b4c44f3",
+      "shortCommit": "d27dc38",
+      "branch": "story-08-12-rates-page",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "3e0e766e1fcc55dca9d1d4b3daa40f1dd68d15c1"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-12-adjust-rates",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "a2ac686447db332367d4bc9766eff076f5bbd5b2",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "admin",
+      "payment",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261231210000_pricing_setting/migration.sql",
+      "apps/api/prisma/rollbacks/20261231210000_pricing_setting.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/test/migrations/pricing-setting.e2e-spec.ts"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261231210000_pricing_setting/migration.sql, apps/api/prisma/rollbacks/20261231210000_pricing_setting.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Deploy: migrate first, then the servers; save no rate until every old server has stopped (an old one charges the env values, whatever is saved).\n\nRevert, then `apps/api/prisma/rollbacks/20261231210000_pricing_setting.down.sql`: it prints the current rates, drops `PricingSetting` and forgets the migration. **First copy those rates into `COMMISSION_RATE_BPS` and `PROVIDER_FEE_BPS`**; a reader's share other than 100 % is lost. Orders are not touched; the journal keeps every change.",
+  "remainingRisks": []
+}
