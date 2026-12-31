@@ -96,7 +96,7 @@
    - « quand un user commence à rentrer un isbn, on peut comparer à la bd et commencer à faire une proposition de 3 max au fur à mesure qu'il tape […] tout ça part de la bd et des données déjà existantes, rien d'inventé ».
    - Decision (owner 14/12, on the proposal): the shop's own books first; nothing when the prefix is too vague (more than 50 matches); « Vouliez-vous dire… » for an ISBN one typo away; catalogue only, never `IsbnFacts`. The camera scan is a separate story, 15-10.
 
-14. **30/12/2026 — one book, one result (15-11, 15-13, 15-12, 15-16, 15-14, in this order; 15-15 any time after 15-11):**
+14. **30/12/2026 — one book, one result (15-11, 15-13, 15-12, in this order, then 15-16 and 15-14 in either order; 15-15 any time after 15-11):**
    - Searching « deep work » shows two results with one title and one author; the owner wants one, with its three copies, the languages available, and a choice of language on the page.
    - Printings (`Book` rows) are grouped, never merged: « no merge of two `Book` rows on a title » still holds, and an author is always compared too.
    - Assumption (owner absent): split in three. 15-11 groups the same title and author and shows it (search, page, requests); 15-13 puts each copy on the printing of its own language and adds the choice of language on the page; 15-12 groups titles that change with the language and covers the other surfaces.
@@ -112,11 +112,11 @@ s1 + s5 + s6 ──► s7   (s7 fills and locks the studio's book from the ISBN:
 s7 ──► s8            (s8 fetches covers in the background and copies them at s7's publish)
 s7 ──► s9 ──► s10    (s9 suggests catalogue ISBNs while typing; s10 scans the barcode; s9 may run beside s8)
 s3 + s5 ──► s11 ──► s13 ──► s12 ──► s16   (s11 groups the printings of one work; s13 puts each copy on its language; s12 adds the links s3 and s5 wrote; s16 lets the owner add one)
-                            s12 ──► s14   (s14 shows works on the home and the shelves; run after s16)
+                            s12 ──► s14   (s14 shows works on the home and the shelves; does not wait for s16)
             s11 ──► s15                  (the copy's language in the cart and the order; may run beside s12)
 s5 … s16 ──► … every other epic … ──► s4   (s4 seeds s3's table, last of all; its pairs then group by s12's rule)
 
-Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (s15 beside it), s16, s14, then s4 last of all epics.
+Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (s15 beside it), then s16 and s14 in either order, then s4 last of all epics.
 ```
 
 - **s1 — Real covers by ISBN, shown first on book cards** · `STANDARD`
@@ -166,7 +166,7 @@ Order: s1, s2, s3, s5, s6, s7, then s8 and s9 side by side, s10, s11, s13, s12 (
 - **s16 — The owner joins two titles** · `STRICT` · right after s12
   - « Réunir avec un autre titre » on the book page, as admin: the other title is picked among the author's books, never typed. Sure alone, ranked before every other link, journaled; lifts an earlier removal.
   - No migration: s12 brings the source `OWNER` and its rank.
-- **s14 — A book once on the home and the shelves** · `STANDARD` · after s12 and s16
+- **s14 — A book once on the home and the shelves** · `STANDARD` · after s12
   - The home, the idle search shelves, « Du même rayon », « Pour vous » (a kept or bought book is never suggested in its other language): one card per work, with the page's price and shops. « Demandes »: the tab of the books the shop has had also takes the other title's requests. Sitemap: canonical addresses only. The cover follows the language of the title shown, in the search and at the top of the page too.
   - A shop's own page keeps one card per copy.
 - **s15 — The copy's language in the cart and the order** · `STANDARD` · any time after s11, specified on its own branch

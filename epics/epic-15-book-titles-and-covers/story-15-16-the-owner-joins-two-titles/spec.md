@@ -18,10 +18,11 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 
 ### Joining two titles
 
-- On the book's page, as admin, under the title: « Réunir avec un autre titre ». It shows even when the book has no other title, and not while it has a partner: that one is removed first.
-- It opens the list of the catalogue's books by the same compared author in the other language (French or English). The owner picks one; nothing is typed. A book already joined to a third title is listed, says so, and cannot be picked.
-- The confirmation names both titles. Then the two are one book at once, for every reader (the live search may show the old answer for 30 s, its cache).
-- The owner's link is sure alone and comes before an open source's and two shops': a later link never takes its place.
+- On the book's page, as admin, under the title: « Réunir avec un autre titre ». It shows on a French or English title whose author names somebody, even when the book has no other title, and not while it has a partner: that one is removed first.
+- It opens the list of the catalogue's books by the same compared author in the other language (French or English), the book's own work left out (a « Deep Work » in both languages never lists itself). Every title is listed, however many the author has. The owner picks one; nothing is typed. A book already joined to a third title is listed, says so, and cannot be picked.
+- The confirmation names both titles and says that readers who asked for one may be told that the other is available: a message sent cannot be taken back. Then the two are one book at once, for every reader (the live search may show the old answer for 30 s, its cache).
+- The owner's link is sure alone and comes before an open source's and two shops': a later link never takes its place. Nor does an older link of the owner's own, left over from a pair that had ended: joining a title removes the owner's other links of either title.
+- Two titles that two shops or an open source already joined can still be given the owner's link (a list read before they were joined, or the route by hand): it is written and journaled, and it keeps them together. Only when the owner joined them already is nothing written.
 - 15-12's other rules hold: one French and one English printing of the catalogue, the same compared author, volumes that agree, one partner each. A title they refuse is not in the list.
 - Copies, carts, shelves, holds and orders do not change. Requests follow 15-12's rule for a link that arrives late.
 - It is journaled: « Titres réunis ».
@@ -29,24 +30,26 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 
 ### After a removal
 
-- Joining lifts an earlier removal between these two titles, in both directions. The answers to requests that the removal had hidden show again.
+- Joining lifts an earlier removal between these two titles, in both directions. The answers to requests that the removal had hidden show again, unless that shop answered again meanwhile: its newer answer then shows.
+- A request the removal had opened again is found again at the next sweep, and its readers get one new message.
 - « Retirer ce titre » undoes the owner's link like any other. Its confirmation now says that the owner can join the two titles again.
 
 ## Acceptance Criteria
 
 - [ ] 1. Given « Une vie de boy » and « Houseboy » by Ferdinand Oyono with no link, when the owner picks « Houseboy » in the list on the page of « Une vie de boy » and confirms, then one result, one page and one journal line; the same from the page of « Houseboy ».
-- [ ] 2. Given that link, when Open Library or two shops then link either title to a third one, then nothing changes.
-- [ ] 3. Given that link, when the owner removes the title, then two results; when the owner joins them again, then one, whoever had given the first link, and a request's answer hidden by the removal is listed again.
-- [ ] 4. Given a book by another author, « Collectif », in the same language, of another volume, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404; given two titles already joined together, then 204 and no journal line.
-- [ ] 5. Given a reader or a seller, then 404 on both routes; given an admin without the second factor, then 403; nothing is written, and the button is not on their page.
+- [ ] 2. Given that link, when Open Library or two shops then link either title to a third one, then nothing changes. Given an earlier link of the owner's between « Une vie de boy » and a third title, ended because that title's language was wrongly corrected, when the owner joins « Houseboy » and the language is corrected back, then « Houseboy » keeps its place.
+- [ ] 3. Given that link and no other sure link of either title, when the owner removes the title, then two results; when the owner joins them again, then one, whoever had given the first link; a request's answer hidden by the removal is listed again (unless that shop answered again), and a request the removal had opened again is found at the next sweep, with one new message to each of its readers.
+- [ ] 4. Given a book by another author, « Collectif », in the same language, of another volume, or already joined to a third title, sent to the route by hand, then 409 and nothing is written; given an unknown address, then 404 on both routes; given two titles the owner already joined, then 204, nothing written and no journal line; given two titles joined by two shops or an open source, then 204, the owner's link written and journaled, and a later third link changes nothing.
+- [ ] 5. Given a reader or a seller, then 404 on both routes and the button is not on their page; given an admin without the second factor, then 403 and nothing is written: that admin sees the button, and using it says to confirm the second factor.
 - [ ] 6. Given, at the same instant, two titles joined by the owner, one of them removed, a printing created by a shop, an author corrected and stock held on both, twenty rounds, then no 500, and pairs, groups and summaries equal their recomputation.
-- [ ] 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence.
+- [ ] 7. Given the list, then it holds the author's books in the other language, « Oyono, Ferdinand » included, one line per title, all of them when one author's name has 500; the book's own work is not in it (« Deep Work » in French and in English); the volumes and numbers that 15-12's criterion 5 refuses are not in it, those it accepts are; a book already joined says with which title and cannot be picked; an author with no such book gives the empty sentence; while the list loads, and when it fails, it says so; on a German, unknown-language or « Collectif » book the button is not shown.
 - [ ] 8. Given « Retirer ce titre » on a pair, then the confirmation says that only the owner can join the two titles again, in French and in English.
 - [ ] 9. Browser check at 390 px and 1440 px, on `/fr` and `/en`: join, remove, join again, with the keyboard alone at 1440 px.
 
 ## Edge Cases
 
 - The picked book is joined or deleted by someone else while the list is open: 409 or 404, one sentence, the list is read again.
+- Two shops or a source join the two titles while the list is open: the confirmation still writes the owner's link.
 - Several printings of one title: one line in the list, the oldest.
 - A title corrected after the link: the pair follows 15-12's rule (it ends when no link names the new title).
 
@@ -62,7 +65,10 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 | under it | Les livres de {author} au catalogue. | Books by {author} in the catalogue. |
 | a book already joined | Déjà réuni avec « {title} » | Already joined with “{title}” |
 | an empty list | Aucun autre livre de cet auteur dans cette langue. | No other book by this author in that language. |
-| the confirmation, joining | Réunir « Une vie de boy » et « Houseboy » ? Les lecteurs verront un seul livre, avec les exemplaires des deux. | Join “Une vie de boy” and “Houseboy”? Readers will see one book, with the copies of both. |
+| the list, loading | Chargement des livres… | Loading the books… |
+| the list, failed | La liste n’a pas pu être chargée. Réessayez. | The list could not be loaded. Try again. |
+| without the second factor (today's sentence) | Ouvrez le guichet (/admin) pour saisir votre code, puis réessayez. | Open the desk (/admin) to enter your code, then try again. |
+| the confirmation, joining | Réunir « Une vie de boy » et « Houseboy » ? Les lecteurs verront un seul livre, avec les exemplaires des deux. Les lecteurs qui ont demandé l’un pourront être prévenus que l’autre est disponible. | Join “Une vie de boy” and “Houseboy”? Readers will see one book, with the copies of both. Readers who asked for one may be told the other is available. |
 | its button | Réunir | Join |
 | done | Les deux titres sont réunis. | The two titles are joined. |
 | refused, failed | Ces deux titres ne peuvent pas être réunis. / Les titres n’ont pas pu être réunis. Réessayez. | These two titles can't be joined. / The titles could not be joined. Try again. |
@@ -72,6 +78,7 @@ As in 15-12: **printing**, **work**, **compared title**, **compared author**, **
 ## Known limits
 
 - An author written differently in the two languages (« Léon Tolstoï » / « Leo Tolstoy ») is not in the list: two books, for the owner too.
+- A book whose language is not known is neither listed nor offered the button until its language is corrected.
 
 ## Out of Scope
 
