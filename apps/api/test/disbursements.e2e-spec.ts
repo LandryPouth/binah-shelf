@@ -743,7 +743,7 @@ describe('the money going out (story 08-14)', () => {
       expect(lines.join('\n')).toContain(newest.id);
     });
 
-    it('nothing is marked told until the report has left: Sentry slow or down, it is told again', async () => {
+    it('nothing is marked told while the report is still on its way: Sentry slow, it is told again', async () => {
       const { id } = await queue(number(0));
       await world.prisma.disbursement.update({ where: { id }, data: { status: 'HELD', reason: 'ORIGIN_REFUSED' } });
       await world.prisma.moneyOutGate.updateMany({ data: { stoppedAt: new Date(), stopCode: 'BALANCE' } });
@@ -766,7 +766,7 @@ describe('the money going out (story 08-14)', () => {
       expect(await gateToldAt()).not.toBeNull();
     });
 
-    it('one held in this run stays owed until its report has left', async () => {
+    it('one held in this run stays owed while its report is on its way', async () => {
       hooks.allow = () => false;
       world.flushed.mockImplementation(async () => false);
       const { id } = await queue(number(0));

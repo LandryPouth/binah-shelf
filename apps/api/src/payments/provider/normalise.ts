@@ -106,6 +106,9 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string, s
   const inserted = (route === 'collect' && (etat === 200 || etat === 201)) || (route === 'disburse' && (etat === 300 || etat === 301));
   const sending = route === 'collect' || route === 'disburse';
   const twice = interpretation === 'DOUBLON_OPERATION_PROBABLE';
+  // MMGate numbers no operation 0: on a payout it names none we could follow, and whatever the code
+  // beside it, nobody says nothing left.
+  if (route === 'disburse' && /^0+$/.test(idoperOf(body) ?? '')) return unknown(route, etat, interpretation);
   // Before any IDOPER is read: a duplicate creates nothing (study §4.1), the one beside it is not ours.
   if ((sending && etat === 600) || (twice && !(inserted && body.IDOPER))) {
     // A payout's duplicate is a 600, or its name alone: named beside another code with no IDOPER,
@@ -120,9 +123,7 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string, s
   // dropping it could charge, or pay, twice.
   if (sending) {
     const idoper = idoperOf(body);
-    // MMGate numbers no operation 0: on a payout it names none we could follow, and nobody says nothing left.
-    const zero = route === 'disburse' && idoper !== null && /^0+$/.test(idoper);
-    if (idoper && !zero) {
+    if (idoper) {
       const unexpected = inserted && !twice ? undefined : { route, etat, codeInterpretation: interpretation };
       // 200 only: a « send failed » (201) asks nobody to dial.
       const orange = route === 'collect' ? orangeOf(body, etat === 200 && !twice) : null;
@@ -130,7 +131,7 @@ export function normalise(route: ProviderRoute, body: unknown, asked?: string, s
       return { kind: 'accepted', idoper, ...(unexpected ? { unexpected } : {}), ...(orange ? { orange } : {}), ...(mismatch ? { mismatch } : {}) };
     }
     // A payout naming an operation we cannot read: the money may have left, whatever its code.
-    if (route === 'disburse' && (zero || (body.IDOPER != null && typeof body.IDOPER !== 'string'))) return unknown(route, etat, interpretation);
+    if (route === 'disburse' && body.IDOPER != null && typeof body.IDOPER !== 'string') return unknown(route, etat, interpretation);
   }
 
   // The interpretations name their case whatever the number says.

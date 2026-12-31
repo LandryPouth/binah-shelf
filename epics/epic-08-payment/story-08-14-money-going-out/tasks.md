@@ -37,6 +37,7 @@ Tests first in each step: see them fail for the right reason, then the code. Tar
 - [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less (never above 1 000 000).
 - [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.
 - [ ] (before: deploy) During the real-money tests, read how MMGate writes `MONT` and `BENO` in its answer to a payout: an amount with fees or a masked number would stop every send (`MISMATCH`).
+- [ ] (before: deploy) Before `MONEY_OUT=on`: read `docs/ops/backups.md`, « Restaurer à la main ». After any database restore (a backup, or Neon's point in time), `MONEY_OUT` stays off until every payout sent since has been compared with MMGate (steps 3 and 7): the restored database would send them again.
 
 ## Result
 
@@ -55,6 +56,14 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 - Nothing leaves while an operation is `SENDING`; past 24 h a status without any answer is asked 12 more times; `MONEY_OUT_DAILY_MAX_XAF` above 1 000 000 refuses the start.
 - `Disbursement.alertedAt` (migration 20261231190000 amended, not yet merged: a database migrated with its earlier text must be recreated; the rollback drops the whole table).
 - The migration and collection e2e follow 08-03's order columns and reader's fee.
+
+### Review round 2, fixed (31/12)
+
+- A mismatch is its own column (`Disbursement.mismatch`, written on every row of the origin), kept through every later status write: never paid, no other piece nor retry, until the owner answers (08-09). Two database guards say it too.
+- `restart` takes the stop it was shown (`stopId`, new at every cause) and refuses the system; a serious cause replaces a benign one, and every cause is journaled.
+- Twin window 10 min; a number masked is never « already »; `IDOPER: 0` on a payout is unknown; a report is marked told once flushed (2 s at most).
+- A mandatory money stop and comparison with MMGate in the restore procedure.
+- Migration 20261231190000 amended again (columns `mismatch`, `stopId`): a database migrated with an earlier text must be recreated.
 
 ### Tested
 
@@ -78,6 +87,13 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 | `asked` left empty | rule spec (6); « criterion 4 » |
 | no `SENDING` check before a call | crash, « an answer that cannot be written stops the sends » |
 | gate read without its row lock | crash, « the 24 h limit holds when runs cross » and « four runs at once » |
+| round 2: a 400 settles despite the mismatch; `raw` overwritten | « an answer naming … », « no other piece after a restart … », crash « réussie on a mismatched piece » |
+| round 2: the rule ignores the mismatch; the column not written; written on one row only; a waiting row not moved; the origin's rows not locked; a late one dropped; a retry allowed | crash « another amount or number answered … » (one or more each) |
+| round 2: a second cause not journaled; a late answer replaces the IDOPER | crash « an IDOPER already taken too », « never takes the place of its IDOPER » |
+| round 2: any stop restarted; the system restarts; a serious cause not shown, not re-told, or keeping the `stopId` | « restart lifts only the stop that was shown » |
+| round 2: window 15 min; two digits compared; `IDOPER: 0` followed | rule spec, « over 10 min old », « last two digits », `normalise.spec.ts` |
+| round 2: marked without the flush; flush always true | « still on its way » (2), `error-reporter.spec.ts` |
+| round 2: each of the three database guards of `mismatch` | migration, « with a mismatch nobody answered … » |
 
 ### Left open
 
@@ -85,6 +101,10 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 - Not proven: how MMGate writes `MONT` and `BENO` on a payout (a fee included or a masked number would stop every send); the « unnamed 403 » shape; no real call was made.
 - For the reviewer: `REQUIRES_REVIEW` does not stop the gate; a 600 explained by an older try of a collection is `UNKNOWN` (plan.md « Decisions »).
 - Not confirmed by the owner: the other assumptions of plan.md « Decisions ».
+- A report Sentry refuses or drops counts as told: its SDK's flush does not say (said again 24 h later).
+- If the answer of a call cannot be written at all, its mismatch is lost with it: the operation is given up as `UNKNOWN`, sent nowhere, and the owner answers it from MMGate's records.
+- A mismatch learnt after a disbursement was already paid cannot undo it: the stop and `DISBURSEMENT_MISMATCH` say it.
+- Restore: nothing in code stops a restored database from sending; the runbook's steps do. No way yet to write by hand that a restored payout already left (08-09).
 
 ### Rollback Notes
 
@@ -99,4 +119,8 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 |---|---|---|
 | `apps/api/src/payments/provider/normalise.spec.ts` | « payout: identification 302 », « 304 », « 306 » | `bad_number` becomes `identification`: the study does not say whose identification, so a good number must not be marked wrong |
 | `apps/api/src/payments/provider/normalise.spec.ts` | « payout: partner 500 » | `auth` becomes `unknown`: the money may have left; « final » would send it twice (left by 08-01) |
+| `apps/api/test/disbursements.e2e-spec.ts` | « an answer naming %s: followed, reported, everything stopped, nothing sent again » | the disbursement ends `UNKNOWN`, no longer `SUCCEEDED`: the old assertion held the defect (review round 2, P1-1); assertions on the operation, the column and the hook added |
+| `apps/api/test/disbursements.e2e-spec.ts` | « a request of ours over 15 min old » | now « over 10 min old », the request aged 10 min instead of 16: the window is MMGate's own (P3-1); it refuses to send again more often than before |
+| `apps/api/test/disbursements.e2e-spec.ts` | « criterion 21 … » | asking again once the number is masked throws `ORIGIN_ALREADY_QUEUED` instead of answering `already`: two digits could be another number's (P3-2) |
+| `apps/api/test/disbursements.e2e-spec.ts`, `disbursements-crash.e2e-spec.ts` | every call to `restart` | the door now takes the stop that was shown (P2-2): they go through `world.restart`, which reads it first; their assertions are unchanged |
 | `apps/api/src/payments/payments-writes.spec.ts` | « only payments writes PaymentIntent and ProviderOperation » | renamed « … Disbursement and MoneyOutGate » and widened to the story's two tables: it refuses more than before |

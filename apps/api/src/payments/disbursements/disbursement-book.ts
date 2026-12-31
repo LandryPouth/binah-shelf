@@ -40,7 +40,7 @@ const LATE_AFTER_MS = 2 * 3_600_000;
 /** A number keeps its last two digits this long after the end. */
 const MASK_AFTER_MS = 30 * 24 * 3_600_000;
 const BATCH = 100;
-/** How long a report may take to leave before it is left owed: the job is not held by the error service. */
+/** How long a report may stay on its way before it is left owed: the job is not held by the error service. */
 const REPORT_FLUSH_MS = 2_000;
 /** The causes a serious one (nobody knows, or another amount or number) replaces on the gate. */
 const BENIGN_STOPS: ReadonlySet<string> = new Set<GateStopCode>(['CEILING', 'BALANCE', 'AUTH', 'IDENTIFICATION', 'DAILY_LIMIT']);
@@ -478,8 +478,9 @@ export class DisbursementBook {
   /**
    * What lasts (a stop, a held or unknown one, a queued one 2 h late) is reported when nothing was
    * yet, then once per 24 h: also what a process that died never reported. Each row keeps its own
-   * time, so none hides another's. It is marked told only once the reports have left (`flush`): until
-   * then it is reported again at each run. `told`: reported in this run already.
+   * time, so none hides another's. It is marked told only once the reports are no longer on their way
+   * (`flush`): a process that dies before, or a slow error service, is told again at the next run. A
+   * report the service refused or never received is not detected. `told`: reported in this run.
    */
   async remind(clock: Clock, told: ReadonlySet<string>): Promise<void> {
     const now = await this.timeOf(clock);

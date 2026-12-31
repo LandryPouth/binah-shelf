@@ -51,6 +51,7 @@ model Disbursement {
   nextStepAt  DateTime           // QUEUED: not sent before. IN_PROGRESS: not ended again before (a hook that threw)
   triesFrom   DateTime           // refusals are counted from here: creation, then the last resume
   alertedAt   DateTime?          // when the owner was last told it waits; null again at each new status
+  mismatch    String?            // amount | recipient | both, on every row of the origin; only the owner's answer clears it
   createdAt, updatedAt, settledAt?
   operations  ProviderOperation[]
   @@unique([kind, originId], map: "Disbursement_once_per_origin", where: raw("\"retryOfId\" IS NULL"))
@@ -61,7 +62,7 @@ model Disbursement {
 /// One row: whether money may leave. No personal data.
 model MoneyOutGate {
   id String @id @db.Uuid   // a fixed uuid, CHECK
-  stoppedAt DateTime?   stopCode String?   alertedAt DateTime?   updatedAt DateTime @updatedAt
+  stoppedAt DateTime?   stopCode String?   stopId String?   alertedAt DateTime?   updatedAt DateTime @updatedAt   // stopId: new at every cause
 }
 ```
 
@@ -86,6 +87,7 @@ The gate's row is inserted by the migration, open. **A missing row reads as stop
 | `UNKNOWN` | `SUCCEEDED` or `QUEUED` | the operation is now `SUCCEEDED` (all, or a piece) | `paid` or — |
 | `UNKNOWN` | `HELD` | the operation is now `CANCELLED` (`NOT_SENT`): never sent again without a hand | `held` |
 | `HELD` | `QUEUED` | `resume` | — |
+| `QUEUED`, `HELD`, `IN_PROGRESS` | `UNKNOWN` | a mismatch, once no operation of it is followed (`QUEUED` and `HELD` pass through `IN_PROGRESS`) | `held` (`UNKNOWN`) |
 
 `SUCCEEDED` and `FAILED` are final. `FAILED` may have a paid part: the hook always gets `paidXaf` and `unpaidXaf`.
 
@@ -194,7 +196,7 @@ One tick, in this order: (1) stale `SENDING` older than 2 min → `UNKNOWN`; (2)
 
 A capacity is usable when, rounded down, it is at least 500 and below the amount refused. The refusals counted: operations `CANCELLED` with `raw.kind` `modem_liquidity` or `duplicate`, created after the later of `triesFrom` and now − 24 h.
 
-**The request a 600 repeats:** another operation, of either kind, with an IDOPER, same number, same amount, created less than 15 min before (MMGate's window is about 10). Without one, something outside our records sent it (a proxy that repeats a POST, a payout from the dashboard): the money may already have left. So `UNKNOWN`, never sent again.
+**The request a 600 repeats:** another operation, of either kind, with an IDOPER, same number, same amount, created less than 10 min before (MMGate's own window). Without one, something outside our records sent it (a proxy that repeats a POST, a payout from the dashboard): the money may already have left. So `UNKNOWN`, never sent again.
 
 ## `normalise('disburse')`
 
@@ -319,6 +321,16 @@ Taken after review round 1 (31/12):
 - Past 24 h, 12 reads without any answer, 5 min apart, before review: counted in the operation's `raw`.
 - A balance read answering 500 or 501 keeps the `AUTH` stop; the runbook says so.
 
+Taken after review round 2 (31/12):
+
+- A mismatch is a column, not a key of `raw`: `raw` is rewritten by every status read, a column only by the owner's answer. It is written on every row of the origin, so that a retry queued before it was learnt cannot pay the same sum again.
+- One QUEUED or HELD when it is learnt goes `IN_PROGRESS`, and its end makes it `UNKNOWN` and tells its origin: one path for every case, and nothing queued keeps a mismatch.
+- With a mismatch, « réussie » is `REQUIRES_REVIEW`, not a sixth status: the sum of `SUCCEEDED` operations stays what was surely paid as asked.
+- 08-09, to answer such a row: write the operation's outcome, and set `mismatch` to null on every row of the origin, in one transaction. A 403 one is already `CANCELLED`: clearing the column makes it `HELD` (`NOT_SENT`).
+- `stopId` rather than `stoppedAt`: two causes in one millisecond, or a serious one taking a benign one's place, must both change it.
+- A masked number answers no `already`. For 08-06 and 08-07: they never `queue` again an origin ended more than 30 days ago.
+- Reports are flushed outside any transaction: a slow Sentry must not hold the gate's lock.
+
 Taken while building (31/12):
 
 - A 600 is explained by a collection only when that operation is its intent's latest try: the intent keeps the number of the latest try only. Otherwise `UNKNOWN`: stricter than the plan.
@@ -438,3 +450,26 @@ pnpm run test
   - Done: gate stop `MISMATCH` and report `DISBURSEMENT_MISMATCH`; the operation is followed, nothing is resent; `raw` keeps which field only.
 - [x] P3-9 no story test checks the 24 h limit under concurrency (four runs at once; the reviewer's probe passes today) — fix: add it; also match `provider['disburse']` in the write guard.
   - Done: two concurrency tests of the 24 h limit, both seen failing without the gate's lock; the guard also matches `['disburse']`.
+
+### Round 2 — FAIL (money, Opus, full diff at 251c8dd1, 31/12/2026)
+
+- [x] P1-1 `disbursement-book.ts` `writeStatus`, `disbursement-rule.ts` `nextStatus`, `disbursements.e2e-spec.ts:400` — after a `MISMATCH`, a 400 settles the disbursement as `paid`, the remaining pieces leave after a restart, and `raw` loses the evidence — fix: keep the mismatch on the operation across every status write; a 400 with a mismatch goes to `REQUIRES_REVIEW`, the disbursement to `UNKNOWN`, the origin is told `held`, no further piece until the owner answers (08-09); a 403 naming the operation may stay `CANCELLED`; correct the test, the spec table and the runbook; new tests: pieces plus `restart`, and the hook's outcome
+  - Done: `Disbursement.mismatch` (on every row of the origin, a failed one and its retries), written with the answer, late ones included; a 400 is `REQUIRES_REVIEW`, a naming 403 `CANCELLED`, the disbursement `UNKNOWN`, origin told `held`; `raw` keeps the first answer and notes later reads in `read` (a later one in `late`); the insert trigger and the final guard refuse; test changed and new ones (pieces + restart, hook outcome, crashes, late).
+- [x] P2-1 `docs/ops/backups.md` step 4, `docs/ops/runbook.md` — restoring a backup sends again every payout that left since — fix: a mandatory step before switching over (remove `MONEY_OUT`, stop the gate in the restored database, compare every operation since the backup with MMGate, then restart), and a launch checklist line before `MONEY_OUT=on`
+  - Done: `backups.md`: `MONEY_OUT` removed before any restore, step 3 stops the gate in the restored database (`RESTORE`, the SQL run once on a local database, rolled back), step 7 compares with MMGate before any restart; runbook row; `## Human to-do` line and launch checklist.
+- [x] P2-2 `disbursements.service.ts` `restart(actorId, reason)` — a double click or a stale page lifts a stop the owner never saw — fix: `restart` takes the stop that was shown and refuses when the current one is another
+  - Done: `restart(actorId, reason, stopId)`: a newer cause or another stop throws `STOP_CHANGED`; `gate()` gives the `stopId`.
+- [x] P2-3 `disbursement-book.ts` `stop()` — a second, more serious cause is lost when the gate is already stopped — fix: journal every cause; `UNKNOWN_ANSWER` and `MISMATCH` replace a benign code and clear `alertedAt`
+  - Done: every cause is journaled and changes `stopId`; `UNKNOWN_ANSWER` and `MISMATCH` replace a benign code and clear `alertedAt`; neither replaces the other.
+- [x] P3-1 `TWIN_WINDOW_MS` 15 min against MMGate's 10: between the two, a 600 may be blamed on the older twin and sent again — fix: 10 min window, the 15 min wait stays
+  - Done: 10 min; the 15 min wait unchanged; spec AC 10 and the edge test follow.
+- [x] P3-2 `queue` — 30 days after the end, another number with the same last two digits gets `already` instead of a throw (AC 2)
+  - Done: a masked number compares with nothing: any repeated `queue` throws `ORIGIN_ALREADY_QUEUED` (spec « Asking »).
+- [x] P3-3 `normalise.ts` `idoperOf` — `IDOPER: 0` is read as a real operation
+  - Done: on a payout an `IDOPER` of zeros is `unknown` whatever the code, 600 included; collections unchanged.
+- [x] P3-4 `remind` — `alertedAt` is committed while Sentry's send is still buffered: a crash silences that alert for 24 h
+  - Done: marked only once `ErrorReporter.flush` answers (2 s at most), outside any transaction; else said again at the next run. A send Sentry refuses or drops still counts as done: the SDK does not say.
+- [x] P3-5 no test for a late answer on an `ACCEPTED`, `PENDING` or `REQUIRES_REVIEW` operation: `answerIn` could overwrite its IDOPER
+  - Done: tests for a late answer on `ACCEPTED`, `PENDING` and `REQUIRES_REVIEW`: the IDOPER stays, with or without a mismatch.
+- [x] P3-6 `restart` accepts `SYSTEM_ACTOR_ID`
+  - Done: `restart` refuses `SYSTEM_ACTOR_ID` (`NOT_BY_HAND`).

@@ -35,8 +35,9 @@ export abstract class ErrorReporter {
   abstract capture(error: unknown, context: ErrorContext): void;
 
   /**
-   * Waits for what was captured to leave, `timeoutMs` at most; false when it has not. It never
-   * throws. A reporter that buffers nothing has none.
+   * Waits until nothing captured is still on its way, `timeoutMs` at most; false when something
+   * still is. It does not say the service received it: a send it refused or dropped counts as done.
+   * It never throws. A reporter that buffers nothing has none.
    */
   flush?(timeoutMs: number): Promise<boolean>;
 }

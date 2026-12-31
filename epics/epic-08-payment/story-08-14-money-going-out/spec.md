@@ -19,7 +19,7 @@ A shop's payout (08-06) and a reader's refund (08-07) both leave through MMGate'
 ### Asking
 
 - `queue(tx, { kind, originId, operator, msisdn, amountXaf, retryOf? })`, in the caller's transaction. It writes one row and calls nobody.
-- Once per `(kind, originId)`. The same call again answers `already`. The same origin with another number, operator or amount throws.
+- Once per `(kind, originId)`. The same call again answers `already`. The same origin with another number, operator or amount throws. Once the number is masked (30 days after the end), every call for that origin throws: whether it is the same number cannot be told.
 - Refused, by a throw, before any write: a kind with no hook; an amount that is not a whole number from 1 to 500 000 F; a number that is not 9 digits starting with 6; an operator that contradicts the number's prefix.
 - The amount, number, operator and origin never change afterwards. The database refuses it.
 - After a failure, a new try is a new row, `retryOf` the failed one: same origin, the amount exactly its unpaid part, once per failed row.
@@ -38,7 +38,7 @@ A shop's payout (08-06) and a reader's refund (08-07) both leave through MMGate'
 | Answer to `disburse` | Operation | Disbursement | Gate |
 |---|---|---|---|
 | 300 with an IDOPER; 301 with one; any other code with one, except 600 | `ACCEPTED`, followed (reported unless 300 or 301) | `IN_PROGRESS` | — |
-| the same, with a `MONT` or a `BENO` that is not what was asked | `ACCEPTED`, followed, reported | `IN_PROGRESS`, never sent again for it | stops: `MISMATCH` |
+| the same, with a `MONT` or a `BENO` that is not what was asked | `ACCEPTED`, followed, reported; the mismatch is written on the disbursement | `IN_PROGRESS` while followed, then `UNKNOWN`: never settled, no other piece nor retry, until the owner answers (08-09) | stops: `MISMATCH` |
 | 311, usable capacity | `CANCELLED` | `QUEUED`, now, by pieces: sent again | — |
 | 311, no usable capacity | `CANCELLED` | `QUEUED`, in 30 min: sent again | — |
 | 305 / 307 | `CANCELLED` | `QUEUED`: sent again once the owner restarts | stops: `CEILING` / `BALANCE` |
@@ -48,7 +48,7 @@ A shop's payout (08-06) and a reader's refund (08-07) both leave through MMGate'
 | 600, and we know the request it repeats | `CANCELLED` | `QUEUED`, in 15 min: sent again, never with the confirmation header | — |
 | 600, and we know of none; or 600 with an IDOPER | `UNKNOWN` | `UNKNOWN` | stops: `UNKNOWN_ANSWER` |
 | 400 `V2_BODY_INVALID`, 900 | `CANCELLED` | `HELD`, `INVALID_REQUEST` | — |
-| 301 with no IDOPER, 500, 501, 300 with no IDOPER, any code beside an IDOPER that cannot be read, timeout, network, anything else | `UNKNOWN` | `UNKNOWN` | stops: `UNKNOWN_ANSWER` |
+| 301 with no IDOPER, 500, 501, 300 with no IDOPER, any code beside an IDOPER that cannot be read or is 0, timeout, network, anything else | `UNKNOWN` | `UNKNOWN` | stops: `UNKNOWN_ANSWER` |
 
 | Status read | Operation | Disbursement |
 |---|---|---|
@@ -59,6 +59,8 @@ A shop's payout (08-06) and a reader's refund (08-07) both leave through MMGate'
 | 404, unreadable, no answer | no change, read again | no change |
 | none of these after 24 h | `REQUIRES_REVIEW` | `UNKNOWN` |
 | no answer at all after 24 h (the API was down, MMGate is) | read again every 5 min, 12 times, then `REQUIRES_REVIEW` | then `UNKNOWN` |
+
+With a mismatch on the disbursement, its status read settles nothing: on a 400 the operation is `REQUIRES_REVIEW` (never counted as paid); on a 403 naming it, `CANCELLED`. Either way the disbursement is `UNKNOWN`, its origin told `held`, and it stays so after a `restart`, whatever a `resume`, a `cancel` or a retry asks. The answer that differed stays in `raw`. Learnt late, on an operation the answer can no longer move, it is kept all the same, and a waiting piece or retry of that origin never leaves.
 
 ### Pieces (311)
 
@@ -76,8 +78,9 @@ A shop's payout (08-06) and a reader's refund (08-07) both leave through MMGate'
 ### Who is told
 
 - No email address of the owner and no common « À traiter » list exist in the code. The smallest thing that reaches the owner today is Sentry, which emails; plus one line in the guichet's « Journal » when the gate stops or restarts.
-- Told at once: a stop, a `HELD`, an `UNKNOWN`, a `MISMATCH`. Told again every 24 h while one of them lasts, or while something queued is more than 2 h late. Each disbursement is counted on its own; past 100 at once, the oldest are named and the rest counted, then named at the next run.
-- The gate restarts by hand only: `restart(actorId, reason)`, journaled. 08-06 brings the button.
+- Told at once: a stop, a `HELD`, an `UNKNOWN`, a `MISMATCH`. Told again every 24 h while one of them lasts, or while something queued is more than 2 h late. Each disbursement is counted on its own; past 100 at once, the oldest are named and the rest counted, then named at the next run. It counts as told only once the report is no longer on its way (flushed within 2 s); until then it is reported again at each run. A report the error service refused or never received is not detected.
+- Every cause to stop is journaled. `UNKNOWN_ANSWER` and `MISMATCH` take the place of another code already shown, and are told again.
+- The gate restarts by hand only: `restart(actorId, reason, stopId)`, journaled, never the system. `stopId` is the stop the caller was shown (`gate()`), new at every cause: after a newer one, `restart` throws. 08-06 brings the button.
 
 ### Personal data
 
@@ -96,7 +99,7 @@ Numbers: shop 671 731 4xx (MTN), whole francs.
 - [ ] 7. Given a timeout, a 500, a 501, a 301 or a 300 without an IDOPER, Then the operation is `UNKNOWN`, the gate is stopped, and 48 h of runs, a `restart` and a `resume` never call `disburse` for that disbursement again.
 - [ ] 8. Given a 305 or a 307 with three disbursements queued, Then one call left (none for a bad token: the balance read sees it first), the gate is stopped with its code, the three are `QUEUED`, one alert and one journal line exist. When restarted, Then each of the three is sent once.
 - [ ] 9. Given a 310, Then `FAILED`, `BAD_NUMBER`, 0 paid, and the others go on. Given a 302, Then this one is `HELD` and the gate is stopped.
-- [ ] 10. Given a 600 while another operation of ours, with an IDOPER, less than 15 min old, has the same number and amount, Then it is sent again after 15 min, without the confirmation header. Given a 600 with no such operation, or with an IDOPER beside it, Then it is `UNKNOWN` and the gate is stopped.
+- [ ] 10. Given a 600 while another operation of ours, with an IDOPER, less than 10 min old, has the same number and amount, Then it is sent again after 15 min, without the confirmation header. Given a 600 with no such operation, or with an IDOPER beside it, Then it is `UNKNOWN` and the gate is stopped.
 - [ ] 11. Given an error code (500, 305) that carries an IDOPER, Then the operation is followed and the disbursement ends by its status; nothing is sent again.
 - [ ] 12. Given a crash at each point of plan.md's table, When the job runs again, Then the state is the one of the table, and no point leads to a second call.
 - [ ] 13. Given two instances whose cron locks both pass, Then each operation is called once. Given `cancel` and the job at once, Then either it was cancelled and nothing left, or it left and `cancel` is refused.

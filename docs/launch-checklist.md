@@ -151,6 +151,7 @@ main :
 - [ ] (before: deploy) Set `MONEY_OUT_DAILY_MAX_XAF` with the ceiling of the « binah-api » user: the same amount or less (never above 1 000 000).
 - [ ] (before: deploy) Confirm or change what the build assumed for the money going out: a 302 to 306 holds the payout and stops every send; a payout is held at its 6th refusal in 24 h; more than 10 pieces waits; numbers are masked 30 days after the end.
 - [ ] (before: deploy) During the real-money tests, read how MMGate writes `MONT` and `BENO` in its answer to a payout: an amount with fees or a masked number would stop every send (`MISMATCH`).
+- [ ] (before: deploy) Before `MONEY_OUT=on`: read `docs/ops/backups.md`, « Restaurer à la main ». After any database restore (a backup, or Neon's point in time), `MONEY_OUT` stays off until every payout sent since has been compared with MMGate (steps 3 and 7): the restored database would send them again.
 
 #### 09-01 · Le code de remise ([story](../epics/epic-09-handover-and-disputes/story-09-01-handover-code/))
 
