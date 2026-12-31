@@ -73,11 +73,17 @@ Review round 1 (30/12/2026), each « Assumption (owner absent) »:
 
 Review round 2 (30/12/2026), each « Assumption (owner absent) »:
 
-- **« Same request » holds for this order too**: its own `600` counts only for the amount it was for (`intent.amountXaf` = the order's total), in `begin` and in `current`. After a change of total (08-03) the request goes at once, without the header. What the web says is asked now, or of another order, is the order's total; the past request keeps its own.
+- **« Same request » holds for this order too**: its own plain `600` counts only for the amount it was for (`intent.amountXaf` = the order's total), in `begin` and in `current`. After a change of total the request goes at once, without the header (no story changes an existing order’s total today, 08-03 sets the fee at creation: a guard). What the web says is asked now, or of another order, is the order's total; the past request keeps its own.
 - **The API says until when a number can be asked**: `askSecondsLeft` and `orangeSecondsLeft` in `duplicate`, `orangeSecondsLeft` in the `…_WAIT` 409. The minimums stay in the API alone; all additions.
 - **Under Orange's 4 minutes, « another number » says « MTN seulement »** (Wait, Closed, `heldLate`), live on the page. A server's render keeps only the 0, which stays true.
 - **Closed while another order's request is open says « pour le moment »**, title and sentence: that one may be refused. The web cannot tell what closed the number, so nothing is said either way of the future.
 - **A tap's read that fails marks the answer out of date** (`at` null): no count nor « Payer quand même » until a read succeeds, every 3 s. The overlay is not reopened by itself; the page then names the other order.
+
+Review round 3 (31/12/2026), each « Assumption (owner absent) »:
+
+- **An odd `600` keeps its number whatever the amount**: a phone may have been asked.
+- **The failure of a tap's read is told once**: the debt is cleared by a read that succeeds, and by the telling, or every retry would say it again.
+- **« Pour le moment » ends with `askSecondsLeft`**, counted on the page. It can still be said of a number that its own wait closes for good (the web cannot tell, and the words stay true).
 
 ## No trap
 
@@ -97,7 +103,7 @@ A reservation lasts 15 minutes. If order 2 was created after order 1's request, 
 
 Constants: `DUPLICATE_WAIT_MS` 5 min, `OTHER_REQUEST_LIVE_MS` 10 min, `OTHER_REQUEST_FOLLOWED_MS` = `POLL_GIVE_UP_AFTER_MS`, `OTHER_REQUEST_RECEIVED_MS` 10 min.
 
-- `ownRefusal(latest, heldUntil)` → null, or `{ operationId, waitUntil }`: `CANCELLED` and `answerKindOf(raw) = 'duplicate'`; `waitUntil` = `settledAt + 5 min`, or `heldUntil` when `raw` has the key `etat`.
+- `ownRefusal(latest, heldUntil, sameAmount)` → null, or `{ operationId, waitUntil }`: `CANCELLED` and `answerKindOf(raw) = 'duplicate'`; `waitUntil` = `settledAt + 5 min`, or `heldUntil` when `raw` has the key `etat`. Not the same amount: null, unless `raw` has that key.
 - `otherRequest(rows, now)` → null, or `{ orderRef, state, waitUntil: Date | null }`: the spec's table and its priority.
 - `duplicateRule(own, other)` → null, or `{ here, waitUntil, other }`.
 - `duplicateScreen(rule, holdExpiresAt, operator, now)` → `{ step, secondsLeft, canPayOther, other }`.
@@ -111,7 +117,7 @@ The query, one `providerOperation.findMany`: `kind: COLLECT`, `intent: { purpose
 
 1. `lockActiveAccount`, then `lockPayments(tx, buyerId)`: `pg_advisory_xact_lock(PAYING_LOCK_CLASS, hashtext(userId))`, class 811 (free: 502, 606, 701 and 801 are taken; `cron-lock.spec.ts` checks it), then the intent, the order and its shop as today. Only `begin` takes this lock, right after the account, so it closes no cycle with the job, the cancel or the deletion.
 2. The operation not `CANCELLED` answers (null), as today.
-3. The intent's number and amount and the latest operation, read before the `update` that overwrites them. `ownRefusal` counts only when that number is `msisdn` and that amount the order's total.
+3. The intent's number and amount and the latest operation, read before the `update` that overwrites them. `ownRefusal` counts only when that number is `msisdn`, and that amount the order's total (the amount not looked at for an odd `600`).
 4. Not payable, too late, shop: unchanged. Then the rule on `msisdn` and `order.totalXaf`: `WAIT` → 409; a missing or different confirmation → 409. Both before `numbers.take`.
 5. The operation, then the journal line when a confirmation was needed.
 
@@ -156,11 +162,11 @@ All on the payment page keep the pill `failure.status`. `<b>` is the number, the
 |---|---|---|
 | Wait | `WAIT` | `title`; `wait`, or `waitOther` when the other request is `OPEN`; `alsoReceived` when it is `RECEIVED`; `orOther`; the clock with `left`; « Suivre l’autre paiement » in that same case; « Payer avec un autre numéro »; « Voir la commande » |
 | Wait, not read yet | the server's render, or `WAIT` with no seconds | the same without the clock |
-| Ready | `READY`, read by the browser | `readyTitle`, `ready`; `alsoOpen` or `alsoReceived` when there is an other request; « Payer quand même »; « Payer avec un autre numéro »; « Voir la commande ». In a server's render, without « Payer quand même » |
-| Closed | `CLOSED` | `closedTitle`, `closed` (`closedPendingTitle`, `closedPending` while the other request is `OPEN`), `alsoOpen` or `alsoReceived` when there is an other request, then `closedOther` or, when `canPayOther` is false, `closedOver`; « Suivre l’autre paiement » as above; « Payer avec un autre numéro » only when `canPayOther`; « Voir la commande » |
+| Ready | `READY`, read by the browser | `readyTitle`, `ready`; `alsoOpen` or `alsoReceived` when there is an other request; `orOther` under Orange’s minimum; « Payer quand même »; « Payer avec un autre numéro »; « Voir la commande ». In a server's render, without « Payer quand même » |
+| Closed | `CLOSED` | `closedTitle`, `closed` (`closedPendingTitle`, `closedPending` while the other request is `OPEN` and this number’s time, `askSecondsLeft`, is not over), `alsoOpen` or `alsoReceived` when there is an other request, then `closedOther` or, when `canPayOther` is false, `closedOver`; « Suivre l’autre paiement » as above; « Payer avec un autre numéro » only when `canPayOther`; « Voir la commande » |
 | Ended | `failure = DUPLICATE`, `orderEnded` | `endedTitle`, `ended`; « Voir la commande » |
 | Not said | order not ended, no readable `duplicate` | `title`, `unsaid`; « Payer avec un autre numéro »; « Voir la commande » |
-| Under Orange's minimum | `orangeSecondsLeft` at 0 | `orOther`, `closedOther` and `heldLate` add « (MTN seulement) » |
+| Under Orange's minimum | `orangeSecondsLeft` at 0 | `orOther` (on Ready too), `closedOther` and `heldLate` add « (MTN seulement) » |
 | Overlay Confirm | « Payer quand même », or a 409 `…_CONFIRM` with `here: false` | `confirmTitle`; `confirmHere`, `confirmOpen` or `confirmReceived` (an other request wins); for Orange on the payment page, the box; « Annuler », « Payer {total} » |
 | Overlay Held | 409 `…_WAIT` with `here: false` | `heldTitle`, `held` with the minutes rounded up, or `heldLate` with `{time}` unless `payableAfterWait`; « Fermer » (`orders.payment.close`), « Payer avec un autre numéro » (`alternative` of `AlertOverlay`: back to the sheet, number empty and focused), « Suivre l’autre paiement » (its confirm button, to that order’s payment page) |
 
@@ -174,9 +180,9 @@ Until the answer comes, « Payer quand même » ignores taps and is `aria-disabl
 
 ### Reading
 
-- `withoutCode` also empties `duplicate.secondsLeft`, `holdSecondsLeft`, `askSecondsLeft` and `orangeSecondsLeft` (0 is kept: it stays true); the order page uses it too, as it already empties `dial`.
+- `withoutCode` also empties `duplicate.secondsLeft`, `holdSecondsLeft`, `askSecondsLeft` and `orangeSecondsLeft` (a 0 of the last two is kept: it stays true); the order page uses it too, as it already empties `dial`.
 - A `READY` page also reads when `askSecondsLeft` has passed: « Payer quand même » ends with the operator's minimum.
-- A read asked after a 409 that fails puts the page back to « not read »: no count, no « Payer quand même », read every 3 s.
+- A read asked after a 409 that fails puts the page back to « not read »: no count, no « Payer quand même », read every 3 s. So does a later read that overtook it and fails. A count that had ended stays at 0.
 - The end of the reservation is counted from `duplicate.holdSecondsLeft` and the time of the read, not from the phone's date (`holdExpiresAt` only when the field is missing).
 - While the order is not ended the page reads until one read succeeds (every 3 s), on `visibilitychange` (visible) and `pageshow`, and when the count reaches 0; every 30 s (`PAYMENT_SLOW_POLL_MS`) while the other request is `OPEN`.
 - A wait that comes with a « Payer » answer is counted from that answer, not from before the request.
@@ -291,7 +297,7 @@ Also: the journal line holds neither number nor `msisdn`; `journal-kinds.spec.ts
 - Nobody knows how long an MTN request stays on the phone. Past 10 minutes the reader is asked, not stopped.
 - The same books ordered again at another total (other delivery) are not caught, by MMGate nor by us.
 - Two requests from two accounts to one phone are caught by MMGate only.
-- 08-03 changes the total with the fees: the rule compares `amountXaf`, what was really asked, and must keep doing so.
+- No story changes an existing order’s total today (08-03 puts the fee in it at creation). The rule compares `amountXaf`, what was really asked, and must keep doing so.
 
 ## Acceptance Traceability
 
@@ -376,9 +382,15 @@ Revert; no migration, no configuration. A `600` reads again « attendez quelques
 
 ### Round 3 — PASS (the round 2 fixes only, Opus)
 
-- [ ] P3 comments (`payments-duplicate.e2e-spec.ts:225`, `:484`, this plan) — they say 08-03 changes an order's total; its spec computes the fee at creation and never touches an existing order. The amount rule stays as a guard — fix: correct the words.
-- [ ] P3 `payment-view.tsx:130`, `:137` — after a 409, a tap's read overtaken by another read that fails says nothing — fix: a ref « a tap's read is owed », cleared by a successful read; any latest failed read while it is set shows the toast and sets `at` to null.
-- [ ] P3 `duplicate-screen.tsx:93` — « (MTN seulement) » disappears after a failed tap read — fix: keep `orangeSecondsLeft: 0` when its count had ended.
-- [ ] P3 `duplicate-screen.tsx:110` — « pour le moment » is said when this number can no longer pay — fix: pending words only when `askSecondsLeft` is not 0; keep that 0 in `withoutCode`.
-- [ ] P3 `payments.service.ts:122` — an odd `600` (a phone may have been asked) must keep its number whatever the amount — fix: the amount test on plain `600`s only, in `begin` and `current`.
-- [ ] P3 step READY — « un autre numéro » without « MTN seulement » under 4 minutes leads to a refusal that says to order again, false for an MTN number — fix: the `network` words on Ready too.
+- [x] P3 comments (`payments-duplicate.e2e-spec.ts:225`, `:484`, this plan) — they say 08-03 changes an order's total; its spec computes the fee at creation and never touches an existing order. The amount rule stays as a guard — fix: correct the words.
+  Fixed: the two e2e comments and this plan say that no story changes an existing order’s total; the amount rule is a guard.
+- [x] P3 `payment-view.tsx:130`, `:137` — after a 409, a tap's read overtaken by another read that fails says nothing — fix: a ref « a tap's read is owed », cleared by a successful read; any latest failed read while it is set shows the toast and sets `at` to null.
+  Fixed: a ref holds the tap’s read until a read succeeds or its failure is told (told once).
+- [x] P3 `duplicate-screen.tsx:93` — « (MTN seulement) » disappears after a failed tap read — fix: keep `orangeSecondsLeft: 0` when its count had ended.
+  Fixed: a count that had ended is kept at 0 when the answer is marked out of date (`outOfDate`).
+- [x] P3 `duplicate-screen.tsx:110` — « pour le moment » is said when this number can no longer pay — fix: pending words only when `askSecondsLeft` is not 0; keep that 0 in `withoutCode`.
+  Fixed: pending words only while this number’s time is not over, counted on the page too; `withoutCode` keeps the 0.
+- [x] P3 `payments.service.ts:122` — an odd `600` (a phone may have been asked) must keep its number whatever the amount — fix: the amount test on plain `600`s only, in `begin` and `current`.
+  Fixed: `ownRefusal` takes whether the amount is the same, and ignores it for an odd `600`.
+- [x] P3 step READY — « un autre numéro » without « MTN seulement » under 4 minutes leads to a refusal that says to order again, false for an MTN number — fix: the `network` words on Ready too.
+  Fixed: Ready adds `orOther` with « (MTN seulement) » once Orange has no time left.

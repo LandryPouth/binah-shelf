@@ -117,9 +117,9 @@ export class PaymentsService {
           throw new ApiError(HttpStatus.CONFLICT, 'PAYMENT_TOO_LATE', 'La réservation de vos livres se termine trop tôt pour payer. Commandez de nouveau ensuite.');
         // The money could only be owed back: nothing is asked.
         if (!(await shopCanTakeOrder(tx, order.id))) throw new ApiError(HttpStatus.CONFLICT, 'ORDER_SHOP_UNAVAILABLE', 'Cette boutique ne prend plus de commandes : vous ne pouvez pas payer celle-ci. Vous pouvez l’annuler.');
-        // Read before the update below: the last try, a 600 of its own only for the number and the amount it was for.
+        // Read before the update below: the last try, a 600 of its own only for the number it was for (and the amount, unless odd).
         const latest = await tx.providerOperation.findFirst({ where: { intentId }, orderBy: { createdAt: 'desc' }, select: { id: true, state: true, raw: true, settledAt: true } });
-        const own = intent.msisdn === msisdn && intent.amountXaf === current.totalXaf ? ownRefusal(latest, current.holdExpiresAt) : null;
+        const own = intent.msisdn === msisdn ? ownRefusal(latest, current.holdExpiresAt, intent.amountXaf === current.totalXaf) : null;
         const rule = await this.duplicateFor(tx, current, msisdn, own, now);
         if (rule) requireConfirmed(rule, body, current.holdExpiresAt, operator, now);
         giveBack = this.numbers.take(order.buyerId, msisdn);
@@ -158,8 +158,8 @@ export class PaymentsService {
     const dial = intent.operator === 'ORANGE' && state === 'WAITING_PHONE' && telling ? dialOf(telling, await databaseNow(this.prisma)) : null;
     let duplicate = null;
     if (failure === 'DUPLICATE' && !ended && refusedAt) {
-      // As « Payer » reads it: a refusal for another amount is not this order's same request.
-      const own = intent.amountXaf === order.totalXaf ? ownRefusal(telling, order.holdExpiresAt) : null;
+      // As « Payer » reads it: a refusal for another amount is not this order's same request, unless a phone may have been asked.
+      const own = ownRefusal(telling, order.holdExpiresAt, intent.amountXaf === order.totalXaf);
       const rule = await this.duplicateFor(this.prisma, order, intent.msisdn, own, refusedAt);
       duplicate = rule && {
         ...duplicateScreen(rule, order.holdExpiresAt, intent.operator, refusedAt),

@@ -23,9 +23,20 @@ export function withoutCode(payment: Payment): Payment {
   return {
     ...payment,
     dial: dial && { ...dial, code: null, secondsLeft: null },
-    // « Orange has no time left » (0) stays true however long the page is kept: the one count it may hold.
-    duplicate: duplicate && { ...duplicate, secondsLeft: null, holdSecondsLeft: null, askSecondsLeft: null, orangeSecondsLeft: duplicate.orangeSecondsLeft === 0 ? 0 : null },
+    // « No time left » (0), for this number or an Orange one, stays true however long the page is kept: the only counts it may hold.
+    duplicate: duplicate && { ...duplicate, secondsLeft: null, holdSecondsLeft: null, askSecondsLeft: duplicate.askSecondsLeft === 0 ? 0 : null, orangeSecondsLeft: duplicate.orangeSecondsLeft === 0 ? 0 : null },
   };
+}
+
+/**
+ * The same payment once its answer, asked at `at`, is known out of date (story 08-11): a count that
+ * had ended by now is kept at 0, which stays true.
+ */
+export function outOfDate(payment: Payment, at: number | null): Payment {
+  const { duplicate } = payment;
+  if (!duplicate || at === null) return payment;
+  const kept = (left: number | null) => (left !== null && at + left * 1000 <= Date.now() ? 0 : left);
+  return { ...payment, duplicate: { ...duplicate, askSecondsLeft: kept(duplicate.askSecondsLeft), orangeSecondsLeft: kept(duplicate.orangeSecondsLeft) } };
 }
 
 /** A paying number as the screens write it, never cut across two lines: a half number is misread. */

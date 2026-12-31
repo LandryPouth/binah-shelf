@@ -29,12 +29,14 @@ export type OwnRefusal = { operationId: string; waitUntil: Date };
 
 /**
  * `latest`: the order's newest operation; the caller checks that the number sent is the one it was
- * for. `raw.etat` is kept only of a 600 that came with fields we did not expect: it cannot be
- * confirmed, its wait is the reservation itself.
+ * for, and says whether the amount to ask still is (`sameAmount`). `raw.etat` is kept only of a 600
+ * that came with fields we did not expect: a phone may have been asked, so it cannot be confirmed,
+ * its wait is the reservation itself, whatever the amount.
  */
-export function ownRefusal(latest: { id: string; state: ProviderOperationState; raw: unknown; settledAt: Date | null } | null, heldUntil: Date): OwnRefusal | null {
+export function ownRefusal(latest: { id: string; state: ProviderOperationState; raw: unknown; settledAt: Date | null } | null, heldUntil: Date, sameAmount = true): OwnRefusal | null {
   if (!latest || latest.state !== 'CANCELLED' || answerKindOf(latest.raw) !== 'duplicate' || !latest.settledAt) return null;
   const odd = typeof latest.raw === 'object' && latest.raw !== null && 'etat' in latest.raw;
+  if (!odd && !sameAmount) return null;
   return { operationId: latest.id, waitUntil: odd ? heldUntil : new Date(latest.settledAt.getTime() + DUPLICATE_WAIT_MS) };
 }
 

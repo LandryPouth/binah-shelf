@@ -990,3 +990,142 @@ describe("the journal’s line of a confirmation (story 08-11)", () => {
     expect(english.journal.actions.PAYMENT_DUPLICATE_CONFIRMED).toBe("New request confirmed by the reader");
   });
 });
+
+/** Review round 3 of story 08-11. */
+/** A tap on the page that leads to a read it must tell of: the same number typed again, answered `here`. */
+async function typedAgain() {
+  await tap(button("Payer avec un autre numéro"));
+  const sheet = () => within(screen.getByRole("dialog"));
+  fireEvent.change(sheet().getByRole("textbox"), { target: { value: "671731430" } });
+  await tap(sheet().getByRole("button", { name: /^Payer 14/ }));
+}
+
+describe("a tap’s read overtaken by another read that fails is still told (story 08-11)", () => {
+  /** « Payer quand même » answered 409 `here`, and the read it asks for kept waiting: returns what answers that read. */
+  async function tapWithSlowRead() {
+    let late: ReturnType<typeof slowRead> | undefined;
+    const read = api(ready(), () => {
+      late = slowRead();
+      return conflict("PAYMENT_DUPLICATE_WAIT", true);
+    });
+    await show(ready());
+    await tap(button("Payer quand même"));
+    await tap(overlayNow().getByRole("button", { name: /^Payer 14/ }));
+    return { read, late: late! };
+  }
+
+  it("once, and nothing out of date is offered until a read succeeds", async () => {
+    const { read, late } = await tapWithSlowRead();
+    read.now(down);
+    await pageshow();
+    await late(ready());
+    await closed();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Nous n’arrivons pas à vérifier le paiement pour le moment. Réessayez dans un instant.");
+    noButton("Payer quand même");
+    await wait(9_000);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    read.now(ready());
+    await wait(3_000);
+    expect(button("Payer quand même")).toBeInTheDocument();
+  });
+
+  it("not told when the read that overtook it succeeded, nor by a later failure", async () => {
+    const { read, late } = await tapWithSlowRead();
+    await pageshow();
+    await late(ready());
+    read.now(down);
+    await pageshow();
+    await closed();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("a read that fails after a tap forgets no count that had ended (story 08-11)", () => {
+  it.each([
+    ["fr", "Ou payez tout de suite avec un autre numéro (MTN seulement)."],
+    ["en", "Or pay now with another number (MTN only)."],
+  ] as const)("Orange’s time over (/%s): « MTN only » stays", async (locale, words) => {
+    const value = payment({ duplicate: duplicate({ orangeSecondsLeft: 2 }) });
+    const read = api(value, () => conflict("PAYMENT_DUPLICATE_WAIT", true));
+    const { container } = renderPage(<PaymentView order={order} payment={withoutCode(value)} />, locale);
+    await wait(2_000);
+    expect(text(container)).toContain(words);
+    read.now(down);
+    await tap(button(locale === "fr" ? "Payer avec un autre numéro" : "Pay with another number"));
+    const sheet = () => within(screen.getByRole("dialog"));
+    fireEvent.change(sheet().getByRole("textbox"), { target: { value: "671731430" } });
+    await tap(sheet().getByRole("button", { name: locale === "fr" ? /^Payer 14/ : /^Pay 14/ }));
+    await closed();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(text(container)).toContain(words);
+  });
+
+  it("this number’s time over: CLOSED keeps its final words", async () => {
+    const value = closedScreen({ other: open, askSecondsLeft: 2 });
+    const read = api(value, () => conflict("PAYMENT_DUPLICATE_WAIT", true));
+    await show(value);
+    await wait(2_000);
+    read.now(down);
+    await typedAgain();
+    await closed();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+  });
+});
+
+describe("CLOSED with another order’s request under way, this number’s time over: « for now » is no longer said (story 08-11)", () => {
+  it.each([
+    ["fr", "Ce numéro ne peut plus payer cette commande.", /n’est pas possible d’ici là\./, /pour le moment/],
+    ["en", "This number can no longer pay for this order.", /is not possible before then\./, /right now/],
+  ] as const)("/%s", async (locale, heading, words, never) => {
+    const value = closedScreen({ other: open, askSecondsLeft: 0 });
+    api(value);
+    const { container, onError } = await show(value, locale);
+    expect(title()).toBe(heading);
+    expect(text(container)).toMatch(words);
+    expect(text(container)).not.toMatch(never);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("said over as the count ends on a page left open, with no read of its own", async () => {
+    const value = closedScreen({ other: open, askSecondsLeft: 2 });
+    api(value);
+    await show(value);
+    expect(title()).toBe("Ce numéro ne peut pas payer cette commande pour le moment.");
+    const at = reads();
+    await wait(2_000);
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+    expect(reads()).toBe(at);
+  });
+
+  it("the server’s render keeps that it is over, which stays true", async () => {
+    const value = closedScreen({ other: open, askSecondsLeft: 0 });
+    expect(withoutCode(value).duplicate?.askSecondsLeft).toBe(0);
+    api(down);
+    await show(value);
+    expect(title()).toBe("Ce numéro ne peut plus payer cette commande.");
+  });
+});
+
+describe("READY under Orange’s minimum: « another number » is said to be an MTN one (story 08-11)", () => {
+  it.each([
+    ["fr", "Ou payez tout de suite avec un autre numéro (MTN seulement)."],
+    ["en", "Or pay now with another number (MTN only)."],
+  ] as const)("/%s", async (locale, words) => {
+    const value = ready({ orangeSecondsLeft: 2 });
+    api(value);
+    const { container, onError } = await show(value, locale);
+    expect(text(container)).not.toContain(words.slice(0, 12));
+    await wait(2_000);
+    expect(text(container)).toContain(words);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("in the server’s render too", async () => {
+    const value = ready({ orangeSecondsLeft: 0 });
+    api(down);
+    const { container } = await show(value);
+    expect(text(container)).toContain("Ou payez tout de suite avec un autre numéro (MTN seulement).");
+  });
+});

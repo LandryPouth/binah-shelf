@@ -16,7 +16,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useFormat } from "@/lib/format";
 import { routes } from "@/lib/navigation";
 import { doualaTime } from "@/lib/orders";
-import { fetchPayment, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_MS } from "@/lib/payments";
+import { fetchPayment, outOfDate, PAYMENT_POLL_FOR_MS, PAYMENT_POLL_MS, PAYMENT_SLOW_POLL_MS } from "@/lib/payments";
 
 /**
  * `/orders/BNH-…/pay` (story 08-01, boards Paiement and Paiement-mobile): « Confirmez sur votre
@@ -45,6 +45,8 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
   const waiting = payment.state === "WAITING_PHONE";
   // The latest read or « Payer » of `readNow`: an older answer that comes after it is dropped.
   const turn = useRef(0);
+  // A tap led to a read whose end is not known yet: a later read that overtakes it owes its failure too.
+  const owed = useRef(false);
   const region = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
   useEffect(() => {
@@ -124,19 +126,22 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
    * screen of a duplicate reads on until one succeeds (story 08-11).
    */
   async function readNow(said = false) {
+    if (said) owed.current = true;
     const mine = ++turn.current;
     const asked = Date.now();
     const answer = await fetchPayment(order.ref);
     if (mine !== turn.current) return true;
     if (answer.ok) {
+      owed.current = false;
       setRead({ payment: answer.payment, at: asked });
       if (answer.payment.state === "WAITING_PHONE") setOverdue(false);
       return true;
     }
     if (answer.error !== "signedOut" && answer.error !== "refused") {
-      if (said) {
+      if (owed.current) {
+        owed.current = false;
         toast.error(t("checking.unreadable"));
-        setRead((read) => ({ ...read, at: null }));
+        setRead((read) => ({ payment: outOfDate(read.payment, read.at), at: null }));
       }
       return true;
     }
@@ -146,6 +151,7 @@ export function PaymentView({ order, payment: first }: { order: Pick<Order, "ref
 
   function onAsked(next: Payment, askedAt: number) {
     turn.current += 1;
+    owed.current = false;
     setRead({ payment: next, at: askedAt });
     setOverdue(false);
     setWait((n) => n + 1);

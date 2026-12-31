@@ -8,7 +8,7 @@ MMGate refuses a request for the same amount, to the same number, within about 1
 
 ## Requirements
 
-Words used below. **Same request**: same number and same amount. **Own refusal**: this order's latest operation is a `600`, and the number and the amount to ask are the ones it was for. **Other request**: a collection of the same account, same number, same amount, on another order (table below).
+Words used below. **Same request**: same number and same amount. **Own refusal**: this order's latest operation is a `600`, and the number and the amount to ask are the ones it was for (for a `600` with fields we did not expect, the number alone). **Other request**: a collection of the same account, same number, same amount, on another order (table below).
 
 ### This order
 

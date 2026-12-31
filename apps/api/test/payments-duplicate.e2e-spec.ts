@@ -222,7 +222,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect(three.orangeSecondsLeft).toBe(0);
     });
 
-    it('a 600 for another total is not the same request: no wait, no header (story 08-03 will change totals)', async () => {
+    it('a 600 for another total is not the same request: no wait, no header (no story changes a total today: a guard)', async () => {
       const order = await pending('new-total');
       await pay(order, DUPLICATE).expect(202);
       await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
@@ -346,6 +346,20 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
       expect((await pay(order, PAYS, { confirmDuplicate: true }).expect(409)).body.error.code).toBe('PAYMENT_DUPLICATE_WAIT');
       expect(sent).toHaveBeenCalledTimes(1);
       await pay(order, REFUSES).expect(202);
+    });
+
+    it('a 600 with fields we did not expect keeps its number whatever the amount: a phone may have been asked', async () => {
+      const order = await pending('odd-total');
+      // Its own address: the file's other calls come near the 120 a minute one address may make to a route.
+      const payFrom = (msisdn: string, more: object = {}) => pay(order, msisdn, more).set('x-binah-client-ip', '203.0.113.11').set('x-binah-edge', 'test-only-edge-proof');
+      const sent = answering({ ETAT: 600, IDOPER: 'SOMEBODY-ELSE' });
+      await payFrom(PAYS).expect(202);
+      await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });
+      expect((await current(order).expect(200)).body).toMatchObject({ failure: 'DUPLICATE', duplicate: { step: 'CLOSED' } });
+      expect((await payFrom(PAYS, { confirmDuplicate: true }).expect(409)).body.error).toMatchObject({ code: 'PAYMENT_DUPLICATE_WAIT', details: { here: true } });
+      expect(sent).toHaveBeenCalledTimes(1);
+      // Another number is not held.
+      await payFrom(REFUSES).expect(202);
     });
 
     it('criterion 9: a reservation too short for the wait: CLOSED; under 2 minutes, no other number either', async () => {
@@ -481,7 +495,7 @@ describe('the same request asked again (story 08-11): wait, then confirm', () =>
 
     it('the amount asked of the provider is the one read under the lock, not the one read before it', async () => {
       const order = await pending('amount');
-      // The total changes between the read that finds the order and « Payer »'s transaction (story 08-03 will change totals).
+      // The total changes between the read that finds the order and « Payer »'s transaction (no story does that today: a guard).
       const transaction = prisma.$transaction.bind(prisma) as (run: unknown) => Promise<unknown>;
       const change = vi.spyOn(prisma, '$transaction').mockImplementationOnce((async (run: unknown) => {
         await prisma.order.update({ where: { id: order.id }, data: { booksXaf: 14_500, totalXaf: 14_500 } });

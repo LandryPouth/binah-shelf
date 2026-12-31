@@ -43,6 +43,11 @@ describe('ownRefusal (story 08-11): this order’s latest try was a 600', () => 
     // The key alone says it: an IDOPER beside the refusal may come with no code at all.
     expect(ownRefusal(refused({ raw: { kind: 'duplicate', etat: null } }), HELD)).toEqual({ operationId: 'op-1', waitUntil: HELD });
   });
+
+  it('for another amount it is none, unless a phone may have been asked: the number is then held all the same', () => {
+    expect(ownRefusal(refused(), HELD, false)).toBeNull();
+    expect(ownRefusal(refused({ raw: { kind: 'duplicate', etat: null } }), HELD, false)).toEqual({ operationId: 'op-1', waitUntil: HELD });
+  });
 });
 
 describe('otherRequest (story 08-11): the same request on another order of the account', () => {
