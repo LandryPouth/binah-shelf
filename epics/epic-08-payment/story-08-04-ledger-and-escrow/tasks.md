@@ -52,6 +52,14 @@ Mutations seen red:
 
 Left open: no full `verify`; `generate:api` not run (no route or DTO changed); the schema was not compared with a migrated database (`prisma migrate diff`), the DDL comes from the schema-to-schema diff; no review, no evidence.
 
+Review round 1 fixed (31/12/2026, plan.md « Review findings »), then `develop` merged (15-11, 15-13, 15-15; no conflict; the ledger's timestamp still sorts last):
+- e2e on the merged tree, 28 files (ledger and its migration, payments, checkout, orders, handover, cart, disputes): 368 of 368; unit `src/ledger src/payments src/orders src/legal-register.spec.ts`: 347 of 347.
+- `typecheck`, `lint` (`api:check` included: contract up to date), `CI=true lint:deps` (1943 modules), launch checklist `--check`.
+- Seen red without its rule: the composite keys, one shop per entry, the payout guard and its row lock, the amount asked, the order's lock and the shop's lock for the settlement first; the source guard with a probe migration.
+- `prisma migrate diff` against a migrated database: nothing on this story's tables.
+- The migration was changed in place: a private database that applied its first text (`binah_s0804_test`, `_g2`) keeps it until rolled back with the file of commit `4e09963a` or recreated.
+- Still left open: no full `verify`, no evidence.
+
 ### Rollback Notes
 
 See plan.md, « Rollback ». The rollback file also drops `Order_fees_match_rates`. The private e2e databases of this story applied the first text of the append-only trigger function (same refusals, another SQLSTATE); the migration test runs the final SQL on a scratch database.
