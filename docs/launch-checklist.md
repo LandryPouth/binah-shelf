@@ -107,7 +107,7 @@ main :
 - [ ] (before: deploy) Migrate the production database: release `develop` → `main`, then *Manual Deploy* of `binah-api`, whose pre-deploy runs `prisma migrate deploy` (here `20261218300000_payments`; docs/deployment.md, « Une migration »).
 - [ ] (before: deploy) Before opening, one real payment with real money through MMGate (small amount, MTN, the user ceiling raised first, study §8): the request on the phone, « C'est payé », the shop's parcel list. The code has only ever run against the simulated provider.
 - [ ] (before: deploy) Confirm the assumptions of plan.md « Decisions », among them: Orange numbers refused until 08-02, 5 requests an hour to one number (3 from one account), no payment with less than 2 minutes of hold, no cancel while a payment is open.
-- [ ] (before: deploy) Before payment opens: update the published terms and privacy policy, fr and en (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider), have a lawyer read them, and raise `TERMS_VERSION`, which asks every account to accept again.
+- [ ] (before: deploy) Before payment opens: update the published terms of use and sale and the privacy policy, fr and en, in one change (today « Paiement : à venir »; to add: the paying number, how long it is kept, MMGate as a provider; and in `legal.terms.sections.payment`, which still says Binah Shelf takes a commission on the price of the books: since 08-03 the reader pays a service fee and the shop receives its whole price). Have a lawyer read them, and raise `TERMS_VERSION`: the published terms promise a new number for any change, and every account then accepts again (`docs/deployment.md`, « Changer les conditions »).
 
 #### 08-02 · Payer avec Orange Money ([story](../epics/epic-08-payment/story-08-02-orange-and-duplicates/))
 
@@ -124,8 +124,7 @@ main :
 #### 08-03 · Les frais de service sur la commande ([story](../epics/epic-08-payment/story-08-03-service-fees-and-rates/))
 
 - [ ] (before: deploy) In the real-money tests: is the payer charged exactly the amount asked, or more? Read MMGate's fees for a collection and for a payout, MTN and Orange, then set the provider rate (dearer collection + dearer payout) in « Réglages » (08-12), or `PROVIDER_FEE_BPS` (3 % = 300) if 08-12 is not there yet.
-- [ ] (before: deploy) Stop the API, run `prisma migrate deploy` (migration `20261231120000_order_service_fees`), then start the new API and the new web together: a page or an API from before cannot place an order. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
-- [ ] (before: deploy) Update the terms of use and sale, fr and en (`legal.terms.sections.payment`): they still say Binah Shelf takes a commission on the price of the books; since 08-03 the reader pays a service fee and the shop receives its whole price. Decide whether `TERMS_VERSION` goes up (every account then accepts again).
+- [ ] (before: deploy) Deploying 08-03, in this order: check that payment is still closed and nobody orders; Manual Deploy of `binah-api` (its pre-deploy applies `20261231120000_order_service_fees` while the old API serves: every « Payer » answers 500 until the new one takes over); then at once Promote the web build (until then an old page's « Payer » answers 400; a page left open is reloaded). No order is written in that window. Way back: `prisma/rollbacks/20261231120000_order_service_fees.down.sql`, which refuses once a reader has been charged a fee.
 
 #### 08-05 · Le numéro de versement vérifié ([story](../epics/epic-08-payment/story-08-05-verified-payout-number/))
 

@@ -199,5 +199,5 @@ pnpm run test
 - [ ] P3-a service-fees.e2e-spec.ts, « two « Payer » with different keys » stays green without the fee comparison — fix: the stale call goes first, deterministically.
 - [ ] P3-b service-fees.e2e-spec.ts, « two « Payer » of the same key…, the rates moving » — the rates never move — fix: make them move.
 - [x] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.
-- [ ] P3-d docs/project-context.md and dossier-technique.md decision 12 are stale — fix: update both.
-- [ ] P3-e tasks.md, the terms to-do — raising `TERMS_VERSION` is not a choice, the published terms promise it — fix: « raise it », merged with 08-01's line, then `node scripts/launch-checklist.mjs`.
+- [x] P3-d docs/project-context.md and dossier-technique.md decision 12 are stale — fix: update both.
+- [x] P3-e tasks.md, the terms to-do — raising `TERMS_VERSION` is not a choice, the published terms promise it — fix: « raise it », merged with 08-01's line, then `node scripts/launch-checklist.mjs`.
