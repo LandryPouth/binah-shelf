@@ -42,9 +42,9 @@ function parcel(over: Partial<SellerParcel> = {}, picked = [false, false, false]
     handedOverByAdmin: false,
     handoverBlocked: false,
     items: [
-      { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
-      { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
-      { id: ITEM_IDS[2]!, title: "Mon cahier CE1", author: "Collectif", editionLabel: null, condition: "NEW", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[2] ? PICKED_AT : null },
+      { id: ITEM_IDS[0]!, title: "Contes et légendes", author: "Birago Diop", editionLabel: null, language: null, condition: "VERY_GOOD", quantity: 1, unitPriceXaf: 4800, photoUrl: null, shelfRef: "rayon Jeunesse, étagère 2", pickedAt: picked[0] ? PICKED_AT : null },
+      { id: ITEM_IDS[1]!, title: "Kirikou", author: "Michel Ocelot", editionLabel: null, language: null, condition: "GOOD", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[1] ? PICKED_AT : null },
+      { id: ITEM_IDS[2]!, title: "Mon cahier CE1", author: "Collectif", editionLabel: null, language: null, condition: "NEW", quantity: 1, unitPriceXaf: 3500, photoUrl: null, shelfRef: null, pickedAt: picked[2] ? PICKED_AT : null },
     ],
     buyer: { name: "Mireille Tchouta", district: "Etoa-Meki", addressLine: "Rue 1.234", landmark: "immeuble jaune après la boulangerie", phone: "+237690123434", nthOrder: 4 },
     money: { booksXaf: 11800, deliveryFeeXaf: 2000, shopFeeXaf: 0, payoutXaf: 13800 },
@@ -415,5 +415,28 @@ describe("« Le client doit demander un nouveau code » (story 09-03): the shop'
     const last = [...timeline.querySelectorAll("li")].at(-1) as HTMLElement;
     expect(text(last)).toContain("Remise confirmée par Binah Shelf");
     expect(last.getAttribute("data-state")).toBe("done");
+  });
+});
+
+describe("« Préparer un colis »: the copy's language (story 15-15)", () => {
+  function deepWork(...languages: (string | null)[]): SellerParcel {
+    const base = parcel();
+    return { ...base, itemCount: languages.length, items: languages.map((language, i) => ({ ...base.items[i]!, title: "Deep Work", language })) };
+  }
+
+  it("each book says its language beside its condition, and the tick names it when not the page's (criterion 7)", () => {
+    renderWithIntl(<ParcelView parcel={deepWork("en", "fr")} />);
+    const said = Array.from(document.querySelectorAll("[data-slot=copy-language]")).map((el) => el.textContent);
+    expect(said).toEqual(["Langue : Anglais", "Langue : Français"]);
+    expect(document.querySelector("[data-slot=copy-language]")!.parentElement).toHaveTextContent("Très bon état · Langue : Anglais · rayon Jeunesse, étagère 2");
+    expect(screen.getByRole("checkbox", { name: "Deep Work (anglais), en main" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Deep Work, en main" })).toBeInTheDocument();
+  });
+
+  it("no language kept: the condition and the shelf alone, no empty label (criterion 6)", () => {
+    renderWithIntl(<ParcelView parcel={deepWork(null)} />);
+    expect(document.querySelector("[data-slot=copy-language]")).toBeNull();
+    expect(screen.getByText("Très bon état · rayon Jeunesse, étagère 2", { normalizer: (value) => value.replace(/\s+/g, " ").trim() })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Deep Work, en main" })).toBeInTheDocument();
   });
 });

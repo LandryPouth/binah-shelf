@@ -286,6 +286,23 @@ describe('/v1/requests (story 11-04): « On cherche… », moi aussi, found, exp
     ]);
   });
 
+  it('story 15-11 (criterion 12): the sweep finds a request by a copy of another printing of its book', async () => {
+    const reader = await world.reader('works-sweep');
+    const tag = randomUUID().slice(0, 8);
+    const asked = await book(`Profondeur ${tag}`, 'Cal Témoin');
+    const other = await createWork(prisma, { slug: `${PREFIX}${tag}-en`, title: `Profondeur ${tag}`, author: 'Témoin, Cal', language: 'en' });
+    bookIds.push(other.id);
+    const { body: request } = await post(reader.cookie, { title: `Profondeur ${tag}`, city: 'YAOUNDE', bookSlug: asked.slug }).expect(201);
+    const shop = await world.sellerShop('works-sweep', 'Librairie des deux tirages', 'YAOUNDE');
+    await prisma.listing.create({ data: { bookId: other.id, editionId: other.editionId, storeId: shop.shop.id, priceXaf: 4200, condition: 'GOOD', quantity: 1 } });
+    await sweeps.markFound();
+    const row = (await list('tab=found&city=YAOUNDE')).items.find((item) => item.id === request.id);
+    expect(row).toMatchObject({ status: 'FOUND', found: { shops: 1, priceXaf: 4200, bookSlug: asked.slug } });
+    // « Mes demandes » lists that copy too.
+    const mine = (await http().get('/v1/requests/mine').set('Cookie', reader.cookie).expect(200)).body as { items: Array<{ id: string; found: { priceXaf: number } | null }> };
+    expect(mine.items.find((item) => item.id === request.id)?.found).toMatchObject({ priceXaf: 4200 });
+  });
+
   it('every open linked request is checked each run, past the first page of candidates', async () => {
     const many = await world.reader('many-found');
     const filler = await world.reader('many-filler');

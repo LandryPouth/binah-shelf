@@ -3,6 +3,7 @@
 import type { OwnerDispute } from "@binah/openapi-client";
 import { DISPUTE_DECISION_RULES, type DisputeDecidedAgainstName, type DisputeDecisionOutcome } from "@binah/shared";
 import { AlertOverlay } from "@binah/ui/components/alert-overlay";
+import { CopyLanguage } from "@/components/catalog/copy-language";
 import { Button } from "@binah/ui/components/button";
 import { Checkbox } from "@binah/ui/components/checkbox";
 import { FieldLegend, FieldSet } from "@binah/ui/components/field";
@@ -87,6 +88,7 @@ export function OwnerDisputeView({ dispute }: { dispute: OwnerDispute }) {
                 <Photo url={item.photoUrl ?? item.copyPhotos[0] ?? null} alt={item.title} empty={t("books.noPhoto")} />
                 <span className="min-w-0">
                   <span className="block truncate text-[15px] text-ink">{item.title}</span>
+                  <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
                   <span className="block text-[13px] text-muted">
                     {format.price(item.unitPriceXaf)}
                     {dispute.itemIds.includes(item.id) ? <b className="ml-2 font-semibold text-accent-strong">{t("books.concerned")}</b> : null}
@@ -271,7 +273,10 @@ function DecisionForm({ dispute }: { dispute: OwnerDispute }) {
                           setProblem(null);
                         }}
                       />
-                      {item.title}
+                      <span>
+                        {item.title}
+                        <CopyLanguage language={item.language} className="block text-[13px] text-muted" />
+                      </span>
                     </Label>
                   </li>
                 ))}

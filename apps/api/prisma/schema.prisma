@@ -13,22 +13,23 @@ datasource db {
 /// Une librairie qui possède ses exemplaires (la plateforme ne détient aucun stock).
 /// @personal
 model Store {
-  id             String             @id @default(uuid()) @db.Uuid
-  slug           String             @unique
-  name           String
-  district       String
+  id                  String             @id @default(uuid()) @db.Uuid
+  slug                String             @unique
+  name                String
+  district            String
   /// The shop's city (story 06-02): the search's « Ville » filter. Yaoundé for every shop before it.
-  city           City               @default(YAOUNDE)
-  listings       Listing[]
+  city                City               @default(YAOUNDE)
+  listings            Listing[]
   /// Its rows of the search's stock summary (story 05-06), kept by the database's triggers.
-  offerSummaries BookOfferSummary[]
+  offerSummaries      BookOfferSummary[]
   /// The owner's account name when the shop was approved (story 08-05): what a payout number's
   /// holder is compared with, never a name a session can edit. Null: none recorded; erased with the account.
   ownerNameAtApproval String?
   /// Its payout numbers, one active (story 08-05): read and written by `payments` only.
-  payoutNumbers  PayoutNumber[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  payoutNumbers       PayoutNumber[]
+  workOffers          WorkOfferSummary[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
 
   /// The account that applied for it (story 03-01): one shop per account. None for the seed shops.
   ownerId      String?     @unique @db.Uuid
@@ -180,6 +181,18 @@ model Book {
   searchTitle    String?            @default(dbgenerated("binah_normalise(title)")) @ignore
   /// The author alone, normalised the same way (generated, stored); ranks author matches, names the live search's authors.
   searchAuthor   String?            @default(dbgenerated("binah_normalise(author)")) @ignore
+  /// Story 15-11, the printings of one work, grouped and never merged; never written by the app.
+  /// Generated: the compared author (null: it names nobody), and the key of the compared title and
+  /// author (null: either is empty or names nobody).
+  workAuthor     String?            @default(dbgenerated("binah_work_author(author)")) @ignore
+  workKey        String?            @default(dbgenerated("binah_work_key(title, author)")) @ignore
+  /// The id of the work's oldest printing (its own when alone), and the rayon of the oldest printing
+  /// that has one: kept by the database's triggers (CHECK Book_workId_set).
+  workId         String?            @ignore @db.Uuid
+  workRayon      Rayon?             @ignore
+  /// The summaries of the work this printing heads (story 15-11), kept by the database.
+  workStocks     WorkStockSummary[]
+  workOffers     WorkOfferSummary[]
   editions       BookEdition[]
   listings       Listing[]
   /// Readers' requests linked to this book (story 11-04).
@@ -198,6 +211,8 @@ model Book {
   updatedAt      DateTime           @updatedAt
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "Book_searchText_idx")
+  @@index([workKey])
+  @@index([workId])
 }
 
 /// One edition of a work (story 04-01): what a seller sells and a copy names. Bounded by CHECK
@@ -887,6 +902,51 @@ model BookOfferSummary {
   @@index([storeId])
 }
 
+/// Story 15-11: `BookStockSummary` per work and scope, the same columns. `scope` is '*' (every copy
+/// of the work) or a language code (the copies of the printings in it); `rayon` is the work's.
+/// Written ONLY by the database (`binah_refresh_work_stock`); CHECK WorkStockSummary_scope.
+model WorkStockSummary {
+  /// The work: the id of its oldest printing (`Book.workId`).
+  workId           String   @db.Uuid
+  work             Book     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  scope            String
+  rayon            Rayon?
+  shopsCount       Int
+  minPriceXaf      Int
+  maxPriceXaf      Int
+  newestAt         DateTime
+  conditionBits    Int
+  cityBits         Int
+  conditionsByCity Int[]
+  coverListingId   String   @db.Uuid
+  coverCreatedAt   DateTime
+
+  @@id([workId, scope])
+}
+
+/// Story 15-11: `BookOfferSummary` per work and scope. Written ONLY by the database (see
+/// `WorkStockSummary`); CHECK WorkOfferSummary_scope.
+model WorkOfferSummary {
+  workId            String        @db.Uuid
+  work              Book          @relation(fields: [workId], references: [id], onDelete: Cascade)
+  scope             String
+  storeId           String        @db.Uuid
+  store             Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  condition         BookCondition
+  city              City
+  rayon             Rayon?
+  /// The conditions the work has in this shop, in this scope.
+  shopConditionBits Int
+  minPriceXaf       Int
+  maxPriceXaf       Int
+  newestAt          DateTime
+  coverListingId    String        @db.Uuid
+  coverCreatedAt    DateTime
+
+  @@id([workId, scope, storeId, condition])
+  @@index([storeId])
+}
+
 /// The delay a zone promises (story 07-03, board Vendeur-reglages).
 enum DeliveryDelay {
   SAME_DAY
@@ -1101,6 +1161,9 @@ model OrderItem {
   author        String
   editionLabel  String?
   isbn          String?
+  /// The copy's language when ordered (story 15-15), ISO 639-1 (CHECK OrderItem_language_iso); null:
+  /// the printing had none, or the order was placed before. Never changed afterwards.
+  language      String?
   condition     BookCondition
   photoUrl      String?
   storeName     String
@@ -2127,22 +2190,22 @@ enum PaymentOrderOutcome {
 /// masked once nothing is open or owed (`payer-number.ts`).
 /// @personal
 model PaymentIntent {
-  id         String              @id @default(uuid()) @db.Uuid
-  orderId    String              @db.Uuid
-  order      Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  purpose    PaymentPurpose
+  id             String              @id @default(uuid()) @db.Uuid
+  orderId        String              @db.Uuid
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  purpose        PaymentPurpose
   /// Whole CFA francs, the order's total when it was asked. CHECK PaymentIntent_amount_positive.
-  amountXaf  Int
-  operator   PaymentOperator
+  amountXaf      Int
+  operator       PaymentOperator
   /// 9 digits, no prefix (`671731432`), or masked (`*******32`) once its payer deleted their account
   /// and nothing is open or owed. CHECK PaymentIntent_msisdn_shape. Personal data: never logged.
-  msisdn     String
-  status     PaymentIntentStatus @default(OPEN)
+  msisdn         String
+  status         PaymentIntentStatus @default(OPEN)
   /// When the payer deleted their account: the number is masked as soon as it is no longer needed.
   payerDeletedAt DateTime?
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
-  operations ProviderOperation[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  operations     ProviderOperation[]
 
   @@unique([orderId, purpose], map: "PaymentIntent_collection_once", where: raw("\"purpose\" = 'COLLECTION'"))
   @@index([orderId])

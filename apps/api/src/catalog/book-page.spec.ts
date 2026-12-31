@@ -1,4 +1,4 @@
-import { editionOfThePage, offerSummary, type PageOffer } from './book-page.js';
+import { editionOfThePage, languageOfThePage, offerSummary, type PageOffer } from './book-page.js';
 
 const offer = (storeId: string, priceXaf: number, editionId = 'e1'): PageOffer => ({ storeId, priceXaf, editionId });
 
@@ -37,5 +37,19 @@ describe('editionOfThePage', () => {
   it("no offer: the work's only edition, or none when it has several", () => {
     expect(editionOfThePage([], ['e1'])).toEqual({ shown: 'e1', labelled: false });
     expect(editionOfThePage([], ['e1', 'e2'])).toEqual({ shown: undefined, labelled: false });
+  });
+});
+
+describe('languageOfThePage (story 15-11)', () => {
+  it('the language of every offer; null when they differ or one has none', () => {
+    expect(languageOfThePage([{ language: 'en' }, { language: 'en' }], 'fr')).toBe('en');
+    expect(languageOfThePage([{ language: 'en' }, { language: 'fr' }], 'fr')).toBeNull();
+    expect(languageOfThePage([{ language: 'fr' }, { language: null }], 'fr')).toBeNull();
+    expect(languageOfThePage([{ language: null }], 'fr')).toBeNull();
+  });
+
+  it('no offer: the shown printing’s', () => {
+    expect(languageOfThePage([], 'en')).toBe('en');
+    expect(languageOfThePage([], null)).toBeNull();
   });
 });

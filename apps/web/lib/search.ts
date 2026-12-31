@@ -248,9 +248,13 @@ export function quietAfterRateLimit<A extends unknown[], R>(ask: (...args: A) =>
   };
 }
 
-/** The book page with every shop's offer (story 04-10: a book card opens it, with no `listing`). */
-export function bookHref(bookSlug: string): string {
-  return `/books/${encodeURIComponent(bookSlug)}`;
+/**
+ * The book page with every shop's offer (story 04-10: a book card opens it, with no `listing`);
+ * `language`: the one the search was filtered on, which the page then shows (story 15-13).
+ */
+export function bookHref(bookSlug: string, language?: string | null): string {
+  const query = language ? `?${new URLSearchParams({ language })}` : "";
+  return `/books/${encodeURIComponent(bookSlug)}${query}`;
 }
 
 /** The book page opened on this copy (story 06-03 reads `listing`). */

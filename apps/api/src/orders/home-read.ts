@@ -19,6 +19,8 @@ export type OrderOnItsWay = {
   status: OrderStatus;
   /** The first book's title, and how many other books the order holds. */
   title: string;
+  /** The first book's language as ordered (story 15-15); null: none was kept. */
+  language: string | null;
   otherBooks: number;
   storeName: string;
   mode: HandoverMode;
@@ -55,7 +57,7 @@ export async function orderOnItsWay(db: Db, userId: string): Promise<OrderOnItsW
       pickupTo: true,
       pickupSlot: true,
       store: { select: { name: true } },
-      items: { orderBy: [{ unitPriceXaf: 'desc' }, { id: 'asc' }], select: { title: true } },
+      items: { orderBy: [{ unitPriceXaf: 'desc' }, { id: 'asc' }], select: { title: true, language: true } },
     },
   });
   if (!order || order.items.length === 0) return null;
@@ -64,6 +66,7 @@ export async function orderOnItsWay(db: Db, userId: string): Promise<OrderOnItsW
     ref: order.ref,
     status: order.status,
     title: order.items[0]!.title,
+    language: order.items[0]!.language,
     otherBooks: order.items.length - 1,
     storeName: order.store.name,
     mode: order.mode,

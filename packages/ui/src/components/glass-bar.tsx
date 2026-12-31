@@ -8,6 +8,8 @@ import { cn } from "../lib/utils.ts";
  * `floating`: an island set above the tab bar (the book page's offers bar) wears the floating
  * glass (`.glass`, its outer hairline) like the tab bar under it, not the panel's inner rim
  * (story 16-04).
+ * `data-bottom-bar`, whatever `data-slot` a page gives it: the shell's floating notices read it
+ * and stay above the bar.
  */
 export function GlassBar({ className, floating = false, ...props }: ComponentProps<"div"> & { floating?: boolean }) {
   return (
@@ -20,6 +22,7 @@ export function GlassBar({ className, floating = false, ...props }: ComponentPro
         className,
       )}
       {...props}
+      data-bottom-bar=""
     />
   );
 }

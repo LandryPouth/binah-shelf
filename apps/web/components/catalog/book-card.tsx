@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { bookHref } from "@/lib/search";
 import { useFormat } from "@/lib/format";
+import { LanguagesLine } from "./languages-line";
 import { PublishedAs } from "./title-alias";
 
 /** The classes of each layout, written out in full so Tailwind sees them. */
@@ -36,8 +37,9 @@ const LAYOUT = {
  * `tile`: the desktop tile at every width, for a rail (the home's arrivals, « Du même rayon »).
  * `badge`: one badge's words, over the picture's top-left (story 16-03, the idle search page's
  * shelves); read after the author, so the link's name still starts with the title.
+ * `language`: the search's language filter, which the book page then opens on (story 15-13).
  */
-export function BookCard({ book, layout = "responsive", badge }: { book: Book; layout?: keyof typeof LAYOUT; badge?: string }) {
+export function BookCard({ book, layout = "responsive", badge, language }: { book: Book; layout?: keyof typeof LAYOUT; badge?: string; language?: string | null }) {
   const format = useFormat();
   const l = LAYOUT[layout];
   const t = useTranslations("search.card");
@@ -60,7 +62,7 @@ export function BookCard({ book, layout = "responsive", badge }: { book: Book; l
     </>
   );
   return (
-    <Link href={bookHref(book.slug)} className={cn("group grid rounded-sm", l.link, focusRing)}>
+    <Link href={bookHref(book.slug, language)} className={cn("group grid rounded-sm", l.link, focusRing)}>
       <div className="relative">
         <BookCover
           title={book.title}
@@ -94,6 +96,8 @@ export function BookCard({ book, layout = "responsive", badge }: { book: Book; l
           <span className="font-mono text-sm whitespace-nowrap text-ink">{price}</span>
         </p>
         <p className={`mt-0.5 text-[13px] text-ink-2 ${l.rowOnly}`}>{shops}</p>
+        {/* Story 15-11: one card per book, all languages together. */}
+        <LanguagesLine languages={book.languages} className="mt-0.5 block truncate text-[13px] text-muted" />
         {copyPhoto ? (
           <p className={`mt-1.5 ${l.rowOnly}`}>
             <span data-slot="photo-chip" className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-ink-2">

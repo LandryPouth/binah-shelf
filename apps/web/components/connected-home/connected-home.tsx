@@ -193,6 +193,7 @@ function ActionTile({ action, href }: { action: (typeof ACTIONS)[number]["key"];
 /** « En route »: « Ville cruelle », « Page 237 · Livraison », the delay in the page's language; never a carrier. */
 function OnItsWayTile({ order }: { order: NonNullable<Tiles["onItsWay"]> }) {
   const t = useTranslations("connectedHome.tiles.onItsWay");
+  const format = useFormat();
   const tOrders = useTranslations("orders");
   const words = useHandoverWords();
   const when = order.mode === "CUSTOMER_PICKUP" ? words.slot(order) : words.delay(order);
@@ -200,7 +201,7 @@ function OnItsWayTile({ order }: { order: NonNullable<Tiles["onItsWay"]> }) {
     <Tile variant="ink" href={orderHref(order.ref)} linkAs={Link}>
       <TileLabel>{t("label")}</TileLabel>
       <span data-slot="tile-title" className={mid}>
-        {t("title", { title: order.title, others: order.otherBooks })}
+        {t("title", { title: format.copyTitle(order.title, order.language), others: order.otherBooks })}
       </span>
       <span className={foot}>
         <span className="min-w-0 text-sky">
@@ -240,7 +241,7 @@ function ShelfTile({ shelf }: { shelf: NonNullable<Tiles["shelf"]> }) {
     <Tile href={routes.shelf} linkAs={Link}>
       <TileLabel>{t("label")}</TileLabel>
       <span data-slot="tile-title" className={mid}>
-        {drop ? t("drop", { title: shelf.dropTitle!, price: format.price(shelf.dropPriceXaf!) }) : t("count", { count: shelf.count })}
+        {drop ? t("drop", { title: format.copyTitle(shelf.dropTitle!, shelf.dropLanguage), price: format.price(shelf.dropPriceXaf!) }) : t("count", { count: shelf.count })}
       </span>
       <span className={foot}>
         <span className="text-muted">{t("meta", { count: shelf.count, drops: shelf.drops })}</span>

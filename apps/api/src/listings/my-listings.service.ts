@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CoverCandidates } from './covers/cover-candidates.service.js';
 import { copyPictures, coverCount } from './covers/edition-covers.service.js';
-import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
+import { claimedTitles, editionOfWork, IsbnFactsService, lockLeftEdition, lockWorks, othersPriceRange, referenceDecided, releaseClaims, removeIfOrphan, resolveBook, setCopyOtherTitle, type PriceRange } from '../catalog/public/index.js';
 import { ApiError } from '../common/errors/api-error.js';
 import { onceMoreIfCrossed } from '../common/errors/crossed-transaction.js';
 import { ImageHost } from '../common/images/image-host.js';
@@ -322,7 +322,8 @@ export class MyListingsService {
    * edition a shop made, left with no copy, are deleted with it (story 04-07, `removeIfOrphan`).
    */
   async remove(user: SessionUser, id: string): Promise<void> {
-    const discarded = await this.prisma.$transaction(async (tx) => {
+    // Story 15-11: one that crosses another write of its work is run again, then 409, never a 500.
+    const discarded = await onceMoreIfCrossed(() => this.prisma.$transaction(async (tx) => {
       const shop = await ownApprovedShop(tx, user.id);
       // Its edition first, then the copy (the order every write takes), so the cleanup below already holds it.
       const seen = await tx.listing.findFirst({ where: { id, storeId: shop.id }, select: { editionId: true } });
@@ -335,13 +336,15 @@ export class MyListingsService {
       // Its stock history is kept forever (story 05-01): only a copy with no movement but its opening balance goes.
       if ((await withStockHistory(tx, [id])).size > 0) throw stockHistoryKept();
       const uploads = current.photos.map((photo) => photo.uploadId);
+      // Story 15-11: its work's lock before the book may be written (`removeIfOrphan`).
+      await lockWorks(tx, [current.bookId]);
       // Its other-language title goes with it when no other copy vouches for it (story 15-03).
       await releaseClaims(tx, id);
       await tx.listing.delete({ where: { id } });
       // The work and edition a shop made, left with no copy, go with it (story 04-07).
       await removeIfOrphan(tx, current.editionId, current.bookId);
       return this.discard(tx, uploads);
-    });
+    }), referenceDecided);
     await this.destroy(discarded);
   }
 

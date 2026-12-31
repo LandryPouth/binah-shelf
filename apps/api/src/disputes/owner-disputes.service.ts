@@ -236,6 +236,7 @@ export class OwnerDisputes {
       items: order.items.map((item) => ({
         id: item.id,
         title: item.title,
+        language: item.language,
         author: item.author,
         quantity: item.quantity,
         unitPriceXaf: item.unitPriceXaf,

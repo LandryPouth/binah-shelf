@@ -5090,7 +5090,7 @@
             }
           },
           "409": {
-            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept",
+            "description": "CART_EMPTY; COPIES_UNAVAILABLE (`details.listingIds`); TOO_MANY_PENDING_ORDERS (3 orders already await payment with live holds); SHOP_PAUSED (`details.until`); HANDOVER_CHANGED: the zone, fee, district, slot or saved address no longer matches the shop’s options (`details.options`, as `GET /v1/checkout`): nothing written, the cart kept; CART_CHANGED: the books total now (a line or a price changed since the page) is not `booksXaf`, or the lines and their copies’ languages are not those of `cartKey` (`details.booksXaf`): nothing written, the cart kept; SERVICE_FEE_CHANGED (story 08-03): the service fee at the rates of now is not `serviceFeeXaf` (`details.serviceFeeXaf`): nothing written, the cart kept",
             "content": {
               "application/json": {
                 "schema": {
@@ -9856,7 +9856,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Removed, with the linked book's reverse title; one `TITLE_ALIAS_REMOVED` journal line"
+            "description": "Removed from every printing of the book, with the linked books' reverse titles; one `TITLE_ALIAS_REMOVED` journal line"
           },
           "403": {
             "description": "SECOND_FACTOR_REQUIRED",
@@ -12161,6 +12161,25 @@
         ],
         "description": "null: not given (story 04-07): no tag, no « Du même rayon »"
       },
+      "BookAddressesDto": {
+        "type": "object",
+        "properties": {
+          "fr": {
+            "type": "string",
+            "example": "deep-work-newport-fr",
+            "description": "The slug of the canonical address of the French page"
+          },
+          "en": {
+            "type": "string",
+            "example": "deep-work-newport-en",
+            "description": "The slug of the canonical address of the English page"
+          }
+        },
+        "required": [
+          "fr",
+          "en"
+        ]
+      },
       "BookFormat": {
         "type": "string",
         "enum": [
@@ -12587,6 +12606,12 @@
           "handover": {
             "$ref": "#/components/schemas/OfferHandoverDto"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "fr",
+            "description": "The language (ISO 639-1) of the copy's printing (story 15-11); null: not given"
+          },
           "edition": {
             "description": "Only when the offers are of more than one edition: this copy's edition, to label it",
             "allOf": [
@@ -12606,7 +12631,8 @@
           "coverIncluded",
           "tableOfContentsUrl",
           "description",
-          "handover"
+          "handover",
+          "language"
         ]
       },
       "MatchedAliasDto": {
@@ -12674,6 +12700,17 @@
                 "$ref": "#/components/schemas/MatchedAliasDto"
               }
             ]
+          },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -12684,7 +12721,8 @@
           "photoIsCover",
           "shopsCount",
           "minPriceXaf",
-          "matchedAlias"
+          "matchedAlias",
+          "languages"
         ]
       },
       "BookPageTitleDto": {
@@ -12755,8 +12793,16 @@
           "language": {
             "type": "string",
             "nullable": true,
-            "description": "ISO 639-1; null: not given (story 04-07), no row",
+            "description": "ISO 639-1, the language of every offer (with none, of the printing shown); null: they differ, or it is not given: no tag",
             "example": "fr"
+          },
+          "addresses": {
+            "description": "The canonical address per interface language: it moves only when a printing in that language appears or is deleted, never with the stock",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookAddressesDto"
+              }
+            ]
           },
           "publisher": {
             "type": "string",
@@ -12853,6 +12899,7 @@
           "isbn",
           "rayon",
           "language",
+          "addresses",
           "publisher",
           "publishedYear",
           "format",
@@ -13418,6 +13465,17 @@
               }
             ]
           },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "badge": {
             "nullable": true,
             "description": "One at most, by precedence: `MUCH_ASKED` (≥ 2 distinct buyers of paid orders in 30 days), `NEW` (first public copy within 14 days), `MANY_SHOPS` (in stock at ≥ 2 shops, `shopsCount` says how many); null when no signal holds",
@@ -13437,6 +13495,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "languages",
           "badge"
         ]
       },
@@ -14127,6 +14186,12 @@
             "type": "boolean",
             "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The language of the copy's printing, as it is now (ISO 639-1, story 15-15); null: not given"
+          },
           "priceDropFromXaf": {
             "type": "number",
             "nullable": true,
@@ -14144,6 +14209,7 @@
           "store",
           "inStock",
           "withdrawn",
+          "language",
           "priceDropFromXaf"
         ]
       },
@@ -14614,6 +14680,12 @@
           "withdrawn": {
             "type": "boolean",
             "description": "Its shop withdrew it (story 04-06): « Plus disponible », not in stock, and no page to buy it from; it stays on the reader's shelf"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The language of the copy's printing, as it is now (ISO 639-1, story 15-15); null: not given"
           }
         },
         "required": [
@@ -14625,7 +14697,8 @@
           "priceXaf",
           "store",
           "inStock",
-          "withdrawn"
+          "withdrawn",
+          "language"
         ]
       },
       "RequestAnswerDto": {
@@ -15256,6 +15329,17 @@
               }
             ]
           },
+          "languages": {
+            "description": "The languages (ISO 639-1) of the copies counted (story 15-11: one card per book, all its printings): the page's first, then by code. Empty where a card is one printing (home, « Du même rayon »)",
+            "example": [
+              "fr",
+              "en"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "matchPercent": {
             "type": "number",
             "minimum": 1,
@@ -15273,6 +15357,7 @@
           "shopsCount",
           "minPriceXaf",
           "matchedAlias",
+          "languages",
           "matchPercent"
         ]
       },
@@ -15349,6 +15434,12 @@
             "example": "Ville cruelle",
             "description": "The order’s first book"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "Its language as ordered (ISO 639-1, story 15-15); null: none was kept"
+          },
           "otherBooks": {
             "type": "number",
             "example": 0,
@@ -15400,6 +15491,7 @@
           "ref",
           "status",
           "title",
+          "language",
           "otherBooks",
           "storeName",
           "mode",
@@ -15458,6 +15550,12 @@
             "example": "Americanah",
             "description": "The latest drop’s book; null: no drop, the count alone"
           },
+          "dropLanguage": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The dropped copy’s language now (ISO 639-1, story 15-15); null: not given, or no drop"
+          },
           "dropPriceXaf": {
             "type": "number",
             "nullable": true,
@@ -15468,6 +15566,7 @@
           "count",
           "drops",
           "dropTitle",
+          "dropLanguage",
           "dropPriceXaf"
         ]
       },
@@ -16446,6 +16545,12 @@
           "title": {
             "type": "string"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept"
+          },
           "author": {
             "type": "string"
           },
@@ -16476,6 +16581,7 @@
         "required": [
           "id",
           "title",
+          "language",
           "author",
           "quantity",
           "unitPriceXaf",
@@ -17468,6 +17574,18 @@
               "type": "string"
             }
           },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "nullable": true
+            },
+            "example": [
+              "fr",
+              null
+            ],
+            "description": "Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept"
+          },
           "covers": {
             "description": "Up to 3 covers",
             "type": "array",
@@ -17499,6 +17617,7 @@
           "mode",
           "store",
           "titles",
+          "languages",
           "covers",
           "count",
           "totalXaf",
@@ -17665,9 +17784,9 @@
           },
           "cartKey": {
             "type": "string",
-            "maxLength": 4000,
-            "example": "00000000-0000-4000-8000-000000000001:1,00000000-0000-4000-8000-000000000002:2",
-            "description": "The cart the page showed: its lines as `listingId:quantity`, sorted, comma-separated. Another cart now (a line swapped, even at the same total) is 409 CART_CHANGED"
+            "maxLength": 4300,
+            "example": "00000000-0000-4000-8000-000000000001:1:fr,00000000-0000-4000-8000-000000000002:2:-",
+            "description": "The cart the page showed: its lines as `listingId:quantity:language` (the copy’s `language`, `-` when null), sorted, comma-separated. Another cart now (a line swapped, even at the same total, or a language corrected) is 409 CART_CHANGED. The form without the language (`listingId:quantity`), of a page opened before story 15-15, is still accepted"
           },
           "acceptTerms": {
             "type": "boolean",
@@ -17754,6 +17873,12 @@
             "type": "string",
             "nullable": true
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept"
+          },
           "condition": {
             "allOf": [
               {
@@ -17775,6 +17900,7 @@
           "author",
           "editionLabel",
           "isbn",
+          "language",
           "condition",
           "photoUrl"
         ]
@@ -18187,11 +18313,18 @@
           "title": {
             "type": "string",
             "example": "Petit Pays"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept"
           }
         },
         "required": [
           "listingId",
-          "title"
+          "title",
+          "language"
         ]
       },
       "BackToCartDto": {
@@ -18246,6 +18379,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "nullable": true
+            },
+            "example": [
+              "fr",
+              null
+            ],
+            "description": "Each title’s language as ordered (story 15-15), in the order of `titles`; null: none was kept"
           },
           "buyer": {
             "type": "string",
@@ -18323,6 +18468,7 @@
           "status",
           "itemCount",
           "titles",
+          "languages",
           "buyer",
           "district",
           "payoutXaf",
@@ -18437,6 +18583,12 @@
             "type": "string",
             "example": "Les Impatientes"
           },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "example": "en",
+            "description": "The copy's language as ordered (ISO 639-1, story 15-15); null: none was kept"
+          },
           "author": {
             "type": "string",
             "example": "Djaïli Amadou Amal"
@@ -18482,6 +18634,7 @@
         "required": [
           "id",
           "title",
+          "language",
           "author",
           "editionLabel",
           "condition",

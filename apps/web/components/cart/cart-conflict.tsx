@@ -3,9 +3,10 @@
 import { Button } from "@binah/ui/components/button";
 import { Overlay } from "@binah/ui/components/overlay";
 import { useTranslations } from "next-intl";
+import { useFormat } from "@/lib/format";
 
 /** The copy the reader tried to add, and its shop (« Feuillets », « Douala »). */
-export type ConflictCopy = { title: string; seller: { name: string; city: string } };
+export type ConflictCopy = { title: string; language?: string | null; seller: { name: string; city: string } };
 
 /**
  * « Votre panier est chez Page 237 » (story 07-02, board Panier-conflit-mobile): the one overlay
@@ -35,6 +36,7 @@ export function CartConflict({
   onKeep: () => void;
 }) {
   const t = useTranslations("cart.conflict");
+  const format = useFormat();
   const initial = (name: string) => name.charAt(0).toUpperCase();
   return (
     <Overlay
@@ -42,7 +44,7 @@ export function CartConflict({
       onOpenChange={onOpenChange}
       closeLabel={t("close")}
       title={cartShop ? t("title", { shop: cartShop.name }) : t("titleUnnamed")}
-      description={t.rich("text", { title: copy.title, seller: copy.seller.name, city: copy.seller.city, b: (chunks) => <b className="font-semibold text-ink">{chunks}</b> })}
+      description={t.rich("text", { title: format.copyTitle(copy.title, copy.language), seller: copy.seller.name, city: copy.seller.city, b: (chunks) => <b className="font-semibold text-ink">{chunks}</b> })}
       footer={
         <div data-slot="cart-conflict-actions" className="flex w-full flex-col gap-2.5">
           <Button type="button" variant="ink" disabled={busy} onClick={onFinish} className="h-12 w-full text-[15px]">
