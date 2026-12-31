@@ -11,7 +11,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { BookCondition, City, Rayon, Role } from '../src/generated/prisma/enums.js';
 import { StockHolds, type ReserveRequest } from '../src/inventory/public/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
+import { changedWhileKeyHeld, whileWorkKeyHeld } from './fixtures/forced-deadlock.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
 import { prismaRun, recomputedWorks, storedWorks, type WorkState } from './fixtures/stock-summary.js';
 import { createWork } from './fixtures/works.js';
@@ -343,11 +343,31 @@ describe('the printings of one work (story 15-11)', () => {
       expect(await bookOfListing(answer.body.id)).toBe(known.id);
     });
 
+    it('story 15-13: a suggestion whose printing changes language while the publish waits for its key is not joined', async () => {
+      const seller = await shop('retongued');
+      const t = title('Retongued');
+      const en = await printing({ title: t, language: 'en' });
+      const photo = await upload(seller.store.id);
+      ip = nextIp();
+      const answer = await changedWhileKeyHeld(en.id, { sql: `UPDATE "Book" SET "language" = 'fr' WHERE "id" = $1`, params: [en.id] }, () =>
+        http()
+          .post('/v1/seller/listings')
+          .set('Cookie', seller.cookie)
+          .send({ book: { title: t, author: 'Cal Newport', language: 'en' }, fromEditionId: en.editionId, condition: 'GOOD', priceXaf: 2000, quantity: 1, publish: true, photoUploadIds: [photo.id] })
+          .then((res) => res),
+      );
+      expect(answer.status).toBe(201);
+      const listing = await prisma.listing.findUniqueOrThrow({ where: { id: answer.body.id }, include: { book: true } });
+      expect(listing.bookId).not.toBe(en.id);
+      expect(listing.book.language).toBe('en');
+    });
+
     it('two shops creating the two printings at the same instant: one work, its summaries right (criterion 11)', async () => {
       const [a, b] = await Promise.all([shop('instant-a'), shop('instant-b')]);
       for (let round = 0; round < 10; round++) {
         const t = title('Instant');
-        const [x, y] = await Promise.all([publish(a, { title: t, author: 'Cal Newport' }), publish(b, { title: t, author: 'Newport, Cal' })]);
+        // Two languages (story 15-13: a copy of the same, or of none, would join the first printing).
+        const [x, y] = await Promise.all([publish(a, { title: t, author: 'Cal Newport', language: 'fr' }), publish(b, { title: t, author: 'Newport, Cal', language: 'en' })]);
         expect([x.status, y.status], `round ${round}`).toEqual([201, 201]);
         const ids = [await bookOfListing(x.body.id), await bookOfListing(y.body.id)];
         expect(ids[0]).not.toBe(ids[1]);
@@ -387,6 +407,48 @@ describe('the printings of one work (story 15-11)', () => {
       }
     });
 
+    it('story 15-13 (criterion 6): two shops listing the first French copy at the same instant, twenty rounds: one French printing', { timeout: 180_000 }, async () => {
+      const [a, b] = await Promise.all([shop('french-a'), shop('french-b')]);
+      for (let round = 0; round < 20; round++) {
+        const t = title('French');
+        const en = await printing({ title: t, language: 'en' });
+        const [x, y] = await Promise.all([publish(a, { title: t, author: 'Cal Newport', language: 'fr' }), publish(b, { title: t, author: 'Newport, Cal', language: 'fr' })]);
+        expect([x.status, y.status], `round ${round}`).toEqual([201, 201]);
+        const ids = [await bookOfListing(x.body.id), await bookOfListing(y.body.id)];
+        expect(ids[0], `round ${round}`).toBe(ids[1]);
+        expect(await prisma.book.count({ where: { title: t, language: 'fr' } }), `round ${round}`).toBe(1);
+        await right([en.id, ids[0]!], `round ${round}`);
+      }
+    });
+
+    it('story 15-13 (criterion 6): a copy’s language corrected while another shop’s copy joins the printing it leaves: no 500, no copy lost', { timeout: 180_000 }, async () => {
+      const [a, b] = await Promise.all([shop('leave-a'), shop('leave-b')]);
+      for (let round = 0; round < 20; round++) {
+        const t = title('Leave');
+        // One round in two, a French printing waits: the copy moves to it and empties the English one; else its printing may change language.
+        const fr = round % 2 ? await printing({ title: t, language: 'fr' }) : null;
+        const first = await publish(a, { title: t, author: 'Cal Newport', language: 'en' });
+        expect(first.status, `round ${round}`).toBe(201);
+        const left = await prisma.listing.findUniqueOrThrow({ where: { id: first.body.id } });
+        const photo = await upload(b.store.id);
+        ip = nextIp();
+        const [corrected, joined] = await Promise.all([
+          http().patch(`/v1/seller/listings/${left.id}`).set('Cookie', a.cookie).send({ book: { title: t, author: 'Cal Newport', language: 'fr' } }),
+          http()
+            .post('/v1/seller/listings')
+            .set('Cookie', b.cookie)
+            // The suggestion tapped on the printing left, its language kept.
+            .send({ book: { title: t, author: 'Cal Newport', language: 'en' }, fromEditionId: left.editionId, condition: 'GOOD', priceXaf: 2000, quantity: 1, publish: true, photoUploadIds: [photo.id] }),
+        ]);
+        expect([corrected.status, joined.status], `round ${round}`).toEqual([200, 201]);
+        const books = await prisma.listing.findMany({ where: { id: { in: [left.id, joined.body.id] } }, include: { book: true } });
+        const languageOf = new Map(books.map((l) => [l.id, l.book.language]));
+        expect([languageOf.get(left.id), languageOf.get(joined.body.id)], `round ${round}`).toEqual(['fr', 'en']);
+        const all = await prisma.book.findMany({ where: { title: t }, select: { id: true } });
+        await right([...all.map((book) => book.id), ...(fr ? [fr.id] : [])], `round ${round}`);
+      }
+    });
+
     it('a copy moved to a new book, a copy of that title created, a title corrected, a draft deleted and stock held, at once, twenty rounds: no 500, the summaries right (criterion 13)', { timeout: 180_000 }, async () => {
       const [a, b, c] = await Promise.all([shop('five-a'), shop('five-b'), shop('five-c')]);
       const admin = await account('five-admin', 'ADMIN');
@@ -407,6 +469,8 @@ describe('the printings of one work (story 15-11)', () => {
         // The report that opens the correction, written directly: the route allows a shop ten a day.
         await prisma.isbnFactsReport.create({ data: { isbn, storeId: b.store.id, reportedById: b.id, fields: ['title'] } });
         const movedPhoto = await upload(b.store.id);
+        // Story 15-13: a copy on the old title's printing whose language is corrected at the same instant.
+        const relanguaged = await (await publish(c, { title: old, author: 'Cal Newport', language: 'en' })).body;
         // Held on both books: the old title's and the corrected one's (a held copy could not be moved).
         const heldIds = [stays.id, fixed.id].sort();
         const before = [await bookOfListing(moved.id), await bookOfListing(stays.id), await bookOfListing(draft.id), await bookOfListing(fixed.id)];
@@ -421,10 +485,12 @@ describe('the printings of one work (story 15-11)', () => {
           http().put(`/v1/admin/isbn-facts/${isbn}`).set('Cookie', admin.cookie).send({ title: old, author: 'Newport Cal', publisher: null, publishedYear: null, pages: null, language: 'en', reason: 'Lu sur la couverture' }).then((r) => r.status),
           http().delete(`/v1/seller/listings/${draft.id}`).set('Cookie', c.cookie).then((r) => r.status),
           new StockHolds(holder).reserve(ask([[heldIds[0]!, 1], [heldIds[1]!, 1]])).then((r) => (r.ok ? 201 : 409)),
+          http().patch(`/v1/seller/listings/${relanguaged.id}`).set('Cookie', c.cookie).send({ book: { title: old, author: 'Cal Newport', language: 'fr' } }).then((r) => r.status),
         ]);
         for (const status of results) statuses.add(status);
         expect(results.filter((s) => s >= 500), `round ${round}: ${results.join(' ')}`).toEqual([]);
-        const after = await prisma.listing.findMany({ where: { id: { in: [moved.id, stays.id, fixed.id] } }, select: { bookId: true } });
+        expect((await prisma.listing.findUniqueOrThrow({ where: { id: relanguaged.id }, include: { book: true } })).book.language, `round ${round}`).toBe('fr');
+        const after = await prisma.listing.findMany({ where: { id: { in: [moved.id, stays.id, fixed.id, relanguaged.id] } }, select: { bookId: true } });
         const left = await prisma.book.findMany({ where: { OR: [{ title: { in: [old, fresh, corrected] } }, { id: { in: before } }] }, select: { id: true } });
         await right([...new Set([...after.map((l) => l.bookId), ...left.map((bk) => bk.id)])], `round ${round}`);
       }

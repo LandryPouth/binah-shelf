@@ -34,6 +34,27 @@ export async function forcedDeadlock<T>(
 }
 
 /**
+ * A change made under `write`'s feet (story 15-13): a session holds the key of the work of `bookId`,
+ * `write` starts, and once it waits for that key the session runs `change` and commits. Answers what
+ * `write` answers, having read the change.
+ */
+export async function changedWhileKeyHeld<T>(bookId: string, change: { sql: string; params: unknown[] }, write: () => Promise<T>): Promise<T> {
+  const session = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await session.connect();
+  try {
+    await session.query('BEGIN');
+    await session.query('SELECT public.binah_lock_works(ARRAY[$1]::uuid[], NULL, NULL)', [bookId]);
+    const answering = write();
+    await waiter(session);
+    await session.query(change.sql, change.params);
+    await session.query('COMMIT');
+    return await answering;
+  } finally {
+    await session.end();
+  }
+}
+
+/**
  * The one lock order (story 15-11), seen from the write: a session holds the key of the work of
  * `bookId`, `write` starts, and once it waits for that key the session asks for the work's "Book"
  * row (`FOR UPDATE NOWAIT`). Free: the write took the key before it locked or wrote that row. The

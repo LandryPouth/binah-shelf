@@ -129,7 +129,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
   async function readyDraft(
     seller: { owner: { cookie: string }; shop: { id: string } },
     requestId: string,
-    copy: { condition?: BookCondition; priceXaf?: number; book?: Work; byTitleOnly?: boolean } = {},
+    copy: { condition?: BookCondition; priceXaf?: number; book?: Work; byTitleOnly?: boolean; language?: string } = {},
   ) {
     // As « Je l'ai » prefills the studio: the book of the request's title (review 11-09 round 2: a
     // typed request is answered only by a copy of the title it asks for).
@@ -160,7 +160,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
       .send({
         revision: draft.revision,
         requestId,
-        book: { title: book.title, author: book.author ?? 'Auteur e2e' },
+        book: { title: book.title, author: book.author ?? 'Auteur e2e', ...(copy.language && { language: copy.language }) },
         // `byTitleOnly`: what the web's « Je l'ai » sends, the title and author alone, the studio resolving the work.
         ...(copy.byTitleOnly ? {} : { fromEditionId: book.editionId }),
         copy: {

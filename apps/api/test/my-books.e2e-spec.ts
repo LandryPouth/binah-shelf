@@ -609,10 +609,23 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       await prisma.book.update({ where: { id: book.id }, data: { rayon: null } });
       const id = await listed(me, book);
       await http().patch(`/v1/seller/listings/${id}`).set('Cookie', intruder.cookie).send({ book: { title: 'Autre', author: 'Autre' } }).expect(404);
-      // A catalogue book keeps its language: another one asked is said (409 BOOK_SHARED), nothing written (review P2-3).
-      const shared = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'en', rayon: 'JEUNESSE' } }).expect(409);
+      // Another language (story 15-13): the copy moves to an English printing; the catalogue's keeps its own, and its rayon stays empty.
+      typedTitles.push(book.title);
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'en', rayon: 'JEUNESSE' } }).expect(200);
+      expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: null });
+      const english = await prisma.listing.findUniqueOrThrow({ where: { id }, include: { book: true } });
+      expect(english.bookId).not.toBe(book.id);
+      expect(english.book).toMatchObject({ language: 'en', title: book.title, author: book.author });
+      // Back to French: the catalogue's printing again.
+      await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ book: { title: book.title, author: book.author, language: 'fr' } }).expect(200);
+      expect(await prisma.listing.findUniqueOrThrow({ where: { id } })).toMatchObject({ bookId: book.id });
+      // The ISBN of the catalogue's edition names its language: another one asked is said (409 BOOK_SHARED), nothing written (review P2-3).
+      const known = freshIsbn();
+      await prisma.bookEdition.update({ where: { id: book.editionId }, data: { isbn: known } });
+      const shared = await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ book: { title: book.title, author: book.author, isbn: known, language: 'en', rayon: 'JEUNESSE' } }).expect(409);
       expect(shared.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.language' }] });
       expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: null });
+      await prisma.bookEdition.update({ where: { id: book.editionId }, data: { isbn: null } });
       // Its blank rayon is filled.
       await http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ ...tapped(book), book: { title: book.title, author: book.author, language: 'fr', rayon: 'JEUNESSE' } }).expect(200);
       expect(await prisma.book.findUniqueOrThrow({ where: { id: book.id } })).toMatchObject({ language: 'fr', rayon: 'JEUNESSE' });
@@ -659,10 +672,15 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
       expect(await prisma.book.findUniqueOrThrow({ where: { id: copy.bookId } })).toMatchObject({ language: 'en', rayon: 'JEUNESSE' });
 
       const other = await seller('langue-autre');
-      await typedBook(other, title, 'Auteur Seul');
-      const shared = await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Auteur Seul', language: 'fr', rayon: 'JEUNESSE' } }).expect(409);
-      expect(shared.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.language', rules: ['shared'] }] });
+      const theirs = await typedBook(other, title, 'Auteur Seul');
+      expect(theirs.bookId).toBe(copy.bookId);
+      // Shared: the copy moves to a French printing (story 15-13); the other shop's copy and the English printing stay.
+      await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ book: { title, author: 'Auteur Seul', language: 'fr', rayon: 'JEUNESSE' } }).expect(200);
       expect(await prisma.book.findUniqueOrThrow({ where: { id: copy.bookId } })).toMatchObject({ language: 'en', rayon: 'JEUNESSE' });
+      expect(await prisma.listing.findUniqueOrThrow({ where: { id: theirs.id } })).toMatchObject({ bookId: copy.bookId, editionId: theirs.editionId });
+      const mine = await prisma.listing.findUniqueOrThrow({ where: { id: copy.id }, include: { book: true } });
+      expect(mine.bookId).not.toBe(copy.bookId);
+      expect(mine.book).toMatchObject({ language: 'fr' });
     });
 
     it('deleting a draft deletes the work and edition the shop made for it alone (review P2-4)', async () => {
@@ -753,6 +771,181 @@ describe('« Mes livres »: /v1/seller/listings (story 04-06)', () => {
         .send({ book: { title: pending.title, author: pending.author, isbn, publisher: 'Clé', pages: 180 }, condition: 'GOOD', priceXaf: 2500, publish: false, photoUploadIds: [] })
         .expect(201);
       expect(await prisma.bookEdition.findUniqueOrThrow({ where: { id: pending.editionId } })).toMatchObject({ publisher: 'Clé', pages: 180 });
+    });
+
+    describe('a copy’s language corrected, and the printing it leaves (story 15-13)', () => {
+      type Seller = Awaited<ReturnType<typeof seller>>;
+      const titled = () => {
+        const title = `Livre ${uniqueWord()}`;
+        typedTitles.push(title);
+        return title;
+      };
+      const change = (me: Seller, id: string, book: Record<string, unknown>, status = 200) =>
+        http().patch(`/v1/seller/listings/${id}`).set('Cookie', me.cookie).send({ book }).expect(status);
+      const bookOf = async (listingId: string) => (await prisma.listing.findUniqueOrThrow({ where: { id: listingId }, include: { book: true } })).book;
+      const page = async (slug: string, lang: 'fr' | 'en' = 'fr') => (await http().get(`/v1/books/${slug}`).set('Accept-Language', lang).expect(200)).body;
+      const languagesOn = async (slug: string) =>
+        Object.fromEntries((await page(slug)).offers.map((o: { listingId: string; language: string | null }) => [o.listingId, o.language]));
+      /** An English printing two shops share, the first copy `me`'s, each with `extra` typed. */
+      async function sharedEnglish(me: Seller, other: Seller, extra: Record<string, unknown> = {}) {
+        const title = titled();
+        const mine = await typedBook(me, title, 'Cal Newport', { language: 'en', rayon: 'ESSAIS', ...extra });
+        const theirs = await typedBook(other, title, 'Cal Newport', { language: 'en', ...extra });
+        expect(theirs.editionId).toBe(mine.editionId);
+        return { title, mine, theirs };
+      }
+
+      it('criterion 3: the language of a copy on a shared printing: only that copy moves; with the ISBN it is 409, as another rayon', async () => {
+        const [me, other] = await Promise.all([seller('langue-corrige'), seller('langue-voisin')]);
+        const { title, mine, theirs } = await sharedEnglish(me, other);
+        const english = await bookOf(mine.id);
+        await change(me, mine.id, { title, author: 'Cal Newport', language: 'fr', rayon: 'ESSAIS' });
+        const french = await bookOf(mine.id);
+        expect(french.id).not.toBe(english.id);
+        expect(french).toMatchObject({ language: 'fr', title, author: 'Cal Newport' });
+        expect(await languagesOn(english.slug)).toEqual({ [mine.id]: 'fr', [theirs.id]: 'en' });
+        expect(await bookOf(theirs.id)).toMatchObject({ id: english.id, language: 'en', slug: english.slug });
+        // The copy keeps its id, price and photo.
+        expect(await prisma.listing.findUniqueOrThrow({ where: { id: mine.id }, include: { photos: true } })).toMatchObject({ priceXaf: 2500, status: 'PUBLISHED', photos: [expect.anything()] });
+
+        // The same change with the ISBN of the English printing: 409 on the language, nothing written.
+        const isbn = freshIsbn();
+        const withIsbn = await sharedEnglish(me, other, { isbn });
+        const before = await bookOf(withIsbn.mine.id);
+        const refused = await change(me, withIsbn.mine.id, { title: withIsbn.title, author: 'Cal Newport', isbn, language: 'fr', rayon: 'ESSAIS' }, 409);
+        expect(refused.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.language', rules: ['shared'] }] });
+        expect(await bookOf(withIsbn.mine.id)).toMatchObject({ id: before.id, language: 'en' });
+        expect(await prisma.book.count({ where: { title: withIsbn.title } })).toBe(1);
+
+        // Another rayon on a shared printing: 409 on the rayon.
+        const rayon = await change(me, withIsbn.mine.id, { title: withIsbn.title, author: 'Cal Newport', isbn, language: 'en', rayon: 'JEUNESSE' }, 409);
+        expect(rayon.body.error).toMatchObject({ code: 'BOOK_SHARED', details: [{ field: 'book.rayon' }] });
+      });
+
+      it('criterion 5: price, publisher, year or language left out: the copy stays on its printing', async () => {
+        const me = await seller('reste');
+        const title = titled();
+        const english = await createWork(prisma, { slug: `${PREFIX}reste-en-${randomUUID()}`, title, author: 'Cal Newport', language: 'en' });
+        const copy = await typedBook(me, title, 'Cal Newport', { language: 'fr' });
+        expect(copy.bookId).not.toBe(english.id);
+        await http().patch(`/v1/seller/listings/${copy.id}`).set('Cookie', me.cookie).send({ priceXaf: 4000, book: { title, author: 'Cal Newport', language: 'fr', publisher: 'Clé', publishedYear: 2019 } }).expect(200);
+        expect(await prisma.listing.findUniqueOrThrow({ where: { id: copy.id } })).toMatchObject({ bookId: copy.bookId, priceXaf: 4000 });
+        // No language typed: still its own printing, which keeps French.
+        await change(me, copy.id, { title, author: 'Newport, Cal', publisher: 'Clé' });
+        expect(await bookOf(copy.id)).toMatchObject({ id: copy.bookId, language: 'fr' });
+      });
+
+      it('a copy of no known language edited to French moves to the French printing; title and language changed together follow the table', async () => {
+        const me = await seller('vers-fr');
+        const title = titled();
+        const french = await createWork(prisma, { slug: `${PREFIX}vers-fr-${randomUUID()}`, title, author: 'Cal Newport', language: 'fr' });
+        const blank = await createWork(prisma, { slug: `${PREFIX}vers-blanc-${randomUUID()}`, title, author: 'Cal Newport', language: null });
+        const id = await listed(me, blank);
+        await change(me, id, { title, author: 'Cal Newport', language: 'fr' });
+        expect(await bookOf(id)).toMatchObject({ id: french.id });
+        const next = titled();
+        const target = await createWork(prisma, { slug: `${PREFIX}vers-en-${randomUUID()}`, title: next, author: 'Cal Newport', language: 'en' });
+        await createWork(prisma, { slug: `${PREFIX}vers-en-fr-${randomUUID()}`, title: next, author: 'Cal Newport', language: 'fr' });
+        await change(me, id, { title: next, author: 'Cal Newport', language: 'en' });
+        expect(await bookOf(id)).toMatchObject({ id: target.id });
+      });
+
+      it('a printing of no known language: French typed, no French printing: it becomes French for all, the copy staying on its own', async () => {
+        const [me, other] = await Promise.all([seller('devient-fr'), seller('devient-fr-2')]);
+        const title = titled();
+        await createWork(prisma, { slug: `${PREFIX}devient-vieux-${randomUUID()}`, title, author: 'Cal Newport', language: null, createdAt: new Date('2020-01-01') });
+        const own = await createWork(prisma, { slug: `${PREFIX}devient-${randomUUID()}`, title, author: 'Cal Newport', language: null });
+        const mine = await listed(me, own);
+        const theirs = await listed(other, own);
+        await change(me, mine, { title, author: 'Cal Newport', language: 'fr' });
+        expect(await bookOf(mine)).toMatchObject({ id: own.id, language: 'fr' });
+        expect(await bookOf(theirs)).toMatchObject({ id: own.id, language: 'fr' });
+      });
+
+      it('a shop alone on the printing it typed: the printing changes language, and the spelling typed, and keeps its address', async () => {
+        const me = await seller('seul-tirage');
+        const title = titled();
+        const copy = await typedBook(me, title, 'Newport Cal', { language: 'en' });
+        const before = await bookOf(copy.id);
+        await change(me, copy.id, { title, author: 'Cal Newport', language: 'fr' });
+        expect(await bookOf(copy.id)).toMatchObject({ id: before.id, slug: before.slug, language: 'fr', author: 'Cal Newport' });
+        // Shared, another spelling is not written over the other shop's book.
+        const other = await seller('seul-voisin');
+        await typedBook(other, title, 'Cal Newport', { language: 'fr' });
+        await change(me, copy.id, { title, author: 'Newport, Cal', language: 'fr' });
+        expect(await bookOf(copy.id)).toMatchObject({ id: before.id, author: 'Cal Newport' });
+      });
+
+      it('a copy held in a checkout does not change printing', async () => {
+        const [me, other] = await Promise.all([seller('tenu'), seller('tenu-2')]);
+        const { title, mine } = await sharedEnglish(me, other);
+        const before = await bookOf(mine.id);
+        await prisma.listing.update({ where: { id: mine.id }, data: { reservedQuantity: 1 } });
+        const refused = await change(me, mine.id, { title, author: 'Cal Newport', language: 'fr' }, 409);
+        expect(refused.body.error.code).toBe('LISTING_RESERVED');
+        expect(await bookOf(mine.id)).toMatchObject({ id: before.id });
+        expect(await prisma.book.count({ where: { title } })).toBe(1);
+        await prisma.listing.update({ where: { id: mine.id }, data: { reservedQuantity: 0 } });
+      });
+
+      it('criterion 4: the only French copy moved away: its address answers the whole book, stays the French one; its request stays linked', async () => {
+        const [me, other] = await Promise.all([seller('vide'), seller('vide-2')]);
+        const title = titled();
+        const english = await typedBook(other, title, 'Cal Newport', { language: 'en' });
+        const copy = await typedBook(me, title, 'Cal Newport', { language: 'fr' });
+        const french = await bookOf(copy.id);
+        const reader = await account('vide-lecteur');
+        const request = await prisma.bookRequest.create({
+          data: { userId: reader.id, title, city: 'YAOUNDE', bookId: french.id, expiresAt: new Date(Date.now() + 86_400_000) },
+        });
+        await change(me, copy.id, { title, author: 'Cal Newport', language: 'en' });
+        expect(await bookOf(copy.id)).toMatchObject({ id: english.bookId });
+        const emptied = await page(french.slug);
+        expect(emptied.addresses.fr).toBe(french.slug);
+        expect(emptied.offers.map((o: { listingId: string }) => o.listingId).sort()).toEqual([english.id, copy.id].sort());
+        expect((await page(french.slug, 'en')).addresses.fr).toBe(french.slug);
+        // Only its emptied edition is gone; the printing and its request link stay.
+        expect(await prisma.bookEdition.count({ where: { bookId: french.id } })).toBe(0);
+        expect(await prisma.bookRequest.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({ bookId: french.id });
+        // A French copy listed again joins it.
+        const again = await typedBook(me, title, 'Cal Newport', { language: 'fr' });
+        expect(again.bookId).toBe(french.id);
+      });
+
+      it('criterion 4: deleted: kept while the work has a copy; the last copy of the whole work gone, every printing a shop made goes', async () => {
+        const [me, other] = await Promise.all([seller('dernier'), seller('dernier-2')]);
+        const title = titled();
+        const english = await typedBook(other, title, 'Cal Newport', { language: 'en' }, false);
+        const french = await typedBook(me, title, 'Cal Newport', { language: 'fr' }, false);
+        await http().delete(`/v1/seller/listings/${french.id}`).set('Cookie', me.cookie).expect(204);
+        expect(await prisma.book.findUnique({ where: { id: french.bookId } })).not.toBeNull();
+        expect(await prisma.bookEdition.findUnique({ where: { id: french.editionId } })).toBeNull();
+        await http().delete(`/v1/seller/listings/${english.id}`).set('Cookie', other.cookie).expect(204);
+        expect(await prisma.book.count({ where: { id: { in: [french.bookId, english.bookId] } } })).toBe(0);
+      });
+
+      it('criterion 4: the last copy of the work moved to another title: the printings a shop made go; a catalogue printing keeps them all', async () => {
+        const me = await seller('parti');
+        const title = titled();
+        const copy = await typedBook(me, title, 'Cal Newport', { language: 'fr' });
+        const french = await bookOf(copy.id);
+        await change(me, copy.id, { title, author: 'Cal Newport', language: 'en' });
+        // Alone on the printing it typed: the printing itself changed language, nothing to keep.
+        expect(await bookOf(copy.id)).toMatchObject({ id: french.id, language: 'en' });
+        const shop = await seller('parti-2');
+        const second = await typedBook(shop, title, 'Cal Newport', { language: 'fr' });
+        await change(shop, second.id, { title: titled(), author: 'Cal Newport', language: 'fr' });
+        expect(await prisma.book.findUnique({ where: { id: second.bookId } }), 'kept: the English copy is left').not.toBeNull();
+        await change(me, copy.id, { title: titled(), author: 'Cal Newport', language: 'en' });
+        expect(await prisma.book.count({ where: { title } })).toBe(0);
+
+        const withCatalogue = titled();
+        const catalogue = await createWork(prisma, { slug: `${PREFIX}parti-cat-${randomUUID()}`, title: withCatalogue, author: 'Cal Newport', language: 'en' });
+        const typed = await typedBook(me, withCatalogue, 'Cal Newport', { language: 'fr' });
+        await change(me, typed.id, { title: titled(), author: 'Cal Newport', language: 'fr' });
+        expect(await prisma.book.findMany({ where: { title: withCatalogue }, select: { id: true } })).toHaveLength(2);
+        expect(await prisma.bookEdition.findUnique({ where: { id: catalogue.editionId } })).not.toBeNull();
+      });
     });
 
     it('the price hint counts every edition of the work', async () => {
