@@ -74,7 +74,7 @@ export class SellerListingsService {
   /**
    * « Publier sur ma vitrine » or « Garder en brouillon » (story 04-07, one form): the book
    * `dto.book` found or created (`resolveBook` of catalog: ISBN, the suggestion left unchanged,
-   * the same normalised title and author, or new; public at once), then one copy of it in the
+   * the printing of its title, author and language (story 15-13), or new; public at once), then one copy of it in the
    * caller's approved shop, in one transaction: nothing is written when any step refuses. The
    * shop's approval is read in the same transaction (`FOR SHARE`), so a shop losing it meanwhile
    * adds nothing. Not idempotent: a double tap is two copies (recorded risk). Its photos (story

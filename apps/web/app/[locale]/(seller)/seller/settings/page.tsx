@@ -1,6 +1,7 @@
 import { SHOP_RULES } from "@binah/shared";
 import { EmptyState } from "@binah/ui/components/states";
 import type { Metadata } from "next";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
@@ -11,6 +12,7 @@ import { routes } from "@/lib/navigation";
 import { getMyDelivery } from "@/lib/seller-delivery-server";
 import { getSessionUser } from "@/lib/session";
 import { cityNames, getMyStorefront } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("sellerSettings");
@@ -23,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * RULES.md). No approved shop → the way to « Ouvrir ma boutique ».
  */
 export default async function SellerSettingsPage() {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const client = await visitorApi();
   const [mine, store] = await Promise.all([getMyDelivery(client), getMyStorefront(client)]);
   if (mine.kind === "signedOut") return <SessionRefresh next={routes.sellerSettings} />;

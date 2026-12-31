@@ -6,6 +6,7 @@ import { NotificationsService } from '../../src/notifications/public/index.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { cookieHeader, READER_PASS } from './cart-world.js';
 import { createWork } from './works.js';
+import { TERMS_VERSION } from '../../src/identity/public/index.js';
 
 /** A work and its edition, as `createWork` answers it. */
 type Work = {
@@ -26,7 +27,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
   /** A new reader, signed in: their id and session cookie. */
   async function reader(label: string) {
     const email = `${prefix}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: `Aïcha ${label}`, email, password: READER_PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma().user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     return { id: user.id, cookie: cookieHeader(res) };
   }
@@ -129,7 +130,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
   async function readyDraft(
     seller: { owner: { cookie: string }; shop: { id: string } },
     requestId: string,
-    copy: { condition?: BookCondition; priceXaf?: number; book?: Work; byTitleOnly?: boolean } = {},
+    copy: { condition?: BookCondition; priceXaf?: number; book?: Work; byTitleOnly?: boolean; language?: string } = {},
   ) {
     // As « Je l'ai » prefills the studio: the book of the request's title (review 11-09 round 2: a
     // typed request is answered only by a copy of the title it asks for).
@@ -160,7 +161,7 @@ export function requestWorld(prefix: string, app: () => INestApplication, prisma
       .send({
         revision: draft.revision,
         requestId,
-        book: { title: book.title, author: book.author ?? 'Auteur e2e' },
+        book: { title: book.title, author: book.author ?? 'Auteur e2e', ...(copy.language && { language: copy.language }) },
         // `byTitleOnly`: what the web's « Je l'ai » sends, the title and author alone, the studio resolving the work.
         ...(copy.byTitleOnly ? {} : { fromEditionId: book.editionId }),
         copy: {

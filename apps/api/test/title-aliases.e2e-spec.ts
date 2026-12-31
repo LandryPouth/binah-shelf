@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createAlias } from '../src/catalog/title-aliases/title-aliases.js';
 import { createWork } from './fixtures/works.js';
 import { proveSecondFactor } from './fixtures/second-factor.js';
+import { TERMS_VERSION } from '../src/identity/public/index.js';
 
 /** Everything this file creates starts with this prefix and is deleted by it. */
 const PREFIX = 'e2e-aliases-';
@@ -80,7 +81,7 @@ describe('a book found by its title in another language (story 15-03)', () => {
 
   async function account(label: string, role: UserRole = 'READER') {
     const email = `${PREFIX}${label}-${randomUUID().slice(0, 8)}@example.com`;
-    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS }).expect(201);
+    const res = await http().post('/v1/auth/register').send({ name: label, email, password: PASS, acceptTerms: true, termsVersion: TERMS_VERSION }).expect(201);
     const user = await prisma.user.update({ where: { email }, data: { role, emailVerifiedAt: new Date() }, select: { id: true } });
     if (role === 'ADMIN') await proveSecondFactor(prisma, user.id);
     if (role === 'ADMIN') {
@@ -327,6 +328,38 @@ describe('a book found by its title in another language (story 15-03)', () => {
       expect(res).toEqual({ aliasId: null, outcome: 'tombstoned' });
     }
     expect((await search(`zweiauflagen ${TOKEN}`)).total).toBe(0);
+  });
+
+  it('story 15-11: a title removed from one printing is never written on another, by a source or a seller', async () => {
+    const title = `Un Seul Tirage ${TOKEN}`;
+    const fr = await onSale('seul-fr', title, 'fr');
+    const en = await onSale('seul-en', title, 'en');
+    const other = `Einmalig ${TOKEN}`;
+    // Only the French printing ever carried it.
+    const alias = await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: other, language: 'de', source: 'OPEN_LIBRARY', sourceRef: 'OL16W' } });
+    const admin = await account('seul-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    for (const source of ['OPEN_LIBRARY', 'SELLER'] as const) {
+      const res = await prisma.$transaction((tx) => createAlias(tx, en.id, { title: other, language: 'de', source, ...(source === 'OPEN_LIBRARY' && { sourceRef: 'OL16W' }) }));
+      expect(res, source).toEqual({ aliasId: null, outcome: 'tombstoned' });
+    }
+    expect(await aliasesOf(en.id)).toEqual([]);
+  });
+
+  it('story 15-11: the form never suggests a title removed from another printing of the book', async () => {
+    const me = await seller('retire');
+    const author = `Auteur Retrait ${TOKEN}`;
+    const fr = await onSale('retire-fr', `Retrait ${TOKEN}`, 'fr', author);
+    const es = await onSale('retire-es', `Retrait ${TOKEN}`, 'es', author);
+    await onSale('retire-cat', `Verboten ${TOKEN}`, 'en', author);
+    await onSale('retire-ok', `Erlaubt ${TOKEN}`, 'en', author);
+    const alias = await prisma.bookTitleAlias.create({ data: { bookId: fr.id, title: `Verboten ${TOKEN}`, language: 'en', source: 'OPEN_LIBRARY', sourceRef: 'OL17W' } });
+    const admin = await account('retire-admin', 'ADMIN');
+    await http().delete(`/v1/admin/title-aliases/${alias.id}`).set('Cookie', admin.cookie).expect(204);
+    for (const book of [fr, es]) {
+      const res = await http().get(`/v1/seller/editions/${book.editionId}/title-suggestions`).query({ language: 'en' }).set('Cookie', me.cookie).expect(200);
+      expect((res.body.items as Array<{ title: string }>).map((i) => i.title), book.slug).toEqual([`Erlaubt ${TOKEN}`]);
+    }
   });
 
   it('8. the live search shows the title it matched', async () => {

@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T04:06:10.084Z",
+  "story": "epics/epic-13-go-live/story-13-06-preview-and-launch-checklist",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 0
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T04:06:07.725Z",
+    "git": {
+      "commit": "2c7e812b7df6cc6eb22ee020b971df797d79afe9",
+      "shortCommit": "2c7e812",
+      "branch": "story-13-06-launch-checklist",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "ecfc1f53638092d8a984c70e667343fd70176941"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

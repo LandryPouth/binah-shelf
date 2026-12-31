@@ -52,8 +52,8 @@ function focusSoon(key: string) {
 /**
  * `/account` (story 02-06), boards Compte (desktop) and Compte-mobile: who the reader is,
  * their profile, password and devices, « Ce qu'on vous envoie » (story 11-03), sign-out and
- * deletion. Addresses and Mobile Money are « à venir » until their epics; no figure is shown
- * until real orders exist (no sentence of zeros).
+ * deletion. Delivery addresses are saved by the order, only said here; Mobile Money is « à venir »
+ * until its epic; no figure is shown until real orders exist (no sentence of zeros).
  */
 export function AccountView({ profile, devices, sellLabel, sellHref = routes.sellOnboarding, notifications: initialNotifications }: Props) {
   const t = useTranslations("myAccount");
@@ -216,6 +216,9 @@ export function AccountView({ profile, devices, sellLabel, sellHref = routes.sel
       <Overlay open={overlay === "notifications"} onOpenChange={openChange("notifications")} title={notificationsTitle} closeLabel={close}>
         <NotificationSettings value={notifications} onChange={setNotifications} emailVerified={profile.emailVerified} compact />
       </Overlay>
+      <Overlay open={overlay === "addresses"} onOpenChange={openChange("addresses")} title={t("addresses.title")} closeLabel={close}>
+        <p className="pb-2 text-ink-2">{t("addresses.description")}</p>
+      </Overlay>
       {SOON_SECTIONS.map((section) => (
         <Overlay
           key={section}
@@ -289,6 +292,9 @@ function DesktopSections({
           ) : null}
           <LanguageRow />
         </Group>
+        <Group id="addresses" title={t("addresses.title")}>
+          <p className="max-w-[440px] pt-5 text-ink-2">{t("addresses.description")}</p>
+        </Group>
         {SOON_SECTIONS.map((section) => (
           <Group key={section} id={section} title={t(`soon.${section}.title`)}>
             <SoonBody section={section} />
@@ -349,7 +355,7 @@ function MobileSections({
       </MobileGroup>
       <MobileGroup title={t("groups.buy")}>
         <TapRow value={t("orders.tap")} hint={t("orders.hint")} href={routes.orders} linkAs={Link} />
-        <TapRow value={t("soon.addresses.tap")} hint={t("soon.addresses.hint")} onClick={open("addresses")} />
+        <TapRow value={t("addresses.tap")} hint={t("addresses.hint")} onClick={open("addresses")} />
         <TapRow value={t("soon.payment.tap")} hint={t("soon.payment.hint")} onClick={open("payment")} />
       </MobileGroup>
       <MobileGroup title={t("groups.preferences")}>

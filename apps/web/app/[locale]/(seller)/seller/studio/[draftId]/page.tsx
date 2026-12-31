@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { RemovedState } from "@/components/seller/removed-state";
 import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { ListingStudio } from "@/components/seller/studio/listing-studio";
@@ -11,6 +12,7 @@ import { studioHref } from "@/lib/navigation";
 import { getDraft } from "@/lib/seller-drafts-server";
 import { getListingShop, getMyListing, getPhotosAvailable } from "@/lib/seller-listings-server";
 import { getMySuspension } from "@/lib/shops";
+import { awaitsTerms } from "@/lib/terms-page";
 
 /** One read per request, shared by the title and the page. */
 const readDraft = cache(async (draftId: string) => getDraft(await visitorApi(), draftId));
@@ -30,6 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ draftId: 
  * shows the form: « Retiré par Binah Shelf », with the reason, as `/seller/books/{id}` does.
  */
 export default async function StudioPage({ params }: { params: Promise<{ draftId: string }> }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const { draftId } = await params;
   const read = await readDraft(draftId);
   if (read.kind === "signedOut") return <SessionRefresh next={studioHref(draftId)} />;

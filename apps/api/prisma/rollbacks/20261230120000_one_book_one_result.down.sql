@@ -6,6 +6,13 @@
 -- One transaction (`-1`): the last statement forgets the migration, so a later
 -- `prisma migrate deploy` applies it again (and groups and fills again).
 
+-- As the migration: no write while this runs (one in flight would end on the dropped functions).
+-- "Store" too in ACCESS EXCLUSIVE mode: dropping its foreign key takes it anyway. A transaction that
+-- crosses these is a deadlock, as for the migration and more easily here (one that holds its shop
+-- FOR SHARE and then locks its copy): if this one is cancelled, nothing is applied, run it again.
+LOCK TABLE "Listing" IN EXCLUSIVE MODE;
+LOCK TABLE "Store", "Book" IN ACCESS EXCLUSIVE MODE;
+
 DROP TRIGGER IF EXISTS "Book_stock_summary_insert" ON "Book";
 DROP TRIGGER IF EXISTS "Book_stock_summary_delete" ON "Book";
 DROP TRIGGER IF EXISTS "Book_work_default" ON "Book";

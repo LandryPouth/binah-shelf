@@ -2,6 +2,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { AccountView } from "@/components/account/my-account/account-view";
 import type { AccountDevice } from "@/components/account/my-account/types";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { ClientMessages } from "@/components/shell/client-messages";
 import { visitorApi } from "@/lib/api";
 import { memberSinceOf } from "@/lib/format";
@@ -21,6 +22,7 @@ const JUST_NOW_MS = 2 * 60 * 1000;
 export default async function AccountPage() {
   const access = await requireSession(routes.account);
   if (!access.user) return <SessionRefresh next={access.next} />;
+  if (access.user.termsAccepted === false) return <TermsPending />;
 
   const client = await visitorApi();
   const [me, sessions, notifications] = await Promise.all([

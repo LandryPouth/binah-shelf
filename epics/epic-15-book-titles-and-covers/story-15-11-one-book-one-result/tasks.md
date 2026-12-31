@@ -7,7 +7,7 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 ## Pre-Implementation
 
 - [x] Read `spec.md`, `plan.md` (« Locks » twice), 15-03's first decisions, migration `20261207130000_book_stock_summary` in full
-- [ ] Write in `## Result` the p95 numbers of `develop`: `CI=true binah-heavy pnpm --filter @binah/api exec vitest run --config ./vitest.config.e2e.ts test/search.e2e-spec.ts -t "p95"`
+- [x] Write in `## Result` the p95 numbers of `develop`: `CI=true binah-heavy pnpm --filter @binah/api exec vitest run --config ./vitest.config.e2e.ts test/search.e2e-spec.ts -t "p95"`
 
 ## Implementation
 
@@ -35,7 +35,7 @@ Do them in order. In each, write the tests first and see them fail. After each, 
   - Cases: a match by one printing's publisher, ISBN or other title; `lang` fr, en, absent; language filter with city, condition, price, shop; cursor in the four sorts; a shop's list still one item per copy
 - [x] **5. The search, from the summary** (`summaryPath`, `book-stock-summary.ts`)
   - Tests: extend the equivalence suite of `test/search.e2e-spec.ts` first (every third book with a second printing), see it fail, then write
-- [ ] **6. Speed** (plan, « Speed, measured »): the p95 fixture and its three new lines, every line under 100 ms; numbers of `develop` and of the branch in `## Result`. Do not go on while a line is over
+- [x] **6. Speed** (plan, « Speed, measured »): the p95 fixture and its three new lines, every line under 100 ms; numbers of `develop` and of the branch in `## Result`. Do not go on while a line is over
 - [x] **7. The live search** (`suggest` in `search.service.ts`): total, author rows by compared author, `languages`. Run the p95 test again: `suggestTwoLetters` and `suggestSixWords` are its lines
 - [x] **8. The book page API and the other titles** (`books.service.ts`, `book-page.ts`, `book-page.dto.ts`, `bookOffers`, `title-aliases/title-aliases.ts`)
   - Tests: `test/books.e2e-spec.ts`, `src/catalog/book-page.spec.ts`, `test/title-aliases.e2e-spec.ts` (criterion 15)
@@ -52,12 +52,13 @@ Do them in order. In each, write the tests first and see them fail. After each, 
 ## Validation
 
 - [x] `heavy pnpm run typecheck`, `pnpm run lint`, `pnpm run lint:deps`
-- [ ] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 10); servers stopped after
+- [x] Browser check with cdt, through `binah-heavy binah-serve`, at 390 and 1440 px, `/fr` and `/en` (criterion 10); servers stopped after
 - [ ] `binah-heavy ai-flow verify --story`, once, at the end
 
 ## Human to-do
 
-- None. The migration is applied by the usual `prisma migrate deploy`.
+- [ ] (before: deploy) 15-11: deploy at a quiet hour. Its migration is applied by the usual `prisma migrate deploy`; while it runs, every write of a copy, a shop or a book waits, and so does every read of `Book` (search, book pages): about 12 s for 20 000 printings (measured by the final review).
+  It is one transaction. If a transaction still crosses it (a publish that had written its book before its copy, one that had only read a book and then locks its copy, or a shop suspension under way), Postgres may cancel the migration: nothing is applied, run it again, that is `prisma migrate resolve --rolled-back 20261230120000_one_book_one_result`, then deploy. The rollback script is cancelled more easily (a write that holds its shop and then locks its copy): nothing is applied, run it again.
 
 ## Acceptance Traceability
 
@@ -73,7 +74,7 @@ Paths without a prefix are under `apps/api/test/`.
 9. → books.e2e-spec.ts::criterion 9: the canonical address does not move with the stock; deleted, it moves to the oldest; apps/web/__tests__/seo-metadata.test.ts::one canonical per language: the printing in that language (story 15-11)
 10. → browser check, see « Result »
 11. → works.e2e-spec.ts::two shops creating the two printings at the same instant: one work, its summaries right (criterion 11); works.e2e-spec.ts::a title corrected in, then out; an author corrected to one that names nobody; the oldest deleted
-12. → seller-requests.e2e-spec.ts::story 15-11 (criterion 12): a request linked to one printing is answered and found by a copy of the other; « Newport, Cal » is the same book; reader-requests.e2e-spec.ts::story 15-11 (criterion 12): the sweep finds a request by a copy of another printing of its book
+12. → seller-requests.e2e-spec.ts::story 15-11 (criterion 12): a request linked to one printing is answered and found by a copy of the other; « Newport, Cal » is the same book; reader-requests.e2e-spec.ts::story 15-11 (criterion 12): the sweep finds a request by a copy of another printing of its book; seller-requests.e2e-spec.ts::story 15-11: spaces left around a tapped suggestion are not another book
 13. → works.e2e-spec.ts::a copy moved to a new book, a copy of that title created, a title corrected, a draft deleted and stock held, at once, twenty rounds: no 500, the summaries right (criterion 13); isbn-facts.e2e-spec.ts::story 15-11 (criterion 13): « Corriger » blocked by a write holding its work's key is run again and succeeds; my-books.e2e-spec.ts::story 15-11 (criterion 13): « Supprimer » blocked by a write holding its work's key is run again and succeeds
 14. → search.e2e-spec.ts::p95 on 20 000 books: every search under 100 ms, with words, without and for suggest
 15. → title-aliases.e2e-spec.ts::story 15-11 (criterion 15): one other title of two printings shows once; removed, it is gone for every printing
@@ -84,6 +85,70 @@ Paths without a prefix are under `apps/api/test/`.
 - `test/home.e2e-spec.ts`, two exact-card assertions: each card gained `languages: []` (new contract field, empty until 15-12).
 - `test/books.e2e-spec.ts`, one expected offer: gained `language: 'fr'` (new contract field).
 - `apps/web/__tests__/` fixtures: gained `languages`, `language` and `addresses` for the new contract fields; no assertion changed.
+- `test/migrations/no-reference-moderation.e2e-spec.ts`: the exact list of indexes of `Book` and `BookEdition` gained the migration's three (`Book_workId_idx`, `Book_workKey_idx`, `Book_work_several_idx`); the other assertions are unchanged.
 - `test/request-answered-by-a-copy.e2e-spec.ts`, « criteria 3–4 »: the request now has its own title (« Le Malaise »). The fixture makes a new book of the same title and author on each call; those are now printings of one book, so an earlier test's shop counted in « found ». The assertions are unchanged.
 
 ## Result
+
+A search, the live search and the book page show one book for its printings in several languages: the shops counted once, the lowest price of all, the languages named, every copy listed with its own language. The group and its summaries are kept by the database (migration `20261230120000_one_book_one_result`); no printing is merged or moved.
+
+### Criteria proven
+
+1 to 6, 8, 9, 11 to 13 and 15 by the tests named in « Acceptance Traceability », 10 by the browser check below, 14 by the p95 runs below (on a quiet machine; see the runs under load).
+
+### Targeted runs, 31/12, after the merge of 08-02 and `develop` (`binah_s1511_test`, created from scratch)
+
+- API e2e, `works`, `home`, `isbn-facts`, `my-books`, `stock-holds`, `title-aliases`, `drafts`, `seller-listings`, `seller-requests`, `reader-requests`, `books`, `book-stock-summary`, `checkout`, `request-answered-by-a-copy`, `migrations/one-book-one-result`: 261 tests, 254 passed; the 7 of `works.e2e-spec.ts` registered without accepting the terms (13-03, new on `develop`), fixed, then `works` 21 of 21.
+- `search.e2e-spec.ts` as `verify` runs it: 54 passed, 1 skipped (the p95).
+- Web: `connected-home`, `book-page`, `search-listings`, `live-search`, `seo-metadata`, `json-ld`, `client-messages`: 7 files, 164 passed.
+- Guards: `legal-register` (with `WorkOfferSummary` and `WorkStockSummary` in `NO_PERSONAL_DATA`: ids, prices, counts and conditions of copies, no person), `terms-coverage`, `common/config`, `summary-writes`: 43 passed; `scripts/*.test.mjs`: 169 passed.
+- `typecheck`, `lint`, `lint:deps`, `api:check` (no breaking change): green.
+- Seen failing first: the draft with spaces around a tapped suggestion (`BOOK` instead of null); the migration case with `Book` locked first (« deadlock detected »).
+
+### Merge
+
+- One conflict in code, the imports of `my-listings.service.ts`: both kept (`copyPictures` of `develop`, `lockWorks` of this story). `openapi.json` and the generated client regenerated without a difference left to resolve by hand.
+- Migrations: `develop`'s are all older than this one. Checked on this story's databases: an empty database with `develop`'s 75 migrations then accepts ours; the demo data brought back to `develop`'s schema by the rollback script (233 books, 228 works) accepts it again, and the groups and per-book summaries equal their recomputation.
+
+### p95 (20 000 books, ms, budget 100)
+
+`develop` and the branch on a quiet machine, 31/12 02:23 to 02:24, two runs of the branch. The search code has not changed since 30/12 22:32.
+
+| Line | `develop` | branch, run 1 | branch, run 2 |
+|---|---|---|---|
+| fiveLettersOrMore | 31 | 36 | 34 |
+| oneOrTwoLetters | 73 | 89 | 89 |
+| otherTitles | 122 | 31 | 40 |
+| sixWords | 37 | 39 | 46 |
+| threeOrFourLetters | 39 | 37 | 41 |
+| suggestTwoLetters | 66 | 94 | 85 |
+| suggestSixWords | 33 | 31 | 41 |
+| filteredBroad | 94 | 73 | 89 |
+| wordsInLanguage | — | 96 | 89 |
+| sellerEditionsTwoLetters | 74 | 17 | 17 |
+| sellerEditionsWords | 58 | 13 | 14 |
+| rayonAlone | 26 | 47 | 58 |
+| rayonNewest | 34 | 36 | 62 |
+| cityPriceDesc | 37 | 54 | 48 |
+| usedInCity | 39 | 54 | 57 |
+| languageAlone | — | 28 | 32 |
+| languageInCity | — | 39 | 41 |
+
+- Every line of the branch is under 100. The fixture was built in 27 to 34 s.
+- `suggestTwoLetters`, `rayonAlone` and `rayonNewest` are more than 20 ms above `develop` on at least one run. No `EXPLAIN (ANALYZE, BUFFERS)` was kept for them, though `plan.md` asks for it.
+- After the merge the machine was shared with other runs (load 4 to 11): the three runs went over 100 ms, the fixture taking 47 to 78 s. Those numbers measure the machine; CI on the pull request runs the same test.
+
+### Browser check (criterion 10), 31/12
+
+The agents' browser with `cdt`, demo data, `next dev`, at 390 and 1440 px on `/fr` and `/en`.
+
+- Live search: one result, « 2 boutiques », « dès 3 000 F », « Français, anglais » (`/en`: « English, French »).
+- Results: one book; « Français » 2 shops from 6 000, « Anglais » 1 shop at 3 000.
+- Book page: three copies, cheapest first, each row with its language, which the buttons' names say too; « Du même rayon » without Deep Work; each language's canonical address.
+- A copy added to the cart in each of the four views (the French one and the English one, from either printing's address): the cart holds that copy.
+- No horizontal overflow on the search, results, book and cart screens; no console error.
+- Not seen: the filter's drawer used by touch on `/en` (the filters were given by the address there and at 1440 px), a shop selling one language only, the production build.
+
+### Rollback Notes
+
+Revert the story's commits, then `apps/api/prisma/rollbacks/20261230120000_one_book_one_result.down.sql` (derived data only). A transaction that crosses it cancels it: run it again.

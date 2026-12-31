@@ -84,7 +84,7 @@ the proof-derived state comes from `ai-flow status`.
 ### Epic 08 — Paiement & argent (`epics/epic-08-payment/`)
 
 - 08-01 · Payer avec MTN · planned
-- 08-02 · Orange Money et paiements en double · planned
+- 08-02 · Payer avec Orange Money · planned
 - 08-03 · Frais de service et taux réglables · planned
 - 08-04 · Le grand livre et le séquestre · planned
 - 08-05 · Le numéro de versement vérifié · planned
@@ -93,6 +93,7 @@ the proof-derived state comes from `ai-flow status`.
 - 08-08 · Confiance à la boutique · planned
 - 08-09 · Rapprochement et vue de l'argent · planned
 - 08-10 · Les relevés de la boutique · planned
+- 08-11 · Un paiement identique : attendre, puis confirmer · planned
 
 ### Epic 09 — Remise & litiges (`epics/epic-09-handover-and-disputes/`)
 
@@ -142,7 +143,8 @@ the proof-derived state comes from `ai-flow status`.
 - 13-03 · Pages légales et conditions acceptées à l'inscription · planned
 - 13-04 · Sauvegardes chiffrées et restauration prouvée · planned
 - 13-05 · On voit les pannes en production · planned
-- 13-06 · Preview de bout en bout et checklist de lancement · planned
+- 13-06 · Checklist de lancement et répétition locale · planned
+- 13-07 · La préview en ligne, de bout en bout · blocked
 
 ### Epic 14 — Socle MVP (`epics/epic-14-mvp-foundation/`)
 

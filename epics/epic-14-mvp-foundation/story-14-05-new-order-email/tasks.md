@@ -19,7 +19,7 @@
 
 ## Human to-do
 
-- [ ] (before: deploy) Deploy 14-05 together with or after 07-07: the email's « Voir le colis » button opens `/<locale>/seller/orders/<ref>`, the parcel page story 07-07 builds (before it, the link reaches the not-found page).
+- [x] (before: deploy) Deploy 14-05 together with or after 07-07: the email's « Voir le colis » button opens `/<locale>/seller/orders/<ref>`, the parcel page story 07-07 builds (before it, the link reaches the not-found page). — obsolete (30/12/2026) : 07-07 est faite : la page `/seller/orders/[ref]` existe.
 
 ## Acceptance Traceability
 

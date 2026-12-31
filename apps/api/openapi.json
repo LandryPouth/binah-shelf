@@ -645,7 +645,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
             "content": {
               "application/json": {
                 "schema": {
@@ -655,7 +655,7 @@
             }
           },
           "409": {
-            "description": "EMAIL_TAKEN",
+            "description": "TERMS_VERSION_CHANGED (another version than the current one), or EMAIL_TAKEN",
             "content": {
               "application/json": {
                 "schema": {
@@ -1142,6 +1142,60 @@
           },
           "403": {
             "description": "REAUTH_REQUIRED: sign in with Google or Facebook again first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/terms": {
+      "post": {
+        "operationId": "MeController_acceptTerms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The current terms are recorded as accepted"
+          },
+          "400": {
+            "description": "TERMS_REQUIRED (the box not ticked), or VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TERMS_VERSION_CHANGED: another version than the current one was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -5186,7 +5240,7 @@
             }
           },
           "409": {
-            "description": "ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired)",
+            "description": "ORDER_NOT_CANCELLABLE: no longer awaiting payment (paid, or its 15 minutes over: it expired); ORDER_PAYMENT_UNDER_WAY: a payment is asked, unknown or received",
             "content": {
               "application/json": {
                 "schema": {
@@ -6219,6 +6273,166 @@
         },
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/payments": {
+      "post": {
+        "operationId": "PaymentsController_pay",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The payer is asked: a request on their phone (MTN), a code to dial (Orange, `dial`); while a payment is open, unknown or done, the same payment and nothing sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_PAYABLE: no longer awaiting payment, or its reservation ended; PAYMENT_TOO_LATE: less than 2 minutes of reservation left (4 for Orange); ORDER_SHOP_UNAVAILABLE: the shop was suspended since the order; PAYMENT_DUPLICATE_WAIT: the same number and amount were just asked (this order’s 600, or another order of the account under way for less than 10 minutes); PAYMENT_DUPLICATE_CONFIRM: send it again with `confirmDuplicate` (and `confirmOther` as shown). Both carry `details` `{ here, secondsLeft, other }`, `here`: this order has its own refusal; …_WAIT also carries `payableAfterWait`: the reservation still leaves time to pay once the wait is over, and `orangeSecondsLeft`: how long an Orange number can still be asked. Nothing sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PAYMENT_CONSENT_REQUIRED: an Orange payment without `consent: true`. Nothing written nor sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (`Retry-After`): more than 10 payments an hour from one account; without `Retry-After`, `details.limit` = `payingNumber`: more than 5 requests an hour to one number whatever the account, or 3 from this one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/orders/{ref}/payments/current": {
+      "get": {
+        "operationId": "PaymentsController_current",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the payment stands, as the page reads it every 3 s",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: an unknown operator or field, a number that is not a Cameroon mobile number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ORDER_NOT_FOUND: unknown, or another reader's; PAYMENT_NOT_FOUND: nothing asked yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
         ]
       }
     },
@@ -12633,12 +12847,22 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
           }
         },
         "required": [
           "email",
           "password",
-          "name"
+          "name",
+          "acceptTerms",
+          "termsVersion"
         ]
       },
       "UserRole": {
@@ -12681,6 +12905,9 @@
                 "$ref": "#/components/schemas/Locale"
               }
             ]
+          },
+          "termsAccepted": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12689,7 +12916,8 @@
           "email",
           "role",
           "emailVerified",
-          "locale"
+          "locale",
+          "termsAccepted"
         ]
       },
       "LoginDto": {
@@ -12884,6 +13112,23 @@
             ]
           }
         }
+      },
+      "AcceptTermsDto": {
+        "type": "object",
+        "properties": {
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "The box is ticked; anything but true is 400 TERMS_REQUIRED"
+          },
+          "termsVersion": {
+            "type": "string",
+            "description": "The terms version shown; not the current one: 409 TERMS_VERSION_CHANGED"
+          }
+        },
+        "required": [
+          "acceptTerms",
+          "termsVersion"
+        ]
       },
       "DeleteAccountDto": {
         "type": "object",
@@ -18134,6 +18379,235 @@
           "stockState"
         ]
       },
+      "OtherRequestDto": {
+        "type": "object",
+        "properties": {
+          "orderRef": {
+            "type": "string",
+            "example": "BNH-1512-0001"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "RECEIVED"
+            ],
+            "description": "OPEN: its request may still go through. RECEIVED: its money came."
+          }
+        },
+        "required": [
+          "orderRef",
+          "state"
+        ]
+      },
+      "PayOrderDto": {
+        "type": "object",
+        "properties": {
+          "operator": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "ORANGE"
+            ],
+            "description": "Read only for a number neither MTN nor Orange is known to own: any other number says its operator."
+          },
+          "msisdn": {
+            "type": "string",
+            "example": "671731430",
+            "description": "The paying number, 9 digits from 6 (spaces and a +237 prefix are dropped)."
+          },
+          "consent": {
+            "type": "boolean",
+            "description": "Required `true` when the operator is Orange: the payer read that they dial a code within 3 minutes."
+          },
+          "confirmDuplicate": {
+            "type": "boolean",
+            "description": "« Payer quand même » (story 08-11): a request identical to an earlier one is meant. Ignored when nothing asks for it."
+          },
+          "confirmOther": {
+            "description": "With `confirmDuplicate`: the other order’s request exactly as the reader was shown it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherRequestDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "operator",
+          "msisdn"
+        ]
+      },
+      "PaymentDialDto": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "ASKING",
+              "OPEN",
+              "OVER",
+              "NONE"
+            ],
+            "description": "ASKING: the operator has not answered yet. OPEN: dial `code`. OVER: the time is over. NONE: no usable code was given."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "The USSD code to dial, digits, `*` and `#` only; set in OPEN only."
+          },
+          "secondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds left to dial, on the server’s clock; set in OPEN only."
+          }
+        },
+        "required": [
+          "step",
+          "code",
+          "secondsLeft"
+        ]
+      },
+      "PaymentDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "WAIT",
+              "READY",
+              "CLOSED"
+            ],
+            "description": "WAIT: this number may be tried again in `secondsLeft`. READY: it may be, once confirmed. CLOSED: the reservation ends too soon for that."
+          },
+          "secondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds left of the wait, on the server’s clock; set in WAIT only."
+          },
+          "canPayOther": {
+            "type": "boolean",
+            "description": "The reservation still leaves time to pay with another number."
+          },
+          "holdSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds left of the reservation, on the server’s clock: when the page reads again, whatever the phone’s date."
+          },
+          "askSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds during which this payment’s number can still be asked (the reservation less its operator’s minimum): when the page reads again."
+          },
+          "orangeSecondsLeft": {
+            "type": "number",
+            "nullable": true,
+            "description": "Whole seconds during which an Orange number can still be asked; 0: « another number » can only be an MTN one."
+          },
+          "other": {
+            "nullable": true,
+            "description": "Another order of the reader’s with the same request, else null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OtherRequestDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "secondsLeft",
+          "canPayOther",
+          "holdSecondsLeft",
+          "askSecondsLeft",
+          "orangeSecondsLeft",
+          "other"
+        ]
+      },
+      "PaymentDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The order’s payment: the same one answers a replay."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING_PHONE",
+              "PAID",
+              "FAILED",
+              "CHECKING",
+              "REFUND_DUE"
+            ],
+            "description": "REFUND_DUE: the money came, but the order could no longer be paid: it is owed back to the reader."
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "REFUSED",
+              "DUPLICATE",
+              "BAD_NUMBER",
+              "UNAVAILABLE"
+            ],
+            "nullable": true,
+            "description": "Why it failed (state FAILED), else null."
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "MTN",
+              "ORANGE"
+            ]
+          },
+          "msisdn": {
+            "type": "string",
+            "example": "671731430",
+            "description": "The paying number (the reader’s own)."
+          },
+          "amountXaf": {
+            "type": "number",
+            "description": "Whole CFA francs asked."
+          },
+          "orderEnded": {
+            "type": "boolean",
+            "description": "The order can no longer be paid (expired, cancelled, or its reservation is over): a request still on the phone must not be confirmed."
+          },
+          "dial": {
+            "nullable": true,
+            "description": "An Orange payment awaiting its payer (WAITING_PHONE): what to show of the code; else null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentDialDto"
+              }
+            ]
+          },
+          "duplicate": {
+            "nullable": true,
+            "description": "A payment refused as a probable duplicate (failure DUPLICATE), its order not ended: when the same number may be tried again; else null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentDuplicateDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "paymentId",
+          "state",
+          "failure",
+          "operator",
+          "msisdn",
+          "amountXaf",
+          "orderEnded",
+          "dial",
+          "duplicate"
+        ]
+      },
       "VerifiedPhoneDto": {
         "type": "object",
         "properties": {
@@ -21696,6 +22170,7 @@
           "callbacks",
           "moderation",
           "orders",
+          "payments",
           "settings",
           "security"
         ]

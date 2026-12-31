@@ -1,0 +1,41 @@
+{
+  "generatedAt": "2026-12-31T04:29:24.652Z",
+  "story": "epics/epic-08-payment/story-08-11-duplicate-payments",
+  "ok": true,
+  "verdict": "pass",
+  "round": 1,
+  "dimensions": {
+    "architecture": "skipped",
+    "tests": "skipped",
+    "security": "skipped",
+    "quality": "skipped",
+    "e2e": "skipped"
+  },
+  "findingCounts": {
+    "p0": 0,
+    "p1": 0,
+    "p2": 0,
+    "p3": 6
+  },
+  "reviewer": "subagent",
+  "provenance": {
+    "capturedAt": "2026-12-31T04:29:22.350Z",
+    "git": {
+      "commit": "0d9b11a6550c68588c290c18411c94ac6d79b0c9",
+      "shortCommit": "0d9b11a",
+      "branch": "story-08-11-duplicate-payments",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "0ee5424491a121e5f634b2f58be4a72680e86072"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  }
+}

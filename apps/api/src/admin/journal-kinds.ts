@@ -3,7 +3,7 @@
  * `journal-kinds.spec.ts` holds them equal. Which chip of the owner's « Journal » (story 10-02) each
  * action code of the audit table belongs to; a code no kind lists shows under « Tout » only.
  */
-export const JOURNAL_KINDS = ['shops', 'callbacks', 'moderation', 'orders', 'settings', 'security'] as const;
+export const JOURNAL_KINDS = ['shops', 'callbacks', 'moderation', 'orders', 'payments', 'settings', 'security'] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number];
 
 export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
@@ -37,6 +37,12 @@ export const ACTION_KINDS: Readonly<Record<string, JournalKind>> = {
   DISPUTE_ESCALATED: 'orders',
   // The owner's decision on an escalated dispute (story 09-05).
   DISPUTE_DECIDED: 'orders',
+  // Story 08-01: the provider's answers to a reader's payment.
+  PAYMENT_SUCCEEDED: 'payments',
+  PAYMENT_FAILED: 'payments',
+  PAYMENT_UNMATCHED: 'payments',
+  // Story 08-11: a reader confirmed a request identical to an earlier one.
+  PAYMENT_DUPLICATE_CONFIRMED: 'payments',
   // A reader request the owner hides (story 11-04).
   REQUEST_HIDDEN: 'moderation',
   REQUEST_REPORTED: 'moderation',

@@ -9,6 +9,7 @@ import { routes } from "@/lib/navigation";
 import { type AuthErrorKey, type AuthField, type AuthMode, submitAuth } from "@/lib/auth-client";
 import { isLocale } from "@/lib/locale";
 import { PROVIDER_LABELS, type SocialNotice, type SocialProvider } from "@/lib/social";
+import { TermsCheckbox } from "@/components/legal/terms-checkbox";
 import { PasswordField, TextField } from "./fields";
 import { SocialButtons } from "./social-buttons";
 
@@ -41,6 +42,7 @@ export function AuthForm({
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<AuthErrorKey>();
   const [pending, setPending] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const login = kind === "login";
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -55,7 +57,8 @@ export function AuthForm({
       }),
     );
     setPending(true);
-    const outcome = await submitAuth(kind, values, { locale: isLocale(locale) ? locale : undefined });
+    const sent = login ? values : { ...values, acceptTerms };
+    const outcome = await submitAuth(kind, sent, { locale: isLocale(locale) ? locale : undefined });
     if (outcome.ok) {
       onSuccess();
       return;
@@ -63,8 +66,9 @@ export function AuthForm({
     setPending(false);
     setErrors(outcome.fields);
     setFormError(outcome.form);
-    const first = (["name", "email", "password"] as const).find((field) => outcome.fields[field]);
-    if (first) form.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+    const first = (["name", "email", "password", "acceptTerms"] as const).find((field) => outcome.fields[field]);
+    if (first === "acceptTerms") document.getElementById(`${id}-terms`)?.focus();
+    else if (first) form.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
   }
 
   return (
@@ -107,6 +111,17 @@ export function AuthForm({
           login={login}
           error={errors.password}
         />
+        {login ? null : (
+          <TermsCheckbox
+            id={`${id}-terms`}
+            checked={acceptTerms}
+            onCheckedChange={(checked) => {
+              setAcceptTerms(checked);
+              setErrors((before) => ({ ...before, acceptTerms: undefined }));
+            }}
+            error={errors.acceptTerms ? t("errors.termsRequired") : undefined}
+          />
+        )}
       </div>
 
       {formError ? (
@@ -127,11 +142,7 @@ export function AuthForm({
 
       {login ? null : (
         <p className="mt-5 text-[12.5px] leading-relaxed text-muted">
-          {t.rich("signup.legal", {
-            terms: (chunks) => <Link href={routes.help} className="text-ink underline underline-offset-2 hover:text-accent-strong">{chunks}</Link>,
-            privacy: (chunks) => <Link href={routes.help} className="text-ink underline underline-offset-2 hover:text-accent-strong">{chunks}</Link>,
-          })}{" "}
-          {t("signup.sell")}{" "}
+          {t("signup.phoneLater")} {t("signup.sell")}{" "}
           <Link href={routes.sellOnboarding} className="text-ink underline underline-offset-2 hover:text-accent-strong">
             {t("signup.sellAction")}
           </Link>

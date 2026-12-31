@@ -68,6 +68,8 @@ const client = {
   },
 };
 vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
+// The terms are accepted (terms-private-pages.test.tsx covers the pages that wait for it).
+vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: AdminDisputePage } = await import("@/app/[locale]/(admin)/admin/disputes/[id]/page");
 const { default: AdminDisputesPage } = await import("@/app/[locale]/(admin)/admin/disputes/page");

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SessionRefresh } from "@/components/auth/session-refresh";
+import { TermsPending } from "@/components/legal/terms-pending";
 import { RemovedState } from "@/components/seller/removed-state";
 import { DraftUnavailable } from "@/components/seller/studio/draft-unavailable";
 import { ClientMessages } from "@/components/shell/client-messages";
@@ -10,6 +11,7 @@ import { type Locale, withLocale } from "@/lib/locale";
 import { routes, studioHref } from "@/lib/navigation";
 import { openListingDraft } from "@/lib/seller-drafts-server";
 import { getMyListing } from "@/lib/seller-listings-server";
+import { awaitsTerms } from "@/lib/terms-page";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("studio");
@@ -23,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * (story 10-04) never opens the studio (409 `LISTING_REMOVED`): it shows why, with « Nous contacter ».
  */
 export default async function EditBookPage({ params }: { params: Promise<{ id: string; locale: string }> }) {
+  if (await awaitsTerms("seller")) return <TermsPending />;
   const { id, locale } = await params;
   const api = await visitorApi();
   const read = await openListingDraft(api, id);

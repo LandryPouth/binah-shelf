@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApiClient, type BookPage } from "@binah/openapi-client";
-import { getBookPage, markedOffer, teaser } from "@/lib/books";
+import { getBookPage, languageChoices, markedOffer, offersIn, teaser } from "@/lib/books";
 
 function clientAnswering(status: number, body: unknown, seen: string[] = []) {
   const fetch = async (input: URL | RequestInfo) => {
@@ -88,6 +88,39 @@ describe("markedOffer", () => {
     expect(markedOffer("gone", offers)).toBeNull();
     expect(markedOffer(undefined, offers)).toBeNull();
     expect(markedOffer("a", [])).toBeNull();
+  });
+});
+
+describe("the choice of language (story 15-13)", () => {
+  const offer = (listingId: string, shop: string, priceXaf: number, language: string | null) => ({ listingId, store: { slug: shop }, priceXaf, language });
+  const offers = [offer("en", "ngoa", 3000, "en"), offer("fr", "ngoa", 6000, "fr"), offer("comptoir", "comptoir", 8500, "fr"), offer("none", "atelier", 9000, null)];
+
+  it("one choice per language with its copies: the page's first, then by code, unknown last", () => {
+    expect(languageChoices(offers, "fr")).toEqual([
+      { key: "fr", language: "fr", count: 2 },
+      { key: "en", language: "en", count: 1 },
+      { key: "unknown", language: null, count: 1 },
+    ]);
+    expect(languageChoices(offers, "en").map((c) => c.key)).toEqual(["en", "fr", "unknown"]);
+  });
+
+  it("one language only, or none: no choice; a language and copies of none: two", () => {
+    expect(languageChoices([offers[1]!, offers[2]!], "fr")).toEqual([]);
+    expect(languageChoices([offers[3]!], "fr")).toEqual([]);
+    expect(languageChoices([], "fr")).toEqual([]);
+    expect(languageChoices([offers[1]!, offers[3]!], "fr").map((c) => c.key)).toEqual(["fr", "unknown"]);
+  });
+
+  it("?language= keeps its copies, their shops and prices; unknown: the copies of no known language", () => {
+    expect(offersIn(offers, "fr", null)).toEqual({ chosen: "fr", offers: [offers[1], offers[2]], shopsCount: 2, minPriceXaf: 6000, maxPriceXaf: 8500 });
+    expect(offersIn(offers, "unknown", null)).toEqual({ chosen: "unknown", offers: [offers[3]], shopsCount: 1, minPriceXaf: 9000, maxPriceXaf: 9000 });
+  });
+
+  it("ignored: none, unknown code, repeated, no copy here, one language only, or a marked copy of another language", () => {
+    for (const asked of [undefined, "de", "xx-yy", "", ["fr", "en"], ["fr"]]) expect(offersIn(offers, asked, null), String(asked)).toBeNull();
+    expect(offersIn([offers[1]!, offers[2]!], "fr", null)).toBeNull();
+    expect(offersIn(offers, "fr", "en")).toBeNull();
+    expect(offersIn(offers, "fr", "comptoir")?.chosen).toBe("fr");
   });
 });
 
