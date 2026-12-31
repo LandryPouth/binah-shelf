@@ -1,6 +1,6 @@
 # Story 13-06 — Checklist de lancement et répétition locale
 
-## Status: in-progress
+## Status: done
 
 Mode: **STANDARD** (docs, a script and its test, the existing journeys run locally). Scout: no. Starts once **13-01 to 13-05** and **14-07** have landed.
 
@@ -80,6 +80,8 @@ Walk with `cdt` on `next build && next start` (`CSP_ENFORCE=true`, placeholder k
 | #168: « Adresses » text on /account | ok | ok | ok | ok |
 
 Fixtures: parcel, code and dispute use the demo seed's paid orders; by SQL, the six photos and the found cover of one copy, the dispute's escalation (24 h otherwise) and two shops put back to pending between walks.
+
+Closing checks: `binah-heavy ai-flow verify --story` passed (typecheck, test, lint, lint:deps; 23 min with the wait for the slot). The harness warns that the criteria differ from those first written (reworded in review round 1, see Decisions) and that no coverage report was produced.
 
 Findings, no fix PR (no flow affected):
 
