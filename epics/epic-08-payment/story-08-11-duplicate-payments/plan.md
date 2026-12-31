@@ -85,6 +85,10 @@ Review round 3 (31/12/2026), each « Assumption (owner absent) »:
 - **The failure of a tap's read is told once**: the debt is cleared by a read that succeeds, and by the telling, or every retry would say it again.
 - **« Pour le moment » ends with `askSecondsLeft`**, counted on the page. It can still be said of a number that its own wait closes for good (the web cannot tell, and the words stay true).
 
+At closure (31/12/2026), after review round 3, « Assumption (owner absent) »:
+
+- **A French time holds no breaking space** (`doualaTime`, « 3 h 09 » on a phone was cut over two lines). In the one function every time of an order goes through, so the order and dial screens gain it too.
+
 ## No trap
 
 A reader who really wants two orders, or has only one number:
