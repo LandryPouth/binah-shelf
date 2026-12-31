@@ -127,6 +127,13 @@ export const PER_USER_LIMITS = {
 export const PAYOUT_CANCEL_LIMIT = { ttl: 3_600_000, limit: () => limitFrom('PAYOUT_CANCEL_ACCOUNT_LIMIT', 30) } as const;
 
 /**
+ * Cancels of ids with nothing to drop (review 3): 300 an hour, ten times the real cancels. A script
+ * looping on them stops taking the shop's lock; a cancel that has a number to drop is never refused
+ * by this one.
+ */
+export const PAYOUT_CANCEL_MISS_LIMIT = { ttl: 3_600_000, limit: () => limitFrom('PAYOUT_CANCEL_MISS_ACCOUNT_LIMIT', 300) } as const;
+
+/**
  * Payment requests to one number, whatever the account (story 08-01): 5 an hour, retries included.
  * The number is typed by the reader and may be anybody's: several accounts must not ring a
  * stranger's phone in a loop. Counted by `PayingNumberLimit` when a request leaves, never on a replay.
@@ -166,6 +173,7 @@ export const PER_USER_LIMIT_VARIABLES = [
   'PAYMENT_NUMBER_LIMIT',
   'PAYOUT_NUMBER_ACCOUNT_LIMIT',
   'PAYOUT_CANCEL_ACCOUNT_LIMIT',
+  'PAYOUT_CANCEL_MISS_ACCOUNT_LIMIT',
 ] as const;
 
 /**

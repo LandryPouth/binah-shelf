@@ -69,6 +69,9 @@ export const CONFIRMED_NOTICE_MS = 7 * 24 * 3600_000;
 /** What 08-06 pays to. */
 export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOperator; msisdn: string };
 
+/** A transaction's client: the bare one has `$connect`, which this refuses. */
+type InTransaction = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'> & { $connect?: never };
+
 /**
  * The number the shop may be paid on now, on the database's clock, or null: the only way another
  * module reads one. Null means « pay nothing ». A change not yet due leaves the old number; a number
@@ -76,15 +79,22 @@ export type ReadyPayoutNumber = { payoutNumberId: string; operator: PaymentOpera
  * nor any of a shop that is not approved (pending, suspended): its row is locked `FOR SHARE`, so a
  * suspension waits for the caller's transaction.
  *
- * It takes the shop's lock, so a cancel still being written is waited for. Pass the transaction that
- * records the payout: the number then cannot move before it commits. Keep that transaction short
- * (no provider call in it): the shop's writes wait for it. Call it before that transaction locks
- * the shop's row (`lockStore`'s order).
+ * It takes the shop's lock, so a cancel still being written is waited for. The caller's contract:
+ * - inside the transaction that records the payout: the number then cannot move before it commits.
+ *   A call outside one is refused, by the type and, where a caller's type widened the client, at
+ *   run time (both locks would be gone before the caller writes);
+ * - as that transaction's first statement, before any row lock (`lockStore`'s order): the account's
+ *   deletion takes the shop's lock, then the `User` row, then payment rows, so a transaction already
+ *   holding one of them may deadlock with it;
+ * - one shop per transaction, or several shops in a fixed order;
+ * - a short transaction, with no provider call in it: the shop's writes and its suspension wait.
  *
  * READ COMMITTED only: an older snapshot would answer a number replaced or cancelled since, so it
  * throws.
  */
-export async function payoutNumberReady(db: Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw'>, storeId: string): Promise<ReadyPayoutNumber | null> {
+export async function payoutNumberReady(db: InTransaction, storeId: string): Promise<ReadyPayoutNumber | null> {
+  // Only the bare client can connect: Prisma hides `$connect` from a transaction's.
+  if (typeof (db as { $connect?: unknown }).$connect === 'function') throw new Error('payoutNumberReady: call it inside a transaction');
   const [level] = await db.$queryRaw<{ isolation: string }[]>`SELECT current_setting('transaction_isolation') AS "isolation"`;
   if (level?.isolation !== 'read committed') throw new Error(`payoutNumberReady: READ COMMITTED only, not ${level?.isolation}`);
   await lockStore(db, storeId);

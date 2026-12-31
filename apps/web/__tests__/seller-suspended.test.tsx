@@ -216,6 +216,7 @@ describe("the payout number on the seller's pages (story 08-05)", () => {
     active: { id: "n-0", operator: "MTN", phoneMasked: "+237 6•• •• •• 21", holderName: "BRICE MBALLA", checkedAt: null, activeFrom: "2026-12-01T09:00:00.000Z" },
     pending: { id: "n-1", step: "SCHEDULED", operator: "MTN", phoneMasked: "+237 6•• •• •• 08", holderName: null, activeFrom: NOTICE.activeFrom },
     refused: null,
+    blockedNumbers: [],
     notice: NOTICE,
     canEdit: false,
     holderCheckOpen: true,
@@ -237,6 +238,21 @@ describe("the payout number on the seller's pages (story 08-05)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Annuler le changement" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Changer" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the last refusal still standing", { phoneMasked: "+237 6•• •• •• 21", reason: REASON, decidedAt: "2026-12-30T09:00:00.000Z", blocked: true }],
+    ["a number typed and dropped since", null],
+  ])("« Réglages » of a shop whose number was blocked, then suspended, %s: the reason is read (08-05, review 3)", async (_case, refused) => {
+    const block = { phoneMasked: "+237 6•• •• •• 21", reason: REASON, decidedAt: "2026-12-30T09:00:00.000Z" };
+    answers["/v1/seller/delivery"] = { status: 403, error: { error: { code: "SHOP_NOT_APPROVED" } } };
+    answers["/v1/seller/payout-number"] = { status: 200, data: { ...PAYOUT, active: null, pending: null, notice: null, refused, blockedNumbers: [block] } };
+    answers["/v1/me"] = { status: 200, data: { hasPassword: true, providers: [] } };
+    renderWithIntl(await SellerSettingsPage({}));
+    expect(screen.getByRole("heading", { level: 2, name: messages.sellerSettings.payout.title })).toBeInTheDocument();
+    expect(screen.getByText(/^Binah Shelf a bloqué le numéro/).textContent).toContain(`Raison\u00a0: ${REASON}`);
+    expect(screen.queryByRole("link", { name: messages.sellerSettings.notApproved.action })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Mot de passe actuel")).not.toBeInTheDocument();
   });
 

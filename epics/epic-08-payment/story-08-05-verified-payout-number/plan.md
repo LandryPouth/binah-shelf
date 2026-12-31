@@ -278,3 +278,27 @@ the seller's pages do not depend on it.
 - [x] P3-9 typography: no-break space before "?", masked and full numbers never break across lines
   - no-break space before « ? » in the French payout texts and mail; numbers inserted through `unbroken()`.
 
+### Round 3 — PASS (Opus, full diff at a0c3b86e, 31/12/2026)
+
+- [x] P2-1 `settings/page.tsx`, `payout-settings.tsx`, `payout-numbers.service.ts` `view` — a blocked shop often cannot read the reason (blocked then suspended; blocked while a change waits; both blocked), although the dialog, the email and the notice promise it — fix: the reason of every blocked number is read in the three cases, next to its masked number; one web test per case
+  Fixed: The API answers `blockedNumbers` (every block since the last number confirmed and kept, each with its masked number and reason), « Versements » lists them whatever waits, and a shop not approved still sees « Versements » when it has one or a refusal. Tests: `test/payout-number.e2e-spec.ts::R3 P2-1`; web `seller-suspended.test.tsx::blocked, then suspended`, `payout-settings.test.tsx::the paid number blocked while a change waits`, `::both numbers blocked` (seen failing first).
+- [x] P2-2 `payout-number.ts` `payoutNumberReady` — no test protects `FOR SHARE OF s` — fix: the reviewer's tests R3 a (a suspension waits for the reader) and R3 b (a read crossing a suspension answers null) in the e2e file
+  Fixed: Tests added: `test/payout-number.e2e-spec.ts::R3 P2-2` (two). Both seen failing with `FOR SHARE OF s` removed.
+- [x] P3-1 `owner-payout-numbers.service.ts` `block` — `promoteDue` has no test — fix: age a change by 73 h, block it, expect nothing payable and the old row `REPLACED`
+  Fixed: Test added: `test/payout-number.e2e-spec.ts::R3 P3-1`, seen failing with `promoteDue` removed from `block`.
+- [x] P3-2 `payout-number.ts` `isBlocked` — a refused number read as blocked stays green — fix: assert `refused.blocked === false` in AC2
+  Fixed: AC2 asserts `refused.blocked === false`: `test/payout-number.e2e-spec.ts::AC2`, seen failing with every refused number read as blocked.
+- [x] P3-3 block dialog, email, notice — a block holds for one shop only, the words do not say it — fix: words only, « pour cette boutique » / "for this shop"; the behaviour across shops does not change
+  Fixed: The dialog, the email, the notice and the seller’s line say « pour cette boutique » / "for this shop"; a `## Human to-do` line in `tasks.md`. Tests: web `payout-settings.test.tsx::a block is for this shop`, `admin-shops.test.tsx` (dialog), `test/payout-number.e2e-spec.ts::R3 P3-3, P3-7` (email).
+- [x] P3-4 `payout-numbers.service.ts` `view` — the reason disappears when the blocked number is older than 20 attempts — fix: the latest refused row through its own query
+  Fixed: The latest refused row and the blocks are read by their own queries. Test: `test/payout-number.e2e-spec.ts::R3 P3-4` (seen failing first).
+- [x] P3-5 `payout-number.ts` `payoutNumberReady` — the caller contract is incomplete and the bare client is accepted — fix: the full contract in the comment and in 08-06's notes; a call outside a transaction refused
+  Fixed: Full contract in the comment and in 08-06’s `spec.md`; the bare client is refused by the type (`$connect?: never`) and at run time (a widened type passes the check). Test: `test/payout-number.e2e-spec.ts::R3 P3-5` (seen failing first). `::08-06’s read waits for a write` now reads inside a transaction.
+- [x] P3-6 journal messages — no label for `ACTIVE` and `SCHEDULED` — fix: two labels in fr and en
+  Fixed: « Actif » / « Prévu », "Active" / "Scheduled". Test: web `admin-journal.test.tsx::a payout number’s states read as words` (seen failing first).
+- [x] P3-7 `payout-number-notices.ts` — the masked number breaks across two lines in the email — fix: no-break spaces in the emails
+  Fixed: No-break spaces in the three payout emails. Test: `test/payout-number.e2e-spec.ts::R3 P3-3, P3-7`, seen failing with plain spaces.
+- [x] P3-8 `all-shops.tsx` — a suspended shop's number still reads « Numéro payé » — fix: another label
+  Fixed: A suspended shop’s paid number reads « Numéro non payé tant que la boutique est suspendue ». Test: web `admin-shops.test.tsx::a suspended shop’s number is not said paid` (seen failing first).
+- [x] P3-9 `payout-numbers.controller.ts` `:id/cancel` — ids that do not count have no per-account limit — fix: a high ceiling of their own, which never stops a cancel that has a number to drop
+  Fixed: 300 an hour for ids with nothing to drop (`PAYOUT_CANCEL_MISS_LIMIT`): past it such an id costs one read, no transaction, no lock; a number with something to drop is always dropped (within its own 30). Test: `test/payout-number.e2e-spec.ts::R3 P3-9` (seen failing first).

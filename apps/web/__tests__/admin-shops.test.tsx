@@ -221,7 +221,7 @@ describe("« Bloquer ce numéro » in « Toutes les boutiques » (story 08-05, r
 
     await user.click(within(row).getByRole("button", { name: "Bloquer le numéro +237 6•• •• •• 21 de Librairie Le Baobab" }));
     const ask = await screen.findByRole("alertdialog", { name: /^Bloquer ce numéro\s\?$/ });
-    expect(ask).toHaveTextContent("Rien ne sera versé au +237 6•• •• •• 21.");
+    expect(ask).toHaveTextContent("Rien ne sera versé au +237 6•• •• •• 21 pour cette boutique.");
     await user.type(within(ask).getByRole("textbox", { name: "Raison" }), "court");
     await user.click(within(ask).getByRole("button", { name: "Bloquer" }));
     expect(within(ask).getByRole("alert")).toHaveTextContent("10 caractères au moins");
@@ -233,6 +233,16 @@ describe("« Bloquer ce numéro » in « Toutes les boutiques » (story 08-05, r
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Le numéro de Librairie Le Baobab est bloqué."));
     expect(calls.filter((c) => c.method === "POST")).toEqual([{ url: "/api/v1/admin/payout-numbers/n-1/block", method: "POST", body: { reason: "court : la boutique a appelé" } }]);
     await waitFor(() => expect(lists().length).toBeGreaterThan(reads));
+  });
+
+  it("a suspended shop's number is not said paid (review 3, P3-8)", async () => {
+    setViewport(1440);
+    payable = [{ ...paid, storeId: PAGE.id }];
+    await page();
+    const row = (await screen.findByText("Page 237")).closest("li")!;
+    await waitFor(() => expect(row).toHaveTextContent("Numéro non payé tant que la boutique est suspendue : MTN · +237 6•• •• •• 21"));
+    expect(row).not.toHaveTextContent("Numéro payé");
+    expect(within(row).getByRole("button", { name: "Bloquer le numéro +237 6•• •• •• 21 de Page 237" })).toBeInTheDocument();
   });
 
   it("a number that moved meanwhile: said, and the list is read again", async () => {

@@ -12,6 +12,9 @@ import { e164Of, maskedNumber } from './payout-number.js';
 const SETTINGS_PATH = '/seller/settings';
 const QUERY = { tab: 'payout' };
 
+/** The masked number as an email writes it: its spaces never break across two lines. */
+const written = (msisdn: string) => maskedNumber(msisdn).replaceAll(' ', '\u00a0');
+
 /**
  * Who hears of a confirmed payout number (story 08-05): the shop owner's account by email; and for
  * a change, the number paid until then, on WhatsApp, so that whoever holds it can say « that was
@@ -55,7 +58,7 @@ export class PayoutNumberNotices implements OnModuleInit {
         () =>
           composeMail(to, locale, {
             key: change ? 'payoutNumberChanging' : 'payoutNumberSet',
-            params: { shop: shop.name, number: maskedNumber(row.msisdn), date: formatDateTime(locale, row.activeFrom!) },
+            params: { shop: shop.name, number: written(row.msisdn), date: formatDateTime(locale, row.activeFrom!) },
             link: webLink(SETTINGS_PATH, locale, { query: QUERY }),
           }),
         'Payout number mail not sent',
@@ -78,7 +81,7 @@ export class PayoutNumberNotices implements OnModuleInit {
       deliverLater(
         this.mail,
         this.logger,
-        () => composeMail(to, locale, { key: 'payoutNumberBlocked', params: { shop: shop.name, number: maskedNumber(row.msisdn) }, link: webLink(SETTINGS_PATH, locale, { query: QUERY }) }),
+        () => composeMail(to, locale, { key: 'payoutNumberBlocked', params: { shop: shop.name, number: written(row.msisdn) }, link: webLink(SETTINGS_PATH, locale, { query: QUERY }) }),
         'Payout number mail not sent',
         { storeSlug: shop.slug },
       );

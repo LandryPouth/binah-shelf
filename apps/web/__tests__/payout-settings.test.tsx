@@ -3,12 +3,14 @@ import { setViewport } from "@binah/ui/test/viewport";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PayoutSettings } from "@/components/seller/settings/payout-settings";
+import enMessages from "../messages/en.json";
+import messages from "../messages/fr.json";
 import { renderWithIntl } from "./intl";
 
 const toastSuccess = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() } }));
 
-const NONE: PayoutNumberView = { active: null, pending: null, refused: null, notice: null, canEdit: true, holderCheckOpen: true };
+const NONE: PayoutNumberView = { active: null, pending: null, refused: null, blockedNumbers: [], notice: null, canEdit: true, holderCheckOpen: true };
 const PASSWORD = { hasPassword: true, providers: [] };
 const SOCIAL = { hasPassword: false, providers: ["google" as const] };
 const ACTIVE = { operator: "ORANGE", phoneMasked: "+237 6•• •• •• 21", holderName: "BRICE MBALLA", checkedAt: "2026-03-03T10:00:00.000Z" } as const;
@@ -174,20 +176,47 @@ describe("« Réglages » › Versements (story 08-05)", () => {
   const BLOCKED = { change: false, phoneMasked: ACTIVE.phoneMasked, confirmedAt: "2026-12-20T09:00:00.000Z", activeFrom: "2026-12-20T09:00:00.000Z", blockedAt: "2026-12-30T09:00:00.000Z" };
 
   it("a blocked number: said with the reason, once, and the form is offered again", () => {
-    show(view({ refused: { phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", blocked: true }, notice: BLOCKED }));
-    expect(screen.getByText("Binah Shelf a bloqué le numéro +237 6•• •• •• 21 : rien n’y sera versé. Raison : La boutique a appelé")).toBeInTheDocument();
+    show(view({ refused: { phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", blocked: true }, blockedNumbers: [{ phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", decidedAt: BLOCKED.blockedAt }], notice: BLOCKED }));
+    expect(screen.getByText("Binah Shelf a bloqué le numéro +237 6•• •• •• 21 : rien n’y sera versé pour cette boutique. Raison : La boutique a appelé")).toBeInTheDocument();
     expect(screen.queryByText(/a été bloqué le/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Numéro Mobile Money (MTN ou Orange)")).toBeInTheDocument();
   });
 
   it("a block said by the notice while another number is on its way; no old number is promised", async () => {
     show(view({ notice: BLOCKED, pending: pending("SCHEDULED", { activeFrom: "2027-01-03T09:30:00.000Z" }) }));
-    expect(screen.getByText("Le numéro de versement +237 6•• •• •• 21 a été bloqué le 30 déc. 2026 : rien n’y sera versé.")).toBeInTheDocument();
+    expect(screen.getByText("Le numéro de versement +237 6•• •• •• 21 a été bloqué le 30 déc. 2026 : rien n’y sera versé pour cette boutique.")).toBeInTheDocument();
     expect(screen.getByText("Une question ?")).toBeInTheDocument();
     expect(screen.queryByText(/ancien numéro/)).not.toBeInTheDocument();
     expect(screen.getByText("MTN MoMo · +237 6•• •• •• 08. D’ici là, aucun numéro n’est payé.")).toBeInTheDocument();
     click("Annuler le changement");
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Aucun numéro ne sera payé tant que vous n’en aurez pas saisi un autre.");
+  });
+
+  it("the paid number blocked while a change waits: its reason is read next to it, under the number on its way (review 3)", () => {
+    show(view({ pending: pending("SCHEDULED", { activeFrom: "2027-01-03T09:30:00.000Z" }), blockedNumbers: [{ phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", decidedAt: BLOCKED.blockedAt }], notice: BLOCKED }));
+    expect(screen.getByText("Binah Shelf a bloqué le numéro +237 6•• •• •• 21 : rien n’y sera versé pour cette boutique. Raison : La boutique a appelé")).toBeInTheDocument();
+    expect(screen.getByText(/^Nouveau numéro actif le/)).toBeInTheDocument();
+    // Said once, with its reason.
+    expect(screen.queryByText(/a été bloqué le/)).not.toBeInTheDocument();
+  });
+
+  it("both numbers blocked: each reason next to its masked number, the form offered again (review 3)", () => {
+    const second = { phoneMasked: "+237 6•• •• •• 08", reason: "Raison du second blocage", decidedAt: "2026-12-30T10:00:00.000Z" };
+    show(view({ refused: { ...second, blocked: true }, blockedNumbers: [second, { phoneMasked: ACTIVE.phoneMasked, reason: "La boutique a appelé", decidedAt: BLOCKED.blockedAt }], notice: { ...BLOCKED, phoneMasked: second.phoneMasked, blockedAt: second.decidedAt } }));
+    const lines = screen.getAllByText(/^Binah Shelf a bloqué le numéro/).map((line) => line.textContent!.replaceAll("\u00a0", " "));
+    expect(lines).toEqual([
+      "Binah Shelf a bloqué le numéro +237 6•• •• •• 08 : rien n’y sera versé pour cette boutique. Raison : Raison du second blocage",
+      "Binah Shelf a bloqué le numéro +237 6•• •• •• 21 : rien n’y sera versé pour cette boutique. Raison : La boutique a appelé",
+    ]);
+    expect(screen.getByLabelText("Numéro Mobile Money (MTN ou Orange)")).toBeInTheDocument();
+  });
+
+  it("a block is for this shop, in both languages (review 3, P3-3)", () => {
+    for (const [words, scope] of [[messages, "pour cette boutique"], [enMessages, "for this shop"]] as const) {
+      expect(words.sellerSettings.payout.blocked).toContain(scope);
+      expect(words.sellerSettings.payout.notice.blocked).toContain(scope);
+      expect(words.adminDesk.shops.payout.description).toContain(scope);
+    }
   });
 
   it("a « Oui » too late: said, and the page is read again", async () => {

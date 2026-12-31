@@ -17,13 +17,13 @@ A payout to a wrong number is lost forever. Before its first payout, a shop give
 
 ## Acceptance Criteria
 
-- [ ] Given Page 237 without a payout number, When it enters a number, types the WhatsApp code and confirms the holder's name, Then the number is active and one `PAYOUT_NUMBER_SET` line exists.
-- [ ] Given a holder name the shop rejects, When it answers « Non », Then the number is `NEEDS_OWNER`, no payout can use it, and the owner sees it under « À traiter ».
-- [ ] Given an active number, When the shop sets a new one, Then the old stays active for 72 h, a notice goes to the old number, and after 72 h the new one is active; a cancellation before stops it.
-- [ ] Given any request to the v1 identity route, When logs and Sentry events are read, Then no URL, user or password appears (masking spec).
-- [ ] Given production without `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD`, When the API starts with `PAYMENT_PROVIDER=mmgate`, Then it refuses, naming the variables.
-- [ ] Given another shop or a reader, When they call the payout-number routes, Then 403/404.
-- [ ] Given « Versements » at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then it matches board Vendeur-reglages with shadcn components only.
+- [x] Given Page 237 without a payout number, When it enters a number, types the WhatsApp code and confirms the holder's name, Then the number is active and one `PAYOUT_NUMBER_SET` line exists. — Proven by `apps/api/test/payout-number.e2e-spec.ts::AC1: the first number` with the simulated holder names; against MMGate the name is read only once the v1 contract is filled in (Human to-do).
+- [x] Given a holder name the shop rejects, When it answers « Non », Then the number is `NEEDS_OWNER`, no payout can use it, and the owner sees it under « À traiter ». — Proven by `apps/api/test/payout-number.e2e-spec.ts::AC2: « Non » → NEEDS_OWNER`.
+- [x] Given an active number, When the shop sets a new one, Then the old stays active for 72 h, a notice goes to the old number, and after 72 h the new one is active; a cancellation before stops it. — Proven by `apps/api/test/payout-number.e2e-spec.ts::AC3: a change waits 72 h` and `::AC3: a cancel before the 72 h`.
+- [ ] Given any request to the v1 identity route, When logs and Sentry events are read, Then no URL, user or password appears (masking spec). — Open: MMGate’s v1 contract is not filled in (`MMGATE_IDENTITY_CONTRACT` is null), so no real request exists. `holder-names.spec.ts` and `holder-names.sentry.spec.ts` prove the masking for the route shape the study names and a test contract; check it again against the real paths.
+- [x] Given production without `MMGATE_V1_USER` / `MMGATE_V1_PASSWORD`, When the API starts with `PAYMENT_PROVIDER=mmgate`, Then it refuses, naming the variables. — Proven by `apps/api/src/payments/payments.boot.spec.ts::production with mmgate and no v1 account refuses to build`.
+- [x] Given another shop or a reader, When they call the payout-number routes, Then 403/404. — Proven by `apps/api/test/payout-number.e2e-spec.ts::AC6: anonymous 401`.
+- [ ] Given « Versements » at 390 px and 1440 px in `/fr` and `/en`, When rendered, Then it matches board Vendeur-reglages with shadcn components only. — Open: no test proves the match with the board (the spec’s 72 h rules already differ from it); looked at in a browser only, shadcn checked by `scripts/check-native-elements.mjs`.
 
 ## Edge Cases
 

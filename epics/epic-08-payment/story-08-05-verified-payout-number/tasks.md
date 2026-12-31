@@ -25,6 +25,7 @@
 - [ ] (before: deploy) Submit the Meta template `payout_number_changing` (params: shop, date, link) and set `WHATSAPP_TEMPLATE_PAYOUT_NUMBER_CHANGING`: the WhatsApp variables are all-or-none, so the API with WhatsApp configured refuses to start without it.
 - [ ] (before: deploy) The payout emails say « Répondez à cet email » / « Reply to this email »: the address of `EMAIL_FROM` needs a mailbox somebody reads (or forwards), else a shop's « ce n'est pas moi » is lost.
 - [ ] (before: deploy) Legal review of the new processing: the shop's payout number, the holder's name and the owner's name recorded at the shop's approval (register and processors updated; the public privacy page was not changed).
+- [ ] (later) The owner may ask that a number blocked at one shop goes to the desk when another shop types it: today it does only if the holder’s name does not match.
 
 ## Test Exemption
 
@@ -36,6 +37,8 @@ Renamed, not removed (the assertions are kept or added to, none weakened):
 Changed expectation: `apps/web/__tests__/admin-desk.test.tsx` « a note written before « Valider »… » and « « Demander un complément » sends the note… » now expect `ownerName` in the approval's body besides the note: the request gained that field (review 2, P3-4).
 
 Changed helper: `apps/web/__tests__/admin-shops.test.tsx` `lists()` counts the reads of the shop list only, not the new read of the payout numbers; its expectations are unchanged.
+
+Changed by review 3 (none weakened): the words of a block gained « pour cette boutique », so the expected strings of `payout-settings.test.tsx` (« a blocked number », « a block said by the notice ») and of the dialog in `admin-shops.test.tsx` gained them; the API's view gained `blockedNumbers`, added to the fixtures of `payout-settings.test.tsx` and `seller-suspended.test.tsx` and to AC1's exact shape; `payout-number.e2e-spec.ts::08-06’s read waits for a write` reads inside a transaction, the bare client being refused now, with the same assertions.
 
 ## Result
 

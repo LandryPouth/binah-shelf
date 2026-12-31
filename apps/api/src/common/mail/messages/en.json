@@ -61,7 +61,7 @@
   },
   "payoutNumberBlocked": {
     "subject": "Your payout number is blocked",
-    "line": "Binah Shelf blocked the payout number {number} of {shop}: nothing will be paid to it. Open your payouts to read why. A question? Reply to this email.",
+    "line": "Binah Shelf blocked the payout number {number} of {shop}: nothing will be paid to it for this shop. Open your payouts to read why. A question? Reply to this email.",
     "button": "See my payouts"
   }
 }

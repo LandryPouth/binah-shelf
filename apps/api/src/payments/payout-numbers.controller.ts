@@ -102,7 +102,7 @@ export class SellerPayoutNumberController {
   @ApiForbiddenResponse({ type: ApiErrorDto, description: 'SHOP_NOT_APPROVED: the session’s user owns no shop' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: NOT_FOUND })
   @ApiConflictResponse({ type: ApiErrorDto, description: `PAYOUT_NUMBER_ALREADY_ACTIVE: its 72 h ended; ${STALE}` })
-  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel)' })
+  @ApiTooManyRequestsResponse({ type: ApiErrorDto, description: 'RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel), or too many ids with nothing to drop (perUserPayoutCancelMiss)' })
   cancel(@CurrentUser() user: SessionUser, @Param('id') id: string): Promise<PayoutNumberViewDto> {
     return this.numbers.cancel(user, id);
   }

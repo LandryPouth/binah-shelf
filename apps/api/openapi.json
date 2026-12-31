@@ -6921,7 +6921,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel)",
+            "description": "RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel), or too many ids with nothing to drop (perUserPayoutCancelMiss)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19608,6 +19608,27 @@
           "blocked"
         ]
       },
+      "BlockedPayoutNumberDto": {
+        "type": "object",
+        "properties": {
+          "phoneMasked": {
+            "type": "string",
+            "example": "+237 6•• •• •• 21"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phoneMasked",
+          "reason",
+          "decidedAt"
+        ]
+      },
       "ConfirmedPayoutNoticeDto": {
         "type": "object",
         "properties": {
@@ -19675,6 +19696,13 @@
               }
             ]
           },
+          "blockedNumbers": {
+            "description": "Every number blocked since the shop last had another one confirmed, latest first: the shop reads each reason",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedPayoutNumberDto"
+            }
+          },
           "notice": {
             "nullable": true,
             "description": "The last number approved or blocked, for 7 days: said on the seller’s pages",
@@ -19698,6 +19726,7 @@
           "active",
           "pending",
           "refused",
+          "blockedNumbers",
           "notice",
           "canEdit",
           "holderCheckOpen"

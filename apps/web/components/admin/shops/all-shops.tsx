@@ -258,14 +258,14 @@ function ShopRow({
         </Button>
       </span>
       {numbers.map((number) => (
-        <PayoutLine key={number.id} shop={shop.name} number={number} onBlock={() => onBlock(number)} />
+        <PayoutLine key={number.id} shop={shop.name} suspended={suspended} number={number} onBlock={() => onBlock(number)} />
       ))}
     </li>
   );
 }
 
-/** A payout number of the shop, paid or about to be (masked), and « Bloquer le numéro ». */
-function PayoutLine({ shop, number, onBlock }: { shop: string; number: PayablePayoutNumber; onBlock: () => void }) {
+/** A payout number of the shop, paid or about to be (masked), and « Bloquer le numéro ». A suspended shop is paid nothing. */
+function PayoutLine({ shop, suspended, number, onBlock }: { shop: string; suspended: boolean; number: PayablePayoutNumber; onBlock: () => void }) {
   const t = useTranslations("adminDesk.shops.payout");
   const payouts = useTranslations("adminDesk.payouts");
   const format = useFormat();
@@ -273,7 +273,7 @@ function PayoutLine({ shop, number, onBlock }: { shop: string; number: PayablePa
   return (
     <span className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 wide:col-span-4" data-payout-number={number.id}>
       <span className="min-w-0 text-[13.5px] break-words text-ink-2">
-        {number.status === "ACTIVE" ? t("active", values) : t("scheduled", { ...values, date: format.date(number.activeFrom) })}
+        {number.status === "ACTIVE" ? (suspended ? t("suspended", values) : t("active", values)) : t("scheduled", { ...values, date: format.date(number.activeFrom) })}
         {number.holderName ? ` · ${number.holderName}` : null}
       </span>
       <Button type="button" variant="outline" className={actionClass} aria-label={t("blockNamed", { number: number.phoneMasked, shop })} onClick={onBlock}>

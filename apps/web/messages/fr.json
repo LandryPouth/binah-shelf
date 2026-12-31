@@ -1375,12 +1375,13 @@
       },
       "payout": {
         "active": "Numéro payé : {operator} · {number}",
+        "suspended": "Numéro non payé tant que la boutique est suspendue : {operator} · {number}",
         "scheduled": "Numéro prévu le {date} : {operator} · {number}",
         "holder": "{name}",
         "block": "Bloquer le numéro",
         "blockNamed": "Bloquer le numéro {number} de {shop}",
         "title": "Bloquer ce numéro ?",
-        "description": "Rien ne sera versé au {number}. La boutique est prévenue et lit la raison. Ce numéro ne sera payé à nouveau qu’après un nouveau code et votre confirmation. Un autre numéro de la boutique, payé ou prévu, le reste.",
+        "description": "Rien ne sera versé au {number} pour cette boutique. La boutique est prévenue et lit la raison. Elle ne sera payée à nouveau sur ce numéro qu’après un nouveau code et votre confirmation. Un autre numéro de la boutique, payé ou prévu, le reste.",
         "confirm": "Bloquer",
         "blockedToast": "Le numéro de {shop} est bloqué.",
         "errors": {
@@ -2561,10 +2562,10 @@
         "notYou": "Ce n’est pas vous ?",
         "contact": "Contactez-nous",
         "see": "Voir mes versements",
-        "blocked": "Le numéro de versement {number} a été bloqué le {date} : rien n’y sera versé.",
+        "blocked": "Le numéro de versement {number} a été bloqué le {date} : rien n’y sera versé pour cette boutique.",
         "question": "Une question ?"
       },
-      "blocked": "Binah Shelf a bloqué le numéro {number} : rien n’y sera versé. Raison : {reason}"
+      "blocked": "Binah Shelf a bloqué le numéro {number} : rien n’y sera versé pour cette boutique. Raison : {reason}"
     }
   },
   "cart": {
@@ -4215,7 +4216,9 @@
         "FOUND": "Trouvée",
         "READY_FOR_HANDOVER": "Prêt à remettre",
         "HANDED_OVER": "Remis",
-        "NONE": "Aucune"
+        "NONE": "Aucune",
+        "ACTIVE": "Actif",
+        "SCHEDULED": "Prévu"
       },
       "enabled": {
         "true": "Oui",

@@ -61,7 +61,7 @@
   },
   "payoutNumberBlocked": {
     "subject": "Votre numéro de versement est bloqué",
-    "line": "Binah Shelf a bloqué le numéro de versement {number} de {shop} : rien n’y sera versé. Ouvrez vos versements pour lire la raison. Une question ? Répondez à cet email.",
+    "line": "Binah Shelf a bloqué le numéro de versement {number} de {shop} : rien n’y sera versé pour cette boutique. Ouvrez vos versements pour lire la raison. Une question ? Répondez à cet email.",
     "button": "Voir mes versements"
   }
 }

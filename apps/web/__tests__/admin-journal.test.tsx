@@ -32,7 +32,7 @@ vi.mock("@/lib/api", () => ({ visitorApi: async () => client, api: client }));
 vi.mock("@/lib/terms-page", () => ({ awaitsTerms: async () => false }));
 
 const { default: JournalPage } = await import("@/app/[locale]/(admin)/admin/journal/page");
-const { JournalList } = await import("@/components/admin/journal/journal-list");
+const { JournalList, valueLabel } = await import("@/components/admin/journal/journal-list");
 const { AdminNavLinks } = await import("@/components/admin/admin-nav-links");
 const { adminNavItems } = await import("@/lib/admin-nav");
 
@@ -263,6 +263,14 @@ describe("/admin/journal (story 10-02)", () => {
 });
 
 describe("/en/admin/journal (story 10-02)", () => {
+  it("a payout number's states read as words, never as codes, in both languages (08-05, review 3)", async () => {
+    for (const [words, locale, active, scheduled] of [[messages, "fr", "Actif", "Prévu"], [en, "en", "Active", "Scheduled"]] as const) {
+      const t = createTranslator({ locale, messages: words, namespace: "journal" });
+      expect(valueLabel(t as never, "status", "ACTIVE")).toBe(active);
+      expect(valueLabel(t as never, "status", "SCHEDULED")).toBe(scheduled);
+    }
+  });
+
   it("labels, chips and the overlay's field names read in English", async () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>

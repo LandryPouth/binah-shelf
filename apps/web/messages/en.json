@@ -2421,10 +2421,10 @@
         "notYou": "Not you?",
         "contact": "Contact us",
         "see": "See my payouts",
-        "blocked": "The payout number {number} was blocked on {date}: nothing will be paid to it.",
+        "blocked": "The payout number {number} was blocked on {date}: nothing will be paid to it for this shop.",
         "question": "A question?"
       },
-      "blocked": "Binah Shelf blocked the number {number}: nothing will be paid to it. Reason: {reason}"
+      "blocked": "Binah Shelf blocked the number {number}: nothing will be paid to it for this shop. Reason: {reason}"
     }
   },
   "myAccount": {
@@ -2842,12 +2842,13 @@
       },
       "payout": {
         "active": "Number paid: {operator} · {number}",
+        "suspended": "Number not paid while the shop is suspended: {operator} · {number}",
         "scheduled": "Number due on {date}: {operator} · {number}",
         "holder": "{name}",
         "block": "Block the number",
         "blockNamed": "Block the number {number} of {shop}",
         "title": "Block this number?",
-        "description": "Nothing will be paid to {number}. The shop is told and reads the reason. This number is paid again only after a new code and your confirmation. Another number of the shop, paid or due, stays.",
+        "description": "Nothing will be paid to {number} for this shop. The shop is told and reads the reason. This shop is paid on this number again only after a new code and your confirmation. Another number of the shop, paid or due, stays.",
         "confirm": "Block",
         "blockedToast": "The number of {shop} is blocked.",
         "errors": {
@@ -4215,7 +4216,9 @@
         "FOUND": "Found",
         "READY_FOR_HANDOVER": "Ready to hand over",
         "HANDED_OVER": "Handed over",
-        "NONE": "None"
+        "NONE": "None",
+        "ACTIVE": "Active",
+        "SCHEDULED": "Scheduled"
       },
       "enabled": {
         "true": "Yes",

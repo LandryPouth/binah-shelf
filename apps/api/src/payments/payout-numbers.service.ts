@@ -160,17 +160,22 @@ export class PayoutNumbers {
   /**
    * The number on its way is dropped; a change not yet due never takes effect. This safety write has
    * its own limit, counted only when there is something to drop: a stolen session cannot use it up
-   * with the other writes, nor with ids that name nothing.
+   * with the other writes, nor with ids that name nothing. Those have a high ceiling of their own:
+   * past it, such an id costs one read, no transaction and no lock, and a number that has something
+   * to drop is still dropped.
    */
   async cancel(user: SessionUser, id: string): Promise<PayoutNumberViewDto> {
     const shop = await ownShop(this.prisma, user.id);
-    await this.prisma.$transaction(async (tx) => {
+    if (this.cancels.missedOut(user.id) && !(await this.droppable(shop.id, id))) throw this.cancels.tooMany('perUserPayoutCancelMiss');
+    let counted = false;
+    const dropping = this.prisma.$transaction(async (tx) => {
       await lockStore(tx, shop.id);
       await promoteDue(tx, shop.id);
       const row = await this.ownRow(tx, shop.id, id);
       if (row.status === 'ACTIVE') throw new ApiError(HttpStatus.CONFLICT, 'PAYOUT_NUMBER_ALREADY_ACTIVE', 'Ce numéro est déjà actif : saisissez-en un autre pour le changer.');
       if (!IN_PROGRESS.includes(row.status)) throw payoutNumberStale();
       this.cancels.take(user.id);
+      counted = true;
       // On the database's clock once more: never a number whose 72 h ended since.
       const cancelled = await tx.$executeRaw`
         UPDATE "PayoutNumber" SET "status" = 'CANCELLED', "holderName" = NULL,
@@ -181,7 +186,19 @@ export class PayoutNumbers {
       if (row.status === 'SCHEDULED')
         await this.audit.record(tx, { actorId: user.id, action: PAYOUT_NUMBER_CANCELLED, subjectType: 'Store', subjectId: shop.id, after: { phone: maskedNumber(row.msisdn), operator: row.operator } });
     });
+    await dropping.catch((error: unknown) => {
+      // Unknown, or nothing left to drop. Not the cancel's own 429, which had a number to drop.
+      if (!counted && error instanceof ApiError && error.getStatus() !== HttpStatus.TOO_MANY_REQUESTS) this.cancels.miss(user.id);
+      throw error;
+    });
     return this.view(shop.id, shop.approved);
+  }
+
+  /** Whether `id` names a number of this shop that a cancel could drop now: a plain read, no lock. */
+  private async droppable(storeId: string, id: string): Promise<boolean> {
+    const row = await this.prisma.payoutNumber.findFirst({ where: { id: payoutNumberId(id), storeId, status: { in: [...IN_PROGRESS] } }, select: { activeFrom: true } });
+    // A change whose 72 h passed is the active number: nothing left to drop.
+    return row !== null && (row.activeFrom === null || row.activeFrom > (await databaseNow(this.prisma)));
   }
 
   /**
@@ -218,15 +235,23 @@ export class PayoutNumbers {
     const { active, pending } = effective(rows, now);
     // The last number approved or blocked, when it is recent: said on the seller's pages (a mail may be lost).
     const since = new Date(now.getTime() - CONFIRMED_NOTICE_MS);
-    const [approved, blocked] = await Promise.all([
+    const [approved, blocked, kept, refused] = await Promise.all([
       this.prisma.payoutNumber.findFirst({ where: { storeId, status: { in: ['SCHEDULED', 'ACTIVE', 'REPLACED'] }, confirmedAt: { gt: since } }, orderBy: { confirmedAt: 'desc' } }),
       this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'REFUSED', confirmedAt: { not: null }, decidedAt: { gt: since } }, orderBy: { decidedAt: 'desc' } }),
+      // The last number confirmed and kept, however old: a block from before it is history.
+      this.prisma.payoutNumber.findFirst({ where: { storeId, status: { in: ['SCHEDULED', 'ACTIVE', 'REPLACED'] } }, orderBy: { confirmedAt: 'desc' }, select: { confirmedAt: true } }),
+      // The latest refusal or block, however many numbers came before it.
+      this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'REFUSED' }, orderBy: { decidedAt: 'desc' } }),
     ]);
+    // Every block the shop still has to read, with its reason (each is an admin's act: they are few).
+    const blocks = await this.prisma.payoutNumber.findMany({
+      where: { storeId, status: 'REFUSED', confirmedAt: { not: null }, ...(kept && { decidedAt: { gte: kept.confirmedAt! } }) },
+      orderBy: { decidedAt: 'desc' },
+    });
     const recent = blocked && (!approved || blocked.decidedAt! >= approved.confirmedAt!) ? blocked : approved;
     // Older rows than the latest attempts never hold the active or the pending one, but be sure.
     const current = active ?? (await this.prisma.payoutNumber.findFirst({ where: { storeId, status: 'ACTIVE' } }));
-    // The latest refusal or block, while no number was typed since.
-    const refused = rows.filter((row) => row.status === 'REFUSED').sort((a, b) => b.decidedAt!.getTime() - a.decidedAt!.getTime())[0];
+    // The latest refusal or block stands while no number was typed since.
     const stands = refused && !rows.some((row) => row.createdAt > refused.decidedAt!);
     return {
       active: current && {
@@ -246,6 +271,7 @@ export class PayoutNumbers {
         activeFrom: pending.activeFrom?.toISOString() ?? null,
       },
       refused: stands ? { phoneMasked: maskedNumber(refused.msisdn), reason: refused.decisionReason ?? '', decidedAt: refused.decidedAt!.toISOString(), blocked: isBlocked(refused) } : null,
+      blockedNumbers: blocks.map((row) => ({ phoneMasked: maskedNumber(row.msisdn), reason: row.decisionReason ?? '', decidedAt: row.decidedAt!.toISOString() })),
       notice: recent && {
         change: recent.change,
         phoneMasked: maskedNumber(recent.msisdn),

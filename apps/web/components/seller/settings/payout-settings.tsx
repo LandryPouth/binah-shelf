@@ -47,9 +47,9 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
   const [wrong, setWrong] = useState(false);
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<"change" | "cancel" | null>(null);
-  const { active, pending, refused, notice, canEdit, holderCheckOpen } = payout;
-  // A block the line below already says is not said twice.
-  const saidBelow = !pending && refused?.blocked && notice?.blockedAt;
+  const { active, pending, refused, blockedNumbers, notice, canEdit, holderCheckOpen } = payout;
+  // A block the lines below already say, with their reason, is not said twice.
+  const saidBelow = blockedNumbers.length > 0 && notice?.blockedAt;
   // « Google », « Facebook » or « Google ou Facebook ».
   const providers = formatter.list(
     proof.providers.map((provider) => PROVIDER_LABELS[provider]),
@@ -131,7 +131,13 @@ export function PayoutSettings({ payout: initial, proof }: { payout: PayoutNumbe
         </div>
       ) : null}
 
-      {!pending && refused ? <p className={NOTE}>{refused.blocked ? t("blocked", { number: unbroken(refused.phoneMasked), reason: refused.reason }) : t("refused", { number: unbroken(refused.phoneMasked), reason: refused.reason })}</p> : null}
+      {/* Why each blocked number was blocked, whatever waits: the dialog, the email and the notice promise it. */}
+      {blockedNumbers.map((blocked) => (
+        <p key={`${blocked.decidedAt}-${blocked.phoneMasked}`} className={NOTE}>
+          {t("blocked", { number: unbroken(blocked.phoneMasked), reason: blocked.reason })}
+        </p>
+      ))}
+      {!pending && refused && !refused.blocked ? <p className={NOTE}>{t("refused", { number: unbroken(refused.phoneMasked), reason: refused.reason })}</p> : null}
 
       {idle && pending ? (
         <div data-slot="payout-waiting" className="flex flex-col items-start gap-3">

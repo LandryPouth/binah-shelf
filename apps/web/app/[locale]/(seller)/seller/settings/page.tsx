@@ -39,8 +39,8 @@ export default async function SellerSettingsPage({ searchParams }: { searchParam
   const me = payout.kind === "payout" ? (await client.GET("/v1/me", { cache: "no-store" })).data : undefined;
   const payoutSettings =
     payout.kind === "payout" ? <PayoutSettings payout={payout.payout} proof={{ hasPassword: me?.hasPassword ?? true, providers: me?.providers ?? [] }} /> : undefined;
-  // A suspended shop keeps sight of a number waiting, so it can cancel it; nothing else is its to change.
-  if (mine.kind === "notApproved" && payout.kind === "payout" && (payout.payout.active || payout.payout.pending))
+  // A suspended shop keeps sight of a number waiting, so it can cancel it, and of why one was blocked or refused; nothing else is its to change.
+  if (mine.kind === "notApproved" && payout.kind === "payout" && (payout.payout.active || payout.payout.pending || payout.payout.refused || payout.payout.blockedNumbers.length > 0))
     return (
       <ClientMessages segment="sellerSettings">
         <div data-slot="seller-settings" className="flex flex-col gap-6 pt-6 pb-16 desktop:pt-12">

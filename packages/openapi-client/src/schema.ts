@@ -5431,6 +5431,13 @@ export interface components {
             /** @description The admin blocked a number that was paid or about to be */
             blocked: boolean;
         };
+        BlockedPayoutNumberDto: {
+            /** @example +237 6•• •• •• 21 */
+            phoneMasked: string;
+            reason: string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
         ConfirmedPayoutNoticeDto: {
             /** @description It takes over from an earlier number */
             change: boolean;
@@ -5453,6 +5460,8 @@ export interface components {
             pending: components["schemas"]["PendingPayoutNumberDto"] | null;
             /** @description The last number typed, when the admin refused it */
             refused: components["schemas"]["RefusedPayoutNumberDto"] | null;
+            /** @description Every number blocked since the shop last had another one confirmed, latest first: the shop reads each reason */
+            blockedNumbers: components["schemas"]["BlockedPayoutNumberDto"][];
             /** @description The last number approved or blocked, for 7 days: said on the seller’s pages */
             notice: components["schemas"]["ConfirmedPayoutNoticeDto"] | null;
             /** @description False while the shop is not approved: only the cancel is left */
@@ -12614,7 +12623,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
-            /** @description RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel) */
+            /** @description RATE_LIMITED: the cancel’s own limit (`details.limit` perUserPayoutCancel), or too many ids with nothing to drop (perUserPayoutCancelMiss) */
             429: {
                 headers: {
                     [name: string]: unknown;
