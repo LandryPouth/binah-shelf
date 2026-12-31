@@ -21,6 +21,9 @@ class SilentMail extends MailSender {
   }
 }
 
+/** A test that waits for a job's lock: held up to 30 s by another run, tried again for 40 s (the default limit is 20 s). */
+const LOCK_WAIT_MS = 60_000;
+
 describe('shelf alerts (story 11-06): price drop once a week, back in stock each time', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -364,7 +367,7 @@ describe('shelf alerts (story 11-06): price drop once a week, back in stock each
     expect(runs.map((run) => run.status).sort()).toEqual(['ran', 'skipped']);
     await settled(aicha.id, 'SHELF_BACK_IN_STOCK', 2);
     expect(await rows(aicha.id, 'SHELF_PRICE_DROP')).toHaveLength(1);
-  });
+  }, LOCK_WAIT_MS);
 
   it('one reader that fails does not stop the others', async () => {
     const [broken, aicha] = [await world.reader('broken'), await world.reader('after-broken')];

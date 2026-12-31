@@ -2277,15 +2277,14 @@
       "stay": "Stay",
       "confirm": "Sign out"
     },
+    "addresses": {
+      "title": "Delivery addresses",
+      "tap": "Addresses",
+      "hint": "Saved when you order",
+      "description": "The address you enter for a delivery is saved and offered on your next order."
+    },
     "soon": {
       "label": "Coming soon",
-      "addresses": {
-        "title": "Delivery addresses",
-        "tap": "Addresses",
-        "hint": "Coming soon, with ordering",
-        "description": "Saved once, they will be offered at each purchase.",
-        "arrives": "They arrive with ordering."
-      },
       "payment": {
         "title": "Mobile Money numbers",
         "tap": "Mobile Money",

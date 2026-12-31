@@ -24,13 +24,13 @@ A reader or a shop knows who runs Binah Shelf, what it does with their data and 
 
 ## Acceptance Criteria
 
-- [ ] Given a visitor, When they open the four pages in `/fr` and `/en`, Then each renders its version, date and « Version provisoire » banner, with shadcn components only, at 390 px and 1440 px.
-- [ ] Given an email sign-up without the box ticked, When posted, Then 400 `TERMS_REQUIRED` and no account; ticked, Then `termsAcceptedAt` and `termsVersion` are stored.
-- [ ] Given a first Google (or Facebook) sign-in, When the account is created, Then any API route but acceptance, sign-out and account deletion (`DELETE /v1/me`, with `GET /v1/me` for its proof of identity) answers 403 `TERMS_NOT_ACCEPTED`, the web shows the acceptance step, and accepting stores the version and unlocks the account.
-- [ ] Given `TERMS_VERSION` raised, When an existing user opens the app, Then they see the acceptance step once and their new acceptance is stored.
-- [ ] Given a production build with publisher placeholders, When built, Then it fails naming the fields.
-- [ ] Given the footer, When rendered in both languages, Then it links the four pages.
-- [ ] Given the register, When read, Then every table holding personal data in `schema.prisma` appears in a row (a test lists the models marked personal and checks the register names them).
+- [x] Given a visitor, When they open the four pages in `/fr` and `/en`, Then each renders its version, date and « Version provisoire » banner, with shadcn components only, at 390 px and 1440 px.
+- [x] Given an email sign-up without the box ticked, When posted, Then 400 `TERMS_REQUIRED` and no account; ticked, Then `termsAcceptedAt` and `termsVersion` are stored.
+- [x] Given a first Google (or Facebook) sign-in, When the account is created, Then any API route but acceptance, sign-out and account deletion (`DELETE /v1/me`, with `GET /v1/me` for its proof of identity) answers 403 `TERMS_NOT_ACCEPTED`, the web shows the acceptance step, and accepting stores the version and unlocks the account.
+- [x] Given `TERMS_VERSION` raised, When an existing user opens the app, Then they see the acceptance step once and their new acceptance is stored.
+- [x] Given a production build with publisher placeholders, When built, Then it fails naming the fields.
+- [x] Given the footer, When rendered in both languages, Then it links the four pages.
+- [x] Given the register, When read, Then every table holding personal data in `schema.prisma` appears in a row (a test lists the models marked personal and checks the register names them).
 
 ## Edge Cases
 

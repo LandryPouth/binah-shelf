@@ -917,15 +917,14 @@
       "stay": "Rester",
       "confirm": "Se déconnecter"
     },
+    "addresses": {
+      "title": "Adresses de livraison",
+      "tap": "Adresses",
+      "hint": "Enregistrées à la commande",
+      "description": "L’adresse saisie pour une livraison est enregistrée et vous est proposée à la commande suivante."
+    },
     "soon": {
       "label": "À venir",
-      "addresses": {
-        "title": "Adresses de livraison",
-        "tap": "Adresses",
-        "hint": "À venir, avec la commande",
-        "description": "Enregistrées une fois, elles seront proposées à chaque achat.",
-        "arrives": "Elles arrivent avec la commande."
-      },
       "payment": {
         "title": "Numéros Mobile Money",
         "tap": "Mobile Money",
