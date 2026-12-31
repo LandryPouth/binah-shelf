@@ -140,6 +140,36 @@ A search, the live search and the book page show one book for its printings in s
 - `suggestTwoLetters`, `rayonAlone` and `rayonNewest` are more than 20 ms above `develop` on at least one run. No `EXPLAIN (ANALYZE, BUFFERS)` was kept for them, though `plan.md` asks for it.
 - p95 as it stands: under 100 ms on a quiet machine before the merge; not measured under 100 ms since, the machine loaded each time (five runs on 31/12 from 05:11 to 07:40, load 3 to 11, the fixture built in 34 to 78 s; worst lines `oneOrTwoLetters` 284, `wordsInLanguage` 247). CI on the pull request is the judge.
 
+### p95 after CI's red run, 31/12
+
+GitHub CI, `develop` (run 52905419242) then the branch before the correction (run 52922764341): `oneOrTwoLetters` 73 then 100.7 (over budget), `suggestTwoLetters` 55 then 85, `fiveLettersOrMore` 26 then 36, `otherTitles` 20 then 29, `sixWords` 24 then 34, `threeOrFourLetters` 21 then 34. Causes and changes: `plan.md`, « Speed, measured ». The migration is unchanged.
+
+Measured inside the p95 test itself (`CI=true`, a scratch copy of the file), on five freshly built fixtures: `develop`'s search code, the branch before (`a349b8a8`) and after, one query each in turn, 20 runs a line. The machine was loaded (5 to 7), so read the ratios to `develop`, not the milliseconds. p95: median of the five; median: of the 100 runs.
+
+| Line | `develop` p95 | before | after | before, p95 ratio | after, p95 ratio | before, median ratio | after, median ratio |
+|---|---|---|---|---|---|---|---|
+| fiveLettersOrMore | 65 | 73 | 64 | 1.13 | 0.98 | 1.20 | 1.03 |
+| oneOrTwoLetters | 182 | 227 | 189 | 1.24 | 1.03 | 1.26 | 1.03 |
+| otherTitles | 58 | 68 | 65 | 1.17 | 1.13 | 1.14 | 1.06 |
+| sixWords | 77 | 73 | 87 | 0.96 | 1.14 | 1.10 | 1.12 |
+| threeOrFourLetters | 59 | 71 | 74 | 1.19 | 1.24 | 1.16 | 1.13 |
+| suggestTwoLetters | 150 | 180 | 125 | 1.19 | 0.83 | 1.16 | 0.94 |
+| suggestSixWords | 55 | 66 | 61 | 1.19 | 1.10 | 1.08 | 1.03 |
+| filteredBroad | 161 | 190 | 176 | 1.18 | 1.09 | 1.25 | 0.97 |
+| wordsInLanguage | 177 | 215 | 192 | 1.21 | 1.09 | 1.28 | 1.07 |
+| rayonAlone | 90 | 106 | 105 | 1.18 | 1.16 | 1.30 | 1.31 |
+| rayonNewest | 85 | 116 | 124 | 1.36 | 1.45 | 1.41 | 1.46 |
+| cityPriceDesc | 101 | 131 | 118 | 1.30 | 1.17 | 1.40 | 1.33 |
+| usedInCity | 77 | 133 | 131 | 1.74 | 1.71 | 1.66 | 1.65 |
+| languageAlone | 69 | 69 | 72 | 1.01 | 1.05 | 1.14 | 1.11 |
+| languageInCity | 77 | 128 | 115 | 1.65 | 1.49 | 1.56 | 1.55 |
+
+- `oneOrTwoLetters` was 1.24 times `develop`, it is 1.03. On a quiet moment of the machine, same comparison outside the test: 57 ms on `develop`, 73 before, 59 after (lower quartile of 20 runs).
+- The lines without words read the summary and are not changed by this correction: before and after differ by noise only. Their distance to `develop` (up to 1.7 times, `usedInCity`) is that of the per-work summaries.
+- **The unmodified p95 test, run whole on this shared machine, is not a proof either way.** In turn, three times each: `oneOrTwoLetters` 75, 277, 85 on `develop`; 90, 95, 119 before; 124, 112, 80 after. All three versions went over the budget at least once. CI on the pull request is the judge.
+- Same answers: 465 searches on that fixture (the p95 lines with a few more short words, then 400 drawn at random: words, filters, sorts, page's language, first page, next page by cursor and by number, live search, a shop's list) answered field for field as `a349b8a8` did. 365 of them were asked again of the final code, after its last change (`random_page_cost` only with a query).
+- Tests on the final code: `search.e2e-spec.ts` 54 passed, 1 skipped (the p95); `works`, `books`, `book-stock-summary`, `home`, `title-aliases`, `discover` and the migrations 170 passed (49 files); `src/catalog` unit tests 135 passed; API typecheck and lint green. No test changed or added: the new paths (a work of several printings, its other titles, its author row, each facet) are those the criteria and equivalence tests already read. The full `verify` was not run again.
+
 ### Full `verify`, 31/12
 
 - 05:22 red: one e2e test, `no-reference-moderation` (the new indexes). Fixed.
