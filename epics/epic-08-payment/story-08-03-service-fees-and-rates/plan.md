@@ -198,6 +198,6 @@ pnpm run test
 - [x] P2-2 « stop the API, migrate, start API and web together » is not how we deploy (the pre-deploy migrates while the old API serves) — fix: write the real order of steps and accept the window, payment not being open.
 - [ ] P3-a service-fees.e2e-spec.ts, « two « Payer » with different keys » stays green without the fee comparison — fix: the stale call goes first, deterministically.
 - [ ] P3-b service-fees.e2e-spec.ts, « two « Payer » of the same key…, the rates moving » — the rates never move — fix: make them move.
-- [ ] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.
+- [x] P3-c components/orders/service-fee-line.tsx — the popover has no accessible name — fix: name it from the label.
 - [ ] P3-d docs/project-context.md and dossier-technique.md decision 12 are stale — fix: update both.
 - [ ] P3-e tasks.md, the terms to-do — raising `TERMS_VERSION` is not a choice, the published terms promise it — fix: « raise it », merged with 08-01's line, then `node scripts/launch-checklist.mjs`.

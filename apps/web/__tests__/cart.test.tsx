@@ -215,6 +215,8 @@ describe("/cart then the order page (story 07-01)", () => {
 
     fireEvent.click(within(summary).getByRole("button", { name: "À quoi servent les frais de service ?" }));
     const why = await screen.findByText(/Ils se calculent sur le prix des livres, jamais sur la livraison\./);
+    // The panel is a dialog to a screen reader: it has the line's name.
+    expect(screen.getByRole("dialog", { name: "Frais de service" })).toContainElement(why);
     fireEvent.keyDown(why, { key: "Escape" });
     await waitFor(() => expect(screen.queryByText(/jamais sur la livraison/)).toBeNull());
     expect(onError).not.toHaveBeenCalled();

@@ -27,7 +27,7 @@ export function ServiceFeeLine({ fee }: { fee: number }) {
             </Button>
           </PopoverTrigger>
           {/* As the search filters: the popover's box stays bare, the glass is the panel inside. */}
-          <PopoverContent align="start" collisionPadding={16} className="w-[260px] gap-0 bg-transparent p-0 shadow-none ring-0">
+          <PopoverContent align="start" collisionPadding={16} aria-label={t("label")} className="w-[260px] gap-0 bg-transparent p-0 shadow-none ring-0">
             <p className="rounded-dialog px-3.5 py-3 text-[13.5px] text-ink-2 glass-panel">{t("text")}</p>
           </PopoverContent>
         </Popover>
