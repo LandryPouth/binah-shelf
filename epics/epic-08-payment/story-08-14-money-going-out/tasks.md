@@ -65,9 +65,32 @@ Built on 31/12/2026, simulated provider only. Commits: `git log 6d821479..` on `
 - A mandatory money stop and comparison with MMGate in the restore procedure.
 - Migration 20261231220000 amended again (columns `mismatch`, `stopId`): a database migrated with an earlier text must be recreated.
 
+### Review round 3, fixed (31/12)
+
+- The alerts reach Sentry: its Dedupe integration off (API-wide), its buffer at 1 000, a fingerprint and the `disbursementId` on each money report. Found while fixing: the buffer of 64 dropped the rest of a run's reports while `flush` answered true.
+- While `flush` answers false, the same report is captured again after 30 min only (flushed again at each run).
+- A piece above the day's limit by itself holds its row (`ABOVE_DAILY_LIMIT`), the gate open. A stop caused by a row names it, in the alert and the journal line (`MoneyOutGate.stopDisbursementId`).
+- Doors for 08-09 (the real amount, a waiting retry), runbook (`CEILING`, `BALANCE`, `DAILY_LIMIT`, `ABOVE_DAILY_LIMIT`), restore steps for Neon's point in time, tests for the three rules that had none.
+- Migration renamed to 20261231220000 (after `20261231210000_pricing_setting`, merged from develop) and amended again (column `stopDisbursementId`): a database migrated with an earlier text must be recreated.
+
+Broken on purpose, each a red test: `Dedupe` back (3 of the real-SDK file); no fingerprint; the tag scrubbed; captured at every run; reports of this run not remembered; the hold removed; the `DAILY_LIMIT` or the answer's stop unnamed; a report, a hook failure or a failed step without the row; the gate marked without its `stopId`; a row marked without its status; `keepMismatch` skipping `HELD`.
+
+Left open from round 3:
+
+- With Dedupe off, an error that repeats is sent each time: a job step or a hook that fails at every run sends one event every 15 s or 5 min until fixed (quota).
+- Not proven: that the Sentry rule emails a second alert of the same issue (its action interval), and the real service at all: the tests use the real SDK with a transport that sends nothing.
+- A row held `ABOVE_DAILY_LIMIT` is held on its amount before any 311: MMGate might have taken it in pieces.
+
 ### Tested
 
-On 31/12, after the round 2 fixes (code of commit 69260221), on a private database (`binah_s0814d_test`):
+On 31/12, after the round 3 fixes and the merge of origin/develop (ea08bf1e, commit 606f9971), on private databases (`binah_s0814f3_*_test`):
+
+- e2e, one run of 43 files, 498 passed, none skipped: the story's six, every `payments*`, `mark-paid`, checkout, cart, order, parcel, dispute, stock-hold, fee and pricing file with their migrations, `journal`, `error-reporting`, `health`. The real-SDK file again with `CI=true`: 6 passed.
+- Unit, with `CI=true`: `common`, `payments`, `admin`, legal register: 51 files, 1059 passed. `typecheck`, `lint` (0 errors), `lint:deps` on the whole workspace; launch checklist `--check` and the launch-checklist and backup script tests (20): green.
+- `prisma generate` then `generate:api` after the merge: no change in `openapi.json` or `schema.ts`. The restore SQL of `backups.md` run once as written, rolled back: `UPDATE 1`.
+- Not run: the full verify and suite, a browser, the real Sentry.
+
+After the round 2 fixes (code of commit 69260221), on a private database (`binah_s0814d_test`):
 
 - Unit: `payments`, `common/reporting`, legal register: 17 files, 506 passed. `common/config` and `admin` not rerun (unchanged this round).
 - e2e, one run of 10 files, 220 passed: `disbursements`, `-crash`, `-collections`, migration, `payments`, `payments-orange`, `payments-duplicate`, `mark-paid`, `error-reporting`, `health`.
