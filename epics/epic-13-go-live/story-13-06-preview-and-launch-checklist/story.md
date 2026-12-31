@@ -18,8 +18,8 @@ Avoid: any production action; any hosting account; secrets, email addresses or p
 ## Acceptance Criteria
 
 - [x] Given every epic index and story file, When `scripts/launch-checklist.mjs --check` runs, in CI for a release to `main`, Then it fails unless every unticked `## Human to-do` line is in `docs/launch-checklist.md` with its story (`before: deploy` lines first, then the other tags, untagged last) and every bullet there has a checkbox.
-- [ ] Given this repository, When 14-07's journeys run locally, Then they pass (proof: output in `## Result`).
-- [ ] Given a local production build at 390 px and 1440 px in `/fr` and `/en`, When the run walks the listed flows with `cdt`, Then no console error, no CSP violation, and each flow ends as expected (findings listed in `## Result` with their fix PRs).
+- [x] Given this repository, When 14-07's journeys run locally, Then they pass (proof: output in `## Result`).
+- [x] Given a local production build at 390 px and 1440 px in `/fr` and `/en`, When the run walks the listed flows with `cdt`, Then no console error, no CSP violation, and each flow ends as expected (findings listed in `## Result` with their fix PRs).
 - [x] Given `docs/deployment.md`, When each step is checked against the code and configuration, Then the wrong or missing ones are corrected and the steps needing an account are marked not tried (list in `## Result`).
 - [x] Given the guide and the checklist, When the owner reads them before a first launch, Then they cover: releasing `develop` to `main`, turning off Vercel's automatic production deploy, `prisma migrate resolve`, the publisher fields, MMGate as a production blocker once epic 08 is merged, and no demo seed or demo account on any public environment.
 
@@ -42,8 +42,8 @@ pnpm run test
 ## Acceptance Traceability
 
 1. → `.github/workflows/ci.yml` (step « The launch checklist matches the stories »), `scripts/launch-checklist.test.mjs::the command exits 1 on a stale checklist with --check, 0 once it has written it`, `::a bullet without a checkbox under « ## Human to-do » is named by file and line, not dropped`, `::orders before: deploy, then other tags, then untagged, each with its story`, `::a missing line fails the check, naming the story, the line and the command`, `::a numbered item under « ## Human to-do » is named…`, `::a heading that nearly says…`, `::case and spacing do not misfile a deadline`, `::a deadline tag that is not understood…`, `::a checklist with CRLF line endings…`
-2. → not done: local journeys, run later by another agent.
-3. → not done: local production build and `cdt` walk, run later by another agent.
+2. → `packages/e2e-tests/tests/{reader-orders,seller-accepts,admin-approves}.spec.ts` and `csp.spec.ts`, run locally (output in « Local rehearsal »).
+3. → no automated test (manual walk): the table in « Local rehearsal ».
 4. → no automated test (documentation): the step list in `## Result`.
 5. → no automated test (documentation): `docs/deployment.md` (« Avant de commencer », « Premier déploiement » 3 and 6 to 10, « Mémoire de l'API », « Préview », « Si une migration échoue », « Paiement (epic 08) ») and `docs/launch-checklist.md` (« Paiement », « Mise en production »).
 
@@ -55,7 +55,36 @@ pnpm run test
 
 ## Result
 
-Criteria 1, 4 and 5 done; **2 and 3 (local journeys, local `cdt` walk) are still to do**.
+All five criteria done. The branch holds `develop` at `f3225d26` (13-03, no payment): 08-01 and 08-02 landed on `develop` during the rehearsal and are **not** rehearsed or listed here.
+
+### Local rehearsal (31/12/2026)
+
+14-07's journeys, as `e2e.yml` runs them, third-party keys blanked, with `E2E_CHROMIUM` set to a Chromium already on the machine:
+
+```
+pnpm --filter @binah/e2e-tests test:e2e       7 passed (8.4m)   fr-390, fr-1440, en-390
+pnpm --filter @binah/e2e-tests test:e2e:csp   52 passed (10.2m) production build, CSP enforced
+```
+
+Walk with `cdt` on `next build && next start` (`CSP_ENFORCE=true`, placeholder keys), API on a database of this story (`binah_s1306_demo`, demo seed). Each flow ran at 390 and 1440 px in `/fr` and `/en`; no CSP violation, no horizontal overflow.
+
+| Flow | 390 fr | 390 en | 1440 fr | 1440 en |
+|---|---|---|---|---|
+| Sign-up, refused without the terms box, then accepted | ok | ok | ok | ok |
+| Search, book page, add to cart, cart | ok | ok | ok | ok |
+| Checkout: order held, « paiement à venir » | ok | ok | ok | ok |
+| Shop's parcel, buyer's handover code (hidden from the shop), handover | ok | ok | ok | ok |
+| Dispute opened by the buyer, seen by the shop | ok | ok | ok | ok |
+| Admin: shop approved, dispute decided | ok | ok | ok | ok |
+| #168: published copy with 6 photos and a kept cover published again | ok | ok | ok | ok |
+| #168: « Adresses » text on /account | ok | ok | ok | ok |
+
+Fixtures: parcel, code and dispute use the demo seed's paid orders; by SQL, the six photos and the found cover of one copy, the dispute's escalation (24 h otherwise) and two shops put back to pending between walks.
+
+Findings, no fix PR (no flow affected):
+
+- Chrome issue (not an error) « A form field element should have an id or name attribute », seen on the checkout and the studio.
+- The only failed requests (404) were the fixture's made-up Cloudinary pictures.
 
 - `scripts/launch-checklist.mjs` (+ 20 tests) and `docs/launch-checklist.md`.
 - `docs/deployment.md`, `docs/ops/alerts.md`, `docs/ops/backups.md` corrected.
