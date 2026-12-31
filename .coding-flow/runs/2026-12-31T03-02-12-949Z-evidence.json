@@ -1,0 +1,113 @@
+{
+  "generatedAt": "2026-12-31T03:02:11.106Z",
+  "root": "/home/landry_pouth/dev/saas/binah-shelf-worktrees/story-08-02-orange-and-duplicates",
+  "policyFingerprint": "679ef611e239f392f4de778b65ebddc45ca0e547",
+  "provenance": {
+    "capturedAt": "2026-12-31T03:02:11.107Z",
+    "git": {
+      "commit": "c19aa68b994ade6b3b59ff509e5ead90853d43d1",
+      "shortCommit": "c19aa68",
+      "branch": "story-08-02-orange-and-duplicates",
+      "author": {
+        "name": "LandryPouth",
+        "email": "landrypouth01@gmail.com"
+      },
+      "dirty": true,
+      "remote": "https://github.com/LandryPouth/binah-shelf.git",
+      "treeToken": "c24a0e48c23f2f4b91ca62db571b771efdb11ce4"
+    },
+    "pr": null,
+    "host": {
+      "user": "landry_pouth",
+      "platform": "linux"
+    }
+  },
+  "story": "epics/epic-08-payment/story-08-02-orange-and-duplicates",
+  "diffBase": {
+    "ref": "develop",
+    "mergeBase": "259ad0fec7af3b39d180311a3abb0a2059ecaba1",
+    "source": "default",
+    "scope": "story"
+  },
+  "risk": {
+    "level": "high",
+    "source": "diff",
+    "matchedTerms": [
+      "payment",
+      "secret",
+      "migration",
+      "database"
+    ],
+    "matchedPaths": [
+      "apps/api/prisma/migrations/20261230000000_orange_dial_code/migration.sql",
+      "apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql",
+      "apps/api/prisma/schema.prisma",
+      "apps/api/src/payments/dial-code.spec.ts",
+      "apps/api/src/payments/dial-code.ts",
+      "apps/api/src/payments/operation-book.ts",
+      "apps/api/src/payments/payment-settlement.service.ts",
+      "apps/api/src/payments/payments.controller.ts",
+      "apps/api/src/payments/payments.dto.ts",
+      "apps/api/src/payments/payments.service.ts",
+      "apps/api/src/payments/provider/normalise.spec.ts",
+      "apps/api/src/payments/provider/normalise.ts",
+      "apps/api/src/payments/provider/providers.spec.ts",
+      "apps/api/src/payments/provider/simulated.provider.ts",
+      "apps/api/test/migrations/payments-orange.e2e-spec.ts",
+      "apps/api/test/payments-orange.e2e-spec.ts",
+      "apps/api/test/payments.e2e-spec.ts",
+      "apps/web/__tests__/order-page-payment.test.tsx",
+      "apps/web/__tests__/payment-orange.test.tsx",
+      "apps/web/__tests__/payment.test.tsx",
+      "apps/web/components/payments/dial-code.tsx",
+      "apps/web/components/payments/pay-order.tsx",
+      "apps/web/components/payments/payment-parts.tsx",
+      "apps/web/components/payments/payment-view.tsx",
+      "apps/web/lib/payments.ts",
+      "docs/plans/payment-mmgate.md"
+    ],
+    "reason": "Sensitive paths changed: the diff touches apps/api/prisma/migrations/20261230000000_orange_dial_code/migration.sql, apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql, apps/api/prisma/schema.prisma, …."
+  },
+  "recommendedMode": "strict",
+  "filesChanged": [
+    "epics/epic-08-payment/story-08-02-orange-and-duplicates/spec.md",
+    "epics/epic-08-payment/story-08-02-orange-and-duplicates/tasks.md"
+  ],
+  "requiredChecks": [
+    "secrets",
+    "sensitive-files",
+    "story-evidence",
+    "rollback",
+    "security-check",
+    "server-side-validation",
+    "rollback-evidence"
+  ],
+  "validation": {
+    "harnessCheck": "pass",
+    "errors": [],
+    "warnings": [
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/.env looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/.env"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.spec.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/api/src/identity/second-factor/second-factor-secrets.ts looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/api/src/identity/second-factor/second-factor-secrets.ts"
+      },
+      {
+        "code": "sensitive_path_present",
+        "message": "apps/web/.env.local looks sensitive; keep it out of commits unless it is a safe example",
+        "file": "apps/web/.env.local"
+      }
+    ]
+  },
+  "rollbackNotes": "Revert the story's commits, then `apps/api/prisma/rollbacks/20261230000000_orange_dial_code.down.sql` (two nullable columns; operations stay and are followed by their IDOPER, proved by `test/migrations/payments-orange.e2e-spec.ts`). No configuration and no new environment variable.",
+  "remainingRisks": []
+}

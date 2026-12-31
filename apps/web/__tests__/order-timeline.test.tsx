@@ -53,7 +53,7 @@ describe("« Où en est la commande » (story 09-02, boards Suivi and Suivi-mobi
 
   it.each([
     ["CANCELLED", "Commande annulée"],
-    ["PAYMENT_EXPIRED", "Paiement non reçu : livres remis en rayon"],
+    ["PAYMENT_EXPIRED", "Réservation terminée : livres remis en rayon"],
   ] as const)("a %s order shows its end and no step", (status, words) => {
     const history: Order["history"] = [
       { from: null, to: "PENDING_PAYMENT", at: "2026-11-26T13:00:00.000Z" },

@@ -33,6 +33,11 @@ Every morning at 10:00, each shop with at least 500 F available receives one Mob
 - A shop suspended (10-03): its payouts are held, money kept available; the owner decides.
 - Same amount to the same shop two days in a row: no 600 in practice (daily); if it comes, re-queued.
 
+- Left by 08-01, to change before the first payout:
+  - `PaymentPoller.claim` and `OperationBook.giveUpStaleSending` do not filter on `kind`: a `DISBURSE` would be settled as a collection;
+  - `ProviderOperation.intentId` is not nullable: a payout has no `PaymentIntent`;
+  - `normalise('disburse')` drops an IDOPER beside an error code and reads 500 / 501 as final (`auth`): follow the first, `UNKNOWN` for the second, as collections do, or a retry pays twice.
+
 ## UX
 
 Owner: payouts list in « Argent » (08-09 view) with « Relancer »; shop: lines in « Relevés » (08-10). WhatsApp template per language.

@@ -1,0 +1,111 @@
+import type { ApiClient, Payment } from "@binah/openapi-client";
+import { formatCameroonPhone, normalizeCameroonPhone } from "@binah/shared";
+import { routes } from "./navigation";
+import { fetchWithSession } from "./session-client";
+
+/**
+ * The page asks where the payment stands every 3 s: 3 minutes at most with MTN, then says
+ * « Vérification en cours » (story 08-01); 5 with Orange, the 3 to dial and the job's read (08-02).
+ */
+export const PAYMENT_POLL_MS = 3_000;
+/** Orange past its 5 minutes: read on, slowly, until the API says the wait is over (no phone clock in it). */
+export const PAYMENT_SLOW_POLL_MS = 30_000;
+export const PAYMENT_POLL_FOR_MS: Record<Payment["operator"], number> = { MTN: 3 * 60_000, ORANGE: 5 * 60_000 };
+
+/**
+ * The payment as a server page may pass it down: what a server renders is serialised in the page,
+ * and kept with it, so it never holds the code to dial nor its time. The browser reads them itself.
+ */
+export const withoutCode = (payment: Payment): Payment => (payment.dial ? { ...payment, dial: { ...payment.dial, code: null, secondsLeft: null } } : payment);
+
+/** A paying number as the screens write it, never cut across two lines: a half number is misread. */
+export const unbroken = (msisdn: string) => formatCameroonPhone(`+237${msisdn}`).replaceAll(" ", "\u00a0");
+
+/** `/orders/BNH-…/pay`: the payment under way. */
+export const paymentHref = (ref: string) => `${routes.orders}/${encodeURIComponent(ref)}/pay`;
+
+/** The payment as its page reads it: none asked yet (or not the visitor's order), or signed out meanwhile. */
+export type PaymentRead = { kind: "payment"; payment: Payment } | { kind: "none" } | { kind: "signedOut" };
+
+/** `GET /v1/orders/{ref}/payments/current` through a client that speaks for the visitor. Throws when the API fails. */
+export async function readPayment(client: ApiClient, ref: string): Promise<PaymentRead> {
+  const { data, response } = await client.GET("/v1/orders/{ref}/payments/current", { params: { path: { ref } }, cache: "no-store" });
+  if (response.status === 401) return { kind: "signedOut" };
+  if (response.status === 404 || response.status === 400) return { kind: "none" };
+  if (!data) throw new Error(`GET /v1/orders/{ref}/payments/current failed with status ${response.status}`);
+  return { kind: "payment", payment: data };
+}
+
+/**
+ * The same for the order's page: the order still shows when its payment cannot be read, and the page
+ * claims nothing about it (`unread`).
+ */
+export async function readPaymentOrUnread(client: ApiClient, ref: string): Promise<PaymentRead | { kind: "unread" }> {
+  try {
+    return await readPayment(client, ref);
+  } catch {
+    return { kind: "unread" };
+  }
+}
+
+/** Money may be moving, or is owed back: neither a second payment, nor a cancel, nor the books back in the cart. */
+export const holdsMoney = (payment: Payment | null): payment is Payment => payment !== null && ["WAITING_PHONE", "CHECKING", "REFUND_DUE"].includes(payment.state);
+
+/** The paying number as the API takes it (9 digits from 6), or null: a landline cannot pay. */
+export function payingNumber(typed: string): string | null {
+  const phone = normalizeCameroonPhone(typed)?.slice(4);
+  return phone?.startsWith("6") ? phone : null;
+}
+
+export type PaymentAnswer =
+  | { ok: true; payment: Payment }
+  | { ok: false; error: "signedOut" | "rateLimited" | "numberLimited" | "failed" }
+  /** A 4xx of ours, by its code (`ORDER_NOT_PAYABLE`…). */
+  | { ok: false; error: "refused"; code: string };
+
+/** Whether a 429 is about the paying number (`details.limit`), not the reader's own tries: another number still works. */
+async function aboutNumber(res: Response): Promise<boolean> {
+  const body = (await res.json().catch(() => null)) as { error?: { details?: { limit?: unknown } } } | null;
+  return body?.error?.details?.limit === "payingNumber";
+}
+
+async function call(path: string, init: RequestInit, send: typeof fetch): Promise<PaymentAnswer> {
+  try {
+    const res = await fetchWithSession(path, { credentials: "same-origin", cache: "no-store", ...init }, send);
+    if (res.status === 401) return { ok: false, error: "signedOut" };
+    if (res.status === 429) return { ok: false, error: (await aboutNumber(res)) ? "numberLimited" : "rateLimited" };
+    const body = (await res.json()) as Payment & { error?: { code?: unknown } };
+    if (res.ok) return { ok: true, payment: body };
+    return res.status < 500 && typeof body.error?.code === "string" ? { ok: false, error: "refused", code: body.error.code } : { ok: false, error: "failed" };
+  } catch {
+    // The network, or an answer that is not JSON.
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** `consent`: the box ticked by an Orange payer (story 08-02); not sent for MTN. */
+export type PayBy = { operator: Payment["operator"]; msisdn: string; consent?: boolean };
+
+/** « Payer »: `POST /v1/orders/{ref}/payments`. Sent twice, the API answers the same payment and asks once. */
+export function payOrder(ref: string, by: PayBy, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(
+    `/api/v1/orders/${encodeURIComponent(ref)}/payments`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(by) },
+    send,
+  );
+}
+
+/**
+ * After a « Payer » whose answer was lost or came too late: the API may have asked the phone all the
+ * same. The payment to follow, or null when nothing says so (which does not say nothing was asked).
+ * `retry`: a refusal read now may be the one before, so it says nothing of this call.
+ */
+export async function paymentAfterLostAnswer(ref: string, retry: boolean, send: typeof fetch = fetch): Promise<Payment | null> {
+  const answer = await fetchPayment(ref, send);
+  return answer.ok && !(retry && answer.payment.state === "FAILED") ? answer.payment : null;
+}
+
+/** Where the payment stands now, from the browser. */
+export function fetchPayment(ref: string, send: typeof fetch = fetch): Promise<PaymentAnswer> {
+  return call(`/api/v1/orders/${encodeURIComponent(ref)}/payments/current`, {}, send);
+}

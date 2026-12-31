@@ -187,13 +187,30 @@ describe("/help (story 10-01)", () => {
 });
 
 describe("help messages (story 10-01)", () => {
+  it("no text still waits for a payment that is there (story 08-01, review 3)", () => {
+    for (const [locale, waits] of [
+      [fr, /avec le paiement|paiement (?:mobile, |arrive )?(?:bientôt|à venir)/i],
+      [en, /with (?:the )?payment|payment (?:is coming|to come)|payment, soon/i],
+    ] as const) {
+      const tree = locale as unknown as MessageTree;
+      expect(leafKeys(tree).filter((key) => waits.test(messageAt(tree, key)!))).toEqual([]);
+    }
+  });
+
   it("fr and en hold the same keys for help, ideas and adminIdeas", () => {
     for (const namespace of ["help", "ideas", "adminIdeas"] as const)
       expect(leafKeys(en[namespace] as unknown as MessageTree).sort()).toEqual(leafKeys(fr[namespace] as unknown as MessageTree).sort());
   });
 
-  it("the FAQ says « bientôt » for what a later epic brings: payment; the 4-digit code (story 09-01) and the dispute (story 09-04) are here", () => {
-    expect(fr.help.faq.items.pay.a).toMatch(/^Bientôt/);
+  it("the FAQ says how to pay with MTN and with Orange (story 08-02); the 4-digit code (09-01) and the dispute (09-04) are here", () => {
+    expect(fr.help.faq.items.pay.a).toMatch(/^Sur la page de votre commande, touchez « Payer » et indiquez le numéro qui paie\./);
+    expect(fr.help.faq.items.pay.a).toContain("Avec Orange Money, vous composez dans les 3 minutes le code affiché.");
+    expect(en.help.faq.items.pay.a).toContain("With Orange Money, you dial the code shown within 3 minutes.");
+    expect(fr.help.topics.pay.hint).toBe("MTN MoMo ou Orange Money");
+    expect(en.help.topics.pay.hint).toBe("MTN MoMo or Orange Money");
+    // Criterion 10: the request received is MTN's only, and nothing is still to come.
+    expect(fr.help.faq.items.pay.a).toContain("Avec MTN MoMo, vous confirmez la demande reçue sur votre téléphone.");
+    expect(`${fr.help.faq.items.pay.a} ${en.help.faq.items.pay.a}`).not.toMatch(/126|bientôt|coming soon/i);
     for (const item of ["code", "problem"] as const) {
       expect(fr.help.faq.items[item].a).not.toMatch(/bientôt/i);
       expect(en.help.faq.items[item].a).not.toMatch(/soon/i);

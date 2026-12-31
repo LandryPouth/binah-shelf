@@ -44,6 +44,8 @@ export default defineConfig({
       FACTS_REPORT_ACCOUNT_LIMIT: '1000',
       REPORT_ACCOUNT_LIMIT: '1000',
       DISPUTE_ACCOUNT_LIMIT: '1000',
+      PAYMENT_ACCOUNT_LIMIT: '1000',
+      PAYMENT_NUMBER_LIMIT: '1000',
       // The suite asks and types many phone codes from one address (per-account limits still apply).
       PHONE_CODE_IP_LIMIT_ISSUE: '1000',
       PHONE_CODE_IP_LIMIT_CHECK: '1000',
@@ -56,6 +58,9 @@ export default defineConfig({
       RESEND_API_KEY: '',
       // Never a report to Sentry from a test, even with a DSN in apps/api/.env (story 14-01).
       SENTRY_DSN: '',
+      // Never MMGate from a test, even with MMGATE_API_TOKEN in apps/api/.env (story 08-01): the simulated provider.
+      PAYMENT_PROVIDER: 'simulated',
+      MMGATE_API_TOKEN: '',
       // No Google or Facebook keys from apps/api/.env: tests that need a provider configure a fake one.
       GOOGLE_CLIENT_ID: '',
       GOOGLE_CLIENT_SECRET: '',

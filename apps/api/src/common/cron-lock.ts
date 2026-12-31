@@ -30,6 +30,8 @@ export const CRON_LOCK = {
   COVER_FETCH: 13,
   // Story 09-04's escalation of disputes left unanswered or unsettled.
   DISPUTE_ESCALATION_SWEEP: 14,
+  // Story 08-01's reading of the provider's operations (no webhook, gap G1).
+  PAYMENT_POLL: 15,
 } as const;
 
 export type CronLockKey = (typeof CRON_LOCK)[keyof typeof CRON_LOCK];

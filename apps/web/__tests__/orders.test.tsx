@@ -110,7 +110,7 @@ describe("« Mes commandes » (story 07-05, boards Commandes and Commandes-mobil
     expect(first).toHaveTextContent("Page 237 · BNH-2611-0001");
     expect(first).toHaveTextContent("Prête · à retirer");
     expect(first).toHaveTextContent("14 000 F");
-    expect(rows[1]).toHaveTextContent("Paiement non reçu · livres remis en rayon");
+    expect(rows[1]).toHaveTextContent("Réservation terminée · livres remis en rayon");
     expect(rows[2]).toHaveTextContent("Payée · en attente de la boutique");
     expect(document.body.textContent).not.toMatch(/coursier|livreur/i);
   });
@@ -313,12 +313,12 @@ describe("an order's page (story 07-05)", () => {
     };
     fetchMock.mockResolvedValueOnce(json({ added: [{ listingId: "00000000-0000-4000-8000-000000000001", quantity: 1 }], unavailable: [{ listingId: "00000000-0000-4000-8000-000000000002", title: "Petit Pays" }] }));
     renderSegment(<OrderView order={expired} readerName="Aïcha N." />);
-    expect(screen.getAllByText("Paiement non reçu · livres remis en rayon")[0]).toBeInTheDocument();
+    expect(screen.getAllByText("Réservation terminée · livres remis en rayon")[0]).toBeInTheDocument();
     expect(screen.queryByText(/réservés jusqu’à/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Annuler la commande" })).toBeNull();
     // Its end in « Où en est la commande » (story 09-02), with its time in Douala, and no step.
     const timeline = screen.getByRole("region", { name: "Où en est la commande" });
-    expect(timeline).toHaveTextContent("Paiement non reçu : livres remis en rayon");
+    expect(timeline).toHaveTextContent("Réservation terminée : livres remis en rayon");
     expect(timeline).toHaveTextContent("12 déc. · 14 h 32");
     expect(within(timeline).queryByRole("listitem")).toBeNull();
 

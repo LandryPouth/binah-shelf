@@ -96,6 +96,8 @@ const SAFE_TAGS = new Set([
   'errorCode',
   'status',
   'job',
+  'operationId',
+  'providerRef',
   'runtime',
   'transaction',
   'level',
@@ -120,7 +122,7 @@ const SAFE_CONTEXTS = new Set([
 ]);
 
 /** An event our own reporter sent (its `source` tag): its exception message is ours, scrubbed. */
-const REPORTED_SOURCES = new Set(['http', 'cron']);
+const REPORTED_SOURCES = new Set(['http', 'cron', 'payment']);
 
 type Bag = Record<string, unknown>;
 const isBag = (value: unknown): value is Bag =>

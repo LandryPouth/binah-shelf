@@ -81,6 +81,7 @@ const PER_ACCOUNT_LIMITS = [
   'ISBN_PREFIX_ACCOUNT_LIMIT',
   'FACTS_REPORT_ACCOUNT_LIMIT',
   'DISPUTE_ACCOUNT_LIMIT',
+  'PAYMENT_ACCOUNT_LIMIT',
 ];
 
 const WHATSAPP_TEMPLATES = [
@@ -207,6 +208,7 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'COMMISSION_RATE_BPS', requiredInProduction: false, secret: false, description: 'Platform commission in basis points (0–10 000).', developmentDefault: '1000 (10 %)', checkedBy: 'orders/payment.config.ts' }),
   operator({ name: 'STOCK_HOLD_MINUTES', requiredInProduction: false, secret: false, description: 'Minutes a stock hold lasts during a payment (1–60).', developmentDefault: '15', checkedBy: 'inventory/stock-holds.config.ts' }),
   ...PER_ACCOUNT_LIMITS.map((name) => limit(name, 'A per-account limit.', PER_ACCOUNT)),
+  limit('PAYMENT_NUMBER_LIMIT', 'Payment requests an hour to one paying number, whatever the account.', PER_ACCOUNT),
 
   // Catalogue and translation
   operator({ name: 'OPEN_LIBRARY_CONTACT', requiredInProduction: true, secret: false, description: "The contact Open Library asks of identified clients (in the User-Agent); unset, no cover or fact is looked up.", developmentDefault: 'contact@example.org (apps/api/.env.example)', checkedBy: 'common/open-library/open-library-identity.ts' }),
@@ -215,6 +217,32 @@ export const API_ENV: readonly EnvVariable[] = [
   operator({ name: 'TRANSLATION_DAILY_CHARACTERS', requiredInProduction: false, secret: false, description: 'Billed characters a day for the app.', developmentDefault: '200000', checkedBy: 'translation/translation.config.ts' }),
   operator({ name: 'TRANSLATION_SHOP_DAILY_CHARACTERS', requiredInProduction: false, secret: false, description: 'Billed characters a day for one shop.', developmentDefault: '20000', checkedBy: 'translation/translation.config.ts' }),
   operator({ name: 'TRANSLATION_MONTHLY_CHARACTERS', requiredInProduction: false, secret: false, description: 'The month shown on /admin/translation.', developmentDefault: '500000', checkedBy: 'translation/translation.config.ts' }),
+
+  // Payment (epic 08, story 08-01)
+  operator({
+    name: 'PAYMENT_PROVIDER',
+    requiredInProduction: false,
+    secret: false,
+    description: 'simulated (development and tests only, refused in production) or mmgate.',
+    developmentDefault: 'simulated (no money moves); mmgate in production',
+    checkedBy: 'payments/provider/provider.config.ts',
+  }),
+  operator({
+    name: 'MMGATE_API_TOKEN',
+    requiredInProduction: true,
+    secret: true,
+    description: 'X-Partner-Token of the « binah-api » MMGate user (v2 API). Read by the payment adapter only, never logged.',
+    developmentDefault: 'unused: the simulated provider pays (set PAYMENT_PROVIDER=mmgate to use it)',
+    checkedBy: 'payments/provider/provider.config.ts',
+  }),
+  operator({
+    name: 'MMGATE_BASE_URL',
+    requiredInProduction: false,
+    secret: false,
+    description: "MMGate's base, if MMGate moves it (an https URL).",
+    developmentDefault: 'https://www.mmgate.org/mmgweb',
+    checkedBy: 'payments/provider/provider.config.ts',
+  }),
 
   // Error reporting
   operator({ name: 'SENTRY_DSN', requiredInProduction: false, secret: false, description: 'Sentry project of the API; unset, nothing is sent.', checkedBy: 'common/reporting/sentry-options.ts' }),
@@ -243,6 +271,11 @@ const REQUIRED_WHEN: readonly { name: string; when: (env: NodeJS.ProcessEnv) => 
   { name: 'DEEPL_API_KEY', when: (env) => valueOf(env, 'TRANSLATION_PROVIDER') === 'deepl', because: 'TRANSLATION_PROVIDER is deepl' },
 ];
 
+/** Values a production start refuses (story 08-01): production never pays through the simulated provider. */
+const REFUSED_IN_PRODUCTION: readonly { name: string; refused: (value: string) => boolean; because: string }[] = [
+  { name: 'PAYMENT_PROVIDER', refused: (value) => value.toLowerCase() === 'simulated', because: 'simulated is for development and tests only: production pays through MMGate' },
+];
+
 /** Sets that work all together or not at all: a half-filled one is named in full. */
 export const ALL_OR_NONE: readonly (readonly string[])[] = [
   WHATSAPP_TEMPLATES,
@@ -253,6 +286,7 @@ export const ALL_OR_NONE: readonly (readonly string[])[] = [
 function conditionalProblems(env: NodeJS.ProcessEnv): string[] {
   const problems: string[] = [];
   for (const rule of REQUIRED_WHEN) if (rule.when(env) && !valueOf(env, rule.name)) problems.push(`${rule.name} is missing (${rule.because})`);
+  for (const rule of REFUSED_IN_PRODUCTION) if (rule.refused(valueOf(env, rule.name))) problems.push(`${rule.name} is refused (${rule.because})`);
   for (const group of ALL_OR_NONE) {
     const set = group.filter((name) => valueOf(env, name));
     if (set.length && set.length < group.length)
