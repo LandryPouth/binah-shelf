@@ -37,6 +37,16 @@ Avoid: a cache in `Pricing.current`; a seeded row; computing an amount in the we
 - `GET /v1/pricing` gives the shop's rate only: enough for the three texts, and it is written on `/sell` anyway.
 - The example leaves out what MMGate takes on the fee itself: the page says « prévus ».
 
+Taken while coding (31/12/2026):
+
+- Anchors checked against 08-03's code: `Pricing.current(db)`, `serviceFees` and the three seller texts are as the plan says. Differences: `lib/pricing-server.ts` and the settings page are new files; the public route lives in its own `PublicPricingModule` (the admin desk imports `PricingModule` and must not take the public controller with it); `.dependency-cruiser.cjs` only needed `pricing` → `audit/public`; `actorOf` is now exported by `journal.presenter`; `roles-coverage.spec.ts` needed no edit; three tests list the desk's tabs (`admin-ideas`, `admin-journal`, `admin-orders`).
+- One shadcn `Overlay` with its own footer for the two steps, not `AlertOverlay`: an `AlertOverlay`'s cancel always closes, so it cannot be « Retour ».
+- The seller texts are true whatever the share: the plan's « partagés avec le lecteur » and « Le lecteur paie l’autre part / le reste » are left out. `GET /v1/pricing` gives the shop's rate only, so a text cannot know whether the reader still pays something.
+- The web refuses three unchanged values at the first step too; the API still decides.
+- The second click of a double click is ignored on the footer's buttons, so « Continuer » clicked twice never saves.
+- Message keys beyond the table: `rates`, `form.reasonInvalid`, `form.reasonHidden`, `saveFailed`, `history.{rate,reason,byline,actors}`.
+- `service-fee-messages.test.ts` keeps its ban on « commission » and `{rate}` and lists six keys as exceptions: our commission named in the guichet and the journal (three), the shop's rate in the three seller texts.
+
 ## Screens
 
 390 px and 1440 px, `/fr` and `/en`.
@@ -103,15 +113,17 @@ e2e: 1 to 6, 8 (4 with two calls at once; 5 with a transaction held open). Migra
 
 ## Acceptance Traceability
 
-1.
-2.
-3.
-4.
-5.
-6.
-7.
-8.
-9.
+API: `apps/api/test/pricing-settings.e2e-spec.ts` (« e2e »), `apps/api/test/migrations/pricing-setting.e2e-spec.ts` (« migration »). Web: `apps/web/__tests__/`.
+
+1. e2e « AC 1 »; `admin-pricing` « AC 1 ».
+2. e2e « AC 2 » (row, journal line, 715 F each, the earlier order unchanged); `admin-pricing` « AC 2 and 9 ».
+3. e2e « AC 3 » (400 per value; 409 `PRICING_UNCHANGED` from env and from a row); migration (the CHECKs).
+4. e2e « AC 4 » (one after the other; at the same moment, from env and from a row); `admin-pricing` « AC 4 » (the form refilled).
+5. e2e « AC 5 » (change saved after, then before, the order reads its rates).
+6. e2e « AC 6 ».
+7. `sell`, `help-page`, `seller-rates`, `listing-studio` (the studio passes the rate to its preview). The studio page's own call to `GET /v1/pricing` has no test of its own.
+8. e2e « AC 8 ».
+9. `admin-pricing` (percent with « , » and « . », labels, bounds and error per field, confirmation, stale form, drawer), `admin-nav`, `admin-journal`. **Not proven**: the look at 390 px and 1440 px in `/fr` and `/en`, the strip on a phone, no horizontal overflow (browser pass still to do).
 
 ## Commands
 
