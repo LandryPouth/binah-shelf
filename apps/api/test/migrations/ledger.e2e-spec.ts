@@ -264,6 +264,20 @@ describe(`migration ${MIGRATION}`, () => {
     expect(await contents()).toEqual(kept);
   });
 
+  it('AC 8: one transaction per origin, whoever writes', async () => {
+    const originId = randomUUID();
+    const entry = () =>
+      inTransaction(db, async () => {
+        const id = randomUUID();
+        await insertTransaction(2, id, originId);
+        for (const line of held(10)) await insertLine(id, line);
+      });
+    await entry();
+    const kept = await contents();
+    await expect(entry()).rejects.toThrow(/LedgerTransaction_originKind_originId_key/);
+    expect(await contents()).toEqual(kept);
+  });
+
   it('AC 7: a line, or a balanced pair, added later to an old transaction is refused', async () => {
     const old = await book(held(1000));
     const kept = await contents();

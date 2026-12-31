@@ -127,7 +127,8 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  RAISE EXCEPTION 'The ledger is append-only: % on % is forbidden', TG_OP, TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+  -- No SQLSTATE of its own: a restrict_violation reads « Foreign key constraint violated » in Prisma.
+  RAISE EXCEPTION 'The ledger is append-only: % on % is forbidden', TG_OP, TG_TABLE_NAME;
 END
 $$;
 
