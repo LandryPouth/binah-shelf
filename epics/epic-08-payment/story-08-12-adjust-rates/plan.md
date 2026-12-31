@@ -136,3 +136,16 @@ pnpm run test
 ## Rollback
 
 Revert, then the rollback file: it drops `PricingSetting`. The rates become the env values again: **first copy the current ones into `COMMISSION_RATE_BPS` and `PROVIDER_FEE_BPS`**; a reader's share other than 100 % is lost. Orders are not touched. The journal keeps every change.
+
+## Review findings
+
+### Round 1 — PASS (Opus, full diff at 67aabf8b and screens, 31/12/2026)
+
+- [ ] P2-1 `apps/web/lib/pricing-server.ts:14` (`revalidate: 60`) — Next serves the expired value first: seen on screen, `/sell` and the studio showed an old split minutes after a change; on a quiet site, days (AC 7 promises a minute). A seller could price on a false promise — fix: `cache: "no-store"` (check the pages are dynamic already), and the comments and the « reused for 60 s » test with it.
+- [ ] P3-1 `apps/web/lib/admin-nav.ts:23`, `admin-nav-links.tsx` — nine tabs in French overflow the page from 901 to about 918 px; « À traiter » wraps at 901 and 1024 px — fix: the strip gives way to the bar at a wider width, or a tighter gap.
+- [ ] P3-2 both rates at 0: `/sell`, the preview and the help say the reader pays a service fee, nobody does — fix: words true in both cases, or a public `readerPays` boolean; the spec's « 0, the texts of 08-03 » changes with it.
+- [ ] P3-3 « Votre part … est écrite sur chaque commande » — `parcel-view.tsx:244` shows the line only when the shop's fee is above 0 — fix: « Votre part éventuelle… » / « Any part you pay… ».
+- [ ] P3-4 `studio/[draftId]/page.tsx:57` — removing `shopRateBps` keeps every test green — fix: a page test, or a required prop with no default.
+- [ ] P3-5 `pricing-settings.service.ts:65` — writing the journal line outside the transaction keeps every test green — fix: make the transaction fail after `record`; expect neither row nor line.
+- [ ] P3-6 08-03 `plan.md:190` (« stop charging »: env at 0 and restart) and `COMMISSION_RATE_BPS` in the launch checklist mislead once a rate is saved in « Réglages » — fix: one sentence in each.
+- [~] P3-7 `basedOnId: null` does not see an env default changed by a redeploy while the form is open — accepted: only before the first save, during a redeploy, by the only admin; the journal keeps the true values.
